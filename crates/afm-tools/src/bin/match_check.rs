@@ -12408,7 +12408,7 @@ fn look_read(results: &[afm_engine::game::GameResult], teams: &[afm_engine::game
     let pos: HashMap<u32, P> = teams.iter().flat_map(|t| &t.players).map(|p| (p.id, p.position)).collect();
     let of: HashMap<u32, usize> =
         teams.iter().enumerate().flat_map(|(k, t)| t.players.iter().map(move |p| (p.id, k))).collect();
-    let mut why = [0.0f64; 9];
+    let mut why = [0.0f64; 10];
     let (mut n, mut kept, mut two) = (0.0f64, 0.0f64, 0.0f64);
     // By position (receiver, tight end, back): on the card, looked at first,
     // and thrown to on the first look; then each team's.
@@ -12422,10 +12422,10 @@ fn look_read(results: &[afm_engine::game::GameResult], teams: &[afm_engine::game
         why[match l.why {
             LookWhy::Card => 0,
             LookWhy::Tag(t) => 1 + t as usize,
-            LookWhy::Covered(_) => 5,
-            LookWhy::Alone => 6,
-            LookWhy::Hot => 7,
-            LookWhy::Checked(_) => 8,
+            LookWhy::Covered(_) => 6,
+            LookWhy::Alone => 7,
+            LookWhy::Hot => 8,
+            LookWhy::Checked(_) => 9,
         }] += 1.0;
         let kind = |id: u32| match pos.get(&id) {
             Some(P::WR) => Some(0),
@@ -12478,7 +12478,7 @@ fn look_read(results: &[afm_engine::game::GameResult], teams: &[afm_engine::game
         half[1][3] / half[1][2].max(1.0),
     );
     println!(
-        "the man on the card is the man he looks at first: {:.1} of 100 | why: card, you, matchup, word, plan, a deep man on the tag, alone outside, hot, checked out of it {}",
+        "the man on the card is the man he looks at first: {:.1} of 100 | why: card, you, matchup, word, plan, a man who needs the ball, a deep man on the tag, alone outside, hot, checked out of it {}",
         100.0 * kept / n.max(1.0),
         pc(&why),
     );

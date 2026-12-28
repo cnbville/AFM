@@ -6,10 +6,12 @@
 
 use afm_engine::calendar::{Date, Level as CalLevel};
 use afm_engine::game::GameTeam;
-use afm_engine::game::live::{Ask, Input, WordOffer};
+use afm_engine::game::live::{Ask, BallOffer, Input, Pending, WordOffer};
 use afm_engine::game::stats::{self, PlayRecord};
 use afm_engine::game::talk::{self, Ctx, Landing, Mind, Moment, Move, Pick, Record, Subject, Tilt, Tone, Unit, Why};
+use afm_engine::game::wants_ball::Answer;
 use afm_engine::player::Trait;
+use afm_engine::positions::Position;
 use afm_engine::world::World;
 use afm_engine::world::folk::{Team, gametalk};
 use serde_json::{Value, json};
@@ -963,6 +965,60 @@ pub(super) fn word_input(a: &Value) -> Result<Input, String> {
     let id = a.get("id").and_then(Value::as_u64).ok_or("Missing player.")? as u32;
     let pick = pick_of(a, Pick { mv: Move::Straight, tone: Tone::Calm, subject: Subject::One, who: id });
     Ok(Input::Word { id, pick: Pick { subject: Subject::One, who: id, ..pick } })
+}
+
+/// Your answer to a man who needs the ball (`wants_ball`).
+pub(super) fn ball_input(a: &Value, p: &Pending) -> Result<Input, String> {
+    let id = a.get("id").and_then(Value::as_u64).ok_or("Missing player.")? as u32;
+    if p.ball.as_ref().is_none_or(|b| b.id != id) {
+        return Err("He isn't on your sideline waiting for an answer.".into());
+    }
+    let how = match a.get("how").and_then(Value::as_str) {
+        Some("feed") => Answer::Feed,
+        Some("word") => Answer::Word,
+        Some("keep") => Answer::Keep,
+        _ => return Err("Call one for him, have a word, or keep your plan.".into()),
+    };
+    Ok(Input::Ball { id, how })
+}
+
+/// The man who needs the ball, for the live screen: how long he has waited,
+/// your three choices with what each gives and costs, and the one your staff
+/// would take.
+pub(super) fn ball_json(w: &World, o: &BallOffer, names: &Names) -> Value {
+    let (name, pos) = names.get(&o.id).cloned().unwrap_or((format!("No. {}", o.id), String::new()));
+    let team = w.live.as_ref().map(|l| if l.game.ctl.team == 0 { &l.game.home } else { &l.game.away });
+    let back = team.is_some_and(|t| t.players.iter().any(|p| p.id == o.id && p.position == Position::RB));
+    let what = if back { "plays" } else { "passes" };
+    let wait = match o.balls {
+        0 => format!("{} {what} on the field and no ball yet", o.chances),
+        n => format!("{} {what} since his last ball, {n} today", o.chances),
+    };
+    let feed = if back {
+        "He goes in for your next three snaps. The most he can get back, until he has waited again. The man you planned for those snaps sits."
+    } else {
+        "His name goes on your next two calls on first or second down that send him out. A ball gives him the most back, until he has waited again. A better look elsewhere can go by."
+    };
+    let choices: Vec<Value> = [
+        (Answer::Feed, "feed", "Call one early for him", feed),
+        (
+            Answer::Word,
+            "word",
+            "Have a word",
+            "He gives some of it back, and it wears off sooner. The plan stays as it is.",
+        ),
+        (Answer::Keep, "keep", "Keep the plan", "Nothing changes. He works like this until a ball finds him."),
+    ]
+    .into_iter()
+    .filter(|c| o.feed || c.0 != Answer::Feed)
+    .map(|(a, key, label, text)| json!({ "how": key, "label": label, "text": text, "staff": o.staff == a }))
+    .collect();
+    let others: Vec<Value> = o
+        .others
+        .iter()
+        .map(|id| json!({ "id": id, "name": names.get(id).map_or(format!("No. {id}"), |x| x.0.clone()) }))
+        .collect();
+    json!({ "id": o.id, "name": name, "pos": pos, "wait": wait, "choices": choices, "others": others })
 }
 
 /// The players waiting for a word, for the live screen: the mistake, the

@@ -441,6 +441,11 @@ pub struct Pulse {
     /// fades with his dropbacks, not with the snaps (`dropped_back`).
     #[serde(default)]
     pub rattle: f64,
+    /// How far gone a man who needs the ball is after waiting for one, 0 to
+    /// 1 (`wants_ball::Wait::sour`): his effort when it isn't his reads it.
+    /// Set before each snap.
+    #[serde(default)]
+    pub sour: f64,
     /// His own best pitch of fire (`spot`).
     #[serde(default)]
     pub spot: f64,
@@ -465,6 +470,7 @@ impl Pulse {
             fire: (l.after.fire - l.before.fire) as f64,
             flinch: 0.0,
             rattle: 0.0,
+            sour: 0.0,
             spot: l.spot as f64,
             keep: 0.5f64.powf(1.0 / (l.half_life as f64).max(4.0)),
             stand: Stand::default(),
@@ -1560,6 +1566,8 @@ pub struct Record {
     pub halftime: [Option<Pick>; 2],
     pub words: Vec<WordNote>,
     pub rooms: Vec<RoomNote>,
+    /// Every time a staff took it up with a man who needs the ball.
+    pub balls: Vec<super::wants_ball::Note>,
 }
 
 /// A sideline word as given.

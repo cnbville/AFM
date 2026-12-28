@@ -402,6 +402,7 @@ mod usage;
 mod usage_terms;
 mod views;
 mod waivers;
+mod wants_ball;
 mod week_plan;
 mod weight_frame;
 mod wet_sheet;

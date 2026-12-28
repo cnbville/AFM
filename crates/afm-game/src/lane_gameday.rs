@@ -1408,6 +1408,7 @@ fn live_state(w: &mut World) -> Reply {
         h
     });
     let words = step.pending.as_ref().map_or(Vec::new(), |p| talk::words_json(w, &p.words, &r.stats.plays, &names));
+    let ball = step.pending.as_ref().and_then(|p| p.ball.as_ref()).map(|b| talk::ball_json(w, b, &names));
     let talks = talk::record_json(w, &r.talks, Some(mine), &names);
     let roster: Vec<Value> = {
         let l = w.live.as_ref().unwrap();
@@ -1453,6 +1454,7 @@ fn live_state(w: &mut World) -> Reply {
         "after": after,
         "halftime": halftime,
         "words": words,
+        "ball": ball,
         "lineup": step.pending.as_ref().map(|p| lineup::json(p, &r.stats.subs, mine, &names)),
         "official": crate::live_talk::persona::gameday::official_json(w, &step),
         "talks": talks,
@@ -1697,6 +1699,9 @@ fn answer(w: &mut World, a: &Value) -> Reply {
                 let id = a.get("id").and_then(Value::as_u64).map(|x| x as u32);
                 p.words.iter().any(|x| Some(x.id) == id)
             }
+            // A man of his who needs the ball: a call for him is the play
+            // caller's.
+            "ball" => j.offense || a.get("how").and_then(Value::as_str) != Some("feed"),
             // Only his own men are in the picker.
             "lineup" => true,
             "staff" => true,
@@ -1778,6 +1783,7 @@ fn answer(w: &mut World, a: &Value) -> Reply {
         }
         "word" => talk::word_input(a)?,
         "said" => talk::said_input(a)?,
+        "ball" => talk::ball_input(a, &p)?,
         "bench_flag" => Input::BenchFlag,
         "lineup" => lineup::input(a, &p)?,
         _ => Input::Staff,

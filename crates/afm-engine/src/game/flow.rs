@@ -26,6 +26,7 @@ use super::sim::{
 use super::standing::{Excuse, Standing};
 use super::stats::*;
 use super::tables;
+use super::wants_ball::{Answer, Wait};
 use super::week::WeekPlan;
 use crate::attributes::Attr;
 use crate::calendar::sky::{Resume, Sky};
@@ -865,6 +866,8 @@ struct Side<'a> {
     /// Each player's small mistakes today with their plays, for the card
     /// that names what a pattern word counts (lane J24).
     slips: Vec<Vec<(super::talk::Slip, u32)>>,
+    /// Its men who need the ball, each with his wait today (`wants_ball`).
+    waits: Vec<Wait>,
 }
 
 /// A change of the lineup in force (`pull`): who sits, who took his place,
@@ -1109,6 +1112,7 @@ impl<'a> Side<'a> {
             small: vec![0; n],
             worded: vec![0; n],
             slips: vec![Vec::new(); n],
+            waits: Vec::new(),
             limit: team
                 .players
                 .iter()
@@ -2267,6 +2271,11 @@ struct Game<'a> {
     /// The one word that comes to you at this stoppage, the costliest
     /// (lane J24): its player's id, chosen when the plays are read.
     word_pick: Option<u32>,
+    /// The men who need the ball whom a staff hasn't seen to yet (team, his
+    /// place in its `Side::waits`), and the plays read for their waits so
+    /// far (`wants_ball`).
+    ball_due: Vec<(usize, usize)>,
+    waited: Option<usize>,
     /// Changing the lineup (`pull`): the plays read into each man's day so
     /// far, the drive each side's offense and defense was last looked at,
     /// the changes each staff wants that haven't been made or turned down,
@@ -2649,6 +2658,8 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
         scanned: 0,
         drive_fouls: Vec::new(),
         word_pick: None,
+        ball_due: Vec::new(),
+        waited: None,
         seen: 0,
         looks: [[0; 2]; 2],
         offers: [Vec::new(), Vec::new()],
@@ -5977,6 +5988,8 @@ impl<'a> Game<'a> {
         // word on the sideline (dialogue D6).
         self.scan_mistakes();
         self.pick_your_word();
+        // And for the men who need the ball: how long each has waited.
+        self.read_waits();
         // Who sits and who plays (`pull`): men whose series on the bench is
         // over go back, and both staffs look at their men on a new drive.
         self.read_day();
@@ -6001,6 +6014,7 @@ impl<'a> Game<'a> {
                     Some(Input::Word { id, pick }) => self.your_word(self.poss, id, pick, 1.0),
                     Some(Input::Said { id, pick, share }) => self.your_word(self.poss, id, pick, share),
                     Some(Input::BenchFlag) => self.bench_flag(self.poss),
+                    Some(Input::Ball { id, how }) => self.your_ball(self.poss, id, how),
                     Some(Input::Lineup(c)) => self.your_change(self.poss, c, true),
                     Some(Input::Tempo(t)) => {
                         self.tempo = t;
@@ -7964,6 +7978,9 @@ impl<'a> Game<'a> {
         {
             return Some(Look::at(id, Tag::Word));
         }
+        if let Some(id) = self.feed_look(o, off, &runs) {
+            return Some(Look::at(id, Tag::Feed));
+        }
         let feature = prep.keep.feature.iter().find(|&&id| role(id).is_some_and(runs));
         if let Some(&id) = feature
             && draw(2) < scrimmage::FEATURE_FIRST
@@ -9026,6 +9043,7 @@ impl<'a> Game<'a> {
                 Some(Input::Word { id, pick }) => self.your_word(d, id, pick, 1.0),
                 Some(Input::Said { id, pick, share }) => self.your_word(d, id, pick, share),
                 Some(Input::BenchFlag) => self.bench_flag(d),
+                Some(Input::Ball { id, how }) => self.your_ball(d, id, how),
                 Some(Input::Lineup(c)) => self.your_change(d, c, true),
                 Some(Input::Tempo(_)) => {}
                 other => return other,
@@ -9402,6 +9420,12 @@ impl<'a> Game<'a> {
         // fire works by the kind of work, read in `run_snap` (coach fire,
         // `sim::Agent::fire_up`).
         self.settle_words();
+        self.settle_balls();
+        for side in self.sides.iter_mut() {
+            for x in &side.waits {
+                side.pulse[x.man].sour = if super::wants_ball::forced() == 4 { 0.0 } else { x.sour() };
+            }
+        }
         let mut hurt_edge_o: Vec<f64> =
             self.sides[o].edge.iter().zip(&self.sides[o].form).map(|(e, f)| e + f).collect();
         let mut hurt_edge_d: Vec<f64> =
@@ -11524,7 +11548,7 @@ impl<'a> Game<'a> {
             quarter: self.quarter,
             goal_to_go: yl <= 10.0 && self.togo >= yl - 0.01,
             trailing: self.ctl_team() < 2 && self.diff(self.ctl_team()) < 0,
-            word: self.your_word_due().is_some(),
+            word: self.your_word_due().is_some() || self.your_ball_due().is_some(),
             td_foul: self.td_offer.is_some() || self.try_offer.is_some_and(|f| f.theirs || f.two),
             pull: false,
         }
@@ -11660,6 +11684,7 @@ impl<'a> Game<'a> {
                 let first = s.depth.list(Position::QB).iter().find(|&&i| !s.out[i]);
                 first.is_some_and(|&i| s.team.players[i].id == x.id)
             }),
+            ball: None,
         };
         let k = self.ctl_team();
         if matches!(ask, Ask::Snap | Ask::Defense | Ask::Halftime) {
@@ -11677,6 +11702,20 @@ impl<'a> Game<'a> {
                 if w.mistake == super::talk::Mistake::Pattern { self.sides[k].slips[i].clone() } else { Vec::new() };
             let others = self.words_ready(k).filter(|o| o.id != w.id).map(|o| o.id).collect();
             p.words.push(live::WordOffer { id: w.id, mistake: w.mistake, play: w.play, staff, slips, others });
+        }
+        if matches!(ask, Ask::Snap | Ask::Defense)
+            && let Some(w) = self.your_ball_due()
+        {
+            let x = &self.sides[k].waits[w];
+            let others = self.balls_ready().filter(|&(t, o)| t == k && o != w);
+            p.ball = Some(live::BallOffer {
+                id: self.sides[k].team.players[x.man].id,
+                chances: x.chances,
+                balls: x.balls,
+                staff: self.staff_ball(k, w),
+                feed: self.ctl.as_ref().is_none_or(|c| c.job.as_ref().is_none_or(|j| j.offense)),
+                others: others.map(|(t, o)| self.sides[t].team.players[self.sides[t].waits[o].man].id).collect(),
+            });
         }
         let o = self.poss;
         if ask == Ask::Snap {
@@ -11805,6 +11844,14 @@ impl<'a> Game<'a> {
     /// game; on a snap you call yourself your depth chart and packages
     /// play (`lineup`).
     fn situational_back(&self, o: usize, sit: &Situation) -> Option<usize> {
+        // A back who has waited too long for a ball gets the next snaps
+        // (`wants_ball`).
+        if let Some(x) = self.sides[o].waits.iter().find(|x| x.calls > 0) {
+            let (side, i) = (&self.sides[o], x.man);
+            if side.team.players[i].position == Position::RB && side.can_go(i) && !side.held(i) {
+                return Some(i);
+            }
+        }
         if !self.subs {
             return None;
         }
@@ -12770,6 +12817,8 @@ fn bare_game<'a>(setup: &'a GameSetup, off: &'a GameTeam, def: &'a GameTeam, los
         scanned: 0,
         drive_fouls: Vec::new(),
         word_pick: None,
+        ball_due: Vec::new(),
+        waited: None,
         seen: 0,
         looks: [[0; 2]; 2],
         offers: [Vec::new(), Vec::new()],
@@ -13761,6 +13810,194 @@ impl<'a> Game<'a> {
             Position::K | Position::P | Position::LS => 2,
         };
         self.due.push(super::talk::WordDue { team: t, id, mistake, play, unit });
+    }
+}
+
+/// The men who need the ball (`wants_ball`).
+impl Game<'_> {
+    /// Each side's men who need the ball and their places on its chart, once,
+    /// before the first snap from scrimmage.
+    fn find_waits(&mut self) {
+        let level = self.rules().level;
+        for s in self.sides.iter_mut() {
+            for pos in [Position::WR, Position::TE, Position::RB] {
+                let men = s.depth.list(pos).iter().enumerate();
+                let waits: Vec<Wait> = men.filter_map(|(k, &i)| Wait::of(i, &s.team.players[i], k, level)).collect();
+                for w in waits {
+                    if s.waits.iter().all(|x| x.man != w.man) {
+                        s.waits.push(w);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The plays since the last snap, read for how long each man who needs
+    /// the ball has waited for one; the line from the sideline when it starts
+    /// to show, and his staff's to see to.
+    fn read_waits(&mut self) {
+        let from = self.waited.replace(self.stats.plays.len()).unwrap_or_else(|| {
+            self.find_waits();
+            0
+        });
+        if self.sides.iter().all(|s| s.waits.is_empty()) {
+            return;
+        }
+        for r in self.stats.plays[from..].iter().filter(|r| !r.nullified) {
+            let pass = matches!(r.kind, PlayType::Pass | PlayType::Sack | PlayType::Scramble);
+            if !pass && r.kind != PlayType::Run {
+                continue;
+            }
+            let named = r.first_look.as_ref().filter(|l| {
+                matches!(l.why, LookWhy::Tag(Tag::Feed) | LookWhy::Covered(Tag::Feed) | LookWhy::Checked(Tag::Feed))
+            });
+            let s = &mut self.sides[r.offense];
+            for w in s.waits.iter_mut() {
+                let id = s.team.players[w.man].id;
+                if !r.on_field[0].contains(&id) {
+                    continue;
+                }
+                let ball = if r.target == Some(id) {
+                    Some(r.complete)
+                } else {
+                    (r.kind == PlayType::Run && r.carrier == Some(id)).then_some(true)
+                };
+                w.play(pass, ball, named.is_some_and(|l| l.card == id));
+            }
+        }
+        for k in 0..2 {
+            for w in 0..self.sides[k].waits.len() {
+                let Some(up) = self.sides[k].waits[w].shows() else { continue };
+                if up && !self.ball_due.contains(&(k, w)) {
+                    self.ball_due.push((k, w));
+                }
+                if self.user_is(k) {
+                    let x = &self.sides[k].waits[w];
+                    let p = &self.sides[k].team.players[x.man];
+                    let what = if p.position == Position::RB { "plays" } else { "passes" };
+                    let first = if x.balls == 0 { "hasn't had a ball yet" } else { "hasn't had a ball" };
+                    self.log(
+                        k,
+                        format!(
+                            "#{} {first} in {} {what}, and your bench can see it. That's who he is: he needs the ball, and he works less for the others while he waits.",
+                            p.id, x.chances
+                        ),
+                    );
+                }
+            }
+        }
+        // One who got his ball needs nobody's answer.
+        let sides = &self.sides;
+        self.ball_due.retain(|&(k, w)| sides[k].waits[w].sour() > 0.0);
+    }
+
+    /// The men a staff can see to now: off the field while the other team
+    /// has the ball.
+    fn balls_ready(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
+        self.ball_due.iter().copied().filter(|x| x.0 != self.poss)
+    }
+
+    /// The one who comes to you at this stoppage: the furthest gone of the
+    /// men your job covers. One man comes to you at a stoppage: when a word
+    /// is yours to give (`pick_your_word`), your staff sees to this one.
+    fn your_ball_due(&self) -> Option<usize> {
+        if self.word_pick.is_some() {
+            return None;
+        }
+        let (k, c) = (self.ctl_team(), self.ctl.as_ref()?);
+        let yours = |w: usize| {
+            let x = &self.sides[k].waits[w];
+            c.coaches(self.sides[k].team.players[x.man].position) || c.job.as_ref().is_some_and(|j| j.offense)
+        };
+        let all = self.balls_ready().filter(|&(t, w)| t == k && yours(w)).map(|x| x.1);
+        all.fold(None, |b: Option<usize>, w| {
+            let sour = |w: usize| self.sides[k].waits[w].sour();
+            if b.is_none_or(|b| sour(w) > sour(b)) { Some(w) } else { b }
+        })
+    }
+
+    /// What the staff does about him, by its own makeup and a keyed draw.
+    fn staff_ball(&self, k: usize, w: usize) -> Answer {
+        match super::wants_ball::forced() {
+            1 => return Answer::Feed,
+            2 => return Answer::Word,
+            3 | 4 => return Answer::Keep,
+            _ => {}
+        }
+        let side = &self.sides[k];
+        let i = side.waits[w].man;
+        let p = &side.team.players[i];
+        let edge = scrimmage::receiving_read(self.rules().level, p, side.feed_refs);
+        let key = self.s.seed ^ 0xBA11_0000 ^ ((p.id as u64) << 24);
+        let draw = crate::world::season::key_uniform(key, self.stats.plays.len() as u64);
+        super::wants_ball::choose(&side.team.staff, edge, draw)
+    }
+
+    fn answer_ball(&mut self, k: usize, w: usize, how: Answer, yours: bool) {
+        use super::talk::{Mistake, Moment, Move, Pick, Subject, Tone};
+        let team = self.sides[k].team;
+        let p = &team.players[self.sides[k].waits[w].man];
+        let pick = Pick { mv: Move::Straight, tone: Tone::Calm, subject: Subject::One, who: p.id };
+        let cx = self.talk_cx(k, Moment::Sideline { mistake: Mistake::Pattern });
+        let ear = if how == Answer::Word { super::talk::land(p, &pick, &cx, None).ear as f64 } else { 0.0 };
+        let x = &mut self.sides[k].waits[w];
+        self.res.talks.balls.push(super::wants_ball::Note {
+            side: k as u8,
+            id: p.id,
+            play: self.stats.plays.last().map_or(0, |r| r.n),
+            how,
+            yours,
+            chances: x.chances,
+            balls: x.balls,
+        });
+        x.answer(how, ear);
+        if self.user_is(k) {
+            let line = match (how, yours) {
+                (Answer::Feed, true) => format!("You told the staff to call one early for #{}.", p.id),
+                (Answer::Feed, false) => format!("Your coordinator has one drawn up for #{} on the next drive.", p.id),
+                (Answer::Word, true) => format!("You had a word with #{}. It helps for a while.", p.id),
+                (Answer::Word, false) => format!("His position coach had a word with #{}. It helps for a while.", p.id),
+                (Answer::Keep, _) => return,
+            };
+            self.log(k, line);
+        }
+    }
+
+    /// Your answer about one of your men.
+    fn your_ball(&mut self, k: usize, id: u32, how: Answer) {
+        let his = |x: &(usize, usize)| x.0 == k && self.sides[k].team.players[self.sides[k].waits[x.1].man].id == id;
+        let Some(at) = self.ball_due.iter().position(his).filter(|_| k != self.poss) else { return };
+        let (_, w) = self.ball_due.remove(at);
+        self.answer_ball(k, w, how, true);
+    }
+
+    /// Before a snap: the staffs see to every man on their sideline you
+    /// didn't.
+    fn settle_balls(&mut self) {
+        let ready: Vec<(usize, usize)> = self.balls_ready().collect();
+        if ready.is_empty() {
+            return;
+        }
+        self.ball_due.retain(|x| !ready.contains(x));
+        for (k, w) in ready {
+            let how = self.staff_ball(k, w);
+            self.answer_ball(k, w, how, false);
+        }
+    }
+
+    /// The man the staff calls one for on this pass: on first and second
+    /// down, when the play sends him out. A back gets the ball from the
+    /// backfield instead (`situational_back`).
+    fn feed_look(&self, o: usize, off: &[(ORole, usize)], runs: &dyn Fn(ORole) -> bool) -> Option<u32> {
+        if self.down >= 3 {
+            return None;
+        }
+        let side = &self.sides[o];
+        let man = side.waits.iter().filter(|x| x.calls > 0).find(|x| {
+            side.team.players[x.man].position != Position::RB
+                && off.iter().any(|&(r, i)| i == x.man && (wide_role(r) || tight_role(r)) && runs(r))
+        })?;
+        Some(side.team.players[man.man].id)
     }
 }
 

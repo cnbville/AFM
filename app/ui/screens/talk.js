@@ -215,6 +215,17 @@ function tkWordCard(st) {
     ${typeof aiSayBox === "function" ? aiSayBox(w, "word:" + w.id, { echo: true, preset: { cmd: "word_typed", args: { id: w.id }, limit: 400 }, words: { ph: "Type what you'd say to him. The words above still work." } }) : ""}</details>`;
 }
 
+// A man who needs the ball and has waited too long for one (gameday.js
+// decision): call one for him, a word, or your plan.
+function tkBallCard(st) {
+  const b = st.ball;
+  if (!b) return "";
+  const opts = b.choices.map((c) => `<button class="tk-word ${c.staff ? "staff" : ""}" data-act="tk-ball" data-id="${b.id}" data-how="${c.how}"><b>${esc(c.label)}</b><span>${esc(c.text)}</span>${c.staff ? "<small>What your staff would do</small>" : ""}</button>`).join("");
+  const others = b.others.map((o) => playerLink(o.id, o.name));
+  return `<details class="tk-card" open><summary><span class="st-label">He needs the ball</span> ${playerLink(b.id, b.name)} <small>${esc(b.pos)} · ${esc(b.wait)}</small></summary>
+    <p class="tk-dim">He works less for the others while he waits. That's who he is: whatever you do wears off, and next week he's the same man. Say nothing and your staff decides before the next snap.</p>${others.length ? `<p class="tk-dim">Also waiting: ${others.join(", ")}. Your staff sees to them.</p>` : ""}<div class="tk-words">${opts}</div></details>`;
+}
+
 // ---------- actions ----------
 Object.assign(CORE_MORE, {
   "tk-pick": (el) => {
@@ -278,6 +289,7 @@ if (typeof hbAdd === "function") {
       ["Each player has his own pitch", "A guard plays best fired up, a quarterback and a kicker calmer. A fiery talk lifts the front and can tip a nervy young lineman over the top: an early false start, a late hit. The same tone every week wears out."],
       ["It fades through the first quarter", "What a talk does is on the field from the first snap and fades as the game goes, faster for young players. At halftime your talk takes over from what is left; the break is 13 minutes in the NFL, 20 in college and high school."],
       ["A word after a mistake", "A turnover, a flag that kept their drive alive or killed yours, a blown assignment on their score, or a third small mistake: he gets a word when he comes off. One that lands takes the sting out; your own words also move his trust in you."],
+      ["The star who needs the ball", "A receiver, tight end or back with a big ego and little professionalism works less for the others the longer he waits for a ball. Most men never do. Call one early for him, have a word, or keep your plan. A ball gives the most back, a word less and for a shorter while, and a call for him can pass up a better look. He never changes: next week he's the same man."],
     ],
     lv: {
       hs: "Teenagers swing furthest: a big Friday fires them up, and a hard word can shrink a sophomore. Seniors' night and the crosstown rival raise the stakes.",

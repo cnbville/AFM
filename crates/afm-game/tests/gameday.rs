@@ -194,7 +194,20 @@ fn play_live(g: &mut Game) -> Value {
         assert!(n < 1500, "the game never ends");
         let p = &st["pending"];
         let ask = p["ask"].as_str().unwrap();
+        let ball = &st["ball"];
         let input = match ask {
+            // A man of yours who needs the ball has waited too long for one
+            // (personality step 4): your choices, one of them the staff's.
+            _ if ball.is_object() => {
+                let ways = ball["choices"].as_array().unwrap();
+                assert_eq!(
+                    ways.iter().map(|c| c["how"].as_str().unwrap()).collect::<Vec<_>>(),
+                    ["feed", "word", "keep"]
+                );
+                assert_eq!(ways.iter().filter(|c| c["staff"] == true).count(), 1, "{ball}");
+                assert!(ball["wait"].as_str().is_some_and(|t| t.contains("passes") || t.contains("plays")), "{ball}");
+                json!({ "kind": "ball", "id": ball["id"], "how": ways[n % 3]["how"] })
+            }
             "toss" => json!({ "kind": "toss", "choice": "defer" }),
             "snap" if p["staff_fourth"].is_string() => json!({ "kind": "call", "fourth": p["staff_fourth"] }),
             "snap"

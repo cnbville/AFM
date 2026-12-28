@@ -51,6 +51,7 @@ fn look_json(l: Option<Look>, name: NameOf) -> Value {
                 Tag::Matchup => "the matchup",
                 Tag::Word => "your word",
                 Tag::Plan => "the week's plan",
+                Tag::Feed => "a ball he's waiting for",
             },
         })
     })
@@ -224,6 +225,7 @@ pub(crate) fn after(r: &PlayRecord, name: NameOf) -> Option<String> {
         LookWhy::Card | LookWhy::Tag(Tag::Word | Tag::Plan) => "",
         LookWhy::Tag(Tag::You) => ", your call",
         LookWhy::Tag(Tag::Matchup) => ", the matchup they liked",
+        LookWhy::Tag(Tag::Feed) => ", called to get him a ball",
         LookWhy::Alone => ", left alone outside",
         LookWhy::Hot => ", hot with a free rusher coming",
         LookWhy::Covered(_) | LookWhy::Checked(_) => "",
