@@ -20,7 +20,7 @@
 //! seed's White, Black, Hispanic and Polynesian players stay who they were.
 
 use super::geo;
-use crate::positions::Position;
+use crate::positions::{POSITION_COUNT, Position};
 use crate::rng::Rng;
 use crate::same::Same;
 
@@ -449,12 +449,10 @@ fn ramp(z: f64, (from, to): (f64, f64)) -> f64 {
     ((z - from) / (to - from)).clamp(0.0, 1.0)
 }
 
-/// A group's odds at a position for a boy of this talent. Polynesian
-/// players read the Asian and Pacific Islander column (more linemen); the
-/// three Asian American groups are too few on rosters to measure and get
-/// none (A22).
-fn position_odds(pos: Position, e: Ethnicity, talent_z: f64) -> f64 {
-    let row = match pos {
+/// A position's row in the odds tables: QB, RB, WR, TE, OL, DL, LB, DB, K,
+/// P, LS.
+fn row_of(pos: Position) -> usize {
+    match pos {
         Position::QB => 0,
         Position::RB => 1,
         Position::WR => 2,
@@ -466,7 +464,64 @@ fn position_odds(pos: Position, e: Ethnicity, talent_z: f64) -> f64 {
         Position::K => 8,
         Position::P => 9,
         Position::LS => 10,
-    };
+    }
+}
+const ROWS: usize = 11;
+
+/// What is known of where he plays when his ethnicity is drawn.
+#[derive(Clone, Copy, Debug)]
+pub enum Plays<'a> {
+    /// Nothing: an athlete from another sport.
+    Anywhere,
+    /// A grown man at his spot, or a boy set on one craft (`takes_up_snapping`).
+    At(Position),
+    /// A boy who hasn't played yet: how he rates at every spot
+    /// (`athlete::rates_at`).
+    Rated(&'a [f64; POSITION_COUNT]),
+}
+
+/// How sharply a boy's ratings settle where he ends up, in log odds a
+/// rating point, and what each spot is worth to his coaches past his rating
+/// there, in points (`SPOT_ROOM`: college rosters carry more linebackers,
+/// backs and tight ends than boys suit those spots best). See
+/// `spot_chances`.
+const SPOT_SHARP: f64 = 1.13;
+const SPOT_ROOM: [f64; 8] = [0.0, -0.1, 0.3, 1.4, 0.1, 0.6, 1.9, 1.4];
+
+/// How likely a boy is to end up at each spot as a grown player, by row, from
+/// how he rates at every spot.
+fn spot_chances(rates: &[f64; POSITION_COUNT]) -> [f64; ROWS] {
+    let mut best = [f64::MIN; ROWS];
+    for p in Position::ALL {
+        let r = row_of(p);
+        best[r] = best[r].max(rates[p.index()]);
+    }
+    let score = |r: usize| best[r] + SPOT_ROOM[r];
+    let top = (0..SPOT_ROOM.len()).map(score).fold(f64::MIN, f64::max);
+    let mut out = [0.0; ROWS];
+    for (r, x) in out.iter_mut().enumerate().take(SPOT_ROOM.len()) {
+        *x = (SPOT_SHARP * (score(r) - top)).same_exp();
+    }
+    let all: f64 = out.iter().sum();
+    out.map(|x| x / all)
+}
+
+/// A group's odds for a boy of this talent by where he plays, or by every
+/// spot he may end up at. Polynesian players read the Asian and Pacific
+/// Islander column (more linemen); the three Asian American groups are too
+/// few on rosters to measure and get none (A22).
+fn place_odds(plays: Plays, e: Ethnicity, talent_z: f64) -> f64 {
+    match plays {
+        Plays::Anywhere => 1.0,
+        Plays::At(p) => position_odds(row_of(p), e, talent_z),
+        Plays::Rated(rates) => {
+            spot_chances(rates).iter().enumerate().map(|(r, c)| c * position_odds(r, e, talent_z)).sum()
+        }
+    }
+}
+
+/// A group's odds at a position's row for a boy of this talent.
+fn position_odds(row: usize, e: Ethnicity, talent_z: f64) -> f64 {
     let col = match e {
         Ethnicity::White => 0,
         Ethnicity::Black => 1,
@@ -504,7 +559,7 @@ pub fn scratch(p: &crate::player::Player, state: usize, z: f64, pos: Position, k
     SCRATCH.lock().unwrap().push((p.id, state as u8, z as f32, pos.index() as u8, knack, f.map(|x| x as f32)));
 }
 
-pub fn player_ethnicity(state: usize, talent_z: f64, position: Option<Position>, rng: &mut Rng) -> Ethnicity {
+pub fn player_ethnicity(state: usize, talent_z: f64, plays: Plays, rng: &mut Rng) -> Ethnicity {
     let s = shares(state);
     let up = ramp(talent_z, LEAN_RAMP);
     let (black, hispanic) = state_lean(state, talent_z);
@@ -512,7 +567,7 @@ pub fn player_ethnicity(state: usize, talent_z: f64, position: Option<Position>,
         .iter()
         .enumerate()
         .map(|(k, &e)| {
-            let odds = position.map_or(1.0, |p| position_odds(p, e, talent_z));
+            let odds = place_odds(plays, e, talent_z);
             let home = match e {
                 Ethnicity::Black => black,
                 Ethnicity::Hispanic => hispanic,
@@ -688,18 +743,18 @@ mod tests {
     #[test]
     fn the_draw_follows_each_positions_odds() {
         let ga = geo::STATE_CENTERS.iter().position(|c| c.0 == "GA").expect("Georgia");
-        let black = |pos: Option<Position>| {
+        let black = |plays: Plays| {
             let mut rng = Rng::new(11);
             let n = 20_000;
-            (0..n).filter(|_| player_ethnicity(ga, 0.0, pos, &mut rng) == Ethnicity::Black).count() as f64 / n as f64
+            (0..n).filter(|_| player_ethnicity(ga, 0.0, plays, &mut rng) == Ethnicity::Black).count() as f64 / n as f64
         };
-        let any = black(None);
+        let any = black(Plays::Anywhere);
         let (rb, cb, qb, te, k) = (
-            black(Some(Position::RB)),
-            black(Some(Position::CB)),
-            black(Some(Position::QB)),
-            black(Some(Position::TE)),
-            black(Some(Position::K)),
+            black(Plays::At(Position::RB)),
+            black(Plays::At(Position::CB)),
+            black(Plays::At(Position::QB)),
+            black(Plays::At(Position::TE)),
+            black(Plays::At(Position::K)),
         );
         assert!(rb > any + 0.15 && cb > any + 0.15, "backs {rb:.2}, corners {cb:.2}, all {any:.2}");
         assert!(qb < any - 0.15 && te < any - 0.15, "quarterbacks {qb:.2}, tight ends {te:.2}, all {any:.2}");
@@ -757,7 +812,7 @@ mod tests {
                 let z = (seed % 7) as f64 * 0.5;
                 let mut a = Rng::new(seed ^ ((state as u32) << 20));
                 let mut b = a.clone();
-                let new = player_ethnicity(state, z, None, &mut a);
+                let new = player_ethnicity(state, z, Plays::Anywhere, &mut a);
                 let up = ramp(z, LEAN_RAMP);
                 let (black, hispanic) = state_lean(state, z);
                 let home = |e: Ethnicity| match e {
