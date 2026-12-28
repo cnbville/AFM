@@ -2710,7 +2710,15 @@ pub fn athletes(w: &World) -> Vec<Athlete> {
     spotted(w, h, eye, &by).into_iter().filter(|a| !w.scouting.own.athletes.iter().any(|t| t.key == a.key)).collect()
 }
 
-/// The athletes a school's staff spots this year, by key.
+/// An athlete's talent draw as a football player, from the athlete he is.
+fn talent(truth: f64) -> f64 {
+    (truth - 10.0) / 3.0
+}
+
+/// The athletes a school's staff spots this year, by key. His ethnicity
+/// reads the talent and the spot he'd bring to football, as a new boy's
+/// does; until 2026-12-28 every one was drawn as an average boy with no
+/// spot, though the ones who come out are good enough for college football.
 fn spotted(w: &World, h: usize, eye: f64, by: &str) -> Vec<Athlete> {
     let school = &w.high_schools[h];
     let season = w.dates.season;
@@ -2728,8 +2736,8 @@ fn spotted(w: &World, h: usize, eye: f64, by: &str) -> Vec<Athlete> {
         let mut rng = Rng::new(key as u32 ^ (key >> 32) as u32);
         let eth = crate::world::ethnicity::player_ethnicity(
             school.state,
-            0.0,
-            crate::world::ethnicity::Plays::Anywhere,
+            talent(tools_true),
+            crate::world::ethnicity::Plays::At(SPORTS[sport].1),
             &mut rng,
         );
         let grade = (u(4) * 3.0) as i32; // 0 sophomore .. 2 senior
@@ -2789,7 +2797,7 @@ pub(crate) fn ai_athletes(w: &mut World) {
             a.key,
             a.pos,
             SPORTS[a.sport].2,
-            (a.truth - 10.0) / 3.0,
+            talent(a.truth),
             SPORTS[a.sport].3,
         );
     }
@@ -2825,7 +2833,7 @@ pub fn recruit_athlete(w: &mut World, key: u64) -> Result<String, String> {
         key,
         a.pos,
         SPORTS[a.sport].2,
-        (a.truth - 10.0) / 3.0,
+        talent(a.truth),
         SPORTS[a.sport].3,
     );
     let id = w.people[i].player.id;

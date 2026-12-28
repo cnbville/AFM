@@ -3205,13 +3205,13 @@ fn new_kid(
         player.original_potential,
         z,
     );
-    let snaps = knack
-        && !player.position.kicks()
-        && ethnicity::takes_up_snapping(z, season::key_uniform(u64::from(seed_world) ^ 0x5A4B, u64::from(id)));
+    let rates = crate::athlete::rates_at(&player);
+    let snapping = rates[crate::positions::Position::LS.index()];
+    let roll = season::key_uniform(u64::from(seed_world) ^ 0x5A4B, u64::from(id));
+    let snaps = knack && !player.position.kicks() && ethnicity::takes_up_snapping(snapping, z, roll);
     // Drawn with the odds of every spot he may end up at (A25): how he rates
     // at each, not only the one his body fits best today. A kicker's or a
     // snapper's craft is settled already.
-    let rates = crate::athlete::rates_at(&player);
     let plays = if snaps {
         ethnicity::Plays::At(crate::positions::Position::LS)
     } else if player.position.kicks() {

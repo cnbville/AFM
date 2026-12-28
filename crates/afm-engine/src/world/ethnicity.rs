@@ -321,12 +321,13 @@ const STATE_LEAN: [(&str, f64, f64, f64); 51] = [
 /// talent, a little more for more talent. Nobody's body is built as a
 /// snapper, so the knack is what marks him; about 4% of boys have it.
 pub const SNAPPER_KNACK: f64 = 1.25;
-/// The talent draws over which a boy with the knack goes from surely giving
-/// himself to snapping to surely giving himself to a regular position. The
-/// better he is, the likelier a college wants him at his own spot: of the
-/// college players with the knack, 6 in 10 snap at a draw under 0.5, 1 in 4
-/// at 1.4 and 1 in 20 above 2 (two full worlds, seeds 859 and 863).
-const SNAPPER_RAMP: (f64, f64) = (0.75, 2.5);
+/// The snapping rating a boy's talent has to be beaten by, at a talent draw
+/// of 0 and for each point of it, before snapping is as good a road as his
+/// own position (even chances), and the points from never to always. Of the
+/// boys with the knack in FBS, FCS and the NFL these keep 9 in 10 who snapped
+/// and 1 in 3 of those who played elsewhere (four full worlds).
+const SNAPPER_BAR: (f64, f64) = (26.0, 18.0);
+const SNAPPER_WIDTH: f64 = 14.0;
 
 /// Whether a boy has a snapper's knack when he is made (see `SNAPPER_KNACK`).
 pub fn snapper_knack(long_snapping_ceiling: f64, talent: f64, talent_z: f64) -> bool {
@@ -334,15 +335,18 @@ pub fn snapper_knack(long_snapping_ceiling: f64, talent: f64, talent_z: f64) -> 
 }
 
 /// Whether a boy with the knack takes up snapping as his craft, the way real
-/// snappers work at it for years with their own coaches and camps; `roll` is
-/// his own keyed number, 0 to 1. A boy who does draws with the snapper's
-/// odds, and the camps find their snappers among these boys only
-/// (`recruiting::camp_rankings`), so the odds and the spot go together.
-/// Before, every boy with the knack carried the snapper's odds (real ones
-/// are 94% white) and four in five college players with it played another
-/// position. Nothing here reads his ethnicity.
-pub fn takes_up_snapping(talent_z: f64, roll: f64) -> bool {
-    roll >= ramp(talent_z, SNAPPER_RAMP)
+/// snappers work at it for years with their own coaches and camps: likelier
+/// the better his snapping is headed (`snapping`, his long snapper's rating
+/// in `athlete::rates_at`), rarer the better he is, since a college wants
+/// him at his own spot. `roll` is his own keyed number, 0 to 1. A boy who
+/// does draws with the snapper's odds, and the camps find their snappers
+/// among these boys only (`recruiting::camp_rankings`), so the odds and the
+/// spot go together. Before, every boy with the knack carried the snapper's
+/// odds (real ones are 94% white) and four in five college players with it
+/// played another position. Nothing here reads his ethnicity.
+pub fn takes_up_snapping(snapping: f64, talent_z: f64, roll: f64) -> bool {
+    let over = snapping - SNAPPER_BAR.0 - SNAPPER_BAR.1 * talent_z;
+    roll < 0.5 + over / SNAPPER_WIDTH
 }
 
 /// How much likelier a group is among the men who end up at a position than
@@ -364,46 +368,47 @@ pub fn takes_up_snapping(talent_z: f64, roll: f64) -> bool {
 /// tables had to be fitted again whenever a lane moved who plays where. A row
 /// now means the men who end up there (`spot_chances`), which changed what
 /// the white and Black columns stand for, so those were set once more, on two
-/// full worlds together (seeds 859 and 863, 58,000 players).
+/// full worlds together (188,000 FBS, FCS and NFL players on seeds 7, 859,
+/// 863, 877 and 887), so that no one world's luck is in them.
 /// Sizes proposed, not confirmed.
 const ODDS_LOW: [[f64; 4]; 11] = [
-    [1.5, 0.0828, 0.74, 0.74],
-    [0.759, 1.58, 0.377, 0.58],
-    [1.2, 0.516, 0.488, 0.53],
-    [3.91, 0.0987, 0.136, 0.63],
-    [1.55, 0.198, 1.76, 1.53],
-    [0.558, 0.479, 0.324, 1.84],
-    [1.97, 0.388, 0.343, 1.11],
-    [0.257, 2.32, 0.308, 0.58],
-    [5.93, 0.00797, 9.04, 1.42],
-    [2.92, 0.00817, 0.333, 0.11],
-    [3.08, 0.00909, 0.682, 0.58],
+    [1.39, 0.0993, 0.74, 0.74],
+    [0.812, 1.51, 0.377, 0.58],
+    [1.32, 0.507, 0.488, 0.53],
+    [3.61, 0.121, 0.136, 0.63],
+    [1.63, 0.237, 1.76, 1.53],
+    [0.558, 0.486, 0.324, 1.84],
+    [1.61, 0.413, 0.343, 1.11],
+    [0.273, 3.11, 0.308, 0.58],
+    [5.89, 0.00802, 9.04, 1.42],
+    [2.95, 0.00828, 0.333, 0.11],
+    [2.84, 0.00905, 0.682, 0.58],
 ];
 const ODDS_MID: [[f64; 4]; 11] = [
-    [2.93, 0.0494, 0.684, 0.74],
-    [0.509, 2.05, 0.408, 0.58],
-    [0.553, 0.928, 0.491, 0.53],
-    [5.44, 0.0685, 0.135, 0.63],
-    [1.72, 0.149, 1.61, 1.53],
-    [0.304, 0.59, 0.33, 1.84],
-    [2.38, 0.359, 0.33, 1.11],
-    [0.243, 1.8, 0.288, 0.58],
-    [5.78, 0.00777, 9.92, 1.42],
-    [2.95, 0.00798, 0.395, 0.11],
-    [3.46, 0.00922, 0.698, 0.58],
+    [3.97, 0.0473, 0.684, 0.74],
+    [0.483, 2.18, 0.408, 0.58],
+    [0.529, 0.894, 0.491, 0.53],
+    [6.77, 0.0714, 0.135, 0.63],
+    [2.02, 0.14, 1.61, 1.53],
+    [0.315, 0.477, 0.33, 1.84],
+    [2.87, 0.301, 0.33, 1.11],
+    [0.28, 1.68, 0.288, 0.58],
+    [5.87, 0.00775, 9.92, 1.42],
+    [2.93, 0.0081, 0.395, 0.11],
+    [3.92, 0.00885, 0.698, 0.58],
 ];
 const ODDS_HIGH: [[f64; 4]; 11] = [
-    [2.26, 0.0634, 0.638, 0.74],
-    [0.826, 1.11, 0.438, 0.58],
-    [0.563, 0.815, 0.499, 0.53],
-    [4.21, 0.0719, 0.133, 0.63],
-    [2.23, 0.103, 1.6, 1.53],
-    [0.278, 0.392, 0.342, 1.84],
-    [1.63, 0.399, 0.324, 1.11],
-    [0.337, 1.41, 0.279, 0.58],
-    [7.54, 0.00768, 8.96, 1.42],
-    [3.21, 0.00748, 0.465, 0.11],
-    [3.31, 0.00869, 0.716, 0.58],
+    [2.08, 0.0907, 0.638, 0.74],
+    [0.831, 1.13, 0.438, 0.58],
+    [0.521, 0.916, 0.499, 0.53],
+    [3.68, 0.0942, 0.133, 0.63],
+    [2.21, 0.114, 1.6, 1.53],
+    [0.224, 0.383, 0.342, 1.84],
+    [1.25, 0.434, 0.324, 1.11],
+    [0.336, 1.81, 0.279, 0.58],
+    [8.42, 0.00758, 8.96, 1.42],
+    [3.32, 0.00732, 0.465, 0.11],
+    [3.63, 0.00828, 0.716, 0.58],
 ];
 
 /// Where a talent draw sits on a ramp, 0 to 1.
@@ -433,9 +438,10 @@ const ROWS: usize = 11;
 /// What is known of where he plays when his ethnicity is drawn.
 #[derive(Clone, Copy, Debug)]
 pub enum Plays<'a> {
-    /// Nothing: an athlete from another sport.
+    /// Nothing: the plain draw of his state and talent.
     Anywhere,
-    /// A grown man at his spot, or a boy set on one craft (`takes_up_snapping`).
+    /// A grown man at his spot, a boy set on one craft (`takes_up_snapping`),
+    /// or an athlete from another sport, whose tools say where he'll play.
     At(Position),
     /// A boy who hasn't played yet, by how he rates at every spot
     /// (`athlete::rates_at`).
@@ -745,9 +751,9 @@ mod tests {
     /// snapping his craft, down to never.
     #[test]
     fn the_best_boys_leave_snapping_to_others() {
-        let share = |z: f64| (0..1000).filter(|k| takes_up_snapping(z, *k as f64 / 1000.0)).count();
-        assert_eq!((share(0.0), share(0.75), share(2.5), share(3.0)), (1000, 1000, 0, 0));
-        assert!((300..400).contains(&share(1.9)), "{}", share(1.9));
+        let share = |ls: f64, z: f64| (0..1000).filter(|k| takes_up_snapping(ls, z, *k as f64 / 1000.0)).count();
+        assert_eq!((share(60.0, 1.0), share(56.0, 2.5)), (1000, 0));
+        assert!(share(58.0, 1.9) < share(62.0, 1.9) && share(62.0, 1.9) < share(62.0, 1.7));
         assert!(snapper_knack(60.0, 45.0, 1.0) && !snapper_knack(50.0, 45.0, 1.0));
     }
 
