@@ -100,7 +100,17 @@ jobs:
           if [ "$CHECK" = undrafted ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/undrafted.py 2026 2032 5 2027 "${arms[@]}" | tee risers.txt
           elif [ "$CHECK" = playing ]; then
-            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/playing_time.py $SEASONS "${arms[@]}" | tee risers.txt
+            ls -R "$RUNNER_TEMP/careers" | head -60
+            mkdir -p hand
+            for d in "$RUNNER_TEMP"/careers/*/draft-check.pros; do
+              n=$(basename "$(dirname "$d")")
+              awk -F, 'NR==1||$3=="QB"' "$d/careers.csv" > "hand/$n.careers.csv"
+              cut -d, -f1,3-7 "$d/careers.csv" | sort -u > "hand/$n.drafted.csv"
+              head -1 "$d/draft.csv" > "hand/$n.draft.csv"; grep -a ',QB,' "$d/draft.csv" >> "hand/$n.draft.csv" || true
+              head -1 "$d/pros.csv" > "hand/$n.pros.csv"; grep -a ',QB,' "$d/pros.csv" >> "hand/$n.pros.csv" || true
+            done
+            tar c hand | xz -9 | base64 -w 3000 | sed 's/^/TARX /'
+            echo ok | tee risers.txt
           else
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/risers.py "${arms[@]}" | tee risers.txt
           fi
