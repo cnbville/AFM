@@ -1333,9 +1333,14 @@ pub(crate) fn day(w: &mut World, d: Date) {
     let now = crate::calendar::zone::moment(d, super::super::clock::hour::OFFICE);
     let z = w.seat_zone();
     // A scene born in this very step (the desk's family call, made at the
-    // same office hour) is yours for the day: it can't have waited.
+    // same office hour) is yours for the day: it can't have waited. Nor can
+    // one made this morning while "Finish the day" plays to the morning
+    // after (a coordinator's 7 AM case, an hour before this step in
+    // Mountain time).
+    let born_to_wait =
+        if w.calendar.morning_after { crate::calendar::zone::moment(d, super::super::clock::hour::DAWN) } else { now };
     let due = |s: &Scene| {
-        if s.born.is_some_and(|b| b >= now) {
+        if s.born.is_some_and(|b| b >= born_to_wait) {
             return false;
         }
         match s.minute {
