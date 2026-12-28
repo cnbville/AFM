@@ -6,6 +6,8 @@ How staffs seat the Mike, the Will and the Sam (`spots.rs`, `job_worth`; `game/f
 
 What a linebacker's Football IQ, Communication and Traffic do and who makes the defense's calls (the Mike's skills; `game/scrimmage.rs`, `makes_the_call`, `mind`, `CALL_*`; `game/sim.rs`, `wade`, `SIFT`, `Agent::eye`) checked over main 86542524 on 2026-12-26, before it merged.
 
+The man who needs the ball (personality step 4; `game/wants_ball.rs`; `game/flow.rs`, `read_waits`, `settle_balls`, `feed_look`) checked over main a622231 on 2026-12-28, before it merged.
+
 Effort when the ball isn't his (personality step 3; `game/sim.rs`, `effort`; `game/scrimmage.rs`, `set_effort`) checked over main 40284c18 on 2026-12-26, before it merged.
 
 How a screen plays out (screens at their real share; `game/scrimmage.rs`, `SCREEN_*`, `screen_lead`, `most_dangerous`, `keys_screen`; `game/sim.rs`, `CONVOY_SLIP`) checked over main 9476aa19 on 2026-12-26, before it merged.
@@ -496,6 +498,19 @@ What a receiver's, a tight end's and a back's Motor is worth (`game/sim.rs`, `ef
 - The chase after a turnover: the chase rule every man has ("Pursuit, elusiveness, broken tackles and tackling").
 - Where you see it: film study asks "Does he play hard when the ball goes away?" for the three spots, and the snaps that show it are the ones the engine read it on (`PlayRecord::motor`); his Data tab counts the long runs he sprang.
 - What it measures: `docs/match-engine.md`, "Effort when the ball isn't his".
+
+### The man who needs the ball (personality step 4, 2026-12-28)
+A receiver, tight end or back who works less for the others the longer he waits for a ball (`game/wants_ball.rs`; every size proposed, not confirmed).
+- Who: need = 0.7 x ego - 0.5 x professionalism, each in spreads of 3.5 from 10 on the 1-20 scale, smooth from 0 at 0.2 to 1 at 1.8 (`need_of`, `EGO`, `PROFESSIONAL`, `NEED`). 0 for three NFL men in four, two college men in three and three high schoolers in five; nothing is kept for them and their games play as before.
+- His wait: the balls his place on the depth chart should have brought him since his last one (`share`: a receiver or tight end for each pass he is on the field for, a back for each play; what the game's own places get at each level). A ball he has ends it, one thrown his way that he doesn't get leaves 0.4 of it (`AFTER_MISS`).
+- What it takes: his need x a smooth rise from a wait of 1 to 3 (`WAIT`, `Wait::sour`), and all of it takes 2 spreads of Motor from his effort (`COAST`, read in `Sim::effort`, so everything under "Effort when the ball isn't his" follows, and the passer's first look still runs for the ball). His mood, money and belief are in his fire already and aren't read again.
+- His bench sees it from 0.3 (`SHOWS`), with one line in your game's feed that says why, and again only after it was over. His staff takes it up at most twice a game (`TAKEN_UP`), when he is off the field.
+- Call one for him (`Answer::Feed`): the passer looks at him first on the next two passes on first or second down that send him out (`feed_look`, `first_look::Tag::Feed`), unless a ball finds him sooner; a back goes in for the next three snaps he can (`situational_back`). A man promised a deep shot still comes first.
+- A word (`Answer::Word`): takes up to half of it away by how much of a calm, straight word reaches him (`WORD`, `talk::Landing::ear`), 13% less of that with each chance after (`WORD_KEEP`).
+- Keep the plan: nothing.
+- An AI staff chooses by its makeup (`choose`): the call more for a better receiver and by a less strict head coach, the word more by one who motivates men, the plan more by a strict one. About 25, 45 and 30 of 100.
+- Yours comes to you at a stoppage while they have the ball (`Pending::ball`, `Input::Ball`; "decisions" in your stops): the furthest gone (`pick_your_ball`). He comes before a word after a mistake, since a word is due after most drives and one man comes to you at a stoppage; your staff has that word and sees to the others. A coordinator of the offense has all three answers, a position coach his own men's word or plan. Unanswered, your staff chooses. The record keeps each one (`talk::Record::balls`).
+- What it measures: `docs/match-engine.md`, "The man who needs the ball"; `ball_check` runs it again.
 
 ## The catch and the contested catch
 

@@ -44,6 +44,9 @@ pub enum Tag {
     Word,
     /// The week's plan: the passing game runs through him.
     Plan,
+    /// He has waited too long for a ball, and the staff calls one for him
+    /// (`wants_ball`).
+    Feed,
 }
 
 /// The first look named on a call: one of the offense's men, or whoever a
