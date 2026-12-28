@@ -3253,7 +3253,7 @@ The red zone at the NFL (`match_check`, the test league, 2,000 games on each of 
 | red zone completion | 65.5% | 62.4% | 60.4% |
 | a touchdown a red zone throw | 28.9% | 27.5% | 24.6% |
 | touchdowns a trip | 68.5% | 63.9% | 59.8% |
-| trips a team game | 3.63 | 3.56 | 3.98 |
+| trips a team game | 3.63 | 3.56 | 3.29 (3.98 counted the try after a touchdown too) |
 | points a drive | 2.75 | 2.64 | 2.00 |
 | pass and rush touchdowns a team game | 2.24, 0.97 | 2.12, 0.85 | 1.46, 0.91 |
 | field goal tries a team game | 1.85 | 1.94 | 1.85 |
@@ -6751,6 +6751,7 @@ Sizes proposed, not confirmed.
 
 **The fix** (`afm_tools::league`, only tools; no career's game changes).
 - Every man comes out of the class sim (`career::watch_cohort`), the model a world runs on: made, placed, coached, recruited and drafted, seen as he goes into a season at the level. The class sim now coaches his habits as a world's staffs do (`career.rs`, `habit_staff`); its ratings don't move.
+- The men come from 32 national classes at the NFL and 4 at the other levels (`league_men.rs`, since 2026-12-28; two and one before). The two NFL classes were in every league on every seed, so their luck moved every NFL number written before that date: by 0.18 yards a pass and 0.39 sacks a team game, one standard deviation. Today's numbers beside real life, over 12 leagues a level: `docs/engine-baseline.md`.
 - Teams are filled to a world's depth chart (`league_chart.rs`): what the first, second and third man at each position are rated, how many men a team carries, the staff's ratings, schemes and shells, and how long a line has played together. Measured with `league_check table` on worlds 661 and 659 (high school and the small colleges on 661).
 - `AFM_OLD_LEAGUE=1` gives the old league back, to read an older number again.
 

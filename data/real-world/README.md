@@ -603,6 +603,11 @@ Checks that differ from the code (results-changing, so not changed here): Christ
 - What it shows: screens 0.034 a team game, play action 0.035 (0.019 of it out of the pocket, mostly boots), RPOs 0.027, other dropbacks 0.018 (0.008 out of the pocket, the scramble drill). Per 1,000 passes thrown past the line: dropbacks in the pocket 0.56, out of it 3.7; play action in the pocket 4.5, out of it 13.0.
 - Gaps: no college split (cfbfastR's play text has no RPO or play action flag); nflverse's `penalty_type` keeps accepted fouls only, so the declined ones (`match_check`'s 0.175 flagged, 2021-25) have no split.
 
+### nfl_baseline.json (what the engine's NFL baseline is read against)
+- NFL 2021-25 regular seasons, season by season, from nflverse play by play (`scripts/nfl_baseline.py`), every row counted as `match_check` counts the engine's: whole yards, sacks and scrambles apart from throws and runs, kneels and spikes out.
+- Red zone trips are 3.29 a team game, not `engine_targets.json`'s 3.98: that file counted a touchdown from outside the 20 as a trip, because the try after it starts at the 15.
+- Used by `match_check nfl` and `tools/engine-baseline/baseline.py` (`docs/engine-baseline.md`).
+
 ### playing_time.json (who plays in the NFL, by age and draft slot)
 
 - Made by `scripts/playing_time.py` (its head names the downloads) on 2026-12-27: nflverse's players, draft picks, weekly rosters and snap counts, 2013-2025. Snaps on offense and defense and places on a roster by position and age, snaps by year in the league, a drafted man's share of his side's snaps in his first four years by pick, and how old the drafted are. Age is the season less the year he was born.
