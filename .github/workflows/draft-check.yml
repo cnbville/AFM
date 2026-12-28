@@ -179,11 +179,6 @@ jobs:
             target/release/draft_need_check demand "$f" "$DRAFTS" 2>&1 | tee draft-check.txt
           fi
           { echo '```'; cat draft-check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      # Scratch: the classes and careers through the log.
-      - name: Hand over
-        if: always()
-        run: |
-          mkdir -p hand && cp draft-check.pros/*.csv hand/ && tar c hand | xz -T4 -6 | base64 -w 4000 | sed 's/^/TARX /'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
