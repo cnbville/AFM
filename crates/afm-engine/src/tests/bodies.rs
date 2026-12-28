@@ -90,9 +90,9 @@ fn only_clearly_unrelated_skills_stop_growing() {
 #[test]
 fn a_backs_quickness_holds_through_26() {
     for key in [Attr::Speed, Attr::Acceleration, Attr::Agility, Attr::Elusiveness] {
-        assert!(!declines(Position::RB, 0.0, key, 26.0), "{key:?} still holds the season he is 26");
-        assert!(declines(Position::RB, 0.0, key, 27.0), "{key:?} starts to go the season he is 27");
-        assert!(declines(Position::WR, 0.0, key, 27.0), "as a receiver's {key:?} does");
+        assert!(!declines(Position::RB, 0.0, key, 26.0, false), "{key:?} still holds the season he is 26");
+        assert!(declines(Position::RB, 0.0, key, 27.0, false), "{key:?} starts to go the season he is 27");
+        assert!(declines(Position::WR, 0.0, key, 27.0, false), "as a receiver's {key:?} does");
     }
 }
 

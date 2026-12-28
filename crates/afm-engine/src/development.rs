@@ -416,6 +416,8 @@ pub(crate) struct GrowthCtx {
     pub aptitude: f64,
     /// The level the year opened at.
     pub level: Level,
+    /// How much a quarterback's year in the NFL teaches him (`pro_lesson`).
+    pub pro_lesson: f64,
 }
 
 /// The reads a player learns from teaching and film, which his learning
@@ -511,6 +513,7 @@ impl GrowthCtx {
                 * self.morale_mult
                 * if profile.group == AttributeGroup::Physical { self.physical_mult } else { 1.0 }
                 * aptitude_mult(key, self.aptitude)
+                * if profile.group == AttributeGroup::Physical { 1.0 } else { self.pro_lesson }
                 * project_cost,
             0.0,
             0.5,
@@ -586,11 +589,12 @@ pub fn weight_room_pace(hs: bool, work_ethic: f64, physical: f64) -> f64 {
 
 /// Whether an attribute is past its decline onset this year, by the
 /// ageing step's rule.
-pub(crate) fn declines(position: crate::positions::Position, longevity: f64, key: Attr, age: f64) -> bool {
-    age + 1.0 - decline_onset(position, longevity, key) > 0.0
+pub(crate) fn declines(position: crate::positions::Position, longevity: f64, key: Attr, age: f64, open: bool) -> bool {
+    age + 1.0 - decline_onset(position, longevity, key, open) > 0.0
 }
 
-/// Years past its decline age after which the body loses the same each year.
+/// Years past its decline age after which the body loses the same each year,
+/// and a quarterback's craft with it (`real_qb_years`).
 /// Real legs do: baseball's sprint speed falls about half a percent a year
 /// from the late twenties to the middle thirties, 0.13 to 0.16 feet a second
 /// and 0.21 at 33 (`data/real-world/nfl_ageing.json`), about 2 points of
@@ -601,9 +605,56 @@ pub const BODY_LEVELS: f64 = 2.5;
 /// The age an attribute starts to decline: its own, a year or more later or
 /// earlier by how his body is made (`longevity`), and by his position, whose
 /// bodies and whose craft each have their own years.
-fn decline_onset(position: crate::positions::Position, longevity: f64, key: Attr) -> f64 {
+fn decline_onset(position: crate::positions::Position, longevity: f64, key: Attr, open: bool) -> f64 {
     let at = position.profile();
-    key.profile().decline_age + longevity + if key.fades_with_body() { at.body_aging_offset } else { at.aging_offset }
+    let offset = if key.fades_with_body() {
+        at.body_aging_offset
+    } else if real_qb_years(position, open) {
+        QB_CRAFT_AGES
+    } else {
+        at.aging_offset
+    };
+    key.profile().decline_age + longevity + offset
+}
+
+/// Whether he is a quarterback of a standard career, whose years are read
+/// against real quarterbacks' (`pro_lesson`, `QB_CRAFT_AGES`). An open
+/// career learns by its own rules (`open_learning`) and keeps its ages.
+fn real_qb_years(position: Position, open: bool) -> bool {
+    position == Position::QB && !open
+}
+
+/// Years added to the decline age of what a quarterback has learned: his
+/// throws and reads start to go at about 33. Real quarterbacks play as well
+/// at 33 as at 24, are worth 0.05 expected points a dropback less at 34 and
+/// 35 and 0.11 less at 39, the same men on both sides
+/// (`data/real-world/qb_careers.json`), about 3 and 6 points of overall.
+/// Until 2026-12-28 it was 3 years later instead (`aging_offset`), so
+/// nothing went before 37 and men of 31 and older took half the snaps (real
+/// a third). Proposed, not confirmed.
+const QB_CRAFT_AGES: f64 = -2.0;
+
+/// How much of a year's growth a quarterback's first NFL season is worth
+/// beside a usual one, and what each season after it keeps of the one
+/// before. The pro game is new to him once: real quarterbacks gain 0.05
+/// expected points a dropback from their first season to their second,
+/// about 3 points of overall, and nothing after it
+/// (`data/real-world/qb_careers.json`). Until 2026-12-28 every season taught
+/// as much as the first until he was 30, so a first-round pick was behind
+/// the usual starter until his fifth. Proposed, not confirmed.
+const PRO_LESSON: f64 = 2.6;
+const PRO_LESSON_KEPT: f64 = 0.58;
+
+/// How much a season teaches a man of his craft and his reads, beside a
+/// usual year: a quarterback's by the NFL seasons behind him
+/// (`PRO_LESSON`), everyone else's 1. `opened` is whether this season is in
+/// his record already.
+pub(crate) fn pro_lesson(p: &Player, position: Position, level: Level, opened: bool) -> f64 {
+    if level != Level::NFL || !real_qb_years(position, p.learning.is_some()) {
+        return 1.0;
+    }
+    let seasons = p.history.iter().filter(|h| h.level == Level::NFL).count();
+    PRO_LESSON * PRO_LESSON_KEPT.same_powi(seasons.saturating_sub(usize::from(opened)) as i32)
 }
 
 /// Where age has a man on a rating, for the screens' reasons.
@@ -620,7 +671,7 @@ pub enum AgeOn {
 /// Where age has him on a rating `ahead` years from now.
 pub fn age_on(p: &Player, key: Attr, ahead: u32) -> AgeOn {
     let age = f64::from(p.age + ahead);
-    if declines(p.position, p.longevity, key, age) {
+    if declines(p.position, p.longevity, key, age, p.learning.is_some()) {
         AgeOn::Falling
     } else if growth_age_factor(age - p.bloom, key.profile().growth_window) < 0.4 {
         AgeOn::Grown
@@ -630,8 +681,8 @@ pub fn age_on(p: &Player, key: Attr, ahead: u32) -> AgeOn {
 }
 
 /// The age a rating usually starts to fall at a position.
-pub fn usual_decline_age(position: crate::positions::Position, key: Attr) -> f64 {
-    decline_onset(position, 0.0, key)
+pub fn usual_decline_age(position: crate::positions::Position, key: Attr, open: bool) -> f64 {
+    decline_onset(position, 0.0, key, open)
 }
 
 /// Positions a player really moves to from each spot (update 3, A6): what
@@ -1520,6 +1571,9 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     // Reading defenses, poise and route timing keep deepening with real snaps
     // well after the body has stopped growing: veterans earn new ceiling and
     // most of it shows up on the field straight away.
+    // A quarterback has seen most of it after his first pro seasons
+    // (`pro_lesson`).
+    let pro_lesson = pro_lesson(player, position, ctx.level, false);
     if (21.0..=31.0).contains(&age) && ctx.trouble.is_none() {
         let snaps_share = match (ctx.snaps, pt) {
             (Some(x), _) => clamp(x, 0.2, 1.0),
@@ -1532,7 +1586,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             if profile.experience < 0.6 {
                 continue;
             }
-            let learned = rng.range(0.0, 1.2) * profile.experience * snaps_share * snaps_factor;
+            let learned = rng.range(0.0, 1.2) * profile.experience * snaps_share * snaps_factor * pro_lesson.min(1.0);
             if unrelated(position, key, false) {
                 continue;
             }
@@ -1631,6 +1685,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         cost_mask: player.prog.project().map_or(0, |a| crate::progression::cost_mask(position, a)),
         aptitude: aptitude_lean(personality.traits.aptitude),
         level: ctx.level,
+        pro_lesson,
     };
     // Speed and burst come with the body (S4): what his growing body has
     // reached by the end of the year, he has.
@@ -1686,7 +1741,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         // draw is still taken, so every later draw is the one it was.
         if ctx.defer
             && crate::training::defers(player.position, key)
-            && !declines(player.position, player.longevity, key, age)
+            && !declines(player.position, player.longevity, key, age, open)
         {
             why.deferred += 1;
             continue;
@@ -1750,7 +1805,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     for key in Attr::ALL {
         let profile = key.profile();
         let physical = profile.group == AttributeGroup::Physical;
-        let years_past = age + 1.0 - decline_onset(position, player.longevity, key);
+        let years_past = age + 1.0 - decline_onset(position, player.longevity, key, open);
         if years_past <= 0.0 {
             continue;
         }
@@ -1762,7 +1817,11 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             Some(f) if f.has(key) && !physical => 1.0 - f.lift_on(key, focus_take) / 3.0,
             _ => 1.0,
         };
-        let years = if key.fades_with_body() { years_past.min(BODY_LEVELS) } else { years_past };
+        let years = if key.fades_with_body() || real_qb_years(position, open) {
+            years_past.min(BODY_LEVELS)
+        } else {
+            years_past
+        };
         let loss = profile.decline_rate
             * years
             * decline_resistance

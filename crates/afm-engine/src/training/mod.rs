@@ -288,6 +288,7 @@ impl Train {
             project,
             aptitude: crate::development::aptitude_lean(personality.traits.aptitude),
             level: self.level(),
+            pro_lesson: crate::development::pro_lesson(p, self.position(), self.level(), true),
             cost_mask: project.map_or(0, |a| crate::progression::cost_mask(self.position(), a)),
             coaching_boost: 0.5 + y.coach as f64 / 250.0,
             physical_boost: 0.5 + if y.pcoach == 0 { y.coach } else { y.pcoach } as f64 / 250.0,
@@ -327,7 +328,7 @@ fn grows(p: &Player, key: Attr) -> bool {
     }
     let t = &p.train;
     growth_age_factor(t.development_age(), key.profile().growth_window) > 0.01
-        && !declines(t.position(), p.longevity, key, t.year.age as f64)
+        && !declines(t.position(), p.longevity, key, t.year.age as f64, p.learning.is_some())
 }
 
 /// A cheap normal draw (four uniforms), for the many small installments.

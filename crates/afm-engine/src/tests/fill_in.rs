@@ -81,7 +81,11 @@ pub(super) fn club(yours: bool, pos: Position) -> (World, usize, usize, usize) {
     }
     pro::order_depth(&mut w, t);
     men.sort_by(|&a, &b| {
-        let r = |i: usize| w.people[i].player.overall() + crate::training::impression(&w.people[i].player.train);
+        let r = |i: usize| {
+            let p = &w.people[i].player;
+            // As the game reads them: a quarterback by what the club holds him for.
+            p.overall() + crate::training::impression(&p.train) + pro::held_for(&w, t, i)
+        };
         r(b).same_cmp(&r(a))
     });
     (w, t, men[0], men[n])
