@@ -2711,14 +2711,21 @@ const FUMBLE_BS: f64 = 0.025;
 const FRESH_CATCH: f64 = 0.5;
 const FRESH_CATCH_FUMBLE: f64 = 2.6;
 /// Hit that soon after the catch he hasn't turned upfield or got his feet
-/// under him (college long runs, 2026-12-24): he goes down this many times
-/// as readily once wrapped up, and his move to make a tackler miss is this
-/// many points short. He fought and dodged from the first tick like a
-/// runner with a head of steam, so 20% of catches gained nothing after the
-/// catch at either level (real NFL 25%) and too many went 1 to 4 (44%, real
-/// 34%). Proposed, not confirmed.
-const FRESH_CATCH_DOWN: f64 = 2.5;
+/// under him (college long runs, 2026-12-24): his move to make a tackler
+/// miss is this many points short. Proposed, not confirmed.
 const FRESH_CATCH_MOVE: f64 = 20.0;
+/// How far a defender reaches for a man who caught the ball less than
+/// `FRESH_CATCH` ago: (arm's length, seconds of his closing speed he covers
+/// as he reaches), in yards. He was covering or playing the ball, with no
+/// runner lined up to lunge or dive at, so he has to get to him: real
+/// tacklers first touch a receiver at 0.85 yards, nine in ten inside 1.35
+/// (NFL tracking 2022). He took him down from the runner's lunge
+/// (`open_reach`, 1.6 to 2.4 yards) in the tick of the catch, and the grip
+/// held 2.5 times as fast that soon (`FRESH_CATCH_DOWN`, gone): with his man
+/// 1.25 to 1.75 yards away a receiver was down at once, real a second later
+/// (`catch_check`; a real catch that was no screen gained 4.5 yards after
+/// it, the engine's 3.7). Proposed, not confirmed.
+const CATCH_GRAB: (f64, f64) = (1.1, 0.25);
 
 /// The loose ball (engine gaps item 4), fitted on the NFL's real fumbles
 /// (nflverse 2021-25: the defense recovers 45%, advances 28% of its
@@ -5339,6 +5346,8 @@ impl<'a> Sim<'a> {
         let (c_side, c_pos, c_vel) = (self.agents[c].side, self.agents[c].pos, self.agents[c].vel);
         // In space (past the line, no bodies around) a free man can dive.
         let in_space = (c_pos.x - self.los) * self.goal > 3.0;
+        // He has only just caught it: nobody has him lined up yet.
+        let fresh = t - self.caught < FRESH_CATCH;
         // Arm's length standing; a free man can lunge or dive a bit farther
         // at a worse chance (see first_hit).
         let mut new_tacklers = Vec::new();
@@ -5380,6 +5389,13 @@ impl<'a> Sim<'a> {
             let dist = (rel - rv.scale(back)).len();
             if dist > reach {
                 continue;
+            }
+            // At the catch he has to get to him first (`CATCH_GRAB`).
+            if fresh {
+                let closing = ((c_vel - d.vel).dot(rel) / rel.len().max(0.1)).max(0.0);
+                if dist > CATCH_GRAB.0 + CATCH_GRAB.1 * closing + wrap + arms + close + length {
+                    continue;
+                }
             }
             // A blocked defender can reach out with an arm while engaged, but
             // only while he is beating his blocker (lane SF3, scheme-fit item
@@ -5796,9 +5812,6 @@ impl<'a> Sim<'a> {
             hold += d.mass * f.max(0.3);
         }
         hazard /= resist.max(0.4);
-        if t - self.caught < FRESH_CATCH {
-            hazard *= FRESH_CATCH_DOWN;
-        }
         let n = self.fight.len();
         // One man alone may lose his grip: a broken tackle.
         if n == 1 && t - self.fight_since > 0.15 {

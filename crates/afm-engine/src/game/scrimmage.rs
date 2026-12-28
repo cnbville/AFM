@@ -3249,7 +3249,10 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         _ => res.spot,
     };
     if res.result == Result::Complete {
-        res.yac = gained_to - catch_x;
+        // Caught in the end zone, he has nowhere to run: nothing after the
+        // catch, as the books keep it (it was booked as yards lost, 0.2 a
+        // catch at the NFL).
+        res.yac = gained_to - catch_x.min(goal_line);
     }
     // A carrier nobody touched on a run, a scramble or a catch gained all
     // his yards before contact.

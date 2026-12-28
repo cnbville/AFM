@@ -6939,7 +6939,7 @@ The typical men of every position but quarterback are still the test league's. S
 **The fix:**
 - A defender goes to where the runner was heading a moment ago, at the speed he has now (`game/sim.rs`, `sees_way`, `keep_way`). The moment is 0.2 s at a 75 in his read (half Play Recognition, half Pursuit) and 0.01 s more for each point under it, from 0.06 to 0.5 (`REACT`, `REACT_READ`). The typical NFL safety reads 85 and goes with the cut after 0.10 s, the typical college starter 61, after 0.34. One rule, so the levels differ by their men. A man who has just got the ball is expected to turn upfield.
 - The alley safety fits at 7.75, attacks once the back is 2.75 past the line and comes at full speed (`game/scrimmage.rs`, `FIT_ALLEY`). The run he misses has fewer men behind it. (Since 2026-12-25 he fits at 10.5 and attacks at 4.5: these two were sized while the safeties nearer the line ran at the ball; "Who ends the runs and the catches", at the end. A corner keeps them, `FIT_CORNER`.)
-- With the cut seen late, yards after the catch rose 0.6 a catch in college, and the catch's own fault showed: a man hit as he caught it fought and dodged from the first tick like a runner at speed, so a fifth of catches gained nothing after the catch (real NFL a quarter). Hit within half a second of the catch his move is 20 points short and he goes down 2.5 times as readily (`FRESH_CATCH_MOVE`, `FRESH_CATCH_DOWN`).
+- With the cut seen late, yards after the catch rose 0.6 a catch in college, and the catch's own fault showed: a man hit as he caught it fought and dodged from the first tick like a runner at speed, so a fifth of catches gained nothing after the catch (real NFL a quarter). Hit within half a second of the catch his move is 20 points short and he goes down 2.5 times as readily (`FRESH_CATCH_MOVE`, `FRESH_CATCH_DOWN`). (The 2.5 times went 2026-12-28 and a tackler has to get to him first: "The moments after a catch" below.)
 
 **What it does** (`match_check` on world 659's own teams as they stood in October 2025; before is main a5781b7, the first with the whole match engine group in it, after is this lane over main 8b8a408; NFL 2,720 and 1,360 games, FBS 6,000 and 3,000, high school the same):
 
@@ -8083,3 +8083,73 @@ The most tackles in a season (2,500 games, seed 5) go from 163 to 175 in the NFL
 - Three corners are seated the same old way, though the nickel is off the field when the offense goes heavy. The best corner is the nickel on 8 of 32 college teams and 5 of 32 NFL teams.
 
 Every weight is proposed, not confirmed. **Test:** `crates/afm-engine/src/tests/backer_spots.rs`.
+
+## The moments after a catch (2026-12-28)
+
+**The question.** NFL passes gained 6.56 yards, real 7.09. Too few were caught (61.9%, real 64.9%), and a caught one ran half a yard short (4.66 yards after the catch, real 5.19). It stalled drives: 36.7% of third downs, real 39.8%.
+
+**Two causes, each worth about the same.** They have nothing to do with each other, so this lane fixes the first and only names the second (below, "Left").
+
+**The first: a receiver was down before anybody got to him.** Screens ran as far as real ones or farther. Every other catch gained 3.7 yards after it, real 4.5, at every depth under 15 yards. What was wrong shows once catches are read by how near the nearest defender is a tenth of a second before the ball arrives (caught at the line or past it, no screens; real: 5,320 catches in NFL player tracking, 2022 weeks 1 to 9, `data/real-world/after_catch.json`; the game's from its own frames, 1,000 games):
+
+| Nearest defender, yards | Down within 0.2 s, before | Now | Real | Yards after, before | Now | Real |
+|---|---|---|---|---|---|---|
+| 1.25 to 1.75 | 92% | 60% | 9% | 1.5 | 2.9 | 3.0 |
+| 1.75 to 2.5 | 77% | 41% | 3% | 2.1 | 3.7 | 3.7 |
+| 2.5 to 3.5 | | 26% | 3% | | 4.3 | 4.1 |
+| 3.5 to 5 | | 11% | 2% | | 5.3 | 5.3 |
+
+A defender lunges or dives at a runner from 1.6 to 2.4 yards, which is right for one he has lined up. He did the same to a man who had caught the ball that very tick, and the grip then held 2.5 times as fast for half a second. So everybody who caught one with a man a step off was tackled where he stood. Real tacklers have to get there: they first touch a receiver at 0.86 yards, nine in ten inside 1.4.
+
+**What was built** (`game/sim.rs`, `tackles`):
+
+- **For half a second after the catch a defender reaches 1.1 yards and a quarter second of his closing speed** (`CATCH_GRAB`), and the few inches his Tackling, his arms and his Dynamic Links give him in any tackle. So a man breaking on the ball still hits him as he catches it, and one trailing a step behind has to run him down. Better tacklers, longer arms and faster men still get there first.
+- **The grip that held 2.5 times as fast is gone** (`FRESH_CATCH_DOWN`, college long runs lane). It was sized to make enough catches gain nothing. The receiver's move is still 20 points short that soon.
+- **A catch in the end zone has no yards after it** (`game/scrimmage.rs`, `run_snap`). The book took the yards from the catch back to the goal line off him, 0.2 a catch at the NFL. nflverse counts none.
+
+**The games** (12 test leagues of 1,000 games a level before and after, the same men on both sides; `docs/engine-baseline.md` has every row):
+
+| A team game | NFL before | Now | Real | FBS before | Now | Real | FCS before | Now | Real | High school before | Now | Real |
+|---|---| --- |---|---| --- |---|---| --- |---|---| --- |---|
+| Points | 22.7 | 23.8 | 22.5 | 25.7 | 26.7 | 27.0 | 26.2 | 27.2 | 26.3 | 24.3 | 25.5 | 25.2 |
+| Yards a pass | 6.56 | 6.89 | 7.09 | 6.91 | 7.31 | 7.29 | 6.80 | 7.20 | 7.04 | 7.08 | 7.52 | 7.85 |
+| Yards after a catch | 4.6 | 5.37 | 5.19 | 5.6 | 6.41 |  | 5.7 | 6.54 |  | 7.4 | 8.26 |  |
+| Completed | 61.9% | 61.5% | 64.9% | 57.2% | 57.1% | 60.6% | 56.2% | 56.1% | 59.4% | 53.9% | 53.9% | 56.3% |
+| Third downs converted | 36.7% | 37.0% | 39.8% | 36.9% | 37.0% | 40.3% | 37.8% | 37.9% | 40.6% | 35.7% | 36.3% |  |
+| Net pass yards | 199 | 210 | 219 | 186 | 197 |  | 186 | 199 |  | 147 | 158 |  |
+| Interceptions | 0.88 | 0.86 | 0.76 | 0.79 | 0.75 | 0.80 | 0.83 | 0.80 | 0.83 | 0.52 | 0.51 | 0.65 |
+| Sacks | 2.69 | 2.77 | 2.41 | 1.86 | 1.93 | 2.00 | 1.86 | 1.91 | 1.82 | 1.94 | 1.96 | 1.08 |
+| Yards a carry | 4.54 | 4.52 | 4.51 | 5.22 | 5.16 | 5.12 | 5.51 | 5.48 | 5.10 | 6.38 | 6.36 |  |
+
+Runs, sacks, interceptions and completions stay where they were. FBS passes now gain what real ones do, and FBS and high school points are at real. The NFL's and FCS's are a point over.
+
+**Third downs hardly move**, so the yards were not what stalls NFL drives. A catch that comes up short on third down is a matter of the throw: that goes with the second cause.
+
+**A counting fault in `match_check`.** It added up the yards after the catch, the air yards, touchdowns, scrambles and runs of plays a flag had wiped out, and divided them by the plays that counted. Fixed, and the "before" yards after the catch above are read the right way (the baseline said 4.66, 5.62, 5.71 and 7.62: with the end zone's fault the two nearly cancelled out at the NFL). It also made passes look too deep: they go 7.9 yards in the air at the NFL, not 8.7 (real 7.8).
+
+**Where the points come from.** NFL scoring was at real with a passing game half a yard short, so something else was too good, and it shows now. Touchdown passes by where the play starts (one league, a team game):
+
+| From | Before | Now | Real |
+|---|---|---|---|
+| The 1 to the 5 | 0.34 | 0.36 | 0.43 |
+| The 6 to the 20 | 0.72 | 0.77 | 0.61 |
+| The 21 to the 40 | 0.23 | 0.27 | 0.26 |
+| 41 yards out and more | 0.21 | 0.26 | 0.16 |
+
+From the 6 to the 20 it is the throw into the end zone: as many go there as in real games, but they are caught 48% of the time from the 6 to the 10 (real 35%) and 40% from the 11 to the 20 (31%), and were before. The long ones are catches that break: 1.9% of catches from midfield run all the way in (real 1.4%). Neither is this rule's, so nothing was turned down to hide it.
+
+**College and high school** had the same fault: the same rule took their receivers down. It is why their passes gained too little. It does not explain their completions, which don't move: that is the second cause.
+
+**The tables.** What each call gains (`call_values.csv`), what it gains from a team's own men (`roster_values.csv`), the scheme fit (`fit_values.csv`), the usual man's jobs (`job_mix.csv`) and the models behind yards, completion and pass rate over expected and the analysts' decisions were all measured again. With the new call table NFL staffs call man on 36% of throws (32% before, real 37%) and Cover 0 on 4.6% (2.4%, real 4.2% to 4.7%). The runs' rows of the roster table are measured on 400,000 draws instead of 100,000 (`call_values roster 400000 run:`): the smaller run had a fast back worth hardly more on the toss than on inside zone by luck (0.0014 yards a point apart; 0.0106, give or take 0.0015, on fresh draws). The fullback is on the field too seldom for a run that moves every man at once, so his rows come from a million games that move only him (`fit_check values fbs <games> <seed> <out> FB`, 200,000 on seed 151 and 100,000 on each of 152 to 159): his run blocking stands out, 0.0024 points a game a point with noise of 0.0008, and his hand use a little.
+
+**Tried and not built.** The same reach for every ball carrier: runs went to 5.8 yards a carry. The end of the fast grip alone: a third of the gap. A reach with no closing speed in it: a man breaking on the ball at full speed stopped short of him.
+
+**Left.**
+
+- **Throws into the end zone from the 6 to the 20 are caught too often**: 48% to 50% from the 6 to the 10 (real 35%), 40% to 43% from the 11 to the 20 (31%). It is the largest part of the points over real.
+- **The second cause, completions.** Too few throws go 0 to 4 yards (22%, real 27%) and too many 5 to 9 (27% to 30%, real 23%), and past the line 1.3 to 1.5 times as many are broken up as in real games (at 0 to 4 yards 12.9% against 8.0%). Too many receivers have a man within 0.75 yards as the ball arrives (16%, real 8.5%).
+- A tackled man is still down sooner than a real one (with his man 1.25 to 1.75 yards away half a second sooner at the middle), and falls forward for the yards in one go. So too many catches gain 2 to 4 after the catch (38%, real 25%) and too few nothing (22%, real 28%): real receivers go to the ground for the ball or step out, and the game's rarely do.
+- **Screens gain too much**, a little more than before: 11.2 yards after the catch at the NFL (10.6 before, real 9.5), and a receiver's screen off a fake 8 to 9.5 yards a play (7 to 8 before, real 5.5). The nightly test `screens` failed on this at FBS before; now it fails at the NFL first. The screens lane is queued.
+- NFL defenses show two deep safeties on 48% to 50% of dropbacks, real 41.5% (52% to 54% before the new call table).
+
+Every size is proposed, not confirmed. **Tool:** `catch_check`. **Test:** `crates/afm-tools-tests/tests/after_catch.rs`.

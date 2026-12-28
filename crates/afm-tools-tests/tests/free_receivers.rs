@@ -14,7 +14,9 @@ use std::collections::HashMap;
 fn read(level: Level) -> Read {
     let teams = test_league(level, 32, 11);
     let positions: HashMap<u32, _> = teams.iter().flat_map(|t| t.players.iter().map(|p| (p.id, p.position))).collect();
-    let reads: Vec<Read> = (0..12)
+    // 48 games: 12 left the high schools 90 throws to an open man, and a
+    // change nowhere near the throw could flip which was caught more.
+    let reads: Vec<Read> = (0..48)
         .into_par_iter()
         .map(|g| {
             let (h, v) = league_pair(g, teams.len());

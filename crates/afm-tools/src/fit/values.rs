@@ -30,6 +30,15 @@
 //! (every system's own slope and its noise, before pooling). Copy the
 //! table to `crates/afm-engine/data/fit_values.csv`.
 //!
+//! `fit_check values <fbs|nfl> <games> <seed> <out> <men>` (a role, or
+//! several with commas) moves only those men, on as many games as a man
+//! who is seldom on the field needs before his worth stands past its noise,
+//! and writes only their rows, to put in the table in place of theirs. The
+//! fullback's come from such runs, a million games in all: 200,000 put a
+//! rating of his at +-0.0019 a point, more than most of them are worth.
+//! Several seeds' `rows.f32` put one after another in a folder, with the
+//! games added up in its `schema.txt`, are read as one run.
+//!
 //! `fit_check option <fbs> [games] [seed] [out]` (option offense OP2)
 //! prices the triple option alone, by the same paired games with only the
 //! offense's men moved, and writes its rows (`<out>/option_values.csv`) to
@@ -246,15 +255,25 @@ pub fn watched(role: &str) -> Vec<u8> {
     f
 }
 
+/// Whether a run that names its men moves this one.
+fn moves(r: &str, only: &[String]) -> bool {
+    only.is_empty() || only.iter().any(|o| o == r)
+}
+
 fn offense_role(r: &str) -> bool {
     MOVED.iter().position(|x| *x == r).is_some_and(|k| k < MOVED.iter().position(|x| *x == "EDGE1").unwrap())
 }
 
 /// The watched pairs (role, feature) on one side, in table order.
 pub fn pairs(offense: bool) -> Vec<(&'static str, u8)> {
+    pairs_of(offense, &[])
+}
+
+/// The same pairs, only the men named (every man when none is).
+fn pairs_of(offense: bool, only: &[String]) -> Vec<(&'static str, u8)> {
     MOVED
         .iter()
-        .filter(|r| offense_role(r) == offense)
+        .filter(|r| offense_role(r) == offense && moves(r, only))
         .flat_map(|&r| watched(r).into_iter().map(move |f| (r, f)))
         .collect()
 }
@@ -284,6 +303,20 @@ impl Draw {
 /// every watched man moved. Returns the team and each pair's change, the
 /// offense's pairs first.
 pub fn moved_team(base: &[Squad], b: &Base, level: Level, seed: u32, g: usize, sign: f64) -> (GameTeam, Vec<f64>) {
+    moved_men(base, b, level, seed, g, sign, &[])
+}
+
+/// `moved_team` with only the men named moved (every man when none is).
+#[allow(clippy::too_many_arguments)]
+fn moved_men(
+    base: &[Squad],
+    b: &Base,
+    level: Level,
+    seed: u32,
+    g: usize,
+    sign: f64,
+    only: &[String],
+) -> (GameTeam, Vec<f64>) {
     let mut t = b.team.clone();
     let (o, f, s) = systems_of(g);
     t.staff.off_scheme = OFFENSES[o];
@@ -295,7 +328,7 @@ pub fn moved_team(base: &[Squad], b: &Base, level: Level, seed: u32, g: usize, s
     let mut r = Draw(game_seed(seed, g) ^ 0x5F11_7A1E_0000_0000);
     let mut dev = Vec::new();
     for offense in [true, false] {
-        move_men(&mut t, base, b, level, &mut r, sign, offense, &mut dev);
+        move_men(&mut t, base, b, level, &mut r, sign, offense, only, &mut dev);
     }
     (t, dev)
 }
@@ -311,9 +344,10 @@ fn move_men(
     r: &mut Draw,
     sign: f64,
     offense: bool,
+    only: &[String],
     dev: &mut Vec<f64>,
 ) {
-    for &rname in MOVED.iter().filter(|r| offense_role(r) == offense) {
+    for &rname in MOVED.iter().filter(|r| offense_role(r) == offense && moves(r, only)) {
         let k = b.at[role(rname)];
         let feats = watched(rname);
         let before = t.players[k].clone();
@@ -342,12 +376,12 @@ fn move_men(
 
 /// One game's row: team 0's points for and against, the opponent and
 /// whether team 0 was at home, and every watched pair's change.
-fn play(base: &[Squad], b: &Base, level: Level, seed: u32, g: usize) -> Vec<f32> {
+fn play(base: &[Squad], b: &Base, level: Level, seed: u32, g: usize, only: &[String]) -> Vec<f32> {
     // Games come in pairs: the same game (seed, opponent, field, systems)
     // with every move turned the other way.
     let k = g / 2;
     let sign = if g.is_multiple_of(2) { 1.0 } else { -1.0 };
-    let (t0, dev) = moved_team(base, b, level, seed, k, sign);
+    let (t0, dev) = moved_men(base, b, level, seed, k, sign, only);
     row_of(base, &t0, &dev, level, seed, k)
 }
 
@@ -411,7 +445,7 @@ pub fn run_option(level: Level, games: usize, seed: u32, out: &Path) -> Result<(
             t.staff.defense = Caller::average();
             let mut r = Draw(game_seed(seed, k) ^ 0x5F11_7A1E_0000_0001);
             let mut dev = Vec::new();
-            move_men(&mut t, &base, &b, level, &mut r, sign, true, &mut dev);
+            move_men(&mut t, &base, &b, level, &mut r, sign, true, &[], &mut dev);
             let row = row_of(&base, &t, &dev, level, seed, k);
             let d = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
             if d.is_multiple_of(5_000) {
@@ -449,16 +483,23 @@ pub fn run_option(level: Level, games: usize, seed: u32, out: &Path) -> Result<(
     Ok(())
 }
 
-/// Plays the games into `out/rows.f32` (kept if there) and fits the table.
-pub fn run(level: Level, games: usize, seed: u32, out: &Path) -> Result<(), String> {
+/// Plays the games into `out/rows.f32` (kept if there) and fits the table,
+/// for every man or only the men named.
+pub fn run(level: Level, games: usize, seed: u32, out: &Path, only: &[String]) -> Result<(), String> {
+    if let Some(r) = only.iter().find(|r| !MOVED.contains(&r.as_str())) {
+        return Err(format!("no man called {r}: {}", MOVED.join(", ")));
+    }
     if games < 2 || !games.is_multiple_of(2) {
         return Err(format!("games come in pairs: an even count, not {games}"));
     }
     std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
-    let (off, def) = (pairs(true), pairs(false));
+    let (off, def) = (pairs_of(true, only), pairs_of(false, only));
     let width = HEAD + off.len() + def.len();
     let path = out.join("rows.f32");
-    let schema = format!("{} games {} seed {} width {}", super::level_name(level), games, seed, width);
+    let mut schema = format!("{} games {} seed {} width {}", super::level_name(level), games, seed, width);
+    if !only.is_empty() {
+        schema += &format!(" men {}", only.join(","));
+    }
     let sp = out.join("schema.txt");
     let rows: Vec<f32> = if path.exists() {
         let old = std::fs::read_to_string(&sp).unwrap_or_default();
@@ -482,7 +523,7 @@ pub fn run(level: Level, games: usize, seed: u32, out: &Path) -> Result<(), Stri
         let rows: Vec<Vec<f32>> = (0..games)
             .into_par_iter()
             .map(|g| {
-                let r = play(&base, &b, level, seed, g);
+                let r = play(&base, &b, level, seed, g, only);
                 let d = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
                 if d.is_multiple_of(5_000) {
                     let el = t0.elapsed().as_secs_f64();
@@ -514,6 +555,9 @@ pub fn run(level: Level, games: usize, seed: u32, out: &Path) -> Result<(), Stri
     let kinds: [(&str, usize, bool); 3] = [("offense", 5, true), ("front", 2, false), ("shell", 4, false)];
     for (kind, count, offense) in kinds {
         let pp = if offense { &off } else { &def };
+        if pp.is_empty() {
+            continue;
+        }
         let at = if offense { HEAD } else { HEAD + off.len() };
         let mut fits = Vec::new();
         for sys in 0..count {
