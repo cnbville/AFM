@@ -3209,6 +3209,7 @@ fn new_kid(
     );
     let fits = if knack { crate::positions::Position::LS } else { player.position };
     let ethnicity = ethnicity::player_ethnicity(s, z, Some(fits), &mut rng);
+    ethnicity::scratch(&player, s, z, player.position, knack);
     // Grades drift through high school: effort pushes them up.
     let gpa_trend =
         rng.normal(0.0, 0.07) + 0.012 * (player.personality.work_ethic - 10.0) + 0.04 * (bg.home_stability - 0.5);

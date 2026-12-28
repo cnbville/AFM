@@ -496,6 +496,14 @@ fn shares(state: usize) -> [f64; ETHNICITY_COUNT] {
 /// A25), or None for an athlete from another sport. A later move keeps his
 /// ethnicity: a kid built like a back who ends up a linebacker carries back
 /// odds, which is how most real anomalies happen.
+/// SCRATCH: every draw: id -> (state, z, natural position, knack, fits).
+#[allow(clippy::type_complexity)]
+pub static SCRATCH: std::sync::Mutex<Vec<(u32, u8, f32, u8, bool, [f32; 14])>> = std::sync::Mutex::new(Vec::new());
+pub fn scratch(p: &crate::player::Player, state: usize, z: f64, pos: Position, knack: bool) {
+    let f = crate::athlete::fits(p, crate::athlete::Eye { insight: 1.0, noise: 0.0, staff: 0 });
+    SCRATCH.lock().unwrap().push((p.id, state as u8, z as f32, pos.index() as u8, knack, f.map(|x| x as f32)));
+}
+
 pub fn player_ethnicity(state: usize, talent_z: f64, position: Option<Position>, rng: &mut Rng) -> Ethnicity {
     let s = shares(state);
     let up = ramp(talent_z, LEAN_RAMP);
