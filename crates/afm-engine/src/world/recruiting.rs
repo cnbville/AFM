@@ -1580,9 +1580,13 @@ impl DraftRun {
     /// the round answers it (`career::need_in_round`). A specialist's one
     /// job counts whole.
     pub fn need_at_pick(&self, w: &World, t: usize, pos: Position, round: u32) -> f64 {
-        let starter = self.need_planned(w, t, pos, self.made_at(w, t, pos));
+        let made = self.made_at(w, t, pos);
+        let mut starter = self.need_planned(w, t, pos, made);
         if pos.is_specialist() {
             return starter;
+        }
+        if pos == Position::QB && starter <= crate::career::FRANCHISE_NEED {
+            starter = crate::career::franchise_need_in_round(round, made);
         }
         crate::career::need_in_round(starter, self.depth_need(w, t, pos), round)
     }
