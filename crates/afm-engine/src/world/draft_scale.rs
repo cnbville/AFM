@@ -30,7 +30,13 @@ const BOARD_PER_CAP: f64 = 140.0;
 /// the position, so what a team saves is this value too (it shows in the
 /// pick's reason).
 pub(crate) fn position_value(pos: Position, grade: f64) -> f64 {
-    BOARD_PER_CAP * (market_value(draft_top5(pos), grade) - market_value(VETERAN_MEAN, grade))
+    let his = if pos == Position::QB {
+        let top = draft_top5(pos);
+        0.004 + (top - 0.004) * clamp((grade - 66.0) / 24.0, 0.0, 1.0).same_powf(2.0)
+    } else {
+        market_value(draft_top5(pos), grade)
+    };
+    BOARD_PER_CAP * (his - market_value(VETERAN_MEAN, grade))
 }
 
 /// Where the pro scouts list a prospect.
