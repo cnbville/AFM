@@ -131,19 +131,7 @@ Cain's Gen 2 player development. A choice at the start of a career, off by defau
 - A leg injury allows upper-body work, a shoulder or hand injury lower-body work. A back injury allows film. A concussion, a neck injury or an unknown injury allows neither (`training/instruction.rs`, `RecoverySlot::plan`).
 - His injury decides what he can lift, never his position: a quarterback, a receiver, a corner, a safety, a kicker or a punter lifts like anybody else (`training/instruction.rs`, `RecoverySlot::plan`). A body too old to gain strength gets film only.
 - The lift moves only the one strength rating and stays inside its ceiling. It adds to the part of the year's strength that lands that week, at every position (`training/instruction.rs`, `Makeup::additional`; `training/mod.rs`, `land_adjusted`).
-- What it is worth: eight weeks out add 0.01 to 0.04 points to the strength he can train, and nothing to any other rating. The lift is work done, not a jump on his card. The minutes and the areas are proposed, not confirmed. Measured on 64 men a position (512 edges), the same man with and without the plan, eight weeks from the last week of August:
-
-| Position | Leg hurt: upper body | Shoulder hurt: legs |
-| --- | --- | --- |
-| QB | +0.016 | +0.017 |
-| WR | +0.016 | +0.017 |
-| CB | +0.015 | +0.015 |
-| S | +0.018 | +0.018 |
-| K | +0.012 | +0.012 |
-| P | +0.013 | +0.013 |
-| The other eight | +0.027 to +0.037 | +0.025 to +0.035 |
-
-- A lift closes a part of the room left under his ceiling. At the six the year's strength is already in, so less room is left.
+- What it is worth: eight weeks out add 0.01 to 0.04 points to the strength he can train, and nothing to any other rating. The lift is work done, not a jump on his card. The minutes and the areas are proposed, not confirmed. Measured on 2026-12-27 on 64 men a position (512 edges), the same man with and without the plan, eight weeks from the last week of August: at the eight positions whose rating counts strength, +0.027 to +0.037 upper body for a leg injury and +0.025 to +0.035 legs for a shoulder injury. A quarterback, a receiver, a corner, a safety, a kicker and a punter read about half of that then, because their year's strength was already in on 1 August; since 2026-12-28 it lands week by week as everybody's does (not measured again).
 - Real rehab works the same way: a leg injury leaves pressing and pulling, and a labrum repair allows leg press, calf press and leg curls inside the first six weeks (Slabaugh's shoulder protocol; Illinois's strength coach on men back from surgery, both read as search extracts on 2026-12-27). No source ties it to a position.
 
 ## Where a boy starts
