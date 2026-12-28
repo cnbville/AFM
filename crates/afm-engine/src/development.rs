@@ -1797,7 +1797,8 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             Some(f) if f.has(key) && !physical => 1.0 - f.lift_on(key, focus_take) / 3.0,
             _ => 1.0,
         };
-        let years = if key.fades_with_body() { years_past.min(BODY_LEVELS) } else { years_past };
+        let levels = key.fades_with_body() || position == Position::QB && !open && knob("QF", QB_CRAFT_AGES) < 3.0;
+        let years = if levels { years_past.min(BODY_LEVELS) } else { years_past };
         let loss = profile.decline_rate
             * years
             * decline_resistance
