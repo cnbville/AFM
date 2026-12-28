@@ -11,6 +11,7 @@ mod tests;
 use super::jobs::{Lesson, Log, SAME, Second, Uses};
 use super::plan::{Contact, Gear, Kind, Period, Week};
 use super::rules::{Book, check_week};
+use super::seat::Place;
 use super::work::Role;
 use super::work::{ratio, share, week_load, week_work};
 use super::{FAMILIES, Family, family_of, hours, lived};
@@ -60,11 +61,11 @@ impl Instruction {
                 _ => {}
             }
         }
-        let fraction = |mental, n: f64| {
-            if super::seat::staff_works(neutral, mental) { (n / FOCUS_MINUTES).clamp(0.0, 1.0) } else { 0.0 }
+        let fraction = |place, n: f64| {
+            if super::seat::staff_works(neutral, place) { (n / FOCUS_MINUTES).clamp(0.0, 1.0) } else { 0.0 }
         };
-        a.field = fraction(false, minutes.0);
-        a.film = fraction(true, minutes.1);
+        a.field = fraction(Place::Field, minutes.0);
+        a.film = fraction(Place::Film, minutes.1);
         a
     }
 
@@ -84,9 +85,8 @@ impl Instruction {
         self
     }
 
-    /// The original physical model reads the common period *before*
-    /// Focus::minutes_on divides it. Classroom work must never fund it.
-    /// A separately cleared replacement lift follows Makeup::additional.
+    /// The common period *before* Focus::minutes_on divides it. The body's
+    /// minutes are the strength staff's (`seat::Place`), never these.
     pub(super) fn field_minutes(self) -> f64 {
         self.field * FOCUS_MINUTES
     }
@@ -156,8 +156,9 @@ pub(crate) fn recovery_slot(
     role: Role,
     camp: bool,
 ) -> Option<RecoverySlot> {
-    let mins = |week, film| super::seat::focus_minutes(week, neutral, week, role, camp, film, None);
-    let ordinary = Instruction::from_week(healthy, neutral, role, camp, (mins(healthy, false), mins(restricted, true)));
+    let mins = |week, place| super::seat::focus_minutes(week, neutral, week, role, camp, place, None);
+    let minutes = (mins(healthy, Place::Field), mins(restricted, Place::Film));
+    let ordinary = Instruction::from_week(healthy, neutral, role, camp, minutes);
     if ordinary.field < 0.5 || ordinary.film <= 0.0 {
         return None;
     }
@@ -257,8 +258,6 @@ impl RecoverySlot {
 impl Makeup {
     /// Amend only the selected physical rating. Keep the same keyed draw and
     /// the ordinary work already included in the original week's landing.
-    /// Where the year's strength landed at its opening the lift moves the
-    /// rating by itself (`super::alone`).
     pub(crate) fn additional(
         self,
         p: &Player,
@@ -381,7 +380,10 @@ pub fn physical_focus(plan: Option<Focus>) -> Option<Focus> {
     let mut physical = plan.attrs().filter(|&a| !teachable(a));
     let first = physical.next()?;
     let second = physical.next();
-    Some(Focus::two(first, second, if second.is_some() { plan.minutes } else { plan.minutes_on(first) }))
+    match second {
+        Some(_) => Some(plan),
+        None => Some(Focus::new(first, plan.minutes_on(first))),
+    }
 }
 
 /// A week of everyday work as he lived it.

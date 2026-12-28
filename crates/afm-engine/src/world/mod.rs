@@ -1164,6 +1164,11 @@ pub struct World {
     /// each frame when it loads.
     #[serde(default)]
     pub(crate) frame_rev: u8,
+    /// The version of how the body's year lands ([`TRAIN_REV`]): a file from
+    /// when some spots had it paid on 1 August reads 0 and hands back what
+    /// their weight rooms haven't reached yet when it loads.
+    #[serde(default)]
+    pub(crate) train_rev: u8,
     /// The new NIL scheme's version of the money (`nil_bid::NIL_REV`): a
     /// file from before reads 0 and refits its budgets when it loads.
     #[serde(default)]
@@ -2142,6 +2147,7 @@ impl World {
             draft_film: Default::default(),
             mix_rev: MIX_REV,
             frame_rev: FRAME_REV,
+            train_rev: TRAIN_REV,
             nil_rev: nil_bid::NIL_REV,
             nil_book: Default::default(),
             portal_landings: Default::default(),
@@ -3056,6 +3062,10 @@ pub(crate) const MIX_REV: u8 = 3;
 /// `frame_height_after_load`), and one from when he lost the skills his spot
 /// doesn't use (2) gives them back (`athlete::skills_after_load`).
 pub(crate) const FRAME_REV: u8 = 3;
+
+/// The version of how a year of the body lands: everybody's through his
+/// training, legs with strength (`training::body_after_load`).
+pub(crate) const TRAIN_REV: u8 = 1;
 
 /// Each state's talent beside what its recruiting-service signees say
 /// (minor bug 246): the shift that gives each state its real share of

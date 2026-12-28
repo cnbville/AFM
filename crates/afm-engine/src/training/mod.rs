@@ -37,7 +37,7 @@ pub mod week;
 pub mod word;
 pub mod work;
 
-use crate::attributes::{Attr, AttributeGroup, Attributes, Category};
+use crate::attributes::{Attr, AttributeGroup, Attributes, Category, MIN_RATING};
 use crate::development::{Focus, GrowthCtx, declines, focus_cost, focus_take, grow_share, growth_age_factor};
 use crate::player::{Level, Player};
 use crate::positions::{Position, overall_for};
@@ -89,7 +89,7 @@ impl Family {
 pub fn family_of(a: Attr) -> Family {
     use Attr::*;
     match a {
-        Strength | Balance => Family::Strength,
+        Strength | LowerBody | Balance => Family::Strength,
         Speed | Acceleration | Agility | Flexibility | Jumping => Family::Speed,
         Stamina => Family::Conditioning,
         Tackling | BlockShedding | BallSecurity | LegDrive | Anchor | RunBlocking | PowerRush | Press | Traffic
@@ -175,11 +175,47 @@ fn q(v: f64, lo: f64, scale: f64) -> u8 {
     clamp(((v - lo) * scale).round(), 0.0, 255.0) as u8
 }
 
-/// Whether an attribute's growth lands through training: the ones his
-/// position uses. The others (a receiver's tackling) settle at the
-/// checkpoint as before.
+/// Whether an attribute's growth lands through training: the skills his
+/// position uses, and every man's body, since a quarterback and a kicker lift
+/// and run with everybody else whatever their rating counts. The other
+/// skills (a receiver's tackling) settle at the checkpoint.
 pub fn defers(pos: Position, key: Attr) -> bool {
-    crate::positions::weight(pos, key) > 0.0
+    key.profile().group == AttributeGroup::Physical || crate::positions::weight(pos, key) > 0.0
+}
+
+/// A save from when legs grew with technique and a spot that doesn't count
+/// a body rating had its whole year paid on 1 August: what this year has paid
+/// so far becomes what his weight room, speed work and conditioning have
+/// reached by now, so the rest of the year is his to earn, once.
+pub(crate) fn body_after_load(p: &mut Player) {
+    prep::legs_after_load(p);
+    if !p.train.pending() {
+        return;
+    }
+    let g = p.train.ctx(p, None, p.prog.project());
+    let dev_age = p.train.development_age();
+    let reached = |f: Family| (p.train.landed(f) - f64::from(p.train.due[f as usize]) / 2000.0).max(0.0);
+    let (mut attrs, mut ceil) = (p.attributes, p.ceilings);
+    for a in Attr::ALL.into_iter().filter(|a| a.profile().group == AttributeGroup::Physical) {
+        let paid = match crate::positions::weight(p.train.position(), a) > 0.0 {
+            true if a == Attr::LowerBody => reached(Family::Technique),
+            true => continue,
+            false => 1.0,
+        };
+        if !deferred(p, a) {
+            continue;
+        }
+        let rate = g.rate(a, growth_age_factor(dev_age, a.profile().growth_window));
+        let now = reached(family_of(a));
+        if now >= paid {
+            grow_share(&mut attrs, &mut ceil, a, rate, now - paid, paid, 0.0);
+        } else {
+            let gap = crate::development::gap_before(ceil.get(a) - attrs.get(a), rate, paid - now, now);
+            attrs.set(a, (ceil.get(a) - gap).max(MIN_RATING));
+        }
+    }
+    p.attributes = attrs;
+    p.ceilings = ceil;
 }
 
 impl Train {
@@ -308,7 +344,7 @@ impl Train {
         }
     }
 
-    fn development_age(&self) -> f64 {
+    pub(crate) fn development_age(&self) -> f64 {
         self.year.age as f64 - self.bloom4 as f64 / 4.0
     }
 }
@@ -389,10 +425,6 @@ fn land_adjusted(
     let mut extra: Vec<(Attr, f64)> = Vec::new();
     for a in Attr::ALL {
         let own: f64 = lifts.iter().filter(|(target, _)| *target == a).map(|(_, extra)| extra).sum();
-        if own > 0.0 && !defers(p.train.position(), a) {
-            alone(p, (&mut attrs, &mut ceil), a, own);
-            continue;
-        }
         let s = share[family_of(a) as usize] + own;
         if s <= 0.0 || !deferred(p, a) {
             continue;
@@ -417,10 +449,10 @@ fn land_adjusted(
     p.overall() - before
 }
 
-/// Lands work on a rating his job doesn't use, such as a corner's bench
-/// press: its year was paid at the checkpoint, so there is no weekly landing
-/// for the work to ride on and it moves the rating by itself, by its `part`
-/// of a year at the pace and inside the ceiling the year had.
+/// Lands work on a skill his job doesn't use, such as a corner's run
+/// blocking: its year was paid at the checkpoint, so there is no weekly
+/// landing for the work to ride on and it moves the rating by itself, by its
+/// `part` of a year at the pace and inside the ceiling the year had.
 fn alone(p: &Player, (attrs, ceilings): (&mut Attributes, &mut Attributes), a: Attr, part: f64) {
     if grows(p, a) {
         let age_factor = growth_age_factor(p.train.development_age(), a.profile().growth_window);

@@ -2193,6 +2193,15 @@ impl World {
             }
             self.frame_rev = super::FRAME_REV;
         }
+        // A file from when a spot that doesn't count strength had its year of
+        // lifting paid on 1 August: the part of the year still ahead is his
+        // to earn.
+        if self.train_rev < super::TRAIN_REV {
+            for p in self.people.iter_mut() {
+                crate::training::body_after_load(&mut p.player);
+            }
+            self.train_rev = super::TRAIN_REV;
+        }
         // A file from before code oddity 29's fix: every pro's role from the
         // season he last played, not his college one.
         if self.pro_role_rev < super::pro::role::PRO_ROLE_REV {

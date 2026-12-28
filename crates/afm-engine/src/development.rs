@@ -275,19 +275,28 @@ pub struct Focus {
     pub attr: Attr,
     pub minutes: f64,
     /// A second focus point's rating (individual practice topic 5.1: one
-    /// or two points at a time). The two share his minutes.
+    /// or two points at a time). Each gets half of its minutes.
     pub second: Option<Attr>,
+    /// The week's minutes the second point is worked in: the first's, or
+    /// the weight room's when one of the two is a body rating.
+    pub second_minutes: f64,
 }
 
 impl Focus {
     pub fn new(attr: Attr, minutes: f64) -> Focus {
-        Focus { attr, minutes, second: None }
+        Focus { attr, minutes, second: None, second_minutes: minutes }
     }
 
     /// Two points of emphasis, each on its rating; the same rating twice is
     /// one focus with all the minutes.
     pub fn two(attr: Attr, second: Option<Attr>, minutes: f64) -> Focus {
-        Focus { attr, minutes, second: second.filter(|&b| b != attr) }
+        Focus { attr, minutes, second: second.filter(|&b| b != attr), second_minutes: minutes }
+    }
+
+    /// The same with each point's own minutes a week: legs are worked in the
+    /// weight room and a route on the field.
+    pub fn each(attr: Attr, second: Option<Attr>, minutes: impl Fn(Attr) -> f64) -> Focus {
+        Focus { second_minutes: second.map_or(0.0, &minutes), ..Focus::two(attr, second, minutes(attr)) }
     }
 
     /// Whether a rating is one of his focus ratings.
@@ -302,12 +311,11 @@ impl Focus {
 
     /// The minutes on one of its ratings: two points split his time.
     pub fn minutes_on(self, a: Attr) -> f64 {
-        if !self.has(a) {
-            0.0
-        } else if self.second.is_some() {
-            self.minutes / 2.0
-        } else {
-            self.minutes
+        match self.second {
+            None if self.attr == a => self.minutes,
+            Some(_) if self.attr == a => self.minutes / 2.0,
+            Some(b) if b == a => self.second_minutes / 2.0,
+            _ => 0.0,
         }
     }
 
@@ -807,6 +815,14 @@ pub(crate) fn grow_share(
         ceilings.set(key, attr);
     }
     attr - before
+}
+
+/// `grow_share` run back: the gap to the ceiling he had before the last
+/// `share` of a year landed, with `done` landed before that.
+pub(crate) fn gap_before(gap: f64, rate: f64, share: f64, done: f64) -> f64 {
+    let left = (share * (1.0 - rate).same_ln()).same_exp();
+    let step = FINISHING_STEP * rate;
+    (gap.max(0.0) + step * share + step * done.clamp(0.0, 1.0) * (1.0 - left)) / left
 }
 
 /// Potential is reported in bands of this many points (one half-star).
