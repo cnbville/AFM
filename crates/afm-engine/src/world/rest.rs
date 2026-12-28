@@ -443,7 +443,8 @@ pub(crate) fn young_qb(w: &World, t: usize) -> Option<(usize, usize)> {
     ok.sort_by(|&a, &b| {
         let p = |i: usize| &w.people[i].player;
         let first = |i: usize| Some(p(i).id) == mine;
-        first(b).cmp(&first(a)).then(p(b).overall().total_cmp(&p(a).overall()))
+        let rated = |i: usize| super::pro::rated_qb(w, t, i);
+        first(b).cmp(&first(a)).then(rated(b).total_cmp(&rated(a)))
     });
     let (&first, rest) = ok.split_first()?;
     let years = |i: usize| w.people[i].pro.as_ref().map_or(0, |c| w.year - c.first_year);

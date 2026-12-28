@@ -386,16 +386,19 @@ fn waiting(w: &World, t: TeamKey, over: u32, d: &Day) -> Option<u32> {
         return Some(id);
     }
     let o = super::folk::person(w, over)?;
-    let (rated, had) = (w.people[o].player.overall(), starts(w, t, o));
+    let rate = |i: usize| match t {
+        TeamKey::Nfl(n) => super::pro::rated_qb(w, n as usize, i),
+        _ => w.people[i].player.overall(),
+    };
+    let (rated, had) = (rate(o), starts(w, t, o));
     super::counts::roster(w, super::storylines::folk_team(t))
         .into_iter()
         .filter(|&i| w.people[i].player.position == Position::QB)
         .filter(|&i| !d.dressed(w.people[i].player.id) && !up(w, t, i))
         .filter(|&i| last.is_none_or(|j| j.over != w.people[i].player.id))
-        .filter(|&i| w.people[i].player.overall() > rated || starts(w, t, i) > had)
+        .filter(|&i| rate(i) > rated || starts(w, t, i) > had)
         .max_by(|&a, &b| {
-            let r = |i: usize| w.people[i].player.overall();
-            r(a).total_cmp(&r(b)).then(b.cmp(&a))
+            rate(a).total_cmp(&rate(b)).then(b.cmp(&a))
         })
         .map(|i| w.people[i].player.id)
 }
@@ -467,7 +470,11 @@ pub(crate) fn after_game(w: &mut World, t: TeamKey, d: &Day) {
     let (Some(old), Some(new)) = (super::folk::person(w, c.out), super::folk::person(w, c.inn)) else { return };
     let key = (w.options.seed as u64) << 32 ^ (w.today.0 as u64) ^ super::storylines::tcode(t) << 20;
     let gm = detect::head(w, t).map_or(9.0, |c| w.coaches[c].ability().game_management);
-    let gap = w.people[old].player.overall() - w.people[new].player.overall();
+    let rated = |i: usize| match t {
+        TeamKey::Nfl(n) => super::pro::rated_qb(w, n as usize, i),
+        _ => w.people[i].player.overall(),
+    };
+    let gap = rated(old) - rated(new);
     let case = Case {
         starts: [starts(w, t, old), starts(w, t, new)],
         dropbacks: c.today.dropbacks,

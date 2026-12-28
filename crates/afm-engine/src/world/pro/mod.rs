@@ -633,11 +633,17 @@ fn standing(w: &World, t: usize, i: usize) -> f64 {
     let Some(pro) = p.pro.as_ref() else { return v };
     let pos = p.player.position;
     let age = p.player.age as f64;
+    let believes =
+        pos == Position::QB && !w.open_development() && crate::development::knob("QH", 1.0) > 0.0;
     if !pos.is_specialist() {
-        v -= (age - 30.0).max(0.0) * 0.6;
+        let from = if believes { crate::development::knob("QA", 33.0) } else { 30.0 };
+        v -= (age - from).max(0.0) * 0.6;
         if w.open_development() {
             v -= unproven(pro, w.year);
         }
+    }
+    if believes {
+        v += belief(w, t, i, v);
     }
     // Last season's starter here, his playoff starts counted. An open career
     // reads it all season; a standard one loses it on opening day until he
@@ -648,7 +654,7 @@ fn standing(w: &World, t: usize, i: usize) -> f64 {
     } else {
         pro.seasons.last().is_some_and(started)
     };
-    if job && age < 32.0 {
+    if job && age < if believes { crate::development::knob("QA", 33.0) + 1.0 } else { 32.0 } {
         v += if pos == Position::QB { 3.0 } else { 1.5 };
     }
     v
@@ -660,10 +666,49 @@ fn standing(w: &World, t: usize, i: usize) -> f64 {
 /// played. Open careers only; a standard one plays as it always has.
 pub(crate) fn held_for(w: &World, t: usize, i: usize) -> f64 {
     let p = &w.people[i].player;
-    if !w.open_development() || p.position.is_specialist() {
+    if p.position.is_specialist() || !w.open_development() && p.position != Position::QB {
+        return 0.0;
+    }
+    if !w.open_development() && crate::development::knob("QH", 1.0) == 0.0 {
         return 0.0;
     }
     standing(w, t, i) - p.overall()
+}
+
+/// How club `t` rates a quarterback when it settles who starts (`held_for`).
+/// An open career still reads his rating alone here, though its games don't.
+pub(crate) fn rated_qb(w: &World, t: usize, i: usize) -> f64 {
+    w.people[i].player.overall() + if w.open_development() { 0.0 } else { held_for(w, t, i) }
+}
+
+/// What a quarterback drafted at a slot is expected to become, in rating
+/// points beside the league's usual starter.
+fn promise(pick: f64) -> f64 {
+    1.0 - 2.0 * (pick / 10.0).max(1.0).log2()
+}
+
+/// The league's usual starting quarterback: the middle club's best man.
+fn usual_qb(w: &World) -> f64 {
+    let mut best: Vec<f64> = w
+        .clubs
+        .iter()
+        .filter_map(|c| {
+            let men = c.roster.iter().map(|&i| &w.people[i].player).filter(|p| p.position == Position::QB);
+            men.map(|p| p.overall()).max_by(f64::total_cmp)
+        })
+        .collect();
+    best.sort_by(f64::total_cmp);
+    best.get(best.len() / 2).copied().unwrap_or(0.0)
+}
+
+/// The points a club still gives the quarterback it drafted.
+fn belief(w: &World, t: usize, i: usize, now: f64) -> f64 {
+    let Some((_, _, pick, club)) = w.people[i].pro.as_ref().and_then(|c| c.draft) else { return 0.0 };
+    let q = trades::unproven(w, i) * crate::development::knob("QB", 1.0);
+    if club != t || q <= 0.0 {
+        return 0.0;
+    }
+    q * (usual_qb(w) + promise(f64::from(pick)) - now).max(0.0)
 }
 
 /// Orders a team's active players at each position by its view of them:

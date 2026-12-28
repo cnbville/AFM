@@ -415,6 +415,8 @@ pub(crate) struct GrowthCtx {
     pub aptitude: f64,
     /// The level the year opened at.
     pub level: Level,
+    /// How much a quarterback's year in the NFL teaches him (`pro_lesson`).
+    pub pro_lesson: f64,
 }
 
 /// The reads a player learns from teaching and film, which his learning
@@ -510,6 +512,7 @@ impl GrowthCtx {
                 * self.morale_mult
                 * if profile.group == AttributeGroup::Physical { self.physical_mult } else { 1.0 }
                 * aptitude_mult(key, self.aptitude)
+                * if profile.group == AttributeGroup::Physical { 1.0 } else { self.pro_lesson }
                 * project_cost,
             0.0,
             0.5,
@@ -585,8 +588,14 @@ pub fn weight_room_pace(hs: bool, work_ethic: f64, physical: f64) -> f64 {
 
 /// Whether an attribute is past its decline onset this year, by the
 /// ageing step's rule.
-pub(crate) fn declines(position: crate::positions::Position, longevity: f64, key: Attr, age: f64) -> bool {
-    age + 1.0 - decline_onset(position, longevity, key) > 0.0
+pub(crate) fn declines(
+    position: crate::positions::Position,
+    longevity: f64,
+    key: Attr,
+    age: f64,
+    open: bool,
+) -> bool {
+    age + 1.0 - decline_onset(position, longevity, key, open) > 0.0
 }
 
 /// Years past its decline age after which the body loses the same each year.
@@ -600,9 +609,34 @@ pub const BODY_LEVELS: f64 = 2.5;
 /// The age an attribute starts to decline: its own, a year or more later or
 /// earlier by how his body is made (`longevity`), and by his position, whose
 /// bodies and whose craft each have their own years.
-fn decline_onset(position: crate::positions::Position, longevity: f64, key: Attr) -> f64 {
+fn decline_onset(position: crate::positions::Position, longevity: f64, key: Attr, open: bool) -> f64 {
     let at = position.profile();
-    key.profile().decline_age + longevity + if key.fades_with_body() { at.body_aging_offset } else { at.aging_offset }
+    let offset = if key.fades_with_body() {
+        at.body_aging_offset
+    } else if position == Position::QB && !open {
+        knob("QF", QB_CRAFT_AGES)
+    } else {
+        at.aging_offset
+    };
+    key.profile().decline_age + longevity + offset
+}
+
+pub fn knob(name: &str, d: f64) -> f64 {
+    static K: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, f64>>> = std::sync::OnceLock::new();
+    let m = K.get_or_init(Default::default);
+    *m.lock().unwrap().entry(name.into()).or_insert_with(|| std::env::var(name).ok().and_then(|x| x.parse().ok()).unwrap_or(d))
+}
+
+pub const QB_CRAFT_AGES: f64 = -2.0;
+
+/// PRO_LESSON
+pub(crate) fn pro_lesson(p: &Player, position: Position, level: Level, booked: bool) -> f64 {
+    if level != Level::NFL || position != Position::QB || p.learning.is_some() {
+        return 1.0;
+    }
+    let rows = p.history.iter().filter(|h| h.level == Level::NFL).count();
+    let before = if booked { rows.saturating_sub(1) } else { rows };
+    knob("QL", 2.6) * knob("QD", 0.58).powi(before as i32)
 }
 
 /// Where age has a man on a rating, for the screens' reasons.
@@ -619,7 +653,7 @@ pub enum AgeOn {
 /// Where age has him on a rating `ahead` years from now.
 pub fn age_on(p: &Player, key: Attr, ahead: u32) -> AgeOn {
     let age = f64::from(p.age + ahead);
-    if declines(p.position, p.longevity, key, age) {
+    if declines(p.position, p.longevity, key, age, p.learning.is_some()) {
         AgeOn::Falling
     } else if growth_age_factor(age - p.bloom, key.profile().growth_window) < 0.4 {
         AgeOn::Grown
@@ -629,8 +663,8 @@ pub fn age_on(p: &Player, key: Attr, ahead: u32) -> AgeOn {
 }
 
 /// The age a rating usually starts to fall at a position.
-pub fn usual_decline_age(position: crate::positions::Position, key: Attr) -> f64 {
-    decline_onset(position, 0.0, key)
+pub fn usual_decline_age(position: crate::positions::Position, key: Attr, open: bool) -> f64 {
+    decline_onset(position, 0.0, key, open)
 }
 
 /// Positions a player really moves to from each spot (update 3, A6): what
@@ -1519,6 +1553,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     // Reading defenses, poise and route timing keep deepening with real snaps
     // well after the body has stopped growing: veterans earn new ceiling and
     // most of it shows up on the field straight away.
+    let pro_lesson = pro_lesson(player, position, ctx.level, false);
     if (21.0..=31.0).contains(&age) && ctx.trouble.is_none() {
         let snaps_share = match (ctx.snaps, pt) {
             (Some(x), _) => clamp(x, 0.2, 1.0),
@@ -1531,7 +1566,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             if profile.experience < 0.6 {
                 continue;
             }
-            let learned = rng.range(0.0, 1.2) * profile.experience * snaps_share * snaps_factor;
+            let learned = rng.range(0.0, 1.2) * profile.experience * snaps_share * snaps_factor * pro_lesson.min(1.0);
             if unrelated(position, key, false) {
                 continue;
             }
@@ -1630,6 +1665,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         cost_mask: player.prog.project().map_or(0, |a| crate::progression::cost_mask(position, a)),
         aptitude: aptitude_lean(personality.traits.aptitude),
         level: ctx.level,
+        pro_lesson,
     };
     // Speed and burst come with the body (S4): what his growing body has
     // reached by the end of the year, he has.
@@ -1685,7 +1721,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         // draw is still taken, so every later draw is the one it was.
         if ctx.defer
             && crate::training::defers(player.position, key)
-            && !declines(player.position, player.longevity, key, age)
+            && !declines(player.position, player.longevity, key, age, open)
         {
             why.deferred += 1;
             continue;
@@ -1749,7 +1785,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     for key in Attr::ALL {
         let profile = key.profile();
         let physical = profile.group == AttributeGroup::Physical;
-        let years_past = age + 1.0 - decline_onset(position, player.longevity, key);
+        let years_past = age + 1.0 - decline_onset(position, player.longevity, key, open);
         if years_past <= 0.0 {
             continue;
         }

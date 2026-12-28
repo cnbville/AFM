@@ -457,7 +457,7 @@ pub(super) fn project(w: &World, i: usize, eye: f64, code: u8) -> Result<Value, 
         });
         // A rating on its way down: say that age does it.
         if without < truth - 0.5 && age_on(&p.player, rating, years - 1) == AgeOn::Falling {
-            v["age"] = json!(age_words(pos, rating));
+            v["age"] = json!(age_words(pos, rating, p.player.learning.is_some()));
         }
     }
     // Year by year in an open career, where a focus adds up over them.
@@ -517,12 +517,12 @@ fn slows(a: Attr) -> bool {
 }
 
 /// Why a rating goes down whatever he works on.
-fn age_words(pos: Position, a: Attr) -> String {
+fn age_words(pos: Position, a: Attr, open: bool) -> String {
     format!(
         "Age takes it down, not the focus: {}'s {} usually starts to go around {:.0}. {}",
         crate::lane_help::article(pos),
         afm_engine::text::lower(a.label()),
-        usual_decline_age(pos, a),
+        usual_decline_age(pos, a, open),
         if slows(a) {
             "Work on it slows that, by up to a third."
         } else {

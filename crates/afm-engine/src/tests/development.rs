@@ -425,7 +425,7 @@ fn a_focus_never_slows_the_bodys_decline() {
     }
     println!("{fell} of 200 fell");
     assert!(fell > 100, "agility at 33 falls: {fell}");
-    assert!(usual_decline_age(Position::RB, Attr::Agility) < usual_decline_age(Position::RB, Attr::FootballIq));
+    assert!(usual_decline_age(Position::RB, Attr::Agility, false) < usual_decline_age(Position::RB, Attr::FootballIq, false));
 }
 
 /// Minor bug 302: the strength staff drives strength, speed and conditioning

@@ -647,7 +647,7 @@ fn reasons(w: &World, i: usize, a: Attr, kept_wt: u16) -> Vec<String> {
     }
     let age = p.age_on(w.today);
     let fastest = if taught { open_learning::pace(age, Level::FCS) >= 1.0 } else { (age as f64) < pr.growth_window.1 };
-    let fades = afm_engine::development::usual_decline_age(p.player.position, a);
+    let fades = afm_engine::development::usual_decline_age(p.player.position, a, p.player.learning.is_some());
     if age as f64 >= fades {
         v.push(format!(
             "He is {age}: past about {fades:.0} this rating fades a little each year at {}",
