@@ -8,6 +8,16 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1442 (28 Dec, shipped): the star who needs the ball (PR #1710)
+**TLDR:** Some stars pout when the ball doesn't come. You can now call one for him, have a word on the sideline, or stick to your plan and see who he really is.
+- A receiver, tight end or back with a big ego and little professionalism works less for his teammates the longer he waits for a ball. Most players never do. (PR #1710)
+- He comes to you on the sideline while your defense is out there, with how long he has waited and what your staff would do. (PR #1710)
+- A ball gives you all of him back, a word some of it for a shorter while. It always wears off: next week he's the same man. (PR #1710)
+- Other teams' coaches deal with their own stars in their own way. (PR #1710)
+- The game feed says it when your bench can see it, and why. (PR #1710)
+- Look at: the sideline card in a live game when your top receiver hasn't seen a ball for a quarter. (PR #1710)
+- Docs and tooling merged too, no game change: Four-stars at junior colleges: read a class with its luck, and all classes together (PR #1712).
+
 ## 0.2.1441 (28 Dec, shipped): one seed builds one world on every machine (PR #1708)
 **TLDR:** The same seed now builds exactly the same world on every computer, your Mac included. Share a seed and you share the world.
 - A seed gives the same players, coaches and history on a Mac, on Linux and on any chip. (PR #1708)

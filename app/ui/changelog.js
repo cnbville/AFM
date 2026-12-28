@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1442", date: "28 Dec", title: "The star who needs the ball",
+    notes: [
+      "Some stars pout when the ball doesn't come. You can now call one for him, have a word on the sideline, or stick to your plan and see who he really is.",
+      "A receiver, tight end or back with a big ego and little professionalism works less for his teammates the longer he waits for a ball. Most players never do.",
+      "He comes to you on the sideline while your defense is out there, with how long he has waited and what your staff would do.",
+      "A ball gives you all of him back, a word some of it for a shorter while. It always wears off: next week he's the same man.",
+      "Other teams' coaches deal with their own stars in their own way.",
+      "The game feed says it when your bench can see it, and why.",
+    ],
+  },
+  {
     v: "0.2.1441", date: "28 Dec", title: "One seed builds one world on every machine",
     notes: [
       "The same seed now builds exactly the same world on every computer, your Mac included. Share a seed and you share the world.",
