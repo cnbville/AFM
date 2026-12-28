@@ -24,7 +24,7 @@ use afm_engine::world::staff::deals;
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
-use super::links::{self, Linker};
+use super::links::{self, Linker, Named};
 use super::mail::{self, tidy};
 use super::textfind::{Best, has_ci, starts_ci};
 use super::{desk, people, prizes, tables};
@@ -220,13 +220,13 @@ pub fn dashboard(w: &World) -> Value {
     let tracked = desk::my_players(w)["rows"].as_array().cloned().unwrap_or_default();
 
     // 9c: storylines as posters: your team, your rivals, your people.
-    let rival_names: Vec<String> = rivals.iter().map(|&t| views::team_name(w, t)).collect();
+    let rival_names: Vec<Named> = rivals.iter().map(|&t| Named::new(w, t)).collect();
     let mut stories = Vec::new();
     for (d, e) in &recent {
         if stories.len() >= 4 {
             break;
         }
-        let about = yours(e) || rival_names.iter().any(|n| e.text.contains(n.as_str()));
+        let about = yours(e) || rival_names.iter().any(|n| n.is_in(&e.text));
         if !about || e.loud < Loudness::Medium && !yours(e) {
             continue;
         }
@@ -1823,17 +1823,16 @@ pub fn feed(w: &World, args: &Value) -> Value {
     let yours = views::yours_test(w);
     let seat = w.seat;
     let from = w.today.add(-120);
+    let rivals: Vec<Named> = match me {
+        Some(t) if kind == "beat" => mail::rivals(w, t).into_iter().map(|r| Named::new(w, r)).collect(),
+        _ => Vec::new(),
+    };
     let keep = |e: &Event| -> bool {
         if e.kind == Kind::Slot || e.kind == Kind::Rhythm {
             return false;
         }
         match kind {
-            "beat" => {
-                yours(e)
-                    || me.is_some_and(|t| {
-                        mail::rivals(w, t).iter().any(|&r| e.text.contains(views::team_name(w, r).as_str()))
-                    })
-            }
+            "beat" => yours(e) || rivals.iter().any(|n| n.is_in(&e.text)),
             "national" => e.loud >= Loudness::Big,
             "recruits" => e.level == CalLevel::Recruiting,
             "level" => seat.is_none_or(|s| s.cares(e)) && e.loud >= Loudness::Medium,
@@ -2076,11 +2075,11 @@ pub fn team_page(w: &World, t: TeamRef) -> Value {
     let rivals = mail::rivals(w, t);
     v["rivals"] = json!(rivals.iter().take(8).map(|&r| views::team_brief(w, r)).collect::<Vec<_>>());
     v["ref"] = t.json();
-    let name = views::team_name(w, t);
+    let name = Named::new(w, t);
     let lines: Vec<(Date, &Event)> = events_in(w, w.today.add(-60), w.today, |e| match t {
-        TeamRef::College(p) => e.program == Some(p) || e.text.contains(name.as_str()),
-        TeamRef::Nfl(i) => e.nfl_team == Some(i) || e.text.contains(name.as_str()),
-        TeamRef::HighSchool(_) | TeamRef::Other(_) => e.text.contains(name.as_str()),
+        TeamRef::College(p) => e.program == Some(p) || name.is_in(&e.text),
+        TeamRef::Nfl(i) => e.nfl_team == Some(i) || name.is_in(&e.text),
+        TeamRef::HighSchool(_) | TeamRef::Other(_) => name.is_in(&e.text),
     });
     let texts: Vec<&str> = lines.iter().take(20).map(|(_, e)| e.text.as_str()).collect();
     let lk = Linker::new(w, &texts, matches!(t, TeamRef::HighSchool(_)));

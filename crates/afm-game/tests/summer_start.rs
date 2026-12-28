@@ -106,7 +106,8 @@ fn the_first_summer_morning() {
         let all = said(&v);
         assert!(all.iter().any(|s| s.to_lowercase().contains("interim head coach")), "{cmd} says interim: {v:#}");
         for wrong in ["Head coach since", "its head coach.", "The search is on", "first day as head coach"] {
-            assert!(!all.iter().any(|s| s.contains(wrong)), "{cmd} says {wrong:?}");
+            let line = all.iter().find(|s| s.contains(wrong));
+            assert!(line.is_none(), "{cmd} says {wrong:?}: {line:?}");
         }
     }
     // Nobody searched for you, so no story asks who they will hire, and
