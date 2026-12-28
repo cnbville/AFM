@@ -19,6 +19,7 @@
 
 use super::{count, memo};
 use crate::calendar::{Date, Weekday};
+use crate::same::Same;
 use crate::world::coach::{Employer, Group, Role};
 use crate::world::ground::areas;
 use crate::world::ground::people::{self, Holder, Who};
@@ -198,7 +199,7 @@ fn line_at(w: &World, prog: usize, pos: crate::positions::Position) -> (f64, usi
             reads.push(f.now.0);
         }
     }
-    reads.sort_by(|a, b| b.total_cmp(a));
+    reads.sort_by(|a, b| b.same_cmp(a));
     let need = crate::world::recruiting::class_outlook(w, prog).need[pos.index()];
     let per = match w.programs[prog].division {
         crate::world::data::Division::FBS => 4.0,
@@ -631,7 +632,7 @@ fn progress(w: &mut World, prog: usize, you: usize) {
                 let talent = standing::talents(w);
                 let mut schools: Vec<usize> =
                     (0..w.high_schools.len()).filter(|&h| g.areas.contains(&w.high_schools[h].ground_area)).collect();
-                schools.sort_by(|a, b| talent[*b].total_cmp(&talent[*a]).then(a.cmp(b)));
+                schools.sort_by(|a, b| talent[*b].same_cmp(&talent[*a]).then(a.cmp(b)));
                 schools
                     .iter()
                     .take(10)

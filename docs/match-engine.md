@@ -7865,12 +7865,83 @@ The NFL and college hold their points. High school loses 0.8, and its sacks and 
 **Left.**
 
 - The count is still about twice the real one in the NFL, two thirds of it on short routes and play action.
-- Receivers get down the field too fast: a go route is 11 yards deep at two seconds and 20 at three, real 6 and 13. Passers throw sooner for it, and too many throws go 30 or more yards. It is not what left men free, but it stretches every zone.
+- Receivers got down the field too fast: a go route was 11 yards deep at two seconds and 20 at three, real 6 and 13. Fixed the same day ("How fast receivers get down the field" below), and the count came down to the real one with it.
 - High school passes gain too little once caught (12.2 yards a catch, real 13.9; 7.3 yards a pass before, 7.0 now, real 7.8), so its scoring, already short, fell with the easy throws.
 - NFL sacks went from 2.46 to 2.64 a team game (real 2.41): with fewer men free the passer holds the ball a little longer.
 - A throw into a crowd is still caught too often (under 2 yards of room and up to 10 in the air: 63% to 68%, real 51% to 52%), and one with room too seldom.
 
 Every size is proposed, not confirmed. **Test:** `crates/afm-tools-tests/tests/free_receivers.rs`.
+
+## How fast receivers get down the field (the route speed lane, 2026-12-27)
+
+**The question.** A go route was 20 yards deep three seconds after the snap. Real ones are at 13. Passers threw 30 yards and more too early and too often for it.
+
+**The same count on both sides.** Receivers not in motion, the clock from the snap to the throw, yards past the line, throws 1.5 to 4.5 seconds after the snap. Real: NFL player tracking, 2022 weeks 1 to 9, 17,313 routes (`data/real-world/route_speed.json`). The game's numbers come from its own frames (`route_check`). The clock and the corner matter less than the pace: a pressed receiver is a yard behind, one with 8 yards of cushion a yard ahead, and the man thrown to runs no faster than the rest.
+
+| Yards past the line, NFL | At 1 second | At 2 | At 3 |
+|---|---|---|---|
+| Go, before | 2.6 | 11.2 | 20.5 |
+| Go, now | 0.5 | 6.6 | 14.2 |
+| Go, real | 0.8 | 6.1 | 13.4 |
+| Post, before / now / real | 2.4 / 0.3 / 1.1 | 10.7 / 6.1 / 7.2 | 18.2 / 13.2 / 14.6 |
+| Corner | 2.7 / 0.6 / 1.1 | 10.8 / 6.6 / 7.1 | 19.1 / 13.3 / 14.0 |
+| In | 2.8 / 0.4 / 0.9 | 10.9 / 6.1 / 6.1 | 16.0 / 12.8 / 12.3 |
+| Out | 2.5 / 0.4 / 0.8 | 9.1 / 5.2 / 5.5 | 14.2 / 12.0 / 10.4 |
+| Hitch | 2.7 / 0.4 / 0.8 | 7.6 / 6.0 / 5.5 | 12.7 / 12.4 / 11.7 |
+
+**The cause.** Everybody moved as if he ran a forty. A man left at the snap itself, sprinted from his first step, and held near the top speed of his combine run. Real players see the snap, come out of a stance, and run at a pace they can break and look for a ball from: 7.9 yards a second on a go route, by men whose forty tops out at 11.1. The same fault was in the men around him: deep corners sprinted to their landmarks, men broke on a thrown ball at full speed, and tacklers ran flat out at a runner who could still cut.
+
+**What was built** (how it works: `docs/reference/how-it-works/match-engine.md`). Nothing holds a man back at a depth. Each size is a pace, a share of his own top speed, so a faster man is still faster: a forty 0.1 seconds slower costs 0.2 yards a second on a deep route, as in tracking.
+
+- **The release.** 0.6 seconds at a tenth of his speed (0.5 at a quarter before), still shorter for a good Release.
+- **The stem.** He builds to the pace he runs a route at, 0.755 of his top speed (0.88), and drives out of the break with his full burst.
+- **Under the ball, and the man on him.** At most 0.865 of top speed. Both top out at 8.8 in tracking, and did 9.8 and 10.4 in the game.
+- **Men in zone.** They see the snap for 0.3 seconds, and a deep one backs off at his own pace until a route makes him run.
+- **Breaking on a ball** from somewhere else: 0.8 of top speed.
+- **Tacklers.** While the runner is still behind him a man comes at 0.86 of his top speed. Once passed, he sprints.
+- **Running for the ball.** A receiver on the last leg of a deep route opens up as soon as he sees the ball is his, and the passer throws it to where that takes him. Without it the passer led him at his route's pace and saw too few deep men open: 8.7% of NFL throws went 20 yards or more (real 11.5%).
+- **Deep throws were sized on receivers who were already there.** The passer gives a deep man more of a chance again (`DEEP_CHANCE` 0.025 to 0.08, `MAN_CHANCE` 0.8 to 1.2).
+
+**A receiver's room** came right without being touched. Yards to the nearest defender as the ball leaves:
+
+| NFL, by yards in the air | Before | Now | Real |
+|---|---|---|---|
+| 0 to 9 | 4.5 | 3.8 | 4.2 |
+| 10 to 19 | 3.9 | 3.2 | 3.1 |
+| 20 and more | 3.5 | 2.3 | 2.6 |
+
+**The games** (`match_check`, 4,000 games a level on seed 7, before and after; every table below in):
+
+| A team game | NFL before | Now | Real | FBS before | Now | Real | High school before | Now | Real |
+|---|---|---|---|---|---|---|---|---|---|
+| Points | 23.5 | 23.1 | 22.5 | 24.7 | 26.2 | 27.0 | 22.9 | 25.0 | 26.4 |
+| Sacks | 2.72 | 2.54 | 2.41 | 1.78 | 1.69 | | 1.99 | 2.00 | |
+| Interceptions | 0.72 | 0.80 | 0.76 | 0.71 | 0.78 | | 0.54 | 0.54 | |
+| Net pass yards | 227 | 215 | 219 | 193 | 191 | | 153 | 156 | |
+| Yards a pass | 7.25 | 6.80 | 7.05 | 7.02 | 6.85 | | 6.99 | 7.04 | |
+| Yards after a catch | 4.93 | 4.82 | 5.20 | 5.37 | 5.31 | | 7.30 | 7.74 | |
+| Throws of 20 yards and more | 13.1% | 11.9% | 11.5% | 14.6% | 12.7% | | 11.0% | 10.6% | |
+| Rush yards | 109 | 110 | 118 | 168 | 177 | 172 | 163 | 177 | |
+
+**Receivers with nobody within 7 yards** as the ball leaves, in 100 dropbacks (`free_check`, 60 games): NFL 17.7 before, 9.3 now, real 9.5. FBS 19.0 and 14.2, high school 26.1 and 22.1; nobody tracks those levels in the open.
+
+**Checked on the same movement.** 1,000 NFL games before and after. Kickoffs come back 25.8 and 26.0 yards (real 25.9), punts 11.4 and 11.9 (9.5), and touchdowns off them are where they were. Injuries of a week or more go from 1.21 to 1.16 a team game: men who run slower strain a hamstring less often (12.1% of them before, 9.4% now, real 12.9%). In man coverage a corner tops out at 9.1 yards a second on his man (10.4 before, real 8.8).
+
+**The tables.** Everything staffs read was measured on faster receivers, so all of it was measured again: what each call gains (`call_values.csv`), what it gains from a team's own men (`roster_values.csv`), the scheme fit (`fit_values.csv`), the usual man's jobs (`job_mix.csv`), and the models behind completion, yards and pass rate over expected and the analysts' decisions. A passer's arm is worth less in the calls than it was, and a receiver's route running more.
+
+The new call table moved what defenses call. Against receivers at a real pace a zone gives up less, so staffs left man coverage: Cover 1 on 17.5% of NFL dropbacks (real 29.8%). `calling::shell_mix` was sized on the old table, so it was sized again on real calls: Cover 1 28.0%, Cover 3 25.1% (24.6%), Cover 2 20.7% (19.1%), Cover 4 12.6% (11.4%), Cover 6 5.6% (5.8%), and two-high 44.0% (41.5%).
+
+**Tried and not built.** Slowing everybody's top speed by 6%, since runners top out too high too (below). Runs and passes stayed where they were, but returns for a touchdown fell to a third, so it needs the return game sized with it.
+
+**Left.**
+
+- Runners top out too high: 10.4 yards a second on runs of 40 and more (real 9.8), 9.5 on runs of 10 to 19 (real 7.5), and the men who chase them too.
+- Yards after the catch stay short at the NFL (4.8, real 5.2). A man who catches one 10 yards downfield or more has 2.0 yards of room, real 2.6.
+- A crossing route stays 5 yards deep. Real ones are 9 yards deep at three seconds.
+- Zone corners still jump back too fast in the first second (4.0 yards a second at half a second, real 0.7).
+- The linebacker job ratings (`spot_values.csv`) were measured the day before this.
+
+Every size is proposed, not confirmed. **Test:** `crates/afm-tools-tests/tests/route_speed.rs`.
 
 ## Each linebacker job's rating from the games (2026-12-27)
 

@@ -6,6 +6,7 @@
 
 use super::ground_circuit::man;
 use crate::calendar::{Date, Weekday};
+use crate::same::Same;
 use crate::world::coach::Group;
 use crate::world::data::Division;
 use crate::world::former::Life;
@@ -138,7 +139,7 @@ fn a_kid_camps_where_he_is_wanted_and_near_home() {
     assert!(at_home.iter().all(|&j| big(&w, j)));
     assert!(at_home.iter().all(|&j| miles(&w, j) < 600.0), "no money, no flight");
     // An offer from a school a drive away is the camp he goes to most.
-    let near = *at_home.iter().min_by(|&&a, &&b| miles(&w, a).total_cmp(&miles(&w, b))).unwrap();
+    let near = *at_home.iter().min_by(|&&a, &&b| miles(&w, a).same_cmp(&miles(&w, b))).unwrap();
     let count = |v: &[usize]| v.iter().filter(|&&j| j == near).count() as f64 / v.len() as f64;
     let before = count(&at_home);
     w.people[i].cal.offers.push(near);

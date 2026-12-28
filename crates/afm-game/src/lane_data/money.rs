@@ -15,6 +15,7 @@
 //! Another program's money is what its reported deals add up to (the
 //! tally's rows), marked estimated.
 
+use afm_engine::same::Same;
 use std::collections::BTreeMap;
 
 use afm_engine::positions::Position;
@@ -86,7 +87,7 @@ fn money_text(v: f64) -> String {
 }
 
 fn median(mut v: Vec<f64>) -> Option<f64> {
-    v.sort_by(f64::total_cmp);
+    v.sort_by(f64::same_cmp);
     (!v.is_empty()).then(|| v[v.len() / 2])
 }
 
@@ -341,8 +342,8 @@ fn scatter(w: &World, tier: Tier, team: usize, year: i32, ids: &[u32]) -> Value 
         let mx = xs.iter().sum::<f64>() / n;
         let my = ys_.iter().sum::<f64>() / n;
         let sxy: f64 = xs.iter().zip(&ys_).map(|(x, y)| (x - mx) * (y - my)).sum();
-        let sxx: f64 = xs.iter().map(|x| (x - mx).powi(2)).sum();
-        let syy: f64 = ys_.iter().map(|y| (y - my).powi(2)).sum();
+        let sxx: f64 = xs.iter().map(|x| (x - mx).same_powi(2)).sum();
+        let syy: f64 = ys_.iter().map(|y| (y - my).same_powi(2)).sum();
         if sxx > 0.0 && syy > 0.0 { sxy / (sxx * syy).sqrt() } else { 0.0 }
     });
     json!({ "years": ys, "dots": dots, "r": r.map(|r| (r * 100.0).round() / 100.0) })

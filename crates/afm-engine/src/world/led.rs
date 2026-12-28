@@ -24,6 +24,7 @@ use super::coach::{Employer, Role, TitleKind};
 use super::infractions::suspension;
 use super::season::TeamResult;
 use crate::calendar::{Date, Level};
+use crate::same::Same;
 
 /// Games on somebody's record already: one a stand-in led (`out` is the
 /// head coach he stood in for, `date` its day), or all a man led before he
@@ -188,7 +189,7 @@ pub(crate) fn stand_in(w: &World, e: Employer) -> Option<(usize, Option<usize>)>
         Employer::HighSchool(h) => super::infractions::association::head_out(w, h).then(|| {
             let school = &w.high_schools[h];
             let staff = [school.oc, school.dc].into_iter().flatten().filter(|&c| !super::folk::you::away(w, c));
-            let best = staff.max_by(|&a, &b| w.coaches[a].reputation.total_cmp(&w.coaches[b].reputation));
+            let best = staff.max_by(|&a, &b| w.coaches[a].reputation.same_cmp(&w.coaches[b].reputation));
             (head, best)
         }),
         Employer::Other(_) => None,

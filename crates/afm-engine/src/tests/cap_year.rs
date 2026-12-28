@@ -4,6 +4,7 @@
 //! room, the league's check brings a club under the same day, and this
 //! year's carryover is no part of next year's room.
 
+use crate::same::Same;
 use crate::world::pro::{self, Status, late, market, money, trades};
 use crate::world::{World, WorldOptions};
 
@@ -29,7 +30,7 @@ fn room(w: &mut World, t: usize, share: f64) {
 fn hit_at(w: &World, t: usize, k: usize) -> (usize, f64) {
     let hit = |i: usize| w.people[i].pro.as_ref().unwrap().contract.as_ref().map_or(0.0, |c| c.cap_hit(w.year));
     let mut men: Vec<(usize, f64)> = w.clubs[t].roster.iter().map(|&i| (i, hit(i))).collect();
-    men.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    men.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     men[k]
 }
 
@@ -93,7 +94,7 @@ fn the_clubs_trades_are_read_on_the_rule_of_51() {
         .max_by(|&a, &b| {
             let cost =
                 |i: usize| trades::trade_cost(&w, w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap(), d);
-            cost(a).buyer.total_cmp(&cost(b).buyer)
+            cost(a).buyer.same_cmp(&cost(b).buyer)
         })
         .unwrap();
     let cost = trades::trade_cost(&w, w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap(), d);

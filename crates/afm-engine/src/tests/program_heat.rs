@@ -1,5 +1,6 @@
 //! The program's bar lane PB2: goodwill, heat and the firing read.
 
+use crate::same::Same;
 use crate::world::bar::{self, Rung};
 use crate::world::data::Division;
 use crate::world::program::{Post, ProgramSeason};
@@ -99,7 +100,7 @@ fn the_firing_read_follows_the_real_fit() {
     let base = Read { season_no: 4, ..Read::default() };
     // No heat, nothing else: the fit's intercept.
     let p0 = base.chance(0.0);
-    assert!((p0 - 1.0 / (1.0 + (-review::INTERCEPT).exp())).abs() < 1e-12);
+    assert!((p0 - 1.0 / (1.0 + (-review::INTERCEPT).same_exp())).abs() < 1e-12);
     let hot = Read { read: 1.0, ..base };
     let hotter = Read { read: 2.0, ..base };
     assert!(hot.chance(0.0) > 3.0 * p0);
@@ -160,7 +161,7 @@ fn goodwill_here_counts_once_in_the_vote_of_confidence() {
 fn a_last_chance_season_reads_the_fit_with_the_down_years_pressure() {
     // Backed after a season under the bar that left heat 1, then another
     // under it: a real risk, never a sure firing.
-    let bend = |h: f64| 1.0 - (-h / review::HEAT_SCALE).exp();
+    let bend = |h: f64| 1.0 - (-h / review::HEAT_SCALE).same_exp();
     let plain = Read { season_no: 8, read: 1.0, ..Read::default() };
     let last = Read { pressed: bend(1.0), ..plain };
     assert!(last.chance(0.0) > 1.5 * plain.chance(0.0));

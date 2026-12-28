@@ -29,6 +29,7 @@
 use crate::player::Level;
 use crate::positions::{POSITION_COUNT, Position};
 use crate::rng::round_half_up;
+use crate::same::Same;
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct LevelScale {
@@ -181,7 +182,7 @@ pub fn build_level_scale(overalls: &[f64], pool: Pool, class_share: f64) -> Leve
 /// One season's anchors, before they are pooled or turned into a scale.
 pub fn season_anchors(overalls: &[f64], pool: Pool, class_share: f64) -> SeasonAnchors {
     let mut s = overalls.to_vec();
-    s.sort_unstable_by(|a, b| b.total_cmp(a));
+    s.sort_unstable_by(|a, b| b.same_cmp(a));
     let n = s.len();
     if n == 0 {
         return Vec::new();
@@ -214,7 +215,7 @@ fn scale_from(mut points: SeasonAnchors) -> LevelScale {
     if points.is_empty() {
         return LevelScale::default();
     }
-    points.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    points.sort_by(|a, b| a.0.same_cmp(&b.0).then(a.1.same_cmp(&b.1)));
     // Keep the curve strictly increasing in overall: in a tiny pool two anchors can share a value.
     let mut clean: Vec<(f64, f64)> = Vec::with_capacity(points.len());
     for p in points {
@@ -326,7 +327,7 @@ impl PositionAligner {
         let mut a = Self::new(samples);
         let sorted = |keep: &dyn Fn(Position) -> bool| {
             let mut v: Vec<f64> = samples.iter().filter(|s| keep(s.0)).map(|s| s.1).collect();
-            v.sort_unstable_by(|x, y| y.total_cmp(x));
+            v.sort_unstable_by(|x, y| y.same_cmp(x));
             v
         };
         let all = sorted(&|p| !p.is_specialist());
@@ -358,7 +359,7 @@ impl PositionAligner {
         if !a.ladders.is_empty() {
             let mut board: Vec<f64> =
                 samples.iter().filter(|s| !s.0.is_specialist()).map(|&(p, x)| a.align(p, x)).collect();
-            board.sort_unstable_by(|x, y| y.total_cmp(x));
+            board.sort_unstable_by(|x, y| y.same_cmp(x));
             let ranks = std::iter::successors(Some(1), |r| Some(r * 2)).take_while(|&r| r < picks).chain([picks]);
             a.spread = ranks.map(|r| (at(&board, r as f64), at(&all, r as f64))).collect();
         }
@@ -383,7 +384,7 @@ impl PositionAligner {
     pub fn for_draft(samples: &[(Position, f64)], slots: usize, demand: &[f64; POSITION_COUNT], picks: usize) -> Self {
         let mut a = Self::by_demand(samples, demand, picks);
         let mut all: Vec<f64> = samples.iter().filter(|s| !s.0.is_specialist()).map(|&(p, x)| a.align(p, x)).collect();
-        all.sort_unstable_by(|x, y| y.total_cmp(x));
+        all.sort_unstable_by(|x, y| y.same_cmp(x));
         if all.is_empty() {
             return a;
         }
@@ -395,7 +396,7 @@ impl PositionAligner {
             if raw.is_empty() {
                 continue;
             }
-            raw.sort_unstable_by(|x, y| y.total_cmp(x));
+            raw.sort_unstable_by(|x, y| y.same_cmp(x));
             let slope = a.maps[pos.index()].map_or(1.0, |m| m.1);
             let rungs = raw.iter().take(rungs).enumerate().map(|(k, &x)| (x, at(first + 0.25 * k as f64))).collect();
             a.ladders.push(Ladder { position: pos, rungs, slope, cap: at(cap) });
@@ -421,7 +422,7 @@ fn quantiles(mut xs: Vec<f64>) -> (f64, f64) {
     if xs.is_empty() {
         return (0.0, 0.0);
     }
-    xs.sort_unstable_by(f64::total_cmp);
+    xs.sort_unstable_by(f64::same_cmp);
     let at = |q: f64| xs[(xs.len() - 1).min((q * (xs.len() - 1) as f64).floor() as usize)];
     (at(0.5), at(0.99))
 }

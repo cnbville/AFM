@@ -31,6 +31,7 @@
 
 use crate::calendar::{Date, Weekday};
 use crate::rng::Rng;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::Group;
 use crate::world::ethnicity::Ethnicity;
@@ -1328,7 +1329,7 @@ fn draw_partner(w: &World, me: &Me, typed: &str, she: bool, oldest: Option<i32>,
     let born = me.born.add(years(shift as f64) + r.int(-120, 120));
     let married = wedding_day(wedding_year(me, oldest, today, r), today, r);
     let engaged = married.add(-r.int(180, 540));
-    let dating = 0.5 + 3.5 * r.next().powf(1.3);
+    let dating = 0.5 + 3.5 * r.next().same_powf(1.3);
     let met = engaged.add(-years(dating)).min(engaged.add(-30));
     let heritage = heritage_of_spouse(me, married.year(), r);
     let my_age_met = met.year() - me.born.year();
@@ -1470,8 +1471,8 @@ pub fn death_chance(age: f64, she: bool) -> f64 {
     if age < 40.0 {
         return if she { 0.0008 } else { 0.0018 };
     }
-    let logs: Vec<(i32, f64)> = t.iter().map(|&(a, q)| (a, q.ln())).collect();
-    along(&logs, age).exp().min(0.6)
+    let logs: Vec<(i32, f64)> = t.iter().map(|&(a, q)| (a, q.same_ln())).collect();
+    along(&logs, age).same_exp().min(0.6)
 }
 
 /// A mother's mean age at a birth (CDC/NCHS: 24.6 in 1970, 27.2 in 2000;

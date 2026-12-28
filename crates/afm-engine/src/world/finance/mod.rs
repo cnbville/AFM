@@ -22,6 +22,7 @@ pub mod nfl;
 pub mod realign;
 pub mod schools;
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
@@ -236,7 +237,7 @@ pub(crate) fn draw(w: &World, what: u64, who: u64, year: i32) -> f64 {
 pub(crate) fn draw_normal(w: &World, what: u64, who: u64, year: i32) -> f64 {
     let u1 = draw(w, what, who, year).max(1e-9);
     let u2 = draw(w, what ^ 0x55, who, year);
-    (-2.0 * u1.ln()).sqrt() * (std::f64::consts::TAU * u2).cos()
+    (-2.0 * u1.same_ln()).sqrt() * (std::f64::consts::TAU * u2).same_cos()
 }
 
 pub(crate) fn post(w: &mut World, e: Event) {
@@ -278,7 +279,7 @@ pub fn probit(p: f64) -> f64 {
     const D: [f64; 4] = [7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996, 3.754408661907416];
     let lo = 0.02425;
     if p < lo {
-        let q = (-2.0 * p.ln()).sqrt();
+        let q = (-2.0 * p.same_ln()).sqrt();
         (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
             / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0)
     } else if p <= 1.0 - lo {
@@ -287,7 +288,7 @@ pub fn probit(p: f64) -> f64 {
         (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5]) * q
             / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r + 1.0)
     } else {
-        let q = (-2.0 * (1.0 - p).ln()).sqrt();
+        let q = (-2.0 * (1.0 - p).same_ln()).sqrt();
         -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
             / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0)
     }

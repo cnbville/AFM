@@ -16,6 +16,7 @@
 //! prospect's file changes. Your word changes what the draft room shows
 //! you. It never picks: a club's staff drafts from its own board.
 
+use crate::same::Same;
 use std::borrow::Cow;
 
 use super::pools::club;
@@ -255,7 +256,7 @@ pub fn list(w: &World, map: &Map) -> Vec<Job> {
         let mut left: Vec<&mut Job> =
             out.iter_mut().filter(|j| j.pos == pos && j.drafted.is_none() && (starts || j.spot.is_none())).collect();
         // The first in the list's order on a tie.
-        left.sort_by(|a, b| b.need.total_cmp(&a.need));
+        left.sort_by(|a, b| b.need.same_cmp(&a.need));
         if let Some(j) = left.into_iter().next() {
             j.drafted = Some(i);
         }
@@ -281,7 +282,7 @@ pub fn plays_there(w: &World, j: &Job, i: usize) -> bool {
 /// The open jobs a man could fill, the one that asks most first.
 pub fn for_man<'a>(w: &World, jobs: &'a [Job], i: usize) -> Vec<&'a Job> {
     let mut v: Vec<&Job> = jobs.iter().filter(|j| j.open() && plays_there(w, j, i)).collect();
-    v.sort_by(|a, b| b.asks().total_cmp(&a.asks()));
+    v.sort_by(|a, b| b.asks().same_cmp(&a.asks()));
     v
 }
 

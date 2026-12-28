@@ -26,6 +26,7 @@ use super::super::Them;
 use super::super::knows::{Known, Source, Topic};
 use super::super::makeup;
 use super::job;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Employer, GROUP_COUNT, Group, Role};
 use crate::world::data::Division;
@@ -397,7 +398,7 @@ pub fn read(w: &World, c: usize) -> Option<Read> {
     let mut gaps: Vec<(usize, f64)> =
         fs.iter().zip(&typical).map(|(&f, &t)| (f, coach_look::truth(w, c, f) - t)).collect();
     // The best first; ties keep the page's order.
-    gaps.sort_by(|a, b| b.1.total_cmp(&a.1));
+    gaps.sort_by(|a, b| b.1.same_cmp(&a.1));
     let m = makeup::makeup(w, Them::Coach(c));
     Some(Read { role, level, gaps, straight: m.ego - m.honesty < PRIDE_OVER, firsts: firsts(w, c) })
 }

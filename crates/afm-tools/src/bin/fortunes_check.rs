@@ -8,6 +8,7 @@
 //!
 //! `cargo run --release -p afm-tools --bin fortunes_check -- [scale] [history_years] [seed]`
 
+use afm_engine::same::Same;
 use std::collections::HashMap;
 
 use afm_engine::world::data::Division;
@@ -19,8 +20,8 @@ fn corr(x: &[f64], y: &[f64]) -> f64 {
     let (mut sxy, mut sxx, mut syy) = (0.0, 0.0, 0.0);
     for (a, b) in x.iter().zip(y) {
         sxy += (a - mx) * (b - my);
-        sxx += (a - mx).powi(2);
-        syy += (b - my).powi(2);
+        sxx += (a - mx).same_powi(2);
+        syy += (b - my).same_powi(2);
     }
     sxy / (sxx * syy).sqrt()
 }
@@ -67,7 +68,7 @@ fn main() {
     println!("all classes: r {r:.3}, share explained {:.1}%", 100.0 * r * r);
     println!("within each program: r {rw:.3}, share explained {:.1}%", 100.0 * rw * rw);
     let mut by: Vec<(f64, f64)> = skill.iter().copied().zip(score.iter().copied()).collect();
-    by.sort_by(|a, b| a.0.total_cmp(&b.0));
+    by.sort_by(|a, b| a.0.same_cmp(&b.0));
     let third = by.len() / 3;
     let mean = |v: &[(f64, f64)]| v.iter().map(|x| x.1).sum::<f64>() / v.len().max(1) as f64;
     println!(

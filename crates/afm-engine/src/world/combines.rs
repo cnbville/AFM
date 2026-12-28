@@ -22,6 +22,7 @@
 //!
 //! Every size without a source is the build's pick, proposed, not confirmed.
 
+use crate::same::Same;
 use serde::{Deserialize, Serialize};
 
 use super::data::Division;
@@ -160,15 +161,15 @@ pub fn odds(p: &Person, age: f64, known: bool, miles: f64, culture: f64) -> f64 
         KNOWN
     } else {
         let varsity = if p.hs_lines.is_empty() { NO_VARSITY } else { 1.0 };
-        UNKNOWN * varsity * (DRIVE + (1.0 - DRIVE) * ambition / 10.0) * (CULTURE * culture).exp()
+        UNKNOWN * varsity * (DRIVE + (1.0 - DRIVE) * ambition / 10.0) * (CULTURE * culture).same_exp()
     };
     let half = if known { HALF.1 } else { HALF.0 };
-    let near = 1.0 / (1.0 + (miles / half).powi(3));
+    let near = 1.0 / (1.0 + (miles / half).same_powi(3));
     let money = p.bg.money.clamp(0.0, 1.0);
     let fly = ((miles - TRIP.0) / (TRIP.1 - TRIP.0)).clamp(0.0, 1.0);
     // The fee and the drive are small money, a flight isn't.
     let pays = (0.6 + 0.4 * money) * (1.0 - fly) + money * fly;
-    1.0 - (-want * age * near * pays).exp()
+    1.0 - (-want * age * near * pays).same_exp()
 }
 
 // --- What the day writes -------------------------------------------------------------------

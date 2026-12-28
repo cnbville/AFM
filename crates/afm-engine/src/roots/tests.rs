@@ -5,6 +5,7 @@ use super::*;
 use crate::development::{SeasonContext, develop_season};
 use crate::open_learning::{FocusHistory, lived};
 use crate::player::{Level, PlayingTime};
+use crate::same::Same;
 use crate::training::sports::draw;
 
 fn boys(n: u32) -> Vec<Player> {
@@ -124,7 +125,7 @@ fn an_open_class_stands_where_a_standard_one_does() {
     assert!((sports * SPORT_COSTS - TYPICAL_COST).abs() < 0.05, "{sports}");
     let spread = |ps: &[Player]| {
         let m = mean(ps.iter().map(skill));
-        (m, mean(ps.iter().map(|p| (skill(p) - m).powi(2))).sqrt())
+        (m, mean(ps.iter().map(|p| (skill(p) - m).same_powi(2))).sqrt())
     };
     let (was, now) = (spread(&boys), spread(&open));
     assert!((was.0 - now.0).abs() < 1.0, "{was:?} {now:?}");

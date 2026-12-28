@@ -12,6 +12,7 @@ use super::Status;
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
 use crate::game::stats::StatLine;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::award_vote::{MVP_WINS, PLAYER_WINS, Read, Season, is_defense, is_offense, read_seasons};
 use crate::world::coach::Employer;
 use crate::world::idmap::IdMap;
@@ -289,7 +290,7 @@ pub(crate) fn season_honors(w: &mut World, d: Date) {
                     (k, read[k].spot + 0.25 * past.min(5.0) + 0.8 * win_share(c.team))
                 })
                 .collect();
-            v.sort_by(|a, b| b.1.total_cmp(&a.1));
+            v.sort_by(|a, b| b.1.same_cmp(&a.1));
             pro_bowl.extend(v.iter().take(pro_bowl_slots(pos)).map(|x| x.0));
         }
     }
@@ -303,7 +304,7 @@ pub(crate) fn season_honors(w: &mut World, d: Date) {
             .filter(|(_, c)| c.pos == pos)
             .map(|(k, c)| (k, read[k].spot + 0.4 * win_share(c.team)))
             .collect();
-        v.sort_by(|a, b| b.1.total_cmp(&a.1));
+        v.sort_by(|a, b| b.1.same_cmp(&a.1));
         for (r, x) in v.iter().take(2 * n).enumerate() {
             all_pro.push((x.0, if r < n { 1 } else { 2 }));
         }
@@ -317,7 +318,7 @@ pub(crate) fn season_honors(w: &mut World, d: Date) {
             .enumerate()
             .filter(|(_, c)| filter(c))
             .map(|(k, c)| (k, case(k, c)))
-            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .max_by(|a, b| a.1.same_cmp(&b.1))
             .map(|x| x.0)
     };
     let (offense, defense) = (is_offense, is_defense);
@@ -444,7 +445,7 @@ fn coach_awards(w: &mut World, d: Date) {
     if let Some((t, c, _)) = active
         .iter()
         .filter_map(|&t| his(t).map(|c| (t, c, vote(t, c))))
-        .max_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))
+        .max_by(|a, b| a.2.same_cmp(&b.2).then(a.0.cmp(&b.0)))
     {
         picks.push(("Coach of the Year", c, t));
     }
@@ -534,7 +535,7 @@ pub(crate) fn super_bowl_mvp(
             let v = stats_value(l, pos) * if pos == Position::QB { 1.0 } else { 1.3 } + 2.0 * l.grade_sum;
             Some((*i, *id, v))
         })
-        .max_by(|a, b| a.2.total_cmp(&b.2));
+        .max_by(|a, b| a.2.same_cmp(&b.2));
     let Some((i, id, _)) = best else { return };
     let name = w.people[i].name.clone();
     w.nfl_book.awards.push((year, "Super Bowl MVP", id, name.clone(), team));
@@ -604,7 +605,7 @@ pub(crate) fn hall_vote(w: &mut World, d: Date) {
             year - c.retired >= 6 && (one_pool || year - c.retired <= 25)
         })
         .collect();
-    open.sort_by(|&a, &b| w.nfl_book.candidates[b].score.total_cmp(&w.nfl_book.candidates[a].score));
+    open.sort_by(|&a, &b| w.nfl_book.candidates[b].score.same_cmp(&w.nfl_book.candidates[a].score));
     // One coach finalist a class, by the Hall's own wait (`legacy::hall`).
     let coach = crate::world::legacy::hall::pro_hall(w);
     let most = if one_pool { 7 - usize::from(coach.is_some()) } else { 5 };
@@ -634,7 +635,7 @@ pub(crate) fn hall_vote(w: &mut World, d: Date) {
     let mut seniors: Vec<usize> = (0..w.nfl_book.candidates.len())
         .filter(|&k| year - w.nfl_book.candidates[k].retired > 25 && w.nfl_book.candidates[k].score >= 16.0)
         .collect();
-    seniors.sort_by(|&a, &b| w.nfl_book.candidates[b].score.total_cmp(&w.nfl_book.candidates[a].score));
+    seniors.sort_by(|&a, &b| w.nfl_book.candidates[b].score.same_cmp(&w.nfl_book.candidates[a].score));
     let seniors: Vec<usize> = seniors.into_iter().take(seats).collect();
     class.extend(&seniors);
     let mut names = Vec::new();

@@ -14,6 +14,7 @@
 //! own, narrower the more your staff has been in touch with him ([`read`]).
 
 use crate::calendar::{Date, Weekday};
+use crate::same::Same;
 use crate::world::{Stage, World, key_normal};
 
 /// Schools kept in a week's line.
@@ -57,7 +58,7 @@ const SPREAD: f64 = 0.06;
 /// His interest in a school, 0 to 100, from its appeal.
 pub fn interest(base: f32, appeal: f64) -> u8 {
     let x = (appeal - base as f64) / SPREAD;
-    (100.0 / (1.0 + (-x).exp())).round().clamp(0.0, 100.0) as u8
+    (100.0 / (1.0 + (-x).same_exp())).round().clamp(0.0, 100.0) as u8
 }
 
 /// Who reads a recruit's race, and how close to him.

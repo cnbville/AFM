@@ -23,6 +23,7 @@
 //!
 //! Read only: nothing in the world moves, so every game plays the same.
 
+use crate::same::Same;
 use std::cell::OnceCell;
 use std::sync::{Arc, Mutex};
 
@@ -162,11 +163,11 @@ pub(crate) fn kept_ctx(w: &World, div: Division) -> Arc<Ctx> {
     static KEPT: Mutex<Option<(Key, Arc<Ctx>)>> = Mutex::new(None);
     let desk = &w.front_office.college;
     let deals = desk.deals.iter().chain(&desk.coll_deals).fold(0xCBF2_9CE4_8422_2325u64, |h, &(id, x)| {
-        ((h ^ id as u64).wrapping_mul(0x100_0000_01B3) ^ x.to_bits()).wrapping_mul(0x100_0000_01B3)
+        ((h ^ id as u64).wrapping_mul(0x100_0000_01B3) ^ x.same_bits()).wrapping_mul(0x100_0000_01B3)
     });
     // A quiet cut kept from him reads his old deal (`next_year_pay`).
     let deals = desk.quiet.iter().filter(|q| q.heard.is_none()).fold(deals, |h, q| {
-        ((h ^ q.id as u64 ^ 0x51).wrapping_mul(0x100_0000_01B3) ^ (q.was.0 + q.was.1).to_bits())
+        ((h ^ q.id as u64 ^ 0x51).wrapping_mul(0x100_0000_01B3) ^ (q.was.0 + q.was.1).same_bits())
             .wrapping_mul(0x100_0000_01B3)
     });
     let world = std::ptr::from_ref(w) as usize;
@@ -242,8 +243,8 @@ impl Seer {
         let ctx = if set.asked { self.ctx(w) } else { None };
         let parts = parts(w, ctx, i, &what);
         let hear = HEAR * (1.0 - set.eye.clarity);
-        let pushes = heard(parts.iter().filter(|x| x.1 > 1.0).map(|x| (x.0, x.1.ln())).collect(), hear);
-        let holds = heard(parts.iter().filter(|x| x.1 < 1.0).map(|x| (x.0, -x.1.ln())).collect(), hear);
+        let pushes = heard(parts.iter().filter(|x| x.1 > 1.0).map(|x| (x.0, x.1.same_ln())).collect(), hear);
+        let holds = heard(parts.iter().filter(|x| x.1 < 1.0).map(|x| (x.0, -x.1.same_ln())).collect(), hear);
         let keep = heard(levers(w, ctx, i, &what, &parts, set.lean, set.asked), hear);
         let base = p.cal.lean_events.first().map(|e| e.1).filter(|e| super::college::CAMP_ROLES.contains(e));
         Some(Stay {
@@ -290,15 +291,15 @@ impl Seer {
                 } else if bar <= 0.0 {
                     f64::INFINITY
                 } else {
-                    (lean / bar).ln() + off
+                    (lean / bar).same_ln() + off
                 };
-                let k = if x > SET_CUTS[1].ln() {
+                let k = if x > SET_CUTS[1].same_ln() {
                     0
-                } else if x > SET_CUTS[0].ln() {
+                } else if x > SET_CUTS[0].same_ln() {
                     1
-                } else if x > -SET_CUTS[0].ln() {
+                } else if x > -SET_CUTS[0].same_ln() {
                     2
-                } else if x > -SET_CUTS[1].ln() {
+                } else if x > -SET_CUTS[1].same_ln() {
                     3
                 } else {
                     4
@@ -306,7 +307,7 @@ impl Seer {
                 (SET_WORDS[k], ["bad", "bad", "warn", "", ""][k], [1, 1, 1, 2, 3][k], k <= 2)
             }
             None => {
-                let seen = lean * off.exp();
+                let seen = lean * off.same_exp();
                 let k = RISK.iter().position(|&c| seen > c).unwrap_or(RISK.len());
                 // A whisper about him is out: the public says it, whatever
                 // your staff reads.
@@ -366,7 +367,7 @@ fn parts(w: &World, ctx: Option<&Ctx>, i: usize, what: &What) -> Vec<(&'static s
 /// loudest always, a quieter one when it reaches `hear`, at most
 /// [`NAMED`].
 fn heard(mut v: Vec<(&'static str, f64)>, hear: f64) -> Vec<&'static str> {
-    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1));
     v.iter().enumerate().filter(|(k, x)| *k == 0 || x.1 >= hear).take(NAMED).map(|(_, x)| x.0).collect()
 }
 
@@ -395,22 +396,22 @@ fn levers(
         if asked {
             after *= 1.0 - super::folk::promise::pull_if(w, i, PromiseKind::Start, b);
         }
-        v.push((ROLE, -(after / lean).ln()));
+        v.push((ROLE, -(after / lean).same_ln()));
     }
     // His money is one lever, whether he is short of the going rate here or
     // drawn by what another school would pay (`elsewhere`).
     let money: f64 = parts
         .iter()
         .filter(|x| [stay_read::UNDERPAID, super::elsewhere::MORE_MONEY].contains(&x.0))
-        .map(|x| x.1.max(1.0).ln())
+        .map(|x| x.1.max(1.0).same_ln())
         .sum();
     v.push((MONEY, money));
     for (why, lever) in [(stay_read::DOUBTS, TRUST), (stay_read::UNHAPPY, MOOD)] {
         if let Some(x) = parts.iter().find(|x| x.0 == why && x.1 > 1.0) {
-            v.push((lever, x.1.ln()));
+            v.push((lever, x.1.same_ln()));
         }
     }
-    v.retain(|x| x.1 >= -(1.0 - LEVER_FLOOR).ln());
+    v.retain(|x| x.1 >= -(1.0 - LEVER_FLOOR).same_ln());
     v
 }
 
@@ -504,9 +505,9 @@ pub(crate) fn forecast(w: &World, s: &Scene, i: usize, code: u32, e: &talks::Exp
     let eye = eye(w, i, true);
     let spread = FORECAST * (1.0 - eye.clarity);
     let key = 0x57A7_F0CA ^ s.id as u64 ^ ((code as u64) << 16);
-    let mid = (after / now).ln() + super::folk::roll_n(w, key, p.player.id as u64) * spread;
+    let mid = (after / now).same_ln() + super::folk::roll_n(w, key, p.player.id as u64) * spread;
     let (lo, hi) = (mid - spread, mid + spread);
-    let pct = |x: f64| ((x.exp() - 1.0).abs() * 100.0).round() as i32;
+    let pct = |x: f64| ((x.same_exp() - 1.0).abs() * 100.0).round() as i32;
     Some(if hi < -0.01 {
         format!(" On staying: his lean to leave eases by {} to {} in 100.", pct(hi), pct(lo))
     } else if lo > 0.01 {

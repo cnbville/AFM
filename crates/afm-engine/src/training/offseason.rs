@@ -9,6 +9,7 @@ use super::rules::{Block, Tier};
 use crate::calendar::Date;
 use crate::player::{Player, Trait};
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::Person;
 
 pub(super) fn hash01(id: u32, salt: u64) -> f64 {
@@ -182,7 +183,7 @@ pub fn fail_chance(effort: f64, stamina: f64, tier: Tier) -> f64 {
         Tier::College => 0.025,
         Tier::High => 0.02,
     };
-    clamp(base * (-4.0 * (effort - 1.0)).exp() * (-0.04 * (stamina - 70.0)).exp(), 0.003, 0.6)
+    clamp(base * (-4.0 * (effort - 1.0)).same_exp() * (-0.04 * (stamina - 70.0)).same_exp(), 0.003, 0.6)
 }
 
 /// The chance a week of practice outside the rules is found out (topic 3:

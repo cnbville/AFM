@@ -34,6 +34,7 @@ use afm_engine::development::{SeasonContext, develop_season};
 use afm_engine::player::{Level, PlayingTime, ProspectOptions, generate_prospect};
 use afm_engine::positions::Position;
 use afm_engine::rng::Rng;
+use afm_engine::same::Same;
 use rayon::prelude::*;
 
 struct Row {
@@ -80,7 +81,7 @@ fn slope_se(y: &[f64], x: &[f64], z: &[f64]) -> f64 {
         (cov(x, mx, x, mx), cov(z, mz, z, mz), cov(x, mx, z, mz), cov(x, mx, y, my), cov(z, mz, y, my));
     let det = sxx * szz - sxz * sxz;
     let (bx, bz) = ((sxy * szz - szy * sxz) / det, (szy * sxx - sxy * sxz) / det);
-    let rss: f64 = (0..y.len()).map(|i| ((y[i] - my) - bx * (x[i] - mx) - bz * (z[i] - mz)).powi(2)).sum();
+    let rss: f64 = (0..y.len()).map(|i| ((y[i] - my) - bx * (x[i] - mx) - bz * (z[i] - mz)).same_powi(2)).sum();
     10.0 * (rss / (n - 3.0) * szz / det).sqrt()
 }
 
@@ -112,7 +113,7 @@ fn agility_table(drafted: &[afm_engine::player::Player], picks: &[f64]) {
             continue;
         }
         let w: Vec<f64> = idx.iter().map(|&i| drafted[i].body.weight).collect();
-        let lp: Vec<f64> = idx.iter().map(|&i| picks[i].max(1.0).ln()).collect();
+        let lp: Vec<f64> = idx.iter().map(|&i| picks[i].max(1.0).same_ln()).collect();
         let e: Vec<afm_engine::body::Combine> =
             idx.iter().map(|&i| afm_engine::body::Drills::of(&drafted[i]).expected()).collect();
         let cone: Vec<f64> = e.iter().map(|c| c.cone).collect();
@@ -215,7 +216,7 @@ fn forty_table(drafted: &[afm_engine::player::Player], picks: &[f64]) {
         let g: Vec<&afm_engine::player::Player> = idx.iter().map(|&i| &drafted[i]).collect();
         let w: Vec<f64> = g.iter().map(|p| p.body.weight).collect();
         let o: Vec<f64> = g.iter().map(|p| p.overall()).collect();
-        let lp: Vec<f64> = idx.iter().map(|&i| picks[i].max(1.0).ln()).collect();
+        let lp: Vec<f64> = idx.iter().map(|&i| picks[i].max(1.0).same_ln()).collect();
         let f: Vec<f64> = g.iter().map(|p| afm_engine::body::combine(p, &mut Rng::new(p.id ^ 0xC0B)).forty).collect();
         let mix: Vec<f64> = g
             .iter()
@@ -287,7 +288,7 @@ fn main() {
     let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
     let sd = |v: &[f64]| {
         let m = mean(v);
-        (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len().max(1) as f64).sqrt()
+        (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / v.len().max(1) as f64).sqrt()
     };
     println!("bench_check: {n} boys, seed {seed}");
     println!(
@@ -309,18 +310,18 @@ fn main() {
         // high school players who reach a Division I program, as Jacobson's
         // players did.
         let mut ps: Vec<f64> = all.iter().map(|r| r.potential).collect();
-        ps.sort_by(|a, b| a.total_cmp(b));
+        ps.sort_by(|a, b| a.same_cmp(b));
         let q = ps[ps.len() * 97 / 100];
         let g: Vec<&Row> = all.iter().copied().filter(|r| r.potential >= q).collect();
         let f = |k: fn(&Row) -> f64| g.iter().map(|r| k(r)).collect::<Vec<f64>>();
         let (b18, b22, s18, s22) =
             (mean(&f(|r| r.lb18)), mean(&f(|r| r.lb22)), mean(&f(|r| r.squat18)), mean(&f(|r| r.squat22)));
         let mut top: Vec<f64> = g.iter().map(|r| r.combine).collect();
-        top.sort_by(|a, b| a.total_cmp(b));
+        top.sort_by(|a, b| a.same_cmp(b));
         let p99 = top[((top.len() as f64 * 0.99) as usize).min(top.len() - 1)];
         // About 1 in 100 of a class is drafted: the top 4% of the quarter.
         let mut best: Vec<&Row> = all.to_vec();
-        best.sort_by(|a, b| b.potential.total_cmp(&a.potential));
+        best.sort_by(|a, b| b.potential.same_cmp(&a.potential));
         let drafted = (best.len() / 100).max(1);
         top_n += drafted;
         thirty_five += best[..drafted].iter().filter(|r| r.combine >= 35.0).count();
@@ -355,7 +356,7 @@ fn main() {
             continue;
         }
         let mut ps: Vec<f64> = all.iter().map(|r| r.potential).collect();
-        ps.sort_by(|a, b| a.total_cmp(b));
+        ps.sort_by(|a, b| a.same_cmp(b));
         let q = ps[ps.len() * 97 / 100];
         let g: Vec<&Row> = all.iter().copied().filter(|r| r.potential >= q).collect();
         let f = |k: fn(&Row) -> f64| g.iter().map(|r| k(r)).collect::<Vec<f64>>();
@@ -406,7 +407,7 @@ fn main() {
             g.iter().map(|p| afm_engine::body::combine(p, &mut Rng::new(p.id ^ 0xC0B)).bench).collect();
         c35 += b.iter().filter(|&&x| x >= 35.0).count();
         c40 += b.iter().filter(|&&x| x >= 40.0).count();
-        b.sort_by(|a, b| a.total_cmp(b));
+        b.sort_by(|a, b| a.same_cmp(b));
         let p99 = b[((b.len() as f64 * 0.99) as usize).min(b.len() - 1)];
         println!(
             "{:<5} {:>4}  {:>5.1}/{:<4.1}  {:>5.1}/{:<4.1}  {:>5.1}/{:<3.1} ({:>4.1})  {:>5.0}",
@@ -440,7 +441,7 @@ fn main() {
         }
         let w: Vec<f64> = g.iter().map(|p| p.body.weight).collect();
         let o: Vec<f64> = g.iter().map(|p| p.overall()).collect();
-        let lp: Vec<f64> = idx.iter().map(|&i| picks[i].max(1.0).ln()).collect();
+        let lp: Vec<f64> = idx.iter().map(|&i| picks[i].max(1.0).same_ln()).collect();
         let st: Vec<f64> = g.iter().map(|p| p.attributes.get(Attr::Strength)).collect();
         let b: Vec<f64> = g.iter().map(|p| afm_engine::body::combine(p, &mut Rng::new(p.id ^ 0xC0B)).bench).collect();
         let (rr, rh) = real_bench_weight(pos).unwrap_or((f64::NAN, f64::NAN));

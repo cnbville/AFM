@@ -19,6 +19,7 @@
 //! and again on 15 June, after the track season, and writes both as
 //! `out`-jan.afmworld and `out`-jun.afmworld; defaults 0.03, 3, 829)
 
+use afm_engine::same::Same;
 use std::path::Path;
 
 use afm_engine::training::sports::{self, Sport};
@@ -119,7 +120,7 @@ fn grow(boys: usize, seed: &str) {
     }
     // The best of the class: about the share with three stars or more, and
     // the backs and receivers among them.
-    last.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.2.cmp(&b.2)));
+    last.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.2.cmp(&b.2)));
     let top = &last[..boys / 100];
     line("best 1%", top.iter().map(|x| kept[x.2]).collect());
     let skill = |p: Position| matches!(p, Position::WR | Position::CB | Position::RB | Position::S);

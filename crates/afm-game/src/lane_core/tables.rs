@@ -4,6 +4,7 @@
 //! rows; sorting, the second sort, filters, per-game and per-snap views and
 //! the CSV file are all done here.
 
+use afm_engine::same::Same;
 use std::path::Path;
 
 use afm_engine::body::body_now;
@@ -589,12 +590,12 @@ fn leader_rows(w: &World, args: &Value, limit: usize) -> Leaders {
         let o = match sort.as_str() {
             "name" => a.name.cmp(&b.name),
             "pos" => a.pos.name().cmp(b.pos.name()),
-            _ => key(a, &sort).total_cmp(&key(b, &sort)),
+            _ => key(a, &sort).same_cmp(&key(b, &sort)),
         };
         let o = if dir < 0 { o.reverse() } else { o };
         o.then_with(|| match &sort2 {
             Some(k) => {
-                let o2 = key(a, k).total_cmp(&key(b, k));
+                let o2 = key(a, k).same_cmp(&key(b, k));
                 if dir2 < 0 { o2.reverse() } else { o2 }
             }
             None => std::cmp::Ordering::Equal,
@@ -724,7 +725,7 @@ pub fn finder(w: &World, args: &Value) -> Value {
     let sort2 = args.get("sort2").and_then(Value::as_str);
     let dir2 = args.get("dir2").and_then(Value::as_i64).unwrap_or(-1);
     let cmpv = |a: &Value, b: &Value| match (a.as_f64(), b.as_f64()) {
-        (Some(x), Some(y)) => x.total_cmp(&y),
+        (Some(x), Some(y)) => x.same_cmp(&y),
         _ => a.as_str().unwrap_or("").cmp(b.as_str().unwrap_or("")),
     };
     rows.sort_by(|a, b| {

@@ -8,6 +8,7 @@
 //! percentile of that change for every age and level with 20 rows or more,
 //! read from every third person (everyone still in football).
 
+use crate::same::Same;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -29,7 +30,7 @@ pub fn quantile(v: &mut [f64], q: f64) -> f64 {
     if v.is_empty() {
         return 0.0;
     }
-    v.sort_by(|a, b| a.total_cmp(b));
+    v.sort_by(|a, b| a.same_cmp(b));
     let x = q.clamp(0.0, 1.0) * (v.len() - 1) as f64;
     let (lo, hi) = (x.floor() as usize, x.ceil() as usize);
     v[lo] + (v[hi] - v[lo]) * (x - lo as f64)

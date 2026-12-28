@@ -10,6 +10,7 @@
 //! pandemic's one-year rules aren't here, except the ACC's year with Notre
 //! Dame in it.
 
+use crate::same::Same;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::World;
@@ -214,7 +215,7 @@ impl<'a> Table<'a> {
     /// taken and the rest start over, as the leagues' multi-team rules do.
     pub fn order(&self, among: &[usize]) -> Vec<usize> {
         let mut v = among.to_vec();
-        v.sort_by(|&a, &b| self.pct(b).total_cmp(&self.pct(a)).then(a.cmp(&b)));
+        v.sort_by(|&a, &b| self.pct(b).same_cmp(&self.pct(a)).then(a.cmp(&b)));
         let mut out = Vec::with_capacity(v.len());
         for level in v.chunk_by(|&a, &b| self.pct(a) == self.pct(b)) {
             let mut tied = level.to_vec();
@@ -245,7 +246,7 @@ impl<'a> Table<'a> {
         let season = |t: usize| self.cs.results.get(t).map_or((0.0, 0), |r| (share(r.wins, r.losses), r.wins));
         let order = |a: &usize, b: &usize| {
             let (x, y) = (season(*a), season(*b));
-            x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)).then(b.cmp(a))
+            x.0.same_cmp(&y.0).then(x.1.cmp(&y.1)).then(b.cmp(a))
         };
         left.into_iter().max_by(order).unwrap_or(tied[0])
     }
@@ -294,7 +295,7 @@ impl<'a> Table<'a> {
             Step::Order => {
                 // Opponents level in the standings count together.
                 let mut them = common();
-                them.sort_by(|&a, &b| self.pct(b).total_cmp(&self.pct(a)).then(a.cmp(&b)));
+                them.sort_by(|&a, &b| self.pct(b).same_cmp(&self.pct(a)).then(a.cmp(&b)));
                 them.chunk_by(|&a, &b| self.pct(a) == self.pct(b))
                     .map(|level| top(&|t| record(t, &|o| level.contains(&o))))
                     .find(|best| best.len() < tied.len())

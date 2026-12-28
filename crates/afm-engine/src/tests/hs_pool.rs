@@ -2,6 +2,7 @@
 //! a school's football boys in a class come from its enrollment, a bigger
 //! school drawing more boys but a smaller share of them.
 
+use crate::same::Same;
 use crate::world::high_school::{MIN_ENROLLMENT, POOL_BEND, pool_weight};
 use crate::world::recruiting::boarding;
 use crate::world::{Stage, World, WorldOptions};
@@ -55,7 +56,7 @@ fn a_schools_boys_follow_its_enrollment() {
             .schools
             .iter()
             .filter(|&&h| !boarding(&w.high_schools[h]))
-            .map(|&h| (f64::from(w.high_schools[h].enrollment).ln(), (boys(h) as f64 + 0.5).ln()))
+            .map(|&h| (f64::from(w.high_schools[h].enrollment).same_ln(), (boys(h) as f64 + 0.5).same_ln()))
             .collect();
         if pts.len() < 3 {
             continue;

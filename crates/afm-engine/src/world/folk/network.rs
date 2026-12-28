@@ -15,6 +15,7 @@ use super::scene::{self, Kind, Pick, Scene, Who};
 use super::talks;
 use super::{Team, coach_link, player_link};
 use crate::calendar::{Date, Level, Loudness, Weekday};
+use crate::same::Same;
 use crate::world::coach::{Employer, Role};
 use crate::world::{Stage, World};
 
@@ -176,7 +177,7 @@ fn add(w: &mut World, who: Whom, warmth: f32, how: String, start: bool) {
                     .contacts
                     .iter()
                     .enumerate()
-                    .min_by(|a, b| a.1.warmth.total_cmp(&b.1.warmth))
+                    .min_by(|a, b| a.1.warmth.same_cmp(&b.1.warmth))
                     .map(|x| x.0)
                 {
                     w.folk.network.contacts.remove(k);
@@ -265,7 +266,7 @@ pub fn build(w: &mut World) {
         })
         .map(|(c, _)| c)
         .collect();
-    pool.sort_by(|&a, &b| super::roll(w, 0x0F1E, a as u64).total_cmp(&super::roll(w, 0x0F1E, b as u64)));
+    pool.sort_by(|&a, &b| super::roll(w, 0x0F1E, a as u64).same_cmp(&super::roll(w, 0x0F1E, b as u64)));
     for c in pool.into_iter().take(6) {
         let warm = 0.3 + 0.4 * super::roll(w, 0x0F1F, c as u64) as f32;
         add_contact(w, c, warm, "came up in coaching with you".into());
@@ -372,7 +373,7 @@ fn old_mates(w: &mut World) {
             found.push((k, who, how));
         }
     }
-    found.sort_by(|a, b| b.0.total_cmp(&a.0));
+    found.sort_by(|a, b| b.0.same_cmp(&a.0));
     found.truncate(60);
     for (k, who, how) in found {
         add(w, who, k, how, true);
@@ -698,7 +699,7 @@ fn name_from(w: &World, c: usize) -> Option<usize> {
         })
         .map(|(k, co)| (k, co.reputation))
         .collect();
-    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1));
     v.first().map(|x| x.0)
 }
 
@@ -898,7 +899,7 @@ fn trip_answer(w: &mut World, s: &mut Scene, code: u32) {
         .map(|(c, _)| c)
         .collect();
     pool.sort_by(|&a, &b| {
-        super::roll(w, 0x791 ^ w.year as u64, a as u64).total_cmp(&super::roll(w, 0x791 ^ w.year as u64, b as u64))
+        super::roll(w, 0x791 ^ w.year as u64, a as u64).same_cmp(&super::roll(w, 0x791 ^ w.year as u64, b as u64))
     });
     let met: Vec<usize> = pool.into_iter().take(n).collect();
     let year = w.year;

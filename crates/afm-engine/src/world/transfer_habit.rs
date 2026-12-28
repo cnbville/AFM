@@ -33,6 +33,7 @@
 //! man the portal brought the level at the position last, by his play this
 //! fall. A recruit takes the place only if he would be that good next fall.
 
+use crate::same::Same;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::OnceLock;
 
@@ -185,7 +186,7 @@ fn brought(w: &World, season: i32) -> Vec<[Option<f64>; POSITION_COUNT]> {
         }
     }
     let middle = |v: &mut Vec<f64>| {
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         (v.len() >= NEWCOMERS_MIN).then(|| v[v.len() / 2])
     };
     men.iter_mut().map(|at| std::array::from_fn(|k| middle(&mut at[k]))).collect()

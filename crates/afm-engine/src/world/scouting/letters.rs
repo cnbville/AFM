@@ -20,6 +20,7 @@ use super::file::{self, Link, Speak};
 use super::lines::{self, Voice};
 use super::readers::{self, Staff};
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::desk::{self, Head};
 use crate::world::{Stage, World};
 
@@ -56,7 +57,8 @@ fn trip(k: Kind) -> bool {
 fn talked(k: Kind) -> &'static str {
     match k {
         Kind::School | Kind::Practice | Kind::Game => "his head coach, the strength coach and the trainer",
-        Kind::Call | Kind::OldStaff => "his coaches, a teacher and his counselor, by phone",
+        Kind::Call => "his coaches, a teacher and his counselor, by phone",
+        Kind::OldStaff => "the coaches who had him before, by phone",
         Kind::Camp | Kind::JuniorDay => "the camp staff and the kid himself",
         Kind::Visit | Kind::Official | Kind::Unofficial | Kind::HomeVisit => "him and his family",
         Kind::Interview => "him, across the table",
@@ -168,7 +170,7 @@ fn write(w: &mut World, staff: Staff, who: u32, players: &[(u32, Kind)]) {
         if seen.is_empty() {
             continue;
         }
-        seen.sort_by(|a, b| b.0.total_cmp(&a.0));
+        seen.sort_by(|a, b| b.0.same_cmp(&a.0));
         let best = lines::attr_phrase(seen[0].1, true);
         let worst = lines::attr_phrase(seen[seen.len() - 1].1, false);
         let centre = f.now.0 + if den > 0.0 { num / den } else { 0.0 };
@@ -207,7 +209,7 @@ fn write(w: &mut World, staff: Staff, who: u32, players: &[(u32, Kind)]) {
     if parts.is_empty() {
         return;
     }
-    parts.sort_by(|a, b| b.0.total_cmp(&a.0));
+    parts.sort_by(|a, b| b.0.same_cmp(&a.0));
     parts.truncate(3);
     let nfl = matches!(staff, Staff::Club(_));
     let keys = if nfl { 1 << 7 } else { 1 << 2 };

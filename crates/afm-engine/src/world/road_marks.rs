@@ -6,6 +6,7 @@
 use super::World;
 use super::coach::{Coach, Employer, GROUP_COUNT, Role};
 use super::data::Division;
+use crate::same::Same;
 
 /// The figures, each on the 1-20 scale every coach has.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -34,7 +35,7 @@ fn quantile(v: &mut [f64], f: f64) -> f64 {
     if v.is_empty() {
         return 0.0;
     }
-    v.sort_by(f64::total_cmp);
+    v.sort_by(f64::same_cmp);
     let x = v[((v.len() - 1) as f64 * f).round() as usize];
     (x * 10.0).round() / 10.0
 }
@@ -62,7 +63,7 @@ fn others(c: &Coach) -> [f64; 10] {
 
 pub fn road_marks(w: &World) -> RoadMarks {
     let mut fbs: Vec<usize> = (0..w.programs.len()).filter(|&p| w.programs[p].division == Division::FBS).collect();
-    fbs.sort_by(|&a, &b| w.programs[b].prestige.total_cmp(&w.programs[a].prestige).then(a.cmp(&b)));
+    fbs.sort_by(|&a, &b| w.programs[b].prestige.same_cmp(&w.programs[a].prestige).then(a.cmp(&b)));
     let mut top = vec![false; w.programs.len()];
     for &p in fbs.iter().take(68) {
         top[p] = true;

@@ -12,6 +12,7 @@ use crate::game::week::{Part, Show, WeekPlan};
 use crate::game::{GameSetup, PlayType, play_game};
 use crate::player::Level;
 use crate::rng::Rng;
+use crate::same::Same;
 
 fn staff(creativity: f64) -> Staff {
     let mut s = Staff::average(OffScheme::WestCoast);
@@ -31,7 +32,8 @@ fn weeks(s: &Staff, film: &Film, them: &DefFit) -> ([f64; 5], [f64; 5]) {
     let n = 4000;
     let all: Vec<[f64; 5]> = (0..n).map(|_| parts(&WeekPlan::make(s, film, them, true, &mut rng))).collect();
     let mean = [0, 1, 2, 3, 4].map(|k| all.iter().map(|x| x[k]).sum::<f64>() / n as f64);
-    let sd = [0, 1, 2, 3, 4].map(|k| (all.iter().map(|x| (x[k] - mean[k]).powi(2)).sum::<f64>() / n as f64).sqrt());
+    let sd =
+        [0, 1, 2, 3, 4].map(|k| (all.iter().map(|x| (x[k] - mean[k]).same_powi(2)).sum::<f64>() / n as f64).sqrt());
     (mean, sd)
 }
 

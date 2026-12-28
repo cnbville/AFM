@@ -16,6 +16,7 @@
 use super::Them;
 use super::makeup::{self, Makeup};
 use super::wants::{Boil, Heat, Patience};
+use crate::same::Same;
 use crate::world::World;
 
 /// What stirs him, or calms him.
@@ -85,7 +86,7 @@ pub fn stir(m: &Makeup, heat: Heat, s: Stir) -> Heat {
 /// Heat cools by this share a minute, faster for a calm man.
 pub fn cool(m: &Makeup, heat: Heat, minutes: f32) -> Heat {
     let rate = (0.04 - 0.02 * Makeup::z(m.temper) as f32).clamp(0.01, 0.07);
-    Heat(heat.0 * (1.0 - rate).powf(minutes.max(0.0)))
+    Heat(heat.0 * (1.0 - rate).same_powf(minutes.max(0.0)))
 }
 
 /// His point: the heat past which he boils over. A pro holds longer, a

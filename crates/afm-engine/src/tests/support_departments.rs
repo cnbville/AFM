@@ -6,6 +6,7 @@
 //! ON shares; an older file is staffed on load.
 
 use super::legacy::seat;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::data::Division;
 use crate::world::departments::{self as dp, Area, Job};
@@ -89,7 +90,7 @@ fn departments_are_sized_by_level_and_money() {
             (w.finance.college[p].budget.l[STAFF] as f64, dp::people_of(&w, who).len())
         })
         .collect();
-    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    rows.sort_by(|a, b| b.0.same_cmp(&a.0));
     let half = rows.len() / 2;
     let rich = rows[..half].iter().map(|r| r.1 as f64).sum::<f64>() / half as f64;
     let poor = rows[half..].iter().map(|r| r.1 as f64).sum::<f64>() / (rows.len() - half) as f64;
@@ -147,7 +148,7 @@ fn a_thin_staff_shortchanges_the_backups_and_money_buys_a_better_one() {
             )
         })
         .collect();
-    fbs.sort_by(|a, b| b.0.total_cmp(&a.0));
+    fbs.sort_by(|a, b| b.0.same_cmp(&a.0));
     let n = 20.min(fbs.len() / 2);
     let top = |k: usize| fbs.iter().take(n).map(|x| if k == 1 { x.1 } else { x.2 }).sum::<f64>() / n as f64;
     let bot = |k: usize| fbs.iter().rev().take(n).map(|x| if k == 1 { x.1 } else { x.2 }).sum::<f64>() / n as f64;

@@ -6,6 +6,7 @@
 
 use crate::calendar::Date;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::front_office::{self as fo, Duty, Owner};
 use crate::world::pro::{self, DeadWhy, Status, market, money};
 use crate::world::{World, WorldOptions};
@@ -33,7 +34,7 @@ fn a_full_club_never_cuts_a_big_contract_to_make_room_for_a_claim() {
     assert!(mine.len() >= 2, "the club has {} receivers", mine.len());
     // His worst receiver five months into a long extension: most of it
     // signing bonus, so a release now would cost far more than it saves.
-    let worst = *mine.iter().min_by(|&&a, &&b| pro::grade(&w, t, a).total_cmp(&pro::grade(&w, t, b))).unwrap();
+    let worst = *mine.iter().min_by(|&&a, &&b| pro::grade(&w, t, a).same_cmp(&pro::grade(&w, t, b))).unwrap();
     let deal = money::build(
         t,
         money::Kind::Veteran,
@@ -59,7 +60,7 @@ fn a_full_club_never_cuts_a_big_contract_to_make_room_for_a_claim() {
                     c.status == Status::Roster && c.team.is_some_and(|x| x != t) && c.contract.is_some()
                 })
         })
-        .max_by(|&a, &b| pro::grade(&w, t, a).total_cmp(&pro::grade(&w, t, b)))
+        .max_by(|&a, &b| pro::grade(&w, t, a).same_cmp(&pro::grade(&w, t, b)))
         .unwrap();
     assert!(pro::grade(&w, t, other) >= pro::grade(&w, t, worst) + 2.0, "the claim is an upgrade on him");
     let c = w.people[other].pro.as_mut().unwrap();
@@ -109,7 +110,7 @@ fn wire(w: &mut World, t: usize, pos: Position, n: usize, d: Date) -> Vec<usize>
                 })
         })
         .collect();
-    v.sort_by(|&a, &b| pro::grade(w, t, b).total_cmp(&pro::grade(w, t, a)).then(a.cmp(&b)));
+    v.sort_by(|&a, &b| pro::grade(w, t, b).same_cmp(&pro::grade(w, t, a)).then(a.cmp(&b)));
     v.truncate(n);
     for &i in &v {
         let c = w.people[i].pro.as_mut().unwrap();
@@ -191,7 +192,7 @@ fn a_claim_beats_the_man_it_costs_by_what_the_club_is_sure_of() {
     let t = market::waiver_order(&w, d)[0];
     let pos = Position::CB;
     let mine = healthy_at(&w, t, pos);
-    let worst = *mine.iter().min_by(|&&a, &&b| pro::grade(&w, t, a).total_cmp(&pro::grade(&w, t, b))).unwrap();
+    let worst = *mine.iter().min_by(|&&a, &&b| pro::grade(&w, t, a).same_cmp(&pro::grade(&w, t, b))).unwrap();
     let floor = pro::grade(&w, t, worst);
     w.clubs[t].carryover += 400.0e6;
     w.rules.nfl_offseason = pro::count(&w, t, Status::Roster) as u32;
@@ -207,7 +208,7 @@ fn a_claim_beats_the_man_it_costs_by_what_the_club_is_sure_of() {
                     .is_some_and(|c| c.status == Status::Roster && c.team.is_some_and(|x| x != t))
         })
         .min_by(|&a, &b| {
-            (pro::grade(&w, t, a) - floor - 1.0).abs().total_cmp(&(pro::grade(&w, t, b) - floor - 1.0).abs())
+            (pro::grade(&w, t, a) - floor - 1.0).abs().same_cmp(&(pro::grade(&w, t, b) - floor - 1.0).abs())
         })
         .unwrap();
     let _ = wire_one(&mut w, i, d);
@@ -252,7 +253,7 @@ fn your_staff_asks_before_a_claim_costs_you_a_captain() {
     let d = w.today;
     let pos = Position::WR;
     let mine = healthy_at(&w, t, pos);
-    let worst = *mine.iter().min_by(|&&a, &&b| pro::grade(&w, t, a).total_cmp(&pro::grade(&w, t, b))).unwrap();
+    let worst = *mine.iter().min_by(|&&a, &&b| pro::grade(&w, t, a).same_cmp(&pro::grade(&w, t, b))).unwrap();
     w.clubs[t].captains.push(worst);
     w.clubs[t].carryover += 400.0e6;
     w.rules.nfl_offseason = pro::count(&w, t, Status::Roster) as u32;

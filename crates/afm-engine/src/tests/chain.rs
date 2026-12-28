@@ -2,6 +2,7 @@
 //! players in college and the NFL and slowly falls back when they stop.
 
 use crate::player::PlayingTime;
+use crate::same::Same;
 use crate::world::data::Division;
 use crate::world::high_school::{
     self, CLIMB_CAP, CLIMB_MIN_SCHOOLS, CLIMB_SWING, Chain, FORM_DOWN, FORM_UP, HsSeason, NAME_STEP, alumni_value,
@@ -19,7 +20,7 @@ fn world() -> World {
 fn quiet_state(w: &mut World) -> Vec<usize> {
     let s = (0..w.states.len()).max_by_key(|&s| w.states[s].schools.len()).unwrap();
     let mut schools = w.states[s].schools.clone();
-    schools.sort_by(|&a, &b| w.high_schools[a].prestige.total_cmp(&w.high_schools[b].prestige).then(a.cmp(&b)));
+    schools.sort_by(|&a, &b| w.high_schools[a].prestige.same_cmp(&w.high_schools[b].prestige).then(a.cmp(&b)));
     for p in w.people.iter_mut() {
         if schools.contains(&p.hs) && p.stage != Stage::HighSchool {
             p.stage = Stage::Done;

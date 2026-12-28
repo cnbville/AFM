@@ -13,6 +13,7 @@ use super::{Book, Line, Owner, Project, ProjectKind, Spread, dollars, draw, draw
 use super::{data, schools};
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::Employer;
 use crate::world::data::Division;
@@ -216,12 +217,12 @@ pub fn media_value(w: &World, p: usize) -> f64 {
         + own;
     let pop = state_people(&w.states[prog.state].code);
     let homes = pop * own / state.max(1e-6);
-    own * (homes / HOMES_TYPICAL).powf(0.25)
+    own * (homes / HOMES_TYPICAL).same_powf(0.25)
 }
 
 /// A school's own pull, before its market: fans, name and wins.
 fn pull(prog: &crate::world::program::Program) -> f64 {
-    0.55 * prog.fans.powf(1.5) + 0.25 * prog.prestige + 0.2 * prog.tradition
+    0.55 * prog.fans.same_powf(1.5) + 0.25 * prog.prestige + 0.2 * prog.tradition
 }
 
 /// The TV homes, in millions, a typical power school brings (about half of
@@ -242,7 +243,7 @@ pub fn media_worth(w: &World, p: usize, year: i32) -> f64 {
             .iter()
             .find(|d| d.conference == prog.conference)
             .map_or(deals.iter().map(|d| d.k as f64).sum::<f64>() / deals.len() as f64, |d| d.k as f64);
-        return k * v * 1.035f64.powi((year - 2026).max(0));
+        return k * v * 1.035f64.same_powi((year - 2026).max(0));
     }
     let m: Vec<usize> = (0..w.programs.len())
         .filter(|&q| {
@@ -475,7 +476,7 @@ fn drawn_support(w: &World, p: usize, t: u8) -> f64 {
         2 => UNIVERSITY_GIVES[1],
         _ => return 0.0,
     };
-    mid * (spread * draw_normal(w, 0x5C0B, p as u64, 0)).exp()
+    mid * (spread * draw_normal(w, 0x5C0B, p as u64, 0)).same_exp()
 }
 
 /// A year at a Division I school costs more in 2024 dollars than in the
@@ -563,8 +564,8 @@ pub fn open_year(w: &mut World, p: usize, year: i32) {
     let units = if t == 1 { G5_UNITS } else { 1.0 };
     b.l[NCAA] = (data::ncaa_distribution(prog.division, dept.hoops as f64, year) * units) as f32;
     b.l[LICENSING] = (match t {
-        0 => 4.0e6 + 34.0e6 * fans.powf(1.6),
-        1 => 0.3e6 + 7.0e6 * fans.powi(3) + STATURE_RIGHTS * stature(prog, year).powf(1.7),
+        0 => 4.0e6 + 34.0e6 * fans.same_powf(1.6),
+        1 => 0.3e6 + 7.0e6 * fans.same_powi(3) + STATURE_RIGHTS * stature(prog, year).same_powf(1.7),
         2 => 0.2e6 + 0.8e6 * fans,
         _ => 0.03e6 + 0.1e6 * fans,
     } * idx) as f32;
@@ -1564,7 +1565,7 @@ fn run_deals(w: &mut World, year: i32) {
         let mean = members.iter().map(|&p| media_value(w, p)).sum::<f64>() / members.len() as f64;
         let d = &mut w.finance.deals[k];
         let old = d.per_school as f64;
-        let new = d.k as f64 * mean * 1.035f64.powi(year - 2026);
+        let new = d.k as f64 * mean * 1.035f64.same_powi(year - 2026);
         d.per_school = new as f32;
         d.until = year + 7;
         let until = d.until;
@@ -1616,7 +1617,7 @@ pub(crate) fn reprice_deals(w: &mut World) {
         let members = football_members(w, &w.finance.deals[k].conference, year);
         let mean = members.iter().map(|&p| media_value(w, p)).sum::<f64>() / members.len() as f64;
         let d = &mut w.finance.deals[k];
-        d.k = (d.per_school as f64 / (mean.max(0.05) * 1.035f64.powi((year - 2026).max(0)))) as f32;
+        d.k = (d.per_school as f64 / (mean.max(0.05) * 1.035f64.same_powi((year - 2026).max(0)))) as f32;
         d.by_share = true;
     }
 }

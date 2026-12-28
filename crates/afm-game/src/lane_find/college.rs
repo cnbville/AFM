@@ -10,6 +10,7 @@
 //! staff's files. Sorted by the composite rank by default (F3).
 
 use afm_engine::calendar::short_text;
+use afm_engine::same::Same;
 use std::collections::HashSet;
 
 use afm_engine::world::front_office::college as desk;
@@ -425,7 +426,7 @@ pub fn row(ctx: &Ctx, i: usize) -> Value {
             .map(|&t| (t, fields::tend_read(ctx, i, t, r)))
             .max_by(|a, b| {
                 let d = |x: &afm_engine::tendencies::TendRead| ((x.low as f64 + x.high as f64) / 2.0 - 10.5).abs();
-                d(&a.1).total_cmp(&d(&b.1))
+                d(&a.1).same_cmp(&d(&b.1))
             })
             .map(|(t, r)| format!("{}: {}", t.label(), r.word))
     });
@@ -679,7 +680,7 @@ fn sweep_state(w: &World, j: usize, spec: &Spec) -> Value {
         }
         Ok(c) => {
             let mut order: Vec<usize> = (0..staff.len()).collect();
-            order.sort_by(|&a, &b| staff[b].judge.total_cmp(&staff[a].judge).then(a.cmp(&b)));
+            order.sort_by(|&a, &b| staff[b].judge.same_cmp(&staff[a].judge).then(a.cmp(&b)));
             let pick = order.get(waiting.min(order.len().saturating_sub(1))).copied();
             let why = if w.year < sweep::FIRST_YEAR {
                 Some("There was no online database before 2008.".to_string())

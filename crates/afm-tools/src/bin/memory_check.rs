@@ -7,6 +7,7 @@
 //! (`AFM_TALLY_DIR`, a temporary folder by default) and each season's line
 //! gives the folder's size (lane NB1).
 
+use afm_engine::same::Same;
 use std::time::Instant;
 
 use afm_engine::world::{World, WorldOptions};
@@ -132,7 +133,7 @@ fn main() {
     weigh("calendar", &mut w, &|w| w.calendar = Default::default());
     weigh("tallies (the open season)", &mut w, &|w| w.tallies = Default::default());
     let rest = afm_tools::heap_gb();
-    rows.sort_by(|a, b| b.1.total_cmp(&a.1));
+    rows.sort_by(|a, b| b.1.same_cmp(&a.1));
     println!("\n| store | GB |\n|---|---|");
     for (name, gb) in &rows {
         println!("| {name} | {gb:.3} |");

@@ -27,6 +27,7 @@
 //! Usage: hs_world <world file> [play]
 
 use afm_engine::rng::Rng;
+use afm_engine::same::Same;
 use afm_engine::world::front_office::school::{Squad, staff_squads};
 use afm_engine::world::high_school::HighSchool;
 use afm_engine::world::{Stage, World};
@@ -49,7 +50,7 @@ fn band(e: u32) -> usize {
 /// The value at share `q` of a list (sorted here).
 fn at(v: &[f64], q: f64) -> f64 {
     let mut s = v.to_vec();
-    s.sort_by(|a, b| a.total_cmp(b));
+    s.sort_by(|a, b| a.same_cmp(b));
     if s.is_empty() {
         return f64::NAN;
     }
@@ -62,14 +63,14 @@ fn mean(v: &[f64]) -> f64 {
 
 fn sd(v: &[f64]) -> f64 {
     let m = mean(v);
-    (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len().max(1) as f64).sqrt()
+    (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / v.len().max(1) as f64).sqrt()
 }
 
 fn corr(x: &[f64], y: &[f64]) -> f64 {
     let (mx, my) = (mean(x), mean(y));
     let sxy: f64 = x.iter().zip(y).map(|(a, b)| (a - mx) * (b - my)).sum();
-    let sxx: f64 = x.iter().map(|a| (a - mx).powi(2)).sum();
-    let syy: f64 = y.iter().map(|b| (b - my).powi(2)).sum();
+    let sxx: f64 = x.iter().map(|a| (a - mx).same_powi(2)).sum();
+    let syy: f64 = y.iter().map(|b| (b - my).same_powi(2)).sum();
     sxy / (sxx * syy).sqrt().max(1e-12)
 }
 
@@ -78,7 +79,7 @@ fn corr(x: &[f64], y: &[f64]) -> f64 {
 /// engine's own, so the read repeats its rule): 3.5 + 1.9 ln(enrollment /
 /// 150) + 4 (resources - 0.4) + 2 (prestige - 0.3), rounded, 3 to 15.
 fn staff_size(s: &HighSchool) -> usize {
-    let e = (s.enrollment.max(60) as f64 / 150.0).ln();
+    let e = (s.enrollment.max(60) as f64 / 150.0).same_ln();
     let n = 3.5 + 1.9 * e + 4.0 * (s.resources - 0.4) + 2.0 * (s.prestige - 0.3);
     (n.round().max(0.0) as usize).clamp(3, 15)
 }
@@ -224,7 +225,7 @@ fn top_boys(w: &World) {
         let mut best = class.clone();
         best.sort_by(|&a, &b| {
             afm_engine::debug::original_potential(&w.people[b].player)
-                .total_cmp(&afm_engine::debug::original_potential(&w.people[a].player))
+                .same_cmp(&afm_engine::debug::original_potential(&w.people[a].player))
         });
         best.truncate(n);
         let mut at: HashMap<usize, usize> = HashMap::new();
@@ -425,7 +426,7 @@ fn what_wins(w: &World) {
     for list in by_class.values_mut() {
         list.sort_by(|&a, &b| {
             afm_engine::debug::original_potential(&w.people[b].player)
-                .total_cmp(&afm_engine::debug::original_potential(&w.people[a].player))
+                .same_cmp(&afm_engine::debug::original_potential(&w.people[a].player))
         });
         for &i in list.iter().take(k) {
             top[w.people[i].hs] += 1.0;
@@ -451,7 +452,7 @@ fn what_wins(w: &World) {
             continue;
         }
         let mut b = boys[h].clone();
-        b.sort_by(|a, c| c.0.total_cmp(&a.0));
+        b.sort_by(|a, c| c.0.same_cmp(&a.0));
         let best = &b[..b.len().min(22)];
         let talent = best.iter().map(|x| x.0).sum::<f64>() / best.len() as f64;
         let seniors = best.iter().filter(|x| x.1).count() as f64 / best.len() as f64;
@@ -459,8 +460,8 @@ fn what_wins(w: &World) {
         let v = vec![
             (x.points[0] as f64 - x.points[1] as f64) / games,
             talent,
-            (boys[h].len() as f64).ln(),
-            (s.enrollment as f64).ln(),
+            (boys[h].len() as f64).same_ln(),
+            (s.enrollment as f64).same_ln(),
             s.prestige,
             s.resources,
             staff_size(s) as f64,
@@ -494,7 +495,7 @@ fn what_wins(w: &World) {
         let (x, y) = (&inside[1], &inside[0]);
         let (mx, my) = (mean(x), mean(y));
         x.iter().zip(y).map(|(a, b)| (a - mx) * (b - my)).sum::<f64>()
-            / x.iter().map(|a| (a - mx).powi(2)).sum::<f64>().max(1e-9)
+            / x.iter().map(|a| (a - mx).same_powi(2)).sum::<f64>().max(1e-9)
     };
     println!();
     println!(

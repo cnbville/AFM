@@ -34,6 +34,7 @@
 //! read as (`STAND_IN`), the fallback weights, the committee's order in the
 //! odds (`resume`) and the rating spread the odds draw from.
 
+use crate::same::Same;
 use std::collections::{BTreeMap, HashMap};
 
 use super::World;
@@ -187,7 +188,7 @@ pub fn phi(z: f64) -> f64 {
     let y = 1.0
         - (((((1.061_405_429 * t - 1.453_152_027) * t) + 1.421_413_741) * t - 0.284_496_736) * t + 0.254_829_592)
             * t
-            * (-x * x).exp();
+            * (-x * x).same_exp();
     if z >= 0.0 { 0.5 * (1.0 + y) } else { 0.5 * (1.0 - y) }
 }
 
@@ -546,7 +547,7 @@ pub fn fit_projection(rows: &[(Inputs, Rating)]) -> [Weights; 2] {
 fn solve_small(mut h: [[f64; 5]; 5], mut g: [f64; 5]) -> [f64; 5] {
     const N: usize = 5;
     for c in 0..N {
-        let p = (c..N).max_by(|&a, &b| h[a][c].abs().total_cmp(&h[b][c].abs())).unwrap();
+        let p = (c..N).max_by(|&a, &b| h[a][c].abs().same_cmp(&h[b][c].abs())).unwrap();
         h.swap(c, p);
         g.swap(c, p);
         if h[c][c].abs() < 1e-12 {
@@ -730,7 +731,7 @@ pub fn odds(
             let score = |k: usize| (lw[k] as f64 + 0.5) / ((lw[k] + ll[k]) as f64 + 1.0) * 1000.0 + r[k] / 100.0;
             let first = |g: &[usize], not: Option<usize>| {
                 let open = g.iter().copied().filter(|&k| Some(k) != not);
-                open.max_by(|&a, &b| score(a).total_cmp(&score(b)).then(b.cmp(&a)))
+                open.max_by(|&a, &b| score(a).same_cmp(&score(b)).then(b.cmp(&a)))
             };
             let pair = match (&c.groups[..], c.set) {
                 _ if !c.race.game => None,
@@ -775,7 +776,7 @@ pub fn odds(
                     if pool.is_empty() {
                         continue;
                     }
-                    pool.sort_by(|&a, &b| resume(wins[b], loss[b], r[b]).total_cmp(&resume(wins[a], loss[a], r[a])));
+                    pool.sort_by(|&a, &b| resume(wins[b], loss[b], r[b]).same_cmp(&resume(wins[a], loss[a], r[a])));
                     let (picked, byes) = college_field(d, &pool, &champs, conference, &ids, season, rules);
                     for k in picked {
                         acc[k].playoff += 1.0;
@@ -801,9 +802,9 @@ pub fn odds(
                         }
                     }
                     winners.extend(by_div.values());
-                    winners.sort_by(|&a, &b| pct(b).total_cmp(&pct(a)));
+                    winners.sort_by(|&a, &b| pct(b).same_cmp(&pct(a)));
                     let mut rest: Vec<usize> = pool.iter().copied().filter(|k| !winners.contains(k)).collect();
-                    rest.sort_by(|&a, &b| pct(b).total_cmp(&pct(a)));
+                    rest.sort_by(|&a, &b| pct(b).same_cmp(&pct(a)));
                     let mut field: Vec<usize> = winners.clone();
                     field.extend(rest.into_iter().take(per.saturating_sub(winners.len())));
                     for &k in &field {

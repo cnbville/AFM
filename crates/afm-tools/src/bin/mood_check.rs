@@ -15,6 +15,7 @@
 
 use afm_engine::calendar::Date;
 use afm_engine::player::PlayingTime;
+use afm_engine::same::Same;
 use afm_engine::world::folk::{Team, mate_pay, season_mood};
 use afm_engine::world::storylines::K;
 use afm_engine::world::{World, WorldOptions};
@@ -77,8 +78,8 @@ fn corr(a: &[f64], b: &[f64]) -> f64 {
     let (mut n, mut p, mut q) = (0.0, 0.0, 0.0);
     for (i, j) in a.iter().zip(b) {
         n += (i - x) * (j - y);
-        p += (i - x).powi(2);
-        q += (j - y).powi(2);
+        p += (i - x).same_powi(2);
+        q += (j - y).same_powi(2);
     }
     n / (p * q).sqrt().max(1e-9)
 }

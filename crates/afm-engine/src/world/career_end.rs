@@ -27,6 +27,7 @@
 //! The rolls are keyed by the man and the injury, so no other draw in the
 //! world moves. Every size is proposed, not confirmed.
 
+use crate::same::Same;
 use std::collections::{BTreeMap, HashSet};
 
 use super::data::Division;
@@ -113,13 +114,13 @@ fn medical(kind: InjuryKind) -> bool {
 /// disqualified, CARE 2020, rising steeply with the ones before).
 pub fn chance(c: &Case) -> f64 {
     use InjuryKind as K;
-    let graft = clamp((c.weeks / 44.0).powf(1.5), 0.6, 4.0);
+    let graft = clamp((c.weeks / 44.0).same_powf(1.5), 0.6, 4.0);
     // An injury that heals on its own, by how far into the bad end of its
     // range it is; or one the surgeon saw (`sim::school_severe`), by how
     // long it keeps him out against the typical one (a complication more).
     let or_surgery = |mild: f64, lo: f64, hi: f64, surgery: f64| {
         let heals = mild * clamp((c.weeks - lo) / (hi - lo), 0.0, 1.0);
-        let cut = clamp((c.weeks - 9.0) / 6.0, 0.0, 1.0) * clamp((c.weeks / 22.0).powf(1.5), 0.6, 4.0);
+        let cut = clamp((c.weeks - 9.0) / 6.0, 0.0, 1.0) * clamp((c.weeks / 22.0).same_powf(1.5), 0.6, 4.0);
         heals.max(surgery * cut)
     };
     let base = match c.kind {
@@ -139,7 +140,7 @@ pub fn chance(c: &Case) -> f64 {
         K::Bruise | K::Ribs => 0.0,
     };
     let again = if c.again && c.kind != K::Concussion { 1.8 } else { 1.0 };
-    let before = 1.5f64.powi(c.majors.min(3) as i32);
+    let before = 1.5f64.same_powi(c.majors.min(3) as i32);
     let plays = match c.role {
         Some(PlayingTime::Starter) => 0.43,
         Some(PlayingTime::Rotation) => 0.85,
@@ -147,8 +148,8 @@ pub fn chance(c: &Case) -> f64 {
         _ => 2.2,
     };
     // What he wants weighs less where the doctors decide.
-    let his = plays * (-0.06 * (c.love - 10.0)).exp();
-    let his = if medical(c.kind) { his.powf(0.3) } else { his };
+    let his = plays * (-0.06 * (c.love - 10.0)).same_exp();
+    let his = if medical(c.kind) { his.same_powf(0.3) } else { his };
     clamp(base * again * before * his, 0.0, 0.9)
 }
 

@@ -15,6 +15,7 @@ use super::Them;
 use super::knows::{Known, Source, Topic};
 use super::makeup;
 use super::room::{Channel, Group as RoomGroup, Room};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Group, Role};
 use crate::world::folk::scene::Kind as SceneKind;
@@ -122,7 +123,7 @@ fn place(kind: SysKind, slot: usize) -> usize {
 /// The best and second-best slots he knows in a kind.
 fn best_two(know: &PerSystem, kind: SysKind) -> (usize, Option<usize>) {
     let mut v: Vec<usize> = kind.slots().to_vec();
-    v.sort_by(|&a, &b| know[b].total_cmp(&know[a]).then(a.cmp(&b)));
+    v.sort_by(|&a, &b| know[b].same_cmp(&know[a]).then(a.cmp(&b)));
     (v[0], v.get(1).copied())
 }
 
@@ -134,7 +135,7 @@ fn best_two(know: &PerSystem, kind: SysKind) -> (usize, Option<usize>) {
 fn fit_words(fit: &PerSystem, kind: SysKind, slot: usize, here: bool) -> String {
     let r = kind.common();
     let mean = r.iter().map(|&s| fit[s]).sum::<f64>() / r.len() as f64;
-    let top = r.iter().copied().max_by(|&a, &b| fit[a].total_cmp(&fit[b]).then(b.cmp(&a))).unwrap_or(slot);
+    let top = r.iter().copied().max_by(|&a, &b| fit[a].same_cmp(&fit[b]).then(b.cmp(&a))).unwrap_or(slot);
     let whose = if here { "the roster here" } else { "his roster" };
     let d = fit[slot] - mean;
     let mut s = if d >= 0.4 {
@@ -606,7 +607,7 @@ pub fn answerer(w: &World, room: &Room, reading: &super::ear::Reading) -> Option
             return Some(*x);
         }
         let best = |f: &dyn Fn(usize) -> f64| {
-            coaches.iter().copied().max_by(|&a, &b| f(a).total_cmp(&f(b)).then(b.cmp(&a))).map(Them::Coach)
+            coaches.iter().copied().max_by(|&a, &b| f(a).same_cmp(&f(b)).then(b.cmp(&a))).map(Them::Coach)
         };
         match topic {
             Topic::Recruiting | Topic::Pitches => return best(&|c| record_score(w, c)),

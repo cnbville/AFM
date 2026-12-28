@@ -33,6 +33,7 @@ pub(crate) mod staff;
 
 use afm_engine::calendar::Date;
 use afm_engine::calendar::short_text;
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::front_office::college as desk;
 use afm_engine::world::scouting::services;
@@ -211,7 +212,7 @@ pub fn sort_matches(ctx: &Ctx, catalog: &[Group], matches: &[usize], key: &str, 
     keyed.sort_by(|a, b| {
         let (ka, kb) = (&a.0, &b.0);
         let known = ka.0.cmp(&kb.0);
-        let mut by = ka.1.total_cmp(&kb.1).then_with(|| ka.2.cmp(&kb.2));
+        let mut by = ka.1.same_cmp(&kb.1).then_with(|| ka.2.cmp(&kb.2));
         if flip {
             by = by.reverse();
         }

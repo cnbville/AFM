@@ -36,6 +36,7 @@ use afm_engine::game::talk::{Move, Pick, Subject, Tone};
 use afm_engine::game::{GameResult, GameTeam, quick_game};
 use afm_engine::player::Level;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::tendencies::Tend;
 use afm_tools::league::test_league;
 use rayon::prelude::*;
@@ -59,7 +60,7 @@ fn pct(v: &mut [f64], q: f64) -> f64 {
     if v.is_empty() {
         return 0.0;
     }
-    v.sort_by(|a, b| a.total_cmp(b));
+    v.sort_by(|a, b| a.same_cmp(b));
     v[((v.len() - 1) as f64 * q).round() as usize]
 }
 
@@ -159,7 +160,7 @@ fn focus(t: &mut GameTeam, level: Level) -> (u32, u32) {
     let best = |t: &GameTeam, pos: Position| {
         (0..t.players.len())
             .filter(|&i| t.players[i].position == pos)
-            .max_by(|&a, &b| t.players[a].overall_at(pos).total_cmp(&t.players[b].overall_at(pos)))
+            .max_by(|&a, &b| t.players[a].overall_at(pos).same_cmp(&t.players[b].overall_at(pos)))
             .expect("a man at the position")
     };
     let s = best(t, Position::S);
@@ -462,7 +463,7 @@ fn run(games: usize, seed: u32, stakes: f32) {
             // The difference against his own read, block by block.
             let d: Vec<f64> = b.iter().zip(&table[0].1).map(|(x, y)| x.measures(per)[k] - y.measures(per)[k]).collect();
             let mean = d.iter().sum::<f64>() / d.len() as f64;
-            let sd = (d.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (d.len() - 1) as f64).sqrt();
+            let sd = (d.iter().map(|x| (x - mean).same_powi(2)).sum::<f64>() / (d.len() - 1) as f64).sqrt();
             let se = sd / (d.len() as f64).sqrt();
             print!("{:>18}", format!("{:+.4} ({:.4})", v - own[k], se));
         }
@@ -516,7 +517,7 @@ fn talks(level: Level, seed: u32) {
             let pick = talk::coach_pick(team, &cx, (seed as u64) << 8 | (t as u64) << 1 | playoff as u64);
             let old = talk::options(&cx, team)
                 .into_iter()
-                .max_by(|a, b| old_worth(team, a, &cx, &w).total_cmp(&old_worth(team, b, &cx, &w)))
+                .max_by(|a, b| old_worth(team, a, &cx, &w).same_cmp(&old_worth(team, b, &cx, &w)))
                 .unwrap_or_default();
             *new_picks.entry(name(&pick)).or_default() += 1;
             *old_picks.entry(name(&old)).or_default() += 1;
@@ -683,7 +684,7 @@ fn mood(level: Level, games: usize, seed: u32) {
         let (f, a) = (v.iter().map(|x| x.0).sum::<f64>() / g, v.iter().map(|x| x.1).sum::<f64>() / g);
         let d: Vec<f64> = blk(v).iter().zip(&b0).map(|(x, y)| x - y).collect();
         let mean = d.iter().sum::<f64>() / d.len() as f64;
-        let sd = (d.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (d.len() - 1) as f64).sqrt();
+        let sd = (d.iter().map(|x| (x - mean).same_powi(2)).sum::<f64>() / (d.len() - 1) as f64).sqrt();
         let se = sd / (d.len() as f64).sqrt();
         println!("{name:<16}{f:>10.2}{a:>10.2}{:>10.2}{:>22}", f - a, format!("{:+.2} ({se:.2})", f - a - m0));
     }

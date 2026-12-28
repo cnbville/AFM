@@ -43,6 +43,7 @@ use super::room::{Channel, Place, Present, Room, Seat};
 use super::talk::Parts;
 use super::terms::{Offer, Valuing, Weighed};
 use super::wants::{Kind as WhoKind, Ran, Want, Wanting, Willing};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::Role;
 use crate::world::folk::cast::{self, CastRef, Role as CastRole};
@@ -417,7 +418,7 @@ fn room_mood(w: &World, him: Them, topic: Topic, about: Option<Them>) -> Vec<Kno
         _ => "his room is down, and it's showing up in meetings",
     };
     let mut words = band.to_string();
-    if let Some(&low) = men.iter().min_by(|a, b| w.people[**a].mood.total_cmp(&w.people[**b].mood))
+    if let Some(&low) = men.iter().min_by(|a, b| w.people[**a].mood.same_cmp(&w.people[**b].mood))
         && w.people[low].mood < -0.2
     {
         words.push_str(&format!("; {} is the one he'd keep an eye on", w.people[low].name));

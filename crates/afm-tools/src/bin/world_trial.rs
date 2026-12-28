@@ -6,6 +6,7 @@
 //! game will, and the report covers history and future together.
 
 use afm_engine::calendar::date_text;
+use afm_engine::same::Same;
 use std::collections::BTreeMap;
 use std::time::Instant;
 
@@ -163,7 +164,7 @@ fn program_story(w: &World, i: usize) {
     println!("NIL now ${:.1}M; warning years: {:?}", p.collective.budget / 1e6, warnings);
     let mut pipes: Vec<(f64, &str)> =
         (0..51).filter(|&s| p.pipeline[s] > 0.05).map(|s| (p.pipeline[s], STATE_CENTERS[s].0)).collect();
-    pipes.sort_by(|a, b| b.0.total_cmp(&a.0));
+    pipes.sort_by(|a, b| b.0.same_cmp(&a.0));
     println!("pipelines: {}", pipes.iter().take(5).map(|(v, s)| format!("{s} {v:.2}")).collect::<Vec<_>>().join(", "));
     let picks: BTreeMap<u32, usize> = p.draft_picks.iter().fold(BTreeMap::new(), |mut m, &(_, r)| {
         *m.entry(r).or_default() += 1;
@@ -407,7 +408,7 @@ fn main() {
                 .filter(|a| afm_engine::career::draft_round(a.pick.unwrap(), 257) == r)
                 .map(|a| a.overall)
                 .collect();
-            v.sort_by(|a, b| a.total_cmp(b));
+            v.sort_by(|a, b| a.same_cmp(b));
             if v.is_empty() {
                 continue;
             }
@@ -489,7 +490,7 @@ fn main() {
             )
         })
         .collect();
-    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    rows.sort_by(|a, b| b.0.same_cmp(&a.0));
     println!("  {}", rows.iter().take(10).map(|r| r.1.clone()).collect::<Vec<_>>().join(", "));
     println!("  {}", rows.iter().rev().take(5).map(|r| r.1.clone()).collect::<Vec<_>>().join(", "));
     // Fix list topic 2: recruited players from the school's own state (real
@@ -512,7 +513,7 @@ fn main() {
             })
         })
         .collect();
-    shares.sort_by(|a, b| a.0.total_cmp(&b.0));
+    shares.sort_by(|a, b| a.0.same_cmp(&b.0));
     if !shares.is_empty() {
         let q = |f: f64| 100.0 * shares[((shares.len() - 1) as f64 * f).round() as usize].0;
         println!(
@@ -651,7 +652,7 @@ fn main() {
     // --- Programs ---
     println!("\n## Programs");
     let mut fbs: Vec<usize> = (0..w.programs.len()).filter(|&i| w.programs[i].division == Division::FBS).collect();
-    fbs.sort_by(|&a, &b| w.programs[b].prestige.total_cmp(&w.programs[a].prestige));
+    fbs.sort_by(|&a, &b| w.programs[b].prestige.same_cmp(&w.programs[a].prestige));
     println!(
         "top 12 prestige now: {}",
         fbs.iter()
@@ -667,7 +668,7 @@ fn main() {
     change.sort_by(|&a, &b| {
         let da = w.programs[a].prestige - w.programs[a].prestige_start;
         let db = w.programs[b].prestige - w.programs[b].prestige_start;
-        db.total_cmp(&da)
+        db.same_cmp(&da)
     });
     println!("\nBiggest riser and biggest faller:");
     program_story(&w, change[0]);
@@ -732,7 +733,7 @@ fn main() {
                 .filter(|(j, p)| *j != i && p.division == Division::FBS)
                 .filter_map(|(_, p)| p.seasons.iter().find(|t| t.year == s.year).map(|t| t.strength))
                 .collect();
-            others.sort_by(|a, b| b.total_cmp(a));
+            others.sort_by(|a, b| b.same_cmp(a));
             let rank = others.iter().filter(|&&o| o > s.strength).count() + 1;
             let coach = s.coach.map_or(String::new(), |c| w.coaches[c].name.clone());
             line.push_str(&format!(
@@ -796,7 +797,7 @@ fn main() {
     println!("\n## Coaches");
     let mut hcs: Vec<usize> =
         w.programs.iter().filter(|p| p.division == Division::FBS).filter_map(|p| p.head_coach).collect();
-    hcs.sort_by(|&a, &b| w.coaches[b].reputation.total_cmp(&w.coaches[a].reputation));
+    hcs.sort_by(|&a, &b| w.coaches[b].reputation.same_cmp(&w.coaches[a].reputation));
     println!("Top 3 FBS head coaches by reputation:");
     for &c in hcs.iter().take(3) {
         coach_career(&w, c);
@@ -804,7 +805,7 @@ fn main() {
     // Over- and underrated: biggest gaps between reputation and hidden value.
     let gap = |c: usize| w.coaches[c].reputation - debug::coach_ability(&w.coaches[c]).head_coach_value();
     let mut by_gap = hcs.clone();
-    by_gap.sort_by(|&a, &b| gap(b).total_cmp(&gap(a)));
+    by_gap.sort_by(|&a, &b| gap(b).same_cmp(&gap(a)));
     println!("Most overrated FBS head coach:");
     coach_career(&w, by_gap[0]);
     println!("Most underrated FBS head coach:");
@@ -1045,9 +1046,7 @@ fn stat_book(w: &World) {
         .flat_map(|(k, v)| v.iter().map(move |e| (k.0.clone(), e)))
         .collect();
     // Ties by name and state (many share a name): the books are a hash map.
-    hs.sort_by(|a, b| {
-        b.1.value.total_cmp(&a.1.value).then_with(|| a.1.name.cmp(&b.1.name)).then_with(|| a.0.cmp(&b.0))
-    });
+    hs.sort_by(|a, b| b.1.value.same_cmp(&a.1.value).then_with(|| a.1.name.cmp(&b.1.name)).then_with(|| a.0.cmp(&b.0)));
     let row: Vec<String> = hs
         .iter()
         .take(5)
@@ -1073,7 +1072,7 @@ fn stat_book(w: &World) {
                 continue;
             }
             all.sort_by(|a, b| {
-                b.1.value.total_cmp(&a.1.value).then_with(|| a.1.name.cmp(&b.1.name)).then_with(|| a.0.cmp(&b.0))
+                b.1.value.same_cmp(&a.1.value).then_with(|| a.1.name.cmp(&b.1.name)).then_with(|| a.0.cmp(&b.0))
             });
             let row: Vec<String> = all
                 .iter()
@@ -1152,7 +1151,7 @@ fn stat_book(w: &World) {
     println!("### Coach buzz from unit stats (last season, biggest gains)");
     let last_year = b.buzz.iter().map(|x| x.year).max().unwrap_or(0);
     let mut top: Vec<_> = b.buzz.iter().filter(|x| x.year == last_year).collect();
-    top.sort_by(|a, b| b.gain.total_cmp(&a.gain));
+    top.sort_by(|a, b| b.gain.same_cmp(&a.gain));
     for x in top.iter().take(8) {
         println!(
             "- {} ({}): +{:.2}, {}; buzz now {:.2}",
@@ -1435,19 +1434,19 @@ fn trial1_notes(w: &World, years: u32) {
         let p = &w.programs[i];
         let mut st: Vec<(f64, &str)> =
             (0..51).filter(|&s| p.pipeline[s] > 0.05).map(|s| (p.pipeline[s], STATE_CENTERS[s].0)).collect();
-        st.sort_by(|a, b| b.0.total_cmp(&a.0));
+        st.sort_by(|a, b| b.0.same_cmp(&a.0));
         let mut hsl: Vec<(f64, String)> = p
             .hs_pipeline
             .iter()
             .map(|(&h, v)| (v.0, format!("{} ({})", w.high_schools[h].name, STATE_CENTERS[w.high_schools[h].state].0)))
             .collect();
-        hsl.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        hsl.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         let mut ar: Vec<(f64, String)> = p
             .area_pipeline
             .iter()
             .map(|(&a, v)| (v.0, format!("{} area ({})", w.areas[a].1, STATE_CENTERS[w.areas[a].0].0)))
             .collect();
-        ar.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        ar.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         println!(
             "- {name} (prestige {:.2} -> {:.2}): states {} | schools {} | areas {}",
             p.prestige_start,
@@ -1574,7 +1573,7 @@ fn trial1_notes(w: &World, years: u32) {
                 .filter_map(|k| vals[k].parse::<f64>().ok().map(|x| (x, head[k].trim_start_matches("pct_"))))
                 .filter(|x| x.0 > 0.0)
                 .collect();
-            r.sort_by(|a, b| b.0.total_cmp(&a.0));
+            r.sort_by(|a, b| b.0.same_cmp(&a.0));
             println!("  real {}", r.iter().map(|(x, p)| format!("{p} {x:.0}%")).collect::<Vec<_>>().join(", "));
         }
     }
@@ -1676,7 +1675,7 @@ fn write_dashboard(w: &World, path: &str, seed: u32, years: u32, cards: &[serde_
                 .collect();
             let mut pipes: Vec<(f64, &str)> =
                 (0..51).filter(|&k| p.pipeline[k] > 0.05).map(|k| (p.pipeline[k], STATE_CENTERS[k].0)).collect();
-            pipes.sort_by(|a, b| b.0.total_cmp(&a.0));
+            pipes.sort_by(|a, b| b.0.same_cmp(&a.0));
             let picks: Vec<u32> = (1..=7).map(|r| p.draft_picks.iter().filter(|d| d.1 == r && d.0 >= first).count() as u32).collect();
             json!({
                 "name": p.real_name, "div": p.division.name(), "conf": p.conference, "state": STATE_CENTERS[p.state].0,
@@ -1794,7 +1793,7 @@ fn class_by_tier(w: &World) {
             .filter(|(_, p)| fbs_in(p, y))
             .map(|(j, p)| (p.prestige_history.iter().find(|x| x.0 == y - 1).map_or(p.prestige, |x| x.1), j))
             .collect();
-        ranked.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        ranked.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         let mut tier = vec![usize::MAX; w.programs.len()];
         for (r, &(_, j)) in ranked.iter().enumerate() {
             tier[j] = tiers.iter().position(|t| r >= t.0 && r < t.1).unwrap_or(3);
@@ -2259,7 +2258,7 @@ fn nfl_league(w: &World, years: u32) {
         .filter(|&t| afm_engine::world::franchise::active_in(w, t, year))
         .map(|t| (payroll(w, t, year) / cap, w.nfl[t].name))
         .collect();
-    use_.sort_by(|a, b| a.0.total_cmp(&b.0));
+    use_.sort_by(|a, b| a.0.same_cmp(&b.0));
     if let (Some(lo), Some(hi)) = (use_.first(), use_.last()) {
         println!(
             "Cap use in {year} (cap ${:.1}M): lowest {:.0}% ({}), median {:.0}%, highest {:.0}% ({}).",
@@ -2292,7 +2291,7 @@ fn nfl_league(w: &World, years: u32) {
             ))
         })
         .collect();
-    deals.sort_by(|a, b| b.0.total_cmp(&a.0));
+    deals.sort_by(|a, b| b.0.same_cmp(&a.0));
     println!("\n### Biggest deals now (share of the cap)");
     for (apy, d) in deals.iter().take(10) {
         println!("- {d} ({:.1}% of the cap)", apy / cap * 100.0);
@@ -2420,7 +2419,7 @@ fn sections_6_and_7(w: &World, first: i32) {
     let fbs: Vec<&afm_engine::world::program::Program> =
         w.programs.iter().filter(|p| p.division == Division::FBS && p.plays(year)).collect();
     let mut rooms: Vec<(f32, &str)> = fbs.iter().map(|p| (p.team_mood, p.real_name.as_str())).collect();
-    rooms.sort_by(|a, b| a.0.total_cmp(&b.0));
+    rooms.sort_by(|a, b| a.0.same_cmp(&b.0));
     if let (Some(lo), Some(hi)) = (rooms.first(), rooms.last()) {
         println!(
             "FBS rooms: team mood {:+.2} ({}) to {:+.2} ({}); captains per program {:.1}.",
@@ -2543,7 +2542,7 @@ fn following(w: &World) {
         println!("  {}: {}", date_text(e.when.world_date()), e.text);
     }
     let mut lifted: Vec<_> = w.programs.iter().filter(|p| p.brand_lift > 0.0).collect();
-    lifted.sort_by(|a, b| b.brand_lift.total_cmp(&a.brand_lift));
+    lifted.sort_by(|a, b| b.brand_lift.same_cmp(&a.brand_lift));
     println!("Programs with a brand lift now: {}; biggest:", lifted.len());
     for p in lifted.iter().take(5) {
         println!("  {}: +{:.2}", w.program_name(p.id), p.brand_lift);

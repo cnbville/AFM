@@ -10,6 +10,7 @@
 //! against arm A, breakouts and slumps, and the share pulled down.
 //! `cargo run --release --bin results_ab -- 20000 [seed] [out.md]`
 
+use afm_engine::same::Same;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
@@ -116,7 +117,7 @@ fn poisson(rng: &mut Rng, l: f64) -> u32 {
     if l > 30.0 {
         return rng.normal(l, l.sqrt()).round().max(0.0) as u32;
     }
-    let (lim, mut k, mut p) = ((-l).exp(), 0u32, 1.0);
+    let (lim, mut k, mut p) = ((-l).same_exp(), 0u32, 1.0);
     loop {
         p *= rng.next();
         if p <= lim {
@@ -146,7 +147,7 @@ fn roles(cs: &[Career], age: u32) -> Vec<Option<PlayingTime>> {
         }
     }
     for ((stage, _, _), mut ix) in groups {
-        ix.sort_by(|&a, &b| cs[b].p.overall().total_cmp(&cs[a].p.overall()).then(a.cmp(&b)));
+        ix.sort_by(|&a, &b| cs[b].p.overall().same_cmp(&cs[a].p.overall()).then(a.cmp(&b)));
         let s = shares(stage, age);
         let n = ix.len() as f64;
         for (k, &i) in ix.iter().enumerate() {
@@ -182,7 +183,7 @@ fn advance(cs: &mut [Career], age: u32) {
         }
     }
     for (_, mut ix) in by {
-        ix.sort_by(|&a, &b| cs[b].p.overall().total_cmp(&cs[a].p.overall()).then(a.cmp(&b)));
+        ix.sort_by(|&a, &b| cs[b].p.overall().same_cmp(&cs[a].p.overall()).then(a.cmp(&b)));
         let n = ix.len() as f64;
         for (k, &i) in ix.iter().enumerate() {
             let q = k as f64 / n;
@@ -392,7 +393,7 @@ fn mean(v: &[f64]) -> f64 {
 
 fn sd(v: &[f64]) -> f64 {
     let m = mean(v);
-    if v.len() < 2 { 0.0 } else { (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (v.len() - 1) as f64).sqrt() }
+    if v.len() < 2 { 0.0 } else { (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / (v.len() - 1) as f64).sqrt() }
 }
 
 fn corr(a: &[f64], b: &[f64]) -> f64 {
@@ -400,15 +401,15 @@ fn corr(a: &[f64], b: &[f64]) -> f64 {
     let (mut sab, mut saa, mut sbb) = (0.0, 0.0, 0.0);
     for (x, y) in a.iter().zip(b) {
         sab += (x - ma) * (y - mb);
-        saa += (x - ma).powi(2);
-        sbb += (y - mb).powi(2);
+        saa += (x - ma).same_powi(2);
+        sbb += (y - mb).same_powi(2);
     }
     if saa <= 0.0 || sbb <= 0.0 { 0.0 } else { sab / (saa * sbb).sqrt() }
 }
 
 fn pct(v: &[f64], q: f64) -> f64 {
     let mut s = v.to_vec();
-    s.sort_by(|a, b| a.total_cmp(b));
+    s.sort_by(|a, b| a.same_cmp(b));
     if s.is_empty() { 0.0 } else { s[((s.len() - 1) as f64 * q).round() as usize] }
 }
 
@@ -652,7 +653,7 @@ fn main() {
                 .filter(|x| x.role == 0 && x.games > 0)
                 .map(|x| if q == 0 { x.best.max(0.0) as f64 } else { x.skill as f64 })
                 .collect();
-            v.sort_by(|a, b| a.total_cmp(b));
+            v.sort_by(|a, b| a.same_cmp(b));
             let at = if v.is_empty() { 0.0 } else { v[((v.len() - 1) as f64 * [0.86, 0.9, 0.1][q]) as usize] };
             let _ = write!(line, " {at:.2} |");
         }
@@ -667,7 +668,7 @@ fn main() {
     let _ = writeln!(rep, "\n### Biggest risers and fallers in a season, per arm\n");
     for ((a, _), r) in arms.iter().zip(&runs) {
         let mut v: Vec<&Row> = r.rows.iter().filter(|x| x.level >= 1).collect();
-        v.sort_by(|x, y| (y.end - y.start).total_cmp(&(x.end - x.start)));
+        v.sort_by(|x, y| (y.end - y.start).same_cmp(&(x.end - x.start)));
         let _ = writeln!(rep, "**{a}**\n");
         for x in v.iter().take(3).chain(v.iter().rev().take(3)) {
             let pos = base[x.id as usize - 1].position;
@@ -693,7 +694,7 @@ fn main() {
             continue;
         }
         let mut v: Vec<&Row> = r.rows.iter().filter(|x| x.games > 0).collect();
-        v.sort_by(|x, y| y.skill.total_cmp(&x.skill));
+        v.sort_by(|x, y| y.skill.same_cmp(&x.skill));
         let _ = writeln!(rep, "**{a}**\n");
         for x in v.iter().take(4).chain(v.iter().rev().take(2)) {
             let pos = base[x.id as usize - 1].position;

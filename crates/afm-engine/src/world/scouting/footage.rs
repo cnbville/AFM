@@ -13,6 +13,7 @@
 //! systems, teammates), so the whole league misses the same players for
 //! the same visible reasons. Sizes are Claude's, proposed, not confirmed.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use crate::attributes::{Attr, Category};
@@ -282,7 +283,7 @@ fn unit_mean(w: &World, prog: usize, g: crate::world::coach::Group, n: usize) ->
     if v.len() < n {
         return None;
     }
-    v.sort_by(|a, b| b.total_cmp(a));
+    v.sort_by(|a, b| b.same_cmp(a));
     Some(v[..n].iter().sum::<f64>() / n as f64)
 }
 
@@ -355,7 +356,7 @@ fn offense_spot(player: &crate::player::Player, pos: Position) -> Position {
         .into_iter()
         .max_by(|&a, &b| {
             crate::positions::overall_for(a, &player.attributes)
-                .total_cmp(&crate::positions::overall_for(b, &player.attributes))
+                .same_cmp(&crate::positions::overall_for(b, &player.attributes))
         })
         .unwrap_or(WR)
 }
@@ -447,15 +448,16 @@ pub fn analytics_sd(f: &Footage) -> f64 {
 }
 
 /// Whether the numbers say anything about a skill: a role skill once his
-/// role has the snaps, and the film mind (production shows decisions and
-/// motor); not his talk or his body.
+/// role has the snaps, and part of the film mind (production shows his
+/// decisions); not his talk, his body or his effort, which no stat line
+/// counts (Cain, 26 December 2026: his film shows it).
 pub fn numbers_see(f: &Footage, a: Attr, pos: Position) -> bool {
     if f.level != 2 || f.snaps < 100.0 {
         return false;
     }
     match a.category() {
         Category::Physical => false,
-        Category::Mental => matches!(a, Attr::Decisions | Attr::Motor | Attr::Anticipation | Attr::PlayRecognition),
+        Category::Mental => matches!(a, Attr::Decisions | Attr::Anticipation | Attr::PlayRecognition),
         _ => role_of(a, pos).is_some_and(|r| f.role[r] >= ROLE_MIN),
     }
 }

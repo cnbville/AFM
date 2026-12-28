@@ -26,6 +26,7 @@ use crate::attributes::Attr;
 use crate::game::roster::starters;
 use crate::player::Player;
 use crate::positions::{Position, overall_for};
+use crate::same::Same;
 
 /// The fewest starters a pool needs before its marks are used.
 const MIN_STARTERS: usize = 12;
@@ -150,7 +151,7 @@ fn two_deep(
         .filter(|(_, p)| p.stage == stage && p.player.position == pos)
         .map(|(i, p)| (overall_for(pos, &p.player.attributes), i))
         .collect();
-    at.sort_by(|a, b| b.0.total_cmp(&a.0));
+    at.sort_by(|a, b| b.0.same_cmp(&a.0));
     let n = starters(pos);
     for (rank, &(_, i)) in at.iter().enumerate().take(2 * n) {
         if keep(i) {
@@ -181,9 +182,9 @@ pub fn marks(w: &World, pool: Pool, pos: Position, rated: Rated) -> Option<Marks
     for (k, &p) in tries.iter().enumerate() {
         let (mut st, bk, teams) = collect(w, p, pos, rated);
         if st.len() >= MIN_STARTERS || (k == last && !st.is_empty()) {
-            st.sort_by(|a, b| a.total_cmp(b));
+            st.sort_by(|a, b| a.same_cmp(b));
             let mut b = bk;
-            b.sort_by(|a, b| a.total_cmp(b));
+            b.sort_by(|a, b| a.same_cmp(b));
             let at = |v: &[f32], q: f64| v[((v.len() - 1) as f64 * q).round() as usize] as f64;
             let starter = at(&st, 0.5);
             return Some(Marks {

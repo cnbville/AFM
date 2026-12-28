@@ -15,6 +15,7 @@ use afm_engine::league::depth_slots;
 use afm_engine::player::Level;
 use afm_engine::positions::{POSITION_COUNT, Position};
 use afm_engine::results::season_snaps;
+use afm_engine::same::Same;
 use afm_engine::training::jobs::{self, Count, JOBS, Log, Rep, SAME, SYSTEM_SNAPS, SYSTEMS, worth};
 use afm_engine::training::rules::{Block, Tier, block_share};
 use afm_engine::training::week::usual_year;
@@ -68,7 +69,7 @@ impl Week {
     /// the practice week's part without the drills his room does together
     /// (`SAME`), and what the game's snaps add (`training::reps_land`).
     fn counts(&self, a: Attr) -> f64 {
-        let at = |played: f64| reps_ratio(played).powf(a.profile().experience);
+        let at = |played: f64| reps_ratio(played).same_powf(a.profile().experience);
         (1.0 - SAME) * self.practice[family_of(a) as usize] + at(self.played.1) - at(self.played.0)
     }
 }
@@ -86,7 +87,7 @@ fn lines(t: &GameTeam) -> [HashSet<u32>; 2] {
     let mut out = [HashSet::new(), HashSet::new()];
     for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
         let mut at: Vec<_> = t.players.iter().filter(|p| p.position == pos).collect();
-        at.sort_by(|a, b| b.overall_at(pos).total_cmp(&a.overall_at(pos)).then(a.id.cmp(&b.id)));
+        at.sort_by(|a, b| b.overall_at(pos).same_cmp(&a.overall_at(pos)).then(a.id.cmp(&b.id)));
         let n = depth_slots(pos).starters;
         at.iter().take(2 * n).enumerate().for_each(|(k, p)| {
             out[usize::from(k >= n)].insert(p.id);
@@ -379,7 +380,7 @@ pub fn fit(level: Level, leagues: u32, seed: u32, csv: &mut String, rows: &mut S
         };
         for (k, a) in skills.iter().enumerate() {
             let mut v: Vec<f64> = regulars.iter().map(|m| learns(m, k)).collect();
-            v.sort_by(f64::total_cmp);
+            v.sort_by(f64::same_cmp);
             let at = |q: usize| v[(v.len() - 1) * q / 100];
             let new: Vec<String> =
                 asks[1..].iter().filter(|x| !x.is_empty()).map(|x| format!("{:.2}", worth(x[k] / usual[k]))).collect();

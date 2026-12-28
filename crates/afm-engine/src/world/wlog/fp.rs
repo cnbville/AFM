@@ -5,6 +5,7 @@
 //! because serde writes a `HashSet` as a plain list: it is the print two
 //! runs of one seed share even where a store holds sets.
 
+use crate::same::Same;
 use serde::ser::{self, Serialize, SerializeMap, Serializer};
 
 /// The fingerprint of a value.
@@ -108,12 +109,12 @@ impl<'a> Serializer for &'a mut Fp {
     }
     fn serialize_f32(self, v: f32) -> R {
         self.tag(4);
-        self.bytes(&v.to_bits().to_le_bytes());
+        self.bytes(&v.same_bits().to_le_bytes());
         Ok(())
     }
     fn serialize_f64(self, v: f64) -> R {
         self.tag(5);
-        self.bytes(&v.to_bits().to_le_bytes());
+        self.bytes(&v.same_bits().to_le_bytes());
         Ok(())
     }
     fn serialize_char(self, v: char) -> R {

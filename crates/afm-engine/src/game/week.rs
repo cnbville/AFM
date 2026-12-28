@@ -40,6 +40,7 @@ use super::roster::{Caller, Staff};
 use super::roster_fit::DefFit;
 use super::stats::{PlayRecord, PlayType};
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 
 /// How far a staff leans this week. All zero is the staff's own habits.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -306,13 +307,13 @@ impl Part {
     pub fn expected(self, usual: f64, groups: &[(Personnel, f64)], lean: f64) -> f64 {
         if self != Part::Heavy {
             let u = clamp(usual, 0.005, 0.995);
-            let odds = u / (1.0 - u) * lean.exp();
+            let odds = u / (1.0 - u) * lean.same_exp();
             return odds / (1.0 + odds);
         }
         let at = WeekPlan { heavy: lean, ..WeekPlan::default() };
         let (mut two, mut all) = (0.0, 0.0);
         for &(p, n) in groups {
-            let w = n * at.group(p).exp();
+            let w = n * at.group(p).same_exp();
             all += w;
             if matches!(p, Personnel::P12 | Personnel::P13 | Personnel::P22) {
                 two += w;
@@ -372,7 +373,7 @@ impl Why {
                 told.push((share, self.fact(c, p, up)));
             }
         }
-        told.sort_by(|a, b| b.0.total_cmp(&a.0));
+        told.sort_by(|a, b| b.0.same_cmp(&a.0));
         let rest = 1.0 - told.iter().map(|t| t.0).sum::<f64>();
         let mut out: Vec<String> = told.into_iter().map(|t| t.1).collect();
         if out.is_empty() {
@@ -392,7 +393,7 @@ impl Why {
             .filter(|(c, _)| *c != Cause::With)
             .map(|&(c, r)| (way * r / p.size(), c))
             .filter(|(x, _)| *x >= REASON)
-            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .max_by(|a, b| a.0.same_cmp(&b.0))
             .map(|(x, c)| (x, self.fact(c, p, up)))
     }
 

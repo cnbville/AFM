@@ -16,6 +16,7 @@
 //! (20 sets; the csv has a row for every man on the board). A full-size
 //! world on 1 January reads in a little over a minute on 4 cores.
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use afm_engine::debug::{
@@ -94,7 +95,7 @@ fn groups(w: &World, awards: &[(i32, &'static str, u32)], year: i32) -> Vec<(Str
     let mut out: Vec<(String, Vec<u32>)> = won.into_iter().collect();
     for (name, stat) in LEADERS {
         let mut v = season_line(w, year, Division::FBS, stat);
-        v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        v.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
         out.push((format!("{name}, first"), v.iter().take(1).map(|x| x.0).collect()));
         out.push((format!("{name}, second and third"), v.iter().skip(1).take(2).map(|x| x.0).collect()));
     }
@@ -112,7 +113,7 @@ fn best(w: &World, year: i32) -> Vec<(String, Vec<u32>)> {
             .filter(|(_, s)| s.division == Division::FBS && s.position == pos && s.share >= 0.6)
             .map(|(id, s)| (s.over, *id))
             .collect();
-        v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         for (k, x) in v.iter().enumerate().take(10) {
             let band = match k {
                 0 => "a: best season at his position",
@@ -173,7 +174,7 @@ fn form(w: &World) {
         let v: Vec<f64> = all.iter().filter(|x| of(x)).map(|x| x.4).collect();
         let n = v.len().max(1) as f64;
         let mean = v.iter().sum::<f64>() / n;
-        let sd = (v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n).sqrt();
+        let sd = (v.iter().map(|x| (x - mean).same_powi(2)).sum::<f64>() / n).sqrt();
         let most = v.iter().copied().fold(f64::MIN, f64::max);
         format!("{:6} men {mean:+5.2} spread {sd:4.2} most {most:+5.1}", v.len())
     };

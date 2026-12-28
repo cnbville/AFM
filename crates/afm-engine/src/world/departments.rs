@@ -35,6 +35,7 @@ use super::data::DIVISION_COUNT;
 use super::people::{self, Dept, Staffer, Support, Who, Yardstick};
 use super::season::key_uniform;
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 
 /// A job in a support department below its head.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -303,7 +304,7 @@ pub fn level(w: &World, who: Who) -> usize {
 /// its athletic budget for the trainers and academics, an NFL owner's
 /// spending level.
 fn money(w: &World, who: Who, d: Dept, ys: &Yardstick) -> f64 {
-    clamp(0.5 + 0.55 * people::money_ratio(w, who, d, ys).ln(), 0.0, 1.0)
+    clamp(0.5 + 0.55 * people::money_ratio(w, who, d, ys).same_ln(), 0.0, 1.0)
 }
 
 /// What a head's share of his time on football is: one shared strength
@@ -357,7 +358,7 @@ fn hire(w: &World, who: Who, job: Job, rng: &mut Rng, ys: &Yardstick) -> Aide {
     let d = job.dept();
     let rate = if d == Dept::Academic && lvl == 5 { 0.0 } else { d.going_rate(lvl) };
     let pay = rate
-        * people::money_ratio(w, who, d, ys).clamp(0.35, 10.0).powf(0.8)
+        * people::money_ratio(w, who, d, ys).clamp(0.35, 10.0).same_powf(0.8)
         * super::finance::data::coach_index(year)
         * job.pay_share();
     Aide { job, name, she, rating, born, since: year, pay: pay as f32, share: job.share(lvl) }

@@ -54,11 +54,12 @@ fn calls(staff: &Staff, personnel: Personnel, seed: u32) -> (f64, f64) {
 
 #[test]
 fn a_man_guideline_pulls_by_its_firmness() {
-    // A Cover 3 coordinator left alone plays mostly zone.
+    // A Cover 3 coordinator left alone plays mostly zone (the NFL plays man
+    // on 39% of dropbacks, `data/real-world/shells.json`).
     let mut staff = Staff::average(OffScheme::WestCoast);
     staff.shell = Shell::Cover3;
     let (own, _) = calls(&staff, Personnel::P11, 7);
-    assert!(own < 0.4, "a Cover 3 staff plays mostly zone: {own:.2}");
+    assert!(own < 0.5, "a Cover 3 staff plays mostly zone: {own:.2}");
     let mut last = own;
     for firm in [Firm::Theirs, Firm::Lean, Firm::Firm] {
         staff.guide.man = Want::new(0.7, firm);

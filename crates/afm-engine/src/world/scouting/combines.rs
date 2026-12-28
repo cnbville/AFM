@@ -22,6 +22,7 @@ use super::readers::{self, COACH, PERSONNEL, Staff};
 use super::{Kind, reach, signs};
 use crate::calendar::Date;
 use crate::numbers::num;
+use crate::same::Same;
 use crate::world::coach::Group;
 use crate::world::combines::{self, Mark, Stop};
 use crate::world::desk::Head;
@@ -187,7 +188,7 @@ pub fn sheet_order(w: &World, kids: &[usize], d: Date, look: Look) -> Vec<usize>
         let mut z = vec![0.0; rows.len()];
         for c in 0..7 {
             let mean = rows.iter().map(|r| r.1[c]).sum::<f64>() / n;
-            let sd = (rows.iter().map(|r| (r.1[c] - mean).powi(2)).sum::<f64>() / n).sqrt();
+            let sd = (rows.iter().map(|r| (r.1[c] - mean).same_powi(2)).sum::<f64>() / n).sqrt();
             if sd > 0.0 {
                 for (k, r) in rows.iter().enumerate() {
                     z[k] += (r.1[c] - mean) / sd / 7.0;
@@ -205,7 +206,7 @@ pub fn sheet_order(w: &World, kids: &[usize], d: Date, look: Look) -> Vec<usize>
             out.push((z[k] + grows, i));
         }
     }
-    out.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    out.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     out.into_iter().map(|x| x.1).collect()
 }
 

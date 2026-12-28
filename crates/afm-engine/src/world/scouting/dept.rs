@@ -11,6 +11,7 @@
 //!
 //! Everything a look leaves behind is a 12-byte `SeatLook` by player id.
 
+use crate::same::Same;
 use std::collections::BTreeMap;
 
 use super::readers::{self, COACH, PERSONNEL, Staff};
@@ -345,7 +346,7 @@ pub fn watch(w: &World, prog: usize) -> Vec<usize> {
             scored.push((s, i));
         }
     }
-    scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    scored.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let n = match p.division {
         crate::world::data::Division::FBS => 320,
         crate::world::data::Division::FCS => 200,
@@ -385,7 +386,8 @@ pub fn ask_now(w: &mut World, id: u32, kind: Kind) -> bool {
 /// else a visit to your building), a private workout after the combine and
 /// before the draft (your head coach runs it; a quarterback who throws
 /// only for some clubs throws for you only if he throws for you), film
-/// study, a call, a transcript or a social media check within the week,
+/// study, a call to a coach he has or had, a transcript or a social media
+/// check within the week,
 /// and a scout's school call or a cross-check in the fall. Evaluating in
 /// person waits for an evaluation day (`college_day`). A look the season
 /// no longer allows (his draft has passed) is dropped.
@@ -449,6 +451,13 @@ fn asks_day(w: &mut World, staff: Staff, d: Date, only: Option<(u32, Kind)>) {
                 .filter(|&c| Some(c) != you);
                 (Some(coach.map_or(readers::PERSONNEL, |c| COACH + c as u32)), true)
             }
+            // A club's area scout knows the coaches at his schools: he calls
+            // a prospect's position coach once he may speak to his people.
+            Kind::Call if club.is_some() => {
+                let area = |s: &crate::world::pro::scouts::Scout| s.role == crate::world::pro::scouts::Role::Area;
+                let scout = club.and_then(|t| w.clubs.get(t)?.scouts.iter().position(area));
+                (scout.map(|k| k as u32), waited >= 3 && wd != Weekday::Sun && super::public::may_speak(w, i))
+            }
             Kind::Call | Kind::Transcript | Kind::Social => {
                 let who = match kind {
                     Kind::Transcript => readers::ACADEMIC,
@@ -477,6 +486,12 @@ fn asks_day(w: &mut World, staff: Staff, d: Date, only: Option<(u32, Kind)>) {
                 (scout.map(|k| k as u32), waited >= 7 && wd == Weekday::Wed)
             }
             Kind::ProFilm => (Some(readers::PRO_SCOUT), true),
+            // The coaches who had him before: a pro man at a club, your
+            // personnel staff at a college.
+            Kind::OldStaff => (
+                Some(if club.is_some() { readers::PRO_SCOUT } else { readers::PERSONNEL }),
+                waited >= 3 && wd != Weekday::Sun,
+            ),
             // A tape sent in (SK72): the coach of his spot at a college, the
             // area scout at a club, the same day; film uses no evaluation
             // days.
@@ -620,7 +635,7 @@ fn nfl_day(w: &mut World, t: usize, d: Date) {
             })
             .map(|(_, p)| (p.cal.draft_read.map_or(p.last_performance.get().unwrap_or(0.0), |r| r.score), p.player.id))
             .collect();
-        small.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        small.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         let areas: Vec<usize> = w.clubs.get(t).map_or(Vec::new(), |c| {
             c.scouts
                 .iter()
@@ -672,7 +687,7 @@ fn league_day(w: &mut World, fr: usize, d: Date) {
     let draft = cfl::coming_draft(w);
     let mut class: Vec<(f64, usize)> =
         cfl::class(w, draft, false).into_iter().map(|i| (cfl::consensus(w, i), i)).collect();
-    class.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    class.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let id_of = |w: &World, i: usize| w.people[i].player.id;
     let week = (d.0 / 7) as usize;
     let scouts = w.others.teams.get(fr).map_or(0, |c| c.scouts.len());
@@ -767,7 +782,7 @@ fn cross_check_week(w: &mut World, t: usize, k: u8, d: Date) {
         .filter(|(id, _)| !files.get(id).is_some_and(|f| f.iter().any(|l| l.who == k)))
         .map(|(id, g)| (g, id))
         .collect();
-    top.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    top.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let kind = if role == Role::Director { LookKind::Director } else { LookKind::CrossCheck };
     for (j, &(_, id)) in top.iter().take(3).enumerate() {
         club_look(w, t, id, k, kind, d.add(j as i32));
@@ -830,7 +845,7 @@ fn top_of_group(w: &World, g: u8, n: usize) -> Vec<u32> {
         .filter(|&(i, p)| crate::world::coach::Group::of(p.player.position) as u8 == g && window.listed(w, i))
         .filter_map(|(_, p)| p.cal.draft_read.map(|r| (r.score, p.player.id)))
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.truncate(n);
     v.into_iter().map(|x| x.1).collect()
 }
@@ -1198,7 +1213,7 @@ pub(crate) fn recruits_where(
             Look::Projection => (projection_score(w, prog, i, bar), i),
         })
         .collect();
-    scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    scored.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     scored.truncate(400);
     scored.into_iter().map(|x| x.1).collect()
 }

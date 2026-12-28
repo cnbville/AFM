@@ -16,6 +16,7 @@
 //! which go back to the world's first recorded season. Nothing here reads
 //! a hidden rating.
 
+use afm_engine::same::Same;
 use std::collections::HashMap;
 
 use afm_engine::world::analytics::{self as an, Cm, Fmt};
@@ -143,7 +144,7 @@ impl Field {
 /// qualifiers.
 fn vol_pcts(rows: &[Row], qual: &[bool]) -> Vec<Option<f64>> {
     let mut peers: Vec<f64> = rows.iter().zip(qual).filter(|(_, q)| **q).map(|(r, _)| r.vol).collect();
-    peers.sort_by(f64::total_cmp);
+    peers.sort_by(f64::same_cmp);
     let n = peers.len();
     rows.iter()
         .map(|r| {

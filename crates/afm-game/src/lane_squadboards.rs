@@ -17,6 +17,7 @@ pub mod projected;
 pub mod roster;
 pub mod shape;
 
+use afm_engine::same::Same;
 use afm_engine::text::upper_first;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -199,7 +200,7 @@ pub(crate) fn marks(w: &World, t: TeamRef, pos: Position, rated: Rated) -> Optio
 pub(crate) fn key_attrs(pos: Position) -> Vec<Attr> {
     let mut key: Vec<(f64, Attr)> =
         Attr::ALL.iter().map(|&a| (afm_engine::positions::weight(pos, a), a)).filter(|x| x.0 > 0.02).collect();
-    key.sort_by(|a, b| b.0.total_cmp(&a.0));
+    key.sort_by(|a, b| b.0.same_cmp(&a.0));
     key.into_iter().take(4).map(|x| x.1).collect()
 }
 
@@ -379,7 +380,7 @@ fn team_reads(w: &World, t: TeamRef, own: bool) -> Vec<Vec<f32>> {
         }
     }
     for v in &mut by {
-        v.sort_by(|a, b| b.total_cmp(a));
+        v.sort_by(|a, b| b.same_cmp(a));
     }
     by
 }

@@ -3,6 +3,7 @@
 //! players off the board and mark priority free agents. Kept by player id
 //! for the draft it was set for.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use crate::world::World;
@@ -138,7 +139,7 @@ pub const DEPTH: usize = 400;
 /// ranks, best grade first (the lower id at the same grade).
 pub fn staff_order(grades: &HashMap<u32, f64>) -> Vec<u32> {
     let mut v: Vec<(u32, f64)> = grades.iter().map(|(&k, &g)| (k, g)).collect();
-    v.sort_unstable_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    v.sort_unstable_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     v.into_iter().map(|x| x.0).collect()
 }
 
@@ -311,7 +312,7 @@ pub fn seat_grades(w: &World) -> HashMap<u32, f64> {
     let scale = DraftScale::of(w, &raw, coming_slots(w).len());
     let mut aligned: Vec<(usize, f64)> =
         pool.iter().filter_map(|&i| read(i).map(|(pos, raw)| (i, scale.grade(pos, raw)))).collect();
-    aligned.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    aligned.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     let b = crate::world::pro::scouts::board_for(w, t, &aligned, &scale.align);
     aligned.iter().map(|&(i, g)| (w.people[i].player.id, b.grade.get(&i).copied().unwrap_or(g))).collect()
 }
@@ -329,7 +330,7 @@ pub fn public_ranks(w: &World) -> HashMap<u32, usize> {
     let reading = super::public::Reading::standing(w, &pool);
     let mut v: Vec<(f64, u32)> =
         pool.into_iter().filter_map(|i| reading.score(w, i).map(|s| (s, w.people[i].player.id))).collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut order = top;
     order.extend(v.into_iter().map(|x| x.1).filter(|id| !on.contains(id)));
     order.into_iter().enumerate().map(|(k, id)| (id, k)).collect()

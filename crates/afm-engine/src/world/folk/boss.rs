@@ -25,6 +25,7 @@ use super::scene::{self, Doc, DocRow, Kind, Pick, Scene, Who};
 use super::voice::{Facts, Speaker};
 use super::{Team, facts};
 use crate::calendar::{Date, Level, Loudness, Weekday};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::bar::{self, Rung};
 
@@ -1840,7 +1841,7 @@ pub(crate) fn given_cut(w: &World, k: AskKind) -> f64 {
         AskKind::RosterSpots => w.folk.staff.squad_bonus / super::staffing::SQUAD_RAISE,
         _ => 0.0,
     };
-    GIVEN_CUT.powf(given.max(0.0).round() as f64)
+    GIVEN_CUT.same_powf(given.max(0.0).round() as f64)
 }
 
 /// His money as the asks read it: a college's budget against a big

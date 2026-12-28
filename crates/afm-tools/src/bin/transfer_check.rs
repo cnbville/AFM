@@ -12,6 +12,7 @@
 //! suspension, and a backup's soreness, don't show here.
 //! Usage: transfer_check [scale] [seed]
 
+use afm_engine::same::Same;
 use afm_engine::world::{Person, Stage, World, WorldOptions};
 use std::collections::{BTreeSet, HashMap};
 
@@ -99,8 +100,7 @@ fn top(w: &World, scale: f64, when: &str) {
     for c in classes {
         let mut best: Vec<&Person> = hs.iter().copied().filter(|p| p.class_of == c).collect();
         best.sort_by(|a, b| {
-            afm_engine::debug::original_potential(&b.player)
-                .total_cmp(&afm_engine::debug::original_potential(&a.player))
+            afm_engine::debug::original_potential(&b.player).same_cmp(&afm_engine::debug::original_potential(&a.player))
         });
         best.truncate(n);
         let mut at: HashMap<usize, usize> = HashMap::new();

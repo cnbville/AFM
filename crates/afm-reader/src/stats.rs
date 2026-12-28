@@ -1,6 +1,7 @@
 //! Distributions: count, mean, spread and percentiles of a set of numbers,
 //! and the percentile a value has within them.
 
+use afm_engine::same::Same;
 #[derive(Clone, Debug, Default)]
 pub struct Dist {
     pub n: usize,
@@ -20,9 +21,9 @@ pub fn dist(xs: &mut [f64]) -> Dist {
     if n == 0 {
         return Dist::default();
     }
-    xs.sort_by(|a, b| a.total_cmp(b));
+    xs.sort_by(|a, b| a.same_cmp(b));
     let mean = xs.iter().sum::<f64>() / n as f64;
-    let var = if n > 1 { xs.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1) as f64 } else { 0.0 };
+    let var = if n > 1 { xs.iter().map(|x| (x - mean).same_powi(2)).sum::<f64>() / (n - 1) as f64 } else { 0.0 };
     let mut p = [0.0; 9];
     for (i, q) in PCTS.iter().enumerate() {
         p[i] = quantile(xs, *q);

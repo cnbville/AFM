@@ -5,6 +5,7 @@ use afm_engine::game::flow::{trace_kickoff, trace_snap, trace_snap_opt};
 use afm_engine::game::option;
 use afm_engine::game::playbook::*;
 use afm_engine::player::Level;
+use afm_engine::same::Same;
 use afm_tools::league::test_team;
 
 fn main() {
@@ -85,7 +86,7 @@ fn main() {
                 }
             }
         }
-        ys.sort_by(|a, b| a.total_cmp(b));
+        ys.sort_by(|a, b| a.same_cmp(b));
         let q = |f: f64| ys.get(((ys.len() as f64 - 1.0) * f) as usize).copied().unwrap_or(0.0);
         println!(
             "touchback {:.3} returned {:.3} avg {:.1} (p10 {:.0} p50 {:.0} p90 {:.0}) 40+ {:.3} TD {:.4} (first seed {:?}) start {:.1}",
@@ -229,7 +230,7 @@ fn main() {
         if went != [0; 3] {
             println!("given {} kept {} pitched {}", went[0], went[1], went[2]);
         }
-        ys.sort_by(|a, b| a.total_cmp(b));
+        ys.sort_by(|a, b| a.same_cmp(b));
         let share = |lo: f64, hi: f64| 100.0 * ys.iter().filter(|&&y| y >= lo && y < hi).count() as f64 / n as f64;
         println!(
             "<=0 {:.0}% 1-3 {:.0}% 4-9 {:.0}% 10-19 {:.0}% 20+ {:.1}% 40+ {:.1}%",

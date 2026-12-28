@@ -46,6 +46,7 @@ use super::reach;
 use super::scene::{self, Kind as Scenes, Pick, PickKind, Scene};
 use super::voice::{self, Facts, Speaker};
 use crate::player::{PlayingTime, Trait};
+use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::background::{Bloodline, Decider, FamilyStructure};
 use crate::world::front_office::portal;
@@ -428,7 +429,7 @@ fn care(w: &World, t: &Talk) -> [f32; 7] {
 
 /// What he weighs most.
 fn top_group(c: &[f32; 7]) -> Group {
-    Group::ALL.into_iter().max_by(|a, b| c[*a as usize].total_cmp(&c[*b as usize]).then(b.cmp(a))).unwrap()
+    Group::ALL.into_iter().max_by(|a, b| c[*a as usize].same_cmp(&c[*b as usize]).then(b.cmp(a))).unwrap()
 }
 
 /// He follows the money and says development (section 7): money-minded,
@@ -903,7 +904,7 @@ fn best_in<'a>(pts: &[&'a Point], g: Group) -> Vec<&'a Point> {
     v.sort_by(|a, b| {
         let (x, y) = (a.tier().unwrap_or(Tier::Fair), b.tier().unwrap_or(Tier::Fair));
         let (sx, sy) = (a.proof.map_or(0.0, |p| p.strength), b.proof.map_or(0.0, |p| p.strength));
-        y.cmp(&x).then(sy.total_cmp(&sx)).then(a.kind.cmp(&b.kind))
+        y.cmp(&x).then(sy.same_cmp(&sx)).then(a.kind.cmp(&b.kind))
     });
     v
 }
@@ -1265,7 +1266,7 @@ fn asks(w: &World, t: &Talk, asked: u8, made: u8, seed: u64) -> Option<Group> {
             let x = c[g as usize] * (1.0 + ASK_NOISE * crate::game::talk::normal(seed, g as u64) as f32);
             (x, g)
         })
-        .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))
+        .max_by(|a, b| a.0.same_cmp(&b.0).then(b.1.cmp(&a.1)))
         .map(|x| x.1)
 }
 
@@ -1292,7 +1293,7 @@ fn next_beat(w: &mut World, s: &mut Scene, t: &Talk, mut st: St) {
         pts.iter()
             .copied()
             .filter(|p| p.kind.group() == Some(g))
-            .max_by(|a, b| a.mind.total_cmp(&b.mind).then(b.kind.cmp(&a.kind)))
+            .max_by(|a, b| a.mind.same_cmp(&b.mind).then(b.kind.cmp(&a.kind)))
             .cloned()
     });
     match (asked, pt) {
@@ -1621,7 +1622,7 @@ fn straight_on(w: &mut World, s: &mut Scene, t: &Talk, mut st: St, g: Group, pt:
 fn looking(w: &mut World, s: &mut Scene, t: &Talk) {
     let c = care(w, t);
     let mut order: Vec<Group> = Group::ALL.to_vec();
-    order.sort_by(|a, b| c[*b as usize].total_cmp(&c[*a as usize]).then(a.cmp(b)));
+    order.sort_by(|a, b| c[*b as usize].same_cmp(&c[*a as usize]).then(a.cmp(b)));
     let dress = dresser(w, t);
     let mut told = order.clone();
     if dress

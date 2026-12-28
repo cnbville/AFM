@@ -7,6 +7,7 @@ use crate::league::{DepthSlots, depth_slots, option_slots};
 use crate::player::{GameTraits, Level, Personality, Player};
 use crate::positions::{POSITION_COUNT, Position, overall_for};
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::spots::{self, SPOT_COUNT, Spot, fill_in};
 
 use super::calling::Film;
@@ -1247,7 +1248,7 @@ fn burner(ps: &[GamePlayer], d: &Depth) -> (Option<usize>, f64) {
         .copied()
         .filter(|i| !starting.contains(i))
         .map(|i| (i, deep_speed(&ps[i])))
-        .max_by(|a, b| a.1.total_cmp(&b.1));
+        .max_by(|a, b| a.1.same_cmp(&b.1));
     match fastest {
         Some((i, v)) if v > top + 1.0 && v > mean + 4.0 => (Some(i), clamp((v - mean - 2.0) / 10.0, 0.0, 1.0)),
         _ => (None, 0.0),
@@ -1267,7 +1268,7 @@ fn staff_depth_chart(team: &GameTeam, two_way_margin: f64) -> Depth {
             .filter(|(_, p)| p.position == pos)
             .map(|(i, p)| (p.overall_at(pos) + p.impression, i))
             .collect();
-        v.sort_by(|a, b| b.0.total_cmp(&a.0));
+        v.sort_by(|a, b| b.0.same_cmp(&a.0));
         v
     };
     // Starters at their own spot stay there: every job the staff names,
@@ -1300,9 +1301,9 @@ fn staff_depth_chart(team: &GameTeam, two_way_margin: f64) -> Depth {
             .filter(|(i, p)| p.position != pos && same_side(p) && !starting[*i])
             .map(|(i, p)| (p.overall_at(pos) - if kicks { 100.0 } else { p.cross_cost(pos) }, i))
             .collect();
-        cross.sort_by(|a, b| b.0.total_cmp(&a.0));
+        cross.sort_by(|a, b| b.0.same_cmp(&a.0));
         list.extend(cross);
-        list.sort_by(|a, b| b.0.total_cmp(&a.0));
+        list.sort_by(|a, b| b.0.same_cmp(&a.0));
         let want = wanted(pos).max(n_own);
         list.truncate(want);
         // Cover inside the group: anyone left in it, starters elsewhere last.
@@ -1313,7 +1314,7 @@ fn staff_depth_chart(team: &GameTeam, two_way_margin: f64) -> Depth {
                 .filter(|(i, p)| same_side(p) && !list.iter().any(|l| l.1 == *i))
                 .map(|(i, p)| (p.overall_at(pos) - if starting[i] { 50.0 } else { 0.0 }, i))
                 .collect();
-            more.sort_by(|a, b| b.0.total_cmp(&a.0));
+            more.sort_by(|a, b| b.0.same_cmp(&a.0));
             list.extend(more.into_iter().take(want - list.len()));
         }
         // An emergency (3.6): the group can't field its starters, so the
@@ -1330,7 +1331,7 @@ fn staff_depth_chart(team: &GameTeam, two_way_margin: f64) -> Depth {
                 })
                 .map(|(i, p)| (p.overall_at(pos) - if starting[i] { 50.0 } else { 0.0 }, i))
                 .collect();
-            more.sort_by(|a, b| b.0.total_cmp(&a.0));
+            more.sort_by(|a, b| b.0.same_cmp(&a.0));
             list.extend(more.into_iter().take(starters(pos) - list.len()));
         }
         d.at[pos.index()] = list.into_iter().map(|c| c.1).collect();
@@ -1368,7 +1369,7 @@ fn staff_depth_chart(team: &GameTeam, two_way_margin: f64) -> Depth {
         if extra.is_empty() {
             continue;
         }
-        extra.sort_by(|a, b| b.0.total_cmp(&a.0));
+        extra.sort_by(|a, b| b.0.same_cmp(&a.0));
         let want = list.len().max(wanted(pos));
         let mut merged: Vec<(f64, usize)> = list
             .iter()
@@ -1382,12 +1383,12 @@ fn staff_depth_chart(team: &GameTeam, two_way_margin: f64) -> Depth {
             })
             .chain(extra.into_iter().take(starters(pos)))
             .collect();
-        merged.sort_by(|a, b| b.0.total_cmp(&a.0));
+        merged.sort_by(|a, b| b.0.same_cmp(&a.0));
         merged.dedup_by_key(|m| m.1);
         d.at[pos.index()] = merged.into_iter().take(want).map(|m| m.1).collect();
     }
     let best = |f: &dyn Fn(&GamePlayer) -> f64, skip: &[usize]| -> usize {
-        (0..ps.len()).filter(|i| !skip.contains(i)).max_by(|&a, &b| f(&ps[a]).total_cmp(&f(&ps[b]))).unwrap_or(0)
+        (0..ps.len()).filter(|i| !skip.contains(i)).max_by(|&a, &b| f(&ps[a]).same_cmp(&f(&ps[b]))).unwrap_or(0)
     };
     // The kicking legs (fix list 1.8, 1.9). The K and P lists already rank
     // every leg at each job, the listed specialist first: a team with only
@@ -1401,7 +1402,7 @@ fn staff_depth_chart(team: &GameTeam, two_way_margin: f64) -> Depth {
     if kickoff.is_empty() {
         kickoff = d.list(Position::K).to_vec();
     }
-    kickoff.sort_by(|&a, &b| ps[b].a(Attr::KickPower).total_cmp(&ps[a].a(Attr::KickPower)));
+    kickoff.sort_by(|&a, &b| ps[b].a(Attr::KickPower).same_cmp(&ps[a].a(Attr::KickPower)));
     d.kickoff = kickoff;
     // The long snapper (fix list 1.7): the listed snapper, or else the best
     // snapper among players not already starting at the spots that take
@@ -1431,7 +1432,7 @@ fn staff_depth_chart(team: &GameTeam, two_way_margin: f64) -> Depth {
     };
     let mut kr: Vec<usize> =
         d.list(Position::WR).iter().chain(d.list(Position::RB)).chain(d.list(Position::CB)).copied().collect();
-    kr.sort_by(|&a, &b| returner(&ps[b]).total_cmp(&returner(&ps[a])));
+    kr.sort_by(|&a, &b| returner(&ps[b]).same_cmp(&returner(&ps[a])));
     kr.dedup();
     // Starters rarely return kicks: a return is extra hits for a man the
     // offense or defense needs. Backups do it unless there are none
@@ -1452,7 +1453,7 @@ fn staff_depth_chart(team: &GameTeam, two_way_margin: f64) -> Depth {
         .copied()
         .max_by(|&a, &b| {
             let f = |p: &GamePlayer| returner(p) + 0.3 * p.a(Attr::Catching);
-            f(&ps[a]).total_cmp(&f(&ps[b]))
+            f(&ps[a]).same_cmp(&f(&ps[b]))
         })
         .unwrap_or(0);
     d

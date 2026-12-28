@@ -11,6 +11,7 @@
 //! tooling only), averaged over the four classes.
 //! Usage: choice_check [scale] [seed]   (scale 1 about two minutes on 4 cores)
 
+use afm_engine::same::Same;
 use afm_engine::world::school_choice::OFF;
 use afm_engine::world::{Person, Stage, World, WorldOptions};
 use std::collections::{BTreeSet, HashMap};
@@ -44,8 +45,7 @@ fn report(w: &World, scale: f64, choice: bool) {
     for c in classes {
         let mut best: Vec<&Person> = hs.iter().copied().filter(|p| p.class_of == c).collect();
         best.sort_by(|a, b| {
-            afm_engine::debug::original_potential(&b.player)
-                .total_cmp(&afm_engine::debug::original_potential(&a.player))
+            afm_engine::debug::original_potential(&b.player).same_cmp(&afm_engine::debug::original_potential(&a.player))
         });
         best.truncate(n);
         let mut at: HashMap<usize, usize> = HashMap::new();

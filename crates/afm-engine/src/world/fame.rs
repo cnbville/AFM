@@ -23,6 +23,7 @@ use super::{Person, Stage, World};
 use crate::player::PlayingTime;
 use crate::positions::Position;
 use crate::rng::clamp;
+use crate::same::Same;
 
 /// How much a position draws the public's eye (proposed, not confirmed:
 /// from endorsement and follower rankings, where quarterbacks lead and
@@ -94,7 +95,7 @@ fn market_households(team: &str) -> f64 {
 /// same player in Jacksonville (proposed, not confirmed: about +10% at New
 /// York, -15% at Green Bay, whose fans still make up some of it).
 fn market_draw(households: f64) -> f64 {
-    clamp(0.92 + 0.12 * (households / 1.5).ln(), 0.75, 1.15)
+    clamp(0.92 + 0.12 * (households / 1.5).same_ln(), 0.75, 1.15)
 }
 
 /// His fame today, 0-1 (see the module notes).
@@ -158,8 +159,8 @@ pub fn fame(w: &World, i: usize) -> f64 {
         // well below an FBS name.
         Stage::CflPool => (0.08, 1.0, 0.0),
     };
-    let play = 0.3 + 0.7 * perf.powf(1.5);
-    clamp(stage * play * role.powf(0.6) * pos * market + honors, 0.0, 1.0)
+    let play = 0.3 + 0.7 * perf.same_powf(1.5);
+    clamp(stage * play * role.same_powf(0.6) * pos * market + honors, 0.0, 1.0)
 }
 
 /// What a college player's honors add to his fame, read like a pro's Pro
@@ -206,7 +207,7 @@ fn college_honors(w: &World, id: u32) -> f64 {
 /// at 10, 1.6 at 20.
 fn aura_mult(aura: u8) -> f64 {
     let a = (aura.clamp(1, 20) as f64 - 1.0) / 19.0;
-    0.4 + 1.2 * a.powf(1.3)
+    0.4 + 1.2 * a.same_powf(1.3)
 }
 
 /// What brands and audiences see in him, 0-1: fame times Aura. A backup
@@ -303,7 +304,7 @@ pub fn hs_nil_money(w: &World, i: usize, fame: f64) -> f64 {
 /// and his family's say (N3; the formula above).
 pub fn hs_nil_offered(p: &Person, fame: f64) -> f64 {
     let aura = aura_mult(p.player.personality.traits.aura) / aura_mult(10);
-    let money = HS_NIL_TOP * (fame / HS_NIL_FAME).powi(HS_NIL_FAME_POWER) * aura.powi(HS_NIL_AURA_POWER);
+    let money = HS_NIL_TOP * (fame / HS_NIL_FAME).same_powi(HS_NIL_FAME_POWER) * aura.same_powi(HS_NIL_AURA_POWER);
     if money < HS_NIL_SMALLEST { 0.0 } else { money }
 }
 
@@ -337,14 +338,14 @@ pub fn brand_money(w: &World, i: usize, fame: f64) -> f64 {
         Stage::Pro => {
             let era = clamp(0.35 + 0.65 * (year - 1996) as f64 / 30.0, 0.35, 1.0)
                 * (1.0 + 0.02 * (year - 2026).max(0) as f64);
-            80e6 * appeal.powi(4) * era
+            80e6 * appeal.same_powi(4) * era
         }
         // The content studio makes his deals better (Capital lane C2). A
         // service academy's players take none (`ncaa::nil_open`).
         Stage::College | Stage::Declared if super::ncaa::nil_era(year) => {
             match p.college.and_then(|c| w.programs.get(c)) {
                 Some(prog) if !super::ncaa::nil_open(prog, year) => 0.0,
-                prog => 4e6 * appeal.powi(4) * prog.map_or(1.0, super::capital::rooms::nil_lift),
+                prog => 4e6 * appeal.same_powi(4) * prog.map_or(1.0, super::capital::rooms::nil_lift),
             }
         }
         Stage::HighSchool | Stage::PrepSchool => hs_nil_money(w, i, fame),
@@ -374,7 +375,7 @@ pub fn follower_target(p: &Person, fame: f64, year: i32) -> f64 {
         Stage::Done | Stage::Away => (0.0, 2.2, 0.0),
         Stage::CflPool => (2e5, 2.2, 800.0),
     };
-    reach(year) * (top * appeal.powf(power) + base)
+    reach(year) * (top * appeal.same_powf(power) + base)
 }
 
 /// College followers at full appeal, before reach (proposed, not

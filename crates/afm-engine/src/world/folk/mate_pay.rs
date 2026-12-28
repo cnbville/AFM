@@ -32,6 +32,7 @@
 //! team his fact sheet names the man (`claims::player`, `pay`). All sizes
 //! proposed, not confirmed.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use super::{Team, ties};
@@ -105,7 +106,7 @@ fn care(p: &Person) -> f64 {
 
 /// How far a number is out of line: 0 under where it `starts`, 1 from `WORST`.
 fn out_of_line(times: f64, starts: f64) -> f64 {
-    if times < starts { 0.0 } else { (times.log2() / WORST.log2()).min(1.0) }
+    if times < starts { 0.0 } else { (times.same_log2() / WORST.same_log2()).min(1.0) }
 }
 
 fn plays(role: PlayingTime) -> f64 {
@@ -190,9 +191,10 @@ pub(crate) fn college(
             if q.player.position != p.player.position && part(j) >= at {
                 continue;
             }
-            let worth =
-                part(j) / at * (POINT * (q.player.overall() - view)).exp() * recruiting::share_at(q.player.position)
-                    / recruiting::share_at(p.player.position);
+            let worth = part(j) / at
+                * (POINT * (q.player.overall() - view)).same_exp()
+                * recruiting::share_at(q.player.position)
+                / recruiting::share_at(p.player.position);
             let times = |pay: f64| pay / (mine * worth.max(1.0));
             // Not even a wild rumor would do it.
             if times(pay * (1.0 + ROUGH)) < STARTS.0 {
@@ -248,7 +250,7 @@ pub(crate) fn club(w: &World, roster: &[usize], role: impl Fn(usize) -> Option<P
             continue;
         }
         // What he is worth in his own eyes.
-        let worth = d.worth * (POINT * (self_view(p) - p.player.overall())).exp();
+        let worth = d.worth * (POINT * (self_view(p) - p.player.overall())).same_exp();
         let mut best = None;
         for m in deals.iter().filter(|m| m.i != d.i) {
             let q = &w.people[m.i];

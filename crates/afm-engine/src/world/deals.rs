@@ -15,6 +15,7 @@
 //! (`share`), how often each kind of game is booked, and the neutral sites'
 //! payouts by year.
 
+use crate::same::Same;
 use std::cmp::Reverse;
 use std::collections::{BTreeSet, HashMap};
 
@@ -128,7 +129,7 @@ fn share(h: i32) -> f64 {
 pub fn neutral_payout(year: i32) -> f64 {
     let pts = [(1990, 0.5e6), (2008, 1.6e6), (2014, 2.4e6), (2024, 5.0e6)];
     if year >= 2024 {
-        return 5.0e6 * 1.03f64.powi(year - 2024);
+        return 5.0e6 * 1.03f64.same_powi(year - 2024);
     }
     if year <= pts[0].0 {
         return pts[0].1;
@@ -529,7 +530,7 @@ pub(crate) fn top_up(w: &mut World) {
         let key = |p: usize| key_uniform(w.options.seed as u64 ^ 0xDEA1 ^ (y as u64) << 24, p as u64);
         order.sort_by(|&a, &b| {
             let alone = |p: usize| !independent(standing(w, p, y).1);
-            tier(w, a, y).cmp(&tier(w, b, y)).then(alone(a).cmp(&alone(b))).then(key(a).total_cmp(&key(b)))
+            tier(w, a, y).cmp(&tier(w, b, y)).then(alone(a).cmp(&alone(b))).then(key(a).same_cmp(&key(b)))
         });
         for p in order {
             let room = slots(w, p, y).saturating_sub(held(w, p, y));
@@ -697,7 +698,7 @@ fn trim(w: &mut World) {
                         let own = stands(w, b).cmp(&stands(w, a));
                         let bought = |d: &Deal| d.published && d.kind == DealKind::OneOff;
                         own.then(bought(a).cmp(&bought(b)))
-                            .then(short[kind(b)].total_cmp(&short[kind(a)]))
+                            .then(short[kind(b)].same_cmp(&short[kind(a)]))
                             .then((a.signed, i).cmp(&(b.signed, j)))
                     })
                 else {
@@ -841,7 +842,7 @@ fn book_one(w: &mut World, p: usize, y: i32, h: i32, salt: u32) -> bool {
             (gap > 0.0 && (rolled || !rare)).then_some((rolled, gap, kind, want))
         })
         .collect();
-    short.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.total_cmp(&a.1)));
+    short.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.same_cmp(&a.1)));
     for (_, _, kind, want) in short {
         if let Some(d) = partner(w, p, y, kind, want, seed) {
             let n = d.len();
@@ -950,7 +951,7 @@ fn first_host(a: [HomeGames; 2], b: [HomeGames; 2], coin: f64) -> Option<bool> {
         let fits = guest[0].travels >= guest[0].floor && host[1].travels >= host[1].floor;
         let fits = fits && host[0].room && guest[1].room;
         let off = [host[0].hosts, host[1].travels, guest[0].travels, guest[1].hosts];
-        fits.then(|| off.iter().map(|x| x.powi(4)).sum::<f64>())
+        fits.then(|| off.iter().map(|x| x.same_powi(4)).sum::<f64>())
     };
     match (worth(a, b), worth(b, a)) {
         (Some(x), Some(y)) if (x - y).abs() >= 0.5 => Some(x < y),
@@ -1006,7 +1007,7 @@ fn partner(w: &World, p: usize, y: i32, kind: DealKind, want: u8, seed: u64) -> 
             (score, q.id)
         })
         .collect();
-    cands.sort_by(|a, b| a.0.total_cmp(&b.0));
+    cands.sort_by(|a, b| a.0.same_cmp(&b.0));
     // The nearest whose own season has room for the kind of date it is to
     // him (an FCS school takes any buy game).
     let room = |q: usize| {

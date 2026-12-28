@@ -6,6 +6,7 @@
 //! the starters have played together, as the engine reads it.
 
 use afm_engine::calendar::day_text;
+use afm_engine::same::Same;
 use afm_engine::text::upper_first;
 use std::collections::{HashMap, HashSet};
 
@@ -103,7 +104,7 @@ pub fn board(w: &World) -> Reply {
     // The say in the room: where his standing ranks on the roster
     // (captains at least "a lot").
     let mut ranked = roster.clone();
-    ranked.sort_by(|&a, &b| takeover::standing(w, b).total_cmp(&takeover::standing(w, a)));
+    ranked.sort_by(|&a, &b| takeover::standing(w, b).same_cmp(&takeover::standing(w, a)));
     let n = roster.len();
     let say: HashMap<usize, u8> = ranked
         .iter()
@@ -134,13 +135,13 @@ pub fn board(w: &World) -> Reply {
             .filter(|&i| w.people[i].player.position == *pos && !list.contains(&i))
             .filter(|&i| w.people[i].mood < -0.15 && Why::from_u8(w.people[i].mood_why) == Why::Role)
             .collect();
-        rivals.sort_by(|&a, &b| w.people[a].mood.total_cmp(&w.people[b].mood));
+        rivals.sort_by(|&a, &b| w.people[a].mood.same_cmp(&w.people[b].mood));
         if let Some(&r) = rivals.first() {
             let benched = talks::reasons(w, w.people[r].player.id).iter().any(|x| x.1 == "was benched");
             friction.push(Friction { starter: last, rival: r, pos: *pos, benched });
         }
     }
-    friction.sort_by(|a, b| w.people[a.rival].mood.total_cmp(&w.people[b.rival].mood));
+    friction.sort_by(|a, b| w.people[a.rival].mood.same_cmp(&w.people[b.rival].mood));
     friction.truncate(4);
 
     // Trouble: unhappy, sitting out, or something at home.
@@ -168,7 +169,7 @@ pub fn board(w: &World) -> Reply {
     }
     let mut sad: Vec<usize> = roster.iter().copied().filter(|&i| trouble(i)).collect();
     sad.sort_by(|&a, &b| {
-        (!starter.contains(&a)).cmp(&!starter.contains(&b)).then(w.people[a].mood.total_cmp(&w.people[b].mood))
+        (!starter.contains(&a)).cmp(&!starter.contains(&b)).then(w.people[a].mood.same_cmp(&w.people[b].mood))
     });
     for &i in sad.iter().take(4) {
         push(&mut pick, i);
@@ -244,7 +245,7 @@ pub fn board(w: &World) -> Reply {
     }
     let mut unhappy: Vec<usize> =
         pick.iter().copied().filter(|&i| w.people[i].mood <= -0.15 && !friction.iter().any(|f| f.rival == i)).collect();
-    unhappy.sort_by(|&a, &b| w.people[a].mood.total_cmp(&w.people[b].mood));
+    unhappy.sort_by(|&a, &b| w.people[a].mood.same_cmp(&w.people[b].mood));
     for &i in unhappy.iter().take(2) {
         let p = &w.people[i];
         let (subject, words) = talks::concern_seen(w, i, &seer);
@@ -536,7 +537,7 @@ fn unlock_lines(
         let best = rush
             .iter()
             .filter(|&(&id, c)| c[0] >= UNLOCK_RUSHES && c[1] > 0 && pos_of(id) == Some(room))
-            .max_by(|a, b| rate(a.1).total_cmp(&rate(b.1)).then(b.0.cmp(a.0)))
+            .max_by(|a, b| rate(a.1).same_cmp(&rate(b.1)).then(b.0.cmp(a.0)))
             .map(|(&id, &c)| (id, c));
         let Some((a, c)) = best else { continue };
         let Some(name) = name_of(a) else { continue };
@@ -553,7 +554,7 @@ fn unlock_lines(
                 e.1 += x.3 as u32;
             }
         }
-        let top = gain.iter().max_by(|p, q| p.1.1.cmp(&q.1.1).then(p.1.0.total_cmp(&q.1.0)).then(q.0.cmp(p.0)));
+        let top = gain.iter().max_by(|p, q| p.1.1.cmp(&q.1.1).then(p.1.0.same_cmp(&q.1.0)).then(q.0.cmp(p.0)));
         if let Some((&b, &(sacks, prs))) = top.filter(|t| t.1.1 > 0)
             && let Some(other) = name_of(b)
         {

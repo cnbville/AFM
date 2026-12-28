@@ -7,6 +7,7 @@ use crate::attributes::Attr;
 use crate::calendar::Date;
 use crate::player::Player;
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 
 /// Who raised him (1.3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -453,7 +454,10 @@ pub(crate) fn own_wishes(bg: &Background, f: &mut Family, seed: u32) {
     } else {
         Wants {
             money: r.range(0.02, 0.14) + poor * r.range(0.0, 0.38),
-            close_to_home: 0.36 * r.next().powf(1.2) + 0.08 * bg.home_stability + when(one, 0.03) + when(grand, 0.06)
+            close_to_home: 0.36 * r.next().same_powf(1.2)
+                + 0.08 * bg.home_stability
+                + when(one, 0.03)
+                + when(grand, 0.06)
                 - when(absent, 0.08),
             playing_time: r.range(0.02, 0.25) + when(f.parent_style == ParentStyle::LoudAtGames, 0.08),
             academics: r.range(0.0, 0.23) + 0.08 * bg.money + when(grand, 0.03),
@@ -466,7 +470,7 @@ pub(crate) fn own_wishes(bg: &Background, f: &mut Family, seed: u32) {
             prestige: r.range(0.0, 0.26) + when(f.parent_style == ParentStyle::SocialMedia, 0.08),
         }
     };
-    let drawn = drawn.with(&drawn, |x, _| x.max(0.0).powf(CONCERN)).normalized();
+    let drawn = drawn.with(&drawn, |x, _| x.max(0.0).same_powf(CONCERN)).normalized();
     let theirs = f.own_wants.with(&drawn, |own, fam| SHARED * own + (1.0 - SHARED) * fam);
     let at = match f.decider {
         Decider::Himself => 0,

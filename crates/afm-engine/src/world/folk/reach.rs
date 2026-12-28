@@ -33,6 +33,7 @@
 //! case in one step (`case::one_step`). Every size is Claude's (proposed,
 //! not confirmed).
 
+use crate::same::Same;
 use rayon::prelude::*;
 
 use super::case::{self, CALL_EXCHANGES, Case, PHONE, SIT_DOWN_EXCHANGES};
@@ -207,7 +208,7 @@ fn touches(k: Point, care: &[f32; 7]) -> Option<Group> {
         Point::CoachLeft | Point::YourJob => Some(Group::People),
         Point::CommitAtSpot | Point::SigneeAtSpot | Point::TransferIn => Some(Group::PlayingTime),
         // Another offer: they ask about what they weigh most.
-        Point::NewOffer => Group::ALL.into_iter().max_by(|a, b| care[*a as usize].total_cmp(&care[*b as usize])),
+        Point::NewOffer => Group::ALL.into_iter().max_by(|a, b| care[*a as usize].same_cmp(&care[*b as usize])),
         _ => None,
     }
 }
@@ -360,7 +361,7 @@ pub(crate) fn family_reason(w: &World, i: usize, j: usize) -> Option<(Point, Gro
                 })
         })
         .filter_map(|pt| touches(pt.kind, &care).filter(|g| care[*g as usize] >= FAMILY_CARE).map(|g| (pt, g)))
-        .max_by(|a, b| a.0.mind.total_cmp(&b.0.mind).then(b.0.kind.cmp(&a.0.kind)))
+        .max_by(|a, b| a.0.mind.same_cmp(&b.0.mind).then(b.0.kind.cmp(&a.0.kind)))
         .map(|(pt, g)| (pt.kind, g))
 }
 

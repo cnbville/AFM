@@ -7,6 +7,7 @@
 use crate::calendar::{Date, Kind, Loudness};
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 use crate::world::World;
 
 /// A general manager (topic 7): his judgment, his lean and his biases
@@ -464,7 +465,7 @@ fn read_course(w: &World, t: usize, mean: f64) -> Course {
         .filter(|p| p.player.position == Position::QB)
         .filter(|p| p.pro.as_ref().is_some_and(|c| c.status != super::Status::PracticeSquad))
         .map(|p| &p.player)
-        .max_by(|a, b| a.overall().total_cmp(&b.overall()).then(b.id.cmp(&a.id)));
+        .max_by(|a, b| a.overall().same_cmp(&b.overall()).then(b.id.cmp(&a.id)));
     let qb_good = qb.is_some_and(|p| p.overall() >= 80.0);
     let qb_young = qb.is_some_and(|p| p.age <= 27);
     let mut ages = Vec::new();

@@ -9,6 +9,7 @@ use crate::attributes::Attr;
 use crate::development::aptitude_share;
 use crate::player::Traits;
 use crate::rng::Rng;
+use crate::same::Same;
 use crate::world::background::{BackgroundSeed, generate_background};
 
 /// The reads by their share of the aptitude lean.
@@ -123,7 +124,7 @@ fn grades_carry_part_of_his_aptitude() {
         zs.push(z);
     }
     let (mz, mg) = (mean(&zs), mean(&gpas));
-    let sd = |v: &[f64], m: f64| (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len() as f64).sqrt();
+    let sd = |v: &[f64], m: f64| (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / v.len() as f64).sqrt();
     let cov = zs.iter().zip(&gpas).map(|(z, g)| (z - mz) * (g - mg)).sum::<f64>() / zs.len() as f64;
     let r = cov / (sd(&zs, mz) * sd(&gpas, mg));
     println!("GPA mean {mg:.2}, sd {:.2}, correlation with aptitude {r:.2}", sd(&gpas, mg));

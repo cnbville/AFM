@@ -119,6 +119,13 @@
 .sc-tend-v b { font-size: 18px; color: var(--fg); }
 
 /* Character and medical. */
+.sc-nats { margin-bottom: 18px; }
+.sc-nat { display: grid; align-content: start; gap: 8px; }
+.sc-nat-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.sc-nat-h h2 { margin: 0; }
+.sc-nat-said { display: flex; align-items: baseline; gap: 10px; margin: 0; font-size: 16px; line-height: 1.35; }
+.sc-nat small { color: var(--fg3); font-size: 12.5px; line-height: 1.45; }
+.sc-nat-ways { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 4px; }
 .sc-traits { display: grid; gap: 2px; }
 .sc-trait { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--hair); font-size: 13px; }
 .sc-trait:last-child { border-bottom: 0; }

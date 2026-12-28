@@ -8,6 +8,7 @@
 
 use afm_engine::calendar::{Date, Level as CalLevel};
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::counts;
 use afm_engine::world::front_office::college as desk;
 use afm_engine::world::pro::{self, money};
@@ -85,7 +86,7 @@ fn nfl(w: &World, t: usize, args: &Value) -> Reply {
         .filter(|k| k.team == t && k.last_year() >= year)
         .map(|k| k.cap_hit(year))
         .collect();
-    hits.sort_by(|a, b| b.total_cmp(a));
+    hits.sort_by(|a, b| b.same_cmp(a));
     let (bar, mut at_bar) = match hits.get(50) {
         Some(&h) if top51 => (h, hits.iter().take(51).filter(|&&x| x == h).count()),
         _ => (f64::NEG_INFINITY, usize::MAX),
@@ -94,7 +95,7 @@ fn nfl(w: &World, t: usize, args: &Value) -> Reply {
     order.sort_by(|&a, &b| {
         let hit =
             |i: usize| w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).map_or(0.0, |k| k.cap_hit(year));
-        hit(b).total_cmp(&hit(a))
+        hit(b).same_cmp(&hit(a))
     });
     // From June 1 to the Super Bowl every release and trade splits its dead
     // money over two league years by itself (`pro::after_june1`), and a
@@ -239,7 +240,7 @@ fn nfl(w: &World, t: usize, args: &Value) -> Reply {
     } else {
         0.0
     };
-    ending.sort_by(|a, b| b.0.total_cmp(&a.0));
+    ending.sort_by(|a, b| b.0.same_cmp(&a.0));
     let years: Vec<Value> = (first..first + 5)
         .map(|y| {
             let c = pro::payroll(w, t, y);

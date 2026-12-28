@@ -27,6 +27,7 @@ use super::program::Program;
 use super::season::key_uniform;
 use super::{Person, World, eligibility, fortunes};
 use crate::rng::clamp;
+use crate::same::Same;
 
 /// What a junior college man weighs an offer against.
 pub(crate) struct Road {
@@ -88,7 +89,7 @@ pub(crate) const ONLY_DIV3: &str = "Only Division III schools had a place for hi
 /// that offers it among them: each may have none for him again
 /// ([`GONE`]).
 pub(crate) fn again(staffs: u32) -> f64 {
-    1.0 - GONE.powi(staffs.max(1) as i32)
+    1.0 - GONE.same_powi(staffs.max(1) as i32)
 }
 
 /// The chance that a staff with a place for him today has none for him a

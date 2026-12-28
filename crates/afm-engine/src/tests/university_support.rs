@@ -5,6 +5,7 @@
 //! department's other sports up to one floor.
 
 use super::legacy::seat;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::data::Division;
 use crate::world::finance::college::{self, Dept, INCOME, SCHOLARSHIPS, STUDENT_FEES, SUPPORT, TRAVEL};
@@ -51,7 +52,7 @@ fn group_of_5_and_fcs_budgets_spread_with_their_universities() {
             let idx = college_index(year);
             rows.push((total / idx, (support + fees) / idx));
         }
-        rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+        rows.sort_by(|a, b| a.0.same_cmp(&b.0));
         let n = rows.len();
         let (p25, p75) = (rows[n / 4].0, rows[3 * n / 4].0);
         // Before lane L2 the Group of 5's p75 was 1.08 times its p25 and the
@@ -62,7 +63,7 @@ fn group_of_5_and_fcs_budgets_spread_with_their_universities() {
         // filled the poorer departments' gap, so the reverse).
         let half = |r: &[(f64, f64)]| {
             let mut v: Vec<f64> = r.iter().map(|x| x.1).collect();
-            v.sort_by(f64::total_cmp);
+            v.sort_by(f64::same_cmp);
             v[v.len() / 2]
         };
         let (low, high) = (half(&rows[..n / 2]), half(&rows[n / 2..]));

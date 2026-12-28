@@ -22,6 +22,7 @@
 //! charting, as Player analytics reads them: full charting for FBS and FCS,
 //! box scores below, a missing number never a zero.
 
+use afm_engine::same::Same;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock, Mutex};
 
@@ -650,7 +651,7 @@ fn rounded(v: f64, d: &Def) -> f64 {
         "" => 0,
         _ => 1,
     };
-    let m = 10f64.powi(places);
+    let m = 10f64.same_powi(places);
     (v * m).round() / m
 }
 
@@ -663,7 +664,7 @@ fn name_order(w: &World, a: &Row, b: &Row) -> std::cmp::Ordering {
 fn order(w: &World, rows: &mut [&Row], k: usize, low_first: bool) {
     rows.sort_by(|a, b| match (a.get(k), b.get(k)) {
         (Some(x), Some(y)) => {
-            let o = if low_first { x.total_cmp(&y) } else { y.total_cmp(&x) };
+            let o = if low_first { x.same_cmp(&y) } else { y.same_cmp(&x) };
             o.then_with(|| name_order(w, a, b))
         }
         (Some(_), None) => std::cmp::Ordering::Less,

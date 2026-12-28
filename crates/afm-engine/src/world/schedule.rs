@@ -16,6 +16,7 @@
 //! the books (`deals::publish`), the league games through the rotation
 //! (`league_rota::Form::published`). Their dates are the world's own.
 
+use crate::same::Same;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::World;
@@ -511,7 +512,7 @@ impl Builder<'_> {
                 (miles + 900.0 * noise + 2000.0 * trips(j) as f64, j)
             })
             .collect();
-        cands.sort_by(|x, y| x.0.total_cmp(&y.0));
+        cands.sort_by(|x, y| x.0.same_cmp(&y.0));
         for (_, j) in cands.into_iter().take(12) {
             let order = self.week_order(i, j, false, last);
             if let Some(wk) = order.into_iter().find(|&wk| self.free(i, wk) && self.free(j, wk)) {
@@ -565,8 +566,8 @@ impl Builder<'_> {
         let first = self.first(a).max(self.first(b));
         let mut early: Vec<usize> = (first..=(first + 2).min(last)).collect();
         let mut late: Vec<usize> = (first + 3..=last).collect();
-        early.sort_by(|&x, &y| jitter(x).total_cmp(&jitter(y)));
-        late.sort_by(|&x, &y| jitter(x).total_cmp(&jitter(y)));
+        early.sort_by(|&x, &y| jitter(x).same_cmp(&jitter(y)));
+        late.sort_by(|&x, &y| jitter(x).same_cmp(&jitter(y)));
         // A few small-college and junior college teams open a week early
         // (no real schedules on file); Division I's are picked once the
         // season's games are known (`open_early`).
@@ -621,7 +622,7 @@ impl Builder<'_> {
             (i, j) => ((i + j - 2) * n / 2) % last,
         };
         for attempt in 0..500u64 {
-            seats.sort_by_key(|&p| (self.key(p as u64 ^ 0x5EA7, attempt).to_bits(), p));
+            seats.sort_by_key(|&p| (self.key(p as u64 ^ 0x5EA7, attempt).same_bits(), p));
             let at: HashMap<usize, usize> = seats.iter().enumerate().map(|(i, &p)| (p, i)).collect();
             let mut week_of = vec![0; last];
             let mut taken = vec![false; last + 1];
@@ -837,7 +838,7 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
             let mut games = super::league_rota::schedule(w, name, list, season, &met, cseed);
             games.sort_by(|x, y| {
                 let key = |g: &(usize, usize)| key_uniform(cseed ^ 3, (g.0.min(g.1) * 4099 + g.0.max(g.1)) as u64);
-                key(x).total_cmp(&key(y)).then(x.cmp(y))
+                key(x).same_cmp(&key(y)).then(x.cmp(y))
             });
             leagues.push((division, games));
         }
@@ -1028,7 +1029,7 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
             order.sort_by(|&x, &y| {
                 let key = |p: usize| b.key(p as u64 ^ pass, 11);
                 let met = |p: usize| !b.qualifying_short(p);
-                alone(x).cmp(&alone(y)).then(met(x).cmp(&met(y))).then(key(x).total_cmp(&key(y)))
+                alone(x).cmp(&alone(y)).then(met(x).cmp(&met(y))).then(key(x).same_cmp(&key(y)))
             });
             for i in order {
                 while b.count[i] < target {
@@ -1064,7 +1065,7 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
                             (miles + far + full + 1500.0 * b.key(i as u64 * 131 + j as u64, season as u64 ^ pass), j)
                         })
                         .collect();
-                    cands.sort_by(|x, y| x.0.total_cmp(&y.0));
+                    cands.sort_by(|x, y| x.0.same_cmp(&y.0));
                     let mut placed = false;
                     for (_, j) in cands.into_iter().take(if pass == 0 { 25 } else { usize::MAX }) {
                         if b.place(i, j, last) {
@@ -1104,7 +1105,7 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
         let pick = oct
             .iter()
             .copied()
-            .min_by(|&x, &z| w.programs[games[x].away].prestige.total_cmp(&w.programs[games[z].away].prestige))
+            .min_by(|&x, &z| w.programs[games[x].away].prestige.same_cmp(&w.programs[games[z].away].prestige))
             .or_else(|| home.get(home.len() / 2).copied());
         if let Some(k) = pick {
             games[k].homecoming = true;
@@ -1207,7 +1208,7 @@ fn weeknights(games: &mut [Game], w: &World, season: i32, y: &YearDates, seed: u
                 g.division == Division::FBS && g.kind == GameKind::Regular && g.date == sat && g.site.is_none()
             })
             .collect();
-        list.sort_by(|&a, &b| key(a as u64, wk as u64).total_cmp(&key(b as u64, wk as u64)));
+        list.sort_by(|&a, &b| key(a as u64, wk as u64).same_cmp(&key(b as u64, wk as u64)));
         let mut moves: Vec<(usize, Date, (u16, u16))> = Vec::new();
         let opening = wk <= 1;
         let rivalry_week = wk == last;

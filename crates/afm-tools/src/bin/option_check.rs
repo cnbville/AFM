@@ -16,6 +16,7 @@ use afm_engine::game::stats::{GameStats, PlayRecord, PlayType};
 use afm_engine::game::{GameTeam, OffScheme, quick_game};
 use afm_engine::player::Level;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_tools::league::{test_league, test_team};
 use rayon::prelude::*;
 use std::collections::BTreeMap;
@@ -257,7 +258,7 @@ fn table(name: &str, r: &Rows) {
     line("points a drive x10", 10.0 * r.points / r.drives, "28", "22");
     line("fumbles a game x10", 10.0 * r.fumbles / g, "", "");
     let mut v: Vec<_> = r.plays.iter().filter(|(_, x)| x[0] > 0.01 * r.runs).collect();
-    v.sort_by(|a, b| b.1[0].total_cmp(&a.1[0]).then(a.0.cmp(b.0)));
+    v.sort_by(|a, b| b.1[0].same_cmp(&a.1[0]).then(a.0.cmp(b.0)));
     for (n, x) in v {
         println!(
             "  {n:<40} {:>5.1} a game  {:>5.2} yds  {:>4.1}% stuffed  {:>4.1}% QB  {:>4.1}% pitched",

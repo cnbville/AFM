@@ -15,6 +15,7 @@
 //! big their starters were, from the trends tally (`world::tally::trends`).
 //! Each follows your charting at the level, as the team pages do.
 
+use afm_engine::same::Same;
 use std::sync::{Arc, Mutex};
 
 use afm_engine::positions::Position;
@@ -351,7 +352,7 @@ fn spread(v: &mut [f64]) -> Option<(f64, f64, f64)> {
     if v.is_empty() {
         return None;
     }
-    v.sort_by(f64::total_cmp);
+    v.sort_by(f64::same_cmp);
     let q = |p: f64| {
         let x = p * (v.len() - 1) as f64;
         let (lo, hi) = (x.floor() as usize, x.ceil() as usize);

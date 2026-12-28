@@ -12,6 +12,7 @@
 //! (proposed, not confirmed) unless the spec gives them.
 
 use crate::calendar::{Date, Level, Loudness};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::data::Division;
 use crate::world::schedule::GameKind;
@@ -85,7 +86,7 @@ const KEEP_DAYS: i32 = 800;
 /// so it fades fast at first and is gone at two years.
 pub fn fade(days: i32) -> f64 {
     let months = days.max(0) as f64 / 30.44;
-    if months >= FADE_MONTHS { 0.0 } else { (1.0 - months / FADE_MONTHS).powi(2) }
+    if months >= FADE_MONTHS { 0.0 } else { (1.0 - months / FADE_MONTHS).same_powi(2) }
 }
 
 /// A program's fever today, 0-1: the moments' strengths, each faded, summed
@@ -100,7 +101,7 @@ pub fn fever_on(moments: &[Moment], p: usize, day: Date) -> f64 {
         .filter(|m| m.program == p as u32 && m.date <= day)
         .map(|m| m.what.strength() * fade(m.date.days_to(day)))
         .sum();
-    1.0 - (-sum).exp()
+    1.0 - (-sum).same_exp()
 }
 
 /// The moment that is lifting a program's fever most on a day (its strength
@@ -112,7 +113,7 @@ pub fn brought(w: &World, p: usize, day: Date) -> Option<(What, Option<u32>)> {
         .filter(|m| m.program == p as u32 && m.date <= day)
         .map(|m| (m.what.strength() * fade(m.date.days_to(day)), m))
         .filter(|(s, _)| *s >= BROUGHT_MIN)
-        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .max_by(|a, b| a.0.same_cmp(&b.0))
         .map(|(_, m)| (m.what, m.who))
 }
 
@@ -130,7 +131,7 @@ pub fn all(w: &World) -> Vec<f64> {
             *s += m.what.strength() * fade(m.date.days_to(day));
         }
     }
-    sum.into_iter().map(|s| 1.0 - (-s).exp()).collect()
+    sum.into_iter().map(|s| 1.0 - (-s).same_exp()).collect()
 }
 
 /// The day's look for new moments: the college season once it is over (the

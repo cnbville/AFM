@@ -9,6 +9,7 @@
 use afm_engine::craft::Craft;
 use afm_engine::development::{SeasonContext, develop_season};
 use afm_engine::player::{ProspectOptions, generate_prospect};
+use afm_engine::same::Same;
 use afm_engine::{Level, PlayingTime, Position, Rng};
 
 fn level_at(age: u32) -> Level {
@@ -108,7 +109,7 @@ fn main() {
                 }
             }
         }
-        at22.sort_by(|a, b| b.0.total_cmp(&a.0));
+        at22.sort_by(|a, b| b.0.same_cmp(&a.0));
         for (_, p) in at22.iter().take(n / 3) {
             top22.add(p);
         }

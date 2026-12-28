@@ -9,6 +9,7 @@
 
 use afm_engine::calendar::Weekday;
 use afm_engine::calendar::day_text;
+use afm_engine::same::Same;
 use std::collections::HashMap;
 
 use afm_engine::calendar::Date;
@@ -1331,7 +1332,7 @@ pub(super) fn wheres(w: &World, st: &SeatTeam, pw: &PlannedWeek) -> Value {
             })
             .collect()
     };
-    study.sort_by(|a, b| a.0.total_cmp(&b.0));
+    study.sort_by(|a, b| a.0.same_cmp(&b.0));
     let flagged = study.len();
     json!({
         "rehab": rehab,
@@ -1373,7 +1374,7 @@ pub(super) fn league(w: &World, opp_roster: Option<(&str, &[usize])>, news: Vec<
                 (r.0 + r.1 >= 1.5).then_some((r.0 + r.1, i))
             })
             .collect();
-        rusty.sort_by(|a, b| b.0.total_cmp(&a.0));
+        rusty.sort_by(|a, b| b.0.same_cmp(&a.0));
         for (_, i) in rusty.into_iter().take(2) {
             let p = &w.people[i];
             v.push(json!({

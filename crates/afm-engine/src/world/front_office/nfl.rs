@@ -14,6 +14,7 @@ use crate::calendar::date_text;
 use crate::calendar::{Date, Moment};
 use crate::positions::Position;
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::folk::voice::Facts;
 use crate::world::pro::market::{self, Ideal, Offer, Sheet};
 use crate::world::pro::{self, DeadWhy, Status, money};
@@ -1140,7 +1141,7 @@ fn claim_parts(w: &World, i: usize, t: usize, kind: TalkKind, s: f64, ideal: &Id
     } else {
         Vec::new()
     };
-    let best = rivals.iter().max_by(|a, b| a.1.total_cmp(&b.1)).copied();
+    let best = rivals.iter().max_by(|a, b| a.1.same_cmp(&b.1)).copied();
     let bluffs = super::key(w, 0xB1A0 ^ day, id) > 1.0 - (1.0 - honesty) * 0.8;
     let name = w.people[i].name.clone();
     let (part, f, plain, true_claim) = match (kind, best, bluffs) {
@@ -1921,7 +1922,7 @@ pub fn wants_words(w: &World, i: usize) -> String {
         (g.home * 0.4, "being close to home"),
         (g.loyalty * 0.6, "loyalty to his last club"),
     ];
-    parts.sort_by(|a, b| b.0.total_cmp(&a.0));
+    parts.sort_by(|a, b| b.0.same_cmp(&a.0));
     format!("He says what matters most is {} and then {}.", parts[0].1, parts[1].1)
 }
 

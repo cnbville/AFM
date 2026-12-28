@@ -25,6 +25,7 @@
 //! of the games flips the check; his run sheds rise 6 points (z 12 here).
 
 use afm_engine::player::Level;
+use afm_engine::same::Same;
 use afm_tools::ab::run::direction;
 
 /// (test, stat, expected sign of high minus low).
@@ -55,7 +56,7 @@ fn headline_effects_keep_their_direction() {
     for (id, key, d, want) in &rows {
         let z = d.d / d.se;
         eprintln!("{id} {key}: high − low {:+.4} (z {z:+.1}), want {want:+}", d.d);
-        if d.d.signum() != *want || z.abs() < 2.0 {
+        if d.d.same_signum() != *want || z.abs() < 2.0 {
             bad.push(format!("{id} {key}: {:+.4} (z {z:+.1})", d.d));
         }
     }

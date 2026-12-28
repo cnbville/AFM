@@ -18,6 +18,7 @@ use super::{Status, money, trades};
 use crate::calendar::{Date, Event, Kind, Level as CalLevel, Loudness, date_words};
 use crate::positions::Position;
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::front_office::deals::{self, Condition, Pick, Proposal, Side};
 use crate::world::front_office::{self as fo, Duty};
@@ -190,7 +191,7 @@ pub(crate) fn next_depth(w: &World, t: usize, pos: Position) -> Vec<usize> {
     let year = first_year(w);
     v.retain(|&i| stays(w, i, year));
     v.extend(coming(w, t, pos));
-    v.sort_by(|&a, &b| super::grade(w, t, b).total_cmp(&super::grade(w, t, a)));
+    v.sort_by(|&a, &b| super::grade(w, t, b).same_cmp(&super::grade(w, t, a)));
     v
 }
 
@@ -213,7 +214,7 @@ pub(crate) fn need(w: &World, t: usize, pos: Position) -> f64 {
             ..crate::league::Member::background(super::kicks::seen(w, i), p.age)
         });
     }
-    list.sort_by(|a, b| b.rating.total_cmp(&a.rating));
+    list.sort_by(|a, b| b.rating.same_cmp(&a.rating));
     crate::career::need(&team, pos)
 }
 

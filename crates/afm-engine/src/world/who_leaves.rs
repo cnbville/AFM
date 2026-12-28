@@ -30,6 +30,7 @@
 //! so what changes who leaves changes what the staffs plan for. Sizes
 //! proposed, not confirmed.
 
+use crate::same::Same;
 use std::sync::Arc;
 
 use rayon::prelude::*;
@@ -202,7 +203,7 @@ fn read(w: &World) -> Leaves {
             let clear = clarity(w, i, w.people[i].college.expect("a college man"));
             // The misread is a log-normal factor: held to a mean of one.
             let sd = stay_seen::MISREAD * (1.0 - clear);
-            let off = (stay_seen::misread(w, w.people[i].player.id, clear) - 0.5 * sd * sd).exp();
+            let off = (stay_seen::misread(w, w.people[i].player.id, clear) - 0.5 * sd * sd).same_exp();
             (i, clear * (p * off).min(1.0) + (1.0 - clear) * mean[k][r].unwrap_or(p))
         })
         .chain(
@@ -217,7 +218,7 @@ fn read(w: &World) -> Leaves {
         .collect();
     // A small college's standout is in both: the higher stands, as the
     // portal draws him once for both.
-    by.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)));
+    by.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.same_cmp(&a.1)));
     by.dedup_by_key(|x| x.0);
     by.shrink_to_fit();
     Leaves { read: Some(w.today), by: Arc::new(by), usual }

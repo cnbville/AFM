@@ -3,6 +3,7 @@
 //! one: then no rating can reach it unless somebody changes the card.
 
 use crate::positions::{POSITION_COUNT, Position};
+use crate::same::Same;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -393,7 +394,7 @@ pub fn grade(man: &Evidence, table: &Table) -> Option<Grade> {
         }
     }
     if let Some((weight, typical)) = t.playing {
-        let v = (snaps / 50.0).ln_1p();
+        let v = (snaps / 50.0).same_ln_1p();
         total += weight * v;
         parts.playing += weight * (v - typical);
     }
@@ -437,7 +438,8 @@ pub fn facts(man: &Evidence, table: &Table) -> Option<Vec<Option<f64>>> {
         |f: &dyn Fn(&Season) -> f64| snaps.iter().zip(&man.seasons).map(|(a, s)| a * f(s)).sum::<f64>() / all.max(1e-9);
     let award = man.awards.iter().filter(|a| (1..=SEASONS as u8).contains(&a.0));
     let award = award.map(|&(ago, k)| table.award[k as usize] * table.counts[ago as usize - 1]).fold(0.0, f64::max);
-    let rest = [mean(&|s| s.team), mean(&|s| s.schedule), -mean(&|s| s.below), (all / 50.0).ln_1p(), -man.age, award];
+    let rest =
+        [mean(&|s| s.team), mean(&|s| s.schedule), -mean(&|s| s.below), (all / 50.0).same_ln_1p(), -man.age, award];
     out.extend(rest.map(Some));
     Some(out)
 }

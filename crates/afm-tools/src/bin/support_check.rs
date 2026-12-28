@@ -6,6 +6,7 @@
 //! market's moves each year.
 //! Usage: support_check <world file> [days]
 
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::data::Division;
 use afm_engine::world::finance::college::{self, INCOME, POSTSEASON, RECRUITING, STAFF, SUPPORT};
@@ -16,7 +17,7 @@ fn q(v: &mut [f64], p: f64) -> f64 {
     if v.is_empty() {
         return 0.0;
     }
-    v.sort_by(f64::total_cmp);
+    v.sort_by(f64::same_cmp);
     v[((v.len() - 1) as f64 * p).round() as usize]
 }
 
@@ -93,7 +94,7 @@ fn books(w: &World) {
             )
         })
         .collect();
-    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    rows.sort_by(|a, b| b.0.same_cmp(&a.0));
     for r in rows.iter().take(8) {
         println!("  {:<24} earns {}  staff {}  recruiting {}", r.3, m(r.0), m(r.1), m(r.2));
     }
@@ -162,7 +163,7 @@ fn heads(w: &World) {
         .filter(|&p| w.programs[p].plays(w.year) && w.programs[p].division == Division::FBS)
         .map(|p| (w.finance.college[p].budget.l[STAFF] as f64, w.programs[p].support.strength.rating as f64))
         .collect();
-    fbs.sort_by(|a, b| b.0.total_cmp(&a.0));
+    fbs.sort_by(|a, b| b.0.same_cmp(&a.0));
     let top = fbs.iter().take(20).map(|x| x.1).sum::<f64>() / 20.0;
     let bot = fbs.iter().rev().take(20).map(|x| x.1).sum::<f64>() / 20.0;
     println!("  FBS strength heads: richest 20 staff lines {top:.1}, poorest 20 {bot:.1}");
@@ -177,7 +178,7 @@ fn heads(w: &World) {
             )
         })
         .collect();
-    top_pay.sort_by(|a, b| b.0.total_cmp(&a.0));
+    top_pay.sort_by(|a, b| b.0.same_cmp(&a.0));
     let list: Vec<String> = top_pay.iter().take(5).map(|x| format!("{} {} ({})", x.1, m(x.0 as f64), x.2)).collect();
     println!("  best-paid college strength heads: {}", list.join(", "));
     println!("  free agents on the market: {}", w.support_market.free.len());
@@ -251,7 +252,7 @@ fn departments(w: &World) {
             .filter(|&p| w.programs[p].plays(w.year) && w.programs[p].division == Division::FBS)
             .map(|p| (w.finance.college[p].budget.l[STAFF] as f64, dp::team(w, Who::Prog(p), area)))
             .collect();
-        fbs.sort_by(|a, b| b.0.total_cmp(&a.0));
+        fbs.sort_by(|a, b| b.0.same_cmp(&a.0));
         let top = fbs.iter().take(20).map(|x| x.1).sum::<f64>() / 20.0;
         let bot = fbs.iter().rev().take(20).map(|x| x.1).sum::<f64>() / 20.0;
         println!("  {:<11} FBS richest 20 {top:.2}, poorest 20 {bot:.2}", format!("{area:?}"));

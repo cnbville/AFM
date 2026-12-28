@@ -13,6 +13,7 @@
 //! Every size in this module is Claude's (proposed, not confirmed).
 
 use super::words;
+use crate::same::Same;
 use crate::world::background::{Bloodline, FamilyStructure, ParentStyle};
 use crate::world::coach::{Employer, Group, Role};
 use crate::world::folk::voice::Facts;
@@ -102,7 +103,7 @@ pub fn past(w: &World) -> Past {
         p.wins = stints.iter().map(|s| s.0).sum();
         p.losses = stints.iter().map(|s| s.1).sum();
         stints.retain(|s| s.1 > s.0 && s.0 + s.1 >= RESULTS_GAMES);
-        stints.sort_by(|a, b| (a.0 as f64 / (a.0 + a.1) as f64).total_cmp(&(b.0 as f64 / (b.0 + b.1) as f64)));
+        stints.sort_by(|a, b| (a.0 as f64 / (a.0 + a.1) as f64).same_cmp(&(b.0 as f64 / (b.0 + b.1) as f64)));
         p.stretch = stints.into_iter().next();
     } else {
         p.as_head = true;
@@ -163,7 +164,7 @@ impl Past {
             .filter(|y| y.losses > y.wins)
             .min_by(|a, b| {
                 let f = |y: &Year| y.wins as f64 / (y.wins + y.losses).max(1) as f64;
-                f(a).total_cmp(&f(b)).then(b.year.cmp(&a.year))
+                f(a).same_cmp(&f(b)).then(b.year.cmp(&a.year))
             })
             .map(|y| format!("the {}-{} season in {}", y.wins, y.losses, y.year));
         worst.or_else(|| self.stretch.as_ref().map(|(w, l, team)| format!("the {w}-{l} stretch at {team}")))
@@ -545,7 +546,7 @@ pub fn candidate(w: &World, c: usize) -> Candidate {
         }),
     };
     let mut ties: Vec<(usize, f64)> = co.ties.iter().map(|(&h, &v)| (h, v)).filter(|x| x.1 > TIE_BAR).collect();
-    ties.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    ties.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     Candidate {
         record,
         ties: ties
@@ -742,7 +743,7 @@ pub fn top_want(w: &World, i: usize, own_club: bool) -> Option<Want> {
     if own_club {
         v.push((Want::Loyalty, g.loyalty));
     }
-    v.into_iter().filter(|x| x.1 >= WANT_BAR).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
+    v.into_iter().filter(|x| x.1 >= WANT_BAR).max_by(|a, b| a.1.same_cmp(&b.1)).map(|x| x.0)
 }
 
 /// What an agent can say about your club next to a want: the man ahead of

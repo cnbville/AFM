@@ -25,6 +25,7 @@
 //! the next year, three staffs named.
 
 use crate::calendar::{Date, Weekday, short_text};
+use crate::same::Same;
 use crate::world::ground::news::{self, What};
 use crate::world::ground::people::{self, Who};
 use crate::world::ground::standing::{self, Level};
@@ -289,7 +290,7 @@ fn close(w: &World, prog: usize, coach: Who) -> (Vec<Close>, Level) {
             (s.0, Close { prog: j, level, days })
         })
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.prog.cmp(&b.1.prog)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.prog.cmp(&b.1.prog)));
     (v.into_iter().take(CLOSE_SHOWN).map(|x| x.1).collect(), you)
 }
 

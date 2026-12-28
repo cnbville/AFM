@@ -28,6 +28,7 @@ use super::{Team, coach_link, player_link};
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::game::sim::InjuryKind;
 use crate::player::{PlayingTime, Trait};
+use crate::same::Same;
 use crate::world::background::{FamilyStructure, HomeNews};
 use crate::world::{Person, Stage, World, recruiting};
 
@@ -985,7 +986,7 @@ fn star_week(w: &mut World, d: Date) {
                     || p.pro.as_ref().is_some_and(|c| c.seasons.iter().any(|s| s.pro_bowl || s.all_pro > 0))
                     || p.player.position == crate::positions::Position::QB)
         })
-        .max_by(|&a, &b| w.people[a].player.overall().total_cmp(&w.people[b].player.overall()));
+        .max_by(|&a, &b| w.people[a].player.overall().same_cmp(&w.people[b].player.overall()));
     let Some(i) = star else { return };
     if super::roll(w, 0x57A2 ^ d.0 as u64, i as u64) > 0.3 {
         return;

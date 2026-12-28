@@ -25,6 +25,7 @@
 //! the insiders' open picks and their yearly records, and the announced
 //! lists of the kids still deciding.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use rayon::prelude::*;
@@ -230,7 +231,7 @@ pub(crate) fn record(w: &mut World, class_of: i32, d: Date) {
         })
         .map(|p| (p.stars, p.cal.service_read.get().unwrap_or(0.0), p.player.id))
         .collect();
-    list.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.total_cmp(&a.1)).then(a.2.cmp(&b.2)));
+    list.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.same_cmp(&a.1)).then(a.2.cmp(&b.2)));
     let ids: Vec<u32> = list.into_iter().map(|x| x.2).collect();
     let boards = boards_of(w, class_of, &ids, d);
     let r = &mut w.scouting.rankings;
@@ -365,7 +366,7 @@ fn boards_of(w: &World, class_of: i32, ids: &[u32], d: Date) -> Vec<(u8, Vec<(u3
         .map(|(s, (k, desk))| {
             let mut v: Vec<(f64, u32, bool)> =
                 rows.iter().map(|r| (r.2 + r.3[s], r.0, w.people[r.1].player.position.is_specialist())).collect();
-            v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
             // How deep this service goes into the 2-stars.
             let depth = 0.6 + 0.4 * key_uniform(desk.key ^ 0xDE97, class_of as u64);
             let mut twos_left = (twos as f64 * depth).round() as usize;
@@ -578,7 +579,7 @@ fn insiders_week(w: &mut World, d: Date) {
                     (a + sd * (0.8 * key_normal(key ^ 0xC8A1, id as u64) + 0.4 * key_normal(key ^ week, id as u64)), j)
                 })
                 .collect();
-            read.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            read.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
             let gap = read[0].0 - read[1].0;
             let near = soon.is_some_and(|s| (0..=75).contains(&s));
             let have = w.scouting.rankings.picks.iter().find(|x| x.id == id && x.desk == *k);

@@ -7,6 +7,7 @@
 use afm_engine::calendar::Date;
 use afm_engine::calendar::month_text;
 use afm_engine::calendar::short_text_year;
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::coach::Employer;
 use afm_engine::world::folk::persona::Them;
@@ -434,7 +435,7 @@ fn staffs(w: &World, prog: usize, who: Who, you: (f32, Holder)) -> Vec<Value> {
         .map(|p| (standing::points(w, who, Holder::Program(p as u32)), p))
         .filter(|x| x.0 >= 25.0)
         .collect();
-    rows.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    rows.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut out: Vec<Value> = rows
         .iter()
         .take(5)

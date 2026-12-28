@@ -13,6 +13,7 @@ use crate::calendar::{Date, Event, Kind, Level, Loudness, Weekday};
 use crate::player::PlayingTime;
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 use crate::world::hs_year::HS_STAT_COUNT;
 use crate::world::{Stage, World};
 
@@ -387,7 +388,7 @@ pub(crate) fn offer_pay(w: &World, h: usize) -> f64 {
     let school = &w.high_schools[h];
     let code = w.states.get(school.state).map_or(String::new(), |s| s.code.to_string());
     let pay = TEACHER_PAY.iter().find(|x| x.0 == code).map_or(62.0, |x| x.1) * 1000.0;
-    let raise = 1.03f64.powi(w.year - 2024);
+    let raise = 1.03f64.same_powi(w.year - 2024);
     let size = (school.enrollment as f64 / 2000.0).min(1.2);
     if coaching_salary(w, h) {
         (pay + 25_000.0 + 30_000.0 * size + 15_000.0 * school.prestige) * raise
@@ -412,7 +413,7 @@ pub(crate) fn offer_pay(w: &World, h: usize) -> f64 {
 /// confirmed.
 pub(crate) fn coach_pay(w: &World, h: usize, role: crate::world::coach::Role) -> f64 {
     use crate::world::coach::Role;
-    let raise = 1.03f64.powi(w.year - 2024);
+    let raise = 1.03f64.same_powi(w.year - 2024);
     let index = if w.year >= 2024 { raise } else { crate::world::staff::pay::year_index(w.year) };
     let share = match role {
         Role::HeadCoach => return offer_pay(w, h) / raise * index,
@@ -579,7 +580,7 @@ pub(crate) fn open(w: &mut World, h: usize) {
     let degree = w.career.as_ref().map_or(String::new(), |c| crate::text::lower(&c.you.profile.degree));
     let subject = subject_for(&degree);
     let pay = TEACHER_PAY.iter().find(|x| x.0 == code).map_or(62.0, |x| x.1) * 1000.0;
-    let raise = 1.03f64.powi(year - 2024);
+    let raise = 1.03f64.same_powi(year - 2024);
     let size = (school.enrollment as f64 / 2000.0).min(1.2);
     let teaching = if texas_big {
         // Head coach and campus athletic coordinator: the district's own
@@ -809,7 +810,11 @@ pub fn booster_base(w: &World, h: usize) -> f64 {
         1.0
     };
     (4_000.0
-        + 60_000.0 * s.area_money.powf(1.3) * (s.enrollment as f64 / 1500.0).powf(0.6) * (0.5 + s.prestige) * power)
+        + 60_000.0
+            * s.area_money.same_powf(1.3)
+            * (s.enrollment as f64 / 1500.0).same_powf(0.6)
+            * (0.5 + s.prestige)
+            * power)
         * win
         * if s.private { 1.3 } else { 1.0 }
 }
@@ -862,7 +867,7 @@ pub fn staff_squads(w: &World, h: usize) -> Vec<(usize, Squad)> {
     let mut rank = vec![0usize; roster.len()];
     for pos in Position::ALL {
         let mut at: Vec<usize> = (0..roster.len()).filter(|&k| w.people[roster[k]].player.position == pos).collect();
-        at.sort_by(|&a, &b| read[b].total_cmp(&read[a]));
+        at.sort_by(|&a, &b| read[b].same_cmp(&read[a]));
         for (r, &k) in at.iter().enumerate() {
             rank[k] = r;
         }
@@ -894,7 +899,7 @@ pub fn staff_squads(w: &World, h: usize) -> Vec<(usize, Squad)> {
     // Varsity at most 72: the lowest reads below seniors go down a team.
     let mut v: Vec<usize> = (0..out.len()).filter(|&k| out[k].1 == Squad::Varsity).collect();
     if v.len() > 72 && jv {
-        v.sort_by(|&a, &b| read[a].total_cmp(&read[b]));
+        v.sort_by(|&a, &b| read[a].same_cmp(&read[b]));
         let mut extra = v.len() - 72;
         for k in v {
             if extra == 0 {
@@ -1044,7 +1049,7 @@ fn top_lines(stats: &crate::game::stats::GameStats, side: usize) -> Vec<(u32, St
     let lines = &stats.players[side];
     let mut out = Vec::new();
     let best = |f: &dyn Fn(&crate::game::stats::StatLine) -> f64| {
-        lines.iter().max_by(|a, b| f(a.1).total_cmp(&f(b.1))).filter(|x| f(x.1) > 0.0).map(|x| (*x.0, x.1.clone()))
+        lines.iter().max_by(|a, b| f(a.1).same_cmp(&f(b.1))).filter(|x| f(x.1) > 0.0).map(|x| (*x.0, x.1.clone()))
     };
     if let Some((id, l)) = best(&|l| l.pass_yds) {
         out.push((
@@ -1226,7 +1231,7 @@ fn ready_to_move_up(w: &mut World, h: usize, d: Date) {
             .filter(|x| x.1 == Squad::Varsity && w.people[x.0].player.position == pos)
             .map(|x| staff_read(w, x.0))
             .collect();
-        v.sort_by(|a, b| b.total_cmp(a));
+        v.sort_by(|a, b| b.same_cmp(a));
         let bar = v.get(need - 1).copied().unwrap_or(f64::MIN);
         if staff_read(w, i) >= bar {
             let to = if now == Squad::Freshman && fields(w, h).0 && grade(w, &w.people[i]) == 9 && v.len() >= need {
@@ -1247,7 +1252,7 @@ fn ready_to_move_up(w: &mut World, h: usize, d: Date) {
         }
     }
     // The best one at each spot: one place opens, one player is named.
-    ups.sort_by(|a, b| b.0.total_cmp(&a.0));
+    ups.sort_by(|a, b| b.0.same_cmp(&a.0));
     let mut seen: Vec<Position> = w
         .front_office
         .school
@@ -1313,7 +1318,7 @@ fn call_ups(w: &mut World, d: Date) {
     if jv.is_empty() {
         return;
     }
-    jv.sort_by(|a, b| b.0.total_cmp(&a.0));
+    jv.sort_by(|a, b| b.0.same_cmp(&a.0));
     let picks: Vec<usize> = jv.iter().take(6).map(|x| x.1).collect();
     let names: Vec<String> =
         picks.iter().map(|&i| format!("{} {}", w.people[i].player.position.name(), w.people[i].name)).collect();
@@ -1686,7 +1691,7 @@ fn booster_day(w: &mut World, h: usize, d: Date) {
         let next = b.wish.iter().copied().find(|k| !b.done.iter().any(|x| x.1 == *k));
         if let Some(k) = next {
             let (name, cost, gain) = PROJECTS[k as usize];
-            let cost = cost * 1.03f64.powi(y - 2026);
+            let cost = cost * 1.03f64.same_powi(y - 2026);
             if b.balance - cost >= reserve {
                 money_out(w, d, 3, name.to_string(), cost);
                 w.front_office.school.boosters.done.push((y, k));

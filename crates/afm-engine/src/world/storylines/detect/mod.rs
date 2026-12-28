@@ -22,6 +22,7 @@ pub mod games;
 pub mod rises;
 pub mod weekly;
 
+use crate::same::Same;
 use std::collections::BTreeMap;
 
 use super::{K, Part, Spot, Who, close, notice, open_id, subj, tcode};
@@ -126,7 +127,7 @@ fn follow_high_schools(w: &mut World) {
         _ => None,
     };
     for (state, mut list) in by_state {
-        list.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        list.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         let n = if mine.is_some_and(|m| m.0 == state) { 25 } else { 3 };
         v.extend(list.into_iter().take(n).map(|x| x.1 as u32));
     }
@@ -188,7 +189,7 @@ pub(crate) fn at(w: &World, t: TeamKey, pos: Position) -> Vec<usize> {
         return d.clone();
     }
     let mut v: Vec<usize> = roster(w, t).into_iter().filter(|&i| w.people[i].player.position == pos).collect();
-    v.sort_by(|&a, &b| w.people[b].player.overall().total_cmp(&w.people[a].player.overall()).then(a.cmp(&b)));
+    v.sort_by(|&a, &b| w.people[b].player.overall().same_cmp(&w.people[a].player.overall()).then(a.cmp(&b)));
     v
 }
 

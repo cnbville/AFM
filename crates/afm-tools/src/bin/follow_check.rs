@@ -8,6 +8,7 @@
 //! Usage: follow_check <world file> <days>
 
 use afm_engine::calendar::date_text;
+use afm_engine::same::Same;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -94,7 +95,7 @@ fn spread(w: &World) {
         let mut next: Vec<(u32, usize)> = units
             .iter()
             .map(|&(i, u)| {
-                let target = reach * (top * 1e6 * u.powf(k) + 3_000.0);
+                let target = reach * (top * 1e6 * u.same_powf(k) + 3_000.0);
                 let now = w.people[i].followers as f64;
                 let n = if target >= now { now + 0.6 * (target - now) } else { (now * 0.93).max(target) };
                 (n as u32, i)
@@ -102,7 +103,7 @@ fn spread(w: &World) {
             .collect();
         next.sort_unstable_by(|a, b| b.cmp(a));
         let mut held: Vec<u32> =
-            units.iter().map(|&(_, u)| (reach * (top * 1e6 * u.powf(k) + 3_000.0)) as u32).collect();
+            units.iter().map(|&(_, u)| (reach * (top * 1e6 * u.same_powf(k) + 3_000.0)) as u32).collect();
         held.sort_unstable_by(|a, b| b.cmp(a));
         let o = |n: u32| held.iter().filter(|&&x| x >= n).count();
         println!(
@@ -191,7 +192,7 @@ fn following(w: &World) {
         println!("  {}: {}", date_text(e.when.world_date()), e.text);
     }
     let mut lifted: Vec<_> = w.programs.iter().filter(|p| p.brand_lift > 0.0).collect();
-    lifted.sort_by(|a, b| b.brand_lift.total_cmp(&a.brand_lift));
+    lifted.sort_by(|a, b| b.brand_lift.same_cmp(&a.brand_lift));
     println!("Programs with a brand lift now: {}; biggest:", lifted.len());
     for p in lifted.iter().take(5) {
         println!("  {}: +{:.2}", w.program_name(p.id), p.brand_lift);

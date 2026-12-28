@@ -13,6 +13,7 @@ use super::price::Price;
 use super::talk::{self, ROUNDS};
 use super::{Package, Term, Which, across, draw, longest, open_terms, table};
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::Employer;
 use crate::world::front_office::{market, nfl};
@@ -150,7 +151,7 @@ pub fn candidates(w: &World) -> Vec<Candidate> {
     let mut order: Vec<usize> = (0..w.market.agents.len()).filter(|&a| Some(a) != old && Some(a) != mine).collect();
     order.sort_by(|&a, &b| {
         let k = |x: usize| draw(w, 0x71, year << 32 ^ x as u64);
-        k(a).total_cmp(&k(b)).then(a.cmp(&b))
+        k(a).same_cmp(&k(b)).then(a.cmp(&b))
     });
     let mut list: Vec<usize> = old.filter(|a| Some(*a) != mine).into_iter().collect();
     for size in [3u8, 2, 1] {

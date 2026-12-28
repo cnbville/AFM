@@ -22,6 +22,7 @@ use super::{BeatKind, Family, K, Part, Phase, Rating, Story, Voice, Who, add_bea
 use crate::calendar::date_text;
 use crate::calendar::{Date, Level};
 use crate::player::Trait;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::folk::cast::{self, Role};
 use crate::world::folk::podium;
@@ -1600,7 +1601,7 @@ pub(crate) fn press_stories(w: &World, team: TeamKey) -> Vec<u32> {
         .filter(|s| !w.storylines.asked.iter().any(|a| a.0 == s.id && a.1.days_to(d) < 6))
         .map(|s| (s.heat, s.id))
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.into_iter().take(2).map(|x| x.1).collect()
 }
 
@@ -1660,7 +1661,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         .filter(|s| s.you.is_some() && s.public && s.phase.open() && s.heat >= 30.0)
         .map(|s| (s.heat, s.id))
         .collect();
-    ids.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    ids.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     for (_, id) in ids.into_iter().take(4) {
         consider(w, id);
     }

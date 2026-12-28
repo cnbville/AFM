@@ -8,6 +8,7 @@ use super::persona_negotiate::nfl_world;
 use crate::calendar::Date;
 use crate::player::{PlayingTime, Trait};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::folk::claims::{self, Kind};
 use crate::world::folk::mate_pay::{self, Heard};
 use crate::world::folk::persona::Them;
@@ -156,7 +157,10 @@ fn the_coach_sees_whose_pay_it_is_and_a_save_keeps_it() {
     let again = who(&r, k);
     assert_eq!(again.len(), who(&w, k).len());
     let b = again.iter().find(|x| x.0 == i).unwrap().1;
-    assert_eq!((b.mate, b.makes.to_bits(), b.bothers.to_bits()), (h.mate, h.makes.to_bits(), h.bothers.to_bits()));
+    assert_eq!(
+        (b.mate, b.makes.same_bits(), b.bothers.same_bits()),
+        (h.mate, h.makes.same_bits(), h.bothers.same_bits())
+    );
 }
 
 #[test]

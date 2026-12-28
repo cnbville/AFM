@@ -14,6 +14,7 @@ use crate::game::synthetic::{synthetic_league, synthetic_team};
 use crate::game::{GameSetup, PlayType};
 use crate::player::Level;
 use crate::positions::Position;
+use crate::same::Same;
 
 fn concept(name: &str) -> usize {
     (0..PASS_CONCEPTS.len()).find(|&k| pass_concept(k).name == name).unwrap()
@@ -45,7 +46,7 @@ fn receivers(t: &GameTeam, level: Level) -> Vec<u32> {
         .filter(|p| p.position == Position::WR)
         .map(|p| (crate::game::scrimmage::receiving_read(level, p, refs), p.id))
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.into_iter().map(|x| x.1).collect()
 }
 

@@ -13,6 +13,7 @@
 use afm_engine::career::{CohortOptions, CollegeLevel, simulate_cohort};
 use afm_engine::player::Player;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 
 /// Real drafted men: (height m, sd, weight m, sd, weight p99, arm m, sd,
 /// hand m, sd, wingspan m).
@@ -33,11 +34,11 @@ const REAL: [(Position, [f64; 10]); 11] = [
 fn ms(v: &[f64]) -> (f64, f64) {
     let n = v.len().max(1) as f64;
     let m = v.iter().sum::<f64>() / n;
-    (m, (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / n).sqrt())
+    (m, (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / n).sqrt())
 }
 
 fn q(v: &mut [f64], p: f64) -> f64 {
-    v.sort_by(|a, b| a.total_cmp(b));
+    v.sort_by(|a, b| a.same_cmp(b));
     v[((v.len() - 1) as f64 * p) as usize]
 }
 

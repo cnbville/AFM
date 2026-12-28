@@ -10,6 +10,7 @@
 //! signed). `docs/design/program-fortunes.md`, "Why the size of the bond
 //! was not the lever", was read from these.
 
+use afm_engine::same::Same;
 use afm_engine::world::data::Division;
 
 fn main() {
@@ -39,7 +40,7 @@ fn main() {
             .filter(|q| q.class_of == class && q.cal.signed.is_some_and(|s| s.program == j && !s.walk_on))
             .map(|q| q.player.overall())
             .collect();
-        ovr.sort_by(|a, b| b.total_cmp(a));
+        ovr.sort_by(|a, b| b.same_cmp(a));
         let mean = |v: &[f64]| if v.is_empty() { 0.0 } else { v.iter().sum::<f64>() / v.len() as f64 };
         let instate = w
             .people

@@ -8,6 +8,7 @@
 use super::legacy::seat;
 use crate::player::{DepthLabel, Events, Level, OptF64, OptIdx, PlayingTime, SeasonRecord};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::data::Division;
 use crate::world::folk::claims::{self, Ear, Kind, Tier};
 use crate::world::folk::pledge;
@@ -343,9 +344,9 @@ fn a_classs_places_read_in_one_walk_are_each_kids_own() {
         assert_eq!(all.get(&p.player.id).copied(), spot_room::place_among(&w, p), "kid {k}, {} stars", p.stars);
     }
     // A read with them kept is the read without.
-    let alone: Vec<u64> = kids.iter().map(|&k| spot_room::read(&w, &w.people[k]).to_bits()).collect();
+    let alone: Vec<u64> = kids.iter().map(|&k| spot_room::read(&w, &w.people[k]).same_bits()).collect();
     let _kept = crate::world::recruiting::PaidScope::open(&w);
-    let kept: Vec<u64> = kids.iter().map(|&k| spot_room::read(&w, &w.people[k]).to_bits()).collect();
+    let kept: Vec<u64> = kids.iter().map(|&k| spot_room::read(&w, &w.people[k]).same_bits()).collect();
     assert_eq!(alone, kept);
 }
 

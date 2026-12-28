@@ -16,6 +16,7 @@
 use super::session::Mode;
 use crate::calendar::{Date, Weekday};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::sandbox::Switch;
 use crate::world::scouting::readers::{self, Staff};
@@ -291,7 +292,7 @@ pub fn tiredness(w: &World) -> f64 {
 /// of evaluation after 200 hours of film there, at most 1.5.
 pub fn hours_edge(w: &World, pos: Position) -> f64 {
     let h = w.scouting.film.pos_hours.get(pos.index()).copied().unwrap_or(0.0) as f64;
-    1.5 * (1.0 - (-h / 200.0).exp())
+    1.5 * (1.0 - (-h / 200.0).same_exp())
 }
 
 /// Your eye's edge at a position today: what your hours there taught it,

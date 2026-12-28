@@ -34,6 +34,7 @@
 //! 74% of their team's defense snaps; 10.8% of sacks are shared.
 
 extern crate afm_tools;
+use afm_engine::same::Same;
 use std::collections::HashMap;
 
 use afm_engine::Rng;
@@ -146,7 +147,7 @@ fn league(seasons: usize, seed: u32, mode: &str) -> Run {
         .filter(|&i| src[i].position == Position::EDGE)
         .max_by(|&x, &y| {
             let o = |i: usize| overall_for(Position::EDGE, &src[i].attrs);
-            o(x).total_cmp(&o(y))
+            o(x).same_cmp(&o(y))
         })
         .expect("an edge");
     let person = {
@@ -355,18 +356,18 @@ struct Bars {
 fn bars(v: &[&Row]) -> Bars {
     let n = v.len();
     let mut by_rate: Vec<&Row> = v.to_vec();
-    by_rate.sort_by(|p, q| q.x.rate().total_cmp(&p.x.rate()));
+    by_rate.sort_by(|p, q| q.x.rate().same_cmp(&p.x.rate()));
     let top = ((n as f64 * 0.10).round() as usize).clamp(1, n.max(1));
     let share = |s: &[&Row], f: fn(&(f64, f64, f64)) -> bool| {
         100.0 * s.iter().filter(|r| f(&r.body)).count() as f64 / s.len().max(1) as f64
     };
     let groups = GROUPS.iter().map(|g| (share(&by_rate[..top.min(n)], g.1), share(&by_rate, g.1))).collect();
     let mut by_sacks: Vec<&Row> = v.to_vec();
-    by_sacks.sort_by(|p, q| q.x.sacks.total_cmp(&p.x.sacks));
+    by_sacks.sort_by(|p, q| q.x.sacks.same_cmp(&p.x.sacks));
     let q = |p: f64| by_sacks.get(((n as f64 * p) as usize).min(n.saturating_sub(1))).map_or(0.0, |r| r.x.sacks);
     let twenty = 1000.0 * v.iter().filter(|r| r.x.sacks >= 20.0).count() as f64 / n.max(1) as f64;
     let mut rates: Vec<f64> = v.iter().map(|r| r.x.sacks / r.x.snaps.max(1) as f64).collect();
-    rates.sort_by(|a, b| b.total_cmp(a));
+    rates.sort_by(|a, b| b.same_cmp(a));
     let p99_rate = rates.get(((n as f64 * 0.01) as usize).min(n.saturating_sub(1))).copied().unwrap_or(0.0);
     let snap_share = |k: usize| {
         let s = &by_sacks[..k.clamp(1, n.max(1)).min(n)];
@@ -385,7 +386,7 @@ fn bars(v: &[&Row]) -> Bars {
 /// A 95% band from resampled values.
 fn band(v: &[f64]) -> (f64, f64) {
     let mut s = v.to_vec();
-    s.sort_by(|a, b| a.total_cmp(b));
+    s.sort_by(|a, b| a.same_cmp(b));
     let at = |p: f64| s[((s.len() as f64 * p) as usize).min(s.len() - 1)];
     (at(0.025), at(0.975))
 }
@@ -399,7 +400,7 @@ fn report(rows: &[Row], sack_plays: u32, shared: u32, same_men: bool) {
     let snaps = sum(&|x| x.snaps as f64);
     let w: Vec<f64> = natural.iter().map(|r| r.body.1).collect();
     let mw = w.iter().sum::<f64>() / all.max(1) as f64;
-    let sw = (w.iter().map(|x| (x - mw).powi(2)).sum::<f64>() / all.max(1) as f64).sqrt();
+    let sw = (w.iter().map(|x| (x - mw).same_powi(2)).sum::<f64>() / all.max(1) as f64).sqrt();
     println!("Edge seasons with 200+ defense snaps, the freak left out: {all}; their weight {mw:.0} lb (sd {sw:.0})");
     println!(
         "  pressures a defense snap {:.2}% (PFR's count; the stat line's {:.2}%), sacks {:.2}%, sacks a pressure {:.1}% (the line's {:.1}%) (real 3.44%, 0.94%, 27.4%)",
@@ -459,7 +460,7 @@ fn report(rows: &[Row], sack_plays: u32, shared: u32, same_men: bool) {
         b.snaps.0, b.snaps.1
     );
     let mut by_sacks: Vec<&Row> = natural.clone();
-    by_sacks.sort_by(|p, q| q.x.sacks.total_cmp(&p.x.sacks));
+    by_sacks.sort_by(|p, q| q.x.sacks.same_cmp(&p.x.sacks));
     println!("Best sack seasons (real best 22.5 and 23):");
     for r in by_sacks.iter().take(8) {
         println!(
@@ -482,7 +483,7 @@ fn report(rows: &[Row], sack_plays: u32, shared: u32, same_men: bool) {
 /// snap.
 fn freak_lines(rows: &[Row]) {
     let mut by_rate: Vec<&Row> = rows.iter().collect();
-    by_rate.sort_by(|p, q| q.x.rate().total_cmp(&p.x.rate()));
+    by_rate.sort_by(|p, q| q.x.rate().same_cmp(&p.x.rate()));
     let all = by_rate.len();
     let mine: Vec<(usize, &Row)> = by_rate.iter().enumerate().filter(|(_, r)| r.freak).map(|(k, r)| (k, *r)).collect();
     if mine.is_empty() {
@@ -490,9 +491,9 @@ fn freak_lines(rows: &[Row]) {
         return;
     }
     let mut ranks: Vec<f64> = mine.iter().map(|(k, _)| 100.0 * (k + 1) as f64 / all as f64).collect();
-    ranks.sort_by(|a, b| a.total_cmp(b));
+    ranks.sort_by(|a, b| a.same_cmp(b));
     let mut sacks: Vec<f64> = mine.iter().map(|(_, r)| r.x.sacks).collect();
-    sacks.sort_by(|a, b| a.total_cmp(b));
+    sacks.sort_by(|a, b| a.same_cmp(b));
     println!(
         "The freak (seed {}): best season top {:.1}%, median top {:.1}%; {:.0}-{:.0} sacks a season (median {:.0}); {}",
         mine[0].1.seed,
@@ -550,7 +551,7 @@ fn main() {
     let team_seasons = (seeds.len() * seasons * 32) as f64;
     for (pos, real) in [(Position::EDGE, "3.84, 47%, 77%"), (Position::DT, "4.35, 44%, 70%")] {
         let mut v: Vec<f64> = line.iter().filter(|x| x.0 == pos).map(|x| x.1).collect();
-        v.sort_by(|a, b| a.total_cmp(b));
+        v.sort_by(|a, b| a.same_cmp(b));
         let at = |p: f64| v.get(((v.len() as f64 * p) as usize).min(v.len().saturating_sub(1))).copied().unwrap_or(0.0);
         println!(
             "Line rotation, {pos:?}: {:.2} men with 200+ defense snaps a team season, {:.0}% of the team's at the median, {:.0}% at the 90th (real {real})",

@@ -1,6 +1,7 @@
 //! College programs: prestige (topic 7), EA-style program grades (1.6, topic 7),
 //! NIL collectives (topic 8), recruiting footprints and pipelines (topic 4).
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use super::data::{self, AcademicTier, CollegeRow, Division};
@@ -937,7 +938,7 @@ pub fn lived(p: &Program, year: i32, now: Option<f64>) -> f64 {
     let (mut sum, mut weights) = (0.0, 0.0);
     for k in 0..LIVED_SEASONS {
         let y = year - k;
-        let weight = 0.5f64.powf(k as f64 / LIVED_HALF_LIFE);
+        let weight = 0.5f64.same_powf(k as f64 / LIVED_HALF_LIFE);
         let score = match now.filter(|_| k == 0) {
             Some(s) => s,
             None => {
@@ -1138,7 +1139,7 @@ pub fn nil_lift(p: &Program, year: i32) -> f64 {
     if !p.power_four() {
         return G5_POT;
     }
-    let refit = POT_TOP / (1.0 + (-(p.fans - POT_MID) / POT_SPREAD).exp()) * (0.75 + 0.35 * p.recent);
+    let refit = POT_TOP / (1.0 + (-(p.fans - POT_MID) / POT_SPREAD).same_exp()) * (0.75 + 0.35 * p.recent);
     refit / nil_target(p.division, true, p.fans, p.recent).max(1.0)
 }
 
@@ -1213,11 +1214,11 @@ pub fn rebuild_footprint(p: &mut Program, overflow: &[f64; 51], year: i32) {
 pub fn national_reach(p: &Program) -> f64 {
     let rel = p.prestige_rel;
     match p.division {
-        Division::FBS => clamp((rel - NATIONAL_FROM) / (1.0 - NATIONAL_FROM), 0.0, 1.0).powi(2),
-        Division::FCS => 0.3 * clamp((rel - NATIONAL_FROM) / (1.0 - NATIONAL_FROM), 0.0, 1.0).powi(2),
-        Division::JUCO => 0.36 * rel.powi(3),
-        Division::D2 | Division::NAIA => 0.01 * rel.powi(3),
-        Division::D3 => 0.005 * rel.powi(3),
+        Division::FBS => clamp((rel - NATIONAL_FROM) / (1.0 - NATIONAL_FROM), 0.0, 1.0).same_powi(2),
+        Division::FCS => 0.3 * clamp((rel - NATIONAL_FROM) / (1.0 - NATIONAL_FROM), 0.0, 1.0).same_powi(2),
+        Division::JUCO => 0.36 * rel.same_powi(3),
+        Division::D2 | Division::NAIA => 0.01 * rel.same_powi(3),
+        Division::D3 => 0.005 * rel.same_powi(3),
     }
 }
 

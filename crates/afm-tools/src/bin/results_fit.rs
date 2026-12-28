@@ -17,6 +17,7 @@
 //! Refit after engine changes that move the reads:
 //! `cargo run --release --bin results_fit -- 2000 [seed] [csv]`
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 
@@ -163,7 +164,7 @@ fn ols(rows: &[Row], vecs: &[[f32; NV]], ctx: bool) -> (f64, Vec<f64>, f64, Vec<
         .map_init(Vec::new, |f, r| {
             feats(r, vecs, ctx, f);
             let p: f64 = a + (0..k).map(|i| w[i] * f[i]).sum::<f64>();
-            (r.y as f64 - p).powi(2)
+            (r.y as f64 - p).same_powi(2)
         })
         .collect();
     let sse: f64 = misses.iter().sum();
@@ -178,7 +179,7 @@ fn invert(mut a: Vec<Vec<f64>>) -> Vec<Vec<f64>> {
     let n = a.len();
     let mut inv: Vec<Vec<f64>> = (0..n).map(|i| (0..n).map(|j| (i == j) as u8 as f64).collect()).collect();
     for c in 0..n {
-        let p = (c..n).max_by(|&x, &y| a[x][c].abs().total_cmp(&a[y][c].abs())).unwrap();
+        let p = (c..n).max_by(|&x, &y| a[x][c].abs().same_cmp(&a[y][c].abs())).unwrap();
         a.swap(c, p);
         inv.swap(c, p);
         let d = a[c][c];
@@ -231,7 +232,7 @@ fn main() {
         let teams = test_league(level, 32, seed);
         let st: Vec<f64> = teams.iter().map(results::strength).collect();
         let sm = mean(st.iter().copied());
-        let ss = (mean(st.iter().map(|s| (s - sm).powi(2)))).sqrt();
+        let ss = (mean(st.iter().map(|s| (s - sm).same_powi(2)))).sqrt();
         team_rows.push((sm, ss));
         // The second half of the games: every man on another team.
         let moved = shuffled(&teams, seed);
@@ -375,7 +376,7 @@ fn main() {
                     if sn > 0.0 { tn / sn * if specialist { season_games } else { season_snaps } } else { 0.0 };
                 let sk = if skill.len() >= 2 {
                     let m = mean(skill.iter().copied());
-                    (skill.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (skill.len() - 1) as f64).sqrt()
+                    (skill.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / (skill.len() - 1) as f64).sqrt()
                 } else {
                     0.0
                 };
@@ -394,7 +395,7 @@ fn main() {
                 let (mut tau2, mut m) = (0.0, 0.0);
                 for (s, n) in res.values() {
                     if *n >= 20.0 {
-                        tau2 += (s / n).powi(2) - sd * sd / n;
+                        tau2 += (s / n).same_powi(2) - sd * sd / n;
                         m += 1.0;
                     }
                 }

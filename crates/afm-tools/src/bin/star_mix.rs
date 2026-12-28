@@ -10,6 +10,7 @@
 //! time, and what the fastest 1 in 100 at each position with below-average
 //! film got in stars and offers.
 
+use afm_engine::same::Same;
 use afm_engine::world::data::{Division, HISTORY_LAST};
 use afm_engine::world::program::Program;
 use afm_engine::world::{Stage, World, WorldOptions};
@@ -286,7 +287,7 @@ fn main() {
             .iter()
             .filter(|&&o| o != j && p4(o))
             .map(|&o| afm_engine::world::front_office::college::reasons(&w, i, o))
-            .max_by(|a, b| a.iter().map(|x| x.0).sum::<f64>().total_cmp(&b.iter().map(|x| x.0).sum::<f64>()));
+            .max_by(|a, b| a.iter().map(|x| x.0).sum::<f64>().same_cmp(&b.iter().map(|x| x.0).sum::<f64>()));
         if let Some(b) = best {
             gn += 1;
             for k in 0..7 {
@@ -473,9 +474,9 @@ fn speed(w: &World) {
             continue;
         }
         let mut films: Vec<f64> = at.iter().map(|x| x.1).collect();
-        films.sort_by(|a, b| a.total_cmp(b));
+        films.sort_by(|a, b| a.same_cmp(b));
         let median = films[films.len() / 2];
-        at.sort_by(|a, b| b.0.total_cmp(&a.0));
+        at.sort_by(|a, b| b.0.same_cmp(&a.0));
         let top = at.len() / 100;
         for &(_, film, p) in at.iter().take(top) {
             if film >= median {

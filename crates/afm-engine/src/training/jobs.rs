@@ -28,6 +28,7 @@ use crate::game::stats::{PlayRecord, PlayType};
 use crate::open_learning::taught_at;
 use crate::player::{Level, Player};
 use crate::positions::{POSITION_COUNT, Position};
+use crate::same::Same;
 use crate::world::systems::{Installed, offense};
 use crate::world::{Stage, World};
 use rayon::prelude::*;
@@ -306,7 +307,7 @@ pub fn spot(p: &GamePlayer, there: usize) -> Position {
     if part(p.position) == there {
         return p.position;
     }
-    let fits = |a: &Position, b: &Position| p.overall_at(*a).total_cmp(&p.overall_at(*b));
+    let fits = |a: &Position, b: &Position| p.overall_at(*a).same_cmp(&p.overall_at(*b));
     let all = Position::ALL.into_iter().filter(|&x| part(x) == there && x != Position::LS);
     all.max_by(fits).unwrap_or(p.position)
 }
@@ -1007,11 +1008,11 @@ pub fn style(p: &Player) -> Option<Style> {
         .flat_map(|l| l.shares().zip(usual(level, p.position)))
         .map(|((job, his), usual)| (job, 100.0 * his, 100.0 * usual))
         .collect();
-    work.sort_by(|a, b| (b.1 - b.2).total_cmp(&(a.1 - a.2)));
+    work.sort_by(|a, b| (b.1 - b.2).same_cmp(&(a.1 - a.2)));
     let uses = Uses::read(p);
     let mut skills: Vec<(Attr, f64)> =
         trains(p.position, &[0.0; JOBS], 1.0).map(|(a, _)| (a, uses.lesson(a).practice)).collect();
-    skills.sort_by(|a, b| b.1.total_cmp(&a.1));
+    skills.sort_by(|a, b| b.1.same_cmp(&a.1));
     let also = Second::read(p).iter().map(|s| (s.pos, 100.0 * s.part)).collect();
     Some(Style { snaps: log.map_or(0.0, Log::snaps), also, work, skills })
 }

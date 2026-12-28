@@ -24,6 +24,7 @@
 use super::Kind;
 use super::{LEAVE, State, put_doc, put_state, state};
 use crate::calendar::{Date, Weekday};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::folk::scene::{Scene, Who as SWho};
 use crate::world::ground::people::{self, Who};
@@ -214,7 +215,7 @@ pub(super) fn nearby(w: &World, prog: usize, miles: f64, known_only: bool) -> Ve
         }
         v.push((lv as u8, m, who));
     }
-    v.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
+    v.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.same_cmp(&b.1)).then(a.2.cmp(&b.2)));
     v.into_iter().map(|x| x.2).collect()
 }
 
@@ -278,16 +279,16 @@ fn clinic_crowd(w: &World, prog: usize, d: Date) -> Vec<Who> {
     for (h, s) in w.high_schools.iter().enumerate() {
         let Some(c) = s.coach else { continue };
         let who = Who::Coach(c as u32);
-        let pull = (-crate::world::geo::miles_between(home, areas::school_place(w, h)) / reach).exp();
+        let pull = (-crate::world::geo::miles_between(home, areas::school_place(w, h)) / reach).same_exp();
         // Past about nine reaches nobody drives or flies in for a clinic.
         if pull < 1e-4 || v.contains(&who) {
             continue;
         }
         let lv = standing::level(w, prog, who) as u8 as f64;
         let u = crate::world::ground::unit(seed, &[0xC11C, super::who_code(who), season as u64]).max(1e-12);
-        pool.push((u.ln() / (pull * (1.0 + CLINIC_KNOWS * lv)), who));
+        pool.push((u.same_ln() / (pull * (1.0 + CLINIC_KNOWS * lv)), who));
     }
-    pool.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    pool.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.extend(pool.into_iter().take(n - v.len()).map(|x| x.1));
     v
 }
@@ -858,7 +859,7 @@ pub fn away_states(w: &World, prog: usize) -> Vec<usize> {
         by[areas::area(id as u16).state.min(50)] += v;
     }
     let mut v: Vec<usize> = (0..51).filter(|&s| s != home && by[s] > 0.0).collect();
-    v.sort_by(|&a, &b| by[b].total_cmp(&by[a]).then(a.cmp(&b)));
+    v.sort_by(|&a, &b| by[b].same_cmp(&by[a]).then(a.cmp(&b)));
     v.truncate(AWAY_STATES);
     v
 }
@@ -889,7 +890,7 @@ pub(crate) fn away_crowd(w: &World, at: Away, d: Date) -> Vec<Who> {
         }
         let who = Who::Coach(c as u32);
         let m = crate::world::geo::miles_between(site, areas::school_place(w, h));
-        let chance = base + near * (-m / reach).exp();
+        let chance = base + near * (-m / reach).same_exp();
         if crate::world::ground::unit(seed, &[salt, super::who_code(who), d.year() as u64]) < chance {
             v.push(who);
         }

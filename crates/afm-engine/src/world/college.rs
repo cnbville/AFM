@@ -13,6 +13,7 @@
 //! Heisman by its 870 media voters, former winners and the fan vote. The
 //! position awards are still read from stats and film (Claude's pick).
 
+use crate::same::Same;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -452,7 +453,7 @@ pub(crate) fn projected_strength(w: &World, prog: usize) -> f64 {
     }
     let (mut sum, mut n) = (0.0, 0.0);
     for (pos, mut v) in by_pos {
-        v.sort_by(|a, b| b.total_cmp(a));
+        v.sort_by(|a, b| b.same_cmp(a));
         for x in v.into_iter().take(p.installed.places(pos).starters) {
             sum += x;
             n += 1.0;
@@ -912,7 +913,7 @@ pub(crate) fn held_redshirts(w: &World, cs: &CollegeSeason) -> HashSet<u32> {
                 }
             }
             // Then the best of the rest, only while the position is short.
-            rest.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.2.cmp(&b.2)));
+            rest.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.2.cmp(&b.2)));
             for (pos, _, id) in rest {
                 if able[pos.index()] < season::two_deep(pos, prog.installed.places(pos)) {
                     able[pos.index()] += 1;
@@ -1805,14 +1806,14 @@ pub(crate) fn ranking(w: &World, division: Division) -> Vec<(usize, f64)> {
     }
     let pre: Vec<f64> = members.iter().map(|&t| projected_or(cs, t)).collect();
     let pm = pre.iter().sum::<f64>() / pre.len().max(1) as f64;
-    let ps = (pre.iter().map(|x| (x - pm).powi(2)).sum::<f64>() / pre.len().max(1) as f64).sqrt().max(0.5);
+    let ps = (pre.iter().map(|x| (x - pm).same_powi(2)).sum::<f64>() / pre.len().max(1) as f64).sqrt().max(0.5);
     let mut out: Vec<(usize, f64)> = members
         .iter()
         .zip(pre)
         .map(|(&t, pv)| {
             let res = &cs.results[t];
             let n = res.games() as f64;
-            let fade = 0.85f64.powf(n);
+            let fade = 0.85f64.same_powf(n);
             let s = 3.0 * res.win_pct() * (1.0 - fade)
                 + 0.05 * r[&t]
                 + 0.6 * ((pv - pm) / ps) * fade
@@ -1820,7 +1821,7 @@ pub(crate) fn ranking(w: &World, division: Division) -> Vec<(usize, f64)> {
             (t, s)
         })
         .collect();
-    out.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    out.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     out
 }
 
@@ -2343,7 +2344,7 @@ fn update_records(w: &mut World, year: i32) {
         }
     }
     // The best line per school and stat sets the record.
-    broken.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)).then(b.2.total_cmp(&a.2)).then(a.3.cmp(&b.3)));
+    broken.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)).then(b.2.same_cmp(&a.2)).then(a.3.cmp(&b.3)));
     broken.dedup_by(|a, b| a.0 == b.0 && a.1 == b.1);
     let names: HashMap<u32, String> = w
         .people
@@ -3253,7 +3254,7 @@ pub(crate) fn leaving_rounds(w: &World, season: i32) -> HashMap<usize, u32> {
             leaves.then_some((read.score, p.player.id, i))
         })
         .collect();
-    men.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    men.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let slots = super::recruiting::read_slots(w);
     men.into_iter()
         .take(slots * 3 / 2)
@@ -3309,7 +3310,7 @@ pub(crate) fn opt_outs(w: &mut World) {
             // bowl draw to three days before the game, most in the first weeks.
             let span = (w.today.days_to(game_day) - 3).max(0) as f64;
             let u = key_uniform(seed ^ 0xDA7E, p.player.id as u64);
-            let day = w.today.add(1 + (span * u.powf(1.5)).floor() as i32);
+            let day = w.today.add(1 + (span * u.same_powf(1.5)).floor() as i32);
             outs.push((i, day, game_day));
         }
     }
@@ -3506,7 +3507,7 @@ fn award_field(
             })
             .map(|(i, p)| (p.last_performance.get().unwrap_or(0.0), p.player.id, i))
             .collect();
-        field.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        field.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         return field.into_iter().map(|x| x.2).collect();
     }
     let mut candidates: Vec<(u32, usize, usize, f64, f64, usize)> = cs
@@ -3544,7 +3545,7 @@ fn award_field(
             (read + team - if former { 1.0 } else { 0.0 }, id, i)
         })
         .collect();
-    field.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    field.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     field.into_iter().map(|x| x.2).collect()
 }
 
@@ -3669,7 +3670,7 @@ fn heisman_vote(
         .collect();
     // The serious candidates: no ballot reaches deeper.
     let base = |c: &Candidate| c.read + TEAM_HABIT * c.team + 0.2 * c.hype + HEISMAN_BIG_WINS * c.sig;
-    cands.sort_by(|a, b| base(b).total_cmp(&base(a)).then(a.id.cmp(&b.id)));
+    cands.sort_by(|a, b| base(b).same_cmp(&base(a)).then(a.id.cmp(&b.id)));
     cands.truncate(30);
     if cands.is_empty() {
         return (Vec::new(), reads);
@@ -3678,7 +3679,7 @@ fn heisman_vote(
     let mut tally: Vec<(u32, u16, u16, u16)> = vec![(0, 0, 0, 0); cands.len()];
     let cast = |scores: Vec<f64>, tally: &mut Vec<(u32, u16, u16, u16)>| {
         let mut order: Vec<usize> = (0..scores.len()).collect();
-        order.sort_by(|&a, &b| scores[b].total_cmp(&scores[a]).then(a.cmp(&b)));
+        order.sort_by(|&a, &b| scores[b].same_cmp(&scores[a]).then(a.cmp(&b)));
         for (k, &c) in order.iter().take(3).enumerate() {
             tally[c].0 += 3 - k as u32;
             match k {
@@ -4025,7 +4026,7 @@ fn refit_expectations(w: &mut World) {
             .iter()
             .map(|&(h, a, adv, won, _)| {
                 let p = win_chance(pre[h], pre[a], spread, adv).clamp(1e-6, 1.0 - 1e-6);
-                if won { p.ln() } else { (1.0 - p).ln() }
+                if won { p.same_ln() } else { (1.0 - p).same_ln() }
             })
             .sum()
     };
@@ -4894,7 +4895,7 @@ pub(crate) fn lean_checkpoint(w: &mut World, check: LeanCheck) {
             let p4_med: Vec<f64> = p4
                 .iter_mut()
                 .map(|v| {
-                    v.sort_by(|a, b| a.total_cmp(b));
+                    v.sort_by(|a, b| a.same_cmp(b));
                     if v.is_empty() { 99.0 } else { v[v.len() / 2] }
                 })
                 .collect();
@@ -4903,7 +4904,7 @@ pub(crate) fn lean_checkpoint(w: &mut World, check: LeanCheck) {
                 .map(|d| {
                     d.iter_mut()
                         .map(|v| {
-                            v.sort_by(|a, b| a.total_cmp(b));
+                            v.sort_by(|a, b| a.same_cmp(b));
                             if v.is_empty() { 99.0 } else { v[v.len() / 2] }
                         })
                         .collect()

@@ -17,6 +17,7 @@ use crate::game::sim::Frame;
 use crate::game::stats::{BlockRep, PlayType};
 use crate::game::{GamePlayer, GameSetup, GameTeam, PlayRecord, play_game};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::season::key_uniform;
 use crate::world::{Stage, World};
 
@@ -455,7 +456,7 @@ fn opponents(w: &World, kin: Kin, salt: u64) -> Vec<(String, GameTeam)> {
         Kin::Club(t) => (0..w.nfl.len()).filter(|&o| o != t).collect(),
     };
     // A fixed draw of three, by the season and him.
-    picks.sort_by(|a, b| key_uniform(salt, *a as u64).total_cmp(&key_uniform(salt, *b as u64)));
+    picks.sort_by(|a, b| key_uniform(salt, *a as u64).same_cmp(&key_uniform(salt, *b as u64)));
     let mut out = Vec::new();
     for o in picks {
         if out.len() >= 3 {
@@ -478,7 +479,7 @@ fn opponents(w: &World, kin: Kin, salt: u64) -> Vec<(String, GameTeam)> {
 /// A team's strength: its 22 best at their own spots.
 fn strength(t: &GameTeam) -> f32 {
     let mut v: Vec<f64> = t.players.iter().map(|g| g.overall_at(g.position)).collect();
-    v.sort_by(|a, b| b.total_cmp(a));
+    v.sort_by(|a, b| b.same_cmp(a));
     let n = v.len().clamp(1, 22);
     (v.iter().take(n).sum::<f64>() / n as f64) as f32
 }
@@ -556,7 +557,8 @@ fn tape_of(w: &World, id: u32, live: Option<crate::calendar::Date>, set: u8) -> 
         let res = play_game(&s);
         let side = if home { 0 } else { 1 };
         let skill = |a: Attr| crate::world::grade::skills::yours_of(w, p, a);
-        let look = Look { hash: s.rules.hash as f32, name: &|id| name_of(w, id), skill: &skill };
+        let stands = |a: Attr| crate::world::scouting::effort::stands(w, p, a, skill(a));
+        let look = Look { hash: s.rules.hash as f32, name: &|id| name_of(w, id), stands: &stands };
         let label = match (live, src) {
             (Some(d), _) => format!("{} {} {}", date_text(d), if home { "vs" } else { "at" }, name),
             (None, _) if practice => format!("Practice {}, {name}'s looks", 3 * set as usize + k + 1),
@@ -567,7 +569,7 @@ fn tape_of(w: &World, id: u32, live: Option<crate::calendar::Date>, set: u8) -> 
             (None, _) => format!("{} {} {}", week_word(k), if home { "vs" } else { "at" }, name),
         };
         tape.games.push(Game { label, strength: strength(opp) });
-        collect(&mut tape, k as u8, p, side, [h, a], &res, p.stage, &look);
+        collect(&mut tape, k as u8, p, side, [h, a], &res, &look);
     }
     if tape.snaps.is_empty() {
         return Err("He didn't get on the field in the film there is.".into());
@@ -594,14 +596,15 @@ pub fn our_tape(w: &World, id: u32) -> Result<Tape, String> {
         };
         let res = rs.play(true);
         let skill = |a: Attr| crate::world::grade::skills::yours_of(w, p, a);
-        let look = Look { hash: rs.rules.hash as f32, name: &|id| name_of(w, id), skill: &skill };
+        let stands = |a: Attr| crate::world::scouting::effort::stands(w, p, a, skill(a));
+        let look = Look { hash: rs.rules.hash as f32, name: &|id| name_of(w, id), stands: &stands };
         let opp = 1 - side;
         let vs = if side == 0 || w.game_neutral(g) { "vs" } else { "at" };
         let label = format!("{} {vs} {}", date_text(g.date), g.names[opp]);
         let st = strength(if opp == 0 { &rs.home } else { &rs.away });
         let gi = tape.games.len() as u8;
         tape.games.push(Game { label, strength: st });
-        collect(&mut tape, gi, p, side, [&rs.home, &rs.away], &res, p.stage, &look);
+        collect(&mut tape, gi, p, side, [&rs.home, &rs.away], &res, &look);
     }
     if tape.snaps.is_empty() {
         // Before your first kept game with him, or when he sat them: his
@@ -614,11 +617,12 @@ pub fn our_tape(w: &World, id: u32) -> Result<Tape, String> {
 // --- Reading the snaps --------------------------------------------------------------------
 
 /// What a still needs beyond the snap: the level's hashes, the men's names
-/// and how good the man on film is at a skill (`grade::skills::yours`).
+/// and how far over the usual man's a skill of the man on film is
+/// (`grade::skills::yours`, `effort::stands`).
 struct Look<'a> {
     hash: f32,
     name: &'a dyn Fn(u32) -> Option<String>,
-    skill: &'a dyn Fn(Attr) -> f64,
+    stands: &'a dyn Fn(Attr) -> f64,
 }
 
 /// "X. Virgo": a man's name on a still.
@@ -640,7 +644,6 @@ fn collect(
     side: usize,
     teams: [&GameTeam; 2],
     res: &crate::game::GameResult,
-    stage: Stage,
     look: &Look,
 ) {
     let me = p.player.id;
@@ -676,7 +679,7 @@ fn collect(
             continue;
         }
         let Some(mi) = fr[0].players.iter().position(|x| x.0 == me) else { continue };
-        let snap = read_snap(r, fr, mi, me, side, &pos_of, p, stage, game, look, vmax, &top);
+        let snap = read_snap(r, fr, mi, me, side, &pos_of, p, game, look, vmax, &top);
         tape.snaps.push(snap);
     }
 }
@@ -690,7 +693,6 @@ fn read_snap(
     side: usize,
     pos_of: &dyn Fn(u32) -> Option<(usize, Position)>,
     p: &crate::world::Person,
-    stage: Stage,
     game: u8,
     look: &Look,
     vmax: f32,
@@ -844,7 +846,7 @@ fn read_snap(
             (!cues.is_empty()).then_some(Around { id, near, foe: s != side, cues })
         })
         .collect();
-    let cues = job.cues.iter().map(|&a| (a, words::band((look.skill)(a), words::mark(stage, a)) as u8)).collect();
+    let cues = job.cues.iter().map(|&a| (a, words::band_at((look.stands)(a)) as u8)).collect();
     Snap {
         game,
         n: r.n,
@@ -1235,7 +1237,7 @@ pub(crate) fn job_on(
     for w2 in fr.windows(2) {
         let (a, b) = (&w2[0].players[mi], &w2[1].players[mi]);
         let dt = (w2[1].t - w2[0].t).max(0.05) as f32;
-        let v = ((b.1 - a.1).powi(2) + (b.2 - a.2).powi(2)).sqrt() / dt;
+        let v = ((b.1 - a.1).same_powi(2) + (b.2 - a.2).same_powi(2)).sqrt() / dt;
         if v < 13.0 {
             speed = speed.max(v);
         }
@@ -1246,7 +1248,7 @@ pub(crate) fn job_on(
         && release.filter(|&k| k > 0).is_some_and(|k| {
             let (a, b) = (&fr[k - 1].players[mi], &fr[k].players[mi]);
             let dt = (fr[k].t - fr[k - 1].t).max(0.05) as f32;
-            ((b.1 - a.1).powi(2) + (b.2 - a.2).powi(2)).sqrt() / dt > 3.0
+            ((b.1 - a.1).same_powi(2) + (b.2 - a.2).same_powi(2)).sqrt() / dt > 3.0
         });
     // Flat out: within a tenth of his top speed, where his speed shows.
     let flat_out = vmax > 0.0 && speed >= 0.9 * vmax;
@@ -1308,11 +1310,11 @@ pub(crate) fn job_on(
         .collect();
     let trailing = match (held_by.first(), held_by.last()) {
         (Some(&(k0, h0)), Some(&(k1, h1))) if k1 > k0 => {
-            let way = (fr[k1].players[h1].1 - fr[k0].players[h0].1).signum();
+            let way = (fr[k1].players[h1].1 - fr[k0].players[h0].1).same_signum();
             held_by.iter().any(|&(k, h)| {
                 let (c, me) = (fr[k].players[h], fr[k].players[mi]);
                 let past = (c.1 - me.1) * way;
-                let dist = ((c.1 - me.1).powi(2) + (c.2 - me.2).powi(2)).sqrt();
+                let dist = ((c.1 - me.1).same_powi(2) + (c.2 - me.2).same_powi(2)).sqrt();
                 let on_block = fr[k].poses.get(mi).is_some_and(|p| p.act == Act::Engaged);
                 (past > 4.0 && dist > 8.0) || (on_block && past > 1.5)
             })
@@ -1410,9 +1412,9 @@ fn facing(
             .enumerate()
             .filter(|(_, x)| pos_of(x.0).is_some_and(|q| q.0 != side))
             .min_by(|a, b| {
-                let da = (a.1.1 - mx).powi(2) + (a.1.2 - my).powi(2);
-                let db = (b.1.1 - mx).powi(2) + (b.1.2 - my).powi(2);
-                da.total_cmp(&db)
+                let da = (a.1.1 - mx).same_powi(2) + (a.1.2 - my).same_powi(2);
+                let db = (b.1.1 - mx).same_powi(2) + (b.1.2 - my).same_powi(2);
+                da.same_cmp(&db)
             })
             .map(|x| x.0)
     })
@@ -2426,7 +2428,7 @@ fn call_of(
                     .players
                     .iter()
                     .filter(|o| pos_of(o.0).is_some_and(|q| q.0 != side))
-                    .map(|o| ((o.1 - x).powi(2) + (o.2 - y).powi(2)).sqrt())
+                    .map(|o| ((o.1 - x).same_powi(2) + (o.2 - y).same_powi(2)).sqrt())
                     .fold(99.0f32, f32::min);
                 let third = third_of(place(x, y).0);
                 if best.is_none_or(|b| sep > b.0) {
@@ -2695,12 +2697,12 @@ pub fn cut_for(tape: &Tape, c: Cut, n: usize, ask: &[u8], old: &[bool]) -> Vec<u
             let g = games
                 .iter()
                 .copied()
-                .max_by(|a, b| tape.games[*a as usize].strength.total_cmp(&tape.games[*b as usize].strength))
+                .max_by(|a, b| tape.games[*a as usize].strength.same_cmp(&tape.games[*b as usize].strength))
                 .unwrap_or(0);
             (0..snaps.len()).filter(|&k| snaps[k].game == g).collect()
         }
         Cut::WorstGame => {
-            let g = games.iter().copied().min_by(|a, b| game_score(*a).total_cmp(&game_score(*b))).unwrap_or(0);
+            let g = games.iter().copied().min_by(|a, b| game_score(*a).same_cmp(&game_score(*b))).unwrap_or(0);
             (0..snaps.len()).filter(|&k| snaps[k].game == g).collect()
         }
         Cut::Ours => (0..snaps.len()).collect(),

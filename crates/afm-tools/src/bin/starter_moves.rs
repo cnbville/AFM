@@ -22,6 +22,7 @@
 //! `AFM_QUICK=1` stops after the winter window, and `AFM_MOVES=file.csv`
 //! writes a row for every starter who changed schools.
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap};
 use std::io::Write;
 use std::path::Path;
@@ -211,7 +212,7 @@ fn report(w: &World, men: &[Man], label: i32) {
     ] {
         for (t, level) in TIERS.iter().enumerate().take(2) {
             let mut v: Vec<&Man> = men.iter().filter(|m| m.tier == t && m.starter && !m.last).collect();
-            v.sort_by(|a, b| f(a).total_cmp(&f(b)).then(a.id.cmp(&b.id)));
+            v.sort_by(|a, b| f(a).same_cmp(&f(b)).then(a.id.cmp(&b.id)));
             let n = v.len();
             let part = |k: usize| {
                 let s = &v[k * n / 4..(k + 1) * n / 4];
@@ -323,7 +324,7 @@ fn books(w: &World, when: &str) {
             (0..w.programs.len()).filter(|&j| tier(w, j) == t && w.programs[j].collective.budget > 0.0).collect();
         let mid = |k: usize| {
             let mut v: Vec<f64> = of.iter().map(|&j| at[j][k] / w.programs[j].collective.budget).collect();
-            v.sort_by(f64::total_cmp);
+            v.sort_by(f64::same_cmp);
             if v.is_empty() { [0.0; 3] } else { [v[v.len() / 10], v[v.len() / 2], v[v.len() * 9 / 10]] }
         };
         println!("{level}, {} schools, shares of the school's own money (10th, middle, 90th):", of.len());
@@ -372,7 +373,7 @@ fn shares(w: &World, now: &HashMap<usize, New>, last: &HashMap<usize, New>, fall
         let n = v.len() as f64;
         let (a, b) = (v.iter().map(|x| x.0).sum::<f64>() / n, v.iter().map(|x| x.1).sum::<f64>() / n);
         let s = |f: &dyn Fn(&(f64, f64)) -> f64| v.iter().map(f).sum::<f64>();
-        s(&|x| (x.0 - a) * (x.1 - b)) / (s(&|x| (x.0 - a).powi(2)) * s(&|x| (x.1 - b).powi(2))).sqrt()
+        s(&|x| (x.0 - a) * (x.1 - b)) / (s(&|x| (x.0 - a).same_powi(2)) * s(&|x| (x.1 - b).same_powi(2))).sqrt()
     };
     println!("== {mode}: how the class of {fall} was built, by program ==");
     for (t, level) in TIERS.iter().enumerate() {
@@ -380,7 +381,7 @@ fn shares(w: &World, now: &HashMap<usize, New>, last: &HashMap<usize, New>, fall
         of.sort_by_key(|x| x.0);
         let quantiles = |f: &dyn Fn(&New) -> f64| {
             let mut v: Vec<f64> = of.iter().map(|x| f(x.1)).collect();
-            v.sort_by(f64::total_cmp);
+            v.sort_by(f64::same_cmp);
             [0.1, 0.25, 0.5, 0.75, 0.9]
                 .map(|q| v.get((q * v.len().saturating_sub(1) as f64).round() as usize).copied().unwrap_or(0.0))
         };
@@ -517,7 +518,7 @@ fn plans(w: &mut World, y: i32, mode: &str) -> HashMap<usize, New> {
                 if k == 0 {
                     // Do the men it expects to lose leave more often?
                     let mut s = m.clone();
-                    s.sort_by(|a, b| a.4.total_cmp(&b.4).then(a.0.cmp(&b.0)));
+                    s.sort_by(|a, b| a.4.same_cmp(&b.4).then(a.0.cmp(&b.0)));
                     let n = s.len();
                     for q in 0..4 {
                         let part = &s[q * n / 4..(q + 1) * n / 4];
@@ -570,7 +571,7 @@ fn plans(w: &mut World, y: i32, mode: &str) -> HashMap<usize, New> {
         let gone = afm_engine::debug::places_looking(w, j, fall);
         let mut best: Vec<f64> =
             prog.roster.iter().filter(|&&i| !looking(i)).map(|&i| w.people[i].player.overall()).collect();
-        best.sort_by(|a, b| b.total_cmp(a));
+        best.sort_by(|a, b| b.same_cmp(a));
         best.truncate(44);
         rows.push((
             t,
@@ -586,7 +587,7 @@ fn plans(w: &mut World, y: i32, mode: &str) -> HashMap<usize, New> {
     }
     for (t, level) in TIERS.iter().enumerate().take(3) {
         let mut v: Vec<&[f64; 6]> = rows.iter().filter(|r| r.0 == t).map(|r| &r.1).collect();
-        v.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        v.sort_by(|a, b| a[0].same_cmp(&b[0]));
         let half = v.len() / 2;
         for (name, part) in [("all", &v[..]), ("lost fewest", &v[..half]), ("lost most", &v[half..])] {
             let mean = |k: usize| part.iter().map(|r| r[k]).sum::<f64>() / part.len().max(1) as f64;

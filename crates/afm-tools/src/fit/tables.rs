@@ -27,6 +27,7 @@
 //!
 //! Nothing here changes a game or the world.
 
+use afm_engine::same::Same;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -241,11 +242,11 @@ pub fn pool_column(b: &[f64], se: &[f64]) -> Option<Vec<(f64, f64)>> {
     if k < 2 {
         return None;
     }
-    let v: Vec<f64> = se.iter().map(|s| s.powi(2).max(1e-12)).collect();
+    let v: Vec<f64> = se.iter().map(|s| s.same_powi(2).max(1e-12)).collect();
     let w: Vec<f64> = v.iter().map(|x| 1.0 / x).collect();
     let sw: f64 = w.iter().sum();
     let m = b.iter().zip(&w).map(|(b, w)| b * w).sum::<f64>() / sw;
-    let q: f64 = b.iter().zip(&w).map(|(b, w)| w * (b - m).powi(2)).sum();
+    let q: f64 = b.iter().zip(&w).map(|(b, w)| w * (b - m).same_powi(2)).sum();
     let df = (k - 1) as f64;
     if q <= chi2_95(df) {
         return None;
@@ -380,7 +381,7 @@ fn load_situations(p: &Path) -> Result<Situations, String> {
 }
 
 fn median(v: &mut [f64]) -> f64 {
-    v.sort_by(|a, b| a.total_cmp(b));
+    v.sort_by(|a, b| a.same_cmp(b));
     if v.is_empty() { 0.0 } else { v[v.len() / 2] }
 }
 
@@ -739,7 +740,7 @@ fn write_level(cx: &Read, out: &Path) -> Result<(), String> {
                 sdp += d * price * w;
                 spp += price * price * w;
                 let tot = sd * sd + pn * pn;
-                chi += (d - price).powi(2) / tot;
+                chi += (d - price).same_powi(2) / tot;
                 if (d - price).abs() > 3.0 * tot.sqrt() {
                     off3 += 1;
                 }
@@ -768,7 +769,7 @@ fn write_level(cx: &Read, out: &Path) -> Result<(), String> {
     // Pairs past `PAIR_LIST`, both sides, most past their noise first.
     let mut both: Vec<(bool, &super::worth::Pair)> =
         cx.or.pairs.iter().map(|x| (true, x)).chain(cx.dr.pairs.iter().map(|x| (false, x))).collect();
-    both.sort_by(|a, b| (b.1.2 / b.1.3).abs().total_cmp(&(a.1.2 / a.1.3).abs()));
+    both.sort_by(|a, b| (b.1.2 / b.1.3).abs().same_cmp(&(a.1.2 / a.1.3).abs()));
     let mut pairs = vec!["side,first,second,lean,noise,times_noise".to_string()];
     for (o, (a, c, lean, se)) in &both {
         pairs.push(format!(
@@ -787,7 +788,7 @@ fn write_level(cx: &Read, out: &Path) -> Result<(), String> {
     // Rooms past `PAIR_LIST`.
     let (bar_for_room, bar_spread) = (bar_for(cx.room_tests.0), bar_for(cx.room_tests.1));
     let mut rl: Vec<&RoomRead> = cx.rooms.iter().collect();
-    rl.sort_by(|a, b| (b.lean / b.noise).abs().total_cmp(&(a.lean / a.noise).abs()));
+    rl.sort_by(|a, b| (b.lean / b.noise).abs().same_cmp(&(a.lean / a.noise).abs()));
     let mut rooms = vec!["kind,side,room,input,man,man_input,lean,noise,times_noise".to_string()];
     for r in &rl {
         rooms.push(format!(
@@ -1220,7 +1221,7 @@ fn parse_tests(lay: &Layout, passed: &Value) -> Result<Vec<Test>, String> {
             first_noise: p["noise"].as_f64().unwrap_or(0.0),
         });
     }
-    tests.sort_by(|x, y| (y.first / y.first_noise).abs().total_cmp(&(x.first / x.first_noise).abs()));
+    tests.sort_by(|x, y| (y.first / y.first_noise).abs().same_cmp(&(x.first / x.first_noise).abs()));
     Ok(tests)
 }
 
@@ -1287,7 +1288,7 @@ pub fn second(
             continue;
         }
         let target = (t.first / SECOND_SHARPER).abs();
-        let need = ((2.0 * sigma_e / (z.abs() * target)).powi(2)).ceil() as usize;
+        let need = ((2.0 * sigma_e / (z.abs() * target)).same_powi(2)).ceil() as usize;
         let mut seeds_done = 0usize;
         let (mut sc, mut scc) = (0.0, 0.0);
         let chunk = 1_000;
@@ -1330,7 +1331,7 @@ pub fn second(
             }
             seeds_done = end;
             let s = seeds_done as f64;
-            let noise = ((scc / s - (sc / s).powi(2)).max(0.0) / s).sqrt() / z.abs();
+            let noise = ((scc / s - (sc / s).same_powi(2)).max(0.0) / s).sqrt() / z.abs();
             if seeds_done >= 200 && noise <= target {
                 break;
             }
@@ -1338,10 +1339,10 @@ pub fn second(
         used += seeds_done * t.arms.len();
         let s = seeds_done.max(1) as f64;
         let est = sc / s / z;
-        let noise = ((scc / s - (sc / s).powi(2)).max(0.0) / s).sqrt() / z.abs();
+        let noise = ((scc / s - (sc / s).same_powi(2)).max(0.0) / s).sqrt() / z.abs();
         // A move that never changes a game (a defensive tackle's kicking)
         // reads none at no noise: that holds nothing.
-        let holds = est != 0.0 && est.signum() == t.first.signum() && est.abs() >= SECOND_HOLD * noise;
+        let holds = est != 0.0 && est.same_signum() == t.first.same_signum() && est.abs() >= SECOND_HOLD * noise;
         eprintln!(
             "{}: first {:.6} ± {:.6}, second {est:.6} ± {noise:.6} on {} games [{:.0} s]: {}",
             t.what,
@@ -1572,7 +1573,7 @@ impl Print {
     }
 
     fn num(&mut self, x: f64) {
-        self.word(x.to_bits());
+        self.word(x.same_bits());
     }
 
     fn text(&mut self, s: &str) {
@@ -1638,7 +1639,7 @@ pub fn prints(level: Level, games: usize, seed: u32, out: &Path) -> Result<(), S
     let rows = play_pairs(&base, &b, &lay, level, seed, 0, games / 2);
     let mut r = Print::new();
     for x in &rows {
-        r.bytes(&x.to_bits().to_le_bytes());
+        r.bytes(&x.same_bits().to_le_bytes());
     }
     let (commit, engine) = commits();
     let p = json!({

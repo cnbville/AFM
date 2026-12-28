@@ -16,6 +16,7 @@ use crate::calendar::{Date, Kind, Loudness};
 use crate::league::depth_slots;
 use crate::positions::Position;
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::season::key_uniform;
 use std::collections::HashMap;
@@ -143,7 +144,7 @@ pub(crate) fn board_owners(w: &World, year: i32, board: &mut Vec<(usize, u32)>, 
             }
             let mut extra: Vec<&&CompPick> = comp.iter().filter(|c| c.round == round).collect();
             extra.sort_by(|a, b| {
-                (a.kind == CompKind::Diversity).cmp(&(b.kind == CompKind::Diversity)).then(b.value.total_cmp(&a.value))
+                (a.kind == CompKind::Diversity).cmp(&(b.kind == CompKind::Diversity)).then(b.value.same_cmp(&a.value))
             });
             for c in extra {
                 full.push((c.owner, round | COMP));
@@ -264,7 +265,7 @@ pub fn on_chart(classic: bool, price: f64) -> f64 {
     if classic {
         return price;
     }
-    (FLAT_POINT * across(&CLASSIC, &SURPLUS, price.abs())).copysign(price)
+    (FLAT_POINT * across(&CLASSIC, &SURPLUS, price.abs())).same_copysign(price)
 }
 
 /// A GM's points on his own chart back in picks (`on_chart` the other way
@@ -273,7 +274,7 @@ pub fn off_chart(classic: bool, points: f64) -> f64 {
     if classic {
         return points;
     }
-    across(&SURPLUS, &CLASSIC, points.abs() / FLAT_POINT).copysign(points)
+    across(&SURPLUS, &CLASSIC, points.abs() / FLAT_POINT).same_copysign(points)
 }
 
 /// What table `to` gives the pick that table `from` gives `value`; past
@@ -429,7 +430,7 @@ fn league_price(w: &World, club: usize, i: usize) -> f64 {
 }
 
 fn middle(mut all: Vec<f64>) -> f64 {
-    all.sort_by(f64::total_cmp);
+    all.sort_by(f64::same_cmp);
     all.get(all.len() / 2).copied().unwrap_or(0.0)
 }
 
@@ -476,7 +477,7 @@ fn fetches(w: &World, club: usize, to: usize, i: usize) -> Option<f64> {
         })
         .map(|(t, own)| held_down(w, t, own, league))
         .collect();
-    bids.sort_by(|a, b| b.total_cmp(a));
+    bids.sort_by(|a, b| b.same_cmp(a));
     bids.get(1).copied()
 }
 
@@ -647,7 +648,7 @@ pub(crate) fn deal_price(w: &World, t: usize, i: usize, last: i32, pay: impl Fn(
         } else {
             1.0
         };
-        pts += 10_000.0 * gives * used * NEXT_SEASON.powi(on);
+        pts += 10_000.0 * gives * used * NEXT_SEASON.same_powi(on);
     }
     pts
 }
@@ -711,7 +712,7 @@ pub(crate) fn trade_window(w: &mut World, d: Date, window: Window) {
             .map(|&p| (p, super::handshake::need(w, buyer, p)))
             .filter(|x| x.1 >= 1.2)
             .collect();
-        holes.sort_by(|a, b| b.1.total_cmp(&a.1));
+        holes.sort_by(|a, b| b.1.same_cmp(&a.1));
         let Some(&(pos, _)) = holes.first() else { continue };
         let roll = key_uniform(w.options.seed as u64 ^ 0x7EAD ^ d.0 as u64, buyer as u64);
         // In season the calls build toward the deadline (minor bug 87: real
@@ -964,7 +965,7 @@ pub fn shopped(w: &World, d: Date, caller: usize, seller: usize, i: usize) -> Ve
             bids.push(Bidder { club: b, top, best });
         }
     }
-    bids.sort_by(|a, b| b.best.worth.total_cmp(&a.best.worth).then(a.club.cmp(&b.club)));
+    bids.sort_by(|a, b| b.best.worth.same_cmp(&a.best.worth).then(a.club.cmp(&b.club)));
     bids
 }
 
@@ -1113,7 +1114,7 @@ pub(crate) fn depth_trades(w: &mut World, d: Date, teams: &[usize], moved: &mut 
                 .filter(|&b| !super::camp_jobs::spring_full(w, b, w.people[i].player.position))
                 .filter_map(|b| keeps_over(w, d, seller, b, i).map(|v| (v, b)))
                 .collect();
-            wants.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            wants.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
             let Some(&(top, buyer)) = wants.first() else { continue };
             let pays = wants.get(1).map_or(0.0, |x| x.0).min(top).max(DEPTH_LEAST);
             if best.is_none_or(|b| pays > b.0) {
@@ -1538,7 +1539,7 @@ pub(crate) fn award_comp_picks(w: &mut World, d: Date) {
             apys.push(k.apy());
         }
     }
-    apys.sort_by(|a, b| a.total_cmp(b));
+    apys.sort_by(|a, b| a.same_cmp(b));
     let n = apys.len().max(1) as f64;
     let value = |w: &World, i: usize, apy: f64| -> f64 {
         let rank = apys.partition_point(|&x| x < apy) as f64;
@@ -1564,7 +1565,7 @@ pub(crate) fn award_comp_picks(w: &mut World, d: Date) {
             all.push(value(w, i, k.apy()));
         }
     }
-    all.sort_by(|a, b| b.total_cmp(a));
+    all.sort_by(|a, b| b.same_cmp(a));
     let round_of = |v: f64| -> Option<u32> {
         let pct = all.partition_point(|&x| x > v) as f64 / all.len().max(1) as f64;
         match pct {
@@ -1600,9 +1601,9 @@ pub(crate) fn award_comp_picks(w: &mut World, d: Date) {
     let mut awards: Vec<(usize, u32, f64)> = Vec::new();
     for t in 0..teams {
         let mut l = lost[t].clone();
-        l.sort_by(|a, b| b.1.total_cmp(&a.1));
+        l.sort_by(|a, b| b.1.same_cmp(&a.1));
         let mut g = gained[t].clone();
-        g.sort_by(|a, b| b.1.total_cmp(&a.1));
+        g.sort_by(|a, b| b.1.same_cmp(&a.1));
         for (gr, _) in g {
             let k = l
                 .iter()
@@ -1619,7 +1620,7 @@ pub(crate) fn award_comp_picks(w: &mut World, d: Date) {
     }
     // Last year's free agents are settled.
     w.market.picks.cfa.retain(|x| x.0 >= year);
-    awards.sort_by(|a, b| b.2.total_cmp(&a.2));
+    awards.sort_by(|a, b| b.2.same_cmp(&a.2));
     awards.truncate(32);
     let earned = awards.len();
     for &(t, r, v) in &awards {

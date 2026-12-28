@@ -7,6 +7,7 @@
 //! players built like him and what became of them; his weight over the
 //! seasons your staff kept.
 
+use afm_engine::same::Same;
 use afm_engine::text::upper_first;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
@@ -394,7 +395,7 @@ fn scores_of(
                 let pool = if c == 0 { lv } else { dv };
                 let mut cols: Vec<Vec<f64>> = (0..12).map(|t| col(pool, t)).collect();
                 for v in &mut cols {
-                    v.sort_by(|a, b| a.total_cmp(b));
+                    v.sort_by(|a, b| a.same_cmp(b));
                 }
                 let theirs: Vec<f64> = pool
                     .iter()
@@ -507,7 +508,7 @@ fn phi(z: f64) -> f64 {
     let y = 1.0
         - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592)
             * t
-            * (-(z * z) / 2.0).exp();
+            * (-(z * z) / 2.0).same_exp();
     if z >= 0.0 { 0.5 * (1.0 + y) } else { 0.5 * (1.0 - y) }
 }
 
@@ -603,7 +604,7 @@ pub(crate) fn known(w: &World, i: usize) -> Known {
                 .of(id)
                 .iter()
                 .filter(|t| t.event == ev && t.timed == Timed::Laser)
-                .min_by(|a, b| a.secs.total_cmp(&b.secs));
+                .min_by(|a, b| a.secs.same_cmp(&b.secs));
             if let Some(t) = best {
                 let place = match t.at {
                     At::Camp(j) => format!("{} camp", w.program_name(j as usize)),
@@ -786,7 +787,7 @@ pub(crate) fn view(w: &World, id: u32) -> Reply {
                 let v = col(&dv, t);
                 let n = v.len().max(1) as f64;
                 let m = v.iter().sum::<f64>() / n;
-                (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / n).sqrt().max(1e-6)
+                (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / n).sqrt().max(1e-6)
             })
             .collect();
         let mut near: Vec<(f64, &Past)> = drafted
@@ -797,14 +798,14 @@ pub(crate) fn view(w: &World, id: u32) -> Reply {
                 let mut n = 0;
                 for (j, &t) in dims.iter().enumerate() {
                     if let (Some(a), Some(b)) = (k.vals[t], d.vals[t]) {
-                        s += ((a - b) / spread[j]).powi(2);
+                        s += ((a - b) / spread[j]).same_powi(2);
                         n += 1;
                     }
                 }
                 (n >= 3).then(|| ((s / n as f64).sqrt(), d))
             })
             .collect();
-        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        near.sort_by(|a, b| a.0.same_cmp(&b.0));
         near.into_iter()
             .take(5)
             .map(|(d, x)| {
@@ -864,7 +865,7 @@ pub(crate) fn view(w: &World, id: u32) -> Reply {
     let now_wt = body_now(&p.player).weight.round();
     let (y, m, dd) = w.today.parts();
     weights.push(json!({ "label": "Today", "sort": y as f64 + (m as f64 - 1.0 + dd as f64 / 31.0) / 12.0, "wt": now_wt, "source": k.source[1].as_ref().map(|s| s.0.clone()) }));
-    weights.sort_by(|a, b| a["sort"].as_f64().unwrap_or(0.0).total_cmp(&b["sort"].as_f64().unwrap_or(0.0)));
+    weights.sort_by(|a, b| a["sort"].as_f64().unwrap_or(0.0).same_cmp(&b["sort"].as_f64().unwrap_or(0.0)));
     let first_wt = weights.first().and_then(|x| x["wt"].as_f64());
     let target = w.training.plan_of(id).body.map(|b| b.0);
     // Seasons played out only: this season's row is written as it starts.

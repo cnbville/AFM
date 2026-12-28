@@ -1,6 +1,7 @@
 //! Headline statistics of a simulated national class, checked against
 //! real-world rates by the tests and printed by `calibrate`.
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashSet};
 
 use afm_engine::career::{CareerRecord, CohortResult, CollegeLevel, Transfer, draft_round};
@@ -23,7 +24,7 @@ pub fn quantile(xs: &[f64], q: f64) -> f64 {
         return f64::NAN;
     }
     let mut s = xs.to_vec();
-    s.sort_by(f64::total_cmp);
+    s.sort_by(f64::same_cmp);
     let i = (s.len() - 1) as f64 * q;
     let (lo, hi) = (i.floor() as usize, i.ceil() as usize);
     s[lo] + (s[hi] - s[lo]) * (i - lo as f64)
@@ -34,14 +35,14 @@ pub fn correlation(xs: &[f64], ys: &[f64]) -> f64 {
     let (mut sxy, mut sxx, mut syy) = (0.0, 0.0, 0.0);
     for (x, y) in xs.iter().zip(ys) {
         sxy += (x - mx) * (y - my);
-        sxx += (x - mx).powi(2);
-        syy += (y - my).powi(2);
+        sxx += (x - mx).same_powi(2);
+        syy += (y - my).same_powi(2);
     }
     sxy / (sxx * syy).sqrt()
 }
 
 fn round(x: f64, d: i32) -> f64 {
-    let f = 10f64.powi(d);
+    let f = 10f64.same_powi(d);
     (x * f).round() / f
 }
 
@@ -463,7 +464,7 @@ pub fn summarize(result: &CohortResult) -> Summary {
     let board = |r: &CareerRecord| r.draft_grade.unwrap_or(0.0) + afm_engine::career::position_value(pos_of(r));
     let mut graded: Vec<&CareerRecord> =
         records.iter().filter(|r| r.draft_grade.is_some() && !pos_of(r).is_specialist()).collect();
-    graded.sort_by(|a, b| board(b).total_cmp(&board(a)));
+    graded.sort_by(|a, b| board(b).same_cmp(&board(a)));
     let consensus_rank: std::collections::HashMap<u32, usize> =
         graded.iter().enumerate().map(|(i, r)| (r.player.id, i + 1)).collect();
     let veteran_gaps: Vec<f64> = records

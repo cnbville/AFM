@@ -5,6 +5,7 @@
 //! answers there (`market::apply`, `folk::dialogue`).
 
 use super::market::{self, employer_name, me};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Employer, Role, hiring_needs};
 use crate::world::data::Division;
@@ -195,7 +196,7 @@ fn why(w: &World, you: usize, e: Employer, r: Role, him: usize) -> String {
                 let up = |c: &crate::world::coach::Coach| if c.came_up == g { 0.6 } else { 0.0 };
                 let taught = |c: &crate::world::coach::Coach| {
                     let u = c.units[g as usize];
-                    2.0 * u.growth_read() + 0.64 * (1.0 + u.moved_up).ln()
+                    2.0 * u.growth_read() + 0.64 * (1.0 + u.moved_up).same_ln()
                 };
                 edge.push((
                     up(a) + taught(a) - up(b) - taught(b),
@@ -235,7 +236,7 @@ fn why(w: &World, you: usize, e: Employer, r: Role, him: usize) -> String {
     let buzz = staff::buzz_by(w, him, name, reader) - staff::buzz_by(w, you, name, reader);
     edge.push((buzz, "People in the game rate his last few years above yours.".into()));
     edge.retain(|x| x.0 >= EDGE);
-    edge.sort_by(|x, y| y.0.total_cmp(&x.0).then_with(|| x.1.cmp(&y.1)));
+    edge.sort_by(|x, y| y.0.same_cmp(&x.0).then_with(|| x.1.cmp(&y.1)));
     if edge.is_empty() {
         return "It was close, and we went with him.".into();
     }

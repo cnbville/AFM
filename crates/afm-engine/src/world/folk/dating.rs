@@ -39,6 +39,7 @@
 
 use crate::calendar::{Date, Loudness, Weekday};
 use crate::rng::Rng;
+use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::World;
 use crate::world::coach::Employer;
@@ -270,7 +271,8 @@ pub fn week_feel(feel: f32, fit: f32, weeks_without: i32, wants_time: f32, noise
 
 /// The weekly chance it ends whatever happened that week (`FADE_*`).
 pub fn fade(weeks: i32, feel: f32) -> f64 {
-    (FADE_EARLY * (-(weeks.max(0) as f64) / FADE_WEEKS).exp() + FADE_FLOOR) * (-FADE_FEEL * (feel as f64 - 0.55)).exp()
+    (FADE_EARLY * (-(weeks.max(0) as f64) / FADE_WEEKS).same_exp() + FADE_FLOOR)
+        * (-FADE_FEEL * (feel as f64 - 0.55)).same_exp()
 }
 
 /// A date: she learns how well you fit (half the way on a first date, a

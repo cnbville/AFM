@@ -1,5 +1,6 @@
 //! Dated events with their why, and the growth step's why.
 
+use crate::same::Same;
 use serde::Serialize;
 
 use super::WorldLog;
@@ -121,7 +122,7 @@ pub(crate) fn choice(w: &World, i: usize, j: usize, stage: &'static str, walk_on
         schools.push(j);
     }
     let mut pulls: Vec<(usize, f64)> = schools.iter().copied().zip(appeals(w, i, &schools, None)).collect();
-    pulls.sort_by(|a, b| b.1.total_cmp(&a.1));
+    pulls.sort_by(|a, b| b.1.same_cmp(&a.1));
     let mut top: Vec<usize> = pulls.iter().take(3).map(|x| x.0).collect();
     if !top.contains(&j) {
         top.pop();

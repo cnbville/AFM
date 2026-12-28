@@ -14,6 +14,7 @@ use super::legacy::seat;
 use crate::calendar::Date;
 use crate::calendar::anchors::{early_signing, signing_day};
 use crate::player::PlayingTime;
+use crate::same::Same;
 use crate::world::clock::PortalWindow;
 use crate::world::data::Division;
 use crate::world::front_office::college as desk;
@@ -45,7 +46,7 @@ fn man(w: &mut World, path: &[usize], falls: &[usize], seasons: u32) -> usize {
     let year = w.dates.season;
     let i = (0..w.people.len())
         .filter(|&i| w.people[i].stage == Stage::HighSchool && !w.people[i].player.position.is_specialist())
-        .max_by(|&a, &b| w.people[a].player.overall().total_cmp(&w.people[b].player.overall()).then(b.cmp(&a)))
+        .max_by(|&a, &b| w.people[a].player.overall().same_cmp(&w.people[b].player.overall()).then(b.cmp(&a)))
         .unwrap();
     let c = *path.last().unwrap();
     let p = &mut w.people[i];

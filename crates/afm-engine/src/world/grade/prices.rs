@@ -11,6 +11,7 @@
 use super::board::number_at;
 use super::formula::{position_named, price_on};
 use crate::positions::{POSITION_COUNT, Position};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::season::key_normal;
 use std::collections::BTreeMap;
@@ -148,7 +149,7 @@ pub(super) fn best(w: &World, filmed: bool, men: &[(Position, u32, f64, f64, f64
                     (g + OWN * unsure * key_normal(seed ^ b << 40, id as u64), there * full, id)
                 })
                 .collect();
-            v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.2.cmp(&b.2)));
+            v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.2.cmp(&b.2)));
             let (mut k, mut men) = (0, 0.0);
             for &(g, n, _) in &v {
                 men += n;
@@ -208,7 +209,7 @@ impl Prices {
 
     /// The pick men with this grade at the position go at.
     pub fn pick(&self, pos: Position, grade: f64) -> Option<f64> {
-        price_on(&self.curves[pos.index()], grade).map(f64::exp)
+        price_on(&self.curves[pos.index()], grade).map(f64::same_exp)
     }
 }
 

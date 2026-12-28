@@ -32,6 +32,7 @@ use super::people::{self, Who};
 use super::standing::{self, Level};
 use super::{key, unit};
 use crate::calendar::date_text;
+use crate::same::Same;
 use std::collections::HashMap;
 
 use crate::body::{body_now, height_share, height_text};
@@ -392,9 +393,9 @@ fn lifted_order(
                 .then(a.3.cmp(&b.3))
                 .then_with(|| {
                     if loyal {
-                        b.1.total_cmp(&a.1)
+                        b.1.same_cmp(&a.1)
                     } else {
-                        w.programs[b.0].prestige.total_cmp(&w.programs[a.0].prestige)
+                        w.programs[b.0].prestige.same_cmp(&w.programs[a.0].prestige)
                     }
                 })
                 .then(a.0.cmp(&b.0))

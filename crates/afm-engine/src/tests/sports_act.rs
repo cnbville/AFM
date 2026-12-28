@@ -8,6 +8,7 @@
 use super::legacy::seat;
 use crate::calendar::Date;
 use crate::player::PlayingTime;
+use crate::same::Same;
 use crate::world::coach::{Contract, Employer, Group, Role};
 use crate::world::data::Division;
 use crate::world::folk::persona::{Them, manner};
@@ -53,7 +54,7 @@ fn nothing_is_in_force_until_the_day_it_is_signed() {
     assert!(!recruiting::sits_there(&w, &w.people[i], Division::FBS, true));
     sports_act::moved(&mut w, i, Division::FBS);
     assert_eq!(w.people[i].roads.act_transfers, 3, "a move before the law never counts");
-    assert_eq!(sports_act::newcomer_budget(&w, j).to_bits(), before.0.to_bits());
+    assert_eq!(sports_act::newcomer_budget(&w, j).same_bits(), before.0.same_bits());
     // The day before it is signed is still the old rules.
     w.act_signed = Some(w.today.add(1));
     assert!(!sports_act::in_force(&w));
@@ -148,7 +149,7 @@ fn the_fund_opens_when_signed_and_deals_count_from_2028() {
     assert!((c.budget - c.school - 20.0e6).abs() < 1.0, "a booster's money is untouched in 2027");
     // Loading the file again changes nothing.
     sports_act::after_load(&mut w);
-    assert_eq!(c.budget.to_bits(), w.programs[j].collective.budget.to_bits());
+    assert_eq!(c.budget.same_bits(), w.programs[j].collective.budget.same_bits());
     // A Group of 5 school shares a small part of the cap: nothing moves.
     assert!(w.programs.iter().all(|p| p.power_four() || p.collective.retention == 0.0));
 
@@ -216,7 +217,7 @@ fn your_desk_keeps_the_fund_for_the_men_you_had() {
     // Everything on the roster at nothing, so the pots are clean.
     desk::clear_deals(&mut w).unwrap();
     let b = desk::budget(&w, j);
-    assert_eq!(b.for_new.to_bits(), b.left.to_bits(), "without the law one number");
+    assert_eq!(b.for_new.same_bits(), b.left.same_bits(), "without the law one number");
     w.programs[j].collective.retention = 8.0e6;
     let b = desk::budget(&w, j);
     assert!((b.left - b.for_new - 8.0e6).abs() < 1.0, "{b:?}");

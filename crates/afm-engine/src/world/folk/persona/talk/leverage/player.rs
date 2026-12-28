@@ -19,6 +19,7 @@ use super::{CASE_BAR, Decides, Factor, Frame, HAND_BAR, Hand, Leverage, NEEDS_BY
 use crate::calendar::text::date_words;
 use crate::calendar::{Date, YearDates};
 use crate::player::PlayingTime;
+use crate::same::Same;
 use crate::world::data::Division;
 use crate::world::folk::bonds::{self, Seat, Step};
 use crate::world::folk::claims::{self, Kind as K, Sheet, words::spot};
@@ -603,7 +604,7 @@ fn your_way_out(w: &World, i: usize, team: Team, road: Road, starter: bool, shee
         let ov = |j: usize| w.people[j].player.overall();
         let mut others: Vec<usize> =
             team.roster(w).into_iter().filter(|&j| j != i && w.people[j].player.position == pos).collect();
-        others.sort_by(|&a, &b| ov(b).total_cmp(&ov(a)).then(a.cmp(&b)));
+        others.sort_by(|&a, &b| ov(b).same_cmp(&ov(a)).then(a.cmp(&b)));
         // The men who start beside him at his spot aren't behind him.
         let starters = crate::world::folk::parts::catalogue::places(w, team, pos).starters;
         let next = others.get(starters.saturating_sub(1)).copied();

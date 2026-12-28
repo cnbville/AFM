@@ -8,6 +8,7 @@
 //! enough installs it in the spring. Sizes are proposed, not confirmed.
 
 use super::{Bank, key, memo, pay};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::Employer;
 use crate::world::stories::TeamKey;
@@ -101,7 +102,7 @@ pub fn words(fp: [u8; 3]) -> String {
 fn best_known(know: &PerSystem) -> [u8; 3] {
     Kind::ALL.map(|kind| {
         let v = kind.common().iter().enumerate();
-        v.max_by(|a, b| know[*a.1].total_cmp(&know[*b.1])).map_or(0, |x| x.0) as u8
+        v.max_by(|a, b| know[*a.1].same_cmp(&know[*b.1])).map_or(0, |x| x.0) as u8
     })
 }
 

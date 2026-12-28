@@ -16,6 +16,7 @@
 use super::deals::{self, Pick, Proposal, Side};
 use crate::calendar::{Date, Kind, Loudness};
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::pro::bargain::{self, Exam, Limits, Package};
 use crate::world::pro::market::{self, Offer};
@@ -333,7 +334,7 @@ pub fn reads(w: &World, id: u32, ask: Ask, paydown: f64, agent: bool) -> Result<
             pass,
         });
     }
-    out.sort_by(|a, b| b.high.total_cmp(&a.high));
+    out.sort_by(|a, b| b.high.same_cmp(&a.high));
     Ok(out)
 }
 
@@ -1326,12 +1327,12 @@ pub fn dumps(w: &World, id: u32) -> Result<(f64, Vec<Dump>), String> {
         }
         if let Some(b) = opts.into_iter().min_by(|a, b| {
             let full = |x: &Dump| x.cost + trades::read_by(w, me, trades::money_price(w, x.dead - kept - paid));
-            full(a).total_cmp(&full(b))
+            full(a).same_cmp(&full(b))
         }) {
             out.push(b);
         }
     }
-    out.sort_by(|a, b| a.cost.total_cmp(&b.cost));
+    out.sort_by(|a, b| a.cost.same_cmp(&b.cost));
     let worth = trades::player_points(w, me, i);
     Ok((worth, out))
 }
@@ -1340,8 +1341,8 @@ pub fn dumps(w: &World, id: u32) -> Result<(f64, Vec<Dump>), String> {
 fn cheapest(w: &World, me: usize, t: usize, mine: &[Pick], need: f64) -> Option<(Vec<Pick>, f64)> {
     let mut v: Vec<(Pick, f64, f64)> =
         mine.iter().map(|p| (*p, deals::pick_points(w, t, p), deals::pick_points(w, me, p))).collect();
-    let single = v.iter().filter(|x| x.1 >= need).min_by(|a, b| a.2.total_cmp(&b.2)).map(|x| (vec![x.0], x.2));
-    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let single = v.iter().filter(|x| x.1 >= need).min_by(|a, b| a.2.same_cmp(&b.2)).map(|x| (vec![x.0], x.2));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1));
     let mut pair: Option<(Vec<Pick>, f64)> = None;
     for a in 0..v.len().min(40) {
         for b in a + 1..v.len().min(40) {
@@ -1481,7 +1482,7 @@ pub fn night_offers(w: &World, id: u32) -> Result<Vec<Night>, String> {
             out.push(Night { club: t, slots, worth, cost });
         }
     }
-    out.sort_by(|a, b| b.worth.total_cmp(&a.worth));
+    out.sort_by(|a, b| b.worth.same_cmp(&a.worth));
     Ok(out)
 }
 

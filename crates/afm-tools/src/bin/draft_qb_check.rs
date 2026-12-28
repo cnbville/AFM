@@ -6,6 +6,7 @@
 //! `draft_qb_check [seed] [history_years] [scale]`; defaults 321, 30, 1.0.
 use afm_engine::player::Level;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::{World, WorldOptions};
 use std::collections::BTreeMap;
 
@@ -75,7 +76,7 @@ fn main() {
         .nfl
         .iter()
         .filter(|t| {
-            let best = t.depth[Position::QB.index()].iter().max_by(|a, b| a.rating.total_cmp(&b.rating));
+            let best = t.depth[Position::QB.index()].iter().max_by(|a, b| a.rating.same_cmp(&b.rating));
             best.is_some_and(|m| m.rating >= 82.0 && m.age <= 30)
         })
         .count();

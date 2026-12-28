@@ -16,6 +16,7 @@ use crate::calendar::date_text;
 use crate::calendar::rules::TransferRule;
 use crate::calendar::zone;
 use crate::calendar::{Date, Event, Kind, Level, Loudness, Moment, Weekday, YearDates, junior_spans};
+use crate::same::Same;
 
 /// Time spent per step, printed each year with AFM_PROFILE set (tooling).
 static PROFILE: std::sync::Mutex<Vec<(&'static str, f64)>> = std::sync::Mutex::new(Vec::new());
@@ -40,7 +41,7 @@ pub(crate) fn print_profile(year: i32) {
         return;
     }
     let mut v = std::mem::take(&mut *PROFILE.lock().unwrap());
-    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1));
     let parts: Vec<String> = v.iter().take(24).map(|(n, t)| format!("{n} {t:.2}s")).collect();
     eprintln!("PROFILE {year}: {}", parts.join(", "));
 }
@@ -1656,7 +1657,7 @@ mod tests {
             (0..w.people.len()).filter(|&i| w.people[i].stage == super::super::Stage::HighSchool).collect();
         men.sort_by(|&a, &b| {
             let o = |i: usize| w.people[i].player.overall();
-            o(b).total_cmp(&o(a)).then(a.cmp(&b))
+            o(b).same_cmp(&o(a)).then(a.cmp(&b))
         });
         men.truncate(2 * fbs.len());
         let half = men.len() / 2;

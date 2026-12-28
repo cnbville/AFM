@@ -18,6 +18,7 @@
 use super::price;
 use super::{Package, Table, Which, Why, across, draw, kept, longest, words, your_job};
 use crate::calendar::{Date, date_text};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Contract, Employer, Role};
 use crate::world::folk::boss::{self, AskKind};
@@ -560,7 +561,7 @@ pub fn worth(w: &World, t: &Table, p: &Package) -> Worth {
     let july = if w.today < Date::ymd(y, 7, 1) { y } else { y + 1 };
     let here = if t.why == Why::Job { from } else { market::your_job(w).map_or(from, |j| j.first_season()) };
     let raised = july.max(here + 1);
-    let pay = |season: i32| p.salary * step.powi((season - raised + 1).max(0));
+    let pay = |season: i32| p.salary * step.same_powi((season - raised + 1).max(0));
     let left = pay(from) * f64::from(years - 1);
     // The college sports law's cap on both buyouts, a year of the pay then.
     let cap = |pay: f64, owed: f64| {

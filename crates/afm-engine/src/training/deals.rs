@@ -18,6 +18,7 @@ mod tests;
 use crate::calendar::Date;
 use crate::calendar::anchors::league_year_day;
 use crate::player::{Personality, Trait};
+use crate::same::Same;
 use crate::world::Person;
 use crate::world::pro::money::{Contract, Kind};
 
@@ -50,6 +51,23 @@ fn for_the_next(p: &Personality) -> f64 {
 /// most men, 30% of it at the end).
 pub fn after_a_big_deal(p: &Personality) -> f64 {
     -0.36 * smooth(for_the_money(p), -0.2, 1.8)
+}
+
+/// What a big new deal would do to him, in words: the one place that says
+/// it. Only a coach's Judging Character may show it (Cain, 26 December
+/// 2026), so no screen, file, agent or talk reads this until that attribute
+/// is built.
+pub fn would_do(p: &Personality) -> &'static str {
+    let left = after_a_big_deal(p).same_exp();
+    if left > 0.97 {
+        "He'd be the same man the day after he signs."
+    } else if left > 0.9 {
+        "He'd ease off a little with the money in the bank."
+    } else if left > 0.8 {
+        "He'd do less of the extra work once he's paid."
+    } else {
+        "He's working for this contract. Once he's paid, much of the extra work stops."
+    }
 }
 
 /// What the last year of his deal adds to it, as a logarithm.

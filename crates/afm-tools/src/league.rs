@@ -16,6 +16,7 @@
 //! The engine's own reference men (`synthetic::typical` and the rest) stay
 //! where they were: they are part of how a career's games play.
 
+use afm_engine::same::Same;
 use std::sync::{Arc, LazyLock};
 
 use afm_engine::Rng;
@@ -99,7 +100,7 @@ fn pool(level: Level) -> Pool {
         }
     }
     for men in &mut out {
-        men.sort_by(|a, b| a.overall.total_cmp(&b.overall).then(a.player.id.cmp(&b.player.id)));
+        men.sort_by(|a, b| a.overall.same_cmp(&b.overall).then(a.player.id.cmp(&b.player.id)));
     }
     out
 }

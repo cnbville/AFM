@@ -17,6 +17,7 @@ use super::{
 use crate::calendar::{Date, Level};
 use crate::player::PlayingTime;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::coach::{Employer, Role};
 use crate::world::data::Division;
 use crate::world::eligibility::years_done;
@@ -256,7 +257,7 @@ fn qb_battle(w: &mut World, t: TeamKey) {
     }
     let inc = incumbent(w, t, &qbs);
     let Some(chal) =
-        qbs.iter().copied().filter(|&i| i != inc).max_by(|&a, &b| ovr(w, a).total_cmp(&ovr(w, b)).then(b.cmp(&a)))
+        qbs.iter().copied().filter(|&i| i != inc).max_by(|&a, &b| ovr(w, a).same_cmp(&ovr(w, b)).then(b.cmp(&a)))
     else {
         return;
     };
@@ -575,7 +576,7 @@ fn final_seasons_college(w: &mut World, teams: &[TeamKey]) {
             }
         }
     }
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     for (_, i, t) in v.into_iter().take(25) {
         let mut s = player_spot(w, K::FinalSeason, i).public();
         if let Some(e) = regular_end(w, t) {
@@ -978,7 +979,7 @@ fn qb_controversy(w: &mut World, t: TeamKey) {
         return;
     }
     let qbs = at(w, t, Position::QB);
-    let Some(b) = qbs.iter().copied().filter(|&j| j != i).max_by(|&a, &b| ovr(w, a).total_cmp(&ovr(w, b))) else {
+    let Some(b) = qbs.iter().copied().filter(|&j| j != i).max_by(|&a, &b| ovr(w, a).same_cmp(&ovr(w, b))) else {
         return;
     };
     let close_behind = ovr(w, b) >= ovr(w, i) - 3.0 || (w.people[b].stars >= 4 && years_done(w, &w.people[b]) <= 1);
@@ -1208,7 +1209,7 @@ fn heisman(w: &mut World, d: Date) {
             (qb + ground + wins * 8.0, id)
         })
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let (Some(&(a, lead)), Some(&(b, rival))) = (v.first(), v.get(1)) else { return };
     if a < 1.15 * b {
         return;
@@ -1381,7 +1382,7 @@ fn mvp(w: &mut World) {
             v.push((score, i));
         }
     }
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let (Some(&(a, i)), Some(&(b, j))) = (v.first(), v.get(1)) else { return };
     if a < 1.12 * b {
         return;
@@ -1411,7 +1412,7 @@ fn nfl_races(w: &mut World) {
     for div in 0..8 {
         let mut v: Vec<usize> =
             (0..n).filter(|&t| s.active.get(t).copied().unwrap_or(false) && s.div[t] == div).collect();
-        v.sort_by(|&a, &b| pct(b).total_cmp(&pct(a)).then(a.cmp(&b)));
+        v.sort_by(|&a, &b| pct(b).same_cmp(&pct(a)).then(a.cmp(&b)));
         if let (Some(&a), Some(&b)) = (v.first(), v.get(1))
             && s.wins[a] <= s.wins[b] + 1
         {
@@ -1422,7 +1423,7 @@ fn nfl_races(w: &mut World) {
     for conf in 0..2 {
         let mut v: Vec<usize> =
             (0..n).filter(|&t| s.active.get(t).copied().unwrap_or(false) && s.conf[t] == conf).collect();
-        v.sort_by(|&a, &b| pct(b).total_cmp(&pct(a)).then(a.cmp(&b)));
+        v.sort_by(|&a, &b| pct(b).same_cmp(&pct(a)).then(a.cmp(&b)));
         let line = if year >= 2020 { 7 } else { 6 };
         bubble.extend(v.into_iter().skip(line - 2).take(4));
     }
@@ -1748,7 +1749,7 @@ fn pair_stories(w: &mut World, g: &Coming, side: usize) {
         tell(w, s);
     } else if g.rivalry.is_some() && roll(w, 0xB0AD, tcode(t) ^ pair) < 0.05 {
         let roster = super::roster(w, t);
-        if let Some(&i) = roster.iter().max_by(|&&a, &&b| ovr(w, a).total_cmp(&ovr(w, b)).then(b.cmp(&a))) {
+        if let Some(&i) = roster.iter().max_by(|&&a, &&b| ovr(w, a).same_cmp(&ovr(w, b)).then(b.cmp(&a))) {
             let s = spot(w, K::BulletinBoard).lead(Who::Player(pid(w, i)));
             tell(w, s);
         }
@@ -1785,7 +1786,7 @@ fn revenge_player(w: &World, t: TeamKey, o: TeamKey) -> Option<usize> {
                 _ => false,
             }
         })
-        .max_by(|&a, &b| ovr(w, a).total_cmp(&ovr(w, b)).then(b.cmp(&a)))
+        .max_by(|&a, &b| ovr(w, a).same_cmp(&ovr(w, b)).then(b.cmp(&a)))
 }
 
 /// Senior day: the best senior's last home game.
@@ -1806,7 +1807,7 @@ fn last_home_game(w: &mut World, t: TeamKey, date: Date) {
     let Some(&i) = roster
         .iter()
         .filter(|&&i| senior(w, i) && w.people[i].last_role == Some(PlayingTime::Starter))
-        .max_by(|&&a, &&b| ovr(w, a).total_cmp(&ovr(w, b)).then(b.cmp(&a)))
+        .max_by(|&&a, &&b| ovr(w, a).same_cmp(&ovr(w, b)).then(b.cmp(&a)))
     else {
         return;
     };

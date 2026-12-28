@@ -12,6 +12,7 @@
 //! man at a position in a fall, that position is yours for that fall; the
 //! positions you haven't touched keep following your chart.
 
+use afm_engine::same::Same;
 use afm_engine::text::upper_first;
 use std::collections::{HashMap, HashSet};
 
@@ -292,7 +293,7 @@ pub(crate) fn why(w: &World, t: TeamRef, ctx: &Ctx, pos: Position, spot: &str, o
             (q != pos, -mid(own_read(w, t, i)).unwrap_or(0.0), i, c)
         })
         .collect();
-    alts.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    alts.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.same_cmp(&b.1)));
     // Six men, and every recruit coming at the position on top of them:
     // the men you plan with.
     let mut n = 0;
@@ -518,7 +519,7 @@ pub(crate) fn pos_view(w: &World, plan: &Plan, args: &Value) -> Result<Value, St
         .filter(|&i| w.people[i].player.position == pos && !seen.contains(&w.people[i].player.id))
         .map(|i| (-mid(own_read(w, t, i)).unwrap_or(0.0), i))
         .collect();
-    rest.sort_by(|a, b| a.0.total_cmp(&b.0));
+    rest.sort_by(|a, b| a.0.same_cmp(&b.0));
     order.extend(rest.iter().map(|&(_, i)| w.people[i].player.id));
     let rows: Vec<Value> = order
         .iter()

@@ -17,6 +17,7 @@ use crate::game::sim::InjuryKind;
 use crate::open_learning::GONE_STALE;
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 use crate::world::data::Division;
 use crate::world::progress;
 use crate::world::{Stage, World};
@@ -768,7 +769,7 @@ pub fn test_row(p: &crate::player::Player, key: u64) -> TestRow {
         let d = crate::body::Drills { weight: 220.0, strength, lift, ..base };
         let at_220 = d.expected().bench + noise;
         if at_220 >= 1.0 {
-            225.0 * (1.0 + at_220 / 30.0) * (wt.max(100.0) / 220.0).powf(0.67)
+            225.0 * (1.0 + at_220 / 30.0) * (wt.max(100.0) / 220.0).same_powf(0.67)
         } else {
             (wt * clamp(0.55 + 0.011 * (strength - 25.0), 0.45, 1.6)).min(220.0)
         }
@@ -1485,7 +1486,7 @@ pub fn roles(w: &World, st: &SeatTeam) -> HashMap<usize, Role> {
         list.sort_by(|&a, &b| {
             let ka = order.iter().position(|&id| id == w.people[a].player.id).unwrap_or(usize::MAX);
             let kb = order.iter().position(|&id| id == w.people[b].player.id).unwrap_or(usize::MAX);
-            ka.cmp(&kb).then(w.people[b].player.overall().total_cmp(&w.people[a].player.overall()))
+            ka.cmp(&kb).then(w.people[b].player.overall().same_cmp(&w.people[a].player.overall()))
         });
         let s = crate::world::folk::parts::catalogue::your_places(w, pos);
         for (k, i) in list.into_iter().enumerate() {
@@ -1757,7 +1758,7 @@ pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes:
             crate::player::PlayingTime::Rotation => 0.55,
             _ => 0.0,
         });
-        crate::development::reps_ratio(share).powf(rating.profile().experience) - 1.0
+        crate::development::reps_ratio(share).same_powf(rating.profile().experience) - 1.0
     } else {
         0.0
     };
@@ -2124,7 +2125,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
     // mobility work's looser soft tissue.
     w.training.my_risk = if st.tier == Tier::Pro && !own_time && neutral_field > 0.0 {
         let risk = ((full_week + 10.0) / (neutral_full + 10.0)).sqrt()
-            * ((field_week + 30.0) / (neutral_field + 30.0)).powf(0.3);
+            * ((field_week + 30.0) / (neutral_field + 30.0)).same_powf(0.3);
         (clamp(risk, 0.5, 2.0) * (0.77 + 0.23 * limber(&pw))) as f32
     } else {
         0.0
@@ -2446,7 +2447,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             let obey = crate::tendencies::obey_chance(disc, p.player.personality.coachability, 0.5, 10.0);
             let v = p.player.tend.get(tend);
             let gap = target as f64 - v;
-            let step = gap.signum() * gap.abs().min(per_week * obey);
+            let step = gap.same_signum() * gap.abs().min(per_week * obey);
             p.player.tend.coach(tend, v + step);
             if (v + step - target as f64).abs() < 0.5 && gap.abs() >= 0.5 {
                 notes.push((id, "position", format!("has the habit where we want it ({})", tend.label())));
@@ -2463,7 +2464,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
                 * fuel
                 * kitchen
                 * sworn;
-            let step = gap.signum() * gap.abs().min(rate);
+            let step = gap.same_signum() * gap.abs().min(rate);
             if step.abs() > 0.05 {
                 body_change(&mut p.player, step);
             }
@@ -3082,7 +3083,8 @@ pub fn injury_chance(
     spike: f64,
 ) -> f64 {
     let prone = 0.42 + proneness / 18.0;
-    1.0 - (1.0 - practice_rate(tier, block) * contact * prone * exposure * soft_tissue(spike).sqrt()).powf(practices)
+    1.0 - (1.0 - practice_rate(tier, block) * contact * prone * exposure * soft_tissue(spike).sqrt())
+        .same_powf(practices)
 }
 
 /// The factor on a practice injury's chance that keeps every kind but the
@@ -3237,7 +3239,7 @@ fn practice_injuries(
     if practices == 0.0 {
         return 0;
     }
-    let contact = ((full + 10.0) / (neutral_full + 10.0)).powf(0.7);
+    let contact = ((full + 10.0) / (neutral_full + 10.0)).same_powf(0.7);
     let limber = limber(pw);
     let med = 1.0;
     // The strength staff's guard on muscle strains and backs (minor bug
@@ -3350,11 +3352,13 @@ fn install_week(w: &mut World, pw: &PlannedWeek) {
         match w.training.installs.iter_mut().find(|i| i.key == k) {
             Some(i) => {
                 i.reps += reps;
-                i.level = (1.0 - (-(i.reps as f64) / 60.0).exp()) as f32;
+                i.level = (1.0 - (-(i.reps as f64) / 60.0).same_exp()) as f32;
             }
-            None => {
-                w.training.installs.push(Install { key: k, reps, level: (1.0 - (-(reps as f64) / 60.0).exp()) as f32 })
-            }
+            None => w.training.installs.push(Install {
+                key: k,
+                reps,
+                level: (1.0 - (-(reps as f64) / 60.0).same_exp()) as f32,
+            }),
         }
     }
 }
@@ -3377,7 +3381,7 @@ fn block_report(w: &mut World, st: &SeatTeam, d: Date, block: Block) {
         ),
     ));
     let mut moved = w.training.moved.clone();
-    moved.sort_by(|a, b| b.1.total_cmp(&a.1));
+    moved.sort_by(|a, b| b.1.same_cmp(&a.1));
     let name = |id: u32| w.people.iter().find(|p| p.player.id == id).map_or(String::new(), |p| p.name.clone());
     let up: Vec<String> = moved.iter().take(3).filter(|m| m.1 > 0.3).map(|m| name(m.0)).collect();
     if !up.is_empty() {

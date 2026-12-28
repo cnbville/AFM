@@ -10,6 +10,7 @@
 //! Every solve starts cold, so a board drawn in a loaded career is the
 //! board the career would have drawn without the save.
 
+use crate::same::Same;
 use rayon::prelude::*;
 
 /// Levels with a middle of their own: the FBS, the FCS, everything below.
@@ -154,7 +155,7 @@ impl Side {
 
 /// `1 / (1 + e^(−x))`.
 fn chance(x: f64) -> f64 {
-    1.0 / (1.0 + (-x).exp())
+    1.0 / (1.0 + (-x).same_exp())
 }
 
 /// Blocks, won or lost: the chance that a wins is
@@ -171,7 +172,7 @@ pub fn blocks(pairs: &[Pair], spread: [f64; 2], level_a: &[u8], level_b: &[u8], 
     let sides = [Side::new(pairs, level_a.len(), level_a, true), Side::new(pairs, level_b.len(), level_b, false)];
     let all: f64 = pairs.iter().map(|p| p.n).sum();
     let won = (pairs.iter().map(|p| p.sum).sum::<f64>() / all).clamp(0.5 / all, 1.0 - 0.5 / all);
-    let mut m = (won / (1.0 - won)).ln();
+    let mut m = (won / (1.0 - won)).same_ln();
     let mut e = [vec![0.0; level_a.len()], vec![0.0; level_b.len()]];
     let mut mid = [[0.0; LEVELS]; 2];
     let pull = [1.0 / (spread[0] * spread[0]), 1.0 / (spread[1] * spread[1])];

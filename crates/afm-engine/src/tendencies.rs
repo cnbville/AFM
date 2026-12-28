@@ -14,6 +14,7 @@ use crate::game::roster::{Front, OffScheme};
 use crate::player::{Level, Personality};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::rng::{Rng, clamp, round_half_up};
+use crate::same::Same;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
@@ -446,7 +447,7 @@ impl Style {
 
     /// The pull's size: a moulding staff doubles it, an adapting one halves it.
     pub fn mould_factor(&self) -> f64 {
-        2f64.powf((self.mould - MID) / 9.5)
+        2f64.same_powf((self.mould - MID) / 9.5)
     }
 
     /// Where this style pulls a tendency, if it pulls it at all.
@@ -604,14 +605,14 @@ pub fn develop_year(t: &mut Tendencies, a: &Attributes, takes: f64, age: u32, ct
             // it costs him.
             let beyond = (gap.abs() - STYLE_BAND).max(0.0);
             // Results teach: about a point a year when they are clear.
-            natural += gap.signum() * beyond.min(1.0 * learn) * if beyond > 1.0 { 1.0 } else { 0.5 };
+            natural += gap.same_signum() * beyond.min(1.0 * learn) * if beyond > 1.0 { 1.0 } else { 0.5 };
             // Coaching takes off what hurts him, to the edge of the band; a
             // weak coach lets it grow.
             if beyond > 0.0 {
                 coached += if coach >= 0.0 {
-                    gap.signum() * (beyond - natural.abs()).max(0.0).min(coach)
+                    gap.same_signum() * (beyond - natural.abs()).max(0.0).min(coach)
                 } else {
-                    -gap.signum() * -coach
+                    -gap.same_signum() * -coach
                 };
             }
         }
@@ -623,7 +624,7 @@ pub fn develop_year(t: &mut Tendencies, a: &Attributes, takes: f64, age: u32, ct
             .flatten()
         {
             let gap = target - v;
-            natural += gap.signum() * (gap.abs() - STYLE_BAND).max(0.0).min(pull);
+            natural += gap.same_signum() * (gap.abs() - STYLE_BAND).max(0.0).min(pull);
         }
         // A little drift of his own while he is young.
         natural += r.normal(0.0, 0.35) * settle;
@@ -839,7 +840,7 @@ pub fn fit_note(t: &Tendencies, a: &Attributes, pos: Position, level: Level, sty
         .iter()
         .map(|&k| (k, misfit(k, t.get(k), a, level)))
         .filter(|x| x.1.abs() >= 3.5)
-        .max_by(|x, y| x.1.abs().total_cmp(&y.1.abs()));
+        .max_by(|x, y| x.1.abs().same_cmp(&y.1.abs()));
     if let Some((k, m)) = worst {
         let why = if m > 0.0 { "more than his tools pay for" } else { "his tools could do more" };
         let (lo, hi) = k.ends();
@@ -849,7 +850,7 @@ pub fn fit_note(t: &Tendencies, a: &Attributes, pos: Position, level: Level, sty
         .iter()
         .filter_map(|&k| style.target(k).map(|s| (k, s, t.get(k))))
         .filter(|x| (x.1 - MID).abs() >= 3.0 && (x.2 - MID) * (x.1 - MID) > 0.0 && (x.2 - x.1).abs() < 3.0)
-        .max_by(|x, y| (x.1 - MID).abs().total_cmp(&(y.1 - MID).abs()));
+        .max_by(|x, y| (x.1 - MID).abs().same_cmp(&(y.1 - MID).abs()));
     best.map(|(k, s, _)| {
         let (lo, hi) = k.ends();
         format!("Fits your style: {}", if s > MID { hi } else { lo })

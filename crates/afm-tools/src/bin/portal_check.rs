@@ -13,6 +13,7 @@
 //! Power Four, 60% played fewer games than the year before, 16% more and one
 //! in ten not at all; of all FBS transfers 46% played more, 36% fewer.
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 use std::time::Instant;
@@ -58,7 +59,7 @@ impl Err {
         self.sum / self.n.max(1) as f64
     }
     fn sd(&self) -> f64 {
-        (self.sq / self.n.max(1) as f64 - self.mean().powi(2)).max(0.0).sqrt()
+        (self.sq / self.n.max(1) as f64 - self.mean().same_powi(2)).max(0.0).sqrt()
     }
 }
 

@@ -6,6 +6,7 @@
 //! moves your way, checked after the next game both ways).
 
 use super::legacy::seat;
+use crate::same::Same;
 use crate::world::folk::Team;
 use crate::world::folk::dialogue::{self, Case};
 use crate::world::folk::scene::{self, Heard, Kind, Scene, Who};
@@ -150,7 +151,7 @@ fn spread(w: &mut World, k: usize, worry: bool) -> f64 {
         own::interview_traits(w, id, &mut t);
         let i = crate::world::scouting::place(w, id).unwrap();
         assert!(t[k].seen);
-        sq += (t[k].centre - file::trait_value(&w.people[i], k)).powi(2);
+        sq += (t[k].centre - file::trait_value(&w.people[i], k)).same_powi(2);
     }
     (sq / ids.len() as f64).sqrt()
 }

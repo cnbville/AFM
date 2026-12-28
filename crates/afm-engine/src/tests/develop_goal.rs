@@ -7,6 +7,7 @@
 use crate::attributes::Attr;
 use crate::player::{DepthLabel, Level, OptF64, OptIdx, PlayingTime, SeasonRecord};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::tests::legacy::seat;
 use crate::world::data::Division;
 use crate::world::folk::boss::{self, Goal, GoalKind};
@@ -165,15 +166,15 @@ fn each_man_is_read_against_men_his_age_who_started_where_he_did() {
     // Elsewhere the men who started the year low grew 4 points; the ones
     // who started high didn't grow.
     let mut by: Vec<usize> = peers.clone();
-    by.sort_by(|&a, &b| w.people[a].player.overall().total_cmp(&w.people[b].player.overall()));
+    by.sort_by(|&a, &b| w.people[a].player.overall().same_cmp(&w.people[b].player.overall()));
     for (k, &i) in by.iter().enumerate() {
         w.people[i].player.history.pop();
         row(&mut w, i, if k < by.len() / 2 { 4.0 } else { 0.0 });
     }
     take(&mut w, team);
     let overall = |w: &World, i: usize| w.people[i].player.overall();
-    let low = *men.iter().min_by(|&&a, &&b| overall(&w, a).total_cmp(&overall(&w, b))).unwrap();
-    let high = *men.iter().max_by(|&&a, &&b| overall(&w, a).total_cmp(&overall(&w, b))).unwrap();
+    let low = *men.iter().min_by(|&&a, &&b| overall(&w, a).same_cmp(&overall(&w, b))).unwrap();
+    let high = *men.iter().max_by(|&&a, &&b| overall(&w, a).same_cmp(&overall(&w, b))).unwrap();
     // Two points is short of what men who started where he did grew.
     grow(&mut w, low, 2.0);
     assert_eq!(develop::count(&w, team, year).grew, 0);

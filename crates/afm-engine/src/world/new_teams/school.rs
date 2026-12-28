@@ -7,6 +7,7 @@
 
 use crate::calendar::{Event, Kind, Level, Loudness};
 use crate::rng::Rng;
+use crate::same::Same;
 use crate::world::high_school::HighSchool;
 use crate::world::season::key_uniform;
 use crate::world::{Stage, World};
@@ -85,7 +86,7 @@ fn pick_parent(w: &World, s: usize, rng: &mut Rng) -> Option<usize> {
             let x = &w.high_schools[h];
             !x.private && x.enrollment >= MIN_PARENT && w.new_teams.school(h).is_none_or(|n| n.opens < w.year)
         })
-        .map(|&h| (h, (w.high_schools[h].enrollment as f64).powi(2)))
+        .map(|&h| (h, (w.high_schools[h].enrollment as f64).same_powi(2)))
         .collect();
     (!pool.is_empty()).then(|| rng.weighted(&pool))
 }

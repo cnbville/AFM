@@ -28,6 +28,7 @@
 use super::scenes;
 use crate::calendar::date_text;
 use crate::calendar::{Date, Moment, Weekday};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::ground::week::{self as gweek, Slot, SlotKind};
 
@@ -265,7 +266,7 @@ pub fn suggest(w: &World, prog: usize, monday: Date) -> Vec<(u32, bool, String)>
         };
         v.push((score, d.id, lead, why));
     }
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.into_iter().map(|x| (x.1, x.2, x.3)).collect()
 }
 

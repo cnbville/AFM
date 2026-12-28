@@ -42,6 +42,7 @@ use crate::game::GameTeam;
 use crate::game::stats::GameStats;
 use crate::game::week::{Part, WeekPlan, Why, step_of};
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 use crate::text::upper_first;
 
 /// What he said to your case.
@@ -526,7 +527,7 @@ fn reasons(w: &World, r: &HisRead, hc: usize, p: Part, want: i8, from: i8) -> Ve
     if let Some((x, words)) = r.why.film(p, more) {
         told.push((x, words));
     }
-    told.sort_by(|a, b| b.0.total_cmp(&a.0));
+    told.sort_by(|a, b| b.0.same_cmp(&a.0));
     told.truncate(2);
     let mut out: Vec<String> = told.into_iter().map(|t| t.1).collect();
     if out.is_empty() {
@@ -712,7 +713,7 @@ pub fn weigh(w: &World, team: &GameTeam, n: &Next, side: usize, hc: usize, x: &W
         });
     }
     let odds = CASE_BASE + points.iter().map(|p| p.by).sum::<f64>();
-    Weigh { chance: 1.0 / (1.0 + (-odds).exp()), points }
+    Weigh { chance: 1.0 / (1.0 + (-odds).same_exp()), points }
 }
 
 /// What he says to your case: about the thing that weighed most his way or
@@ -723,7 +724,7 @@ fn answer_words(ans: Answer, x: &Wish, r: &Weigh) -> String {
         Answer::Yes => (0, 1.0),
         Answer::No => (1, -1.0),
     };
-    let most = r.points.iter().filter(|p| way * p.by >= 0.3).max_by(|a, b| (way * a.by).total_cmp(&(way * b.by)));
+    let most = r.points.iter().filter(|p| way * p.by >= 0.3).max_by(|a, b| (way * a.by).same_cmp(&(way * b.by)));
     most.map_or(PLAIN, |p| p.says)[k].to_string()
 }
 
@@ -791,7 +792,7 @@ fn wants(w: &World, side: usize, hc: usize, made: &WeekMade, his: &WeekPlan) -> 
         })
         .filter(|x| x.want != x.from)
         .collect();
-    out.sort_by(|a, b| b.over.total_cmp(&a.over));
+    out.sort_by(|a, b| b.over.same_cmp(&a.over));
     out
 }
 

@@ -6,6 +6,7 @@
 
 use super::legacy::seat;
 use crate::calendar::{Date, Weekday};
+use crate::same::Same;
 use crate::world::background::HomeNews;
 use crate::world::data::Division;
 use crate::world::folk::life::{self, Event, Happening};
@@ -126,7 +127,7 @@ fn it_pushes_a_man_far_from_home_and_holds_one_near_it() {
     let by = |w: &World, far: bool| {
         (0..w.programs.len())
             .max_by(|&a, &b| {
-                let o = miles(w, a).total_cmp(&miles(w, b));
+                let o = miles(w, a).same_cmp(&miles(w, b));
                 if far { o } else { o.reverse() }
             })
             .unwrap()

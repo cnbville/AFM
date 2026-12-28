@@ -2,6 +2,7 @@
 //! (topics 1-3). The offense goes toward +x from `los`.
 
 use super::geom::{DT, V2, back_line, end_line, goal, mid, sq_ge, sq_lt, v2, width};
+use crate::same::Same;
 
 /// Extra bust chance per road offensive player per snap at full crowd
 /// noise (trial 4 topic 3).
@@ -1028,7 +1029,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
     // fixed bounds, so nearly every college and pro starter sold it alike;
     // proposed, not confirmed).
     let typ_hands = sim.typical_passer(Attr::BallHandling);
-    let sell = (SELL_PER_POINT * (sim.agents[qb].a(Attr::BallHandling) - typ_hands)).exp();
+    let sell = (SELL_PER_POINT * (sim.agents[qb].a(Attr::BallHandling) - typ_hands)).same_exp();
     // Recognition is read against the level, as the offense's timing is
     // (trial 9 finding 2): on the raw scale an average NFL defender read a
     // run 0.14 s sooner than an average FBS one while the blocking and the
@@ -1156,7 +1157,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
     // points over the typical best of them, and its busts are what the
     // league's coverage was sized with.
     let best = [DSlot::Mike, DSlot::FS, DSlot::SS].map(|d| own(d, Attr::Communication)).into_iter().fold(0.0, f64::max);
-    let def_call = clamp(1.0 - 0.006 * (best + 4.0 - 60.0), 0.75, 1.25) * (-CALL_BUST * said).exp();
+    let def_call = clamp(1.0 - 0.006 * (best + 4.0 - 60.0), 0.75, 1.25) * (-CALL_BUST * said).same_exp();
     for i in 0..sim.agents.len() {
         let gp = sim.player(i);
         let iq = gp.a(Attr::FootballIq);
@@ -1256,7 +1257,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 + if read_front { 0.0 } else { 0.05 * tac.novelty }
                 + JOB_MISFIT * s.new_job.get(sim.agents[i].p).copied().unwrap_or(0.0) as f64;
             // He fits where the call puts him.
-            let p = p * prep * (-CALL_FIT * said).exp();
+            let p = p * prep * (-CALL_FIT * said).same_exp();
             if sim.rng.chance(clamp(p, 0.01, 0.35)) {
                 sim.agents[i].misfit = true;
                 let id = sim.agents[i].id;
@@ -1926,7 +1927,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     sim.notes.fumbled = Some(sim.agents[center].id);
                 }
                 let ang = sim.rng.range(-std::f64::consts::PI, std::f64::consts::PI);
-                let spin = v2(ang.cos(), ang.sin());
+                let spin = v2(ang.same_cos(), ang.same_sin());
                 let (pos, vel) = if !gun {
                     (q + spin.scale(0.3), spin.scale(sim.rng.range(0.5, 2.5)))
                 } else if his {
@@ -2062,7 +2063,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 let me = sim.agents[i].pos;
                 let d = me.dist(to);
                 let left = (arrive - t).max(DT);
-                let speed = (d / left).min(sim.agents[i].vmax);
+                let speed = (d / left).min(sim.agents[i].vmax * FIELD_PACE);
                 // The heading from the same distance (`toward`).
                 let want = toward(me, to, d).scale(speed);
                 let want = inside_lines(&sim.agents[i], want, 0.3);
@@ -2464,7 +2465,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                                             None
                                         }
                                     })
-                                    .min_by(|a, b| b.2.cmp(&a.2).then(b.3.cmp(&a.3)).then(a.1.total_cmp(&b.1)))
+                                    .min_by(|a, b| b.2.cmp(&a.2).then(b.3.cmp(&a.3)).then(a.1.same_cmp(&b.1)))
                                     .map(|(k, d, _, _)| (k, d));
                                 if let Some((k, d)) = help {
                                     if d < 1.4 {
@@ -2668,7 +2669,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                         .filter(|&k| {
                             is_line(sim.agents[k].label) && sim.agents[k].pos.x - los > s.tac.downfield && !locked(k)
                         })
-                        .max_by(|&a, &b| sim.agents[a].pos.x.total_cmp(&sim.agents[b].pos.x));
+                        .max_by(|&a, &b| sim.agents[a].pos.x.same_cmp(&sim.agents[b].pos.x));
                     if !run_play {
                         for k in 0..off_n {
                             if is_line(sim.agents[k].label) && sim.agents[k].pos.x - los > s.tac.downfield && locked(k)
@@ -2793,6 +2794,25 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 sim.agents[qb].job = Job::Carrier;
                 aim = None;
             }
+        }
+
+        // Who does what on a pass, as it starts.
+        if s.routes && pass.is_some() && sim.notes.pass_jobs.is_empty() {
+            sim.notes.pass_jobs = sim
+                .agents
+                .iter()
+                .filter_map(|a| {
+                    let job = match &a.job {
+                        Job::Route { name, .. } => *name,
+                        Job::Man { .. } => "man",
+                        Job::Zone { deep: true, .. } => "deep",
+                        Job::Zone { .. } => "under",
+                        Job::Rush { .. } => "rush",
+                        _ => return None,
+                    };
+                    Some((a.id, job))
+                })
+                .collect();
         }
 
         // The routes, until the ball comes out or the passer gives up on
@@ -3435,7 +3455,7 @@ fn return_jobs(sim: &mut Sim, s: &Snap, off_n: usize, slots: &[Option<DSlot>], r
                 let near = gunners
                     .iter()
                     .copied()
-                    .min_by(|&a, &b| sim.agents[a].pos.dist(me).total_cmp(&sim.agents[b].pos.dist(me)));
+                    .min_by(|&a, &b| sim.agents[a].pos.dist(me).same_cmp(&sim.agents[b].pos.dist(me)));
                 match near {
                     Some(g) => {
                         gunners.retain(|&x| x != g);
@@ -3616,7 +3636,7 @@ fn drill_spots(s: &Snap, agents: &mut [Agent], roles: &[Option<ORole>], spots: &
                 agents[qb].pos = v2(los - 7.0, by);
             }
             let side = if wide.abs() > 0.3 {
-                wide.signum()
+                wide.same_signum()
             } else if rng.chance(0.5) {
                 1.0
             } else {
@@ -3632,7 +3652,7 @@ fn drill_spots(s: &Snap, agents: &mut [Agent], roles: &[Option<ORole>], spots: &
         Drill::Routes => {
             let corner = matches!(s.defense.first(), Some((DSlot::CBL | DSlot::CBR | DSlot::NCB | DSlot::DCB, _)));
             let press = rng.chance(if corner { 0.5 } else { 0.25 });
-            let inside = if wide.abs() > 0.3 { -wide.signum() } else { 1.0 };
+            let inside = if wide.abs() > 0.3 { -wide.same_signum() } else { 1.0 };
             let (off, lean) = match (press, corner) {
                 (true, _) => (1.0, 0.3 * inside),
                 (false, true) => (6.5, -0.8 * inside),
@@ -3740,8 +3760,8 @@ fn align_defense(s: &Snap, agents: &[Agent], roles: &[Option<ORole>], travel: bo
             if pos.y > by { left.push(pos) } else { right.push(pos) }
         }
     }
-    left.sort_by(|a, b| b.y.total_cmp(&a.y));
-    right.sort_by(|a, b| a.y.total_cmp(&b.y));
+    left.sort_by(|a, b| b.y.same_cmp(&a.y));
+    right.sort_by(|a, b| a.y.same_cmp(&b.y));
     // Press in man; a Cover 2 corner rolls up to about 5 yards (a cloud
     // corner: he jams, then takes the flat); other zones play off. (Cover 2
     // corners pressed at the line and squatted every short throw: quick outs
@@ -4065,7 +4085,7 @@ fn assign_defense(
     let n = sim.agents.len();
     // Eligible receivers, outside in on each side.
     let mut recv: Vec<usize> = (0..off_n).filter(|&i| roles[i].is_some_and(|r| r.is_receiver())).collect();
-    recv.sort_by(|&a, &b| (sim.agents[b].pos.y - by).abs().total_cmp(&(sim.agents[a].pos.y - by).abs()));
+    recv.sort_by(|&a, &b| (sim.agents[b].pos.y - by).abs().same_cmp(&(sim.agents[a].pos.y - by).abs()));
     // The back, split out of an empty backfield.
     let split = (0..off_n).find(|&i| roles[i] == Some(ORole::RB) && s.call.formation.set == Set::Empty);
     let mut taken: Vec<usize> = Vec::new();
@@ -4075,7 +4095,7 @@ fn assign_defense(
         recv.iter()
             .copied()
             .filter(|r| !taken.contains(r) && (sim.agents[*r].pos.y - by) * side > 0.0)
-            .max_by(|&a, &b| ((sim.agents[a].pos.y - by) * side).total_cmp(&((sim.agents[b].pos.y - by) * side)))
+            .max_by(|&a, &b| ((sim.agents[a].pos.y - by) * side).same_cmp(&((sim.agents[b].pos.y - by) * side)))
     };
     // Who rushes (topic 3): the line, plus blitzers.
     let mut blitzers: Vec<DSlot> = match s.dcall.pressure {
@@ -4353,7 +4373,7 @@ fn assign_defense(
         let me = sim.agents[i].pos;
         let mate = (off_n..n)
             .filter(|&k| k != i && !sim.agents[k].bust && covers(&sim.agents[k].job))
-            .min_by(|&a, &b| sim.agents[a].pos.dist(me).total_cmp(&sim.agents[b].pos.dist(me)));
+            .min_by(|&a, &b| sim.agents[a].pos.dist(me).same_cmp(&sim.agents[b].pos.dist(me)));
         sim.agents[i].job = match mate.map(|k| sim.agents[k].job.clone()) {
             Some(Job::Man { target, .. }) => man_job(sim, i, target),
             Some(z) => z,
@@ -4385,7 +4405,7 @@ fn assign_defense(
         };
         let helper = (off_n..n)
             .filter(|&i| matches!(sim.agents[i].job, Job::Zone { deep: true, .. }))
-            .min_by(|&a, &c| (sim.agents[a].pos.y - ry).abs().total_cmp(&(sim.agents[c].pos.y - ry).abs()));
+            .min_by(|&a, &c| (sim.agents[a].pos.y - ry).abs().same_cmp(&(sim.agents[c].pos.y - ry).abs()));
         if let Some(h) = helper {
             if cov.is_man() {
                 // Over the top of him and reading the passer, `OVER_BREAK`
@@ -4414,12 +4434,12 @@ fn assign_defense(
                         Job::Zone { deep: false, spot, .. } => Some((i, spot.dist(brk), brk)),
                         _ => None,
                     })
-                    .min_by(|x, y| x.1.total_cmp(&y.1))
+                    .min_by(|x, y| x.1.same_cmp(&y.1))
             });
             if let Some((h, d, brk)) = near {
                 let seen = sees_second(sim, roles, &s.call);
                 if let Job::Zone { spot, .. } = &mut sim.agents[h].job {
-                    let pull = DOUBLE_ZONE * (-(d / super::repeat::HELP_NEAR).powi(2)).exp();
+                    let pull = DOUBLE_ZONE * (-(d / super::repeat::HELP_NEAR).same_powi(2)).same_exp();
                     let lean = (brk - *spot).scale(pull);
                     *spot = *spot + lean;
                     sim.doubled = Some(Double { man: b, help: h, seen, from: lean.scale(-1.0) });
@@ -4656,7 +4676,7 @@ fn blitz_timing(sim: &mut Sim, off_n: usize, los: f64) {
         let a = &mut sim.agents[i];
         let Job::Rush { lane, .. } = a.job else { continue };
         if jump > 0.0 {
-            let v0 = a.vmax * (1.0 - (-jump / a.tau.max(0.05)).exp());
+            let v0 = a.vmax * (1.0 - (-jump / a.tau.max(0.05)).same_exp());
             a.vel = (v2(los, lane) - a.pos).norm().scale(v0);
         } else if jump < 0.0 {
             a.hold_until = -jump;
@@ -4684,7 +4704,7 @@ fn lb_blitzer(sim: &mut Sim, s: &Snap, off_n: usize, slots: &[Option<DSlot>]) ->
             let x = 0.1 * (g.weight - tw) / 10.0 - 0.04 * (g.arm - ta)
                 + 0.2 * (sim.agents[i].a(Attr::Blitzing) - tb) / 10.0;
             let base = if d == DSlot::Sam { 1.1 } else { 1.0 };
-            Some((d, base * x.exp()))
+            Some((d, base * x.same_exp()))
         })
         .collect();
     if men.is_empty() {
@@ -4727,8 +4747,8 @@ fn db_blitzer(sim: &mut Sim, s: &Snap, off_n: usize, slots: &[Option<DSlot>]) ->
     };
     // Each by his body (weights 0.22 per 10 lb and -0.2 an inch; proposed,
     // not confirmed), the strong safety at `SS_BLITZ` of the nickel.
-    let w_n = body(n).exp();
-    let w_s = SS_BLITZ * body(ss).exp();
+    let w_n = body(n).same_exp();
+    let w_s = SS_BLITZ * body(ss).same_exp();
     sim.rng.weighted(&[(DSlot::NCB, w_n), (DSlot::SS, w_s)])
 }
 
@@ -4791,7 +4811,7 @@ fn charged(sim: &Sim, off_n: usize, tgt: usize, to: V2, los: f64) -> Option<usiz
         _ => false,
     };
     let nearest = |pool: &mut dyn Iterator<Item = usize>| {
-        pool.map(|k| (k, sim.agents[k].pos.dist(to))).min_by(|a, b| a.1.total_cmp(&b.1))
+        pool.map(|k| (k, sim.agents[k].pos.dist(to))).min_by(|a, b| a.1.same_cmp(&b.1))
     };
     if let Some((k, _)) = nearest(&mut (off_n..n).filter(|&k| in_zone(k))) {
         return Some(k);
@@ -4910,7 +4930,7 @@ fn sets_strong(s: &Snap, rng: &mut Rng) -> bool {
         .offense
         .iter()
         .filter(|(r, _)| r.is_receiver())
-        .map(|&(r, _)| (align(f, r, s.los, s.ball_y).y - s.ball_y).signum() * side)
+        .map(|&(r, _)| (align(f, r, s.los, s.ball_y).y - s.ball_y).same_signum() * side)
         .sum();
     let strong = if lean > 0.5 {
         more
@@ -4980,8 +5000,8 @@ fn backers_men(
     let ends = ends.min(open.len());
     open.rotate_left(ends);
     let over = open.split_off(open.len().min(backers.len()));
-    backers.sort_by(|&a, &b| sim.agents[a].pos.y.total_cmp(&sim.agents[b].pos.y));
-    open.sort_by(|a, b| a.1.total_cmp(&b.1));
+    backers.sort_by(|&a, &b| sim.agents[a].pos.y.same_cmp(&sim.agents[b].pos.y));
+    open.sort_by(|a, b| a.1.same_cmp(&b.1));
     let at: Vec<f64> = backers.iter().map(|&i| sim.agents[i].pos.y).collect();
     let men: Vec<f64> = open.iter().map(|m| m.1).collect();
     for (k, m) in pair_in_order(&at, &men, None, by).into_iter().enumerate() {
@@ -4989,7 +5009,7 @@ fn backers_men(
             let i = backers[k];
             // He walks out over a back who splits out, seen before the snap.
             if empty && roles[r] == Some(ORole::RB) {
-                sim.agents[i].pos.y = y - WALK_IN * (y - by).signum();
+                sim.agents[i].pos.y = y - WALK_IN * (y - by).same_signum();
             }
             sim.agents[i].job = man_job(sim, i, r);
         }
@@ -5016,7 +5036,7 @@ pub(crate) fn back_side(set: f64, out: f64) -> (f64, f64) {
 
 /// `back_side` drawn for this snap.
 fn draw_side(sim: &mut Sim, b: usize, by: f64) -> f64 {
-    let off = |y: f64| if (y - by).abs() < 0.5 { 0.0 } else { (y - by).signum() };
+    let off = |y: f64| if (y - by).abs() < 0.5 { 0.0 } else { (y - by).same_signum() };
     let set = off(sim.agents[b].pos.y);
     // Where his route takes him first.
     let out = match &sim.agents[b].job {
@@ -5062,11 +5082,11 @@ const WALK_IN: f64 = 0.8;
 fn pass_protection(sim: &mut Sim, off_n: usize, slots: &[Option<DSlot>], ball_y: f64) {
     let n = sim.agents.len();
     let mut rushers: Vec<usize> = (off_n..n).filter(|&i| matches!(sim.agents[i].job, Job::Rush { .. })).collect();
-    rushers.sort_by(|&a, &b| sim.agents[a].pos.y.total_cmp(&sim.agents[b].pos.y));
+    rushers.sort_by(|&a, &b| sim.agents[a].pos.y.same_cmp(&sim.agents[b].pos.y));
     let mut blockers: Vec<usize> = (0..off_n)
         .filter(|&i| matches!(sim.agents[i].job, Job::PassBlock { .. }) && is_line(sim.agents[i].label))
         .collect();
-    blockers.sort_by(|&a, &b| sim.agents[a].pos.y.total_cmp(&sim.agents[b].pos.y));
+    blockers.sort_by(|&a, &b| sim.agents[a].pos.y.same_cmp(&sim.agents[b].pos.y));
     let mut taken = vec![false; n];
     let ys = |sim: &Sim, v: &[usize]| v.iter().map(|&i| sim.agents[i].pos.y).collect::<Vec<f64>>();
     let on_line = |r: usize| slots[r].is_some_and(|d| d.is_line());
@@ -5152,7 +5172,7 @@ fn protect_rest(sim: &mut Sim, off_n: usize, rushers: &[usize], taken: &mut [boo
             .iter()
             .copied()
             .filter(|&r| !taken[r])
-            .min_by(|&x, &y| (sim.agents[x].pos.y - by).abs().total_cmp(&(sim.agents[y].pos.y - by).abs()))
+            .min_by(|&x, &y| (sim.agents[x].pos.y - by).abs().same_cmp(&(sim.agents[y].pos.y - by).abs()))
             && !sim.agents[b].bust
         {
             taken[r] = true;
@@ -5176,7 +5196,7 @@ fn protect_rest(sim: &mut Sim, off_n: usize, rushers: &[usize], taken: &mut [boo
             .iter()
             .copied()
             .filter(|&r| !taken[r])
-            .min_by(|&x, &y| (sim.agents[x].pos.y - by).abs().total_cmp(&(sim.agents[y].pos.y - by).abs()))
+            .min_by(|&x, &y| (sim.agents[x].pos.y - by).abs().same_cmp(&(sim.agents[y].pos.y - by).abs()))
         else {
             break;
         };
@@ -5317,10 +5337,10 @@ fn pa_protection(
     // standard protection pairs them (`pair_in_order`).
     let ys = |sim: &Sim, v: &[usize]| v.iter().map(|&i| sim.agents[i].pos.y).collect::<Vec<f64>>();
     let mut man_line: Vec<usize> = line.iter().copied().filter(|&b| side(sim, b) > MAN_SIDE).collect();
-    man_line.sort_by(|&a, &b| sim.agents[a].pos.y.total_cmp(&sim.agents[b].pos.y));
+    man_line.sort_by(|&a, &b| sim.agents[a].pos.y.same_cmp(&sim.agents[b].pos.y));
     let mut down: Vec<usize> =
         rushers.iter().copied().filter(|&r| slots[r].is_some_and(|d| d.is_line()) && side(sim, r) > MAN_SIDE).collect();
-    down.sort_by(|&a, &b| sim.agents[a].pos.y.total_cmp(&sim.agents[b].pos.y));
+    down.sort_by(|&a, &b| sim.agents[a].pos.y.same_cmp(&sim.agents[b].pos.y));
     let pairs = pair_in_order(&ys(sim, &man_line), &ys(sim, &down), None, ball_y);
     for (k, &b) in man_line.iter().enumerate() {
         if let Some(j) = pairs[k] {
@@ -5337,9 +5357,9 @@ fn pa_protection(
     // a guard (2.6% on a straight drop), and play action was sacked 16.5%
     // of the time (real 6.6%).
     let mut slide: Vec<usize> = line.iter().copied().filter(|&b| side(sim, b) <= MAN_SIDE).collect();
-    slide.sort_by(|&a, &b| sim.agents[a].pos.y.total_cmp(&sim.agents[b].pos.y));
+    slide.sort_by(|&a, &b| sim.agents[a].pos.y.same_cmp(&sim.agents[b].pos.y));
     let mut away: Vec<usize> = rushers.iter().copied().filter(|&r| !taken[r] && side(sim, r) <= MAN_SIDE).collect();
-    away.sort_by(|&a, &b| sim.agents[a].pos.y.total_cmp(&sim.agents[b].pos.y));
+    away.sort_by(|&a, &b| sim.agents[a].pos.y.same_cmp(&sim.agents[b].pos.y));
     let gaps: Vec<f64> = slide.iter().map(|&b| sim.agents[b].pos.y - SLIDE_GAP * fdir).collect();
     let pairs = pair_in_order(&gaps, &ys(sim, &away), Some(PRO_REACH), ball_y);
     for (k, &b) in slide.iter().enumerate() {
@@ -5352,7 +5372,7 @@ fn pa_protection(
         .iter()
         .copied()
         .filter(|&r| !taken[r] && side(sim, r) >= 0.0)
-        .min_by(|&a, &b| side(sim, a).total_cmp(&side(sim, b)));
+        .min_by(|&a, &b| side(sim, a).same_cmp(&side(sim, b)));
     if let Some(r) = man {
         taken[r] = true;
     }
@@ -5383,7 +5403,7 @@ fn boot_protection(sim: &mut Sim, off_n: usize, roles: &[Option<ORole>], side: f
     let out = |sim: &Sim, d: usize| (sim.agents[d].pos.y - by) * side;
     let Some(end) = (off_n..sim.agents.len())
         .filter(|&d| matches!(sim.agents[d].job, Job::Rush { .. }) && out(sim, d) > 2.0)
-        .max_by(|&a, &b| out(sim, a).total_cmp(&out(sim, b)))
+        .max_by(|&a, &b| out(sim, a).same_cmp(&out(sim, b)))
     else {
         return;
     };
@@ -5411,7 +5431,7 @@ fn boot_protection(sim: &mut Sim, off_n: usize, roles: &[Option<ORole>], side: f
                     && matches!(sim.agents[b].job, Job::PassBlock { target: None })
                     && !sim.agents[b].bust
             })
-            .min_by(|&a, &b| (sim.agents[a].pos.y - ry).abs().total_cmp(&(sim.agents[b].pos.y - ry).abs()))
+            .min_by(|&a, &b| (sim.agents[a].pos.y - ry).abs().same_cmp(&(sim.agents[b].pos.y - ry).abs()))
         {
             sim.agents[o].job = Job::PassBlock { target: Some(r) };
         }
@@ -5437,7 +5457,7 @@ fn slide_to(sim: &mut Sim, s: &Snap, off_n: usize) {
         let by = sim.agents[b].pos.y;
         let near = (off_n..sim.agents.len())
             .filter(|&k| rushing(sim, k))
-            .min_by(|&a, &c| (sim.agents[a].pos.y - by).abs().total_cmp(&(sim.agents[c].pos.y - by).abs()))?;
+            .min_by(|&a, &c| (sim.agents[a].pos.y - by).abs().same_cmp(&(sim.agents[c].pos.y - by).abs()))?;
         sim.rng.chance(HELP).then_some(near)
     });
     let Some(star) = star else {
@@ -5448,7 +5468,7 @@ fn slide_to(sim: &mut Sim, s: &Snap, off_n: usize) {
     // A spare blocker on his side moves toward him at the snap.
     let spare = (0..off_n)
         .filter(|&i| matches!(sim.agents[i].job, Job::PassBlock { target: None }) && !sim.agents[i].bust)
-        .min_by(|&a, &b| (sim.agents[a].pos.y - sy).abs().total_cmp(&(sim.agents[b].pos.y - sy).abs()));
+        .min_by(|&a, &b| (sim.agents[a].pos.y - sy).abs().same_cmp(&(sim.agents[b].pos.y - sy).abs()));
     if spare.is_none() {
         // No spare man: a back or tight end releasing on his side chips him
         // first (a beat later into his route).
@@ -5458,7 +5478,7 @@ fn slide_to(sim: &mut Sim, s: &Snap, off_n: usize) {
                     && matches!(sim.agents[i].job, Job::Route { .. })
                     && (sim.agents[i].pos.y - sy).abs() < 5.0
             })
-            .min_by(|&a, &b| (sim.agents[a].pos.y - sy).abs().total_cmp(&(sim.agents[b].pos.y - sy).abs()))
+            .min_by(|&a, &b| (sim.agents[a].pos.y - sy).abs().same_cmp(&(sim.agents[b].pos.y - sy).abs()))
             && let Job::Route { release_delay, .. } = &mut sim.agents[b].job
         {
             *release_delay += CHIP_TIME;
@@ -5742,7 +5762,7 @@ fn run_blocking(sim: &mut Sim, off_n: usize, roles: &[Option<ORole>], rc: RunCon
         .filter(|&i| roles[i].is_some_and(|r| r.is_line() || matches!(r, ORole::TE | ORole::TE2 | ORole::TE3)))
         .collect();
     // Play side first.
-    line.sort_by(|&a, &b| (sim.agents[b].pos.y * dir).total_cmp(&(sim.agents[a].pos.y * dir)));
+    line.sort_by(|&a, &b| (sim.agents[b].pos.y * dir).same_cmp(&(sim.agents[a].pos.y * dir)));
     let front: Vec<usize> = (off_n..n).filter(|&i| sim.agents[i].pos.x < sim.los + 2.5 && !read_man(sim, i)).collect();
     let second: Vec<usize> = (off_n..n)
         .filter(|&i| {
@@ -5804,7 +5824,7 @@ fn run_blocking(sim: &mut Sim, off_n: usize, roles: &[Option<ORole>], rc: RunCon
                 .iter()
                 .copied()
                 .filter(|&d| !taken[d])
-                .min_by(|&a, &c| (sim.agents[a].pos.y - y).abs().total_cmp(&(sim.agents[c].pos.y - y).abs()));
+                .min_by(|&a, &c| (sim.agents[a].pos.y - y).abs().same_cmp(&(sim.agents[c].pos.y - y).abs()));
             if let Some(d) = t {
                 taken[d] = true;
             }
@@ -5829,7 +5849,7 @@ fn run_blocking(sim: &mut Sim, off_n: usize, roles: &[Option<ORole>], rc: RunCon
         let t = t.or_else(|| {
             second.iter().copied().filter(|&d| !taken[d]).min_by(|&a, &c| {
                 let f = |d: usize| (sim.agents[d].pos.y - (y + dir * 2.0)).abs();
-                f(a).total_cmp(&f(c))
+                f(a).same_cmp(&f(c))
             })
         });
         if let Some(d) = t {
@@ -5895,7 +5915,7 @@ fn run_blocking(sim: &mut Sim, off_n: usize, roles: &[Option<ORole>], rc: RunCon
         let by = sim.agents[0].pos.y;
         let t = (off_n..n)
             .filter(|&d| !taken[d] && sim.agents[d].pos.x < sim.los + 7.0 && (sim.agents[d].pos.y - by).abs() < 7.0)
-            .min_by(|&a, &c| (sim.agents[a].pos.y - poa).abs().total_cmp(&(sim.agents[c].pos.y - poa).abs()));
+            .min_by(|&a, &c| (sim.agents[a].pos.y - poa).abs().same_cmp(&(sim.agents[c].pos.y - poa).abs()));
         if let Some(d) = t {
             taken[d] = true;
         }
@@ -5911,7 +5931,7 @@ fn run_blocking(sim: &mut Sim, off_n: usize, roles: &[Option<ORole>], rc: RunCon
                 let t = second.iter().copied().filter(|&d| !taken[d]).min_by(|&a, &c| {
                     (sim.agents[a].pos.y - sim.agents[i].pos.y - dir * 3.0)
                         .abs()
-                        .total_cmp(&(sim.agents[c].pos.y - sim.agents[i].pos.y - dir * 3.0).abs())
+                        .same_cmp(&(sim.agents[c].pos.y - sim.agents[i].pos.y - dir * 3.0).abs())
                 });
                 if let Some(d) = t {
                     taken[d] = true;
@@ -5930,7 +5950,7 @@ fn run_blocking(sim: &mut Sim, off_n: usize, roles: &[Option<ORole>], rc: RunCon
                         let edge = flex && (a.pos.y - by).abs() > 4.5;
                         edge || !matches!(a.label, "DE" | "DT") && a.pos.x >= sim.los + 1.5
                     })
-                    .min_by(|&a, &c| sim.agents[a].pos.dist(me).total_cmp(&sim.agents[c].pos.dist(me)));
+                    .min_by(|&a, &c| sim.agents[a].pos.dist(me).same_cmp(&sim.agents[c].pos.dist(me)));
                 // The flexbone's slotbacks are backs in the box's edge: on an
                 // inside run the one to the play folds in on the linebacker
                 // at the hole, on the midline and the quarterback's follow
@@ -5946,7 +5966,7 @@ fn run_blocking(sim: &mut Sim, off_n: usize, roles: &[Option<ORole>], rc: RunCon
                     let two = matches!(rc, RunConcept::Midline | RunConcept::QbPower);
                     let pick = |free: bool| {
                         (second.iter().copied().filter(near).filter(|&d| !free || !taken[d]))
-                            .min_by(|&a, &c| sim.agents[a].pos.dist(hole).total_cmp(&sim.agents[c].pos.dist(hole)))
+                            .min_by(|&a, &c| sim.agents[a].pos.dist(hole).same_cmp(&sim.agents[c].pos.dist(hole)))
                     };
                     pick(true).or_else(|| if two { pick(false) } else { None }).or(t)
                 } else {
@@ -6028,8 +6048,8 @@ fn run_route(sim: &mut Sim, i: usize, pass: &Option<Pass>, qb: usize, s: &Snap) 
         // he slips out.
         let shows = sim.agents[i].label == "TE" && matches!(sim.agents[i].job, Job::Route { name: "screen", .. });
         if matches!(sim.agents[i].label, "WR" | "TE") && !shows && t >= silent_late(sim, s, i) {
-            let p = sim.agents[i].pos;
-            sim.go_to(i, p + v2(2.0, 0.0), RELEASE_PACE);
+            let pace = RELEASE_PACE * sim.agents[i].vmax;
+            sim.agents[i].steer_at(v2(pace, 0.0), pace);
             return;
         }
         if shows {
@@ -6148,9 +6168,12 @@ fn run_route(sim: &mut Sim, i: usize, pass: &Option<Pass>, qb: usize, s: &Snap) 
             // since): the same heading.
             toward(me, target, dist)
         };
+        // His ball is up and he is on the last leg of his route: he runs for it.
+        let open = !settle && next + 1 >= n_pts && opens_up(sim, i, qb);
+        let speed = if open { speed.max(FIELD_PACE * sim.agents[i].vmax) } else { speed };
         // On his route he stays a yard inside the end line (`inside_lines`).
         let want = inside_lines(&sim.agents[i], dir.scale(speed), 1.0);
-        sim.steer(i, want);
+        run_pace(&mut sim.agents[i], want, next > 0 || open);
     } else if walled_end {
         // The end line ended his route (goal-line passing lane): he holds
         // at the back of the end zone with his feet in and plays the ball
@@ -6189,8 +6212,10 @@ fn run_route(sim: &mut Sim, i: usize, pass: &Option<Pass>, qb: usize, s: &Snap) 
         // can't catch it): he gears down to stop a yard inside the end line
         // (`inside_lines`; he used to slide along it toward the middle once
         // he was there, too fast to stay in).
-        let want = inside_lines(&sim.agents[i], dir.scale(route_pace(&sim.agents[i])), 1.0);
-        sim.steer(i, want);
+        let open = opens_up(sim, i, qb);
+        let pace = if open { FIELD_PACE * sim.agents[i].vmax } else { route_pace(&sim.agents[i]) };
+        let want = inside_lines(&sim.agents[i], dir.scale(pace), 1.0);
+        run_pace(&mut sim.agents[i], want, n_pts > 1 || open);
     }
 }
 
@@ -6225,7 +6250,7 @@ impl Nearest {
             Some((_, bq, _)) if q >= bq => {}
             Some((_, _, bk)) => {
                 let k = q.sqrt();
-                if bk.total_cmp(&k).is_gt() {
+                if bk.same_cmp(&k).is_gt() {
                     self.top = Some((i, q, k));
                 }
             }
@@ -6247,16 +6272,30 @@ impl Nearest {
 }
 
 /// A wide receiver's or tight end's release off the line (minor bug 135):
-/// the stance, the release move and the first steps of the stem take about
-/// half a second, less for a good Release, at a quarter of his speed. With
-/// it, flatter slants and deep balls judged a little worse, NFL throws of
-/// 20+ air yards fell from 15.5% to 13.6% of targets (real 11.5%), those of
-/// 0-9 rose from 36.2% to 46.6% (real 50.1%) and 10-19 fell from 32.0% to
-/// 23.7% (real 20.7%, nflverse 2021-2025; 6,000 `match_check` games):
-/// receivers had left the line at a sprint and ran every route deeper at
-/// the real time to throw (proposed, not confirmed).
-const RELEASE: f64 = 0.5;
-const RELEASE_PACE: f64 = 0.25;
+/// he sees the snap, comes out of his stance and makes his release move, for
+/// 0.6 of a second times his Release (0.7 to 1.3), at a tenth of his speed.
+/// In NFL tracking a receiver has gone 0.2 yards and moves at 1.4 yards a
+/// second half a second after the snap; the game's had gone 1.2 and ran 3.8
+/// (0.5 of a second at a quarter of his speed before; the route speed lane,
+/// 2026-12-27, `data/real-world/route_speed.json`; proposed, not confirmed).
+const RELEASE: f64 = 0.6;
+const RELEASE_PACE: f64 = 0.1;
+
+/// The pace of a route up the stem, a share of his top speed. NFL receivers
+/// settle at 7.9 yards a second on a go route, the fastest tenth at 9, where
+/// the same men top out at 11 in a forty. It was 0.88, so a go route was
+/// 11.2 yards deep two seconds after the snap and 20.5 at three (real 6.1
+/// and 13.4). A forty a tenth of a second slower costs 0.2 yards a second on
+/// a real deep route, which is what a share of top speed gives. Proposed, not
+/// confirmed.
+const ROUTE_PACE: f64 = 0.755;
+
+/// The fastest anybody runs on a pass while the ball isn't in a runner's
+/// hands, a share of his top speed: a receiver under a deep ball, and the man
+/// who covers him. Both top out at 8.8 yards a second in NFL tracking (the
+/// fastest tenth 9.85); in the game they ran 9.8 and 10.4. They look for a
+/// ball or a man as they run. Proposed, not confirmed.
+const FIELD_PACE: f64 = 0.865;
 
 /// How late a road receiver leaves on the silent count, less so a focused
 /// one.
@@ -6271,11 +6310,34 @@ fn footwork(a: &Agent) -> f64 {
 }
 
 /// How fast a receiver runs his route before the ball is in the air: under
-/// control, short of his drill top speed, so he can break and find the
-/// ball (real receivers run routes well under their combine speed). Once the
-/// ball is thrown he goes full speed to it (proposed, not confirmed).
+/// control, so he can break and find the ball (`ROUTE_PACE`). Under the ball
+/// he opens up to `FIELD_PACE`.
 fn route_pace(a: &Agent) -> f64 {
-    0.88 * a.vmax * (1.0 + a.pace)
+    ROUTE_PACE * a.vmax * (1.0 + a.pace)
+}
+
+/// How long a receiver takes to look for a ball that is up: at once on a
+/// timing throw, a beat later when he is still running away from the
+/// quarterback.
+fn ball_look(sim: &Sim, r: usize, q: V2) -> f64 {
+    let a = &sim.agents[r];
+    let facing_qb = a.face.dot((q - a.pos).norm()) > -0.2;
+    (if facing_qb { 0.1 } else { 0.25 }) + 0.003 * (100.0 - a.a(Attr::BallTracking))
+}
+
+/// Whether he has seen that the ball is up and his: he opens up to
+/// `FIELD_PACE` on the way he is going, before he can read where a long one
+/// comes down (`ball_react`). The passer leads him by the same (`Predict`).
+fn opens_up(sim: &Sim, i: usize, qb: usize) -> bool {
+    matches!(sim.ball, Ball::Air { target: Some(r), release, .. }
+        if r == i && sim.t >= release + WINDUP + ball_look(sim, i, sim.agents[qb].pos))
+}
+
+/// One tick of a route. Up the stem he builds to the pace he runs it at, not
+/// to a sprint he cuts short; out of the break he drives as hard as he can.
+fn run_pace(a: &mut Agent, want: V2, broke: bool) {
+    let top = if broke { a.vmax } else { route_pace(a) };
+    a.steer_at(want, top);
 }
 
 /// Effort when the ball isn't his (`Sim::effort`; Cain, 2026-12-26; every
@@ -6323,7 +6385,7 @@ const LATE_OFF: f64 = 0.15;
 /// ball, by the receiver's effort (`Sim::effort`) and the defender's Play
 /// Recognition over his league's usual man in coverage.
 pub fn looks_off(effort: f64, read: f64) -> f64 {
-    1.0 / (1.0 + ((1.0 / LOOK_OFF_USUAL - 1.0).ln() + LOOK_OFF_EFFORT * effort - LOOK_OFF_READ * read).exp())
+    1.0 / (1.0 + ((1.0 / LOOK_OFF_USUAL - 1.0).same_ln() + LOOK_OFF_EFFORT * effort - LOOK_OFF_READ * read).same_exp())
 }
 
 /// Settles how hard each receiver runs his route on this snap, and which man
@@ -6401,7 +6463,7 @@ fn route_step(a: &Agent, pts: &[V2], next: usize, settle: bool, rr_typ: impl FnO
     let urg = if next + 1 == pts.len() && settle { 0.85 } else { 1.0 };
     // Off the sideline's room it is the same point (the same bits), so the
     // same distance: it isn't worked out again.
-    let dist = if target.y.to_bits() == raw.y.to_bits() { d_raw } else { a.pos.dist(target) };
+    let dist = if target.y.same_bits() == raw.y.same_bits() { d_raw } else { a.pos.dist(target) };
     // Before the break of a route that stops (hitch, curl, comeback) he
     // sinks his hips: he brakes so he can plant at the stem.
     let brake = a.brake();
@@ -6425,7 +6487,7 @@ fn route_step(a: &Agent, pts: &[V2], next: usize, settle: bool, rr_typ: impl FnO
             let rr_typ = rr_typ();
             let into = toward(a.pos, target, dist);
             let out = (pts[next + 1] - target).norm();
-            let turn = into.dot(out).clamp(-1.0, 1.0).acos();
+            let turn = into.dot(out).clamp(-1.0, 1.0).same_acos();
             let corner = vmax
                 * (1.0 - (0.62 - 0.004 * (rr - 50.0) - BREAK_RR * (rr - rr_typ)) * (turn / 1.57).min(1.4)).max(0.15);
             let limit = (corner * corner + room).sqrt();
@@ -6708,7 +6770,7 @@ fn hail_defense(sim: &mut Sim, off_n: usize) {
         (off_n..sim.agents.len()).filter(|&i| !matches!(sim.agents[i].job, Job::Rush { .. })).collect();
     let n = drop.len() as f64;
     let mut by_y = drop.clone();
-    by_y.sort_by(|&a, &b| sim.agents[a].pos.y.total_cmp(&sim.agents[b].pos.y));
+    by_y.sort_by(|&a, &b| sim.agents[a].pos.y.same_cmp(&sim.agents[b].pos.y));
     for (k, &i) in by_y.iter().enumerate() {
         let y = mid() + 3.0 * (k as f64 - (n - 1.0) / 2.0);
         let x = goal() + if k % 2 == 0 { 0.5 } else { 4.5 };
@@ -6743,7 +6805,7 @@ fn hail_throw(
     let arm = sim.agents[qb].a(Attr::ArmStrength);
     let longest = longest_throw(sim.level, arm);
     let p = if q.dist(spot) > longest { q + (spot - q).norm().scale(longest) } else { spot };
-    let r = rec.iter().copied().min_by(|&a, &b| sim.agents[a].pos.dist(p).total_cmp(&sim.agents[b].pos.dist(p)))?;
+    let r = rec.iter().copied().min_by(|&a, &b| sim.agents[a].pos.dist(p).same_cmp(&sim.agents[b].pos.dist(p)))?;
     let dist = q.dist(p);
     let speed = ball_speed(arm, dist);
     let flight = 0.28 + dist / (speed * (1.0 - 0.005 * (dist - 20.0).max(0.0)));
@@ -6786,7 +6848,7 @@ fn crowd_ball(sim: &mut Sim, r: usize, to: V2) -> (Catch, usize) {
         let score = high_reach(sim, i, true) + timing - CROWD_YARD * sim.agents[i].pos.dist(to) + 3.0 * gauss(sim.rng);
         men.push((score, i));
     }
-    men.sort_by(|a, b| b.0.total_cmp(&a.0));
+    men.sort_by(|a, b| b.0.same_cmp(&a.0));
     let sep = (0..sim.agents.len())
         .filter(|&d| sim.agents[d].side == 1)
         .map(|d| sim.agents[d].pos.dist(sim.agents[r].pos))
@@ -6842,7 +6904,7 @@ fn lateral(sim: &mut Sim, c: usize) -> bool {
                 && a.pos.dist(me) <= LAT_RANGE
                 && a.pos.dist(me) >= 2.0
         })
-        .min_by(|&a, &b| sim.agents[a].pos.dist(me).total_cmp(&sim.agents[b].pos.dist(me)));
+        .min_by(|&a, &b| sim.agents[a].pos.dist(me).same_cmp(&sim.agents[b].pos.dist(me)));
     let Some(j) = mate else { return false };
     let toss = sim.agents[j].pos.dist(me);
     sim.notes.laterals += 1;
@@ -6947,7 +7009,7 @@ fn late_on_slide(sim: &mut Sim, c: usize) {
     let me = sim.agents[c].pos;
     let Some(d) = (0..sim.agents.len())
         .filter(|&d| sim.agents[d].side == 1 && sim.agents[d].up(sim.t) && sim.agents[d].engaged.is_none())
-        .min_by(|&x, &y| sim.agents[x].pos.dist_sq(me).total_cmp(&sim.agents[y].pos.dist_sq(me)))
+        .min_by(|&x, &y| sim.agents[x].pos.dist_sq(me).same_cmp(&sim.agents[y].pos.dist_sq(me)))
     else {
         return;
     };
@@ -7025,14 +7087,14 @@ pub(super) const MESH_HOLD: f64 = 0.35;
 fn read_key(sim: &Sim, off_n: usize, roles: &[Option<ORole>], dir: f64) -> Option<usize> {
     let edge = (0..off_n)
         .filter(|&i| roles[i].is_some_and(|r| r.is_line() || matches!(r, ORole::TE | ORole::TE2 | ORole::TE3)))
-        .min_by(|&a, &b| (sim.agents[a].pos.y * dir).total_cmp(&(sim.agents[b].pos.y * dir)))?;
+        .min_by(|&a, &b| (sim.agents[a].pos.y * dir).same_cmp(&(sim.agents[b].pos.y * dir)))?;
     let ey = sim.agents[edge].pos.y;
     (off_n..sim.agents.len())
         .filter(|&d| {
             let a = &sim.agents[d];
             a.pos.x < sim.los + 2.5 && (a.pos.y - ey) * dir < -0.6 && (a.pos.y - ey).abs() < 5.0
         })
-        .min_by(|&a, &b| (sim.agents[a].pos.y - ey).abs().total_cmp(&(sim.agents[b].pos.y - ey).abs()))
+        .min_by(|&a, &b| (sim.agents[a].pos.y - ey).abs().same_cmp(&(sim.agents[b].pos.y - ey).abs()))
 }
 
 /// The zone read: keep it if the backside end crashes on the back. The
@@ -7050,7 +7112,7 @@ fn read_option(sim: &mut Sim, s: &Snap, qb: usize, off_n: usize) -> bool {
                     && (sim.agents[d].pos.y - q.y) * dir < -1.5
                     && sim.agents[d].pos.x < sim.los + 3.0
             })
-            .min_by(|&a, &b| sim.agents[a].pos.dist(q).total_cmp(&sim.agents[b].pos.dist(q)))
+            .min_by(|&a, &b| sim.agents[a].pos.dist(q).same_cmp(&sim.agents[b].pos.dist(q)))
     });
     let crash = end.is_some_and(|e| sim.agents[e].vel.y * dir > 1.0 || (sim.agents[e].pos.y - q.y).abs() < 2.5);
     let keep = match (order, end) {
@@ -7144,7 +7206,7 @@ fn most_dangerous(sim: &Sim, off_n: usize, i: usize, r: usize, at: V2) -> Option
         })
         .min_by(|&a, &b| {
             let eta = |d: usize| sim.agents[d].pos.dist(at) / sim.agents[d].vmax.max(1.0);
-            eta(a).total_cmp(&eta(b))
+            eta(a).same_cmp(&eta(b))
         })
 }
 
@@ -7190,7 +7252,7 @@ fn rpo_plan(sim: &mut Sim, qb: usize, tgt: usize, off_n: usize, roles: &[Option<
                 && (a.pos.y - by) * (rp.y - by) > 0.0
                 && (a.pos.y - by).abs() <= (rp.y - by).abs() + 1.0
         })
-        .min_by(|&a, &b| sim.agents[a].pos.dist(rp).total_cmp(&sim.agents[b].pos.dist(rp)));
+        .min_by(|&a, &b| sim.agents[a].pos.dist(rp).same_cmp(&sim.agents[b].pos.dist(rp)));
     let Some(k) = sim.rpo_key else { return };
     if on_him(&sim.agents[k]) {
         return;
@@ -7208,7 +7270,7 @@ fn rpo_plan(sim: &mut Sim, qb: usize, tgt: usize, off_n: usize, roles: &[Option<
 /// starter (Ball Handling).
 pub(super) fn mesh_sell(sim: &Sim, qb: usize) -> f64 {
     let typ = sim.typical_passer(Attr::BallHandling);
-    (SELL_PER_POINT * (sim.agents[qb].a(Attr::BallHandling) - typ)).exp()
+    (SELL_PER_POINT * (sim.agents[qb].a(Attr::BallHandling) - typ)).same_exp()
 }
 
 /// A corner in zone reads the receiver over him: one who blocks tells him
@@ -7226,7 +7288,7 @@ fn rpo_corners(sim: &mut Sim, qb: usize, off_n: usize, mesh_t: f64) {
         }
         let over = (0..off_n)
             .filter(|&r| sim.agents[r].label == "WR")
-            .min_by(|&r, &q| (sim.agents[r].pos.y - a.pos.y).abs().total_cmp(&(sim.agents[q].pos.y - a.pos.y).abs()));
+            .min_by(|&r, &q| (sim.agents[r].pos.y - a.pos.y).abs().same_cmp(&(sim.agents[q].pos.y - a.pos.y).abs()));
         if over.is_some_and(|r| matches!(sim.agents[r].job, Job::Route { .. })) {
             sim.agents[d].read_at = sim.agents[d].read_at.max(held);
         }
@@ -7734,8 +7796,9 @@ const HIP: f64 = 1.5;
 /// he asks for past 12 yards when the man who has him sets the window, none
 /// of it with that man over the top watching the ball (`help_over`). Sized
 /// with `ONE_ON_ONE` on real throws 20+ yards in the air against Cover 1
-/// (14.4%, `data/real-world/shells.json`). Proposed, not confirmed.
-const MAN_CHANCE: f64 = 0.8;
+/// (14.4%, `data/real-world/shells.json`), and again once receivers ran at real
+/// speed and got there later (0.8 before). Proposed, not confirmed.
+const MAN_CHANCE: f64 = 1.2;
 
 /// A breakup, a point of his job's coverage about his league's typical back
 /// (`typical_back`; 0.004 from 60 before).
@@ -7811,6 +7874,13 @@ const GRAVITY_INCHES: f64 = 386.0;
 /// second, under his drive to get there with the ball (`defend`; the
 /// receiver separation lane).
 const BREAK_EASE: f64 = 2.2;
+/// How fast a man who breaks on a thrown ball from somewhere else gets, a
+/// share of his top speed: he turns out of his drop and looks for the ball on
+/// the way. The nearest defender does 5.5 yards a second as a short ball
+/// arrives and 6.0 on one 10 to 19 yards downfield (NFL tracking); he did 6.3
+/// and 7.2 in the game. The man already running with the receiver keeps his
+/// pace (`FIELD_PACE`). Proposed, not confirmed.
+const BREAK_PACE: f64 = 0.8;
 /// Seconds a defender who saw the ball thrown needs, once he breaks on it,
 /// to find it over his shoulder as he runs to it (scheme-fit item 15): turn
 /// his head and pick up its flight, so on a long ball he plays it as a man
@@ -7901,7 +7971,7 @@ pub(crate) fn makes_the_call(men: impl Iterator<Item = (usize, DSlot, f64)>) -> 
             };
             (k, over + edge)
         })
-        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .max_by(|a, b| a.1.same_cmp(&b.1))
         .map(|x| x.0)
 }
 const WEARS_DOT: f64 = 12.0;
@@ -8070,7 +8140,7 @@ fn turn_back(sim: &Sim, d: usize, to: V2) -> f64 {
 fn judge_miss(sim: &Sim, d: usize, r: usize, len: f64) -> f64 {
     let over = sim.agents[d].a(Attr::BallTracking) - typical_back(sim, Attr::BallTracking);
     let led = if has_him(sim, d, r) && on_his_hip(sim, d, r) { JUDGE_HIP } else { 1.0 };
-    JUDGE * len * (-JUDGE_TRACK * over).exp().min(2.5) * led
+    JUDGE * len * (-JUDGE_TRACK * over).same_exp().min(2.5) * led
 }
 
 /// Where he thinks a ball thrown to `to` will come down, `t` into the play:
@@ -8079,7 +8149,7 @@ fn judge_miss(sim: &Sim, d: usize, r: usize, len: f64) -> f64 {
 fn judged(sim: &Sim, i: usize, to: V2, arrive: f64, t: f64) -> V2 {
     let Ball::Air { release, .. } = sim.ball else { return to };
     let left = clamp((arrive - t) / (arrive - release).max(DT), 0.0, 1.0);
-    to + sim.agents[i].misjudge.scale(left.powf(JUDGE_EASE))
+    to + sim.agents[i].misjudge.scale(left.same_powf(JUDGE_EASE))
 }
 
 /// He goes after the ball on his own read of where it comes down
@@ -8117,7 +8187,7 @@ fn eyes_on(sim: &Sim, d: usize, from: V2, release: f64, at: f64) -> f64 {
 /// How well he times his hand to the ball, 0 to 1, from the seconds he has
 /// had it in his eyes (`SEEN_BY`).
 fn timed(eyes: f64) -> f64 {
-    1.0 - (-eyes.max(0.05) / SEEN_BY).exp()
+    1.0 - (-eyes.max(0.05) / SEEN_BY).same_exp()
 }
 
 /// The chance a defender with a hand on the ball holds it (`HOLD`): his hands
@@ -8126,10 +8196,10 @@ fn timed(eyes: f64) -> f64 {
 /// much the receiver fights him for it (`fought_for`).
 fn holds(sim: &Sim, d: usize, eyes: f64, stretch: f64, fight: f64) -> f64 {
     let hands = sim.agents[d].a(Attr::Catching) - typical_back(sim, Attr::Catching);
-    let odds = HOLD + HOLD_EYES * eyes.clamp(0.16, 2.5).ln() + HOLD_HANDS * hands
+    let odds = HOLD + HOLD_EYES * eyes.clamp(0.16, 2.5).same_ln() + HOLD_HANDS * hands
         - HOLD_FIGHT * fight
         - HOLD_STRETCH * (stretch - 0.35);
-    1.0 / (1.0 + (-odds).exp())
+    1.0 / (1.0 + (-odds).same_exp())
 }
 
 /// How much the receiver is on him to fight for the ball, 0 to 1.
@@ -8520,7 +8590,7 @@ fn pocket_move(
         return None;
     }
     // The first man to him, and where he comes from.
-    let first = rushers.iter().min_by(|a, b| rush_eta(a, me).total_cmp(&rush_eta(b, me)))?;
+    let first = rushers.iter().min_by(|a, b| rush_eta(a, me).same_cmp(&rush_eta(b, me)))?;
     let rel = first.pos - me;
     let front = s.los - POCKET_FRONT;
     let (lo, hi) = (s.ball_y - 4.0, s.ball_y + 4.0);
@@ -8530,7 +8600,7 @@ fn pocket_move(
     let step = STEP_UP;
     let up = v2((me.x + step).min(front.max(me.x)), clamp(me.y + clamp(s.ball_y - me.y, -0.4, 0.4), lo, hi));
     let away = if rel.y.abs() > 0.4 {
-        -rel.y.signum()
+        -rel.y.same_signum()
     } else if me.y >= s.ball_y {
         -1.0
     } else {
@@ -8607,8 +8677,8 @@ fn pocket_move(
 /// until he is set again or clear of it.
 fn eyes_roll(sim: &mut Sim, ps: &mut Pass, qb: usize) {
     let ts = sim.typical_passer(Attr::Composure);
-    let odds = (EYES_KEEP / (1.0 - EYES_KEEP)).ln() + EYES_POISE * (sim.agents[qb].a(Attr::Composure) - ts) / 10.0;
-    let keep = 1.0 / (1.0 + (-odds).exp());
+    let odds = (EYES_KEEP / (1.0 - EYES_KEEP)).same_ln() + EYES_POISE * (sim.agents[qb].a(Attr::Composure) - ts) / 10.0;
+    let keep = 1.0 / (1.0 + (-odds).same_exp());
     if !sim.rng.chance(keep) {
         ps.eyes_down = true;
         pocket_count(6);
@@ -8698,7 +8768,7 @@ fn quarterback(
             let known = d < 32 && (ps.hot_men >> d) & 1 == 1;
             let seen = sim.sees(qb, a.pos)
                 || known
-                || sim.rng.chance(FEEL_UNSEEN * (FEEL_SLOPE * (feel - ts_feel) / 10.0).exp());
+                || sim.rng.chance(FEEL_UNSEEN * (FEEL_SLOPE * (feel - ts_feel) / 10.0).same_exp());
             if seen && dist < 4.5 {
                 pressure += (4.5 - dist) / 4.5;
             }
@@ -9568,10 +9638,10 @@ fn give_up_chance(sim: &Sim, qb: usize) -> f64 {
     let ts = |a: Attr| sim.typical_passer(a);
     let sense = 0.5 * pro(ts(Attr::Decisions)) + 0.5 * pro(ts(Attr::FootballIq));
     let p0 = clamp(GIVE_UP + 0.015 * (sense - 75.0), 0.05, 0.95);
-    let lg = (p0 / (1.0 - p0)).ln()
+    let lg = (p0 / (1.0 - p0)).same_ln()
         + GIVE_UP_DECIDE * (sim.agents[qb].a(Attr::Decisions) - ts(Attr::Decisions)) / 10.0
         + GIVE_UP_IQ * (sim.agents[qb].a(Attr::FootballIq) - ts(Attr::FootballIq)) / 10.0;
-    1.0 / (1.0 + (-lg).exp())
+    1.0 / (1.0 + (-lg).same_exp())
 }
 
 /// A free defender within three yards on that side of the quarterback (a
@@ -9641,7 +9711,7 @@ pub(crate) fn ball_speed(arm: f64, dist: f64) -> f64 {
     if dist <= ARC_FROM {
         return map;
     }
-    let arc = (GRAVITY_YARDS * dist / (2.0 * DEEP_ARC).to_radians().sin()).sqrt();
+    let arc = (GRAVITY_YARDS * dist / (2.0 * DEEP_ARC).to_radians().same_sin()).sqrt();
     let share = ((dist - ARC_FROM) / (ARC_FULL - ARC_FROM)).min(1.0);
     map + share * (arc - map).min(0.0)
 }
@@ -9684,7 +9754,7 @@ fn window_by(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64, Option<usize>) {
     let mut flight = 0.0;
     // The look-ahead's spots go in this thread's buffer from the last call
     // (`PREDICT_SPOTS`), emptied first: only its room is reused.
-    let mut ahead = Predict::new(sim, r, PREDICT_SPOTS.take());
+    let mut ahead = Predict::new(sim, r, q, PREDICT_SPOTS.take());
     for _ in 0..3 {
         let dist = q.dist(p);
         flight = 0.28 + dist / (ball_speed(power, dist) * (1.0 - 0.005 * (dist - 20.0).max(0.0)));
@@ -9756,7 +9826,8 @@ fn window_by(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64, Option<usize>) {
         if !far {
             let v0 = clamp(a.vel.dot((p - at).norm()), -2.0, vmax);
             let drift = v0 * (flight - tau).max(0.0);
-            let close = drift + pace * (vmax * tau - (vmax - v0) * sprint * (1.0 - (-tau / sprint).exp())).max(0.0);
+            let close =
+                drift + pace * (vmax * tau - (vmax - v0) * sprint * (1.0 - (-tau / sprint).same_exp())).max(0.0);
             let gap = dist - close;
             if gap < by_gap {
                 (by, by_gap) = (Some(d), gap);
@@ -9820,7 +9891,7 @@ fn read_pace(sim: &Sim, d: usize) -> (f64, f64) {
     let forty =
         5.56 - 0.0124 * (0.75 * ts(Attr::Speed) + 0.25 * ts(Attr::Acceleration)) + crate::body::forty_weight(weight);
     let tau = crate::body::sprint_tau(ts(Attr::Acceleration), weight, 0.0, forty);
-    (crate::body::top_speed(forty, tau) * (1.0 - 0.08 * a.tired), tau * (1.0 + 0.1 * a.tired))
+    (FIELD_PACE * crate::body::top_speed(forty, tau) * (1.0 - 0.08 * a.tired), tau * (1.0 + 0.1 * a.tired))
 }
 
 /// His highest reach at the catch point, inches off the ground (D1): his
@@ -9862,7 +9933,7 @@ fn size_window(sim: &Sim, qb: usize, r: usize, p: V2, w: f64, s: &Snap) -> f64 {
     // The man on him: the nearest defender to the spot.
     let Some(d) = (0..sim.agents.len())
         .filter(|&d| sim.agents[d].side == 1 && sim.agents[d].up(sim.t))
-        .min_by(|&a, &b| sim.agents[a].pos.dist(p).total_cmp(&sim.agents[b].pos.dist(p)))
+        .min_by(|&a, &b| sim.agents[a].pos.dist(p).same_cmp(&sim.agents[b].pos.dist(p)))
     else {
         return 0.0;
     };
@@ -9900,6 +9971,9 @@ struct Predict<'s> {
     next: usize,
     /// He has settled in his spot: he stays where he is.
     stopped: bool,
+    /// When he sees the ball is up and runs for it (`opens_up`), seconds from
+    /// now: the passer leads him to where he will be.
+    up: f64,
     /// Where he is after each tick, from now (index 0).
     spots: Vec<V2>,
 }
@@ -9907,13 +9981,13 @@ struct Predict<'s> {
 impl<'s> Predict<'s> {
     /// `spots` is a buffer to reuse: it is emptied, then holds his spot
     /// now, as `vec![a.pos]` did.
-    fn new(sim: &'s Sim<'s>, r: usize, mut spots: Vec<V2>) -> Predict<'s> {
+    fn new(sim: &'s Sim<'s>, r: usize, q: V2, mut spots: Vec<V2>) -> Predict<'s> {
         let src = &sim.agents[r];
         let next = if let Job::Route { next, .. } = &src.job { *next } else { 0 };
         let a = src.without_job();
         spots.clear();
         spots.push(a.pos);
-        Predict { sim, r, next, stopped: false, spots, a }
+        Predict { sim, r, next, stopped: false, up: WINDUP + ball_look(sim, r, q), spots, a }
     }
 
     fn at(&mut self, dt: f64) -> V2 {
@@ -9925,15 +9999,19 @@ impl<'s> Predict<'s> {
         let steps = (dt / DT).round() as usize;
         let rr_typ = super::synthetic::typical(self.sim.level, self.sim.player(self.r).position, Attr::RouteRunning);
         while self.spots.len() <= steps {
+            let open = self.spots.len() as f64 * DT > self.up;
             if !self.stopped {
                 let a = &mut self.a;
                 if self.next < pts.len() {
+                    let broke = self.next > 0;
                     let (target, speed, done, dist) = route_step(a, pts, self.next, *settle, || rr_typ);
                     if done {
                         self.next += 1;
                     }
+                    let open = open && !*settle && self.next + 1 >= pts.len();
+                    let speed = if open { speed.max(FIELD_PACE * a.vmax) } else { speed };
                     let want = inside_lines(a, toward(a.pos, target, dist).scale(speed), 1.0);
-                    a.steer(want);
+                    run_pace(a, want, broke || open);
                     a.pos = a.pos + a.vel.scale(DT);
                 } else if walled(pts) {
                     // He holds at the back of the end zone (`run_route`).
@@ -9953,8 +10031,9 @@ impl<'s> Predict<'s> {
                     } else {
                         dir
                     };
-                    let want = inside_lines(a, dir.scale(route_pace(a)), 1.0);
-                    a.steer(want);
+                    let speed = if open { FIELD_PACE * a.vmax } else { route_pace(a) };
+                    let want = inside_lines(a, dir.scale(speed), 1.0);
+                    run_pace(a, want, pts.len() > 1 || open);
                     a.pos = a.pos + a.vel.scale(DT);
                 }
             }
@@ -10020,7 +10099,7 @@ fn throw(
     // Good passers put it where only their man can get it.
     if let Some(d) = (0..sim.agents.len())
         .filter(|&d| sim.agents[d].side == 1)
-        .min_by(|&a, &b| sim.agents[a].pos.dist(p).total_cmp(&sim.agents[b].pos.dist(p)))
+        .min_by(|&a, &b| sim.agents[a].pos.dist(p).same_cmp(&sim.agents[b].pos.dist(p)))
     {
         let away = (p - sim.agents[d].pos).norm();
         // With a defender close, he puts it on the side away from him as
@@ -10069,7 +10148,7 @@ fn throw(
             let contact = (rel.len() - 0.8) / closing.max(0.1);
             (rel.len() < 4.5 && closing > 2.0 && contact < window).then_some((d, contact))
         })
-        .min_by(|a, b| a.1.total_cmp(&b.1));
+        .min_by(|a, b| a.1.same_cmp(&b.1));
     let mut sd = aim_sd(acc, typical_accuracy(sim, air), air, dist);
     // Pressure in his face throws him off: completions under pressure ran
     // 53% in the NFL against 49% real, so the effect is about two thirds
@@ -10096,7 +10175,7 @@ fn throw(
     if moving {
         let typ = sim.typical_passer(Attr::ThrowOnMove);
         let d = (sim.agents[qb].a(Attr::ThrowOnMove) - typ) / 10.0;
-        sd *= 1.0 + (MOVE_MISS - MOVE_MISS_POINT * typ).max(0.0) * (-MOVE_SLOPE * d).exp();
+        sd *= 1.0 + (MOVE_MISS - MOVE_MISS_POINT * typ).max(0.0) * (-MOVE_SLOPE * d).same_exp();
     }
     // Wind, a little more on the long ones (minor bug 144), growing with
     // the square of its speed (engine gaps item 30): a passer allows for a
@@ -10287,17 +10366,15 @@ fn throw(
         let (deep, wide) = (gauss(sim.rng), gauss(sim.rng));
         sim.agents[d].misjudge = along.scale(miss * deep) + across.scale(miss * JUDGE_ACROSS * wide);
     }
-    // The receiver looks for it: at once on a timing throw, a beat later
-    // when he is still running away from the quarterback.
+    // The receiver looks for it (`ball_look`).
     let aw = sim.agents[r].a(Attr::BallTracking);
-    let facing_qb = sim.agents[r].face.dot((q - sim.agents[r].pos).norm()) > -0.2;
     // He can't know where a long ball will come down until he has seen
     // some of its flight: until then he keeps running his route, then he
     // adjusts to it. Good hands and eyes read it sooner (proposed, not
     // confirmed).
     let skill = 0.5 * aw + 0.5 * sim.agents[r].a(Attr::Catching);
     let read = (flight - 0.6).max(0.0) * clamp(0.55 - 0.002 * (skill - 60.0), 0.4, 0.7);
-    sim.agents[r].ball_react = t + (if facing_qb { 0.1 } else { 0.25 } + 0.003 * (100.0 - aw)).max(read);
+    sim.agents[r].ball_react = t + ball_look(sim, r, q).max(read);
     if let Some((d, contact)) = late {
         ps.hit = true;
         let id = sim.agents[d].id;
@@ -10343,7 +10420,7 @@ fn batter(sim: &mut Sim, qb: usize, along: V2, dist: f64) -> Option<usize> {
     // batted 2.2 of 100 NFL throws 10 to 19 yards out and 1.5 of longer ones
     // (real 0.9 and 0.3, `data/real-world/catch_point.json`; proposed, not
     // confirmed).
-    let arc = (BAT_ARC * (-(dist - 8.0) / BAT_FALL).exp()).min(1.6);
+    let arc = (BAT_ARC * (-(dist - 8.0) / BAT_FALL).same_exp()).min(1.6);
     for d in 0..sim.agents.len() {
         let a = &sim.agents[d];
         if a.side != 1 || !a.up(t) || !matches!(a.job, Job::Rush { .. }) {
@@ -10431,7 +10508,7 @@ fn reads_cloud(sim: &mut Sim, off_n: usize, qb: usize, r: usize, los: f64) -> bo
     let wide = |d: usize| (sim.agents[d].pos.y - mid()) * side;
     let cloud = (off_n..sim.agents.len())
         .filter(|&d| sim.agents[d].label == "CB" && wide(d) > 0.0)
-        .max_by(|&a, &b| wide(a).total_cmp(&wide(b)))
+        .max_by(|&a, &b| wide(a).same_cmp(&wide(b)))
         .is_some_and(|d| {
             matches!(sim.agents[d].job, Job::Zone { deep: false, .. }) && sim.agents[d].pos.x - los <= CLOUD_DEPTH
         });
@@ -10488,7 +10565,7 @@ fn one_on_one(sim: &mut Sim, ps: &Pass, off_n: usize, qb: usize, los: f64) -> Op
         let typ = super::synthetic::typical_starter(sim.level, sim.player(d).position, Attr::ManCoverage);
         Some(receiving_edge(sim.level, sim.player(r)) - (sim.agents[d].a(Attr::ManCoverage) - typ))
     };
-    let (r, e) = (0..off_n).filter_map(|r| edge(r).map(|e| (r, e))).max_by(|a, b| a.1.total_cmp(&b.1))?;
+    let (r, e) = (0..off_n).filter_map(|r| edge(r).map(|e| (r, e))).max_by(|a, b| a.1.same_cmp(&b.1))?;
     let read = (field_read(&sim.agents[qb]) - typical_field_read(sim)) / 10.0;
     let take = (ONE_ON_ONE + ONE_ON_ONE_EDGE * e) * (1.0 + ONE_ON_ONE_READ * read);
     sim.rng.chance(clamp(take, 0.0, 0.95)).then_some(r)
@@ -10553,7 +10630,7 @@ fn covers(sim: &Sim, ps: &Pass, d: usize, off_n: usize) -> Option<usize> {
         Job::Man { target, .. } => Some(target),
         Job::Rush { .. } => None,
         _ => ps.reads.iter().copied().min_by(|&a, &b| {
-            sim.agents[a].pos.dist(sim.agents[d].pos).total_cmp(&sim.agents[b].pos.dist(sim.agents[d].pos))
+            sim.agents[a].pos.dist(sim.agents[d].pos).same_cmp(&sim.agents[b].pos.dist(sim.agents[d].pos))
         }),
     }
 }
@@ -10768,6 +10845,15 @@ const CURL_DEPTH: f64 = 7.0;
 const HOOK_DEPTH: f64 = 8.0;
 const MIDDLE_DEPTH: f64 = 8.5;
 const DROP_PACE: f64 = 0.5;
+/// A deep man's own pace as he backs off, a share of his top speed; a route
+/// running at him makes him as much faster as it runs. He used to sprint to
+/// his landmark: a deep corner did 5.3 yards a second half a second after
+/// the snap (NFL tracking 0.7) and stood 2 yards too deep at one second.
+/// Proposed, not confirmed.
+const DEEP_DROP: f64 = 0.47;
+/// How long a man in zone takes to see the snap and move, seconds. The
+/// receivers' own is in `RELEASE`. Proposed, not confirmed.
+const SNAP_SEEN: f64 = 0.3;
 /// A mate this near a route has it (`has_mate`).
 const HAS_ROUTE: f64 = 4.0;
 /// The zone read (0.6 Zone Coverage, 0.4 what he sees and knows) at which he
@@ -10799,9 +10885,10 @@ const CUSHION_RUN: f64 = 5.0;
 /// later.
 const FAKE_STEP: f64 = 1.0;
 const FAKE_SLIDE: f64 = 0.5;
-/// The room a deep ball needs less, a yard past 12 (0.05 before, sized on deep
-/// corners who stood off every route).
-const DEEP_CHANCE: f64 = 0.025;
+/// The room a deep ball needs less, a yard past 12: sized on how much real
+/// passers throw 20 yards and more (11.5% of NFL throws; 0.025 while
+/// receivers were 20 yards deep after three seconds). Proposed, not confirmed.
+const DEEP_CHANCE: f64 = 0.08;
 
 /// The base chance a lineman square in the lane bats the ball, and how that
 /// goes with the throw's distance: × `BAT_ARC` at 8 yards, a third of it left
@@ -10852,7 +10939,7 @@ fn aim_sd(acc: f64, typ: f64, air: f64, dist: f64) -> f64 {
     let t1 = clamp((air - 5.0) / 10.0, 0.0, 1.0);
     let t2 = clamp((air - 15.0) / 10.0, 0.0, 1.0);
     let k = (1.0 - t1) * AIM_SHORT + (t1 - t2) * AIM_MEDIUM + t2 * AIM_DEEP;
-    let skill = (0.005 * (110.0 - pro(typ))).exp() * (-k * (acc - typ)).exp();
+    let skill = (0.005 * (110.0 - pro(typ))).same_exp() * (-k * (acc - typ)).same_exp();
     (0.25 * (dist / AIM_FLIP).min(1.0) + 0.036 * dist) * AIM_BASE * skill
 }
 
@@ -11179,7 +11266,7 @@ fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
     if tacklers.is_empty() {
         return;
     }
-    tacklers.sort_by(|&a, &b| sim.agents[a].pos.dist(me).total_cmp(&sim.agents[b].pos.dist(me)));
+    tacklers.sort_by(|&a, &b| sim.agents[a].pos.dist(me).same_cmp(&sim.agents[b].pos.dist(me)));
     let d = tacklers[0];
     sim.agents[d].last_try = t;
     ps.hit = true;
@@ -11207,7 +11294,7 @@ fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
         + ANGLE_ESC * angle
         + POCKET_ESCAPE * (q.a(Attr::PocketPresence) - sim.typical_passers(Attr::PocketPresence)) / 10.0;
     pocket_count(4);
-    if sim.rng.chance(1.0 / (1.0 + (-logit).exp())) {
+    if sim.rng.chance(1.0 / (1.0 + (-logit).same_exp())) {
         let (rid, qid) = (r.id, q.id);
         let away = if r.pos.y > me.y { -1.0 } else { 1.0 };
         sim.notes.missed.push((rid, qid));
@@ -11240,7 +11327,7 @@ fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
                 && a.pos.dist(me) < SHARE_RADIUS
                 && a.engaged.is_none_or(|e| sim.eng[e].pass && sim.eng[e].w > 0.45)
         })
-        .min_by(|&x, &y| sim.agents[x].pos.dist(me).total_cmp(&sim.agents[y].pos.dist(me)));
+        .min_by(|&x, &y| sim.agents[x].pos.dist(me).same_cmp(&sim.agents[y].pos.dist(me)));
     sim.notes.sackers = std::iter::once(d).chain(other).map(|k| sim.agents[k].id).collect();
     sim.notes.hits.push(sim.agents[d].id);
     // The sack as a hit (coach fire: the big hit and the spark).
@@ -11374,9 +11461,9 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
         let eyes = if matches!(job, Job::Man { target, .. } if target == r) { SCREEN_ON_HIM } else { 1.0 };
         if !sim.agents[i].smell
             && near
-            && sim
-                .rng
-                .chance(SCREEN_READ * (if sim.tagged.is_some() { TAG_READ } else { 1.0 }) * eyes * (pr / typ).powi(2))
+            && sim.rng.chance(
+                SCREEN_READ * (if sim.tagged.is_some() { TAG_READ } else { 1.0 }) * eyes * (pr / typ).same_powi(2),
+            )
         {
             sim.agents[i].smell = true;
         }
@@ -11449,7 +11536,12 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
             let me = sim.agents[i].pos;
             let gap = me.dist(spot);
             let left = (arrive - t).max(DT);
-            let speed = (gap / left).max(gap * BREAK_EASE).min(sim.agents[i].vmax);
+            let pace = if matches!(sim.ball, Ball::Air { target: Some(r), .. } if has_him(sim, i, r)) {
+                FIELD_PACE
+            } else {
+                BREAK_PACE
+            };
+            let speed = (gap / left).max(gap * BREAK_EASE).min(sim.agents[i].vmax * pace);
             sim.steer(i, toward(me, spot, gap).scale(speed));
             return;
         }
@@ -11481,7 +11573,7 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                 // man who crashed takes the back he crashed on; a man who sat
                 // takes the quarterback who kept.
                 let typ = sim.typical_passer(Attr::BallHandling);
-                let sell = (SELL_PER_POINT * (sim.agents[qb].a(Attr::BallHandling) - typ)).exp();
+                let sell = (SELL_PER_POINT * (sim.agents[qb].a(Attr::BallHandling) - typ)).same_exp();
                 let held = sim.read_at > 0.0 && t < sim.read_at + MESH_HOLD * sell;
                 let kept = !mesh && carrier == Some(qb);
                 let given = carrier.is_some_and(|c| c != qb);
@@ -11729,7 +11821,7 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     }
                     let cv = sim.agents[c].vel;
                     let wide = (cp.y - me.y).abs() > 3.0;
-                    if wide && cv.y * (cp.y - me.y).signum() > 1.5 {
+                    if wide && cv.y * (cp.y - me.y).same_signum() > 1.5 {
                         sim.pursue_cap(i, c, 1.0, Some(s.los + sim.goal * hold));
                         return;
                     }
@@ -11887,7 +11979,7 @@ fn key_gaps(sim: &mut Sim, off_n: usize, hole: f64, dir: f64) {
         }
         return;
     }
-    lbs.sort_by(|&a, &b| (sim.agents[b].pos.y * dir).total_cmp(&(sim.agents[a].pos.y * dir)));
+    lbs.sort_by(|&a, &b| (sim.agents[b].pos.y * dir).same_cmp(&(sim.agents[a].pos.y * dir)));
     let out = if hole >= sim.mood.snap_y { 1.0 } else { -1.0 };
     let gaps = [
         (hole + super::sim::BOUNCE_LANE * out, FIT_GAP),
@@ -12123,7 +12215,7 @@ fn sit_on_play(sim: &mut Sim, s: &Snap, roles: &[Option<ORole>], off_n: usize) {
                     }
                     _ => None,
                 })
-                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .min_by(|a, b| a.1.same_cmp(&b.1))
         };
         if s.tac.bracket != w.man
             && let Some((h, _)) = near(sim, true, at)
@@ -12134,7 +12226,7 @@ fn sit_on_play(sim: &mut Sim, s: &Snap, roles: &[Option<ORole>], off_n: usize) {
         if let Some((h, d)) = near(sim, false, brk)
             && let Job::Zone { spot, .. } = &mut sim.agents[h].job
         {
-            let pull = HELP_UNDER * w.sure * (-(d / HELP_NEAR).powi(2)).exp();
+            let pull = HELP_UNDER * w.sure * (-(d / HELP_NEAR).same_powi(2)).same_exp();
             *spot = *spot + (brk - *spot).scale(pull);
         }
     }
@@ -12213,9 +12305,9 @@ fn under_route(sim: &Sim, i: usize, los: f64, threats: &[usize], spot: V2) -> Op
         // The deepest one past the short ones: he walls it and lets those
         // come to him.
         let deepest = threats.iter().copied().filter(|&r| x(r) > los + 3.5).filter(open);
-        deepest.max_by(|&a, &b| x(a).total_cmp(&x(b))).or_else(|| {
+        deepest.max_by(|&a, &b| x(a).same_cmp(&x(b))).or_else(|| {
             let far = |r: usize| sim.agents[r].pos.dist(spot);
-            threats.iter().copied().filter(open).min_by(|&a, &b| far(a).total_cmp(&far(b)))
+            threats.iter().copied().filter(open).min_by(|&a, &b| far(a).same_cmp(&far(b)))
         })
     };
     if sim.t >= sorted_at(sim, i) {
@@ -12323,10 +12415,17 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 sim.steer(i, (j - me).norm().scale(vm));
                 return;
             }
+            let top = sim.agents[i].vmax * FIELD_PACE;
+            let want = if want.len() > top { want.norm().scale(top) } else { want };
             sim.steer(i, want);
             hand_fight(sim, i, target, s, pass);
         }
         Job::Zone { spot, deep, width, matched } => {
+            // He sees the snap before he moves (`SNAP_SEEN`).
+            if t < SNAP_SEEN {
+                sim.steer(i, V2::default());
+                return;
+            }
             // A route that runs into him or past him is a hand fight too
             // (engine gaps item 23 of 2026-12-08): he reroutes it, rides it
             // or grabs it as it goes by, the man he is closest to.
@@ -12442,7 +12541,7 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
             let outside = deep && width < 15.0 && matches!(sim.agents[i].label, "CB" | "NB");
             let has_read = t > sorted_at(sim, i);
             if deep {
-                if let Some(&r) = threats.iter().max_by(|&&a, &&b| seen[a].x.total_cmp(&seen[b].x)) {
+                if let Some(&r) = threats.iter().max_by(|&&a, &&b| seen[a].x.same_cmp(&seen[b].x)) {
                     let rp = seen[r];
                     let rv = seen_v[r];
                     // The deepest route in his area has stopped in front of
@@ -12468,8 +12567,8 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                         let (p, pv) = (seen[k], seen_v[k]);
                         let first = verts[0];
                         match first {
-                            Some(a) if p.x.total_cmp(&a.x).is_le() => {
-                                if verts[1].is_none_or(|b| p.x.total_cmp(&b.x).is_gt()) {
+                            Some(a) if p.x.same_cmp(&a.x).is_le() => {
+                                if verts[1].is_none_or(|b| p.x.same_cmp(&b.x).is_gt()) {
                                     verts[1] = Some(p);
                                     verts_v[1] = pv;
                                 }
@@ -12585,7 +12684,7 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 }
                 if let Some(r) = sink.get() {
                     let rp = sim.agents[r].pos;
-                    target = v2(rp.x - 1.5, rp.y + (q.y - rp.y).signum() * 0.8);
+                    target = v2(rp.x - 1.5, rp.y + (q.y - rp.y).same_signum() * 0.8);
                 }
             }
             // He reads the passer's throwing motion and breaks for the ball
@@ -12648,12 +12747,15 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
             }
             if carry.len() > 0.0 {
                 let want = (target - me).scale(2.2) + carry;
-                let vm = sim.agents[i].vmax;
+                let full = sim.agents[i].vmax * FIELD_PACE;
+                // Deep, he backs off at his own pace (`DEEP_DROP`) and only as
+                // much faster as the route makes him.
+                let vm = if deep { full.min(sim.agents[i].vmax * DEEP_DROP + carry.len()) } else { full };
                 sim.steer(i, if want.len() > vm { want.norm().scale(vm) } else { want });
             } else {
                 // Underneath with nothing to cover he drops under control,
                 // his eyes on the routes (`DROP_PACE`).
-                sim.go_to(i, target, if deep { 1.0 } else { DROP_PACE });
+                sim.go_to(i, target, if deep { DEEP_DROP } else { DROP_PACE });
             }
             // Keep facing the quarterback while dropping, unless he has
             // turned to run with a vertical.
@@ -13080,7 +13182,7 @@ fn catch_point(
         // catch points, only on a ball up high).
         let hp_d = sim.player(d).links.edge(&[Link::Highpointer]) * up_high;
         let hp_r = sim.player(r).links.edge(&[Link::Highpointer]) * up_high;
-        let size_on_def = (-0.5 * va).exp() * if over_def { 0.3 } else { 1.0 };
+        let size_on_def = (-0.5 * va).same_exp() * if over_def { 0.3 } else { 1.0 };
         if nth == 0 {
             va_all = va;
             hp_r_all = hp_r;
@@ -13162,7 +13264,7 @@ fn catch_point(
     let c_ts = super::synthetic::typical_starter(sim.level, sim.player(r).position, Attr::Catching);
     // A soft ball is easier to hold (`SOFT_BALL`).
     let pace = len / flight.max(0.2);
-    let soft = (pace / SOFT_BALL).min(1.0).powf(SOFT_BEND);
+    let soft = (pace / SOFT_BALL).min(1.0).same_powf(SOFT_BEND);
     let mut p = 1.0 - (0.15 - 0.00095 * c_ts - CATCH_HANDS * (c - c_ts)).max(0.012) * soft;
     let reach = dr / radius;
     // Inside his frame it is routine; reaching away from his body or

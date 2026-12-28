@@ -3,6 +3,7 @@
 //! kids nobody rates paying their way in, every sheet posted and kept
 //! through a save, and your staff's finds off it in one letter.
 
+use crate::same::Same;
 use std::collections::BTreeSet;
 
 use crate::calendar::{Date, Weekday};
@@ -32,7 +33,7 @@ fn busiest(w: &mut World) -> combines::Stop {
         .into_iter()
         .max_by(|a, b| {
             let n = |s: &combines::Stop| w.people.iter().map(|p| times::combine_odds(w, p, s)).sum::<f64>();
-            n(a).total_cmp(&n(b))
+            n(a).same_cmp(&n(b))
         })
         .unwrap();
     w.today = stop.date;

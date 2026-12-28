@@ -4,6 +4,7 @@
 //! job still usually wins.
 
 use super::legacy::seat;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Employer, Role};
 use crate::world::folk::persona::terms::{Give, Offer, Weighed};
@@ -53,7 +54,7 @@ fn elsewhere(w: &World, c: usize, role: Role) -> Opening {
             let near = |q: usize| (w.programs[q].prestige - w.programs[p].prestige).abs();
             let q = (0..w.programs.len())
                 .filter(|&q| q != p && w.programs[q].division == d && w.programs[q].head_coach.is_some())
-                .min_by(|&a, &b| near(a).total_cmp(&near(b)))
+                .min_by(|&a, &b| near(a).same_cmp(&near(b)))
                 .unwrap();
             Employer::College(q)
         }
@@ -66,7 +67,7 @@ fn elsewhere(w: &World, c: usize, role: Role) -> Opening {
             let near = |q: usize| (w.high_schools[q].prestige - w.high_schools[s].prestige).abs();
             let q = (0..w.high_schools.len())
                 .filter(|&q| q != s && w.high_schools[q].coach.is_some())
-                .min_by(|&a, &b| near(a).total_cmp(&near(b)))
+                .min_by(|&a, &b| near(a).same_cmp(&near(b)))
                 .unwrap();
             Employer::HighSchool(q)
         }
@@ -98,7 +99,7 @@ fn trust_in_you_keeps_your_men_at_every_level_and_a_head_job_still_wins() {
             w.high_schools[s].prestige = 0.4;
             let q = (0..w.high_schools.len())
                 .filter(|&q| q != s && w.high_schools[q].coach.is_some())
-                .max_by(|&a, &b| w.high_schools[a].prestige.total_cmp(&w.high_schools[b].prestige).then(b.cmp(&a)));
+                .max_by(|&a, &b| w.high_schools[a].prestige.same_cmp(&w.high_schools[b].prestige).then(b.cmp(&a)));
             let e = Employer::HighSchool(q.unwrap());
             head = Opening { employer: e, role: Role::HeadCoach, prestige: staff::employer_prestige(&w, e) };
         }

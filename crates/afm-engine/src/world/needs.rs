@@ -17,6 +17,7 @@
 //! same everywhere. The words and the screen's own lines stay in the game
 //! (`lane_squadboards::needs`).
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use crate::attributes::{Attr, Attributes};
@@ -320,7 +321,7 @@ pub fn pick_starters(
                 let mut used: Vec<usize> = Vec::new();
                 for &k in &ks {
                     let mut cands: Vec<&(f64, usize)> = here.iter().filter(|c| !used.contains(&c.1)).collect();
-                    cands.sort_by(|a, b| (b.0 + men[b.1].fit[k]).total_cmp(&(a.0 + men[a.1].fit[k])));
+                    cands.sort_by(|a, b| (b.0 + men[b.1].fit[k]).same_cmp(&(a.0 + men[a.1].fit[k])));
                     let by_order = ids.iter().find_map(|id| cands.iter().find(|c| men[c.1].id == *id).map(|c| c.1));
                     if let Some(j) = by_order.or(cands.first().map(|c| c.1)) {
                         used.push(j);
@@ -350,7 +351,7 @@ fn best_fill(men: &[Man], ks: &[usize], here: &[(f64, usize)]) -> Vec<(usize, us
     let mut pool: Vec<usize> = here.iter().map(|c| c.1).collect();
     pool.sort_by(|&a, &b| {
         let best = |j: usize| ks.iter().map(|&k| at(j, k)).fold(f64::MIN, f64::max);
-        best(b).total_cmp(&best(a))
+        best(b).same_cmp(&best(a))
     });
     pool.truncate(8);
     let mut best: (f64, Vec<(usize, usize)>) = (f64::MIN, Vec::new());
@@ -517,7 +518,7 @@ impl Map {
         (0..self.men.len())
             .filter(|&j| self.men[j].pos == pos && !starts(j))
             .filter_map(|j| self.men[j].vals[n].map(|v| (j, v)))
-            .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
+            .max_by(|a, b| a.1.same_cmp(&b.1).then(b.0.cmp(&a.0)))
             .map(|x| x.0)
     }
 

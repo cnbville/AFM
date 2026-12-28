@@ -20,6 +20,7 @@
 //! (`world::plans::kickoff_card`). The sizes and counts are proposed, not
 //! confirmed.
 
+use crate::same::Same;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use super::calling::{Situation, qb_designed};
@@ -213,7 +214,7 @@ const ORDER: f64 = 0.85;
 
 /// A pick down a list by the coordinator's order alone.
 fn ordered<T>(list: &[T], rng: &mut Rng) -> usize {
-    let w: Vec<(usize, f64)> = (0..list.len()).map(|i| (i, ORDER.powi(i as i32))).collect();
+    let w: Vec<(usize, f64)> = (0..list.len()).map(|i| (i, ORDER.same_powi(i as i32))).collect();
     rng.weighted(&w)
 }
 
@@ -226,7 +227,7 @@ fn closest<T>(list: &[T], level: impl Fn(&T) -> u8, rng: &mut Rng) -> usize {
         .enumerate()
         .filter(|(_, x)| level(x) == best)
         .enumerate()
-        .map(|(rank, (i, _))| (i, ORDER.powi(rank as i32)))
+        .map(|(rank, (i, _))| (i, ORDER.same_powi(rank as i32)))
         .collect();
     rng.weighted(&w)
 }

@@ -16,6 +16,7 @@
 //! (the csv has a row for every man a desk mocks). About 6 minutes from
 //! 1 January to the draft on a full-size world.
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap};
 
 use afm_engine::calendar::Weekday;
@@ -396,7 +397,7 @@ fn positions(all: &[Draft]) {
     let mut top: HashMap<(i32, u32), usize> = HashMap::new();
     for d in all {
         let mut v: Vec<(f64, u32)> = d.men.iter().map(|m| (m.score, m.id)).collect();
-        v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         for (k, x) in v.iter().enumerate() {
             top.insert((d.year, x.1), k + 1);
         }
