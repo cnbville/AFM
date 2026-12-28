@@ -91,7 +91,7 @@ fn play(w: &mut World, i: usize, snaps: u32) {
 
 #[test]
 fn a_club_believes_in_the_quarterback_it_drafted_until_he_plays() {
-    let (mut w, t, _, him) = room(8.0, 1);
+    let (mut w, t, _, him) = room(5.0, 1);
     let held = |w: &World| pro::held_for(w, t, him);
     let first = held(&w);
     // Another club's pick is only what he is.

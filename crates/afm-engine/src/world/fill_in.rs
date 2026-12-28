@@ -306,7 +306,7 @@ pub(crate) fn after_game(w: &mut World, t: TeamKey, level: u16, l: &Look) {
     let mut out: Vec<(f64, usize)> = super::counts::roster(w, super::storylines::folk_team(t))
         .into_iter()
         .filter(|&i| seen(w.people[i].player.id).is_none() && hurt(w, i))
-        .map(|i| (super::qb_job::rated(&w.people[i].player), i))
+        .map(|i| (super::qb_job::rated(w, t, i), i))
         .collect();
     out.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     for (rated, i) in out {
@@ -382,7 +382,7 @@ fn decide(w: &World, f: &mut Fill, level: u16) {
     let gm = detect::head(w, t).map_or(9.0, |c| w.coaches[c].ability().game_management);
     // The owner's favorite is safer than his rating (`pro::order_depth`).
     let pet = matches!(t, TeamKey::Nfl(n) if w.clubs[n as usize].office.owner.pet == Some(o));
-    let gap = qb_job::rated(&w.people[o].player) - qb_job::rated(&w.people[m].player) + if pet { 4.0 } else { 0.0 };
+    let gap = qb_job::rated(w, t, o) - qb_job::rated(w, t, m) + if pet { 4.0 } else { 0.0 };
     let gap = qb_job::seen_gap(gap, gm, key, f.man as u64);
     let new = if f.pos == Position::QB {
         w.qb_forms.play(t, f.man, level) / QB_SPREAD

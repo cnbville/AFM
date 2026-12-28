@@ -420,10 +420,15 @@ pub(super) fn keep(w: &mut World, t: TeamKey, man: u32, over: u32) {
     }
 }
 
-/// How a staff rates a man at his own position this week
-/// (`GameTeam::quarterbacks`).
-pub(super) fn rated(p: &crate::player::Player) -> f64 {
-    p.overall() + crate::training::impression(&p.train)
+/// How a staff rates a man at his own position this week, as its team is
+/// read in a game (`GameTeam::quarterbacks`).
+pub(super) fn rated(w: &World, t: TeamKey, i: usize) -> f64 {
+    let p = &w.people[i].player;
+    let ovr = match t {
+        TeamKey::Nfl(n) => super::pro::rated_qb(w, n as usize, i),
+        _ => p.overall(),
+    };
+    ovr + crate::training::impression(&p.train)
 }
 
 /// A man's starts for this team this season, today's with them.

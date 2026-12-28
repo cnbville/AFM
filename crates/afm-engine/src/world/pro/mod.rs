@@ -675,8 +675,10 @@ pub(crate) fn held_for(w: &World, t: usize, i: usize) -> f64 {
     standing(w, t, i) - p.overall()
 }
 
-/// How club `t` rates a quarterback when it settles who starts (`held_for`).
-/// An open career still reads his rating alone here, though its games don't.
+/// How club `t` rates a man when it settles who starts (`held_for`): a
+/// standard career's quarterback by what it holds him for, everyone else by
+/// his rating. An open career still reads the rating alone here, though its
+/// games don't.
 pub(crate) fn rated_qb(w: &World, t: usize, i: usize) -> f64 {
     w.people[i].player.overall() + if w.open_development() { 0.0 } else { held_for(w, t, i) }
 }
