@@ -17,9 +17,9 @@ pub fn pick<'a>(opts: &[&'a str], key: u64, id: u64) -> &'a str {
     opts[k.min(opts.len() - 1)]
 }
 
-/// A trait read in words (topic 5): never a number. `centre` is on 1-20.
-pub fn trait_word(k: usize, c: f64) -> &'static str {
-    let band = if c >= 16.0 {
+/// A trait's band on the 1-20 scale, 0 to 4.
+pub fn trait_band(c: f64) -> usize {
+    if c >= 16.0 {
         4
     } else if c >= 12.5 {
         3
@@ -29,7 +29,12 @@ pub fn trait_word(k: usize, c: f64) -> &'static str {
         1
     } else {
         0
-    };
+    }
+}
+
+/// A trait read in words (topic 5): never a number. `centre` is on 1-20.
+pub fn trait_word(k: usize, c: f64) -> &'static str {
+    let band = trait_band(c);
     const W: [[&str; 5]; 13] = [
         ["won't put the work in", "needs a push", "does what's asked", "a hard worker", "first in, last out"],
         ["tunes coaches out", "hard to coach", "takes coaching", "easy to coach", "a coach's dream"],
@@ -143,9 +148,15 @@ pub fn attr_phrase(a: Attr, good: bool) -> &'static str {
 }
 
 /// Who a character note came from, at each level (topic 5).
-pub fn note_source(kind: super::Kind, key: u64, id: u64) -> (&'static str, super::file::Shade) {
+pub fn note_source(
+    kind: super::Kind,
+    stage: crate::world::Stage,
+    key: u64,
+    id: u64,
+) -> (&'static str, super::file::Shade) {
     use super::Kind as K;
     use super::file::Shade as S;
+    use crate::world::Stage;
     match kind {
         K::School => {
             let opts: [(&str, S); 4] = [
@@ -159,6 +170,11 @@ pub fn note_source(kind: super::Kind, key: u64, id: u64) -> (&'static str, super
         K::Interview | K::Visit | K::LocalDay => ("our interview", S::True),
         K::Background => ("club security", S::True),
         K::Social => ("his social media", S::True),
+        // Whoever coaches him now is who you met at practice or on the phone.
+        K::Practice | K::Game | K::Call if matches!(stage, Stage::College | Stage::Declared) => {
+            ("his position coach", S::Warm)
+        }
+        K::Practice | K::Game | K::Call if stage == Stage::Pro => ("his coaches", S::Warm),
         K::Practice | K::Game => ("his high school coach", S::Warm),
         K::Camp => ("our camp coaches", S::True),
         K::Call => {
@@ -271,12 +287,24 @@ pub fn trait_note(k: usize, centre: f64, shade: super::file::Shade, key: u64, id
     if line.is_empty() {
         return String::new();
     }
-    let lead = match shade {
-        Shade::Warm => pick(&["He'll tell you: ", "Glowing: ", "Sold hard: "], key ^ 0x3A, id),
-        Shade::Defends => pick(&["The family says: ", "Defended: ", "His mother's word: "], key ^ 0x3B, id),
-        Shade::Cold => pick(&["Their side: ", "Cool on him: ", "From the staff he left: "], key ^ 0x3C, id),
-        Shade::True => "",
+    // A source that likes him tells his bad side against its will, and one
+    // that doesn't gives him his due the same way.
+    let good = high == super::file::trait_good_high(k);
+    let leads: &[&str] = match (shade, good) {
+        (Shade::Warm, true) => &["He'll tell you: ", "Glowing: ", "Sold hard: "],
+        (Shade::Warm, false) => &["Even he says it: ", "After a pause: ", "He likes him, but: "],
+        (Shade::Defends, true) => &["The family says: ", "Defended: ", "His mother's word: "],
+        (Shade::Defends, false) => &["Even the family says it: ", "They'd rather not say: "],
+        (Shade::Cold, true) => &["Even they say it: ", "Grudgingly: "],
+        (Shade::Cold, false) => &["Their side: ", "Cool on him: "],
+        (Shade::True, _) => &[""],
     };
+    let salt = match shade {
+        Shade::Defends => 0x3B,
+        Shade::Cold => 0x3C,
+        _ => 0x3A,
+    };
+    let lead = pick(leads, key ^ salt, id);
     format!("{lead}{line}")
 }
 

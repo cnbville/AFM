@@ -2105,6 +2105,37 @@ pub(crate) fn board_for(
     board_from(w, t, pool, align, Some(&r), &ctx)
 }
 
+/// What a spread of a prospect's work in the week (`WORK_APART` points) is
+/// worth on a board, in points of the board's grade: what it adds to a pro over
+/// his first five seasons beside a man of the same grade, men who left the
+/// league counted (0.2 in his first, 0.5 in his fourth; two national classes).
+/// Proposed, not confirmed.
+const WORK_BOARD: f64 = 0.5;
+/// The usual prospect's work ethic and how far prospects lie apart in it.
+const WORK_USUAL: f64 = 12.6;
+const WORK_APART: f64 = 3.4;
+
+/// What a file's read of his work in the week moves him on a board: nothing
+/// while nobody has told them, and less the less sure they are.
+pub(crate) fn week_board(t: crate::world::scouting::file::TraitRead, need: f64) -> f64 {
+    if !t.seen {
+        return 0.0;
+    }
+    let trust = WORK_APART * WORK_APART / (WORK_APART * WORK_APART + t.sd * t.sd);
+    WORK_BOARD * need * trust * (t.centre - WORK_USUAL) / WORK_APART
+}
+
+/// How much a club needs its men to work, about 1: a strong team can carry a
+/// man who doesn't, and a bad one, already against the odds, would rather
+/// have hard workers (Cain, 26 December 2026). By how its starters stand
+/// beside the league's (proposed, not confirmed: 0.6 for the best rosters,
+/// 1.4 for the worst).
+pub(crate) fn needs_workers(w: &World, t: usize) -> f64 {
+    let clubs = crate::world::franchise::active_teams_in(w, w.year);
+    let usual = clubs.iter().map(|&t| w.nfl[t].strength()).sum::<f64>() / clubs.len().max(1) as f64;
+    2.0 / (1.0 + (0.5 * (w.nfl[t].strength() - usual) / 1.5).exp())
+}
+
 fn board_from(
     w: &World,
     t: usize,
@@ -2134,6 +2165,7 @@ fn board_from(
     use crate::world::scouting::dept::Instruction as In;
     let said = |x: In| seat && w.scouting.dept.instructions.contains(&x);
     let (ask_first, fit_first, numbers_first) = (said(In::AskBeforeDnd), said(In::SchemeFit), said(In::Analytics));
+    let need = needs_workers(w, t);
     // Each job grade's lift, centred per position after the loop.
     let mut lifts: Vec<(usize, f64)> = Vec::new();
     for &(i, public) in pool {
@@ -2197,6 +2229,11 @@ fn board_from(
                     )
                     .map(|x| x.2)
                 };
+                // How he works in the week, if anybody told them. The
+                // combined grade goes by the record alone (D15).
+                if let Some(f) = &file {
+                    g += week_board(f.traits[crate::world::scouting::file::WORK], need);
+                }
                 let fit = match &shown {
                     Some(man) => crate::world::grade::board::fit(pos, man, &w.clubs[t].installed),
                     None => file.as_ref().and_then(|f| club_fit(w, t, i, f)),

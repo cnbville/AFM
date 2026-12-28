@@ -641,12 +641,16 @@ pub fn scout_file(w: &World, id: u32) -> Reply {
                 .iter()
                 .enumerate()
                 .map(|(k, t)| {
+                    // His work in the week has its own line (`nature`).
+                    if k == file::WORK {
+                        return Value::Null;
+                    }
                     if !t.seen {
                         return json!({ "name": file::TRAIT_NAMES[k], "word": "Not read yet" });
                     }
                     let main = looks.get(t.main);
                     let (src, shade) = main.map_or(("our staff", file::Shade::True), |l| {
-                        lines::note_source(l.kind, key, id as u64 ^ k as u64)
+                        lines::note_source(l.kind, p.stage, key, id as u64 ^ k as u64)
                     });
                     json!({
                         "name": file::TRAIT_NAMES[k],
@@ -659,9 +663,11 @@ pub fn scout_file(w: &World, id: u32) -> Reply {
                         "who": main.and_then(|l| rds.get(l.reader)).map(|r| r.name.clone()),
                     })
                 })
+                .filter(|v| !v.is_null())
                 .collect()
         })
         .unwrap_or_default();
+    let nature = nature_json(w, i, f.as_ref(), key, &rds, &looks);
     let family: Vec<String> = if seen { lines::family_notes(w, p, key) } else { Vec::new() };
     // Medical and academics.
     let medical = f.as_ref().map(|f| {
@@ -825,6 +831,7 @@ pub fn scout_file(w: &World, id: u32) -> Reply {
         "can_ask": ask_kinds(w, p).into_iter().filter(|k| *k != "Watch his film now").collect::<Vec<_>>(),
     }))
     .map(|mut v: Value| {
+        v["nature"] = nature;
         v["film_now"] = film_now.unwrap_or(Value::Null);
         v["medical_news"] = json!(sc::med_news::words(w, id));
         v["workout_news"] = workout_news(w, id);
@@ -838,6 +845,127 @@ pub(crate) fn workout_news(w: &World, id: u32) -> Value {
     json!(sc::workouts::words(w, id).map(|(up, said)| json!({ "up": up, "said": said })))
 }
 
+/// Who he is in two lines (`scouting::nature`): away from the ball, from his
+/// film, and in the week, from the people around him. While nobody knows,
+/// each says what would tell you, with the asks that do it (`ask`, or
+/// `list` for a place on one of your pre-draft lists).
+fn nature_json(
+    w: &World,
+    i: usize,
+    f: Option<&file::FileRead>,
+    key: u64,
+    rds: &[file::Reader],
+    looks: &[file::Evidence],
+) -> Value {
+    use sc::nature;
+    let p = &w.people[i];
+    let id = p.player.id;
+    let n = f.map(|f| nature::read(w, p, key, rds, looks, f));
+    let can = ask_kinds(w, p);
+    // On your staff's list, or done with the report still to come.
+    let coming = |k: Kind| looks.iter().any(|l| l.kind == k && !rds[l.reader].written(l, id, w.today));
+    let asked = |what: &str| {
+        ask_kind(what).is_some_and(|k| w.scouting.dept.asks.iter().any(|a| a.0 == id && a.1 == k) || coming(k))
+    };
+    let ways = |names: &[&str]| -> Vec<Value> {
+        names.iter().filter(|n| can.contains(*n)).map(|n| json!({ "ask": n, "asked": asked(n) })).collect()
+    };
+    let nfl = w.seat.is_some_and(|s| s.level == CalLevel::Nfl);
+    let college = nfl && matches!(p.stage, Stage::College | Stage::Declared);
+    let quiet = college && !public::may_speak(w, i);
+    let filmed = looks.iter().any(|l| l.kind.tape() || l.kind == Kind::ProFilm);
+    let ball_tell = if !nature::on_film(p.player.position) {
+        "His film is a few kicks and snaps a game: it can't show this."
+    } else if filmed {
+        "Too little of his film shows it so far. More of it would."
+    } else {
+        "Nobody has watched him yet. His film shows it."
+    };
+    let ball_ways = if nature::on_film(p.player.position) {
+        ways(&["Watch his film now", "Film study", "Pro film"])
+    } else {
+        Vec::new()
+    };
+    let mut week_ways = if quiet {
+        Vec::new()
+    } else {
+        let campus = !college || afm_engine::world::pro::scout_year::campus(w.today);
+        let visit: &[&str] = if campus { &["See him again", "Evaluate in person"] } else { &[] };
+        let mut v = ways(visit);
+        v.extend(ways(&["Call his position coach", "Call his coach", "Call his old staff"]));
+        v
+    };
+    if college && !quiet && w.your_role().is_none() && prospect(w, p) {
+        let on = |l: u8| w.scouting.predraft.lists.iter().any(|x| x.0 == id && x.1 == l);
+        let draft = public::draft_year(w) == w.year;
+        for (list, name, open) in [
+            (predraft::LIST_INTERVIEW, "Combine interview", !draft || w.today <= w.dates.combine_start),
+            (predraft::LIST_VISIT, "Top-30 visit", !draft || w.today < w.dates.draft[0].date),
+        ] {
+            if open {
+                week_ways.push(json!({ "ask": name, "list": list, "asked": on(list) }));
+            }
+        }
+    }
+    let week_tell = if quiet {
+        "Film never shows it, and nobody may ask yet: he's an underclassman his school hasn't cleared."
+    } else {
+        match p.stage {
+            Stage::College | Stage::Declared if college => {
+                "Film never shows it. A school visit, his position coach or an interview would."
+            }
+            Stage::College => "Film never shows it. The staff he left would know.",
+            Stage::HighSchool | Stage::PrepSchool => "Film never shows it. His coach or a visit to his school would.",
+            _ => "Film never shows it. The coaches he had before would know.",
+        }
+    };
+    // What his source saw, in the source's own words (your own men need none).
+    let note = n
+        .as_ref()
+        .zip(f)
+        .filter(|(n, _)| n.week.said.is_some() && !n.week.source.starts_with("You see"))
+        .map(|(n, f)| lines::trait_note(file::WORK, f.traits[file::WORK].centre, n.week.shade, key, id as u64));
+    let line = |title: &str, l: Option<&nature::Line>, tell: &str, ways: Vec<Value>| {
+        let known = l.filter(|l| l.said.is_some());
+        // Once your staff is sure, there is nothing left to ask.
+        let ways = if known.is_some_and(|l| l.sure == "sure") { Vec::new() } else { ways };
+        json!({
+            "title": title,
+            "said": known.and_then(|l| l.said),
+            "tone": known.map_or(0, |l| l.tone),
+            "sure": known.map(|l| l.sure),
+            "source": known.map(|l| l.source.clone()),
+            "shade": known.filter(|l| l.shade != file::Shade::True).map(|l| l.shade.words()),
+            "tell": if known.is_some() { None } else { Some(tell) },
+            "ways": ways,
+        })
+    };
+    let ball = line("Away from the ball", n.as_ref().map(|n| &n.ball), ball_tell, ball_ways);
+    let mut week = line("In the week", n.as_ref().map(|n| &n.week), week_tell, week_ways);
+    week["note"] = json!(note.filter(|s| !s.is_empty()));
+    json!([ball, week])
+}
+
+/// The look behind one of `ask`'s names, for the ones that wait on your
+/// staff's list.
+fn ask_kind(what: &str) -> Option<Kind> {
+    Some(match what {
+        "See him again" => Kind::School,
+        "Cross-check" => Kind::CrossCheck,
+        "Private workout" => Kind::Workout,
+        "Background check" => Kind::Background,
+        "Medical recheck" => Kind::Medical,
+        "Pro film" => Kind::ProFilm,
+        "Evaluate in person" => Kind::Practice,
+        "Film study" => Kind::Film,
+        "Call his coach" | "Call his position coach" => Kind::Call,
+        "Call his old staff" => Kind::OldStaff,
+        "Transcript" => Kind::Transcript,
+        "Social media" => Kind::Social,
+        _ => return None,
+    })
+}
+
 /// The looks you can ask your staff for on this player, by your seat.
 /// A free agent your club can make an offer to today.
 fn can_sign(w: &World, i: usize) -> bool {
@@ -849,16 +977,23 @@ pub(crate) fn ask_kinds(w: &World, p: &Person) -> Vec<&'static str> {
     let Some(s) = w.seat else { return Vec::new() };
     let mut v = match s.level {
         CalLevel::Nfl if matches!(p.stage, Stage::College | Stage::Declared) => {
-            vec!["See him again", "Cross-check", "Private workout", "Background check", "Medical recheck"]
+            vec![
+                "See him again",
+                "Call his position coach",
+                "Cross-check",
+                "Private workout",
+                "Background check",
+                "Medical recheck",
+            ]
         }
         // A pro: film on anyone in the league, a tryout only for a man no
         // club holds; your own players your staff reads every day.
         CalLevel::Nfl if p.stage == Stage::Pro => match p.pro.as_ref() {
             Some(c) if c.team.is_some() && c.team == s.nfl_team => Vec::new(),
             Some(c) if c.team.is_none() && c.status == afm_engine::world::pro::Status::FreeAgent && !c.on_waivers => {
-                vec!["Pro film", "Tryout"]
+                vec!["Pro film", "Call his old staff", "Tryout"]
             }
-            _ => vec!["Pro film"],
+            _ => vec!["Pro film", "Call his old staff"],
         },
         CalLevel::College if matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) => {
             vec!["Evaluate in person", "Film study", "Call his coach", "Transcript", "Social media"]
@@ -882,25 +1017,14 @@ fn ask(w: &mut World, id: u32, what: &str) -> Result<String, String> {
     let (_, p) = person(w, id)?;
     let name = p.name.clone();
     let d = w.today;
-    let kind = match what {
-        "Watch his film now" => return sc::own::watch_film(w, id),
-        "See him again" => Kind::School,
-        "Cross-check" => Kind::CrossCheck,
-        "Private workout" => Kind::Workout,
-        "Background check" => Kind::Background,
-        "Medical recheck" => Kind::Medical,
-        "Pro film" => Kind::ProFilm,
-        "Tryout" => {
-            sc::pro::tryout(w, id)?;
-            return Ok(format!("{name} is in for a tryout on Tuesday."));
-        }
-        "Evaluate in person" => Kind::Practice,
-        "Film study" => Kind::Film,
-        "Call his coach" | "Call his old staff" => Kind::Call,
-        "Transcript" => Kind::Transcript,
-        "Social media" => Kind::Social,
-        _ => return Err("Unknown look.".into()),
-    };
+    if what == "Watch his film now" {
+        return sc::own::watch_film(w, id);
+    }
+    if what == "Tryout" {
+        sc::pro::tryout(w, id)?;
+        return Ok(format!("{name} is in for a tryout on Tuesday."));
+    }
+    let kind = ask_kind(what).ok_or("Unknown look.")?;
     if w.scouting.dept.asks.iter().any(|a| a.0 == id && a.1 == kind) {
         return Err(format!("Your staff already has that on its list for {name}."));
     }
@@ -918,6 +1042,15 @@ fn ask(w: &mut World, id: u32, what: &str) -> Result<String, String> {
         return Ok(format!(
             "Done: he's on your {} list.",
             afm_engine::text::lower(predraft::LIST_NAMES[list as usize])
+        ));
+    }
+    // Nobody at a club may talk about him yet, on the phone either.
+    if kind == Kind::Call
+        && w.seat.is_some_and(|s| s.level == CalLevel::Nfl)
+        && sc::place(w, id).is_some_and(|i| !public::may_speak(w, i))
+    {
+        return Err(format!(
+            "Your scouts can't speak to {name}'s coaches yet: he's an underclassman his school hasn't cleared."
         ));
     }
     // An evaluation waits for a day the rules allow.
@@ -2436,3 +2569,6 @@ pub fn lookback_view(w: &World) -> Value {
 
 #[allow(dead_code)]
 fn _uses(_: Date, _: Position) {}
+
+#[cfg(test)]
+mod nature_tests;

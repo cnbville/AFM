@@ -77,6 +77,7 @@ hbAdd({
     ["More looks help, up to a point", "Each look cuts the random part of a read, but part of every misread is the reader's own lean, and more looks from him won't fix it. A second person's look helps more than a tenth look by the same one."],
     ["Tests measure the test", "Lasers and scales are exact for what they measure, so speed is nearly exact once he's timed. Football skills come only from film, practice and games."],
     ["Potential is words, never a number", "Your staff says how far he can go (\"could start in the Big 12\") and how sure they are. Small schools are harder to read: fewer people see them and the competition tells you less."],
+    ["Who he is: two lines", "Away from the ball is how hard he goes when the ball isn't his, and film shows it. In the week is how he works from Monday to Friday, and film never shows that: it takes a school visit, his position coach, the coaches he had before or an interview. Until somebody tells you, the line says who would."],
   ],
   lv: {
     hs: "You see your own players every day, so your ranges are narrow. College coaches see them on visits, at camps and on film, so their reads are wider than yours.",
@@ -254,7 +255,7 @@ hbAdd({
   id: "people", group: "Running the team", title: "People and morale",
   lede: "Every player and coach is a person, with a personality, friends, a family and a mood. Mood changes how a player grows and whether he stays.",
   how: [
-    ["Personality", "Work ethic, coachability, competitiveness and love of the game show on his page; ambition, loyalty, temper and the rest your staff learns over time."],
+    ["Personality", "Your staff learns who he is over time and writes it in words: how hard he goes away from the ball, how he works in the week, how he takes coaching, his ambition, loyalty, temper and the rest. A man's nature hardly ever changes."],
     ["Mood and morale", "Mood is set at camp each year, then talks, his life and the media move it. A happy player grows a little faster, an unhappy one slower."],
     ["What mood moves", "Unhappy college players lean toward the portal; unhappy pros hold out. A friend leaving hurts."],
     ["Chemistry", "A quarterback and his receivers time throws better after seasons together, and a secondary hands off coverage better."],

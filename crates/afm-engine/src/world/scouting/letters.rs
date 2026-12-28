@@ -56,7 +56,8 @@ fn trip(k: Kind) -> bool {
 fn talked(k: Kind) -> &'static str {
     match k {
         Kind::School | Kind::Practice | Kind::Game => "his head coach, the strength coach and the trainer",
-        Kind::Call | Kind::OldStaff => "his coaches, a teacher and his counselor, by phone",
+        Kind::Call => "his coaches, a teacher and his counselor, by phone",
+        Kind::OldStaff => "the coaches who had him before, by phone",
         Kind::Camp | Kind::JuniorDay => "the camp staff and the kid himself",
         Kind::Visit | Kind::Official | Kind::Unofficial | Kind::HomeVisit => "him and his family",
         Kind::Interview => "him, across the table",
