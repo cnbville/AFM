@@ -100,6 +100,36 @@ fn places_open_as_the_men_holding_them_age() {
     assert_eq!(team.openings(Position::LB), depth_slots(Position::LB).roster as f64);
 }
 
+/// Fewer than half of real clubs keep a third quarterback on the 53, so his
+/// place counts half when the draft asks what clubs have to fill: three whole
+/// jobs a club lifted every quarterback in a class (thread "Draft fewer
+/// first-round quarterbacks", 2026-12-28).
+#[test]
+fn a_third_quarterback_is_half_a_place_to_fill() {
+    use crate::league::Member;
+    let mut team = make_league(&mut Rng::new("third-passer")).remove(0);
+    let mut open = |men: usize| {
+        team.depth[Position::QB.index()] = vec![Member::background(75.0, 25); men];
+        team.openings(Position::QB)
+    };
+    let leave = leave_chance(Position::QB, 25.0);
+    assert!((open(0) - 2.47).abs() < 1e-9);
+    assert!((open(2) - (0.47 + 2.0 * leave)).abs() < 1e-9);
+    assert!((open(3) - 2.47 * leave).abs() < 1e-9);
+    assert!((open(4) - open(3)).abs() < 1e-9, "a fourth is nobody's place");
+}
+
+/// A club with its quarterback still drafts a backup late, one a night.
+#[test]
+fn a_club_with_its_quarterback_still_drafts_a_backup_late() {
+    use crate::career::{FRANCHISE_NEED, NEED_FLOOR, franchise_need_in_round};
+    for round in 1..=7 {
+        let need = franchise_need_in_round(round, 0);
+        assert_eq!(need, if round <= 3 { FRANCHISE_NEED } else { NEED_FLOOR }, "round {round}");
+        assert_eq!(franchise_need_in_round(round, 1), FRANCHISE_NEED);
+    }
+}
+
 #[test]
 fn the_weakest_of_three_is_not_a_hole_at_every_club() {
     let league = make_league(&mut Rng::new("lines"));

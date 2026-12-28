@@ -1932,12 +1932,17 @@ pub(crate) fn draft_value(w: &World, run: &DraftRun, t: usize, i: usize, pick: u
 ///   answers it only by as much as he is better than the man the club would
 ///   sign for nothing (`DraftRun::over_free_man`), on the need's own step.
 fn club_need(w: &World, run: &DraftRun, t: usize, pos: Position, g: f64, round: u32, pick: u32) -> f64 {
-    let called = called_need(w, run, t, pos);
-    let starter = run.need_planned(w, t, pos, run.made_at(w, t, pos));
+    let mut called = called_need(w, run, t, pos);
+    let made = run.made_at(w, t, pos);
+    let mut starter = run.need_planned(w, t, pos, made);
     // A club with its franchise quarterback has no job there for its coaches
     // to call: a call added on top read as a club without one.
     if pos == Position::QB && starter <= crate::career::FRANCHISE_NEED {
-        return starter;
+        starter = crate::career::franchise_need_in_round(round, made);
+        if starter <= crate::career::FRANCHISE_NEED {
+            return starter;
+        }
+        called = called.filter(|c| !c.starter);
     }
     if pos.is_specialist() {
         let need = starter + called.map_or(0.0, |c| c.need);

@@ -1594,6 +1594,16 @@ pub fn need_in_round(starter: f64, depth: f64, round: u32) -> f64 {
 pub const FRANCHISE_QB: f64 = 82.0;
 pub const FRANCHISE_NEED: f64 = -8.0;
 
+/// What a club with its franchise quarterback reads at the position in a
+/// round, with `made` quarterbacks drafted tonight. It spends no early pick
+/// on another. It still wants a backup: the clubs with the league's better
+/// half of passers took a quarterback in rounds 4-7 as often as the rest,
+/// 0.21 a draft against 0.19 (2007-2026), so late his job is only not open,
+/// like any other good starter's. One a night is enough.
+pub fn franchise_need_in_round(round: u32, made: usize) -> f64 {
+    if drafts_starters(round) || made > 0 { FRANCHISE_NEED } else { NEED_FLOOR }
+}
+
 /// The rating points short of the line that make a point of need.
 pub const NEED_STEP: f64 = 2.5;
 
