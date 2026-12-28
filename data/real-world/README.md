@@ -607,6 +607,13 @@ Checks that differ from the code (results-changing, so not changed here): Christ
 - Made by `scripts/playing_time.py` (its head names the downloads) on 2026-12-27: nflverse's players, draft picks, weekly rosters and snap counts, 2013-2025. Snaps on offense and defense and places on a roster by position and age, snaps by year in the league, a drafted man's share of his side's snaps in his first four years by pick, and how old the drafted are. Age is the season less the year he was born.
 - Read by `tools/gen2/playing_time.py` beside a world's pros (the Draft check workflow, `check` on `playing`).
 
+### qb_careers.json (how quarterbacks play through a career)
+
+- Made by `scripts/qb_careers.py` (its head names the downloads) on 2026-12-28: nflverse's weekly player stats and players, regular seasons 2006-2025. Expected points a dropback less the league's that season, each man against himself: by NFL year beside his fourth, and by age beside 27, with standard errors; first-rounders and later picks by NFL year.
+- What it shows: 0.040 worse in his first season than in his fourth, 0.010 better in his second, then level to about his tenth; by age level from 24 to 33, 0.05 worse at 34 and 35, 0.11 at 39. In the engine one point of a quarterback's rating is worth about 0.018 a dropback.
+- Read by `tools/nfl/quarterbacks.py` beside a world's quarterbacks (the Draft check workflow, `check` on `quarterbacks`).
+- Gaps: men who lose their job stop throwing, so the fade is read on the ones who kept it.
+
 ### draft_years_out.json (how long after high school men are drafted)
 
 - Made by `scripts/draft_years_out.py` on 2026-12-27: nflverse's draft picks and birth dates matched to 247Sports' signing classes of 2013-2024 (sportsdataverse). About 90 in 100 drafted men are found from the 2018 draft on, 64 in 2017, whose fifth-year men left high school before the first class read.

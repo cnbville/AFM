@@ -1,5 +1,7 @@
 # Development: how it works today
 
+A standard career's quarterback (his first pro seasons, his prime, his fade) over main 1af96f6 on 2026-12-28, before it merged.
+
 A payday by who he is (`training/deals.rs`) over main 0aea3442 on 2026-12-26, before it merged.
 
 Ageing and decline (a back's body, `BODY_LEVELS`, the age it reads) over main 62ff8156 on 2026-12-26, before it merged.
@@ -248,6 +250,7 @@ Cain, 2026-12-13. Seen only while the sandbox's truth switch is on ([sandbox.md]
 - `positions.rs`: `aging_offset`, `injury_risk` per position.
 - `player.rs`: `talent_from_z`, bloom and longevity draws in `generate_prospect`, `GameTraits::age_one_year`.
 - `career.rs`: `PIPELINE.college_trouble`, `first_year_adjustment`.
+- `development.rs`, a standard career's quarterback (proposed, not confirmed): `QB_CRAFT_AGES` -2, `PRO_LESSON` 2.6, `PRO_LESSON_KEPT` 0.58.
 - `development.rs` (update 3, lane 1): `moves_to`, `unrelated`, `speed_with_body`, `season_wear`, the weight room and the corners' 2.5%.
 - `world/forecast.rs`: `COPIES` (200), `SEASONS` (5), `LOW` and `HIGH` (the 10th and 90th copy in a hundred), `role_for`.
 - `world/mod.rs`: `WorldOptions.yearly_growth` (trial tooling), `WorldOptions.results` (growth from results).

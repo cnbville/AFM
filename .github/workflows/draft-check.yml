@@ -146,7 +146,6 @@ jobs:
           CHECK: ${{ inputs.check }}
           DRAFTS: ${{ inputs.drafts }}
           GAMES: ${{ inputs.games }}
-          KNOBS: ${{ inputs.runs }}
           SEASONS: ${{ inputs.seasons }}
         run: |
           f=$(realpath "$(ls out/*.afmworld | head -1)")
@@ -155,7 +154,6 @@ jobs:
           elif [ "$CHECK" = entry ]; then
             target/release/entry_check play "$f" "$DRAFTS" standard stand-in 2>&1 | tee draft-check.txt
           elif [ "$CHECK" = quarterbacks ]; then
-            for k in $KNOBS; do export "$k"; done
             after="$(dirname "$f")/after.afmworld"
             python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q pandas numpy
             target/release/qb_check "$f" "$DRAFTS" draft-check.csv "$after" 2>&1 | tee draft-check.txt

@@ -397,9 +397,7 @@ fn waiting(w: &World, t: TeamKey, over: u32, d: &Day) -> Option<u32> {
         .filter(|&i| !d.dressed(w.people[i].player.id) && !up(w, t, i))
         .filter(|&i| last.is_none_or(|j| j.over != w.people[i].player.id))
         .filter(|&i| rate(i) > rated || starts(w, t, i) > had)
-        .max_by(|&a, &b| {
-            rate(a).total_cmp(&rate(b)).then(b.cmp(&a))
-        })
+        .max_by(|&a, &b| rate(a).total_cmp(&rate(b)).then(b.cmp(&a)))
         .map(|i| w.people[i].player.id)
 }
 
