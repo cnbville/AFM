@@ -8,6 +8,23 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1439 (28 Dec, shipped): receivers run routes at a real pace (PR #1706)
+**TLDR:** Deep routes now take as long to develop as they do on Sundays, so protection, timing and a quick release matter more.
+- A receiver is about 14 yards downfield after three seconds on a go route. He used to be at 20. (PR #1706)
+- Far fewer receivers run free. In the NFL it now happens about as often as in real games. (PR #1706)
+- When his ball is in the air a receiver opens up and runs for it, and the quarterback leads him to that spot. (PR #1706)
+- Tacklers come under control instead of flying in, so a good cut buys yards. (PR #1706)
+- Coordinators call games from fresh numbers, with man and zone at their real share. (PR #1706)
+- Look at: any game in the 2D view, and watch the deep routes. (PR #1706)
+
+## 0.2.1438 (28 Dec, shipped): college men who will be drafted leave for the NFL again (PR #1703)
+**TLDR:** College stars leave for the NFL when they should again. Expect younger draft classes and more 21- and 22-year-old rookies on the field.
+- A junior who hears he will be drafted mostly goes, even when his school pays him well. (PR #1703)
+- NIL money still keeps the fringe prospect in school. (PR #1703)
+- A senior close to his degree counts it when he decides whether to leave. (PR #1703)
+- NFL rookies arrive younger, so they have more years ahead of them. (PR #1703)
+- Look at: your own juniors on draft boards in December, and what they decide in January. (PR #1703)
+
 ## 0.2.1437 (27 Dec, shipped): the old staff's mess stays theirs (PR #1705)
 **TLDR:** Take over a program with an open NCAA case and you answer only for what happens under you.
 - If the staff before you lied to the investigators about their own time, that is on the coach they worked for. (PR #1705)

@@ -1125,6 +1125,10 @@ pub struct World {
     /// (speed lane SP5, `recruiting::PaidScope`). Not saved.
     #[serde(skip)]
     pub(crate) paid_memo: recruiting::PaidMemo,
+    /// The usual man's effort by level and position, for the words your
+    /// staff and the tape use (`scouting::effort`). Not saved.
+    #[serde(skip)]
+    pub(crate) usual_effort: scouting::effort::Memo,
     /// Trial tooling, see `WorldOptions::keep_game_log`.
     /// Trial tooling only: not saved (`save.rs`).
     #[serde(skip)]
@@ -2162,6 +2166,7 @@ impl World {
             typed_talks: false,
             live_coaches: Default::default(),
             paid_memo: Default::default(),
+            usual_effort: Default::default(),
             rules: changes.rules(year),
             dates,
             prev_dates: None,

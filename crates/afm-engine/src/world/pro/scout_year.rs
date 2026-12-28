@@ -140,7 +140,7 @@ pub(crate) fn summer_film(d: Date) -> bool {
 
 /// Whether a scout can be sent to a campus: from the first of the fall's
 /// calls through December. The rest of the year he works from film.
-pub(crate) fn campus(d: Date) -> bool {
+pub fn campus(d: Date) -> bool {
     let (_, m, day) = d.parts();
     m >= 9 || (m, day) >= CALLS.0
 }

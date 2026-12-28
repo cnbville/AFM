@@ -386,7 +386,8 @@ pub fn ask_now(w: &mut World, id: u32, kind: Kind) -> bool {
 /// else a visit to your building), a private workout after the combine and
 /// before the draft (your head coach runs it; a quarterback who throws
 /// only for some clubs throws for you only if he throws for you), film
-/// study, a call, a transcript or a social media check within the week,
+/// study, a call to a coach he has or had, a transcript or a social media
+/// check within the week,
 /// and a scout's school call or a cross-check in the fall. Evaluating in
 /// person waits for an evaluation day (`college_day`). A look the season
 /// no longer allows (his draft has passed) is dropped.
@@ -450,6 +451,13 @@ fn asks_day(w: &mut World, staff: Staff, d: Date, only: Option<(u32, Kind)>) {
                 .filter(|&c| Some(c) != you);
                 (Some(coach.map_or(readers::PERSONNEL, |c| COACH + c as u32)), true)
             }
+            // A club's area scout knows the coaches at his schools: he calls
+            // a prospect's position coach once he may speak to his people.
+            Kind::Call if club.is_some() => {
+                let area = |s: &crate::world::pro::scouts::Scout| s.role == crate::world::pro::scouts::Role::Area;
+                let scout = club.and_then(|t| w.clubs.get(t)?.scouts.iter().position(area));
+                (scout.map(|k| k as u32), waited >= 3 && wd != Weekday::Sun && super::public::may_speak(w, i))
+            }
             Kind::Call | Kind::Transcript | Kind::Social => {
                 let who = match kind {
                     Kind::Transcript => readers::ACADEMIC,
@@ -478,6 +486,12 @@ fn asks_day(w: &mut World, staff: Staff, d: Date, only: Option<(u32, Kind)>) {
                 (scout.map(|k| k as u32), waited >= 7 && wd == Weekday::Wed)
             }
             Kind::ProFilm => (Some(readers::PRO_SCOUT), true),
+            // The coaches who had him before: a pro man at a club, your
+            // personnel staff at a college.
+            Kind::OldStaff => (
+                Some(if club.is_some() { readers::PRO_SCOUT } else { readers::PERSONNEL }),
+                waited >= 3 && wd != Weekday::Sun,
+            ),
             // A tape sent in (SK72): the coach of his spot at a college, the
             // area scout at a club, the same day; film uses no evaluation
             // days.

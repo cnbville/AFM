@@ -70,7 +70,9 @@ fn your_own_scouts_files_never_read_a_hidden_number() {
     let (mut w, i) = a_prospect();
     let other = |w: &World| {
         let mut p = w.people[i].player.clone();
-        for a in Attr::ALL {
+        // His effort is no hidden number: whoever watches him sees it
+        // (`file::shown_by_effort`, tests/nature.rs).
+        for a in Attr::ALL.into_iter().filter(|&a| a != Attr::Motor) {
             p.attributes.set(a, 99.0 - p.attributes.get(a));
             p.ceilings.set(a, 99.0 - p.ceilings.get(a));
         }

@@ -17,6 +17,27 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1439", date: "28 Dec", title: "Receivers run routes at a real pace",
+    notes: [
+      "Deep routes now take as long to develop as they do on Sundays, so protection, timing and a quick release matter more.",
+      "A receiver is about 14 yards downfield after three seconds on a go route. He used to be at 20.",
+      "Far fewer receivers run free. In the NFL it now happens about as often as in real games.",
+      "When his ball is in the air a receiver opens up and runs for it, and the quarterback leads him to that spot.",
+      "Tacklers come under control instead of flying in, so a good cut buys yards.",
+      "Coordinators call games from fresh numbers, with man and zone at their real share.",
+    ],
+  },
+  {
+    v: "0.2.1438", date: "28 Dec", title: "College men who will be drafted leave for the NFL again",
+    notes: [
+      "College stars leave for the NFL when they should again. Expect younger draft classes and more 21- and 22-year-old rookies on the field.",
+      "A junior who hears he will be drafted mostly goes, even when his school pays him well.",
+      "NIL money still keeps the fringe prospect in school.",
+      "A senior close to his degree counts it when he decides whether to leave.",
+      "NFL rookies arrive younger, so they have more years ahead of them.",
+    ],
+  },
+  {
     v: "0.2.1437", date: "27 Dec", title: "The old staff's mess stays theirs",
     notes: [
       "Take over a program with an open NCAA case and you answer only for what happens under you.",

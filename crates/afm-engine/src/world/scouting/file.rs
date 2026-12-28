@@ -160,6 +160,11 @@ impl Reader {
         let jitter = 3.0 * key_normal(self.key ^ 0x1A6, id as u64 ^ (date.0 as u64) << 32);
         clamp(base + jitter, 4.0, 21.0).round() as i32
     }
+
+    /// Whether his report on a look at player `id` is written by `today`.
+    pub fn written(&self, l: &Evidence, id: u32, today: Date) -> bool {
+        l.date.add(self.lag(l.kind, id, l.date)) <= today
+    }
 }
 
 /// One look in a file.
@@ -418,25 +423,26 @@ pub(crate) fn trait_value(p: &crate::world::Person, k: usize) -> f64 {
 }
 
 /// Which traits a kind of look shows, and its base error in trait points
-/// (1-20 scale).
+/// (1-20 scale). His work in the week has its own table (`week_sees`), and
+/// what he loves about it is told by people too, never by a tape.
 fn trait_sees(kind: Kind) -> (&'static [usize], f64) {
     match kind {
-        Kind::School => (&[0, 1, 10, 9, 7, 3, 2], 3.0),
+        Kind::School => (&[1, 10, 9, 7, 3, 2], 3.0),
         Kind::Interview => (&[8, 9, 12, 4, 11, 3, 6, 1], 2.6),
         Kind::Visit | Kind::LocalDay => (&[8, 9, 12, 4, 11, 3, 6], 2.4),
         Kind::Background => (&[7, 10, 12, 5, 6], 2.2),
         Kind::Social => (&[8, 7, 6, 10], 3.0),
-        Kind::Practice | Kind::Game => (&[2, 1, 0, 7, 9], 3.0),
-        Kind::Camp | Kind::Workout | Kind::Tryout => (&[1, 2, 0], 3.2),
+        Kind::Practice | Kind::Game => (&[2, 1, 7, 9], 3.0),
+        Kind::Camp | Kind::Workout | Kind::Tryout => (&[1, 2], 3.2),
         Kind::JuniorDay | Kind::Official | Kind::Unofficial => (&[8, 5, 4, 6, 12, 11], 2.8),
         Kind::HomeVisit => (&[5, 4, 6, 12, 8, 10], 2.4),
-        Kind::Call => (&[0, 1, 10, 9, 2], 3.0),
-        Kind::OldStaff => (&[0, 1, 10, 5, 7], 3.0),
-        Kind::AllStar => (&[2, 1, 9, 0], 3.0),
-        Kind::Director | Kind::Gm => (&[0, 2, 3, 1], 3.2),
-        Kind::Coach => (&[2, 3, 1], 3.4),
+        Kind::Call => (&[1, 10, 9, 2], 3.0),
+        Kind::OldStaff => (&[1, 10, 5, 7], 3.0),
+        Kind::AllStar => (&[2, 1, 9], 3.0),
+        Kind::Director | Kind::Gm => (&[2, 1], 3.2),
+        Kind::Coach => (&[2, 1], 3.4),
         Kind::Film | Kind::HsFilm | Kind::CollegeFilm | Kind::PortalFilm | Kind::ProFilm | Kind::CrossCheck => {
-            (&[2, 3], 4.0)
+            (&[2], 4.0)
         }
         Kind::Transcript => (&[10], 4.0),
         // On another man's tape your eye wasn't on him between the whistles.
@@ -449,6 +455,36 @@ fn trait_sees(kind: Kind) -> (&'static [usize], f64) {
         | Kind::SideFilm => (&[], 9.0),
     }
 }
+
+/// How well a kind of look tells his work in the week (trait 0): its base
+/// error in trait points, or None. Film shows how hard he plays and never
+/// what he does from Monday to Friday (Cain, 26 December 2026): that takes
+/// the people who are there every day, or the man himself, who tells it a
+/// little better than it is and so tells it less surely. A game, a camp or
+/// a workout is a day on the field, and says nothing of his week either.
+/// The sizes of what he and his family tell are proposed, not confirmed.
+pub fn week_sees(kind: Kind) -> Option<f64> {
+    match kind {
+        Kind::School | Kind::Practice | Kind::Call | Kind::OldStaff | Kind::AllStar => Some(3.0),
+        Kind::Interview => Some(3.5),
+        Kind::Visit | Kind::LocalDay => Some(3.2),
+        Kind::HomeVisit => Some(3.6),
+        _ => None,
+    }
+}
+
+/// How well a kind of look shows one trait: its base error in trait points,
+/// or None if it can't.
+fn trait_base(kind: Kind, k: usize) -> Option<f64> {
+    if k == WORK {
+        return week_sees(kind);
+    }
+    let (shows, base) = trait_sees(kind);
+    shows.contains(&k).then_some(base)
+}
+
+/// The trait that is his work in the week (`TRAIT_NAMES`).
+pub const WORK: usize = 0;
 
 /// How a source shades what it says (topic 5): the position coach runs
 /// warm, the trainer and equipment man true, a parent defends, a rival
@@ -498,7 +534,7 @@ pub struct SourceSays {
 }
 
 /// What a source tells when you ask him about some traits (live talks
-/// LT12): only the traits his kind of look shows (`trait_sees`), each the
+/// LT12): only the traits his kind of look shows (`trait_base`), each the
 /// truth plus his own misread (the look's base error, sharper with a better
 /// eye) plus his shade's tilt, softened by how warm he is with you (a
 /// friend shades less: proposed, not confirmed, half the tilt off at full
@@ -512,17 +548,15 @@ pub fn source_says(
     key: u64,
     traits: &[usize],
 ) -> Vec<SourceSays> {
-    let (shows, base) = trait_sees(kind);
-    let sd = base * sharp(eye.clamp(1.0, 20.0));
     let id = p.player.id as u64;
     traits
         .iter()
-        .filter(|k| shows.contains(k))
-        .map(|&k| {
+        .filter_map(|&k| {
+            let sd = trait_base(kind, k)? * sharp(eye.clamp(1.0, 20.0));
             let good = if trait_good_high(k) { 1.0 } else { -1.0 };
             let tilt = shade.tilt() * (1.0 - SOURCE_WARM_OFF * warmth.clamp(0.0, 1.0));
             let noise = sd * key_normal(key ^ 0x5A1D ^ (k as u64) << 48, id);
-            SourceSays { k, said: clamp(trait_value(p, k) + noise + tilt * good, 1.0, 20.0), sd, tilt }
+            Some(SourceSays { k, said: clamp(trait_value(p, k) + noise + tilt * good, 1.0, 20.0), sd, tilt })
         })
         .collect()
 }
@@ -726,6 +760,14 @@ struct Graded {
     now: (f64, f64),
 }
 
+/// The one rating a look sees for itself in a career whose drafts go by the
+/// record (`grade::skills`): his effort. The record can't say it (men with
+/// one stat line spread over nearly the whole scale), and film does (Cain,
+/// 26 December 2026).
+pub(crate) fn shown_by_effort(a: Attr) -> bool {
+    a == Attr::Motor
+}
+
 /// Reads the attributes `of` from a file's looks (`read_in`). Leaving one out
 /// that doesn't count at his position leaves the overall as it is.
 #[allow(clippy::too_many_arguments)]
@@ -745,11 +787,7 @@ fn graded(
     let pos = p.player.position;
     let vis = visibility(w, i);
     let written = |looks: &[Evidence]| -> Vec<Evidence> {
-        looks
-            .iter()
-            .copied()
-            .filter(|l| today.is_none_or(|t| l.date.add(readers[l.reader].lag(l.kind, p.player.id, l.date)) <= t))
-            .collect()
+        looks.iter().copied().filter(|l| today.is_none_or(|t| readers[l.reader].written(l, p.player.id, t))).collect()
     };
     let mut looks = written(looks);
     // A club scout's summer film and the fall call it led to are one report
@@ -889,7 +927,11 @@ fn graded(
     for &a in of {
         let k = a.index();
         let cat = a.category();
-        let truth = his.get(a);
+        // How hard he plays is there on every snap: whoever watched him saw
+        // it, and nothing in a stat line says it.
+        let watched = shown_by_effort(a) && (0..n_r).any(|r| count[r][k] > 0);
+        let truth = if watched { p.player.attributes.get(a) } else { his.get(a) };
+        let past = |a: Attr, sd: f64| if watched { sd } else { past(a, sd) };
         let mut acc = 0.0;
         let mut prec = 0.0;
         let mut plain_prec = 0.0;
@@ -1001,6 +1043,7 @@ pub fn read_in(
     today: Option<Date>,
 ) -> FileRead {
     let foot = super::footage::footage(w, i);
+    let file = looks;
     let g = graded(w, i, &foot, readers, looks, context, norms, today, &Attr::ALL);
     let Graded { looks, year, vis, attrs, per_reader, centres, now: (now, now_sd) } = g;
     let p = &w.people[i];
@@ -1047,7 +1090,14 @@ pub fn read_in(
         let sd = (3.0 + 7.0 * plast) * 1.6 * vis;
         ((truth_pot + sd * key_normal(0x9A11, id)).max(now), sd.same_hypot(apart))
     };
-    let traits = trait_reads(w, i, readers, &looks);
+    let mut traits = trait_reads(w, i, readers, &looks);
+    // The reads counted the written looks only; `main` is the look's place in
+    // the whole file, which is what a screen has.
+    for t in traits.iter_mut().filter(|t| t.seen) {
+        let m = looks[t.main];
+        let same = |l: &Evidence| (l.reader, l.kind, l.date) == (m.reader, m.kind, m.date);
+        t.main = file.iter().position(same).unwrap_or(file.len());
+    }
     let medical = medical_read(w, i, readers, &looks, medical_rating, says.is_some());
     FileRead { attrs, traits, now: (now, now_sd), ceiling, medical, per_reader, centres }
 }
@@ -1076,15 +1126,19 @@ fn trait_reads(w: &World, i: usize, readers: &[Reader], looks: &[Evidence]) -> V
     for (t, out_t) in out.iter_mut().enumerate() {
         let truth = trait_value(p, t);
         let good = if trait_good_high(t) { 1.0 } else { -1.0 };
-        let mut acc = 0.0;
-        let mut prec = 0.0;
+        // Each reader's looks that show it: their weight, the misreads they
+        // add up to and how many. His own eye is one eye however often he
+        // looks (`LEAN`), as in the attributes' reads.
+        let mut of = vec![(0.0f64, 0.0f64, 0.0f64); readers.len()];
         let mut best_w = 0.0;
         for (li, l) in looks.iter().enumerate() {
-            let (shows, base) = trait_sees(l.kind);
-            if !shows.contains(&t) {
+            let rd = &readers[l.reader];
+            // In your own interviews your questions decide what he tells you
+            // of his work (`own::interview_traits`).
+            if t == WORK && l.kind == Kind::Interview && rd.link == Link::You {
                 continue;
             }
-            let rd = &readers[l.reader];
+            let Some(base) = trait_base(l.kind, t) else { continue };
             // SK9: in his own region an area scout's people talk to him.
             let known = match rd.contacts {
                 Some((r, c))
@@ -1101,13 +1155,25 @@ fn trait_reads(w: &World, i: usize, readers: &[Reader], looks: &[Evidence]) -> V
             let see_through = clamp((rd.character + rd.network - 16.0) / 24.0 + 0.2 * known, 0.0, 0.85);
             let shade = kind_shade(l.kind).tilt() * (1.0 - see_through) * good;
             let v = sd * (LEAN * lean + NOISE * noise) / MIX_SD + shade;
-            let var = sd * sd;
-            acc += v / var;
-            prec += 1.0 / var;
-            if 1.0 / var > best_w {
-                best_w = 1.0 / var;
+            let w = 1.0 / (sd * sd);
+            let o = &mut of[l.reader];
+            *o = (o.0 + w, o.1 + w * v, o.2 + 1.0);
+            if w > best_w {
+                best_w = w;
                 out_t.main = li;
             }
+        }
+        let mut acc = 0.0;
+        let mut prec = 0.0;
+        for &(w, wv, n) in of.iter().filter(|o| o.2 > 0.0) {
+            // `n / w` is his usual look's spread, squared.
+            let var = n / w * (LEAN * LEAN + NOISE * NOISE / n) / (MIX_SD * MIX_SD);
+            acc += wv / w / var;
+            prec += 1.0 / var;
+        }
+        // Your own men work in front of you every week: nobody has to guess.
+        if t == WORK && prec > 0.0 && crate::world::chemistry::yours(w, p) {
+            (acc, prec) = (0.0, 1.0);
         }
         if prec > 0.0 {
             out_t.centre = clamp(truth + acc / prec, 1.0, 20.0);
@@ -1400,8 +1466,8 @@ pub fn hints(w: &World, i: usize, readers: &[Reader], looks: &[Evidence]) -> Vec
         ),
         (young && p.player.has_had(E::BodyStalled), "his body may be done growing", "still growing into his body", 3),
         (body_gap >= 15.0, "a frame to add 20 pounds", "maxed out on his frame", 4),
-        (per.work_ethic >= 15.0, "a tireless worker", "questions about his work ethic", 5),
-        (per.work_ethic <= 5.0, "questions about his work ethic", "a tireless worker", 6),
+        // His work in the week is no hint: it has a line of its own, which
+        // says who saw it (`nature::Nature::week`).
         // Open development: how he behaves, never how fast he learns
         // (`Player::takes_teaching`).
         (
@@ -1461,12 +1527,9 @@ pub fn hints(w: &World, i: usize, readers: &[Reader], looks: &[Evidence]) -> Vec
     let hit = clamp(0.6 + (eye - 13.0) * 0.043, 0.6, 0.9);
     let key = readers[ri].key;
     facts.retain(|f| f.0 && !(says.is_some() && f.3 <= 4));
-    // In an open career your own men's hours are on their pages, with what
-    // drives them, so nobody misreads how one of them works.
-    let known = |salt| matches!(salt, 5 | 6) && w.open_development() && crate::world::chemistry::yours(w, p);
     for (_, right, wrong, salt) in facts {
         if crate::world::season::key_uniform(key ^ 0x4171 ^ salt, id) < notice {
-            let correct = crate::world::season::key_uniform(key ^ 0x4172 ^ salt, id) < hit || known(salt);
+            let correct = crate::world::season::key_uniform(key ^ 0x4172 ^ salt, id) < hit;
             out.push(((if correct { right } else { wrong }).to_string(), ri));
         }
     }
