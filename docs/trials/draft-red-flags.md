@@ -50,3 +50,21 @@ No hidden number is read: dealing every one of them out again moved no grade, no
 ## How many men have trouble
 
 Not part of the cause. After three and a half seasons of today's night-by-night trouble (seed 661, `flag_check count`), 4 of the public's first 100 prospects had sat games or been sent off for trouble and 2.7 in 100 of the first 257. Among real men on file it is 4.0 in 100 first-rounders, 2.5 in 100 picks 33 to 100 and 2.3 in 100 later picks, and those are floors.
+
+## Eleven seasons, before and after
+
+Two full-size worlds (seeds 421 and 431) played on for eleven seasons with college games on the engine, as a standard and as an Open career, on the code before and after the fix (the Draft check workflow, `check` on `growth`). The first table reads every man who left college in 2026 or later and made a club, both seeds together, by his college record:
+
+| | Standard, before | after | Open, before | after |
+| --- | --- | --- | --- | --- |
+| Drafted, in 100: clean | 39 | 39 | 39 | 39 |
+| suspended | 39 | 44 | 31 | 42 |
+| sent off | 28 | 40 | 34 | 41 |
+| Seasons as a starter by undrafted men, in 100: clean | 11.8 | 11.7 | 19.9 | 19.5 |
+| suspended | 17.5 | 15.9 | 29.4 | 22.9 |
+| sent off | 45.8 | 27.2 | 47.9 | 41.2 |
+
+- Men with trouble who make a club are now drafted about as often as clean ones. More of them make one, too: 526 against 372 in standard careers and 341 against 243 in Open ones, since clubs draft them and keep their picks.
+- Sent-off men still start more often than their draft place says. That is as it should be: clubs pass on them for what they did, not for how they play. The groups are small (47 to 177 men), so the last rows are rough.
+- **Undrafted starters, everybody** (`tools/gen2/undrafted.py`, the classes of 2026 to 2032): standard 8.2 in 100 before and after, Open 14.7 to 14.3 (real 13.1). Trouble was a small part of it, since only about 4 pros in 100 have any.
+- **Undrafted Pro Bowlers:** standard 1.5 to 0.7 in 100, Open 3.1 to 3.3 (real 6.2). These are 2 to 13 men a world and swing by luck. The fix drafts some good men who used to slip through, so it can't bring this number up.
