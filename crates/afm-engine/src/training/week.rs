@@ -7,6 +7,7 @@
 
 use super::plan::{Kind, Slot, Template, Week, Who, extras, fit, fit_block, neutral, styled, week_from};
 use super::rules::{BLOCKS, Block, Book, Counts, Frame, Tier, block_limits, book, weekly_base};
+use super::seat::Place;
 use super::work::{ROLES, Role, ratio, week_load, week_work};
 use super::{FAMILIES, cover, owe, settle};
 use crate::calendar::{Date, Weekday, YearDates};
@@ -299,14 +300,14 @@ fn work_out_for(
         let camp = block == Block::Camp;
         let hurt = super::seat::own_week(&wk, &super::seat::Plan::default(), true, false);
         team.open = Some(Box::new(Role::ALL.map(|role| {
-            let minutes = |film| super::seat::focus_minutes(&wk, &nk, &wk, role, camp, film, None);
+            let minutes = |place| super::seat::focus_minutes(&wk, &nk, &wk, role, camp, place, None);
             OpenRole {
                 instruction: super::instruction::Instruction::from_week(
                     &wk,
                     &nk,
                     role,
                     camp,
-                    (minutes(false), minutes(true)),
+                    (minutes(Place::Field), minutes(Place::Film)),
                 ),
                 recovery: super::instruction::recovery_slot(&wk, &hurt, &nk, &bk, role, camp),
                 out_ratio: ratio(&week_work(&hurt, role, camp, 1.0), &week_work(&nk, role, camp, 1.0)),
@@ -319,7 +320,7 @@ fn work_out_for(
 
 /// The games a staff plans an earlier week of the block around: one a
 /// week in season, on the level's usual day.
-pub(crate) fn usual_games(tier: Tier, block: Block, monday: Date) -> Vec<Date> {
+pub fn usual_games(tier: Tier, block: Block, monday: Date) -> Vec<Date> {
     if block != Block::Season {
         return Vec::new();
     }

@@ -806,8 +806,8 @@ function playersTab(x) {
   ];
   const set = x.players.filter((r) => r.plan.focus).length;
   const guide = open
-    ? "Open development · A player becomes what he does: the plays he runs in games and practice decide which skills grow. A focus takes one well past that, and two split his individual time evenly. Open a player's Development tab for his playstyle, his focus, his injury work and what moves his own hours."
-    : "Every player's plan. A main focus takes the bigger share of his individual periods. How much sticks depends on his coachability and who teaches him. Open a player's Development tab for his habit, body, a new position, extra work and rest.";
+    ? "Open development · A player becomes what he does: the plays he runs in games and practice decide which skills grow. A focus takes one well past that, and two split his individual time evenly. A strength focus gets its time in the weight room, winter and summer included. Open a player's Development tab for his playstyle, his focus, his injury work and what moves his own hours."
+    : "Every player's plan. A main focus takes the bigger share of his individual periods. A strength focus gets its time in the weight room, winter and summer included. How much sticks depends on his coachability and who teaches him. Open a player's Development tab for his habit, body, a new position, extra work and rest.";
   return `${trProjects(x.projects, open)}<p class="sub">${guide} ${set} of ${x.players.length} have a focus you set.</p>
     ${table("trplayers", cols, x.players, { groupBy: (r) => r.pos })}`;
 }

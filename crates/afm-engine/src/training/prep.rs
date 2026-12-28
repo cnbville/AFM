@@ -586,6 +586,18 @@ pub fn unrust(p: &mut Player) {
     p.train.rust = [0, 0];
 }
 
+/// A save from when legs were technique: the rust they carry goes to the
+/// technique it is won back on.
+pub(crate) fn legs_after_load(p: &mut Player) {
+    let (_, lost) = rust(&p.train);
+    let [_, second] = technique(p.position);
+    let weight = |a| crate::positions::weight(p.position, a);
+    if lost > 0.0 && weight(Attr::LowerBody) > weight(second) {
+        shift(p, &[Attr::LowerBody], lost);
+        shift(p, &[second], -lost);
+    }
+}
+
 /// The staff's read of his word (TR30): exact with a game plan test that
 /// week, otherwise one word off now and then.
 pub fn staff_read(word: u8, test: bool, key: u64, id: u32) -> u8 {

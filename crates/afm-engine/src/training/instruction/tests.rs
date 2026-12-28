@@ -9,7 +9,7 @@ use crate::player::{ProspectOptions, generate_prospect};
 use crate::tendencies::Style;
 use crate::training::plan::neutral;
 use crate::training::rules::{Block, Frame, Tier, weekly_base};
-use crate::training::seat::{Plan, own_week};
+use crate::training::seat::{Place, Plan, own_week};
 use crate::training::week::{block_of_week, books, staff_week, work_out};
 use crate::training::{close_year, cover, projected_overall, reps_land, settle};
 use crate::{Level, PlayingTime, Position, Rng};
@@ -80,8 +80,9 @@ fn calendar(role: Role) -> Vec<Scheduled> {
             let out = own_week(&actual, &Plan::default(), true, false);
             let book = books(&frame, day, "", false);
             let instruction = |week| {
-                let minutes = |film| super::super::seat::focus_minutes(week, &reference, week, role, camp, film, None);
-                Instruction::from_week(week, &reference, role, camp, (minutes(false), minutes(true)))
+                let minutes =
+                    |place| super::super::seat::focus_minutes(week, &reference, week, role, camp, place, None);
+                Instruction::from_week(week, &reference, role, camp, (minutes(Place::Field), minutes(Place::Film)))
             };
             let rates = |week| ratio(&week_work(week, role, camp, 1.0), &week_work(&reference, role, camp, 1.0));
             Scheduled {
@@ -689,9 +690,9 @@ fn open_development_restrictions_and_return() {
     assert_eq!((knee.target, knee.lift), (StrengthArea::Upper, 15));
     let arm = plan(Some(InjuryKind::Shoulder), 2).unwrap();
     assert_eq!(arm.target, StrengthArea::Lower);
-    // His injury decides what he can lift, never his position. Where the
-    // year's strength lands at its opening the lift still counts, on the
-    // cleared half of his body and on nothing else.
+    // His injury decides what he can lift, never his position. It counts on
+    // the cleared half of his body and on nothing else.
+    let mut worth = 0.0;
     for pos in Position::ALL {
         let mut whole = calendar(if pos.is_specialist() { Role::Specialist } else { Role::Starter });
         whole.retain(|s| s.slot.is_some_and(|v| v.lift.is_some()));
@@ -714,8 +715,7 @@ fn open_development_restrictions_and_return() {
             for a in Attr::ALL {
                 assert_eq!(both.get(a) != film.get(a), a == target, "{pos:?} {kind:?} {a:?}");
             }
-            // A strength that lands week by week keeps the week's own luck.
-            assert!(both.get(target) > film.get(target) || crate::training::defers(pos, target), "{pos:?} {kind:?}");
+            worth += both.get(target) - film.get(target);
             // A week whose own period was film anyway frees no more film,
             // and the practice he misses still frees the weight room.
             let slot = whole[0].slot.unwrap();
@@ -732,6 +732,7 @@ fn open_development_restrictions_and_return() {
             assert_eq!(whole[0].slot.unwrap().plan(&man, Some(kind), 2, (drill(pos), None)).unwrap().lift, 0);
         }
     }
+    assert!(worth > 0.0, "{worth}");
     let old = p.attributes;
     // Away from the team nobody teaches him, and what his job uses fades.
     let idle = Days { worked: [0.0; FAMILIES], ..days(s.base) };

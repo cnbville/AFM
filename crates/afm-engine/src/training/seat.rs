@@ -1555,27 +1555,61 @@ pub fn own_week(base: &Week, plan: &Plan, hurt: bool, does_extra: bool) -> Week 
     wk
 }
 
+/// Where a focus is worked: a skill on the field, a read in the film room,
+/// the body with the strength staff.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    Field,
+    Film,
+    Weights,
+    Speed,
+    Conditioning,
+}
+
+impl Place {
+    pub fn of(a: Attr) -> Place {
+        match family_of(a) {
+            Family::Strength => Place::Weights,
+            Family::Speed => Place::Speed,
+            Family::Conditioning => Place::Conditioning,
+            Family::Mental => Place::Film,
+            Family::Technique | Family::Contact | Family::Kicking => Place::Field,
+        }
+    }
+
+    /// The strength staff's: the weight room, speed work and conditioning.
+    fn body(self) -> bool {
+        !matches!(self, Place::Field | Place::Film)
+    }
+}
+
 /// Whether a period's minutes work a focus (individual practice, topic
 /// 5.4): his position's individual work, one-on-ones, kicking stations,
 /// ball security, routes on air and the young players' period; for a
-/// mental skill the film room, installs and position meetings instead.
-fn works_focus(p: &Period, mental: bool) -> bool {
-    if mental {
-        matches!(p.kind, Kind::Film | Kind::Install | Kind::VrReps | Kind::Vision)
-            || (p.kind == Kind::Meeting && p.what == 2)
-    } else {
-        matches!(
+/// mental skill the film room, installs and position meetings instead, for
+/// strength the weight room, for speed the speed and mobility work and for
+/// stamina the conditioning and the mats.
+fn works_focus(p: &Period, place: Place) -> bool {
+    match place {
+        Place::Field => matches!(
             p.kind,
             Kind::Individual | Kind::OneOnOnes | Kind::KickStations | Kind::BallSecurity | Kind::OnAir | Kind::Young
-        )
+        ),
+        Place::Film => {
+            matches!(p.kind, Kind::Film | Kind::Install | Kind::VrReps | Kind::Vision)
+                || (p.kind == Kind::Meeting && p.what == 2)
+        }
+        Place::Weights => p.kind == Kind::WeightRoom,
+        Place::Speed => matches!(p.kind, Kind::Speed | Kind::Mobility),
+        Place::Conditioning => matches!(p.kind, Kind::Conditioning | Kind::MatDrills),
     }
 }
 
 /// The minutes a week a focus gets (individual practice, topic 5b;
-/// proposed, not confirmed): the position coach gives it the usual 30 of a
-/// neutral week's individual time, more or fewer as his own week has more
-/// or less of it (his reps in each period), and every minute of his own
-/// extra work after practice goes to it. On his own time, what he works
+/// proposed, not confirmed): the coach who works it gives it the usual 30 of
+/// a neutral week's time at its place, more or fewer as his own week has
+/// more or less of it (his reps in each period), and every minute of his own
+/// extra work there goes to it. On his own time, what he works
 /// on alone: 20 minutes times his own effort.
 pub fn focus_minutes(
     mine: &Week,
@@ -1583,7 +1617,7 @@ pub fn focus_minutes(
     extra: &Week,
     role: Role,
     camp: bool,
-    mental: bool,
+    place: Place,
     own_effort: Option<f64>,
 ) -> f64 {
     if let Some(e) = own_effort {
@@ -1593,7 +1627,7 @@ pub fn focus_minutes(
         wk.days
             .iter()
             .flat_map(|d| &d.periods)
-            .filter(|p| works_focus(p, mental))
+            .filter(|p| works_focus(p, place))
             .map(|p| p.min as f64 * super::work::reps(p.who, role, camp))
             .sum()
     };
@@ -1605,20 +1639,20 @@ pub fn focus_minutes(
 /// A point's minutes on flaws and tools: a staff's week with no period
 /// that works it (winter's weight room, the summer program's lifting, a
 /// December with no bowl) gives none, however much he adds on his own.
-fn staff_minutes(neutral: &Week, mental: bool, mins: f64) -> f64 {
-    if staff_works(neutral, mental) { mins } else { 0.0 }
+fn staff_minutes(neutral: &Week, place: Place, mins: f64) -> f64 {
+    if staff_works(neutral, place) { mins } else { 0.0 }
 }
 
 /// Whether a staff's week has a period with the staff that works a point
 /// (on the field, or in the film room for a film-room one). The players'
 /// own routes on air (`what` 1: winter, the summer program, the quiet
 /// weeks) have no coach in them.
-pub fn staff_works(neutral: &Week, mental: bool) -> bool {
+pub fn staff_works(neutral: &Week, place: Place) -> bool {
     neutral
         .days
         .iter()
         .flat_map(|d| &d.periods)
-        .any(|p| works_focus(p, mental) && p.min > 0 && !(p.kind == Kind::OnAir && p.what == 1))
+        .any(|p| works_focus(p, place) && p.min > 0 && !(p.kind == Kind::OnAir && p.what == 1))
 }
 
 /// The coming weeks of your team's calendar, from the next week's pass:
@@ -1676,7 +1710,7 @@ fn work_calendar(w: &World, n: u32, mut visit: impl FnMut(&Frame, Date, &Week, &
         let full = (whole != frame).then(|| staffs(&whole));
         let coaches = books(&frame, m, st.state, st.heat).iter().any(|b| b.coaches);
         visit(&whole, m, &nk, full.as_ref().unwrap_or(&nk), coaches);
-        out.push((coaches && staff_works(&nk, false), coaches && staff_works(&nk, true)));
+        out.push((coaches && staff_works(&nk, Place::Field), coaches && staff_works(&nk, Place::Film)));
         m = m.add(7);
     }
     out
@@ -1685,9 +1719,9 @@ fn work_calendar(w: &World, n: u32, mut visit: impl FnMut(&Frame, Date, &Week, &
 /// The minutes a week a focus on a rating gets over the coming year, as
 /// growth reads them: every week's own minutes (`focus_minutes`), each
 /// counted by how much of the rating's year lands in it. A week with no
-/// individual time gives none, so a rating that grows in winter's weight
-/// room gets fewer than a skill that grows in the season. The usual weeks
-/// and his plan as they are today, and no future injuries.
+/// time where it is worked gives none: strength counts winter's weight room,
+/// a skill the season's individual periods. The usual weeks and his plan as
+/// they are today, and no future injuries.
 pub(crate) fn focus_minutes_ahead(w: &World, i: usize, rating: Attr) -> f64 {
     use super::instruction::Instruction;
     let person = &w.people[i];
@@ -1695,7 +1729,7 @@ pub(crate) fn focus_minutes_ahead(w: &World, i: usize, rating: Attr) -> f64 {
     let role = Role::of(p.position, person.last_role);
     let plan = w.training.plan_of(p.id);
     let family = family_of(rating);
-    let mental = family == Family::Mental;
+    let place = Place::of(rating);
     let own = super::offseason::own_effort(person, w.year, w.today);
     let extra = extra_chance(p);
     let (mut year, mut blocks) = (None, [0; BLOCKS]);
@@ -1710,16 +1744,16 @@ pub(crate) fn focus_minutes_ahead(w: &World, i: usize, rating: Attr) -> f64 {
         let camp = block == Block::Camp;
         let hurt = w.training.hurt_on(p.id, day).is_some_and(|h| h.from <= day);
         let plain = own_week(week, &plan, hurt, false);
-        let mins = |mine: &Week, mental| {
-            focus_minutes(&plain, usual, mine, role, camp, mental, if coaches { None } else { Some(own) })
+        let mins = |mine: &Week, place| {
+            focus_minutes(&plain, usual, mine, role, camp, place, if coaches { None } else { Some(own) })
         };
-        let got = if w.open_development() {
-            Instruction::from_week(&plain, usual, role, camp, (mins(&plain, false), mins(&plain, true)))
+        let got = if w.open_development() && !place.body() {
+            Instruction::from_week(&plain, usual, role, camp, (mins(&plain, Place::Field), mins(&plain, Place::Film)))
                 .restricted(hurt, !coaches)
                 .field_minutes()
         } else {
-            let alone = mins(&plain, mental);
-            alone + extra * (mins(&own_week(week, &plan, hurt, true), mental) - alone)
+            let alone = mins(&plain, place);
+            alone + extra * (mins(&own_week(week, &plan, hurt, true), place) - alone)
         };
         // A focus lifts no more past an hour (`Focus::lift`).
         minutes += lands * got.min(60.0);
@@ -1801,9 +1835,10 @@ pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes:
         let games = if block == Block::Season && !hurt { played / blocks[block as usize].max(1) as f64 } else { 0.0 };
         if coaches && amount > 0.0 {
             let restricted = own_week(week, &plan, hurt, false);
-            let mins = |mental| focus_minutes(&restricted, usual, &restricted, role, camp, mental, None);
-            let teaching = Instruction::from_week(&restricted, usual, role, camp, (mins(false), mins(true)))
-                .restricted(hurt, false);
+            let mins = |place| focus_minutes(&restricted, usual, &restricted, role, camp, place, None);
+            let teaching =
+                Instruction::from_week(&restricted, usual, role, camp, (mins(Place::Field), mins(Place::Film)))
+                    .restricted(hurt, false);
             let mut first = teaching.point(rating);
             first.attended_fraction *= amount;
             let lesson = FocusWeek {
@@ -2199,10 +2234,8 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         // his points of emphasis work on them (flaws and tools as well).
         let own = if absent || own_time { Some(super::offseason::own_effort(p, w.year, d)) } else { None };
         let plain = own_week(&pw.week, &plan, hurt, false);
-        let mins = (
-            focus_minutes(&plain, &pw.neutral, &mine, role, camp, false, own),
-            focus_minutes(&plain, &pw.neutral, &mine, role, camp, true, own),
-        );
+        let mins_at = |place| focus_minutes(&plain, &pw.neutral, &mine, role, camp, place, own);
+        let mins = (mins_at(Place::Field), mins_at(Place::Film));
         // His flaws and tools move only on a week the staff has individual
         // time (the season, camp, bowl practice, spring and, in the film
         // room, the NCAA's two hours out of season): never on his own time
@@ -2213,9 +2246,9 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
                 (0.0, 0.0)
             } else if pulled {
                 // Off the field for grades: the film room's time only.
-                (0.0, staff_minutes(&pw.neutral, true, mins.1))
+                (0.0, staff_minutes(&pw.neutral, Place::Film, mins.1))
             } else {
-                (staff_minutes(&pw.neutral, false, mins.0), staff_minutes(&pw.neutral, true, mins.1))
+                (staff_minutes(&pw.neutral, Place::Field, mins.0), staff_minutes(&pw.neutral, Place::Film, mins.1))
             },
         );
         let assignment = open.then(|| {
@@ -2244,7 +2277,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             if away {
                 craft_minutes.insert(i, (0.0, 0.0));
             } else if hurt || held {
-                craft_minutes.insert(i, (0.0, staff_minutes(&pw.neutral, true, mins.1)));
+                craft_minutes.insert(i, (0.0, staff_minutes(&pw.neutral, Place::Film, mins.1)));
             }
             let makeup = if hurt && !away && !held && plan.recovery > 0 && p.player.train.pending() {
                 let healthy = own_week(&pw.week, &plan, false, false);
@@ -2257,14 +2290,19 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             (pair, instruction, makeup)
         });
         let focus_of = focus.get(&i).map(|&(a, b)| {
-            // In open careers the only growth still driven by Focus is
-            // physical. Its attendance cannot depend on which slot is first.
-            let minutes = match assignment {
+            // Two skills in a standard career share the first one's minutes.
+            // A body rating always has the strength staff's own: none for a
+            // hurt man, whose rehab decides what he lifts.
+            let skill = match assignment {
                 Some((_, instruction, _)) => instruction.field_minutes(),
                 None if family_of(a) == Family::Mental => mins.1,
                 None => mins.0,
             };
-            crate::development::Focus::two(a, b, minutes)
+            crate::development::Focus::each(a, b, |x| match Place::of(x) {
+                place if !place.body() => skill,
+                _ if hurt => 0.0,
+                place => mins_at(place),
+            })
         });
         // His own hours, with the extra sessions in his plan he really does.
         let own_hours = open.then(|| own_hours(w, &st, i, (&spots, &homes), pw.block, d, does));
