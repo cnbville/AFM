@@ -9,6 +9,7 @@
 //! catalog sent to the screen lists the fields by group, each with its kind
 //! and words.
 
+use afm_engine::same::Same;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -1641,7 +1642,7 @@ pub fn nil_value(ctx: &Ctx, i: usize) -> Option<f64> {
     // the 3-star line, $76,000 at the 4-star line and $370,000 at the
     // 5-star line, quarterbacks well above that and linemen below.
     let base = match ctx.ranks.comp.get(&p.player.id) {
-        Some(c) => 3_000.0 * ((c.1 - 0.70).clamp(0.0, 0.30) * 17.0).exp(),
+        Some(c) => 3_000.0 * ((c.1 - 0.70).clamp(0.0, 0.30) * 17.0).same_exp(),
         None => [3_000.0, 3_000.0, 8_000.0, 30_000.0, 120_000.0, 500_000.0][rstars(p).min(5) as usize],
     };
     let pos = match p.player.position {

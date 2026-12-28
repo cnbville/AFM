@@ -42,6 +42,7 @@ use super::talk::store::Open;
 use super::talk::{self, hits, z};
 use super::wants::{Boil, Heat, Kind as PKind, Patience};
 use crate::player::Trait;
+use crate::same::Same;
 use crate::world::coach::Group as Pos;
 use crate::world::folk::scene::{Kind, Scene, Who};
 use crate::world::folk::{self as folk, Team, claims, seen, takeover, talks, ties};
@@ -399,7 +400,7 @@ pub fn leaders(w: &World, s: Option<&Scene>, room: &Room) -> Vec<Them> {
         .map(|x| (x, z(w, x, Trait::Leadership)))
         .filter(|x| x.1 >= LEADER_Z)
         .collect();
-    rest.sort_by(|a, b| b.1.total_cmp(&a.1));
+    rest.sort_by(|a, b| b.1.same_cmp(&a.1));
     out.extend(rest.into_iter().map(|x| x.0));
     out.truncate(MAX_LEADERS);
     out
@@ -497,7 +498,7 @@ pub fn adjust(w: &World, s: Option<&Scene>, room: &Room, hits: &mut Vec<Sized>) 
         let Some((l, _, lt, sw, close)) = lead_i
             .iter()
             .map(|(l, li, lt, sw)| (*l, *li, *lt, *sw, closeness(w, i, *li)))
-            .max_by(|a, b| (a.4 * a.3).total_cmp(&(b.4 * b.3)))
+            .max_by(|a, b| (a.4 * a.3).same_cmp(&(b.4 * b.3)))
         else {
             continue;
         };
@@ -657,14 +658,14 @@ pub fn voices(w: &World, s: Option<&Scene>, room: &Room, reading: &Reading, open
                 })
             })
             .collect();
-        worried.sort_by(|a, b| b.2.total_cmp(&a.2));
+        worried.sort_by(|a, b| b.2.same_cmp(&a.2));
         let bar = if big { 0.2 } else { 0.08 };
         // In front of the whole team only a leader stands up, and he
         // speaks for the room, not for his own job (the replay: a backup
         // asking "where do I stand?" in front of a hundred men).
         let speaks = worried.iter().filter(|x| !big || leads.contains(&x.0)).find(|x| x.2 >= bar).map(|x| x.0);
         let mut held: Vec<(Them, f32)> = worried.iter().filter(|x| Some(x.0) != speaks).map(|x| (x.0, x.1)).collect();
-        held.sort_by(|a, b| b.1.total_cmp(&a.1));
+        held.sort_by(|a, b| b.1.same_cmp(&a.1));
         let held: Vec<Them> = held.into_iter().take(3).map(|x| x.0).collect();
         return match speaks {
             Some(x) => Voices { first: Some(x), own: !big, held },
@@ -680,7 +681,7 @@ pub fn voices(w: &World, s: Option<&Scene>, room: &Room, reading: &Reading, open
     if to.len() == 1 && !whole {
         let mine = members(w, room, to[0]);
         let first = leads.iter().copied().find(|l| mine.contains(l)).or_else(|| {
-            mine.iter().copied().max_by(|a, b| (z(w, *a, Trait::Leadership)).total_cmp(&z(w, *b, Trait::Leadership)))
+            mine.iter().copied().max_by(|a, b| (z(w, *a, Trait::Leadership)).same_cmp(&z(w, *b, Trait::Leadership)))
         });
         if first.is_some() {
             return Voices { first, own: false, held: Vec::new() };
@@ -688,7 +689,7 @@ pub fn voices(w: &World, s: Option<&Scene>, room: &Room, reading: &Reading, open
     }
     // A small room: the man with the most at stake speaks for himself.
     if !big
-        && let Some((x, v)) = present.iter().map(|&x| (x, at(x).abs() * bold(w, x))).max_by(|a, b| a.1.total_cmp(&b.1))
+        && let Some((x, v)) = present.iter().map(|&x| (x, at(x).abs() * bold(w, x))).max_by(|a, b| a.1.same_cmp(&b.1))
         && v >= SPEAK
     {
         return Voices { first: Some(x), own: true, held: Vec::new() };
@@ -719,17 +720,17 @@ pub fn voices(w: &World, s: Option<&Scene>, room: &Room, reading: &Reading, open
 /// again.
 pub fn second(w: &World, room: &Room, hits: &[Sized], first: Them, lean: f32) -> Option<Them> {
     let k = if big(room) { BIG_ROOM } else { 1.0 };
-    let fs = lean.signum();
+    let fs = lean.same_signum();
     listeners(room)
         .filter(|x| *x != first && matches!(x, Them::Player(_)))
         .map(|x| {
             let t = take(hits, x);
             let v = t.0 + t.1;
-            let other = if fs != 0.0 && v.signum() != fs { 1.5 } else { 1.0 };
+            let other = if fs != 0.0 && v.same_signum() != fs { 1.5 } else { 1.0 };
             (x, v.abs() * bold(w, x) * k * other)
         })
         .filter(|x| x.1 >= SECOND)
-        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .max_by(|a, b| a.1.same_cmp(&b.1))
         .map(|x| x.0)
 }
 
@@ -1049,8 +1050,8 @@ pub fn way_of(hits: &[Sized], who: Them) -> (f32, Option<How>) {
     let v: f32 = mine.iter().map(|h| h.trust + h.mood).sum();
     let size = |h: &&Sized| h.trust + h.mood;
     let along =
-        mine.iter().filter(|h| (size(h) >= 0.0) == (v >= 0.0)).max_by(|a, b| size(a).abs().total_cmp(&size(b).abs()));
-    let any = mine.iter().max_by(|a, b| size(a).abs().total_cmp(&size(b).abs()));
+        mine.iter().filter(|h| (size(h) >= 0.0) == (v >= 0.0)).max_by(|a, b| size(a).abs().same_cmp(&size(b).abs()));
+    let any = mine.iter().max_by(|a, b| size(a).abs().same_cmp(&size(b).abs()));
     (v, along.or(any).map(|h| h.hit.how))
 }
 
@@ -1187,7 +1188,7 @@ pub fn read(w: &World, room: &Room, hits: &[Sized]) -> Read {
             .contains(&b.bloc)
             .cmp(&aimed.contains(&a.bloc))
             .then(side(b.bloc).cmp(&side(a.bloc)))
-            .then((b.v - mean).abs().total_cmp(&(a.v - mean).abs()))
+            .then((b.v - mean).abs().same_cmp(&(a.v - mean).abs()))
     });
     // A side covers its rooms the same way: a room that went the other way
     // from its side is still named.
@@ -2232,8 +2233,8 @@ pub fn signs(
         let (life_kind, mind) = life(p.player.id).map_or((None, 0.0), |(k, m)| (Some(k), m));
         let away = (SIGN_PORTAL * lean + SIGN_LIFE * mind) * show * noise - 0.5 * shows.max(0.0);
         let causes = [(Cause::Meeting, meeting), (Cause::Came, came), (Cause::OldCoach, ties)];
-        let worst = causes.iter().min_by(|a, b| a.1.total_cmp(&b.1)).map_or(Cause::Meeting, |c| c.0);
-        let best = causes.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map_or(Cause::Meeting, |c| c.0);
+        let worst = causes.iter().min_by(|a, b| a.1.same_cmp(&b.1)).map_or(Cause::Meeting, |c| c.0);
+        let best = causes.iter().max_by(|a, b| a.1.same_cmp(&b.1)).map_or(Cause::Meeting, |c| c.0);
         // Hurt, he drops his eyes; guarded, he folds his arms.
         let way = if last < 0.0 { how } else { stand.and_then(Stand::how) };
         let cooled = (-meeting).max(0.0);
@@ -2291,7 +2292,7 @@ pub fn signs(
             lasts[k].abs() >= LOOK_TAKE && !matches!(out[k].sign, Sign::PhoneOut | Sign::HoodUp | Sign::Nothing)
         })
         .collect();
-    moved.sort_by(|a, b| lasts[*b].abs().total_cmp(&lasts[*a].abs()));
+    moved.sort_by(|a, b| lasts[*b].abs().same_cmp(&lasts[*a].abs()));
     let most = if big(room) { MAX_LOOKS } else { 1 };
     let mut looks = 0;
     for (n, &a) in moved.iter().enumerate() {
@@ -2463,7 +2464,7 @@ pub fn standouts(
         cands.push((if newly { 0.07 } else { 0.03 } * 1.5, ways, watch.iter().map(|s| s.who).collect(), String::new()));
     }
     cands.retain(|c| c.0 >= STANDS_OUT);
-    cands.sort_by(|a, b| b.0.total_cmp(&a.0));
+    cands.sort_by(|a, b| b.0.same_cmp(&a.0));
     let mut out: Vec<String> = Vec::new();
     let mut named: Vec<Them> = Vec::new();
     // What each sentence said past the man's name: two men who lean in on
@@ -2635,9 +2636,9 @@ pub fn summary(w: &World, o: &Open) -> Vec<String> {
         out.push("You lost the room before the end.".into());
     }
     let mut warmed: Vec<&Stand> = o.stands.iter().filter(|s| s.v > MOVED).collect();
-    warmed.sort_by(|a, b| b.v.total_cmp(&a.v));
+    warmed.sort_by(|a, b| b.v.same_cmp(&a.v));
     let mut cooled: Vec<&Stand> = o.stands.iter().filter(|s| s.v < -MOVED).collect();
-    cooled.sort_by(|a, b| a.v.total_cmp(&b.v));
+    cooled.sort_by(|a, b| a.v.same_cmp(&b.v));
     let most = |v: &[&Stand]| and(&v.iter().take(3).map(|s| link_name(w, s.who)).collect::<Vec<_>>());
     let who = |v: &[&Stand]| v.iter().map(|s| s.who).collect::<Vec<Them>>();
     if warmed.is_empty() && cooled.is_empty() {
@@ -2677,7 +2678,7 @@ pub fn summary(w: &World, o: &Open) -> Vec<String> {
             })
             .map(|s| (s.who, s.size)),
     );
-    seen_leaving.sort_by(|a, b| b.1.total_cmp(&a.1));
+    seen_leaving.sort_by(|a, b| b.1.same_cmp(&a.1));
     let leaving: Vec<Them> = if o.signs.is_empty() {
         cooled.iter().filter(|s| s.v <= -LOOKING).map(|s| s.who).filter(|x| could_leave(w, *x)).take(3).collect()
     } else {
@@ -2922,7 +2923,7 @@ pub fn back(w: &World, room: &Room, coach: Them, b: Backing, hits: &mut [Sized])
         if l == 0.0 {
             continue;
         }
-        let k = 1.0 + sign * BACKING * close * l.signum();
+        let k = 1.0 + sign * BACKING * close * l.same_signum();
         for h in hits.iter_mut().filter(|h| h.hit.on == x) {
             h.trust *= k;
             h.mood *= k;

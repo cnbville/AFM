@@ -18,6 +18,7 @@
 
 use super::Team;
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::World;
 use crate::world::data::Division;
@@ -312,7 +313,7 @@ impl Cast {
         put(self.warmth, "Easy to like", "Keeps people at arm's length");
         put(self.honesty, "Tells you where you stand", "Says one thing in the room and another outside it");
         put(self.tight, "Watches every dollar", "Spends when he believes in something");
-        v.sort_by(|a, b| b.0.total_cmp(&a.0));
+        v.sort_by(|a, b| b.0.same_cmp(&a.0));
         let pro = crate::world::pronoun::Pro::of_she(self.she);
         let mut out: Vec<String> =
             v.into_iter()
@@ -929,7 +930,7 @@ fn booster_info(w: &World, c: &Cast, rng: &mut Rng) -> BoosterInfo {
                 .max_by(|&a, &b| {
                     let fa = w.high_schools[a].prestige + 0.3 * crate::world::season::key_uniform(c.key(), a as u64);
                     let fb = w.high_schools[b].prestige + 0.3 * crate::world::season::key_uniform(c.key(), b as u64);
-                    fa.total_cmp(&fb)
+                    fa.same_cmp(&fb)
                 })
                 .unwrap();
             b.old_school = Some(best);

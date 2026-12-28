@@ -26,6 +26,7 @@ use crate::calendar::text::date_text;
 use crate::game::rules::{TRAIT_STEP, trait_norm};
 use crate::player::{Level, Personality, Trait};
 use crate::positions::{POSITION_COUNT, Position};
+use crate::same::Same;
 use crate::world::folk::Team;
 use crate::world::folk::life::Event;
 use crate::world::people::Why;
@@ -51,7 +52,7 @@ const LEAST: f64 = 0.1;
 /// Hours beside the typical man's, as a logarithm (0 the typical man's
 /// own), into what they are worth to what he learns.
 pub fn worth(hours: f64) -> f64 {
-    (hours.clamp(LEAST.ln(), MOST.ln()) / 2.0).exp()
+    (hours.clamp(LEAST.same_ln(), MOST.same_ln()) / 2.0).same_exp()
 }
 
 /// How far his makeup shows in his hours, by `Tier`. A boy lives at home, his
@@ -221,7 +222,7 @@ const UNHEARD: f64 = 0.8;
 impl Spot {
     /// How close the fight for the job is: 1 for an even one.
     pub(super) fn fight(self) -> f64 {
-        if self.rival.is_none() { 0.0 } else { (-f64::from(self.gap) / 4.0).exp() }
+        if self.rival.is_none() { 0.0 } else { (-f64::from(self.gap) / 4.0).same_exp() }
     }
 }
 
@@ -276,24 +277,24 @@ pub struct Own {
 
 impl Own {
     fn beside(&self) -> f64 {
-        self.parts.iter().sum::<f64>().clamp(LEAST.ln(), MOST.ln())
+        self.parts.iter().sum::<f64>().clamp(LEAST.same_ln(), MOST.same_ln())
     }
 
     pub fn hours(&self) -> f64 {
-        (self.typical * self.beside().exp() + self.asked + self.sworn).min(self.typical * MOST)
+        (self.typical * self.beside().same_exp() + self.asked + self.sworn).min(self.typical * MOST)
     }
 
     /// What the hours are worth to what he learns, against the typical
     /// man's.
     pub fn worth(&self) -> f64 {
-        worth((self.hours() / self.typical).ln())
+        worth((self.hours() / self.typical).same_ln())
     }
 
     /// The hours a cause adds or costs him: its share of what all of them
     /// do together, so they add up to his hours beside the typical man's.
     pub fn moved(&self, cause: Cause) -> f64 {
         let all = self.parts.iter().sum::<f64>();
-        let per = if all.abs() < 1e-6 { 1.0 } else { (self.beside().exp() - 1.0) / all };
+        let per = if all.abs() < 1e-6 { 1.0 } else { (self.beside().same_exp() - 1.0) / all };
         self.typical * self.parts[cause as usize] * per
     }
 }
@@ -345,7 +346,7 @@ pub fn reasons(w: &World, i: usize, own: &Own) -> Vec<Reason> {
         ])
         .filter(|r| r.hours.abs() >= 0.1)
         .collect();
-    out.sort_by(|a, b| b.hours.abs().total_cmp(&a.hours.abs()));
+    out.sort_by(|a, b| b.hours.abs().same_cmp(&a.hours.abs()));
     out
 }
 
@@ -444,7 +445,7 @@ pub(crate) fn read(p: &Person, tier: Tier, (year, d): (i32, Date), life: Life) -
         set(Cause::Fight, 0.2 * s.fight());
         set(Cause::Room, s.room.moves());
         if !s.starts {
-            let far = 1.0 - (-f64::from(s.gap) / 10.0).exp();
+            let far = 1.0 - (-f64::from(s.gap) / 10.0).same_exp();
             set(Cause::Buried, far * (BURIED + CHIP * fire(p, tier, life.fire)));
         }
     }
@@ -509,7 +510,7 @@ pub fn home_event(w: &World, id: u32, d: Date) -> Option<(Event, bool)> {
     let cost =
         |h: &crate::world::folk::life::Happening| takes(h.event) * (1.0 - f64::from(h.date.days_to(d)) / HOME_DAYS);
     let mut mine: Vec<_> = w.folk.life.events.iter().filter(|h| h.id == id && h.date <= d && cost(h) > 0.0).collect();
-    mine.sort_by(|a, b| cost(b).total_cmp(&cost(a)));
+    mine.sort_by(|a, b| cost(b).same_cmp(&cost(a)));
     mine.first().map(|h| (h.event, h.told))
 }
 
@@ -556,7 +557,7 @@ pub(super) fn team_of(m: &Row) -> u64 {
 
 /// Lines every spot up as its coaches do, by rating.
 fn sort(rows: &mut [Row]) {
-    rows.par_sort_unstable_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)).then(a.2.cmp(&b.2)));
+    rows.par_sort_unstable_by(|a, b| a.0.cmp(&b.0).then(b.1.same_cmp(&a.1)).then(a.2.cmp(&b.2)));
 }
 
 /// Gives each man of whole teams his place in his line (`rows` in order),

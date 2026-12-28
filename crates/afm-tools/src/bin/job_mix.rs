@@ -21,6 +21,7 @@
 
 use afm_engine::attributes::Attr;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::training::jobs::{self, JOBS, Uses};
 use afm_tools::usual_man::{LEVELS, fit};
 use std::collections::BTreeMap;
@@ -47,7 +48,7 @@ fn world(file: &str) {
         let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
         let all: Vec<f64> = v.iter().map(|x| x.0).collect();
         let mut own: Vec<f64> = v.iter().filter(|x| x.1).map(|x| x.0).collect();
-        own.sort_by(f64::total_cmp);
+        own.sort_by(f64::same_cmp);
         let at = |q: usize| own.get(own.len().saturating_sub(1) * q / 100).copied().unwrap_or(0.0);
         println!(
             "{:<13} {:<5} {:<18} {:>6} {:>5.2} | {:>6} {:>5.2} {:>5.2} {:>5.2}",

@@ -8,6 +8,7 @@
 //! writes it. `data/real-world/hs_coach_moves.json` has real head coach
 //! hires to set beside it.
 
+use afm_engine::same::Same;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -61,7 +62,7 @@ fn row(w: &World, name: &str, list: &[&Hire]) {
         miles.push(moves::miles(a, b));
         other_state += usize::from(a.state != b.state);
     }
-    miles.sort_by(f64::total_cmp);
+    miles.sort_by(f64::same_cmp);
     let n = miles.len();
     let within = |lo: f64, hi: f64| pct(miles.iter().filter(|&&m| m > lo && m <= hi).count(), n);
     println!(
@@ -162,7 +163,7 @@ fn after(w: &World, y0: i32, y1: i32) {
         stress.push(w.coaches[c].strain.carried());
         n += 1;
     }
-    stress.sort_by(f32::total_cmp);
+    stress.sort_by(f32::same_cmp);
     let at = |q: f64| stress[((n as f64 - 1.0) * q) as usize];
     println!(
         "  the next winter's chances, a head coach: pension {:.2}%, administration {:.2}%, stepping down {:.2}%; stress carried {:.2} / {:.2} / {:.2} (10th, 50th, 90th)",

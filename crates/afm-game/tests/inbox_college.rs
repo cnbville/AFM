@@ -7,6 +7,7 @@ mod common;
 
 use afm_engine::calendar::infractions::RuleId;
 use afm_engine::calendar::{Date, Event, Kind, Level as CalLevel, Loudness, Moment, Weekday};
+use afm_engine::same::Same;
 use afm_engine::world::Stage;
 use afm_engine::world::data::Division;
 use afm_engine::world::infractions;
@@ -115,7 +116,7 @@ fn a_college_seat_hears_the_carousel_the_ncaa_and_the_honors_in_its_inbox() {
             .people
             .iter()
             .filter(|p| p.stage == Stage::College && p.college == Some(pi) && p.cal.more.portal.is_none())
-            .max_by(|a, b| a.player.overall().total_cmp(&b.player.overall()))
+            .max_by(|a, b| a.player.overall().same_cmp(&b.player.overall()))
             .map(|p| (p.player.id, p.name.clone()))
             .expect("a player of ours");
         let finalists = format!("Heisman finalists: {} (QB, Home), Other Guy (RB, Away).", own.1);

@@ -32,6 +32,7 @@ use super::super::wants::{Kind, Want, WantKind, Wanting};
 use super::hits::{self, PLAYER_BARS, SMALL};
 use super::recruit;
 use super::store::Open;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::folk::claims::{Group, Stated, Truth};
 use crate::world::folk::pulls::Ev;
@@ -263,7 +264,7 @@ pub fn words(w: &World, s: &Scene, wants: &[Want], trust: f32, pitched: bool, so
         .hits
         .iter()
         .filter(|h| recruit::on_case(&x, h.hit.on) && h.trust < 0.0)
-        .min_by(|a, b| a.trust.total_cmp(&b.trust))
+        .min_by(|a, b| a.trust.same_cmp(&b.trust))
         .and_then(|h| jab_words(w, h, wants, son))
     {
         out.push(if took {
@@ -295,7 +296,7 @@ pub fn words(w: &World, s: &Scene, wants: &[Want], trust: f32, pitched: bool, so
             .into_iter()
             .filter(|g| case.is_none_or(|c| c.groups[*g as usize] <= 0.0) && !answered.contains(g))
             .collect();
-        open.sort_by(|a, b| cares[*b as usize].total_cmp(&cares[*a as usize]));
+        open.sort_by(|a, b| cares[*b as usize].same_cmp(&cares[*a as usize]));
         let named: Vec<String> = open.into_iter().take(OPEN_WANTS).map(|g| group_words(g, son)).collect();
         if !named.is_empty() {
             let who = if son { "him" } else { "you" };
@@ -362,7 +363,7 @@ pub fn room_wants(w: &World, room: &Room, wanting: &dyn Wanting) -> Vec<(WantKin
     let n = men.len() as f32;
     let mut out: Vec<(WantKind, f32)> =
         sum.into_iter().map(|(k, s)| (k, s / n)).filter(|x| x.1 >= ROOM_WANT_SHARE).collect();
-    out.sort_by(|a, b| b.1.total_cmp(&a.1));
+    out.sort_by(|a, b| b.1.same_cmp(&a.1));
     out.truncate(ROOM_WANTS);
     out
 }
@@ -764,7 +765,7 @@ pub fn one_on_one_words(w: &World, him: Them, wants: &[Want], from: usize, t: &T
         .iter()
         .skip(from)
         .filter(|h| h.hit.on == him && h.trust < 0.0)
-        .min_by(|a, b| a.trust.total_cmp(&b.trust))
+        .min_by(|a, b| a.trust.same_cmp(&b.trust))
         .and_then(|h| jab_words(w, h, wants, false))
     {
         out.push(if took {

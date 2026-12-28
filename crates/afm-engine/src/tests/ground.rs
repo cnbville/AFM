@@ -2,6 +2,7 @@
 
 use crate::calendar::Date;
 use crate::calendar::date_text;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::ground::standing::{self, Contact, Level};
 use crate::world::ground::{Holder, Who, people};
@@ -547,9 +548,9 @@ fn the_kept_talent_rows_match_a_walk_of_everyone() {
                 t[a.high_school] += STAR[(a.stars as usize).min(5)];
             }
         }
-        t.iter().map(|x| x.to_bits()).collect()
+        t.iter().map(|x| x.same_bits()).collect()
     }
-    let bits = |w: &World| standing::talents(w).iter().map(|x| x.to_bits()).collect::<Vec<u32>>();
+    let bits = |w: &World| standing::talents(w).iter().map(|x| x.same_bits()).collect::<Vec<u32>>();
     let (mut w, _, _, _) = world();
     let end = w.today.add(380);
     let mut days = 0;

@@ -27,6 +27,7 @@ use super::roster::{GamePlayer, Staff};
 use crate::player::Level;
 use crate::positions::Position;
 use crate::rng::clamp;
+use crate::same::Same;
 
 /// How much a spread of ego makes a man need the ball, how much a spread of
 /// professionalism keeps him from showing it, and where the need starts and
@@ -219,9 +220,9 @@ impl Wait {
 /// and one who motivates men has the word that others don't think of.
 pub fn choose(staff: &Staff, edge: f64, draw: f64) -> Answer {
     let (strict, moves) = (staff.strictness - 10.0, staff.motivation - 10.0);
-    let feed = 0.35 * (0.03 * clamp(edge, -20.0, 20.0) - 0.06 * strict).exp();
-    let word = 0.35 * (0.06 * moves).exp();
-    let keep = 0.30 * (0.06 * strict - 0.05 * moves).exp();
+    let feed = 0.35 * (0.03 * clamp(edge, -20.0, 20.0) - 0.06 * strict).same_exp();
+    let word = 0.35 * (0.06 * moves).same_exp();
+    let keep = 0.30 * (0.06 * strict - 0.05 * moves).same_exp();
     let at = draw * (feed + word + keep);
     if at < feed {
         Answer::Feed

@@ -3,6 +3,7 @@
 //! Positions are approximate state centers (latitude, longitude), close enough
 //! for "how far from home" and "is this inside a staff's usual territory".
 
+use crate::same::Same;
 pub const STATE_CENTERS: [(&str, f64, f64); 51] = [
     ("AL", 32.8, -86.8),
     ("AK", 61.4, -152.3),
@@ -134,8 +135,8 @@ pub fn miles_between(a: (f64, f64), b: (f64, f64)) -> f64 {
     let (p1, p2) = std::hint::black_box((a.0.to_radians(), b.0.to_radians()));
     let dp = p2 - p1;
     let dl = (b.1 - a.1).to_radians();
-    let h = (dp / 2.0).sin().powi(2) + p1.cos() * p2.cos() * (dl / 2.0).sin().powi(2);
-    3959.0 * 2.0 * h.sqrt().min(1.0).asin()
+    let h = (dp / 2.0).same_sin().same_powi(2) + p1.same_cos() * p2.same_cos() * (dl / 2.0).same_sin().same_powi(2);
+    3959.0 * 2.0 * h.sqrt().min(1.0).same_asin()
 }
 
 fn great_circle(a: usize, b: usize) -> f64 {
@@ -147,8 +148,8 @@ fn great_circle(a: usize, b: usize) -> f64 {
     let (p1, p2) = (la1.to_radians(), la2.to_radians());
     let dp = p2 - p1;
     let dl = (lo2 - lo1).to_radians();
-    let h = (dp / 2.0).sin().powi(2) + p1.cos() * p2.cos() * (dl / 2.0).sin().powi(2);
-    3959.0 * 2.0 * h.sqrt().asin()
+    let h = (dp / 2.0).same_sin().same_powi(2) + p1.same_cos() * p2.same_cos() * (dl / 2.0).same_sin().same_powi(2);
+    3959.0 * 2.0 * h.sqrt().same_asin()
 }
 
 const ALTITUDE_CSV: &str = include_str!("../../../../data/real-world/college_altitude.csv");

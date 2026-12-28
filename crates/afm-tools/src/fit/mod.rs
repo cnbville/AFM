@@ -23,6 +23,7 @@ pub mod values;
 pub mod world;
 pub mod worth;
 
+use afm_engine::same::Same;
 use std::collections::HashMap;
 use std::io::Write as _;
 use std::path::Path;
@@ -405,7 +406,7 @@ pub fn apply_ctx(t: &mut GameTeam, c: Ctx) {
 
 pub fn ranked(t: &GameTeam, pos: Position) -> Vec<usize> {
     let mut v: Vec<usize> = (0..t.players.len()).filter(|&k| t.players[k].position == pos).collect();
-    v.sort_by(|&a, &b| overall_for(pos, &t.players[b].attrs).total_cmp(&overall_for(pos, &t.players[a].attrs)));
+    v.sort_by(|&a, &b| overall_for(pos, &t.players[b].attrs).same_cmp(&overall_for(pos, &t.players[a].attrs)));
     v
 }
 
@@ -494,7 +495,7 @@ pub fn base_team(sq: &Squad, level: Level) -> Base {
     }
     let fb = *cands
         .iter()
-        .max_by(|&&a, &&b| t.players[a].spot_r[Spot::FB.index()].total_cmp(&t.players[b].spot_r[Spot::FB.index()]))
+        .max_by(|&&a, &&b| t.players[a].spot_r[Spot::FB.index()].same_cmp(&t.players[b].spot_r[Spot::FB.index()]))
         .expect("a fullback");
     use Position as Ps;
     let at = vec![
@@ -2069,7 +2070,7 @@ fn write_spread(base: &[Squad], path: &Path) {
             let v = &vals[i];
             let n = v.len().max(1) as f64;
             let mean = v.iter().sum::<f64>() / n;
-            let sd = (v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1.0).max(1.0)).sqrt();
+            let sd = (v.iter().map(|x| (x - mean).same_powi(2)).sum::<f64>() / (n - 1.0).max(1.0)).sqrt();
             s.push_str(&format!("{pos:?},{a:?},{},{mean:.2},{sd:.2}\n", v.len()));
         }
     }

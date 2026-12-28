@@ -9,6 +9,7 @@
 
 use crate::calendar::{Event, Kind, Level, Loudness};
 use crate::rng::Rng;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::data::{AcademicTier, CollegeRow, Division};
 use crate::world::lower;
@@ -126,7 +127,7 @@ pub(crate) fn year(w: &mut World) {
         // Whose board would have a team: any ordinary college's, seldom one
         // that picks its students and needs no team to find them (`PICKY`).
         let willing: Vec<usize> = (0..w.programs.len())
-            .filter(|&p| free(w, p) && rng.chance((-PICKY * lower::choosy(&w.programs[p])).exp()))
+            .filter(|&p| free(w, p) && rng.chance((-PICKY * lower::choosy(&w.programs[p])).same_exp()))
             .collect();
         let mut pool: Vec<usize> = willing.iter().copied().filter(|&p| fits(&w.programs[p], level)).collect();
         if pool.is_empty() {
@@ -149,7 +150,7 @@ pub(crate) fn year(w: &mut World) {
 }
 
 pub(crate) fn poisson(rng: &mut Rng, mean: f64) -> u32 {
-    let l = (-mean).exp();
+    let l = (-mean).same_exp();
     let mut k = 0;
     let mut p = 1.0;
     loop {
@@ -256,7 +257,7 @@ pub(crate) fn tryouts(w: &mut World) {
                 })
                 .map(|i| (i, w.people[i].player.overall() + if w.people[i].home_state == state { 3.0 } else { 0.0 }))
                 .collect();
-            juco.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+            juco.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
             for &(i, _) in juco.iter().take(JUCO_FINDS.min(want)) {
                 sign(w, i, p, today, false);
                 found += 1;
@@ -274,7 +275,7 @@ pub(crate) fn tryouts(w: &mut World) {
             })
             .map(|i| (i, w.people[i].player.overall() + if w.people[i].home_state == state { 6.0 } else { 0.0 }))
             .collect();
-        seniors.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        seniors.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
         let walk = seniors.len().min(want);
         for &(i, _) in seniors.iter().take(walk) {
             sign(w, i, p, today, true);

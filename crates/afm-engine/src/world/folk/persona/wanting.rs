@@ -16,6 +16,7 @@ use super::Them;
 use super::makeup::{self, Makeup};
 use super::terms::DealKind;
 use super::wants::{Kind, Want, WantKind};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::background::{Decider, Wants};
 use crate::world::folk::talks::PromiseKind;
@@ -53,7 +54,7 @@ fn finish(mut raw: Vec<(WantKind, f32)>) -> Vec<(WantKind, f32)> {
     for x in v.iter_mut() {
         x.1 /= s;
     }
-    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1));
     v
 }
 
@@ -388,7 +389,7 @@ pub fn scholarship_nerve(w: &World, i: usize) -> f64 {
     let nerve = 1.2 * Makeup::z(m.ego) + 0.8 * Makeup::z(m.leadership) + 0.6 * Makeup::z(m.ambition);
     let earned = p.college.is_some_and(|j| crate::world::front_office::walk_ons::in_two_deep(w, i, j));
     let money = 0.6 + 0.8 * (1.0 - p.bg.money).clamp(0.0, 1.0);
-    let x = SCHOLARSHIP_ASK * (NERVE_BEND * nerve).exp() * if earned { 2.0 } else { 1.0 } * money;
+    let x = SCHOLARSHIP_ASK * (NERVE_BEND * nerve).same_exp() * if earned { 2.0 } else { 1.0 } * money;
     x.min(SCHOLARSHIP_ASK_MOST)
 }
 

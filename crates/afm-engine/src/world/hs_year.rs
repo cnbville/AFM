@@ -15,6 +15,7 @@
 //! history seasons use the stand-in: a game is won by comparing the two
 //! teams' starters as they play this year, plus home field and luck.
 
+use crate::same::Same;
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 
@@ -507,7 +508,7 @@ impl HsSeasonState {
         let rating: HashMap<usize, f64> =
             members.iter().map(|&h| (h, super::hs_playoffs::rate(f.rating, h, &opps, &self.results))).collect();
         let rec = |h: usize| self.results.get(h).map_or(0, |r| r.conf_wins as i64 - r.conf_losses as i64);
-        members.sort_by(|&a, &b| rec(b).cmp(&rec(a)).then(rating[&b].total_cmp(&rating[&a])).then(a.cmp(&b)));
+        members.sort_by(|&a, &b| rec(b).cmp(&rec(a)).then(rating[&b].same_cmp(&rating[&a])).then(a.cmp(&b)));
         members
     }
 
@@ -831,7 +832,7 @@ pub(crate) fn state_schedule(
     // The private powerhouses' league (A11).
     let mut league: Vec<usize> = (0..n).filter(|&i| power(ids[i]).1 && district[i] == FREE).collect();
     if fixed.is_none() && league.len() >= 3 {
-        league.sort_by(|&a, &b| prestige[b].total_cmp(&prestige[a]).then(a.cmp(&b)));
+        league.sort_by(|&a, &b| prestige[b].same_cmp(&prestige[a]).then(a.cmp(&b)));
         league.truncate(size.max(3));
         for &i in &league {
             district[i] = districts.len();
@@ -847,7 +848,7 @@ pub(crate) fn state_schedule(
         }
         idx.sort_by(|&a, &b| {
             area_of[a].cmp(&area_of[b]).then(
-                key_uniform(cycle.0 ^ 0xD15, ids[a] as u64).total_cmp(&key_uniform(cycle.0 ^ 0xD15, ids[b] as u64)),
+                key_uniform(cycle.0 ^ 0xD15, ids[a] as u64).same_cmp(&key_uniform(cycle.0 ^ 0xD15, ids[b] as u64)),
             )
         });
         let k = idx.len().div_ceil(size).max(1);
@@ -895,10 +896,10 @@ pub(crate) fn state_schedule(
             let key = seed ^ (k as u64) << 20 ^ t << 48;
             let mut order: Vec<usize> = (0..n).filter(|&a| !busy[k][a]).collect();
             let shuffle: Vec<f64> = ids.iter().map(|&id| key_uniform(key, id as u64)).collect();
-            order.sort_by(|&a, &b| area_of[a].cmp(&area_of[b]).then(shuffle[a].total_cmp(&shuffle[b])));
+            order.sort_by(|&a, &b| area_of[a].cmp(&area_of[b]).then(shuffle[a].same_cmp(&shuffle[b])));
             // The big names book first (A11).
             let (mut big, rest): (Vec<usize>, Vec<usize>) = order.iter().partition(|&&a| prestige[a] >= BIG_NAME);
-            big.sort_by(|&a, &b| prestige[b].total_cmp(&prestige[a]).then(shuffle[a].total_cmp(&shuffle[b])));
+            big.sort_by(|&a, &b| prestige[b].same_cmp(&prestige[a]).then(shuffle[a].same_cmp(&shuffle[b])));
             big.extend(rest);
             let order = big;
             let mut partner = vec![FREE; n];
@@ -916,7 +917,7 @@ pub(crate) fn state_schedule(
                     order[x + 1..]
                         .iter()
                         .filter(open)
-                        .max_by(|&&p, &&q| prestige[p].total_cmp(&prestige[q]).then(shuffle[q].total_cmp(&shuffle[p])))
+                        .max_by(|&&p, &&q| prestige[p].same_cmp(&prestige[q]).then(shuffle[q].same_cmp(&shuffle[p])))
                 } else {
                     let near = order[x + 1..].iter().take(200).filter(open).min_by_key(rank);
                     near.or_else(|| order[x + 1..].iter().filter(open).min_by_key(rank))
@@ -1843,7 +1844,7 @@ pub(crate) fn school_install(w: &World, h: usize, yours: bool) -> super::systems
     let know = coach.map_or([0.5; SLOTS], |c| w.coaches[c].systems.know);
     let best = |kind: Kind| {
         let v = kind.common().iter().enumerate();
-        v.max_by(|a, b| know[*a.1].total_cmp(&know[*b.1])).map_or(0, |x| x.0)
+        v.max_by(|a, b| know[*a.1].same_cmp(&know[*b.1])).map_or(0, |x| x.0)
     };
     let inst = Installed {
         off: best(Kind::Offense),
@@ -2664,7 +2665,7 @@ fn poll(w: &mut World, s: usize, d: Date, which: &str) {
         .filter(|&&h| hs.results[h].roster > 0)
         .map(|&h| (poll_score(w, &hs.results[h], h), h))
         .collect();
-    teams.sort_by(|a, b| b.0.total_cmp(&a.0));
+    teams.sort_by(|a, b| b.0.same_cmp(&a.0));
     let top: Vec<String> = teams
         .iter()
         .take(5)
@@ -3260,7 +3261,7 @@ fn all_state(w: &mut World, s: usize, d: Date) {
         }
         for pos in Position::ALL {
             let list = &mut by_pos[pos.index()];
-            list.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            list.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
             // A first and a second team per classification, as many at each
             // spot as start; a smaller world names fewer, rounded by a keyed
             // draw so the count is right on average.
@@ -3413,7 +3414,7 @@ fn top_bar(values: &[f64], share: f64) -> f64 {
         return f64::INFINITY;
     }
     let mut v = values.to_vec();
-    v.sort_by(|a, b| b.total_cmp(a));
+    v.sort_by(|a, b| b.same_cmp(a));
     let k = ((share * v.len() as f64).round() as usize).clamp(1, v.len());
     v[k - 1]
 }
@@ -3701,7 +3702,7 @@ pub(crate) fn all_star_rosters(w: &mut World, name: &'static str) {
                 (score, i)
             })
             .collect();
-        pool.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        pool.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         let size = ((places as f64 * scale).round() as usize).max(1);
         for &(_, i) in pool.iter().take(size) {
             let p = &mut w.people[i];

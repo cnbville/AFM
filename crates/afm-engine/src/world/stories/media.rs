@@ -3,6 +3,7 @@
 //! the jersey sales lists. And the real-world tables the stories read
 //! (`data/real-world/*.csv`, sources in each file and in `stories_facts.md`).
 
+use crate::same::Same;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::LazyLock;
 
@@ -297,7 +298,7 @@ fn release_magazines(w: &mut World, d: Date) {
                     (wins / 17.0 + bias(t as u64), t)
                 })
                 .collect();
-            order.sort_by(|a, b| b.0.total_cmp(&a.0));
+            order.sort_by(|a, b| b.0.same_cmp(&a.0));
             let top: Vec<u32> = order.iter().map(|x| x.1 as u32).collect();
             let mut stars: Vec<(f64, usize)> = (0..w.people.len())
                 .filter(|&i| {
@@ -306,7 +307,7 @@ fn release_magazines(w: &mut World, d: Date) {
                 })
                 .map(|i| (public_score(w, &fame, i) + 20.0 * bias(i as u64), i))
                 .collect();
-            stars.sort_by(|a, b| b.0.total_cmp(&a.0));
+            stars.sort_by(|a, b| b.0.same_cmp(&a.0));
             let covers: Vec<u32> = stars.iter().take(3).map(|x| w.people[x.1].player.id).collect();
             (top, covers, Vec::new())
         } else {
@@ -316,7 +317,7 @@ fn release_magazines(w: &mut World, d: Date) {
                 .filter(|p| p.division == Division::FBS && p.roster.len() >= 30)
                 .map(|p| (crate::world::college::projected_strength(w, p.id) / 100.0 + bias(p.id as u64), p.id))
                 .collect();
-            order.sort_by(|a, b| b.0.total_cmp(&a.0));
+            order.sort_by(|a, b| b.0.same_cmp(&a.0));
             let top: Vec<u32> = order.iter().take(25).map(|x| x.1 as u32).collect();
             // Regional covers: the biggest names on the best teams.
             let mut stars: Vec<(f64, usize)> = (0..w.people.len())
@@ -327,7 +328,7 @@ fn release_magazines(w: &mut World, d: Date) {
                 })
                 .map(|i| (public_score(w, &fame, i) + 20.0 * bias(i as u64), i))
                 .collect();
-            stars.sort_by(|a, b| b.0.total_cmp(&a.0));
+            stars.sort_by(|a, b| b.0.same_cmp(&a.0));
             let mut covers = Vec::new();
             let mut confs: Vec<String> = Vec::new();
             for &(_, i) in &stars {
@@ -522,7 +523,7 @@ fn hard_knocks(w: &World, year: i32) -> Option<(usize, String)> {
     let volunteer = (0..w.nfl.len())
         .filter(|t| !shown.contains(t) && Some(TeamKey::Nfl(*t as u16)) != seat)
         .map(|t| (key(t as u64, year as u64) * (1.3 - market_rank(w, t) as f64 / 40.0), t))
-        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .max_by(|a, b| a.0.same_cmp(&b.0))
         .filter(|x| x.0 > 0.62)
         .map(|x| x.1);
     if let Some(t) = volunteer {
@@ -530,7 +531,7 @@ fn hard_knocks(w: &World, year: i32) -> Option<(usize, String)> {
     }
     (0..w.nfl.len())
         .filter(|&t| !shown.contains(&t) && !playoffs(t) && !new_coach(t))
-        .min_by(|&a, &b| key(a as u64, year as u64 ^ 9).total_cmp(&key(b as u64, year as u64 ^ 9)))
+        .min_by(|&a, &b| key(a as u64, year as u64 ^ 9).same_cmp(&key(b as u64, year as u64 ^ 9)))
         .map(|t| (t, "forced".into()))
 }
 
@@ -564,7 +565,7 @@ fn other_docs(w: &World, year: i32) -> Vec<(String, TeamKey, String)> {
     }
     if year > 2025 {
         let big = w.programs.iter().filter(|p| p.division == Division::FBS).max_by(|a, b| {
-            (a.prestige + key(a.id as u64, year as u64)).total_cmp(&(b.prestige + key(b.id as u64, year as u64)))
+            (a.prestige + key(a.id as u64, year as u64)).same_cmp(&(b.prestige + key(b.id as u64, year as u64)))
         });
         if key(year as u64, 0xD0C) < 0.33
             && let Some(p) = big
@@ -575,7 +576,7 @@ fn other_docs(w: &World, year: i32) -> Vec<(String, TeamKey, String)> {
             .programs
             .iter()
             .filter(|p| p.division == Division::JUCO && p.roster.len() >= 40)
-            .min_by(|a, b| key(a.id as u64, year as u64).total_cmp(&key(b.id as u64, year as u64)));
+            .min_by(|a, b| key(a.id as u64, year as u64).same_cmp(&key(b.id as u64, year as u64)));
         if key(year as u64, 0x1C0) < 0.5
             && let Some(p) = juco
         {
@@ -671,7 +672,7 @@ fn documentaries(w: &mut World, d: Date) {
                 let t = w.people[i].player.personality.traits;
                 ((t.ego as f64 + 0.5 * t.leadership as f64) * (0.6 + key(id as u64, (year as u64) << 4 ^ n as u64)), i)
             })
-            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .max_by(|a, b| a.0.same_cmp(&b.0))
             .map(|x| x.1)
             .unwrap();
         let star_id = w.people[star].player.id;
@@ -846,11 +847,11 @@ fn rate_all(w: &World) -> HashMap<u32, u8> {
     }
     let mut out = HashMap::new();
     for ((pro, _), mut v) in pools {
-        v.sort_by(|a, b| b.0.total_cmp(&a.0));
+        v.sort_by(|a, b| b.0.same_cmp(&a.0));
         let teams = if pro { 32.0 } else { 134.0 };
         for (better, &(_, id)) in v.iter().enumerate() {
             let r = better as f64 / teams;
-            let rating = 99.0 - 22.0 * r.powf(0.6) - if pro { 0.0 } else { 4.0 };
+            let rating = 99.0 - 22.0 * r.same_powf(0.6) - if pro { 0.0 } else { 4.0 };
             out.insert(id, rating.clamp(40.0, 99.0).round() as u8);
         }
     }
@@ -891,7 +892,7 @@ fn ratings_release(w: &mut World, d: Date) {
             .filter(|&i| !matches!(w.people[i].player.position, Position::K | Position::P | Position::LS))
             .map(|i| (public_score(w, &fame, i), i))
             .collect();
-        best.sort_by(|a, b| b.0.total_cmp(&a.0));
+        best.sort_by(|a, b| b.0.same_cmp(&a.0));
         let club: Vec<usize> = best.iter().take(if nfl { 4 } else { 2 }).map(|x| x.1).collect();
         for &i in &club {
             let id = w.people[i].player.id;
@@ -991,7 +992,7 @@ pub(crate) fn after_nfl_game(w: &mut World, ctx: &GameCtx, s: &crate::game::Game
                 }
             }
             for (k, v) in by.iter_mut().enumerate() {
-                v.sort_by(|a, b| b.0.total_cmp(&a.0));
+                v.sort_by(|a, b| b.0.same_cmp(&a.0));
                 if let Some(&(p, id)) = v.first() {
                     w.stories.media.fantasy_leaders.push((last as i16, k as u8, id, p));
                 }
@@ -1051,12 +1052,12 @@ fn fantasy_tuesday(w: &mut World, d: Date) {
             e.pos = l.3;
         }
     }
-    lines.sort_by(|a, b| b.1.pts.total_cmp(&a.1.pts));
+    lines.sort_by(|a, b| b.1.pts.same_cmp(&a.1.pts));
     let rank_of = |id: u32, pos: u8, lines: &[(u32, Fantasy, usize, u8)]| {
         lines.iter().filter(|x| x.3 == pos).position(|x| x.0 == id).unwrap_or(99)
     };
     // The week's top scorer.
-    if let Some(top) = lines.iter().max_by(|a, b| a.1.last.total_cmp(&b.1.last)) {
+    if let Some(top) = lines.iter().max_by(|a, b| a.1.last.same_cmp(&b.1.last)) {
         let f = Fill::new()
             .set("name", w.people[top.2].name.clone())
             .set("pts", format!("{:.1}", top.1.last))
@@ -1071,10 +1072,10 @@ fn fantasy_tuesday(w: &mut World, d: Date) {
     let pickup = lines
         .iter()
         .filter(|x| x.1.last >= 18.0 && rank_of(x.0, x.3, &lines) >= 24)
-        .max_by(|a, b| a.1.last.total_cmp(&b.1.last));
+        .max_by(|a, b| a.1.last.same_cmp(&b.1.last));
     if let Some(p) = pickup {
         let rank = rank_of(p.0, p.3, &lines);
-        let pct = (60.0 * (-(rank as f64) / 30.0).exp()).clamp(2.0, 45.0).round();
+        let pct = (60.0 * (-(rank as f64) / 30.0).same_exp()).clamp(2.0, 45.0).round();
         let t = super::numbers::team_of(w, p.2);
         let f = Fill::new()
             .set("name", w.people[p.2].name.clone())
@@ -1158,7 +1159,7 @@ fn jersey_lists(w: &mut World, d: Date) {
             (s, i)
         })
         .collect();
-    list.sort_by(|a, b| b.0.total_cmp(&a.0));
+    list.sort_by(|a, b| b.0.same_cmp(&a.0));
     let ids: Vec<u32> = list.iter().take(25).map(|x| w.people[x.1].player.id).collect();
     w.stories.media.jerseys.push((year as i16, !nfl_day, ids.clone()));
     w.stories.media.jerseys.retain(|x| x.0 as i32 >= year - 10);

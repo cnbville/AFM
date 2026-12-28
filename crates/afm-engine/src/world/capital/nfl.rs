@@ -26,6 +26,7 @@
 //! Claude's (proposed, not confirmed).
 
 use crate::calendar::date_text;
+use crate::same::Same;
 use serde::{Deserialize, Serialize};
 
 use super::rooms::{AGE_A_YEAR, ROOMS, Room};
@@ -354,7 +355,7 @@ fn most_behind(c: &ClubRooms, target: f64) -> Option<(Room, f64)> {
         .into_iter()
         .map(|r| (r, target - c.level(r)))
         .filter(|x| x.1 > 0.0)
-        .max_by(|a, b| (a.1 * weight(a.0)).total_cmp(&(b.1 * weight(b.0))).then(b.0.cmp(&a.0)))
+        .max_by(|a, b| (a.1 * weight(a.0)).same_cmp(&(b.1 * weight(b.0))).then(b.0.cmp(&a.0)))
 }
 
 /// The day after the Super Bowl, once the rooms live (called by the books
@@ -614,7 +615,7 @@ pub fn rooms_to_ask(w: &World, t: usize) -> Option<Vec<Room>> {
         return None;
     }
     let mut v: Vec<(Room, f64)> = ROOMS_NFL.into_iter().map(|r| (r, c.level(r))).filter(|x| x.1 < 4.95).collect();
-    v.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
+    v.sort_by(|a, b| a.1.same_cmp(&b.1).then(a.0.cmp(&b.0)));
     let out: Vec<Room> = v.into_iter().take(3).map(|x| x.0).collect();
     (!out.is_empty()).then_some(out)
 }

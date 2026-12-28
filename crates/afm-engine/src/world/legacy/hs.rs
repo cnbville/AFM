@@ -12,6 +12,7 @@
 use super::{ACT_BOND, Bank, key, letter, memo, pay};
 use crate::calendar::date_text;
 use crate::calendar::{Date, Weekday};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Employer, Role};
 use crate::world::data::Division;
@@ -560,7 +561,7 @@ fn jump_offer(w: &mut World, h: usize) {
             (crate::world::season::key_uniform(w.options.seed as u64 ^ 0x1A3C, q as u64 ^ year as u64) + p.prestige, q)
         })
         .collect();
-    cands.sort_by(|a, b| a.0.total_cmp(&b.0));
+    cands.sort_by(|a, b| a.0.same_cmp(&b.0));
     let Some(&(_, p)) = cands.first() else { return };
     let coord = score >= 0.35 && u < score * 0.25;
     let came_up = w.coaches[me].came_up;

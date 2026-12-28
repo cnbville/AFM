@@ -34,6 +34,7 @@
 //! count, never a man's numbers (hidden numbers are gates only). Every size
 //! is Claude's (proposed, not confirmed).
 
+use crate::same::Same;
 use std::collections::{HashMap, HashSet};
 
 use super::Team;
@@ -336,7 +337,7 @@ impl Peers {
         if pool.len() < NEAR_FEWEST {
             return None;
         }
-        pool.sort_by(|a, b| (a.0 - start).abs().total_cmp(&(b.0 - start).abs()));
+        pool.sort_by(|a, b| (a.0 - start).abs().same_cmp(&(b.0 - start).abs()));
         pool.truncate(NEAR);
         let mut grew: Vec<f64> = pool.into_iter().map(|x| x.1).collect();
         Some(crate::world::growth::quantile(&mut grew, 0.5))

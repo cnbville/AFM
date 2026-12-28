@@ -26,6 +26,7 @@ use crate::calendar::clock;
 use crate::calendar::date_text;
 use crate::calendar::{Date, Level, Weekday};
 use crate::player::Trait;
+use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::pronoun::Pro;
 use crate::world::{PlayingTime, Stage, World};
@@ -1088,7 +1089,7 @@ pub(crate) fn nfl_coordinator(w: &World, t: usize) -> Option<usize> {
         .flatten()
         // Never a man out on his doctor's orders (coach life CL7).
         .filter(|&c| !super::you::away(w, c))
-        .max_by(|&a, &b| w.coaches[a].reputation.total_cmp(&w.coaches[b].reputation))
+        .max_by(|&a, &b| w.coaches[a].reputation.same_cmp(&w.coaches[b].reputation))
 }
 
 fn football_building(w: &World, p: usize) -> String {
@@ -1711,7 +1712,7 @@ pub fn captains_of(w: &World, team: Team) -> Vec<usize> {
                 (i, lead + st + age)
             })
             .collect();
-        by.sort_by(|a, b| b.1.total_cmp(&a.1));
+        by.sort_by(|a, b| b.1.same_cmp(&a.1));
         out.extend(by.into_iter().take(3 - out.len()).map(|x| x.0));
     }
     out
@@ -2030,7 +2031,7 @@ fn holdover_facts(w: &World, team: Team, c: usize, years: i32, f: &mut Facts) {
         .roster(w)
         .into_iter()
         .filter(|&i| w.people[i].college_seasons <= 1)
-        .max_by(|&a, &b| w.people[a].player.overall().total_cmp(&w.people[b].player.overall()));
+        .max_by(|&a, &b| w.people[a].player.overall().same_cmp(&w.people[b].player.overall()));
     if let Some(i) = young
         && groups.contains(&crate::world::coach::Group::of(w.people[i].player.position))
     {
@@ -2076,7 +2077,7 @@ fn oversell(w: &World, team: Team, c: usize) -> Option<(usize, String)> {
         .max_by(|&a, &b| {
             let fa = w.people[a].stars as f64 + super::roll(w, c as u64, w.people[a].player.id as u64);
             let fb = w.people[b].stars as f64 + super::roll(w, c as u64, w.people[b].player.id as u64);
-            fa.total_cmp(&fb)
+            fa.same_cmp(&fb)
         })?;
     let p = &w.people[best];
     // The real player: his class and last year's role, and no bowl practice
@@ -2404,7 +2405,7 @@ fn staff_report(w: &mut World, s: &mut Scene, team: Team) {
         if v.is_empty() {
             continue;
         }
-        v.sort_by(|&a, &b| standing(w, b).total_cmp(&standing(w, a)));
+        v.sort_by(|&a, &b| standing(w, b).same_cmp(&standing(w, a)));
         by_pos.push((pos, v));
     }
     let mut doc = Doc {
@@ -3049,7 +3050,7 @@ fn flight_risks(w: &mut World, s: &mut Scene, team: Team) {
             risks.push((i, score, why.join(", ")));
         }
     }
-    risks.sort_by(|a, b| b.1.total_cmp(&a.1));
+    risks.sort_by(|a, b| b.1.same_cmp(&a.1));
     risks.truncate(8);
     let (src, srcname) = report_source(w, team);
     s.who.push(src);

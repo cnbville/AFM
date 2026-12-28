@@ -17,6 +17,7 @@
 
 use afm_engine::calendar::Level;
 use afm_engine::calendar::iso;
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::capital::hs::{self, Work};
 use afm_engine::world::capital::nfl;
@@ -149,7 +150,7 @@ fn boosters(w: &World, h: usize) -> Value {
     let next =
         b.wish.iter().map(|&k| k as usize).find(|&k| room(k) && !b.done.iter().any(|(_, d)| *d as usize == k)).map(
             |k| {
-                let cost = PROJECTS[k].1 * 1.03f64.powi(w.year - 2026);
+                let cost = PROJECTS[k].1 * 1.03f64.same_powi(w.year - 2026);
                 let share = (b.balance / cost.max(1.0)).clamp(0.0, 1.0);
                 json!({ "name": PROJECTS[k].0, "has": booster_words(share), "share": (share * 100.0).round() as i64 })
             },

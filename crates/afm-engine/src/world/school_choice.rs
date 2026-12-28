@@ -36,6 +36,7 @@ use super::recruiting::{boarding, move_in_chance};
 use super::season::{key_normal, key_uniform};
 use super::{Person, World};
 use crate::rng::clamp;
+use crate::same::Same;
 
 /// The youth coaches' eye on a 13-year-old: the noise on his standing, in
 /// his class's standard deviations.
@@ -111,7 +112,7 @@ pub(crate) fn options(w: &World, s: usize) -> Vec<Choice> {
 /// `NAME_BEND`, lifted by a famous head coach's name as a transfer reads it.
 pub fn football_name(w: &World, h: usize) -> f64 {
     let hs = &w.high_schools[h];
-    hs.prestige.powf(NAME_BEND) * (1.0 + hs.coach.map_or(0.0, |c| w.coaches[c].name_pull(w.year) / 6.0))
+    hs.prestige.same_powf(NAME_BEND) * (1.0 + hs.coach.map_or(0.0, |c| w.coaches[c].name_pull(w.year) / 6.0))
 }
 
 /// How much football steers his family's choice: zero for most boys, and
@@ -148,7 +149,7 @@ pub(crate) fn choose(w: &mut World, start: usize) -> usize {
     // His standing against his class, as the youth coaches see it.
     let ovr: Vec<f64> = w.people[start..].iter().map(|p| p.player.overall()).collect();
     let mean = ovr.iter().sum::<f64>() / n as f64;
-    let sd = (ovr.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n as f64).sqrt().max(1e-6);
+    let sd = (ovr.iter().map(|x| (x - mean).same_powi(2)).sum::<f64>() / n as f64).sqrt().max(1e-6);
     let seed = w.options.seed as u64 ^ 0x45C2_0000 ^ ((w.year as u64) << 32);
     // Each school's class as drawn, for the room it has for more.
     let mut room: Vec<usize> = vec![0; w.high_schools.len()];
@@ -202,12 +203,16 @@ pub(crate) fn choose(w: &mut World, start: usize) -> usize {
                 continue;
             }
             let appeal = gain * route * (1.0 - far);
-            picks.push((appeal * (0.3 * key_normal(seed ^ 2 ^ (o.school as u64) << 20, id)).exp(), o.school, moved));
+            picks.push((
+                appeal * (0.3 * key_normal(seed ^ 2 ^ (o.school as u64) << 20, id)).same_exp(),
+                o.school,
+                moved,
+            ));
         }
         if picks.is_empty() {
             continue;
         }
-        picks.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        picks.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         picks.truncate(PICKS);
         // What holds a family at its zone school: a settled home and a
         // strong coach there (as a transfer reads them).
@@ -222,7 +227,7 @@ pub(crate) fn choose(w: &mut World, start: usize) -> usize {
     }
     // The best boys' families choose first: a school's seats, and the
     // snaps it can promise, go to them.
-    families.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    families.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut moves: Vec<(usize, usize, bool)> = Vec::new();
     for (_, i, pull, picks) in families {
         let Some(&(appeal, to, moved)) = picks.iter().find(|x| room[x.1] > 0) else { continue };

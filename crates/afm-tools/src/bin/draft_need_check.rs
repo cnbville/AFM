@@ -25,6 +25,7 @@
 //! draft_need_check demand new [drafts] [scale] [history_years] [seed]
 //! (defaults 6, 0.25, 1, 709: a small world built first)
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap};
 
 use afm_engine::debug::{ArmPick, DraftAb, draft_ab};
@@ -378,7 +379,7 @@ fn reach(all: &[(i32, DraftAb)]) {
                 .filter(|p| band(p.round) == k)
                 .map(|p| p.public.map_or(500.0, |r| (r + 1) as f64) - p.pick as f64)
                 .collect();
-            v.sort_by(f64::total_cmp);
+            v.sort_by(f64::same_cmp);
             let mean = v.iter().sum::<f64>() / v.len().max(1) as f64;
             let med = v.get(v.len() / 2).copied().unwrap_or(0.0);
             let far = pct(v.iter().filter(|&&x| x >= 10.0).count(), v.len());

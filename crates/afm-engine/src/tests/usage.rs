@@ -16,6 +16,7 @@ use crate::game::synthetic::synthetic_league;
 use crate::game::{GameResult, GameSetup, PlayRecord, PlayType, play_game};
 use crate::player::{Level, PlayingTime};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::folk::promise::{self, State, Terms, Verdict};
 use crate::world::folk::talks::{self, PromiseKind, PromiseTo};
 use crate::world::folk::usage::{self, Spot, Usage, What};
@@ -212,7 +213,7 @@ fn busiest(t: &GameTeam, rs: &[GameResult], pos: Position, u: &Usage) -> u32 {
         .iter()
         .filter(|p| p.position == pos)
         .map(|p| (p.id, pooled(rs, u, p.id).1))
-        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .max_by(|a, b| a.1.same_cmp(&b.1))
         .map(|x| x.0)
         .unwrap()
 }
@@ -308,7 +309,7 @@ fn shots_and_help_go_to_the_man_you_promised() {
     // The receiver on the field most.
     let snaps = Usage { what: What::Snaps, ..Usage::default() };
     let wr =
-        wrs.iter().copied().max_by(|&a, &b| pooled(&base, &snaps, a).0.total_cmp(&pooled(&base, &snaps, b).0)).unwrap();
+        wrs.iter().copied().max_by(|&a, &b| pooled(&base, &snaps, a).0.same_cmp(&pooled(&base, &snaps, b).0)).unwrap();
     let lt = busiest(&t[0], &base, Position::OT, &help);
     let mut home = t[0].clone();
     home.prep.keep.shots = vec![wr];

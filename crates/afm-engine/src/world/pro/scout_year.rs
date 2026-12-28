@@ -14,6 +14,7 @@
 //! January takes over the week his post had booked. The days, weeks and
 //! shares are Claude's, proposed, not confirmed.
 
+use crate::same::Same;
 use std::collections::HashSet;
 
 use super::scouts::{self, DC, GM, HC, Look, LookKind, OC, Role, Scout};
@@ -139,7 +140,7 @@ pub(crate) fn summer_film(d: Date) -> bool {
 
 /// Whether a scout can be sent to a campus: from the first of the fall's
 /// calls through December. The rest of the year he works from film.
-pub(crate) fn campus(d: Date) -> bool {
+pub fn campus(d: Date) -> bool {
     let (_, m, day) = d.parts();
     m >= 9 || (m, day) >= CALLS.0
 }
@@ -446,7 +447,7 @@ fn his_schools(
         let n = share.len().max(1);
         schools.extend(by_region[r as usize].iter().enumerate().filter(|(j, _)| j % n == rank).map(|(_, &c)| c));
     }
-    schools.sort_by(|&a, &b| fl.pull[b].total_cmp(&fl.pull[a]).then(a.cmp(&b)));
+    schools.sort_by(|&a, &b| fl.pull[b].same_cmp(&fl.pull[a]).then(a.cmp(&b)));
     // A scout who distrusts small schools gets to fewer of them.
     if s.bias == scouts::Bias::SmallSchools {
         schools.sort_by_key(|&c| w.programs[c].division != Division::FBS);
@@ -584,7 +585,7 @@ fn own_lists(w: &World) -> Vec<Vec<u32>> {
         .into_iter()
         .map(|r| {
             let mut v: Vec<(usize, f64)> = r.into_iter().map(|(i, x)| (i, x.grade)).collect();
-            v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+            v.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
             v.into_iter().map(|(i, _)| w.people[i].player.id).collect()
         })
         .collect()

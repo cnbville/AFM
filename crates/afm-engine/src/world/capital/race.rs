@@ -21,6 +21,7 @@ use crate::calendar::events::{Event, Kind};
 use crate::calendar::{Date, Level, Loudness};
 use crate::positions::Position;
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::data::Division;
 use crate::world::program::GradeCat;
@@ -159,7 +160,7 @@ pub fn room_to_name(w: &World, i: usize, chosen: usize, yours: usize) -> Option<
         Room::ALL
             .into_iter()
             .filter(|&r| gap(r) >= 0.5 && (!only_new || fresh(r)))
-            .max_by(|&x, &y| score(x).total_cmp(&score(y)))
+            .max_by(|&x, &y| score(x).same_cmp(&score(y)))
     };
     best(true).map(|r| (r, true)).or_else(|| best(false).map(|r| (r, false)))
 }
@@ -465,7 +466,7 @@ pub(crate) fn pecking(w: &mut World) {
         if order.len() < 2 {
             continue;
         }
-        order.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.program.cmp(&b.program)));
+        order.sort_by(|a, b| b.score.same_cmp(&a.score).then(a.program.cmp(&b.program)));
         fresh.push(Pecking { year, division, conference, order });
     }
     if super::live(w) {
@@ -499,14 +500,14 @@ pub fn because(w: &World, x: &Placed) -> String {
     if let Some(r) = Room::ALL
         .into_iter()
         .filter(|r| x.new_rooms & r.bit() != 0)
-        .max_by(|a, b| press_weight(*a).total_cmp(&press_weight(*b)))
+        .max_by(|a, b| press_weight(*a).same_cmp(&press_weight(*b)))
     {
         return format!("its renovated {}", r.words());
     }
     let c = &w.programs[x.program as usize].campus;
     let best = Room::ALL
         .into_iter()
-        .max_by(|a, b| (press_weight(*a) * c.level(*a)).total_cmp(&(press_weight(*b) * c.level(*b))))
+        .max_by(|a, b| (press_weight(*a) * c.level(*a)).same_cmp(&(press_weight(*b) * c.level(*b))))
         .unwrap_or(Room::Stadium);
     format!("its {}", best.words())
 }

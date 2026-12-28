@@ -20,6 +20,7 @@
 //!
 //! The sizes are Claude's, proposed, not confirmed.
 
+use crate::same::Same;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use super::file::{self, Shade};
@@ -349,7 +350,7 @@ pub fn standing(w: &World, t: usize, school: usize) -> Standing {
     }
 
     let points = (10.0 + parts.iter().map(|p| p.0).sum::<f32>()).clamp(0.0, 100.0);
-    parts.sort_by(|a, b| b.0.total_cmp(&a.0));
+    parts.sort_by(|a, b| b.0.same_cmp(&a.0));
     Standing { points, level: Level::of(points), why: parts.into_iter().map(|p| p.1).collect() }
 }
 
@@ -784,13 +785,13 @@ fn saw(w: &World, t: usize, i: usize, kind: Kind, d: Date) -> String {
     let Some(rd) = readers::reader(w, Staff::Club(t), COACH + you as u32, group) else { return String::new() };
     let one = [file::Evidence { reader: 0, kind, date: d }];
     let read = file::read_in(w, i, &[rd], &one, None, &readers::norms(w, Staff::Club(t), i), 10.0, None);
-    let mark = |k: usize| words::mark(p.stage, Attr::ALL[k]);
+    let over = |k: usize, c: f64| super::effort::stands(w, p, Attr::ALL[k], c) * words::BAND;
     let asked: BTreeSet<usize> =
         words::asks(p.player.position).iter().flat_map(|a| a.attrs.iter().map(|x| x.index())).collect();
     let seen: Vec<(f64, usize)> =
-        asked.into_iter().filter_map(|k| read.per_reader[0][k].map(|(c, _)| (c - mark(k), k))).collect();
-    let best = seen.iter().copied().max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
-    let worst = seen.iter().copied().min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        asked.into_iter().filter_map(|k| read.per_reader[0][k].map(|(c, _)| (over(k, c), k))).collect();
+    let best = seen.iter().copied().max_by(|a, b| a.0.same_cmp(&b.0).then(b.1.cmp(&a.1)));
+    let worst = seen.iter().copied().min_by(|a, b| a.0.same_cmp(&b.0).then(a.1.cmp(&b.1)));
     let mut v = Vec::new();
     if let Some((_, k)) = best.filter(|x| x.0 > 2.0) {
         v.push(lines::attr_phrase(Attr::ALL[k], true).to_string());
@@ -913,7 +914,7 @@ fn ask(w: &mut World, i: usize, who: &Teller, d: Date) -> Note {
     // How far each word is from ordinary, toward the bad side above 0.
     let bad = |x: &file::SourceSays| if file::trait_good_high(x.k) { 10.5 - x.said } else { x.said - 10.5 };
     let warn = who.code == 4 && matches!(who.shade, Shade::True) && said.iter().any(|x| bad(x) >= 3.5);
-    said.sort_by(|a, b| bad(b).abs().total_cmp(&bad(a).abs()).then(a.k.cmp(&b.k)));
+    said.sort_by(|a, b| bad(b).abs().same_cmp(&bad(a).abs()).then(a.k.cmp(&b.k)));
     // The three things that stand out most about him.
     let words: Vec<&str> = said.iter().take(3).map(|x| lines::trait_word(x.k, x.said)).collect();
     let mut text = upper_first(&words.join("; ")) + ".";
@@ -942,7 +943,7 @@ fn strangers(w: &World, t: usize, school: usize) -> Vec<usize> {
 fn stands_out(w: &World, i: usize, kind: Kind, eye: f64, salt: u64, notice: bool) -> Option<(f64, Attr)> {
     let p = &w.people[i];
     let id = p.player.id as u64;
-    let mark = |k: usize| words::mark(p.stage, Attr::ALL[k]);
+    let over = |k: usize, c: f64| super::effort::stands(w, p, Attr::ALL[k], c) * words::BAND;
     let asked: BTreeSet<usize> =
         words::asks(p.player.position).iter().flat_map(|a| a.attrs.iter().map(|x| x.index())).collect();
     asked
@@ -956,9 +957,9 @@ fn stands_out(w: &World, i: usize, kind: Kind, eye: f64, salt: u64, notice: bool
                 return None;
             }
             let read = grade::skills::yours(w, i, a) + sd * key_normal(salt ^ 0x5EE, id ^ (k as u64) << 40);
-            Some((read - mark(k), a))
+            Some((over(k, read), a))
         })
-        .max_by(|x, y| x.0.total_cmp(&y.0).then(y.1.index().cmp(&x.1.index())))
+        .max_by(|x, y| x.0.same_cmp(&y.0).then(y.1.index().cmp(&x.1.index())))
 }
 
 /// How far over the level's mark a skill has to be to turn your head: a
@@ -977,7 +978,7 @@ fn caught(w: &World, t: usize, school: usize, d: Date) -> Option<Lead> {
         .filter(|&i| practices(w, i))
         .filter_map(|i| stands_out(w, i, Kind::Practice, eye, salt, true).map(|(x, a)| (x, a, i)))
         .filter(|x| x.0 >= STANDOUT)
-        .max_by(|x, y| x.0.total_cmp(&y.0).then(y.2.cmp(&x.2)))?;
+        .max_by(|x, y| x.0.same_cmp(&y.0).then(y.2.cmp(&x.2)))?;
     let p = &w.people[i];
     Some(Lead {
         id: p.player.id,
@@ -1003,7 +1004,7 @@ fn named(w: &World, t: usize, school: usize, g: Group, d: Date) -> Option<Lead> 
             stands_out(w, i, Kind::Practice, w.coaches[c].evaluation(), salt, false).map(|(x, a)| (x, a, i))
         })
         .filter(|x| x.0 >= GOOD)
-        .max_by(|x, y| x.0.total_cmp(&y.0).then(y.2.cmp(&x.2)))?;
+        .max_by(|x, y| x.0.same_cmp(&y.0).then(y.2.cmp(&x.2)))?;
     Some(Lead {
         id: w.people[i].player.id,
         school: school as u16,

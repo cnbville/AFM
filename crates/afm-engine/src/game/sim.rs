@@ -9,6 +9,7 @@ use super::roster::GamePlayer;
 use crate::attributes::{ATTRIBUTE_COUNT, Attr};
 use crate::player::Level;
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 use crate::tendencies::Tend;
 
 /// Players on the field at most, for the compact per-tick scans.
@@ -53,7 +54,7 @@ fn headings() -> &'static [(f64, f64); 15] {
         let mut h = [(0.0, 0.0); 15];
         for (k, x) in h.iter_mut().enumerate() {
             let ang = (k as f64 - 7.0) * 0.19;
-            *x = (ang.cos(), ang.sin());
+            *x = (ang.same_cos(), ang.same_sin());
         }
         h
     })
@@ -85,7 +86,7 @@ fn acos_lt(c: f64, half: f64) -> bool {
     } else if half < 1.57 {
         return false;
     }
-    c.acos() < half
+    c.same_acos() < half
 }
 
 /// Weather and setting for one game (topic 4).
@@ -2231,7 +2232,7 @@ const BLOCK_BEND: f64 = 20.0;
 
 /// The edge as a block reads it (`BLOCK_BEND`).
 pub(crate) fn bend(edge: f64) -> f64 {
-    edge.signum() * BLOCK_BEND * (1.0 + edge.abs() / BLOCK_BEND).ln()
+    edge.same_signum() * BLOCK_BEND * (1.0 + edge.abs() / BLOCK_BEND).same_ln()
 }
 
 /// How much a run block's outcome leans on the strength gap per point.
@@ -4474,7 +4475,7 @@ impl<'a> Sim<'a> {
                 if second {
                     pull += 2.0 * SHED_SECOND * (0.5 + e.w).max(0.2);
                 }
-                mu += pull * (bend(edge) / SHED_EDGE).exp();
+                mu += pull * (bend(edge) / SHED_EDGE).same_exp();
             }
             if TRACE.load(std::sync::atomic::Ordering::Relaxed) && (t - e.start) < DT * 1.5 {
                 println!(
@@ -4927,7 +4928,7 @@ impl<'a> Sim<'a> {
             seen[..n_seen]
                 .iter()
                 .map(|&(pos, vmax, reach)| {
-                    reach * (((t_me - ((pos.dist(p) - 1.0).max(0.0) / vmax + 0.15)) / 0.35).exp().min(6.0))
+                    reach * (((t_me - ((pos.dist(p) - 1.0).max(0.0) / vmax + 0.15)) / 0.35).same_exp().min(6.0))
                 })
                 .sum::<f64>()
         };
@@ -5059,7 +5060,7 @@ impl<'a> Sim<'a> {
         let term = |&(pos, vmax, reach): &(V2, f64, f64), p: V2| {
             let td = (pos.dist(p) - 1.0).max(0.0) / vmax + 0.15;
             let lead = t_me - td;
-            reach * (lead / 0.35).exp().min(6.0)
+            reach * (lead / 0.35).same_exp().min(6.0)
         };
         let seen = &seen[..n_seen];
         // Would heading k at score v be the pick over the best so far:
@@ -5552,7 +5553,7 @@ impl<'a> Sim<'a> {
         // the miss chance, so the league average stays where it was.
         let style = (1.0 + 0.7 * self.lean(i, Tend::BigHit) + 0.25 * self.lean(i, Tend::Strip)).max(0.2);
         let logit = -3.0 + (evade - tackle) / 50.0 + angle + fast + space + arm + dive;
-        let p_miss = (style / (1.0 + (-logit).exp())).min(0.95);
+        let p_miss = (style / (1.0 + (-logit).same_exp())).min(0.95);
         if TRACE.load(std::sync::atomic::Ordering::Relaxed) {
             println!(
                 "HIT t={:.1} {} at ({:.1},{:.1}) evade {:.0} tackle {:.0} head_on {:.2} closing {:.1} lunge {:.2} arm {} p_miss {:.2}",
@@ -5667,7 +5668,7 @@ impl<'a> Sim<'a> {
         self.injury_check(c, force, carrier, Cause::Tackled);
         self.injury_check(i, force, TACKLER_SHARE, Cause::Tackling);
         let term = clamp(1.0 + FUMBLE_BS * (carry_typ - carry) + FUMBLE_HIT * (hit - hit_typ), 0.25, 2.5);
-        let force_term = (force / (FUMBLE_FORCE * hit_scale(self.level, false))).powf(1.5);
+        let force_term = (force / (FUMBLE_FORCE * hit_scale(self.level, false))).same_powf(1.5);
         let tuck = if self.t - self.caught < FRESH_CATCH { FRESH_CATCH_FUMBLE } else { 1.0 };
         let p = FUMBLE_BASE * force_term * term * rain * strip * tuck;
         if self.notes.fumbled.is_none() && self.rng.chance(p) {
@@ -5824,7 +5825,7 @@ impl<'a> Sim<'a> {
                 return;
             }
         }
-        if self.rng.chance(1.0 - (-hazard * DT).exp()) {
+        if self.rng.chance(1.0 - (-hazard * DT).same_exp()) {
             if self.reach(c) {
                 return;
             }
@@ -6297,7 +6298,7 @@ impl<'a> Sim<'a> {
         }
         let ang = self.rng.range(-std::f64::consts::PI, std::f64::consts::PI);
         let pop = self.rng.range(LOOSE_POP.0, LOOSE_POP.1);
-        let vel = v + v2(ang.cos(), ang.sin()).scale(pop);
+        let vel = v + v2(ang.same_cos(), ang.same_sin()).scale(pop);
         let bounce = t + self.rng.range(0.2, 0.5);
         // The men in the tackle go down with it and find the ball late; a
         // man who just lost it finds it a beat late, a passer sacked as it
@@ -6358,11 +6359,11 @@ impl<'a> Sim<'a> {
         let t = self.t;
         let (Some(mut l), Ball::Loose(b)) = (self.loose, self.ball) else { return };
         let b = b + l.vel.scale(DT);
-        l.vel = l.vel.scale((-LOOSE_DRAG * DT).exp());
+        l.vel = l.vel.scale((-LOOSE_DRAG * DT).same_exp());
         if t >= l.bounce {
             if l.vel.len() > 1.0 {
                 let turn = self.rng.range(-1.4, 1.4);
-                let (s, co) = turn.sin_cos();
+                let (s, co) = turn.same_sin_cos();
                 let keep = self.rng.range(0.55, 0.95);
                 l.vel = v2(l.vel.x * co - l.vel.y * s, l.vel.x * s + l.vel.y * co).scale(keep);
             }
@@ -6482,13 +6483,13 @@ impl<'a> Sim<'a> {
             if t - l.since > 3.0
                 && let Some(i) = (0..n)
                     .filter(|&i| !matches!(self.agents[i].job, Job::Out))
-                    .min_by(|&x, &y| self.agents[x].pos.dist(b).total_cmp(&self.agents[y].pos.dist(b)))
+                    .min_by(|&x, &y| self.agents[x].pos.dist(b).same_cmp(&self.agents[y].pos.dist(b)))
             {
                 self.loose_won(i, b, false);
             }
             return;
         }
-        near[..m].sort_by(|x, y| x.0.total_cmp(&y.0));
+        near[..m].sort_by(|x, y| x.0.same_cmp(&y.0));
         let speed = l.vel.len();
         for &(d, i) in &near[..m] {
             let side = self.agents[i].side;
@@ -6535,7 +6536,7 @@ impl<'a> Sim<'a> {
                 l.touched = side;
                 let ang = self.rng.range(-std::f64::consts::PI, std::f64::consts::PI);
                 let kick = self.rng.range(1.5, 4.0);
-                l.vel = l.vel.scale(0.4) + v2(ang.cos(), ang.sin()).scale(kick);
+                l.vel = l.vel.scale(0.4) + v2(ang.same_cos(), ang.same_sin()).scale(kick);
                 if scoop {
                     self.agents[i].vel = self.agents[i].vel.scale(0.5);
                 } else {
@@ -6552,7 +6553,7 @@ impl<'a> Sim<'a> {
             if !scoop {
                 let other = (0..n)
                     .filter(|&j| self.agents[j].side != side && self.agents[j].pos.dist(b) < 1.2)
-                    .min_by(|&x, &y| self.agents[x].pos.dist(b).total_cmp(&self.agents[y].pos.dist(b)));
+                    .min_by(|&x, &y| self.agents[x].pos.dist(b).same_cmp(&self.agents[y].pos.dist(b)));
                 if let Some(o) = other {
                     let grip = |k: usize| {
                         let a = &self.agents[k];
@@ -6749,7 +6750,7 @@ impl<'a> Sim<'a> {
         // proposed, not confirmed: up to 60% more for a man at the 0.25
         // energy floor, about 15% after a long drive).
         let tired = 1.0 + 0.8 * self.agents[i].tired;
-        let base = self.injury_scale * HIT_RATE * share * (force / 1700.0).powf(1.6) * prone * tired;
+        let base = self.injury_scale * HIT_RATE * share * (force / 1700.0).same_powf(1.6) * prone * tired;
         let p = base * factor;
         // The part he is playing hurt on, or came back from, goes again more
         // easily (engine gaps item 17): its own extra chance comes first.
@@ -6876,7 +6877,7 @@ impl<'a> Sim<'a> {
             if sprint <= 0.0 && plant <= 0.0 && grind <= 0.0 {
                 continue;
             }
-            let (id, tired, heft) = (a.id, a.tired, (a.mass * a.vmax0 / NC_MOMENTUM).powf(1.6));
+            let (id, tired, heft) = (a.id, a.tired, (a.mass * a.vmax0 / NC_MOMENTUM).same_powf(1.6));
             if self.notes.injuries.iter().any(|x| x.id == id) {
                 continue;
             }
@@ -6889,7 +6890,7 @@ impl<'a> Sim<'a> {
                 let gbase = self.injury_scale
                     * GRIND_RATE
                     * grind
-                    * (weight / GRIND_WEIGHT).powf(1.6)
+                    * (weight / GRIND_WEIGHT).same_powf(1.6)
                     * prone
                     * (1.0 + 0.8 * tired);
                 (gbase * factor, self.again_chance(i, Cause::Block, gbase))
@@ -6940,7 +6941,7 @@ impl<'a> Sim<'a> {
         let at = self.agents[c].pos;
         let force = 0.5 * mass * speed;
         for j in 0..self.agents.len() {
-            if j != c && self.agents[j].pos.dist_sq(at) < PILE_REACH.powi(2) {
+            if j != c && self.agents[j].pos.dist_sq(at) < PILE_REACH.same_powi(2) {
                 self.injury_check(j, force, PILE_SHARE, Cause::Pile);
             }
         }
@@ -7024,7 +7025,7 @@ impl<'a> Sim<'a> {
                     .filter(|(_, d)| d.side != side && d.up(self.t) && d.engaged.is_none())
                     .map(|(i, d)| (d.pos.dist(p), i))
                     .filter(|x| x.0 < OOB_CREDIT_REACH)
-                    .min_by(|a, b| a.0.total_cmp(&b.0));
+                    .min_by(|a, b| a.0.same_cmp(&b.0));
                 if let Some((_, i)) = near {
                     let id = self.agents[i].id;
                     self.notes.tacklers.push(id);
@@ -7319,7 +7320,7 @@ impl Weak {
             let healed = (d - from).max(0) as f64 / (back - from).max(1) as f64;
             (fresh - (fresh - cleared) * healed, (back - d) as f64 / 7.0)
         } else {
-            (1.0 + (cleared - 1.0) * (-((d - back) as f64) / AGAIN_DAYS).exp(), 0.0)
+            (1.0 + (cleared - 1.0) * (-((d - back) as f64) / AGAIN_DAYS).same_exp(), 0.0)
         };
         (rr >= AGAIN_SOUND).then_some(Weak { kind, rr: rr as f32, left: left as f32 })
     }
@@ -7394,7 +7395,7 @@ pub const DOSE_SNAPS: f64 = 7.0;
 /// A concussion's length after `snaps` played on it, against removed at
 /// once (`DOSE_MAX`).
 pub fn concussion_dose(snaps: u16) -> f64 {
-    1.0 + DOSE_MAX * (1.0 - (-(snaps as f64) / DOSE_SNAPS).exp())
+    1.0 + DOSE_MAX * (1.0 - (-(snaps as f64) / DOSE_SNAPS).same_exp())
 }
 
 /// A re-injury's length (engine gaps item 17): his weak part going again
@@ -7451,7 +7452,7 @@ pub const EFFORT_END: f64 = 2.0;
 /// A man's effort in spreads about the usual man's Motor: 0 for him, flat
 /// toward `EFFORT_END` either way (`Sim::effort`).
 pub fn effort_of(motor: f64, usual: f64) -> f64 {
-    EFFORT_END * ((motor - usual) / EFFORT_SPREAD / EFFORT_END).tanh()
+    EFFORT_END * ((motor - usual) / EFFORT_SPREAD / EFFORT_END).same_tanh()
 }
 
 /// What a spread of effort is worth on a run block out in space, in points of

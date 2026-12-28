@@ -7,6 +7,7 @@
 use crate::calendar::Date;
 use crate::positions::{POSITION_COUNT, Position};
 use crate::rng::clamp;
+use crate::same::Same;
 
 /// The cap every price is read against. The real cap from 1994 (the
 /// uncapped 2010 priced as 2009), Cain's growth rule after 2026, and before
@@ -17,7 +18,7 @@ pub fn price_cap(year: i32) -> f64 {
     match real_salary_cap(year) {
         Some(Some(c)) => c,
         Some(None) => 123.0e6,
-        None if year < 1994 => 34.608e6 * 1.065f64.powi(year - 1994),
+        None if year < 1994 => 34.608e6 * 1.065f64.same_powi(year - 1994),
         None => future_cap(year),
     }
 }
@@ -330,7 +331,7 @@ impl Terms {
         if self.first_base > 0.0 && self.years > 1 && pay > 0.0 {
             return (self.first_base / pay).min(1.0);
         }
-        1.0 / (0..self.years.max(1) as i32).map(|k| (1.0 + self.ramp).powi(k)).sum::<f64>()
+        1.0 / (0..self.years.max(1) as i32).map(|k| (1.0 + self.ramp).same_powi(k)).sum::<f64>()
     }
     /// Year one's cash: the signing bonus and the first year's pay.
     pub fn first_year_cash(&self) -> f64 {
@@ -367,7 +368,7 @@ pub fn build(team: usize, kind: Kind, start: i32, t: &Terms) -> Contract {
     let bonus = total * t.bonus_share;
     let pay = total - bonus;
     // Each year's pay, ramped: weights 1, 1+r, (1+r)^2 ...
-    let w: Vec<f64> = (0..n).map(|k| (1.0 + t.ramp).powi(k as i32)).collect();
+    let w: Vec<f64> = (0..n).map(|k| (1.0 + t.ramp).same_powi(k as i32)).collect();
     let wsum: f64 = w.iter().sum();
     // A low first year: its pay as written, the rest ramped over the others.
     let first = (t.first_base > 0.0 && n > 1).then(|| t.first_base.min(pay));
@@ -551,7 +552,7 @@ pub fn real_top5(year: i32, pos: Position) -> f64 {
 /// was 1.29 times Wilson's record, 1.34 times the top five.
 pub fn market_share(top5: f64, grade: f64) -> f64 {
     let min = 0.004;
-    min + (top5 - min) * ((grade - 66.0) / 24.0).max(0.0).powf(1.6)
+    min + (top5 - min) * ((grade - 66.0) / 24.0).max(0.0).same_powf(1.6)
 }
 
 /// Contract length a team offers by age and grade (proposed, not
@@ -636,7 +637,7 @@ pub fn rookie_scale_share(pick: u32) -> f64 {
 /// up to about $250K for the most wanted).
 pub fn undrafted_terms(year: i32, wanted: f64) -> Terms {
     let min = minimum(year, 0);
-    let bonus = price_cap(year) * 0.0009 * clamp(wanted, 0.0, 1.0).powi(2) + price_cap(year) * 0.00002;
+    let bonus = price_cap(year) * 0.0009 * clamp(wanted, 0.0, 1.0).same_powi(2) + price_cap(year) * 0.00002;
     let mut t = Terms::flat(3, min + bonus / 3.0);
     t.bonus_share = bonus / (3.0 * t.apy);
     t
@@ -662,7 +663,7 @@ pub fn undrafted_offer(year: i32, bonus: f64, guarantee: f64) -> Terms {
 pub fn tag_price(top: &[f64], franchise: bool, own: f64, times: u32, qb_price: f64) -> f64 {
     let k = if franchise { 5 } else { 10 };
     let mut v: Vec<f64> = top.to_vec();
-    v.sort_by(|a, b| b.total_cmp(a));
+    v.sort_by(|a, b| b.same_cmp(a));
     let avg = v.iter().take(k).sum::<f64>() / v.len().clamp(1, k) as f64;
     match times {
         0 => avg.max(own * 1.2),

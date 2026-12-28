@@ -12,6 +12,7 @@ use super::World;
 use super::coach::{Employer, Group, Role};
 use super::data::Division;
 use super::folk::Team;
+use crate::same::Same;
 
 /// One team's season, by side.
 #[derive(Clone, Copy, Debug, Default, serde::Serialize)]
@@ -306,12 +307,12 @@ pub fn standouts(w: &World, pools: &[Pool], year: i32, min_z: f64) -> Vec<Stando
             let xs: Vec<f64> = all.iter().map(|x| x.1.stat(stat)).collect();
             let n = xs.len() as f64;
             let mean = xs.iter().sum::<f64>() / n;
-            let sd = (xs.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n).sqrt();
+            let sd = (xs.iter().map(|x| (x - mean).same_powi(2)).sum::<f64>() / n).sqrt();
             if sd <= 1e-9 {
                 continue;
             }
             let mut ranked: Vec<(usize, f64)> = xs.iter().copied().enumerate().collect();
-            ranked.sort_by(|a, b| if stat.up() { b.1.total_cmp(&a.1) } else { a.1.total_cmp(&b.1) });
+            ranked.sort_by(|a, b| if stat.up() { b.1.same_cmp(&a.1) } else { a.1.same_cmp(&b.1) });
             for (r, &(k, x)) in ranked.iter().enumerate() {
                 let z = if stat.up() { (x - mean) / sd } else { (mean - x) / sd };
                 if z < min_z {
@@ -332,7 +333,7 @@ pub fn standouts(w: &World, pools: &[Pool], year: i32, min_z: f64) -> Vec<Stando
             }
         }
     }
-    out.sort_by(|a, b| b.z.total_cmp(&a.z));
+    out.sort_by(|a, b| b.z.same_cmp(&a.z));
     out
 }
 
@@ -379,7 +380,7 @@ pub fn growth_standouts(w: &World, min_read: f64) -> Vec<(usize, Group, f64)> {
             _ => None,
         })
         .collect();
-    v.sort_by(|a, b| b.2.total_cmp(&a.2));
+    v.sort_by(|a, b| b.2.same_cmp(&a.2));
     v
 }
 

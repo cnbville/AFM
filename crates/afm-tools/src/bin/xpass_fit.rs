@@ -9,6 +9,7 @@
 use afm_engine::game::flow::quick_game_in;
 use afm_engine::game::stats::PlayType;
 use afm_engine::player::Level;
+use afm_engine::same::Same;
 use afm_engine::world::tally::expect::{XPASS_TERMS, pass_chance, pass_features_of};
 use afm_tools::league::test_league;
 use rayon::prelude::*;
@@ -18,13 +19,13 @@ type Row = ([f64; XPASS_TERMS], f64, u8, f64);
 const N: usize = XPASS_TERMS;
 
 fn sigmoid(z: f64) -> f64 {
-    1.0 / (1.0 + (-z).exp())
+    1.0 / (1.0 + (-z).same_exp())
 }
 
 #[allow(clippy::needless_range_loop)]
 fn solve(mut h: [[f64; N]; N], mut g: [f64; N]) -> [f64; N] {
     for c in 0..N {
-        let p = (c..N).max_by(|&a, &b| h[a][c].abs().total_cmp(&h[b][c].abs())).unwrap();
+        let p = (c..N).max_by(|&a, &b| h[a][c].abs().same_cmp(&h[b][c].abs())).unwrap();
         h.swap(c, p);
         g.swap(c, p);
         if h[c][c].abs() < 1e-12 {

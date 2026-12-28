@@ -24,6 +24,7 @@ use super::talks::{self, Move, PromiseKind, Reason, Subject};
 use super::voice::Facts;
 use crate::calendar::Level;
 use crate::player::Trait;
+use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::pro::asks;
 use crate::world::{Stage, World};
@@ -549,7 +550,7 @@ pub fn stance(w: &World, i: usize, p: &Point, seed: u64) -> Stance {
         v.iter()
             .enumerate()
             .map(|(k, (s, x))| (*s, x + noise(k as u64)))
-            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .max_by(|a, b| a.1.same_cmp(&b.1))
             .map_or(Stance::Accepts, |x| x.0)
     };
     match lean_of(p) {
@@ -1717,7 +1718,7 @@ pub(crate) fn ai_talk_by(w: &World, i: usize, rel: f32, ear: f32, seed: u64) -> 
         return (0.0, 0.0);
     }
     // Best first; ties keep the order they were made in.
-    opts.sort_by(|a, b| b.0.total_cmp(&a.0));
+    opts.sort_by(|a, b| b.0.same_cmp(&a.0));
     let id = w.people[i].player.id as u64;
     let right = (super::roll(w, seed ^ 0xA1_0000, id) as f32) < AI_READ_RIGHT.0 + AI_READ_RIGHT.1 * rel;
     let k = if right {

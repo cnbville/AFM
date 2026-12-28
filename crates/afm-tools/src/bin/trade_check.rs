@@ -59,6 +59,7 @@
 //! each man of 26 or more with his club's ask, how many clubs would bid and
 //! what the two best would give.
 
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::pro::{money, office::Mode, trades};
 use std::collections::{BTreeMap, HashMap};
@@ -313,7 +314,7 @@ fn main() {
         "\nPicks paid for a man, in classic chart points (10th, 25th, 50th, 75th, 90th percentile; 100+, 300+, 590+):"
     );
     for ((name, v), form) in ["spring", "draft to kickoff", "season"].iter().zip(paid_by.iter_mut()).zip(&forms) {
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         let at = |q: f64| v.get((v.len() as f64 * q) as usize).copied().unwrap_or(0.0).round();
         let over = |x: f64| v.iter().filter(|&&p| p >= x).count();
         println!(
@@ -416,7 +417,7 @@ fn probe(w: &World) {
                     .iter()
                     .filter(|&&o| o != t && w.clubs[o].office.mode != Mode::Rebuild)
                     .map(|&o| (o, trades::player_price(w, o, i)))
-                    .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
+                    .max_by(|a, b| a.1.same_cmp(&b.1).then(b.0.cmp(&a.0)))
                 else {
                     continue;
                 };
@@ -449,7 +450,7 @@ fn probe(w: &World) {
     println!("and his package is worth 95% of it to the seller: {sold:?}, a first in it: {first:?}");
     println!("the packages' picks by drafts past the next: {ahead:?}");
     for (g, v) in over.iter_mut().enumerate() {
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         let med = v.get(v.len() / 2).copied().unwrap_or(0.0);
         println!("  group {g}: {} clear it, median gap {med:.0} points", v.len());
     }
@@ -564,7 +565,7 @@ fn window(w: &mut World, n: u32, kind: &str) {
         let i = w.people.iter().position(|p| p.player.id == x.player).unwrap();
         println!("  {v:.0}\t{rs:?} {rb:?}\t{} {:.0}\t{}", w.people[i].player.age, w.people[i].player.overall(), x.text);
     }
-    paid.sort_by(f64::total_cmp);
+    paid.sort_by(f64::same_cmp);
     let at = |q: f64| paid.get((paid.len() as f64 * q) as usize).copied().unwrap_or(0.0).round();
     println!(
         "{} trades, {back} with a man back; picks alone {:?}, 100+/300+/590+ {:?}",

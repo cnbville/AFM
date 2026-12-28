@@ -15,6 +15,7 @@ use afm_engine::development::{SeasonContext, develop_season};
 use afm_engine::player::Player;
 use afm_engine::player::{Level, PlayingTime, ProspectOptions, generate_prospect};
 use afm_engine::positions::{POSITION_COUNT, Position, weight};
+use afm_engine::same::Same;
 use afm_tools::stats::real_draft_shares;
 
 /// Skills most spots don't use (`skills his spot doesn't use`).
@@ -46,14 +47,14 @@ fn real_drill(pos: Position, col: usize) -> Option<(f64, f64)> {
 fn mean_sd(v: &[f64]) -> (f64, f64) {
     let n = v.len().max(1) as f64;
     let m = v.iter().sum::<f64>() / n;
-    (m, (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / n).sqrt())
+    (m, (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / n).sqrt())
 }
 
 fn median(v: &mut [f64]) -> f64 {
     if v.is_empty() {
         return 0.0;
     }
-    v.sort_by(f64::total_cmp);
+    v.sort_by(f64::same_cmp);
     v[v.len() / 2]
 }
 
@@ -88,7 +89,7 @@ fn lean_check(recs: &[afm_engine::career::CareerRecord]) {
         }
         let mut forty: Vec<f64> = group.iter().map(|p| Drills::of(p).expected().forty).collect();
         let mut skill: Vec<f64> = group.iter().map(|p| skills(p)).collect();
-        forty.sort_by(f64::total_cmp);
+        forty.sort_by(f64::same_cmp);
         let cut = forty[forty.len() / 10];
         let mid = median(&mut skill);
         hits += group.iter().filter(|p| Drills::of(p).expected().forty <= cut && skills(p) < mid).count();
@@ -126,7 +127,7 @@ fn slumps(recs: &[afm_engine::career::CareerRecord]) {
             }
         }
     }
-    drops.sort_by(|a, b| a.0.total_cmp(&b.0));
+    drops.sort_by(|a, b| a.0.same_cmp(&b.0));
     println!("drafted players' one-year drops of 4 or more: {}", drops.len());
     for (_, line) in drops.iter().take(8) {
         println!("  {line}");
@@ -310,7 +311,7 @@ fn main() {
                 graded.push((g, p.position.index()));
             }
         }
-        graded.sort_by(|a, b| b.0.total_cmp(&a.0));
+        graded.sort_by(|a, b| b.0.same_cmp(&a.0));
         let mut top = [0usize; POSITION_COUNT];
         for &(_, k) in graded.iter().take(drafted_n) {
             top[k] += 1;
@@ -428,7 +429,7 @@ fn main() {
         let [elu, elu_c, man, man_c] = &mut unused[k];
         let elu_p90 = {
             let mut v = elu.clone();
-            v.sort_by(f64::total_cmp);
+            v.sort_by(f64::same_cmp);
             v.get(v.len() * 9 / 10).copied().unwrap_or(0.0)
         };
         println!(
@@ -535,9 +536,9 @@ fn main() {
         let m = |i: usize| v.iter().map(|x| x[i]).sum::<f64>() / n;
         let (bm, qm, wm) = (m(0), m(1), m(2));
         let stretch = |i: usize, a: f64, b: f64, mid: f64, noise: f64, col: usize| {
-            let vr = v.iter().map(|x| (a * (x[i] - mid)).powi(2)).sum::<f64>() / n;
+            let vr = v.iter().map(|x| (a * (x[i] - mid)).same_powi(2)).sum::<f64>() / n;
             let c = v.iter().map(|x| a * (x[i] - mid) * b * (x[2] - wm)).sum::<f64>() / n;
-            let vw = v.iter().map(|x| (b * (x[2] - wm)).powi(2)).sum::<f64>() / n;
+            let vw = v.iter().map(|x| (b * (x[2] - wm)).same_powi(2)).sum::<f64>() / n;
             let t = real_drill(pos, col).map_or(0.0, |r| r.1 * r.1 - noise * noise);
             let full = (-c + (c * c - vr * (vw - t)).max(0.0).sqrt()) / vr.max(1e-9);
             // Half the missing spread from the ratings, the rest his knack.

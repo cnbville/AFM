@@ -17,6 +17,7 @@
 //! instead (after the undrafted rush and the tryouts: 1 June).
 use afm_engine::debug::draft_replays;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::Instant;
@@ -237,7 +238,7 @@ fn camp_books(w: &afm_engine::world::World) {
                 )
             })
             .collect();
-        free.sort_by(|a, b| b.0.total_cmp(&a.0));
+        free.sort_by(|a, b| b.0.same_cmp(&a.0));
         let empty: Vec<&str> = teams
             .iter()
             .filter(|&&t| !w.clubs[t].roster.iter().any(|&i| w.people[i].player.position == pos))
@@ -253,7 +254,7 @@ fn camp_books(w: &afm_engine::world::World) {
             })
             .collect();
         men.sort_by(|&a, &b| {
-            afm_engine::world::pro::kicks::seen(w, b).total_cmp(&afm_engine::world::pro::kicks::seen(w, a))
+            afm_engine::world::pro::kicks::seen(w, b).same_cmp(&afm_engine::world::pro::kicks::seen(w, a))
         });
         for &t in teams.iter().filter(|&&t| !w.clubs[t].roster.iter().any(|&i| w.people[i].player.position == pos)) {
             for &i in men.iter().take(2) {

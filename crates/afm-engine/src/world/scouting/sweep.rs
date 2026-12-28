@@ -22,6 +22,7 @@
 //!
 //! Every size is the build's pick, proposed, not confirmed.
 
+use crate::same::Same;
 use std::collections::HashSet;
 
 use super::dept::Dept;
@@ -243,7 +244,7 @@ pub(crate) fn monday(w: &mut World, prog: usize, d: Date, staff: &[Personnel], a
         .collect();
     if !waiting.is_empty() {
         let mut free: Vec<usize> = (0..staff.len()).filter(|&k| !away.contains(&(PERSONNEL + k as u32))).collect();
-        free.sort_by(|&a, &b| staff[b].judge.total_cmp(&staff[a].judge).then(a.cmp(&b)));
+        free.sort_by(|&a, &b| staff[b].judge.same_cmp(&staff[a].judge).then(a.cmp(&b)));
         for (&k, &s) in waiting.iter().zip(free.iter()) {
             run(w, prog, d, k, s, &staff[s]);
             used.push(PERSONNEL + s as u32);
@@ -282,7 +283,7 @@ fn run(w: &mut World, prog: usize, d: Date, k: usize, who: usize, s: &Personnel)
         }
     }
     let new = fresh.len() as u32;
-    fresh.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    fresh.sort_by(|a, b| a.0.same_cmp(&b.0).then(a.1.cmp(&b.1)));
     fresh.truncate(names(w, &c, s));
     let ids: Vec<usize> = fresh.iter().map(|x| x.1).collect();
     for &i in &ids {

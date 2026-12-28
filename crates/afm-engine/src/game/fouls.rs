@@ -13,6 +13,7 @@
 use super::rules::Rules;
 use super::sim::{Foul, FoulKind};
 use crate::player::Level;
+use crate::same::Same;
 
 /// Whose foul rules a game is played under.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -406,7 +407,7 @@ pub enum TryRuling {
 pub fn try_ruling(fouls: &[(usize, Marked)], good: bool) -> TryRuling {
     let by = |side: usize| fouls.iter().enumerate().filter(move |x| x.1.0 == side).map(|x| (x.0, x.1.1));
     let (ours, theirs) = (by(0).next().is_some(), by(1).next().is_some());
-    let worst = |side: usize, up: f64| by(side).max_by(|a, b| (up * a.1.spot).total_cmp(&(up * b.1.spot))).map(|x| x.0);
+    let worst = |side: usize, up: f64| by(side).max_by(|a, b| (up * a.1.spot).same_cmp(&(up * b.1.spot))).map(|x| x.0);
     match (ours, theirs) {
         (true, true) => TryRuling::Again(None),
         (false, true) if !good => TryRuling::Again(worst(1, 1.0)),

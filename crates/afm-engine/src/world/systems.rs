@@ -28,6 +28,7 @@ use crate::league::{DepthSlots, depth_slots, option_slots};
 use crate::player::Player;
 use crate::positions::Position;
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::spots::Spot;
 
 /// The offenses a staff can install. The first five are the common ones
@@ -779,7 +780,7 @@ pub fn roster_fit(w: &World, roster: &[usize]) -> PerSystem {
     let mut v = [0.0; SLOTS];
     for (pos, n) in STARTERS {
         let list = &mut by_pos[pos.index()];
-        list.sort_by(|a, b| b.0.total_cmp(&a.0));
+        list.sort_by(|a, b| b.0.same_cmp(&a.0));
         let men: Vec<usize> = list.iter().take(n).map(|x| x.1).collect();
         let spots = crate::spots::starter_spots(pos);
         let seats: Vec<(usize, Spot)> = if spots.len() > 1 && !men.is_empty() {
@@ -1052,7 +1053,7 @@ pub(crate) fn weigh(
             knows || super::guide::install_wanted(guide, kind, i)
         })
         .collect();
-    let best = options.iter().copied().max_by(|&a, &b| est(a).total_cmp(&est(b)))?;
+    let best = options.iter().copied().max_by(|&a, &b| est(a).same_cmp(&est(b)))?;
     let new_caller = inst.by[kind as usize] != Some(c);
     let cost = |i: usize| 1.5 * (1.0 - overlap(kind, cur, i));
     let pick = if inst.by[kind as usize].is_none() {
@@ -1060,7 +1061,7 @@ pub(crate) fn weigh(
     } else if new_caller {
         // A new coordinator brings what he wants to run, the learning cost
         // weighed in.
-        options.iter().copied().max_by(|&a, &b| (est(a) - cost(a)).total_cmp(&(est(b) - cost(b)))).unwrap_or(cur)
+        options.iter().copied().max_by(|&a, &b| (est(a) - cost(a)).same_cmp(&(est(b) - cost(b)))).unwrap_or(cur)
     } else if best != cur && est(best) - cost(best) > est(cur) + 1.0 {
         best
     } else {
@@ -1122,7 +1123,7 @@ pub(crate) fn nfl_install(
         let know = &w.coaches[c].systems.know;
         // The head coach's guidelines (update 2, G2) weigh in.
         let val = |i: usize| know[kind.slot(i)] + super::guide::nfl_bonus(guide, kind, i);
-        let Some(pick) = (0..kind.common().len()).max_by(|&a, &b| val(a).total_cmp(&val(b))) else { continue };
+        let Some(pick) = (0..kind.common().len()).max_by(|&a, &b| val(a).same_cmp(&val(b))) else { continue };
         inst.put(kind, pick);
         inst.by[kind as usize] = Some(c);
     }

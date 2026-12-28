@@ -28,6 +28,7 @@ use super::Team;
 use super::usage::{Count, Usage, What};
 use crate::calendar::Date;
 use crate::game::stats::StatLine;
+use crate::same::Same;
 use crate::world::World;
 
 /// A season stat line number a term can name: its key, its words, and its
@@ -417,7 +418,7 @@ pub fn likely(w: &World, who: Who, u: &Usage, year: i32) -> f64 {
         return if u.most { 0.5 } else { 0.95 };
     }
     let r = if u.most { if v <= 0.0 { 2.0 } else { bar / v } } else { v / bar };
-    (0.75 * r.powi(2)).clamp(0.05, 0.95)
+    (0.75 * r.same_powi(2)).clamp(0.05, 0.95)
 }
 
 /// Likely to be earned (the NFL's rule): met last season.

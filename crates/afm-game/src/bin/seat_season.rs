@@ -18,6 +18,7 @@
 //! checks).
 
 use afm_engine::calendar::date_text;
+use afm_engine::same::Same;
 use std::collections::BTreeSet;
 use std::time::Instant;
 
@@ -1382,7 +1383,7 @@ fn main() {
             run.calls
         );
         let mut quiet: Vec<f64> = by_day.values().filter(|x| x.1 == 6).map(|x| x.0).collect();
-        quiet.sort_by(f64::total_cmp);
+        quiet.sort_by(f64::same_cmp);
         if !quiet.is_empty() {
             println!(
                 "quiet days (six stops): {}, median {:.3}s, 90th {:.3}s, max {:.3}s for the six",

@@ -12,6 +12,7 @@
 //! confirmed.
 
 use afm_engine::calendar::{Date, date_words_year, short_text, short_text_from};
+use afm_engine::same::Same;
 use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::coach::{Employer, Role};
@@ -169,7 +170,7 @@ fn stress_why_words(w: &World, why: &you::StressWhy) -> String {
         let alone = !you::lives_with(w);
         parts.push((why.home, if alone { "the dates going badly".into() } else { "a strained home".into() }));
     }
-    parts.sort_by(|a, b| b.0.total_cmp(&a.0));
+    parts.sort_by(|a, b| b.0.same_cmp(&a.0));
     let list: Vec<String> = parts.into_iter().map(|p| p.1).collect();
     let mut s = format!("What weighs: {}.", join(&list));
     if why.out {

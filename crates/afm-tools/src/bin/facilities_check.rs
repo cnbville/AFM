@@ -32,6 +32,7 @@
 //!     is done in Python (`pooled.py` in the project folder's
 //!     afm/facilities/tools).
 
+use afm_engine::same::Same;
 use afm_engine::world::data::Division;
 use afm_engine::world::finance::{Owner, Project, ProjectKind};
 use afm_engine::world::program::GradeCat;
@@ -45,13 +46,13 @@ fn fac_table(w: &World) {
     let mut fbs: Vec<usize> = (0..w.programs.len())
         .filter(|&j| w.programs[j].division == Division::FBS && w.programs[j].plays(year))
         .collect();
-    fbs.sort_by(|&a, &b| w.programs[b].facilities.total_cmp(&w.programs[a].facilities));
+    fbs.sort_by(|&a, &b| w.programs[b].facilities.same_cmp(&w.programs[a].facilities));
     let p4: Vec<usize> = fbs.iter().copied().filter(|&j| w.programs[j].power_conference(year)).collect();
     let g5: Vec<usize> = fbs.iter().copied().filter(|&j| !w.programs[j].power_conference(year)).collect();
     let q = |v: &[usize], x: f64| w.programs[v[((v.len() - 1) as f64 * x).round() as usize]].facilities;
     let mean_sd = |v: &[usize]| {
         let m = v.iter().map(|&j| w.programs[j].facilities).sum::<f64>() / v.len() as f64;
-        let s = (v.iter().map(|&j| (w.programs[j].facilities - m).powi(2)).sum::<f64>() / v.len() as f64).sqrt();
+        let s = (v.iter().map(|&j| (w.programs[j].facilities - m).same_powi(2)).sum::<f64>() / v.len() as f64).sqrt();
         (m, s)
     };
     for (label, v) in [("FBS", &fbs), ("P4", &p4), ("G5", &g5)] {
@@ -114,7 +115,7 @@ fn treated(w: &World) -> Vec<usize> {
         let mut v: Vec<usize> = (0..w.programs.len())
             .filter(|&j| w.programs[j].conference == conf && w.programs[j].plays(year) && !skip.contains(&j))
             .collect();
-        v.sort_by(|&a, &b| w.programs[a].facilities.total_cmp(&w.programs[b].facilities));
+        v.sort_by(|&a, &b| w.programs[a].facilities.same_cmp(&w.programs[b].facilities));
         v
     };
     if let Some(nw) = w.programs.iter().position(|p| p.real_name == "Northwestern") {
@@ -299,7 +300,7 @@ fn drives_table(w: &World) {
     let fev = afm_engine::world::capital::fever::all(w);
     let mut top: Vec<(f64, usize)> =
         fev.iter().copied().enumerate().map(|(j, f)| (f, j)).filter(|x| x.0 > 0.0).collect();
-    top.sort_by(|a, b| b.0.total_cmp(&a.0));
+    top.sort_by(|a, b| b.0.same_cmp(&a.0));
     let tops: Vec<String> = top.iter().take(5).map(|&(f, j)| format!("{} {f:.2}", w.programs[j].real_name)).collect();
     let catches = cap.catches.len();
     println!(

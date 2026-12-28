@@ -5,6 +5,7 @@
 //! role, NFL interims, and assistants let go per kept staff.
 //! Usage: coach_market_check <world file> <days>
 
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::coach::{Employer, Role};
 use afm_engine::world::data::Division;
@@ -48,7 +49,7 @@ fn pay_table(w: &World, title: &str) {
             if v.is_empty() {
                 continue;
             }
-            v.sort_by(|a, b| b.0.total_cmp(&a.0));
+            v.sort_by(|a, b| b.0.same_cmp(&a.0));
             let q = |f: f64| v[((v.len() as f64 - 1.0) * f) as usize].0 / 1e6;
             let top: Vec<String> = v
                 .iter()

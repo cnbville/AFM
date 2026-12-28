@@ -5,6 +5,7 @@
 //! games use the stand-in for speed (the leagues' own games are on the
 //! engine).
 
+use afm_engine::same::Same;
 use afm_engine::world::pro::other as o;
 use afm_engine::world::{World, WorldOptions};
 use std::time::Instant;
@@ -135,7 +136,7 @@ fn report(w: &World) {
             }
         }
     }
-    best.sort_by(|a, b| b.0.total_cmp(&a.0));
+    best.sort_by(|a, b| b.0.same_cmp(&a.0));
     println!("\n## Players: {with} with other-league seasons, {nfl_after} played in the NFL after");
     for (_, l) in best.iter().take(8) {
         println!("  {l}");

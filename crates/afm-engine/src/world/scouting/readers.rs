@@ -704,7 +704,7 @@ pub fn medical_rating(w: &World, staff: Staff) -> f64 {
 pub fn read(w: &World, staff: Staff, id: u32) -> Option<(Vec<Reader>, Vec<Evidence>, super::file::FileRead)> {
     let i = super::place(w, id)?;
     let (readers, looks, _) = evidence(w, staff, id);
-    if !looks.iter().any(|l| l.date.add(readers[l.reader].lag(l.kind, id, l.date)) <= w.today) {
+    if !looks.iter().any(|l| readers[l.reader].written(l, id, w.today)) {
         return None;
     }
     let mut f = super::file::read(w, i, &readers, &looks, &norms(w, staff, i), medical_rating(w, staff), Some(w.today));

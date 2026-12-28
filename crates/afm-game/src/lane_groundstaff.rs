@@ -22,6 +22,7 @@
 //!   `ground_push_back` {id}, `ground_let_ride` {id}, `ground_desk_goal`
 //!   {k}, `ground_route` {schools [ids]}.
 
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::coach::Role;
 use afm_engine::world::folk::staffing;
@@ -416,7 +417,7 @@ fn takers(w: &World, prog: usize, c: usize) -> Vec<Value> {
             (g, k)
         })
         .collect();
-    scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.coach.cmp(&b.1.coach)));
+    scored.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.coach.cmp(&b.1.coach)));
     let mut out: Vec<Value> = Vec::new();
     let mut add = |g: f32, k: &staffing::Candidate, tag: &str, w: &World| {
         if out.iter().any(|v| v["coach"] == json!(k.coach)) {

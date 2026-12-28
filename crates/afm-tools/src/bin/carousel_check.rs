@@ -28,6 +28,7 @@
 //! for a world file, played on first with `days` (stand-in games) and
 //! written with `out`: the head jobs by cycle only.
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Instant;
 
@@ -1470,7 +1471,7 @@ fn standing(w: &World) {
         "\nstanding now by level and rung (n, mean, 90th, max, share 16+ = the old cut for 'One of the best in the game', share 17+)"
     );
     for ((_, l, r), mut v) in by {
-        v.sort_by(|a, b| a.total_cmp(b));
+        v.sort_by(|a, b| a.same_cmp(b));
         let n = v.len();
         let mean = v.iter().sum::<f64>() / n.max(1) as f64;
         let p90 = v[((n as f64 - 1.0) * 0.9) as usize];
@@ -1541,7 +1542,7 @@ fn standing(w: &World) {
             pct(*k, fbs_now.get(r).copied().unwrap_or(0))
         );
     }
-    rows.sort_by(|a, b| b.5.total_cmp(&a.5));
+    rows.sort_by(|a, b| b.5.same_cmp(&a.5));
     for r in rows.iter().take(15) {
         println!(
             "    {} ({}), {} at {}: standing {:.1}, pay ${:.0}K; before: {}",
@@ -1596,7 +1597,7 @@ fn standing(w: &World) {
             buzz.push(w.coaches[c].reputation);
         }
     }
-    buzz.sort_by(|a, b| a.total_cmp(b));
+    buzz.sort_by(|a, b| a.same_cmp(b));
     if !buzz.is_empty() {
         let n = buzz.len();
         println!(

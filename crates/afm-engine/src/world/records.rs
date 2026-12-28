@@ -9,6 +9,7 @@
 //! High school games still run on the stand-in, which keeps no player
 //! stats, so high school seasons are not in the book yet.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use super::data::Division;
@@ -425,7 +426,7 @@ impl From<[f32; STAT_COUNT]> for StatSet {
         let mut mask = 0u128;
         let mut v = Vec::new();
         for (k, x) in a.iter().enumerate() {
-            if x.to_bits() != 0 {
+            if x.same_bits() != 0 {
                 mask |= 1 << k;
                 v.push(*x);
             }
@@ -910,9 +911,9 @@ pub fn set_footprints(recs: &mut [SeasonRecord]) {
                 continue;
             }
             if m.higher_better() {
-                vals.sort_by(|a, b| b.0.total_cmp(&a.0));
+                vals.sort_by(|a, b| b.0.same_cmp(&a.0));
             } else {
-                vals.sort_by(|a, b| a.0.total_cmp(&b.0));
+                vals.sort_by(|a, b| a.0.same_cmp(&b.0));
             }
             let top = ((vals.len() as f64 * 0.01).round() as usize).max(1);
             for &(_, k) in vals.iter().take(top) {
@@ -979,11 +980,11 @@ fn set_testing(w: &World, recs: &mut [SeasonRecord]) {
     }
     for (_, mut v) in groups {
         let top = ((v.len() as f64 * 0.002).round() as usize).max(1);
-        v.sort_by(|a, b| a.1.total_cmp(&b.1));
+        v.sort_by(|a, b| a.1.same_cmp(&b.1));
         for e in v.iter().take(top) {
             recs[e.0].footprint |= TESTING;
         }
-        v.sort_by(|a, b| b.2.total_cmp(&a.2));
+        v.sort_by(|a, b| b.2.same_cmp(&a.2));
         for e in v.iter().take(top) {
             recs[e.0].footprint |= TESTING;
         }
@@ -1498,7 +1499,7 @@ fn hall_of_fame(w: &mut World, year: i32) {
     for (mut list, n) in
         [(fbs, (12.0 * scale).round().max(1.0) as usize), (lower, (4.0 * scale).round().max(1.0) as usize)]
     {
-        list.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        list.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         for (_, id, d, programs, why) in list.into_iter().take(n) {
             let h = w.stats.honors.get_mut(&id).unwrap();
             h.inducted = Some(year);
@@ -1567,7 +1568,7 @@ fn hall_of_fame(w: &mut World, year: i32) {
         let why = format!("{wins}-{losses} as a college head coach, {}", super::news::count(titles, "title"));
         coaches.push((score, c, top, programs, why));
     }
-    coaches.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    coaches.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let n_coach = (2.0 * scale).round().max(1.0) as usize;
     for (_, c, d, programs, why) in coaches.into_iter().take(n_coach) {
         inducted.push(HallEntry {

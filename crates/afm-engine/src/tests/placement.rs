@@ -9,6 +9,7 @@
 use super::legacy::seat;
 use crate::calendar::Weekday;
 use crate::player::PlayingTime;
+use crate::same::Same;
 use crate::world::clock::PortalWindow;
 use crate::world::coach::Employer;
 use crate::world::data::Division;
@@ -59,7 +60,7 @@ fn tradable(w: &World, t: usize, o: usize) -> Vec<(usize, f64)> {
         })
         .map(|i| (i, deals::player_points(w, o, i)))
         .collect();
-    v.sort_by(|a, b| a.1.total_cmp(&b.1));
+    v.sort_by(|a, b| a.1.same_cmp(&b.1));
     v
 }
 
@@ -76,7 +77,7 @@ fn a_cutdown_swap_is_a_trade_the_other_gm_must_take() {
             Some(Employer::Nfl(o)) if o != t && crate::world::franchise::active_in(&w, o, year) => Some((c, o)),
             _ => None,
         })
-        .max_by(|a, b| pro::space(&w, a.1, year).total_cmp(&pro::space(&w, b.1, year)))
+        .max_by(|a, b| pro::space(&w, a.1, year).same_cmp(&pro::space(&w, b.1, year)))
         .expect("a coach on another club's staff");
     let room = pro::space(&w, o, year);
     let k = know(&mut w, c, 0.6);
@@ -120,13 +121,13 @@ fn your_own_no_trade_player_waives_only_for_a_better_club() {
         .filter(|&o| o != t && crate::world::franchise::active_in(&w, o, year) && pro::space(&w, o, year) > 5.0e6)
         .collect();
     let by = |w: &World, o: usize| w.nfl[o].strength();
-    let weak = *others.iter().min_by(|&&a, &&b| by(&w, a).total_cmp(&by(&w, b))).unwrap();
-    let strong = *others.iter().max_by(|&&a, &&b| by(&w, a).total_cmp(&by(&w, b))).unwrap();
+    let weak = *others.iter().min_by(|&&a, &&b| by(&w, a).same_cmp(&by(&w, b))).unwrap();
+    let strong = *others.iter().max_by(|&&a, &&b| by(&w, a).same_cmp(&by(&w, b))).unwrap();
     let mine = by(&w, t);
     assert!(by(&w, weak) < mine + 2.0, "no club below yours + 2 ({mine})");
     // Your cheapest player, with a no-trade clause.
     let pay = |w: &World, i: usize| w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap().cap_hit(year);
-    let i = tradable(&w, t, weak).into_iter().map(|x| x.0).min_by(|&a, &b| pay(&w, a).total_cmp(&pay(&w, b))).unwrap();
+    let i = tradable(&w, t, weak).into_iter().map(|x| x.0).min_by(|&a, &b| pay(&w, a).same_cmp(&pay(&w, b))).unwrap();
     let id = w.people[i].player.id;
     w.people[i].pro.as_mut().unwrap().contract.as_mut().unwrap().no_trade = true;
     let last = |w: &World, o: usize| {

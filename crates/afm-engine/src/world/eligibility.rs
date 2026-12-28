@@ -66,6 +66,7 @@
 use super::data::Division;
 use super::{Person, Stage};
 use crate::player::{DevelopmentEvent, PlayingTime};
+use crate::same::Same;
 
 /// The first season under the five-year model (2026-27).
 pub const FIVE_IN_FIVE_FROM: i32 = 2026;
@@ -769,7 +770,7 @@ pub(crate) fn summer_roads(w: &mut super::World) {
             if r.is_empty() {
                 continue;
             }
-            r.sort_by(|a, b| a.total_cmp(b));
+            r.sort_by(|a, b| a.same_cmp(b));
             let bar = r[r.len() * 2 / 5];
             if ovr >= bar && best.is_none_or(|(d, _)| (prog.division as usize) < d as usize) {
                 best = Some((prog.division, j));
@@ -803,7 +804,7 @@ pub(crate) fn summer_roads(w: &mut super::World) {
     }
     let mut unsigned: Vec<usize> = Vec::new();
     for list in top.iter_mut() {
-        list.sort_by(|a, b| b.0.total_cmp(&a.0));
+        list.sort_by(|a, b| b.0.same_cmp(&a.0));
         unsigned.extend(list.iter().take(40).map(|x| x.1));
     }
     let m = mission_chance(year);

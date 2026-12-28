@@ -6,6 +6,7 @@
 use super::legacy::seat;
 use crate::player::{PlayingTime, Trait};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::recruiting::{class_chances, class_outlook};
 use crate::world::{Signed, Stage, World, recruiting, stay_read, who_leaves};
 
@@ -89,7 +90,7 @@ fn the_read_stops_when_the_window_opens_and_is_saved() {
     assert!(kept > 0.0);
     let file = serde_json::to_string(&w.leaves).expect("saved");
     let back: who_leaves::Leaves = serde_json::from_str(&file).expect("read");
-    assert_eq!(back.read_of(id).unwrap().to_bits(), kept.to_bits());
+    assert_eq!(back.read_of(id).unwrap().same_bits(), kept.same_bits());
     // His place is his own again once the window is behind him and he stayed.
     w.today = w.dates.portal_open.add(20);
     let c = class_chances(&w, mine);

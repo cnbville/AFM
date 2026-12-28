@@ -7,6 +7,7 @@
 //! small world on the stand-in first, stopped on Jan 1 (`-` as the out file
 //! writes nothing).
 
+use afm_engine::same::Same;
 use std::path::Path;
 use std::time::Instant;
 
@@ -120,7 +121,7 @@ fn main() {
         if w.today == w.dates.veterans_report.add(7) {
             let mut room: Vec<f64> =
                 (0..w.clubs.len()).map(|t| afm_engine::world::pro::space(&w, t, w.year) / 1e6).collect();
-            room.sort_by(f64::total_cmp);
+            room.sort_by(f64::same_cmp);
             eprintln!("CAMP ROOM $M {:?}", room.iter().map(|x| x.round()).collect::<Vec<_>>());
         }
         // Who is still unsigned at cutdown (minor bug 95): good veterans.
@@ -251,7 +252,7 @@ fn summary(w: &afm_engine::world::World) {
     }
     for (y, v) in by.iter().rev().take(12) {
         let m = v.iter().map(|x| x.1).sum::<f64>() / v.len() as f64;
-        let sd = (v.iter().map(|x| (x.1 - m).powi(2)).sum::<f64>() / (v.len() as f64 - 1.0).max(1.0)).sqrt();
+        let sd = (v.iter().map(|x| (x.1 - m).same_powi(2)).sum::<f64>() / (v.len() as f64 - 1.0).max(1.0)).sqrt();
         let (mut a, mut b) = (Vec::new(), Vec::new());
         if let Some(nx) = by.get(&(y + 1)) {
             for (id, x) in v {
@@ -264,8 +265,8 @@ fn summary(w: &afm_engine::world::World) {
         let corr = if a.len() > 3 {
             let (ma, mb) = (a.iter().sum::<f64>() / a.len() as f64, b.iter().sum::<f64>() / b.len() as f64);
             let c: f64 = a.iter().zip(&b).map(|(x, z)| (x - ma) * (z - mb)).sum();
-            let va: f64 = a.iter().map(|x| (x - ma).powi(2)).sum();
-            let vb: f64 = b.iter().map(|z| (z - mb).powi(2)).sum();
+            let va: f64 = a.iter().map(|x| (x - ma).same_powi(2)).sum();
+            let vb: f64 = b.iter().map(|z| (z - mb).same_powi(2)).sum();
             c / (va * vb).sqrt()
         } else {
             f64::NAN
@@ -324,7 +325,7 @@ fn summary(w: &afm_engine::world::World) {
             .iter()
             .map(|c| c.dead.iter().filter(|x| x.year == y).map(|x| x.amount).sum::<f64>() / 1e6)
             .collect();
-        dead.sort_by(f64::total_cmp);
+        dead.sort_by(f64::same_cmp);
         eprintln!("DEAD {y} median ${:.1}M max ${:.1}M", dead[dead.len() / 2], dead[dead.len() - 1]);
     }
     for h in w.nfl_book.hall.iter().filter(|h| h.0 >= w.year - 1) {
@@ -345,17 +346,17 @@ fn arm_report(rows: &[(String, f64, Option<u32>)]) {
         }
         let n = r.len() as f64;
         let ma = r.iter().map(|x| x.1).sum::<f64>() / n;
-        let sa = (r.iter().map(|x| (x.1 - ma).powi(2)).sum::<f64>() / n).sqrt();
+        let sa = (r.iter().map(|x| (x.1 - ma).same_powi(2)).sum::<f64>() / n).sqrt();
         let slope = |pts: &[(f64, f64)]| {
             let k = pts.len() as f64;
             let mx = pts.iter().map(|p| p.0).sum::<f64>() / k;
             let my = pts.iter().map(|p| p.1).sum::<f64>() / k;
             let sxy: f64 = pts.iter().map(|p| (p.0 - mx) * (p.1 - my)).sum();
-            let sxx: f64 = pts.iter().map(|p| (p.0 - mx).powi(2)).sum();
+            let sxx: f64 = pts.iter().map(|p| (p.0 - mx).same_powi(2)).sum();
             (sxy / sxx.max(1e-9), mx, my)
         };
         let drafted: Vec<(f64, f64)> = r.iter().map(|x| (x.1, if x.2.is_some() { 1.0 } else { 0.0 })).collect();
-        let picks: Vec<(f64, f64)> = r.iter().filter_map(|x| x.2.map(|p| (x.1, (p as f64).ln()))).collect();
+        let picks: Vec<(f64, f64)> = r.iter().filter_map(|x| x.2.map(|p| (x.1, (p as f64).same_ln()))).collect();
         let r1: Vec<(f64, f64)> =
             r.iter().filter_map(|x| x.2.map(|p| (x.1, if p <= 32 { 1.0 } else { 0.0 }))).collect();
         let (sd, _, md) = slope(&drafted);

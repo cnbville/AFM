@@ -6,6 +6,7 @@
 //! Usage: `cargo run --release --bin open_class -- [size] [seed]`
 //! (250000 and "open-class").
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap};
 
 use afm_engine::attributes::{Attr, AttributeGroup, Attributes};
@@ -111,7 +112,7 @@ fn at_his_spot(rows: &[Row], of: impl Fn(&Row) -> f64) -> Vec<f64> {
 
 fn sd(xs: &[f64]) -> f64 {
     let m = mean(xs);
-    (xs.iter().map(|x| (x - m).powi(2)).sum::<f64>() / xs.len() as f64).sqrt()
+    (xs.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / xs.len() as f64).sqrt()
 }
 
 /// The two classes by level and age: who is there, how good he is, how far

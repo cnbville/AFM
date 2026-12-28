@@ -7,6 +7,7 @@
 //! weighted toward the worst records. The NFL ended it after 2019.
 
 use crate::calendar::{Date, Event, Kind, Level, Loudness, Weekday};
+use crate::same::Same;
 use crate::world::season::key_uniform;
 use crate::world::{Stage, World};
 
@@ -100,7 +101,7 @@ fn hold(w: &mut World, d: Date) {
             let lot = worst * key_uniform(0x10_77 ^ (t as u64) << 16 ^ year as u64, id as u64);
             bids.push((round, lot, t));
         }
-        bids.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)));
+        bids.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.same_cmp(&a.1)));
         let name = p.name.clone();
         let school = p.college.map_or(String::new(), |c| w.program_name(c).to_string());
         match bids.first().copied() {

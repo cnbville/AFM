@@ -4,6 +4,7 @@
 //! won by comparing the two teams' starters as they played that year (form,
 //! slumps and breakouts included), plus home field and luck.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use rayon::prelude::*;
@@ -125,7 +126,7 @@ pub fn key_normal(a: u64, b: u64) -> f64 {
     };
     let u1 = next().max(1e-12);
     let u2 = next();
-    (-2.0 * u1.ln()).sqrt() * (std::f64::consts::TAU * u2).cos()
+    (-2.0 * u1.same_ln()).sqrt() * (std::f64::consts::TAU * u2).same_cos()
 }
 
 /// A college travel squad at each position (F14): the two-deep, a third
@@ -208,7 +209,7 @@ pub(crate) fn depth_chart(
     }
     for pos in Position::ALL {
         let list = &mut by_pos[pos.index()];
-        list.sort_by(|a, b| b.1.total_cmp(&a.1));
+        list.sort_by(|a, b| b.1.same_cmp(&a.1));
         let slots = places(pos);
         // Travel places taken by the players ranked above him.
         let mut travelling = 0;
@@ -518,7 +519,7 @@ pub(crate) fn your_order(
         staff[pos.index()].push((i, seen));
     }
     for list in staff.iter_mut() {
-        list.sort_by(|a, b| b.1.total_cmp(&a.1));
+        list.sort_by(|a, b| b.1.same_cmp(&a.1));
     }
     let on_team: std::collections::HashMap<u32, usize> = entries.iter().map(|&(i, _, _)| (id_of(i), i)).collect();
     let own: std::collections::HashMap<usize, Position> = entries.iter().map(|&(i, pos, _)| (i, pos)).collect();
@@ -1681,7 +1682,7 @@ pub(crate) fn record_lineups(w: &mut World) {
 pub(crate) const COLLEGE_SPREAD: f64 = 2.5;
 
 pub(crate) fn win_chance(a: f64, b: f64, spread: f64, home: f64) -> f64 {
-    1.0 / (1.0 + (-(a - b + home) / spread).exp())
+    1.0 / (1.0 + (-(a - b + home) / spread).same_exp())
 }
 
 /// Level ratings for the season just played (note 8): "89 among seniors".

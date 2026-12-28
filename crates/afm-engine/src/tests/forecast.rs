@@ -5,12 +5,13 @@
 
 use crate::attributes::Attr;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::forecast::{self, Forecast, Input};
 
 fn keys(pos: Position) -> Vec<Attr> {
     let mut k: Vec<(f64, Attr)> = Attr::ALL.iter().map(|&a| (crate::positions::weight(pos, a), a)).collect();
-    k.sort_by(|a, b| b.0.total_cmp(&a.0));
+    k.sort_by(|a, b| b.0.same_cmp(&a.0));
     k.into_iter().take(4).map(|x| x.1).collect()
 }
 
@@ -26,7 +27,7 @@ fn print(w: &World) -> Vec<(u32, Vec<u64>, [u32; 3])> {
             let mut r = p.rng.clone();
             let bits = Attr::ALL
                 .iter()
-                .flat_map(|&a| [p.player.attributes.get(a).to_bits(), p.player.ceilings.get(a).to_bits()])
+                .flat_map(|&a| [p.player.attributes.get(a).same_bits(), p.player.ceilings.get(a).same_bits()])
                 .collect();
             (p.player.id, bits, [r.next_u32(), r.next_u32(), r.next_u32()])
         })

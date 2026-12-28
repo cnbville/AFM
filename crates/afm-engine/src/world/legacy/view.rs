@@ -6,6 +6,7 @@ use super::Yr;
 use crate::calendar::Date;
 use crate::calendar::Level;
 use crate::calendar::date_text;
+use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::World;
 use crate::world::coach::{Employer, Group};
@@ -486,7 +487,7 @@ fn l5(w: &World, t: usize) -> Chase {
             (short(w, TeamKey::Nfl(x as u16)), n as f64, words, if x == t { 0 } else { 1 })
         })
         .collect();
-    rows.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    rows.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     let max = rows.iter().map(|r| r.1).fold(1.0, f64::max);
     let (po, dv, _, sb) = super::nfl::runs(w, t, last);
     let (word, tone) = if sb >= 2 {
@@ -781,7 +782,7 @@ fn l8(w: &World, p: usize) -> Chase {
                 && Group::of(x.pos) == g
                 && matches!(x.team, TeamKey::College(q) if q as usize == p)
         })
-        .max_by(|a, b| a.ovr_out.total_cmp(&b.ovr_out))
+        .max_by(|a, b| a.ovr_out.same_cmp(&b.ovr_out))
         .map_or_else(
             || format!("Your next {group} drafted adds to the count"),
             |x| format!("{} in the next draft would add one", x.name),

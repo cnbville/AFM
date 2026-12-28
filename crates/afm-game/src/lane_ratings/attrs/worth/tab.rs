@@ -21,6 +21,7 @@
 //! Exact numbers come from his true ratings and only under the sandbox's
 //! truth switch (`World::truth_on`).
 
+use afm_engine::same::Same;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
@@ -440,7 +441,7 @@ fn ladder(w: &World, s: &Seat, r: &Ready, pick: &Pick, starters: usize) -> Optio
             .filter(|&k| w.people[k].player.position == r.pos)
             .map(|k| (r.raw(&w.people[k].player), k))
             .collect();
-        men.sort_by(|a, b| b.0.total_cmp(&a.0));
+        men.sort_by(|a, b| b.0.same_cmp(&a.0));
         next.extend(men.iter().skip(n).take(n).map(|x| x.0));
         for &(v, k) in men.iter().take(n) {
             all.push(v);
@@ -454,12 +455,12 @@ fn ladder(w: &World, s: &Seat, r: &Ready, pick: &Pick, starters: usize) -> Optio
         let at = skills
             .iter_mut()
             .map(|col| {
-                col.sort_by(|a, b| a.total_cmp(b));
+                col.sort_by(|a, b| a.same_cmp(b));
                 col[col.len() / 2]
             })
             .collect();
-        all.sort_by(|a, b| a.total_cmp(b));
-        next.sort_by(|a, b| a.total_cmp(b));
+        all.sort_by(|a, b| a.same_cmp(b));
+        next.sort_by(|a, b| a.same_cmp(b));
         let zero = next[next.len() / 2];
         let start = all[all.len() / 2] - zero;
         let mut marks = LADDER.map(|q| all[((all.len() - 1) as f64 * q).round() as usize] - zero);
@@ -758,7 +759,7 @@ pub(crate) fn low(w: &World, args: &Value) -> Reply {
     };
     let read: Option<Vec<Value>> = r.read(w, k).map(|e| {
         let mut v: Vec<&(Attr, f64, f64)> = e.parts.iter().filter(|x| play.contains(&x.0)).collect();
-        v.sort_by(|a, b| a.2.total_cmp(&b.2));
+        v.sort_by(|a, b| a.2.same_cmp(&b.2));
         v.into_iter().take(LOWEST).map(|&(a, x, c)| row(a, x, c)).collect()
     });
     let truth = w.truth_on().then(|| {
@@ -771,7 +772,7 @@ pub(crate) fn low(w: &World, args: &Value) -> Reply {
                 (a, x, r.over_start(a, x).unwrap_or(0.0))
             })
             .collect();
-        v.sort_by(|a, b| a.2.total_cmp(&b.2));
+        v.sort_by(|a, b| a.2.same_cmp(&b.2));
         v.into_iter().take(LOWEST).map(|(a, x, c)| row(a, x, c)).collect::<Vec<_>>()
     });
     Ok(json!({
@@ -874,7 +875,7 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
         .map(|e| {
             let mut v: Vec<&(Attr, f64, f64)> =
                 e.parts.iter().filter(|x| play.contains(&x.0) && x.2.abs() >= APART).collect();
-            v.sort_by(|a, b| b.2.total_cmp(&a.2));
+            v.sort_by(|a, b| b.2.same_cmp(&a.2));
             let up = v.iter().filter(|x| x.2 > 0.0).take(5);
             let down = v.iter().rev().filter(|x| x.2 < 0.0).take(3).collect::<Vec<_>>().into_iter().rev();
             let r = &cx.readies.get(&(role.clone(), pos)).expect("ready").0;
@@ -954,8 +955,8 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
                 "truth": tr,
             }));
         }
-        let hi = alts.iter().enumerate().max_by(|a, b| a.1.mid.total_cmp(&b.1.mid)).map(|x| x.0);
-        let lo = alts.iter().enumerate().min_by(|a, b| a.1.mid.total_cmp(&b.1.mid)).map(|x| x.0);
+        let hi = alts.iter().enumerate().max_by(|a, b| a.1.mid.same_cmp(&b.1.mid)).map(|x| x.0);
+        let lo = alts.iter().enumerate().min_by(|a, b| a.1.mid.same_cmp(&b.1.mid)).map(|x| x.0);
         if let (Some(hi), Some(lo)) = (hi, lo) {
             let gap = alts[hi].mid - alts[lo].mid;
             if swing.as_ref().is_none_or(|x| gap > x.1.mid - x.2.mid) {
@@ -969,7 +970,7 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
     let mut why: Vec<String> = Vec::new();
     if let Some(e) = &est {
         let mut v: Vec<&(Attr, f64, f64)> = e.parts.iter().filter(|x| play.contains(&x.0)).collect();
-        v.sort_by(|a, b| b.2.total_cmp(&a.2));
+        v.sort_by(|a, b| b.2.same_cmp(&a.2));
         let up: Vec<String> = v
             .iter()
             .filter(|x| x.2 >= APART)
@@ -1360,7 +1361,7 @@ fn room_view(cx: &mut Ctx, pos: Position, k: usize, rm: &Room, him: Option<&Est>
             .filter(|x| in_play(pos).contains(&x.0))
             .map(|x| (x.0, x.2 - elo.parts.iter().find(|y| y.0 == x.0).map_or(0.0, |y| y.2)))
             .collect();
-        diffs.sort_by(|x, y| y.1.total_cmp(&x.1));
+        diffs.sort_by(|x, y| y.1.same_cmp(&x.1));
         let skills: Vec<String> = diffs.iter().take(2).filter(|x| x.1 > 0.0).map(|x| x.0.label().to_string()).collect();
         let (na, nb) = (last_name(&w.people[reads[hi].0].name), last_name(&w.people[reads[lo].0].name));
         let od = (reads[hi].2.unwrap_or(0.0) - reads[lo].2.unwrap_or(0.0)).abs().round();
@@ -1447,7 +1448,7 @@ fn across(cx: &mut Ctx, k: usize, depth: &HashMap<String, Vec<u32>>) -> Value {
             ));
         }
     }
-    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    rows.sort_by(|a, b| b.0.same_cmp(&a.0));
     let mut notes = Vec::new();
     if let Some(top) = rows.first() {
         notes.push(format!(
@@ -1470,7 +1471,7 @@ fn across(cx: &mut Ctx, k: usize, depth: &HashMap<String, Vec<u32>>) -> Value {
     }
     // The biggest name with the smallest drop: the next man gets most of it.
     if let Some(x) =
-        rows.iter().filter(|x| x.5 > 0.0 && x.0 < 0.4 * x.5 && !x.4.is_empty()).max_by(|a, b| a.5.total_cmp(&b.5))
+        rows.iter().filter(|x| x.5 > 0.0 && x.0 < 0.4 * x.5 && !x.4.is_empty()).max_by(|a, b| a.5.same_cmp(&b.5))
         && rows.first().is_none_or(|t| t.2 != x.2)
     {
         notes.push(format!(

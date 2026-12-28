@@ -13,6 +13,7 @@
 //!        whether he has seen the leader, his timing).
 
 use afm_engine::calendar::date_text;
+use afm_engine::same::Same;
 use afm_engine::world::data::Division;
 use afm_engine::world::{Stage, World, WorldOptions};
 use std::collections::BTreeMap;
@@ -77,7 +78,7 @@ fn main() {
     // Where the blue chips signed: the top 25 programs by prestige.
     let mut by_prestige: Vec<usize> =
         (0..w.programs.len()).filter(|&j| w.programs[j].division == Division::FBS).collect();
-    by_prestige.sort_by(|&a, &b| w.programs[b].prestige.total_cmp(&w.programs[a].prestige));
+    by_prestige.sort_by(|&a, &b| w.programs[b].prestige.same_cmp(&w.programs[a].prestige));
     let top25: Vec<usize> = by_prestige.iter().take(25).copied().collect();
     for stars in [5u8, 4, 3] {
         let signed: Vec<usize> = w
@@ -107,7 +108,7 @@ fn main() {
             (p.stars as f64 * 100.0 + read, early, first)
         })
         .collect();
-    juniors.sort_by(|a, b| b.0.total_cmp(&a.0));
+    juniors.sort_by(|a, b| b.0.same_cmp(&a.0));
     let at = |r: usize| -> String {
         let r = ((r as f64 * scale) as usize).min(juniors.len().saturating_sub(1));
         let lo = r.saturating_sub(5);

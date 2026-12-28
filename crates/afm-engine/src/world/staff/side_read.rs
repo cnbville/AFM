@@ -36,6 +36,7 @@ use super::super::schedule::GameKind;
 use crate::player::PlayingTime;
 use crate::positions::Position;
 use crate::rng::clamp;
+use crate::same::Same;
 
 /// How a kept head coach weighs one kind of assistant (a coordinator on
 /// his side, a position coach on his room) on the logistic `let_go_at`
@@ -466,7 +467,7 @@ pub fn let_go(seen: Option<f64>, heat: f64, hot: bool, ties: Ties) -> f64 {
 /// position coach on his room (`ROOM`, his room's read as `room_read`).
 pub fn let_go_at(cut: &Cut, seen: Option<f64>, heat: f64, hot: bool, ties: Ties) -> f64 {
     let s = seen.unwrap_or(0.0);
-    let bend = 1.0 - (-heat.max(0.0) / super::review::HEAT_SCALE).exp();
+    let bend = 1.0 - (-heat.max(0.0) / super::review::HEAT_SCALE).same_exp();
     let weaker = clamp(0.5 - 0.5 * s, 0.0, 1.0);
     let mut z = cut.base + cut.under * (-s).max(0.0) - cut.over * s.max(0.0) + cut.heat * bend * weaker;
     if hot {
@@ -479,7 +480,7 @@ pub fn let_go_at(cut: &Cut, seen: Option<f64>, heat: f64, hot: bool, ties: Ties)
         z += cut.his_tree;
     }
     z += cut.loyalty * (ties.loyalty - 10.0);
-    1.0 / (1.0 + (-z).exp())
+    1.0 / (1.0 + (-z).same_exp())
 }
 
 /// The head coach's eye on a side's read: the spread of his error, from

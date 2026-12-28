@@ -7,6 +7,7 @@ use crate::open_learning::teachable;
 use crate::player::{Level, PlayingTime, ProspectOptions, generate_prospect};
 use crate::rng::Rng;
 use crate::roots::{Road, start};
+use crate::same::Same;
 use crate::training::close_year;
 use crate::training::hours::{usual_worth, worth};
 use crate::training::sports::Sports;
@@ -84,7 +85,7 @@ fn what_anyone_can_see_moves_it() {
     let works = of(&|id| {
         let mut p = opened(senior(id), 14.0, PlayingTime::Rotation);
         let usual = usual_worth(&p.personality, Level::FBS);
-        p.learning.as_mut().unwrap().keep_own(usual * worth(2f64.ln()));
+        p.learning.as_mut().unwrap().keep_own(usual * worth(2f64.same_ln()));
         ahead_of(&p)
     });
     assert!((1.1..1.6).contains(&(works / typical)), "{works:.2} of {typical:.2}");

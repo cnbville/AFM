@@ -16,6 +16,7 @@
 
 use super::claims::{Ear, Group};
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::World;
 
@@ -281,8 +282,8 @@ impl Pulls {
         out.sort_by(|a, b| {
             (b.rows > 0)
                 .cmp(&(a.rows > 0))
-                .then(b.score.total_cmp(&a.score))
-                .then(told[b.group as usize % 7].total_cmp(&told[a.group as usize % 7]))
+                .then(b.score.same_cmp(&a.score))
+                .then(told[b.group as usize % 7].same_cmp(&told[a.group as usize % 7]))
                 .then(a.group.cmp(&b.group))
         });
         out
@@ -337,7 +338,7 @@ pub fn guess(w: &World, i: usize) -> Option<(usize, Group)> {
     }
     let care = super::claims::group_cares(p, deciding_ear(w, i));
     let mut rank: Vec<usize> = (0..7).collect();
-    rank.sort_by(|&a, &b| care[b].total_cmp(&care[a]).then(a.cmp(&b)));
+    rank.sort_by(|&a, &b| care[b].same_cmp(&care[a]).then(a.cmp(&b)));
     let r = w.coaches[coach].ability().recruiting;
     let t = ((r - GUESS_RATINGS.0) / (GUESS_RATINGS.1 - GUESS_RATINGS.0)).clamp(0.0, 1.0);
     let right = GUESS_POOR + (GUESS_GOOD - GUESS_POOR) * t;
@@ -370,7 +371,7 @@ pub fn file(w: &World, i: usize) -> Vec<Read> {
         r.score += WEIGHT_GUESS;
         r.rows = r.rows.saturating_add(1);
     }
-    out.sort_by(|a, b| (b.rows > 0).cmp(&(a.rows > 0)).then(b.score.total_cmp(&a.score)).then(a.group.cmp(&b.group)));
+    out.sort_by(|a, b| (b.rows > 0).cmp(&(a.rows > 0)).then(b.score.same_cmp(&a.score)).then(a.group.cmp(&b.group)));
     out
 }
 

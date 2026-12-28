@@ -20,6 +20,7 @@
 use afm_engine::calendar::date_text;
 use afm_engine::player::PlayingTime;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::Stage;
 use afm_engine::world::World;
 use afm_engine::world::folk::handoff;
@@ -407,7 +408,7 @@ fn rows<'a>(w: &'a World) -> Vec<(Ask<'a>, Read)> {
             (x, r)
         })
         .collect();
-    v.sort_by(|a, b| b.1.matters.total_cmp(&a.1.matters).then_with(|| a.0.key().cmp(&b.0.key())));
+    v.sort_by(|a, b| b.1.matters.same_cmp(&a.1.matters).then_with(|| a.0.key().cmp(&b.0.key())));
     v
 }
 

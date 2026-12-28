@@ -16,6 +16,7 @@ use afm_engine::game::wants_ball::{self, Answer, FORCE};
 use afm_engine::game::{GameTeam, quick_game};
 use afm_engine::player::Level;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_tools::league::test_league;
 use afm_tools::schedule::league_pair;
 use rayon::prelude::*;
@@ -144,7 +145,7 @@ fn waits(level: Level, games: usize, seed: u32) {
                 continue;
             }
             let mut by = men.clone();
-            by.sort_by(|a, b| a.good.total_cmp(&b.good));
+            by.sort_by(|a, b| a.good.same_cmp(&b.good));
             let third = by.len() / 3;
             println!(
                 "  {pos:?}{} {n:>7} chances {r:.3} (counted on {:.3}) | worst to best third {:.3} {:.3} {:.3}",
@@ -343,7 +344,7 @@ fn star(level: Level, games: usize, seed: u32) {
     let g = games as f64;
     println!("{level:?}, {games} games an arm: the first receiver of one team");
     let say = |name: &str, s: &Sum| {
-        let se = ((s.sq / g - (s.margin / g).powi(2)) / g).sqrt();
+        let se = ((s.sq / g - (s.margin / g) * (s.margin / g)) / g).sqrt();
         println!(
             "  {name:<34} margin {:+.2} (se {se:.2}) points {:.2} | EPA a dropback {:+.4}, yards a run {:.3} | he: {:.2} throws, {:.2} catches, {:.1} yards, {:+.3} a throw, {:.1} picks of 100; others {:+.3} a throw | taken up {:.2} a game; his name on {:.2} calls at {:+.3}, {:.0} of 100 thrown to him | the next two early-down passes {:.0}: {:+.3} each, {:.0} of 100 to him",
             s.margin / g,

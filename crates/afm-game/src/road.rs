@@ -13,6 +13,7 @@
 //! of the gap closed by then. Two kids read the same today get different
 //! roads when their ceiling reads differ.
 
+use afm_engine::same::Same;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -130,14 +131,14 @@ pub fn walk(w: &World, from: &Judging, seasons: &[(i32, u32, u8)]) -> Vec<Row> {
         let [drift, share] = yours::road_step(&fit, a - 1, tier);
         p50 = step_mid(p50, ceiling, drift, share);
         closed = 1.0 - (1.0 - closed) * (1.0 - share);
-        s_lo += (q[2] - q[1]).powi(2);
-        s_hi += (q[3] - q[2]).powi(2);
-        s_lo2 += (q[2] - q[0]).powi(2);
-        s_hi2 += (q[4] - q[2]).powi(2);
+        s_lo += (q[2] - q[1]).same_powi(2);
+        s_hi += (q[3] - q[2]).same_powi(2);
+        s_lo2 += (q[2] - q[0]).same_powi(2);
+        s_hi2 += (q[4] - q[2]).same_powi(2);
         // The ceiling read's sd at the band's own width: 25-75 is 0.674 sd
         // each side, 10-90 is 1.28.
         let c = closed * csd;
-        let (c1, c2) = ((0.674 * c).powi(2), (1.28 * c).powi(2));
+        let (c1, c2) = ((0.674 * c).same_powi(2), (1.28 * c).same_powi(2));
         let q = [
             p50 - (s_lo2 + c2).sqrt(),
             p50 - (s_lo + c1).sqrt(),

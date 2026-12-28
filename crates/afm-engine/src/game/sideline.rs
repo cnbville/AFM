@@ -16,6 +16,7 @@ use super::flow::{BACK_A, BACK_B, BACK_TOUGH};
 use super::garbage;
 use crate::player::Level;
 use crate::rng::clamp;
+use crate::same::Same;
 
 /// The log spread of the level's typical game-day staff's read of how long
 /// an injury will keep him out (the read is the truth times e to the spread
@@ -82,7 +83,7 @@ fn pts(points: f64) -> f64 {
 /// The spread of a team's read of an injury: the level's, tightened or
 /// widened by its staff's `points` over the level's typical department.
 pub fn read_spread(level: Level, points: f64) -> f64 {
-    clamp(level_spread(level) * (-READ_STAFF * pts(points)).exp(), 0.1, 1.2)
+    clamp(level_spread(level) * (-READ_STAFF * pts(points)).same_exp(), 0.1, 1.2)
 }
 
 /// The chance he plays on hurt, never leaving the field: engine gaps item
@@ -103,7 +104,7 @@ pub fn back_logit(read: f64, tough: f64, stakes: f64) -> f64 {
 
 /// A chance from log odds.
 pub fn logistic(x: f64) -> f64 {
-    1.0 / (1.0 + (-x).exp())
+    1.0 / (1.0 + (-x).same_exp())
 }
 
 /// Before a level's concussion rule, the chance a diagnosed man goes back
@@ -112,14 +113,14 @@ pub fn logistic(x: f64) -> f64 {
 /// any other call.
 pub fn back_before_rule(base: f64, stakes: f64) -> f64 {
     let b = clamp(base, 1e-6, 1.0 - 1e-6);
-    logistic((b / (1.0 - b)).ln() + RISK_STAKES * (stakes - PLAIN))
+    logistic((b / (1.0 - b)).same_ln() + RISK_STAKES * (stakes - PLAIN))
 }
 
 /// The share of concussions a team's staff catches: its level's protocol
 /// rate (`Concussion::caught`), the misses cut or added to by its
 /// staff's `points` over the level's typical department.
 pub fn caught(rate: f64, points: f64) -> f64 {
-    clamp(1.0 - (1.0 - rate) * (-CATCH_STAFF * pts(points)).exp(), 0.0, 1.0)
+    clamp(1.0 - (1.0 - rate) * (-CATCH_STAFF * pts(points)).same_exp(), 0.0, 1.0)
 }
 
 /// The share of men his staff cleared that the head coach holds out, at

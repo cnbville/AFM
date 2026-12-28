@@ -6,6 +6,7 @@
 //! hidden ideal and true ratings never leave the engine.
 
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::folk::terms;
 use afm_engine::world::front_office::{self as fo, Duty, Owner, deals, nfl, reserve, roster};
 use afm_engine::world::pro::{self, Status, asks, handshake, money, release};
@@ -645,7 +646,7 @@ fn expiring(w: &World) -> Reply {
     }
     rows.sort_by(|a, b| {
         let m = |v: &Value| v["ovr"].as_array().map_or(0.0, |r| r.iter().filter_map(Value::as_f64).sum::<f64>());
-        a["order"].as_i64().cmp(&b["order"].as_i64()).then(m(b).total_cmp(&m(a)))
+        a["order"].as_i64().cmp(&b["order"].as_i64()).then(m(b).same_cmp(&m(a)))
     });
     Ok(json!({
         "team": views::team_brief(w, TeamRef::Nfl(t)),
@@ -872,7 +873,7 @@ fn free_agents(w: &World, args: &Value) -> Reply {
         }
         list.push((i, read));
     }
-    list.sort_by(|a, b| b.1.total_cmp(&a.1));
+    list.sort_by(|a, b| b.1.same_cmp(&a.1));
     list.truncate(250);
     let rows: Vec<Value> = list
         .iter()
@@ -1332,7 +1333,7 @@ fn practice_squad(w: &World) -> Reply {
         })
         .map(|i| (i, pro::market::consensus(w, i)))
         .collect();
-    street.sort_by(|a, b| b.1.total_cmp(&a.1));
+    street.sort_by(|a, b| b.1.same_cmp(&a.1));
     street.truncate(60);
     Ok(json!({
         "team": views::team_brief(w, TeamRef::Nfl(t)),

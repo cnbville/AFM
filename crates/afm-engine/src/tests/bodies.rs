@@ -7,6 +7,7 @@ use crate::development::{SeasonContext, declines, develop_season, unrelated};
 use crate::player::{Level, Player, PlayingTime, ProspectOptions, generate_prospect};
 use crate::positions::Position;
 use crate::rng::Rng;
+use crate::same::Same;
 
 /// Fixed ids: a player's fill is drawn from his id, and an id left open comes
 /// from a counter every test shares, so the men would change with the order
@@ -22,7 +23,7 @@ fn at(pos: Position, n: usize, seed: &str) -> Vec<Player> {
 
 fn shares(players: &[Player], age: f64) -> Vec<f64> {
     let mut v: Vec<f64> = players.iter().map(|p| fill_share(p, age)).collect();
-    v.sort_by(f64::total_cmp);
+    v.sort_by(f64::same_cmp);
     v
 }
 

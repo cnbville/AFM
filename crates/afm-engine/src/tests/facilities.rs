@@ -2,6 +2,7 @@
 //! facilities come from its real buildings and when they opened, and a
 //! project pulls recruits from the day ground breaks.
 
+use crate::same::Same;
 use crate::world::buildings::{self, BUILDINGS};
 use crate::world::data::{COLLEGES, Division};
 use crate::world::finance::{Owner, Project, ProjectKind};
@@ -83,7 +84,7 @@ fn a_project_pulls_recruits_from_the_groundbreaking() {
     w.recording = true;
     let k = GradeCat::Facilities as usize;
     let fbs: Vec<usize> = (0..w.programs.len()).filter(|&i| w.programs[i].division == Division::FBS).collect();
-    let low = *fbs.iter().min_by(|&&a, &&b| w.programs[a].facilities.total_cmp(&w.programs[b].facilities)).unwrap();
+    let low = *fbs.iter().min_by(|&&a, &&b| w.programs[a].facilities.same_cmp(&w.programs[b].facilities)).unwrap();
     w.programs[low].grades[k] = 56.0;
     let step = (1.0 - w.programs[low].facilities) as f32;
     w.finance.projects.push(Project {

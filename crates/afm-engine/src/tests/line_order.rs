@@ -11,6 +11,7 @@ use crate::game::synthetic::synthetic_league;
 use crate::game::{GameTeam, quick_game};
 use crate::player::Level;
 use crate::positions::Position;
+use crate::same::Same;
 
 const LINE: [ORole; 5] = [ORole::LT, ORole::LG, ORole::C, ORole::RG, ORole::RT];
 
@@ -318,7 +319,7 @@ fn a_ratio_list_says_who_starts_not_where() {
         let mut ranked = team.clone();
         for pos in [Position::OT, Position::IOL] {
             let mut v: Vec<&crate::game::GamePlayer> = team.players.iter().filter(|p| p.position == pos).collect();
-            v.sort_by(|a, b| b.overall_at(pos).total_cmp(&a.overall_at(pos)));
+            v.sort_by(|a, b| b.overall_at(pos).same_cmp(&a.overall_at(pos)));
             ranked.order.push((pos, v.iter().map(|p| p.id).collect()));
             ranked.ranked.push(pos);
         }

@@ -10,6 +10,7 @@ use crate::calendar::date_text;
 use crate::game::stats::StatLine;
 use crate::player::PlayingTime;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::folk::claims::Stated;
 use crate::world::folk::persona::Them;
 use crate::world::folk::persona::deals::{self, Deals};
@@ -371,7 +372,7 @@ fn season_read_measure() {
             shifts.push(read - perf);
         }
     }
-    shifts.sort_by(f64::total_cmp);
+    shifts.sort_by(f64::same_cmp);
     let q = |f: f64| shifts.get(((shifts.len() as f64 - 1.0) * f) as usize).copied().unwrap_or(0.0);
     let down = shifts.iter().filter(|&&x| x < -0.5).count();
     let up = shifts.iter().filter(|&&x| x > 0.5).count();

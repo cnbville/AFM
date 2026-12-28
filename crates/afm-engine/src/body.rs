@@ -11,6 +11,7 @@
 //! height, from the 2025 combine offensive line and quarterback lists
 //! (approximate: no open dataset with every player's arm length was reachable).
 
+use crate::same::Same;
 use std::sync::LazyLock;
 
 use crate::attributes::Attr;
@@ -786,7 +787,7 @@ fn thin_fast(time: f64, (m, sd): (f64, f64)) -> f64 {
     if z >= -THIN_KNEE {
         return time;
     }
-    m + sd * (-THIN_KNEE - THIN_ROOM * ((-z - THIN_KNEE) / THIN_ROOM).tanh())
+    m + sd * (-THIN_KNEE - THIN_ROOM * ((-z - THIN_KNEE) / THIN_ROOM).same_tanh())
 }
 
 /// The lower body's share of what the jumps read (Cain 2026-11-15:

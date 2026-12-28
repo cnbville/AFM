@@ -33,6 +33,7 @@ use crate::calendar::sky::{Resume, Sky};
 use crate::player::Level;
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 use crate::spots::{self, Spot, best_order, fill_in};
 
 /// The defense's plan keeping a usage promise (`roster::Keep`; proposed,
@@ -1292,7 +1293,7 @@ impl<'a> Side<'a> {
                 .filter(|&i| ok(i) && !self.benched[i] && !self.starts(i))
                 .max_by(|&a, &b| {
                     let v = |i: usize| self.team.players[i].a(Attr::Speed);
-                    v(a).total_cmp(&v(b)).then(b.cmp(&a))
+                    v(a).same_cmp(&v(b)).then(b.cmp(&a))
                 })
         };
         next.or_else(fast).unwrap_or(first)
@@ -1349,7 +1350,7 @@ impl<'a> Side<'a> {
                 skill - if self.starts(i) { KICK_UNIT_STARTER } else { 0.0 }
             })
             .collect();
-        pool.sort_by(|&a, &b| score[b].total_cmp(&score[a]));
+        pool.sort_by(|&a, &b| score[b].same_cmp(&score[a]));
         on.extend(pool.into_iter().take(n - on.len()));
         // A thin roster in a decided game (an arena team's 20-odd, a small
         // school's): the pulled starters come back before a unit takes the
@@ -1359,7 +1360,7 @@ impl<'a> Side<'a> {
             let mut back: Vec<usize> = (0..ps.len())
                 .filter(|&i| !self.out[i] && !on.contains(&i) && !ps[i].position.is_specialist())
                 .collect();
-            back.sort_by(|&a, &b| score[b].total_cmp(&score[a]));
+            back.sort_by(|&a, &b| score[b].same_cmp(&score[a]));
             on.extend(back.into_iter().take(n - on.len()));
         }
         if on.is_empty() {
@@ -1469,8 +1470,8 @@ impl<'a> Side<'a> {
             .collect();
         let fresh = cands.iter().copied().filter(|&i| self.energy[i] >= th);
         let pick =
-            fresh.max_by(|&a, &b| self.at_spot(a, Spot::FB).total_cmp(&self.at_spot(b, Spot::FB))).or_else(|| {
-                cands.iter().copied().max_by(|&a, &b| self.at_spot(a, Spot::FB).total_cmp(&self.at_spot(b, Spot::FB)))
+            fresh.max_by(|&a, &b| self.at_spot(a, Spot::FB).same_cmp(&self.at_spot(b, Spot::FB))).or_else(|| {
+                cands.iter().copied().max_by(|&a, &b| self.at_spot(a, Spot::FB).same_cmp(&self.at_spot(b, Spot::FB)))
             });
         if let Some(i) = pick {
             used.push(i);
@@ -1607,7 +1608,7 @@ impl<'a> Side<'a> {
             };
             let mine = (0..want.len()).find(|&k| at[k].is_none() && self.job[i] == Some(dslot_spot(want[k])));
             let open = (0..want.len()).filter(|&k| at[k].is_none());
-            if let Some(k) = mine.or_else(|| open.max_by(|&a, &b| gives(a).total_cmp(&gives(b)))) {
+            if let Some(k) = mine.or_else(|| open.max_by(|&a, &b| gives(a).same_cmp(&gives(b)))) {
                 at[k] = Some(i);
                 used.push(i);
             }
@@ -1720,7 +1721,7 @@ impl<'a> Side<'a> {
             .flat_map(|&pos| self.depth.list(pos).iter().copied())
             .filter(|&i| !self.out[i] && !used.contains(&i) && !self.benched[i] && !self.held(i) && !self.starts(i))
             .collect();
-        pool.sort_by(|&a, &b| score(b).total_cmp(&score(a)));
+        pool.sort_by(|&a, &b| score(b).same_cmp(&score(a)));
         pool.dedup();
         let mut out: Vec<usize> = pool.into_iter().take(2).collect();
         used.extend(out.iter().copied());
@@ -1794,7 +1795,7 @@ impl<'a> Side<'a> {
                     && !taken.contains(&Some(i))
                     && matches!(self.team.players[i].position, Position::RB | Position::TE)
             })
-            .max_by(|&a, &b| self.at_spot(a, Spot::FB).total_cmp(&self.at_spot(b, Spot::FB)));
+            .max_by(|&a, &b| self.at_spot(a, Spot::FB).same_cmp(&self.at_spot(b, Spot::FB)));
         m
     }
 
@@ -1855,7 +1856,7 @@ impl<'a> Side<'a> {
             .flat_map(|&pos| self.depth.list(pos).iter().copied())
             .filter(|&i| !self.out[i] && !used.contains(&i) && !self.benched[i] && !self.held(i))
             .collect();
-        pool.sort_by(|&a, &b| score(b).total_cmp(&score(a)));
+        pool.sort_by(|&a, &b| score(b).same_cmp(&score(a)));
         pool.dedup();
         let mut out: Vec<usize> = pool.into_iter().take(n).collect();
         used.extend(out.iter().copied());
@@ -1922,7 +1923,7 @@ impl<'a> Side<'a> {
             (list.iter().map(|x| x.1).collect(), DT_WAVE_SPREAD)
         };
         let best = value.iter().copied().fold(f64::MIN, f64::max);
-        let w: Vec<f64> = value.iter().map(|v| (-(best - v) / spread).exp()).collect();
+        let w: Vec<f64> = value.iter().map(|v| (-(best - v) / spread).same_exp()).collect();
         let sum: f64 = w.iter().sum();
         let played: f64 = list.iter().map(|x| self.snaps[x.0] as f64).sum();
         let key: Vec<f64> = list
@@ -1933,7 +1934,7 @@ impl<'a> Side<'a> {
             })
             .collect();
         let mut idx: Vec<usize> = (0..list.len()).collect();
-        idx.sort_by(|&a, &b| key[b].total_cmp(&key[a]).then(a.cmp(&b)));
+        idx.sort_by(|&a, &b| key[b].same_cmp(&key[a]).then(a.cmp(&b)));
         let sorted: Vec<(usize, f64)> = idx.iter().map(|&k| list[k]).collect();
         list.copy_from_slice(&sorted);
     }
@@ -2013,7 +2014,7 @@ impl<'a> Side<'a> {
                 all.clone()
                     .filter(|&i| free(i) && f(i))
                     .map(|i| (i, self.rating(i, pos)))
-                    .max_by(|a, b| a.1.total_cmp(&b.1))
+                    .max_by(|a, b| a.1.same_cmp(&b.1))
                     .map(|x| x.0)
             };
             // The week's plan holds until the group runs out: a man at his
@@ -2057,7 +2058,7 @@ impl<'a> Side<'a> {
     fn best_leg(&self, pos: Position) -> usize {
         (0..self.team.players.len())
             .filter(|&i| !self.out[i])
-            .max_by(|&a, &b| self.rating(a, pos).total_cmp(&self.rating(b, pos)))
+            .max_by(|&a, &b| self.rating(a, pos).same_cmp(&self.rating(b, pos)))
             .unwrap_or(0)
     }
 
@@ -2097,7 +2098,7 @@ impl<'a> Side<'a> {
             .iter()
             .copied()
             .find(|&i| free(i) && ps[i].position == Position::LS)
-            .or_else(|| (0..ps.len()).filter(|&i| free(i)).max_by(|&a, &b| snap(a).total_cmp(&snap(b))))
+            .or_else(|| (0..ps.len()).filter(|&i| free(i)).max_by(|&a, &b| snap(a).same_cmp(&snap(b))))
             .unwrap_or(d.snapper)
     }
 
@@ -2118,7 +2119,7 @@ impl<'a> Side<'a> {
             .copied()
             .find(|&i| free(i) && !self.sat[i])
             .or_else(|| order.iter().copied().find(|&i| free(i)))
-            .or_else(|| (0..ps.len()).filter(|&i| free(i)).max_by(|&a, &b| hands(a).total_cmp(&hands(b))))
+            .or_else(|| (0..ps.len()).filter(|&i| free(i)).max_by(|&a, &b| hands(a).same_cmp(&hands(b))))
             .unwrap_or(self.depth.holder)
     }
 }
@@ -2336,7 +2337,7 @@ pub fn plan_trigger(
                     }
                 }
             }
-            let &(id, y) = by.iter().max_by(|a, b| a.1.total_cmp(&b.1))?;
+            let &(id, y) = by.iter().max_by(|a, b| a.1.same_cmp(&b.1))?;
             if !on(id) || y < 60.0 {
                 return None;
             }
@@ -3557,7 +3558,7 @@ impl<'a> Game<'a> {
         let (damp, from) = self.damp;
         if damp > 0.0 {
             let (_, snaps) = if self.cond.turf { DAMP_TURF } else { DAMP_GRASS };
-            self.cond.soaked = damp * (-((self.n - from) as f64) / snaps).exp();
+            self.cond.soaked = damp * (-((self.n - from) as f64) / snaps).same_exp();
         }
     }
 
@@ -4654,7 +4655,7 @@ impl<'a> Game<'a> {
             .filter(|p| p.1 == 1 - scorer && !p.4 && fouls::td_carry(book, p.0) && (!r.turnover || p.0.personal()))
             .map(|p| (p.0, p.2, yards(p.0)))
             .filter(|f| f.2 > 0.0)
-            .max_by(|a, b| a.2.total_cmp(&b.2));
+            .max_by(|a, b| a.2.same_cmp(&b.2));
     }
 
     /// What the foul on a touchdown can be taken on besides the try: the
@@ -5057,7 +5058,7 @@ impl<'a> Game<'a> {
                 let p = &r.penalties[k];
                 p.1 == 1 - team && !p.4 && fouls::try_carry(book, p.0) && yards(p.0) > 0.0
             })
-            .max_by(|&a, &b| yards(r.penalties[a].0).total_cmp(&yards(r.penalties[b].0)))
+            .max_by(|&a, &b| yards(r.penalties[a].0).same_cmp(&yards(r.penalties[b].0)))
         else {
             return;
         };
@@ -5117,7 +5118,7 @@ impl<'a> Game<'a> {
         // Only the defense's are drawn on a kick: its biggest is the one
         // that can play the try again.
         let yards = |f: &Foul| fouls::penalty(book, year, f.kind, 1, false).yards;
-        let worst = flags.iter().max_by(|a, b| yards(a).total_cmp(&yards(b))).map(|f| TryFlag {
+        let worst = flags.iter().max_by(|a, b| yards(a).same_cmp(&yards(b))).map(|f| TryFlag {
             side: Some(1),
             kind: f.kind,
             player: f.player,
@@ -5392,7 +5393,7 @@ impl<'a> Game<'a> {
             let m = mid();
             let mut men0 = vec![(k, v2(spot - 0.5, m - 0.4)), (h, v2(spot, m + 0.5)), (sn, v2(los - 0.3, m))];
             let mut wall: Vec<usize> = protect[1..].to_vec();
-            wall.sort_by(|&a, &b| ps[b].weight.total_cmp(&ps[a].weight));
+            wall.sort_by(|&a, &b| ps[b].weight.same_cmp(&ps[a].weight));
             for (n, &i) in wall.iter().enumerate() {
                 let lane = (1 + n / 2) as f64 * if n % 2 == 0 { -1.0 } else { 1.0 };
                 men0.push((i, v2(los - 0.4, m + lane)));
@@ -6267,7 +6268,7 @@ impl<'a> Game<'a> {
                     let norm = super::rules::coach_norm(self.rules().level);
                     let odds = BACK_UP_SLOPE * (yl - BACK_UP_MID)
                         + if self.s.rules.foul_book() == fouls::Fouls::Nfl { 0.0 } else { BACK_UP_COLLEGE };
-                    let back = clamp(1.0 + 0.06 * (gm - norm), 0.4, 1.6) / (1.0 + odds.exp());
+                    let back = clamp(1.0 + 0.06 * (gm - norm), 0.4, 1.6) / (1.0 + odds.same_exp());
                     if (30.0..=50.0).contains(&yl) && !self.kick_delay && !self.clock_late() && self.rng.chance(back) {
                         let id = self.sides[o].team.players[self.sides[o].punter()].id;
                         let mut r = self.new_record(PlayType::NoPlay);
@@ -6481,7 +6482,7 @@ impl<'a> Game<'a> {
             let kick = [(FourthDown::FieldGoal, fg, ot.make > 0.0), (FourthDown::Punt, punt, punts)]
                 .into_iter()
                 .filter(|k| k.2 && k.1 > 0.0)
-                .max_by(|a, b| a.1.total_cmp(&b.1));
+                .max_by(|a, b| a.1.same_cmp(&b.1));
             return Some(match kick {
                 Some((c, w, _)) if go < w + edge => c,
                 _ => FourthDown::Go,
@@ -7005,7 +7006,7 @@ impl<'a> Game<'a> {
         let (kick_on, ret_on, sn) = self.punt_units();
         let (ps, qs) = (&self.sides[o].team.players, &self.sides[d].team.players);
         let take = |pool: &mut Vec<usize>, n: usize, key: &dyn Fn(usize) -> f64| -> Vec<usize> {
-            pool.sort_by(|&a, &b| key(b).total_cmp(&key(a)));
+            pool.sort_by(|&a, &b| key(b).same_cmp(&key(a)));
             pool.drain(..n.min(pool.len())).collect()
         };
         let punter = kick_on[0];
@@ -7666,7 +7667,7 @@ impl<'a> Game<'a> {
             None => {
                 let Some(k) = (0..off.len())
                     .filter(|&k| wide(off[k].0))
-                    .min_by(|&a, &b| ps[off[a].1].forty().total_cmp(&ps[off[b].1].forty()))
+                    .min_by(|&a, &b| ps[off[a].1].forty().same_cmp(&ps[off[b].1].forty()))
                 else {
                     return;
                 };
@@ -8035,7 +8036,7 @@ impl<'a> Game<'a> {
         let two_on = self.sides[d].mem.plan.bracket == Some(best.0);
         let p = first_look::MATCHUP
             * creative
-            * (first_look::MATCHUP_EDGE * best.1).exp().clamp(0.4, 2.5)
+            * (first_look::MATCHUP_EDGE * best.1).same_exp().clamp(0.4, 2.5)
             * if two_on { first_look::MATCHUP_TWO_ON } else { 1.0 };
         if draw >= p {
             return None;
@@ -8079,7 +8080,7 @@ impl<'a> Game<'a> {
                         _ => false,
                     }
                 })
-                .min_by(|&a, &b| self.hands_of(off[a].1).total_cmp(&self.hands_of(off[b].1)));
+                .min_by(|&a, &b| self.hands_of(off[a].1).same_cmp(&self.hands_of(off[b].1)));
             if let Some(k) = at {
                 off[k].1 = man;
             }
@@ -8188,7 +8189,7 @@ impl<'a> Game<'a> {
                 .filter(|&i| d.can_go(i) && !d.held(i) && !used.contains(&i))
                 .map(|i| (i, worth(i)))
                 .collect();
-            v.sort_by(|a, b| b.1.total_cmp(&a.1));
+            v.sort_by(|a, b| b.1.same_cmp(&a.1));
             v
         };
         let &(i, edge) = best(&edges).iter().find(|x| d.energy[x.0] >= th)?;
@@ -8262,7 +8263,7 @@ impl<'a> Game<'a> {
                 rbs.extend(o.pick(Position::WR, backs.len() - rbs.len(), &mut used));
             }
             if let Some(k) = (0..rbs.len()).max_by(|&a, &b| {
-                dive_back(&o.team.players[rbs[a]]).total_cmp(&dive_back(&o.team.players[rbs[b]])).then(b.cmp(&a))
+                dive_back(&o.team.players[rbs[a]]).same_cmp(&dive_back(&o.team.players[rbs[b]])).then(b.cmp(&a))
             }) {
                 let fb = rbs.remove(k);
                 rbs.insert(0, fb);
@@ -8583,7 +8584,7 @@ impl<'a> Game<'a> {
             _ => (p.tend.get(crate::tendencies::Tend::SnapTiming) + self.sides[d].pulse[i].habits).clamp(1.0, 20.0),
         };
         let lean = (guess - crate::tendencies::MID) / 9.5;
-        let guess = (1.0 + 1.1 * lean).max(0.1) * hard.powf(1.0 + 0.8 * lean.max(0.0)) / hard.max(1.0);
+        let guess = (1.0 + 1.1 * lean).max(0.1) * hard.same_powf(1.0 + 0.8 * lean.max(0.0)) / hard.max(1.0);
         // (0.0019 before tendencies: guessers are the less disciplined men
         // and a hard count now targets them, so 0.00172 kept the league's
         // offside where it was; 0.00172 before EG5, when jumps ran 12% short
@@ -9880,7 +9881,7 @@ impl<'a> Game<'a> {
 
     /// An exponential draw with mean `mean`, from the game's stream.
     fn exp(&mut self, mean: f64) -> f64 {
-        -mean * (1.0 - self.rng.next()).max(1e-12).ln()
+        -mean * (1.0 - self.rng.next()).max(1e-12).same_ln()
     }
 
     /// The men whose time on the sideline is up go back in (engine gaps
@@ -10170,7 +10171,7 @@ impl<'a> Game<'a> {
         let team = if side == 0 { o } else { d };
         let i = on(team, id)?;
         let p = &self.sides[team].team.players[i];
-        let showman = ((p.personality.traits.ego as f64 - 8.0).max(0.0) / 6.0).powi(2);
+        let showman = ((p.personality.traits.ego as f64 - 8.0).max(0.0) / 6.0).same_powi(2);
         let temper =
             (1.0 + 0.04 * (10.0 - p.traits.temperament)).max(0.4) * (1.0 + self.sides[team].pulse[i].heat).max(0.3);
         let u = crate::world::season::key_uniform(self.s.seed ^ 0x5A7E_C0D3, (self.n as u64) << 8 | 9);
@@ -10261,7 +10262,7 @@ impl<'a> Game<'a> {
             .top_speed
             .iter()
             .copied()
-            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .max_by(|a, b| a.1.same_cmp(&b.1))
             .map(|(id, v)| (id, v * 2.045))
             .unwrap_or((0, 0.0));
         r.kind = match res.result {
@@ -10657,7 +10658,7 @@ impl<'a> Game<'a> {
                 .and_then(|id| self.sides[o].team.players.iter().find(|p| p.id == id))
                 .map(|p| (p.personality.traits.ego as f64, p.id))
             {
-                let showman = ((ego - 8.0).max(0.0) / 6.0).powi(2);
+                let showman = ((ego - 8.0).max(0.0) / 6.0).same_powi(2);
                 let u = |k: u64| crate::world::season::key_uniform(self.s.seed ^ 0xCE1E_B8A7, (self.n as u64) << 8 | k);
                 let year = if self.s.year == 0 { 2025 } else { self.s.year };
                 // The rule is the book's (Texas high schools play the
@@ -11875,7 +11876,7 @@ impl<'a> Game<'a> {
             .copied()
             .filter(|&i| side.can_go(i) && !side.held(i) && side.energy[i] >= th)
             .map(|i| (i, value(i)))
-            .max_by(|a, b| a.1.total_cmp(&b.1))?;
+            .max_by(|a, b| a.1.same_cmp(&b.1))?;
         (best.0 != first && best.1 > value(first) + roster_fit::SIT_EDGE).then_some(best.0)
     }
 

@@ -12,6 +12,7 @@ use super::{index_of, note, program, tell};
 use crate::calendar::Date;
 use crate::calendar::date_text;
 use crate::player::PlayingTime;
+use crate::same::Same;
 use crate::world::background::Decider;
 use crate::world::folk::dialogue::{self, AT_HOME, ON_CAMPUS, ON_PHONE};
 use crate::world::recruiting as rec;
@@ -89,7 +90,7 @@ pub(crate) fn own_bar(w: &World, i: usize, base: f64) -> f64 {
         - 0.03 * (p.player.personality.love_of_game - 10.0)
         + if p.family.decider == Decider::Handler { 0.3 } else { 0.0 }
         + 0.25 * key_normal(w.options.seed as u64 ^ 0xBA2, p.player.id as u64);
-    base * z.clamp(-1.2, 1.2).exp()
+    base * z.clamp(-1.2, 1.2).same_exp()
 }
 
 /// Your lead over his next option, in appeal points (None: you aren't

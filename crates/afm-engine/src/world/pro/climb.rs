@@ -29,6 +29,7 @@
 
 use super::trades::{self, chart, chart_at};
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::recruiting::{DraftRun, draft_value};
 use crate::world::season::key_uniform;
@@ -160,11 +161,11 @@ impl View {
             .enumerate()
             .filter_map(|(k, x)| draft_value(w, run, t, x.0, pick).map(|v| (v.0, k, x.0)))
             .collect();
-        left.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        left.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         let taken = run.picked.iter().map(|x| x.0).chain(run.pool.iter().take(gone).map(|x| x.0));
         let mut class: Vec<f64> = left.iter().map(|x| x.0).collect();
         class.extend(taken.filter_map(|i| draft_value(w, run, t, i, pick).map(|v| v.0)));
-        class.sort_by(|a, b| b.total_cmp(a));
+        class.sort_by(|a, b| b.same_cmp(a));
         View { chart: Lens::of(w, t), class, left }
     }
 
@@ -284,7 +285,7 @@ pub(crate) fn package(assets: &[Asset], price: f64) -> Option<Vec<usize>> {
     // Small change can't be the point of a deal.
     let mut fit: Vec<usize> =
         (0..assets.len()).filter(|&k| assets[k].price >= SMALL * price && assets[k].price <= 1.5 * price).collect();
-    fit.sort_by(|&a, &b| assets[b].price.total_cmp(&assets[a].price).then(a.cmp(&b)));
+    fit.sort_by(|&a, &b| assets[b].price.same_cmp(&assets[a].price).then(a.cmp(&b)));
     let now = assets.iter().map(|a| a.future.0).min()?;
     (now..=now + 2).find_map(|year| {
         let near: Vec<(usize, f64, f64)> = fit
@@ -361,7 +362,8 @@ pub(crate) fn bids(w: &World, run: &DraftRun, slot: usize, skip: Option<usize>) 
         if key_uniform(seed ^ (c as u64) << 40, slot as u64) >= on * super::bargain::style(w, c).deals {
             continue;
         }
-        if key_uniform(seed ^ 0xFA2 ^ (c as u64) << 40, slot as u64) >= 1.0 / (1.0 + ((k - slot) as f64 / far).powi(2))
+        if key_uniform(seed ^ 0xFA2 ^ (c as u64) << 40, slot as u64)
+            >= 1.0 / (1.0 + ((k - slot) as f64 / far).same_powi(2))
         {
             continue;
         }
@@ -382,7 +384,7 @@ pub(crate) fn bids(w: &World, run: &DraftRun, slot: usize, skip: Option<usize>) 
             out.push(Bid { club: c, their_slot: k, after: who, top, gain });
         }
     }
-    out.sort_by(|a, b| b.top.total_cmp(&a.top).then(b.gain.total_cmp(&a.gain)).then(a.club.cmp(&b.club)));
+    out.sort_by(|a, b| b.top.same_cmp(&a.top).then(b.gain.same_cmp(&a.gain)).then(a.club.cmp(&b.club)));
     out
 }
 

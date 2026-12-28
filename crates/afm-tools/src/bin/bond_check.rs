@@ -7,6 +7,7 @@
 //! top, the moments, fit and need, and their size in memory.
 //! Usage: bond_check [scale] [history_years] [seed] (defaults 0.25, 4, 261)
 
+use afm_engine::same::Same;
 use std::collections::BTreeMap;
 
 use afm_engine::world::{Stage, World, WorldOptions};
@@ -172,7 +173,7 @@ fn bonds(w: &World) {
         }
     }
     println!("\nIn his corner and Family by kind: {kinds:?}");
-    top.sort_by(|a, b| b.0.total_cmp(&a.0));
+    top.sort_by(|a, b| b.0.same_cmp(&a.0));
     println!("closest pairs:");
     for &(close, i, c) in top.iter().take(8) {
         let p = &w.people[i];
@@ -220,7 +221,7 @@ fn bonds(w: &World) {
     // Fit and need.
     let fits: Vec<f64> = b.by.values().flatten().map(|x| x.fit as f64).collect();
     let m = fits.iter().sum::<f64>() / fits.len().max(1) as f64;
-    let sd = (fits.iter().map(|f| (f - m).powi(2)).sum::<f64>() / fits.len().max(1) as f64).sqrt();
+    let sd = (fits.iter().map(|f| (f - m).same_powi(2)).sum::<f64>() / fits.len().max(1) as f64).sqrt();
     let mut needs = [0usize; 4];
     for p in w.people.iter().filter(|p| p.stage == Stage::College) {
         let n = bonds::need(p).0;

@@ -6,6 +6,7 @@ use afm_engine::attributes::Attr;
 use afm_engine::game::roster::depth_chart;
 use afm_engine::player::Level;
 use afm_engine::positions::{Position, overall_for};
+use afm_engine::same::Same;
 use afm_tools::league::{test_league, test_league_people};
 
 #[test]
@@ -34,7 +35,7 @@ fn a_seed_gives_the_same_league_and_no_man_twice() {
             assert_eq!((g.id, g.attrs.get(Attr::Speed)), (h.id, h.attrs.get(Attr::Speed)));
             assert_eq!(g.id, p.id);
         }
-        let mut faces: Vec<_> = men.iter().map(|p| Attr::ALL.map(|x| p.attributes.get(x).to_bits())).collect();
+        let mut faces: Vec<_> = men.iter().map(|p| Attr::ALL.map(|x| p.attributes.get(x).same_bits())).collect();
         faces.sort();
         faces.dedup();
         assert_eq!(faces.len(), men.len(), "a man is on the team twice");

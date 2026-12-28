@@ -40,6 +40,7 @@ use super::people::{self, Who};
 use super::projection;
 use super::standing::{self, Level};
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::folk::voice::{Facts, Pen, Speaker};
 use crate::world::former::Life;
@@ -306,11 +307,7 @@ fn staff_read(w: &mut World, prog: usize, who: Who, rest: &[usize], d: Date) -> 
         rest.iter().filter_map(|&i| reach::sort_one(w, s, i, look, level, &played).map(|r| (i, r))).collect();
     let first = |r: &reach::Read| (look == Look::Projection && r.projected) as u8;
     v.sort_by(|a, b| {
-        first(&b.1)
-            .cmp(&first(&a.1))
-            .then(b.1.claim.cmp(&a.1.claim))
-            .then(b.1.at.total_cmp(&a.1.at))
-            .then(a.0.cmp(&b.0))
+        first(&b.1).cmp(&first(&a.1)).then(b.1.claim.cmp(&a.1.claim)).then(b.1.at.same_cmp(&a.1.at)).then(a.0.cmp(&b.0))
     });
     v.truncate(STAFF_FLAGS);
     let reader = PERSONNEL + k as u32;

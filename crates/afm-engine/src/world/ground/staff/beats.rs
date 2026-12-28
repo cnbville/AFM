@@ -3,6 +3,7 @@
 //! areas left empty and their misses, the ride-along, and the kids credited
 //! to the man whose area they came from.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use super::{Beat, Credit, Miss, Proposal, Ride, count, last, memo, men};
@@ -84,7 +85,7 @@ pub fn recruiter_for_school(w: &World, prog: usize, h: usize) -> Option<usize> {
     on.into_iter().max_by(|&a, &b| {
         let pa = coach.map_or(0.0, |c| standing::points(w, c, Holder::Coach(a as u32)));
         let pb = coach.map_or(0.0, |c| standing::points(w, c, Holder::Coach(b as u32)));
-        pa.total_cmp(&pb).then(b.cmp(&a))
+        pa.same_cmp(&pb).then(b.cmp(&a))
     })
 }
 
@@ -157,7 +158,7 @@ pub fn propose(w: &World, prog: usize, d: Date) -> Proposal {
     let read = super::pull::read(w, prog);
     let value = worth(&read, &need);
     let mut order: Vec<u16> = (0..value.len() as u16).filter(|&a| value[a as usize] > 0.05).collect();
-    order.sort_by(|a, b| value[*b as usize].total_cmp(&value[*a as usize]).then(a.cmp(b)));
+    order.sort_by(|a, b| value[*b as usize].same_cmp(&value[*a as usize]).then(a.cmp(b)));
     // A flight costs what it costs (NR1): as many far areas as the week's
     // road money flies a man to, best first.
     let mut flights = road::purse(w, prog, &[]).flights as usize;
@@ -195,7 +196,7 @@ pub fn propose(w: &World, prog: usize, d: Date) -> Proposal {
             .copied()
             .filter(|m| load.get(m).copied().unwrap_or(0) < PER_MAN)
             .map(|m| (claim(w, m, a, schools, &talent) - 8.0 * load.get(&m).copied().unwrap_or(0) as f32, m))
-            .max_by(|x, y| x.0.total_cmp(&y.0).then(y.1.cmp(&x.1)));
+            .max_by(|x, y| x.0.same_cmp(&y.0).then(y.1.cmp(&x.1)));
         match pick {
             Some((_, m)) => {
                 *load.entry(m).or_default() += 1;

@@ -21,6 +21,7 @@
 //! answers them too.
 
 use afm_engine::calendar::Date;
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::desk::Head;
 use afm_engine::world::stories::nick::{self, NickKind, Nickname, Who};
@@ -614,7 +615,7 @@ fn front_page(w: &World) -> Value {
                 w.stories.media.fantasy.get(&w.people[i].player.id).map(|x| (x.pts, w.people[i].player.id))
             })
             .collect();
-        f.sort_by(|a, b| b.0.total_cmp(&a.0));
+        f.sort_by(|a, b| b.0.same_cmp(&a.0));
         f.iter()
             .take(5)
             .map(|&(pts, id)| {
@@ -780,7 +781,7 @@ fn fantasy(w: &World) -> Value {
         .iter_mut()
         .enumerate()
         .map(|(k, v)| {
-            v.sort_by(|a, b| b.0.total_cmp(&a.0));
+            v.sort_by(|a, b| b.0.same_cmp(&a.0));
             json!({
                 "pos": POS[k],
                 "rows": v.iter().take(24).enumerate().map(|(r, &(pts, g, id))| json!({
@@ -871,7 +872,7 @@ fn nicknames(w: &World) -> Value {
         s.nicknames.iter().rev().filter(|n| me.is_some() && n.team == me).take(60).map(|n| nick_json(w, n)).collect();
     let mut national: Vec<&Nickname> =
         s.nicknames.iter().filter(live).filter(|n| n.stage >= 2 && matches!(n.who, Who::Player(_))).collect();
-    national.sort_by(|a, b| b.stage.cmp(&a.stage).then(b.stick.total_cmp(&a.stick)));
+    national.sort_by(|a, b| b.stage.cmp(&a.stage).then(b.stick.same_cmp(&a.stick)));
     let coaches: Vec<Value> = s
         .nicknames
         .iter()

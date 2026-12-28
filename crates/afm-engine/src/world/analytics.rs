@@ -13,6 +13,7 @@
 use super::records::Stat;
 use super::tally::depth::{self as dp, Dc};
 use crate::positions::Position;
+use crate::same::Same;
 
 /// The position groups the page's chips pick (board 46), and the
 /// returners as their own group (Data overhaul item 10): a returner is
@@ -962,7 +963,7 @@ pub fn spot_snaps(d: &dyn Fn(u16) -> f64, offense: bool, k: usize) -> f64 {
 /// The spot he played most, as an index into `SPOTS_O` or `SPOTS_D`.
 pub fn spot_of(d: &dyn Fn(u16) -> f64, offense: bool) -> Option<usize> {
     let n = if offense { SPOTS_O.len() } else { SPOTS_D.len() };
-    (0..n).map(|k| (k, spot_snaps(d, offense, k))).filter(|x| x.1 > 0.0).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
+    (0..n).map(|k| (k, spot_snaps(d, offense, k))).filter(|x| x.1 > 0.0).max_by(|a, b| a.1.same_cmp(&b.1)).map(|x| x.0)
 }
 
 /// Whether a group plays offense (its opponents' defenses adjust it).

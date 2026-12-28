@@ -25,6 +25,7 @@ use super::voice::{Facts, Speaker};
 use super::{Team, facts, player_link};
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::player::{PlayingTime, Trait};
+use crate::same::Same;
 use crate::world::World;
 
 /// The questions a press conference can bring.
@@ -105,11 +106,11 @@ fn key_player(w: &World, team: Team) -> Option<usize> {
             w.people[i].last_role == Some(PlayingTime::Starter)
                 && w.people[i].player.position == crate::positions::Position::QB
         })
-        .max_by(|&a, &b| w.people[a].player.overall().total_cmp(&w.people[b].player.overall()))
+        .max_by(|&a, &b| w.people[a].player.overall().same_cmp(&w.people[b].player.overall()))
         .or_else(|| {
             r.iter()
                 .copied()
-                .max_by(|&a, &b| super::takeover::standing(w, a).total_cmp(&super::takeover::standing(w, b)))
+                .max_by(|&a, &b| super::takeover::standing(w, a).same_cmp(&super::takeover::standing(w, b)))
         })
 }
 
@@ -117,7 +118,7 @@ fn key_player(w: &World, team: Team) -> Option<usize> {
 fn battle(w: &World, team: Team) -> Option<(usize, usize)> {
     let mut qbs: Vec<usize> =
         team.roster(w).into_iter().filter(|&i| w.people[i].player.position == crate::positions::Position::QB).collect();
-    qbs.sort_by(|&a, &b| w.people[b].player.overall().total_cmp(&w.people[a].player.overall()));
+    qbs.sort_by(|&a, &b| w.people[b].player.overall().same_cmp(&w.people[a].player.overall()));
     match qbs.as_slice() {
         [a, b, ..] if (w.people[*a].player.overall() - w.people[*b].player.overall()).abs() < 2.5 => Some((*a, *b)),
         _ => None,

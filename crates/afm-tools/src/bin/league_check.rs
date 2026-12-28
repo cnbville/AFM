@@ -23,6 +23,7 @@ use afm_engine::game::GameTeam;
 use afm_engine::game::roster::{GamePlayer, depth_chart, starters};
 use afm_engine::player::Level;
 use afm_engine::positions::{Position, overall_for, raw_weight};
+use afm_engine::same::Same;
 use afm_engine::tendencies::Tend;
 use afm_tools::league::{STAFF, staff_rows};
 
@@ -48,7 +49,7 @@ fn division(name: &str) -> (Level, &'static str) {
 fn mean_sd(v: &[f64]) -> (f64, f64) {
     let n = v.len().max(1) as f64;
     let m = v.iter().sum::<f64>() / n;
-    (m, (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / n).sqrt())
+    (m, (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / n).sqrt())
 }
 
 /// The men at each position's places on the depth charts.
@@ -243,7 +244,7 @@ fn table(level: Level, teams: &mut [GameTeam]) {
                 .filter(|&&i| t.players[i].position == pos)
                 .map(|&i| overall_for(pos, &t.players[i].attrs))
                 .collect();
-            v.sort_by(|a, b| b.total_cmp(a));
+            v.sort_by(|a, b| b.same_cmp(a));
             per.push(v);
         }
         rooms.push((pos, per));

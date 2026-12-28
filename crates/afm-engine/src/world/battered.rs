@@ -20,6 +20,7 @@ use crate::game::rules::{TRAIT_STEP, trait_norm};
 use crate::game::talk;
 use crate::player::{Level, Player};
 use crate::positions::Position;
+use crate::same::Same;
 use std::collections::BTreeMap;
 
 /// Last week's hits stay with him this many days: a week's game, and a
@@ -179,7 +180,7 @@ impl Book {
         let least = far * STARTER[kind(grade)] as f64;
         let of = |m: &&Season| m.season == season && m.grade == grade && m.dropbacks as f64 >= least;
         let mut v: Vec<f64> = self.men.values().filter(of).map(|m| m.share()).collect();
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         v
     }
 }

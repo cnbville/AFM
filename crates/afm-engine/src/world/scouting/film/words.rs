@@ -234,7 +234,14 @@ pub fn mark(stage: crate::world::Stage, a: Attr) -> f64 {
 /// 0 a liability, 1 poor, 2 ordinary, 3 good, 4 a standout, against the
 /// level's mark.
 pub fn band(truth: f64, mark: f64) -> usize {
-    let z = (truth - mark) / 7.0;
+    band_at((truth - mark) / BAND)
+}
+
+/// Rating points in one spread of `band_at`.
+pub const BAND: f64 = 7.0;
+
+/// The same from how many spreads over the usual man he is.
+pub fn band_at(z: f64) -> usize {
     if z >= 1.2 {
         4
     } else if z >= 0.4 {
@@ -638,7 +645,8 @@ pub fn short(a: Attr) -> String {
 }
 
 /// After the whistle (SK51): what he does in the seconds after the play,
-/// from who he is. `went_well` is how the snap went for him.
+/// from who he is on the field (his work in the week isn't on film).
+/// `went_well` is how the snap went for him.
 pub fn after(p: &crate::player::Player, went_well: bool, salt: f64) -> Option<&'static str> {
     let pe = &p.personality;
     let t = &pe.traits;
@@ -660,7 +668,7 @@ pub fn after(p: &crate::player::Player, went_well: bool, salt: f64) -> Option<&'
         }
     } else if temper >= 15.0 {
         "Slaps the turf and has words with the official."
-    } else if pe.love_of_game <= 7.0 || pe.work_ethic <= 7.0 {
+    } else if pe.love_of_game <= 7.0 {
         "Walks back slowly, head down."
     } else if lead >= 14.0 {
         "Gathers the others and takes the blame himself."

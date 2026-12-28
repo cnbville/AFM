@@ -12,6 +12,7 @@
 use super::{Status, money};
 use crate::league::depth_slots;
 use crate::positions::{POSITION_COUNT, Position};
+use crate::same::Same;
 use crate::world::World;
 
 /// One position's room in a club's camp.
@@ -185,7 +186,7 @@ pub(crate) fn qb_coverage(w: &World, t: usize) -> u8 {
         .filter(|s| s.stats.att >= 200)
         .map(efficiency)
         .collect();
-    league.sort_by(f64::total_cmp);
+    league.sort_by(f64::same_cmp);
     let median = league.get(league.len() / 2).copied().unwrap_or(6.0);
     let Some(club) = w.clubs.get(t) else { return 0 };
     let mut best = 0;

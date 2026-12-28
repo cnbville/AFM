@@ -20,6 +20,7 @@ use super::{
     CLOSE_BY, CLOSE_FEW_BY, CLOSE_MANY, COLD, COMMIT_BY, COMMITS_BY, DONOR_WARM, Decides, Factor, Frame, HAND_BAR,
     Hand, Leverage, MARKET_BY, Part, WANTED, push, sum,
 };
+use crate::same::Same;
 use crate::world::World;
 use crate::world::bar;
 use crate::world::coach::{Job, Role};
@@ -512,7 +513,7 @@ fn your_way_out(w: &World, you: usize, job: Job, team: Team, f: &mut Vec<Factor>
             .offers
             .iter()
             .filter(|o| o.employer != job.employer && o.until >= today)
-            .max_by(|a, b| a.prestige.total_cmp(&b.prestige));
+            .max_by(|a, b| a.prestige.same_cmp(&b.prestige));
         if let Some(o) = offer {
             push(
                 f,

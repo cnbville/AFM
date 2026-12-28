@@ -17,6 +17,7 @@
 
 use super::holder;
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Employer, Role};
 use crate::world::folk::coach_key;
@@ -101,7 +102,7 @@ pub(crate) fn in_head(w: &World, c: usize, head: usize) -> f64 {
         return f64::from(t);
     }
     // Time together builds it, most of it in the first few years.
-    let years = 0.2 * (1.0 - (-years_under(w, c, head) / 3.0).exp());
+    let years = 0.2 * (1.0 - (-years_under(w, c, head) / 3.0).same_exp());
     let tree = if w.coaches[c].mentor == Some(head) { 0.05 } else { 0.0 };
     // How the two get on: what no record shows, the same every time it's
     // asked.
@@ -151,7 +152,7 @@ fn sign_lean(w: &World, c: usize, raise: f64) -> f64 {
     let wary = 0.1 * key_normal(w.options.seed as u64 ^ 0x51_67ED ^ ((w.year as u64) << 24), c as u64);
     0.35 + 1.5 * (in_head(w, c, h) - TYPICAL)
         + 0.02 * (co.personality.loyalty - 10.0)
-        + 0.6 * raise.max(0.1).ln()
+        + 0.6 * raise.max(0.1).same_ln()
         + if co.age >= 50 { 0.05 } else { 0.0 }
         + wary
 }
@@ -165,6 +166,6 @@ pub(crate) fn signs(w: &World, c: usize, raise: f64) -> bool {
 /// reason (half again his pay) would.
 pub(crate) fn sign_price(w: &World, c: usize) -> Option<f64> {
     let short = -sign_lean(w, c, 1.0);
-    let raise = ((short.max(0.0) + 0.01) / 0.6).exp();
+    let raise = ((short.max(0.0) + 0.01) / 0.6).same_exp();
     (raise <= 1.5).then_some(raise)
 }

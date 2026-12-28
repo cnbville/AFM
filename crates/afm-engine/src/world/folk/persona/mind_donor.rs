@@ -34,6 +34,7 @@
 use super::Them;
 use super::mind::{CoachWord, Conflict, Event, Frame, Means, MoneySaid, Move, Source, Standing, trust_after};
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::capital::book::{self, Part, Waits, Way};
 use crate::world::capital::donors::ROOMS;
@@ -132,7 +133,7 @@ pub fn round_money(x: f64) -> f64 {
     if x < 1.0 {
         return 0.0;
     }
-    let step = 10f64.powi(x.log10().floor() as i32 - 1);
+    let step = 10f64.same_powi(x.same_log10().floor() as i32 - 1);
     (x / step).round() * step
 }
 

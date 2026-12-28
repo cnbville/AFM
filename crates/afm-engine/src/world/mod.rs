@@ -28,6 +28,7 @@ pub mod charts;
 pub(crate) mod chemistry;
 pub(crate) mod clock;
 pub mod observed;
+use crate::same::Same;
 pub use clock::{Back, Holiday, portal_windows_for};
 pub mod big_days;
 pub mod class_rank;
@@ -1124,6 +1125,10 @@ pub struct World {
     /// (speed lane SP5, `recruiting::PaidScope`). Not saved.
     #[serde(skip)]
     pub(crate) paid_memo: recruiting::PaidMemo,
+    /// The usual man's effort by level and position, for the words your
+    /// staff and the tape use (`scouting::effort`). Not saved.
+    #[serde(skip)]
+    pub(crate) usual_effort: scouting::effort::Memo,
     /// Trial tooling, see `WorldOptions::keep_game_log`.
     /// Trial tooling only: not saved (`save.rs`).
     #[serde(skip)]
@@ -2161,6 +2166,7 @@ impl World {
             typed_talks: false,
             live_coaches: Default::default(),
             paid_memo: Default::default(),
+            usual_effort: Default::default(),
             rules: changes.rules(year),
             dates,
             prev_dates: None,
@@ -2752,8 +2758,8 @@ impl World {
         };
         let n = self.people.len() - start;
         let mean = self.people[start..].iter().map(rooted).sum::<f64>() / n.max(1) as f64;
-        let sd =
-            (self.people[start..].iter().map(|p| (rooted(p) - mean).powi(2)).sum::<f64>() / n.max(1) as f64).sqrt();
+        let sd = (self.people[start..].iter().map(|p| (rooted(p) - mean).same_powi(2)).sum::<f64>() / n.max(1) as f64)
+            .sqrt();
         let fam: f64 = if n >= 50 && sd > 1e-6 { 0.6 } else { 0.0 };
         for person in &mut self.people[start..] {
             let id = person.player.id as u64;
@@ -3152,7 +3158,7 @@ fn culture_shift(signee_share: f64, program_share: f64) -> f64 {
     }
     let ratio = (signee_share / program_share).max(0.02);
     // Tail mass above t=2.23 shifts by about exp(2.4 * shift) for small shifts.
-    clamp(ratio.ln() / 2.6, -0.6, 0.5)
+    clamp(ratio.same_ln() / 2.6, -0.6, 0.5)
 }
 
 /// One new boy at a high school: born, grown up, his family and his

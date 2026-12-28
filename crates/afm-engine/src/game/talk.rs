@@ -29,6 +29,7 @@ use super::rules::TRAIT_STEP;
 use crate::attributes::Attr;
 use crate::player::Level;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::tendencies::Tend;
 
 /// What you do with the room (the one-on-one's moves, and the captain).
@@ -472,7 +473,7 @@ impl Pulse {
             rattle: 0.0,
             sour: 0.0,
             spot: l.spot as f64,
-            keep: 0.5f64.powf(1.0 / (l.half_life as f64).max(4.0)),
+            keep: 0.5f64.same_powf(1.0 / (l.half_life as f64).max(4.0)),
             stand: Stand::default(),
         }
     }
@@ -1286,7 +1287,7 @@ pub fn weights(team: &GameTeam) -> Vec<f64> {
         at.sort_by(|&a, &b| {
             let ra = team.players[a].spot_r[team.players[a].spot.index()];
             let rb = team.players[b].spot_r[team.players[b].spot.index()];
-            rb.total_cmp(&ra)
+            rb.same_cmp(&ra)
         });
         for &i in at.iter().take(starters(pos)) {
             w[i] = 1.0;
@@ -1309,7 +1310,7 @@ pub fn captains(team: &GameTeam, day: &Day) -> Vec<usize> {
             let p = &team.players[i];
             p.personality.traits.leadership as f64 + 0.6 * p.experience.min(5.0)
         };
-        s(b).total_cmp(&s(a))
+        s(b).same_cmp(&s(a))
     });
     v.truncate(2);
     v
@@ -1502,7 +1503,7 @@ pub fn word_trust(l: &Landing, pick: &Pick) -> f32 {
 pub fn normal(seed: u64, k: u64) -> f64 {
     let u1 = uniform(seed, k.wrapping_mul(2).wrapping_add(1)).max(1e-12);
     let u2 = uniform(seed, k.wrapping_mul(2).wrapping_add(2));
-    (-2.0 * u1.ln()).sqrt() * (std::f64::consts::TAU * u2).cos()
+    (-2.0 * u1.same_ln()).sqrt() * (std::f64::consts::TAU * u2).same_cos()
 }
 
 pub fn uniform(seed: u64, k: u64) -> f64 {
@@ -1650,13 +1651,13 @@ pub fn note(team: &GameTeam, ls: &[Landing], side: usize, halftime: bool) -> Roo
         .zip(&w)
         .map(|(l, k)| {
             let keep = Pulse::of(l).keep;
-            k * l.lift as f64 * (1.0 - keep.powi(30)) / (30.0 * (1.0 - keep).max(1e-6))
+            k * l.lift as f64 * (1.0 - keep.same_powi(30)) / (30.0 * (1.0 - keep).max(1e-6))
         })
         .sum::<f64>()
         / n;
     let mut moved: Vec<usize> = (0..ls.len()).filter(|&i| w[i] >= 1.0).collect();
     let size = |i: usize| (ls[i].lift + 0.3 * ls[i].poise).abs() + if ls[i].why.worry() { 0.15 } else { 0.0 };
-    moved.sort_by(|&a, &b| size(b).total_cmp(&size(a)));
+    moved.sort_by(|&a, &b| size(b).same_cmp(&size(a)));
     let worries = (0..ls.len()).filter(|&i| w[i] >= 1.0 && ls[i].why.worry()).count() as u16;
     RoomNote {
         side: side as u8,
@@ -1752,7 +1753,7 @@ mod tests {
             p.fade();
         }
         assert!((p.power - 1.0).abs() < 1e-9 && (p.fine + 0.5).abs() < 1e-9, "half gone after its half-life");
-        assert!((p.flinch - 2.0 * FLINCH_KEEP.powi(10)).abs() < 1e-9);
+        assert!((p.flinch - 2.0 * FLINCH_KEEP.same_powi(10)).abs() < 1e-9);
         // The fine work's cost reads on Discipline and Concentration too.
         assert!(p.focus20() < 0.0);
     }

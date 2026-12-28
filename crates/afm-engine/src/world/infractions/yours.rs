@@ -39,6 +39,7 @@
 //!
 //! Every size here is proposed, not confirmed.
 
+use crate::same::Same;
 use std::collections::HashSet;
 
 use super::case::{self, Path, Stage};
@@ -1059,7 +1060,7 @@ fn answer_interview(w: &mut World, s: &mut Scene, code: u32) {
 fn answers(m: &Makeup, part: Part, inside: bool, lean: f64, staff: bool, (s, key): (u64, u64)) -> Said {
     let loyal = if inside { LOYAL * Makeup::z(m.loyalty) } else { 0.0 };
     let z = truth_base(part) + HONEST * Makeup::z(m.honesty) + lean - loyal;
-    if key_uniform(s, key) < 1.0 / (1.0 + (-z).exp()) {
+    if key_uniform(s, key) < 1.0 / (1.0 + (-z).same_exp()) {
         Said::Truth
     } else if staff && key_uniform(s ^ 0x1, key) < REFUSE {
         Said::Refused
@@ -1634,7 +1635,7 @@ fn candidates(w: &World, j: usize) -> Vec<usize> {
         .copied()
         .flatten()
         .filter(|c| !v.contains(c))
-        .max_by(|&a, &b| w.coaches[a].reputation.total_cmp(&w.coaches[b].reputation))
+        .max_by(|&a, &b| w.coaches[a].reputation.same_cmp(&w.coaches[b].reputation))
     {
         v.push(b);
     }

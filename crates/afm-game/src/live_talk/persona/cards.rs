@@ -2,6 +2,7 @@
 //! the world in words and tags only (`card.rs`'s rule: no field for
 //! potential, true ratings, hidden numbers or the depth chart).
 
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::folk::persona::ear::{Confirm, Ends, Turn};
 use afm_engine::world::folk::persona::negotiate;
@@ -546,7 +547,7 @@ fn landed(w: &World, me: Them, him: Them, t: &Turn, wants: &[afm_engine::world::
     }
     let hits: Vec<&Sized> = t.hits.iter().filter(his).collect();
     let pressed = |h: &&&Sized| h.hit.how == How::Pressed;
-    if let Some(h) = hits.iter().filter(|h| size(h) > 0.0 && !pressed(h)).max_by(|a, b| size(a).total_cmp(&size(b))) {
+    if let Some(h) = hits.iter().filter(|h| size(h) > 0.0 && !pressed(h)).max_by(|a, b| size(a).same_cmp(&size(b))) {
         parts.push(say(h));
     }
     if let Some(h) = hits.iter().find(pressed) {
@@ -555,7 +556,7 @@ fn landed(w: &World, me: Them, him: Them, t: &Turn, wants: &[afm_engine::world::
     if let Some(h) = hits.iter().find(|h| h.hit.how == How::Straight) {
         parts.push(say(h));
     }
-    if let Some(h) = hits.iter().filter(|h| size(h) < 0.0 && !pressed(h)).min_by(|a, b| size(a).total_cmp(&size(b))) {
+    if let Some(h) = hits.iter().filter(|h| size(h) < 0.0 && !pressed(h)).min_by(|a, b| size(a).same_cmp(&size(b))) {
         parts.push(say(h));
     }
     if t.dodged {
@@ -1847,9 +1848,9 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
         .filter(|h| h.hit.on == him && ((h.trust + h.mood).abs() > 0.005 || pressed(h)) && !dodge(h) && !manner(h))
         .filter(|h| items::known(w, him, &h.hit.item) && !items::short(w, him, &h.hit.item).is_empty())
         .collect();
-    let best = hits.iter().filter(|h| size(h) > 0.0 && !pressed(h)).max_by(|a, b| size(a).total_cmp(&size(b)));
+    let best = hits.iter().filter(|h| size(h) > 0.0 && !pressed(h)).max_by(|a, b| size(a).same_cmp(&size(b)));
     let fair = hits.iter().find(|h| pressed(h));
-    let worst = hits.iter().filter(|h| size(h) < 0.0 && !pressed(h)).min_by(|a, b| size(a).total_cmp(&size(b)));
+    let worst = hits.iter().filter(|h| size(h) < 0.0 && !pressed(h)).min_by(|a, b| size(a).same_cmp(&size(b)));
     for h in best.into_iter().chain(fair).chain(worst) {
         // A challenge his own numbers back (leverage lane LV1).
         use afm_engine::world::folk::persona::ear::How;

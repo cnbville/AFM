@@ -1,6 +1,7 @@
 //! Running the tests: arms, the shared baseline, bands, verdicts against
 //! real numbers, and the reports.
 
+use afm_engine::same::Same;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::time::Instant;
@@ -558,7 +559,7 @@ fn slope_verdict(e: &Diff, dx: f64, r: Band, real_kind: &str) -> Verdict {
     if overlap {
         return v(format!("at the edge of the real band ({eng}; {rl})"), false);
     }
-    if r.clear() && b.signum() != r.b.signum() {
+    if r.clear() && b.same_signum() != r.b.same_signum() {
         return v(format!("MISS: the wrong way ({eng}; {rl})"), true);
     }
     let k = if r.b.abs() > 1e-9 { b / r.b } else { f64::INFINITY };
@@ -593,7 +594,7 @@ fn sign_word(d: &Diff, want: f64) -> Option<Verdict> {
     }
     Some(if !d.clear() {
         v("no clear effect (expected one)".into(), true)
-    } else if d.d.signum() == want {
+    } else if d.d.same_signum() == want {
         v("points the right way".into(), false)
     } else {
         v("MISS: points the wrong way".into(), true)
@@ -828,7 +829,7 @@ pub fn report(cx: &Ctx, tr: &TestRun, base: Option<&Rows>, real: &Real) -> Out {
             .filter(|(_, a)| afm_engine::positions::weight(p0, *a) > 0.0)
             .map(|(k, a)| (rh.attrs[k] - rl.attrs[k], a))
             .collect();
-        gaps.sort_by(|a, b| b.0.abs().total_cmp(&a.0.abs()));
+        gaps.sort_by(|a, b| b.0.abs().same_cmp(&a.0.abs()));
         let brings: Vec<String> = gaps.iter().take(8).map(|(d, a)| format!("{a:?} {d:+.1}")).collect();
         let _ = writeln!(
             md,

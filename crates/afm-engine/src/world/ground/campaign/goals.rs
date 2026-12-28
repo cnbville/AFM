@@ -17,6 +17,7 @@
 //! pick (proposed, not confirmed).
 
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::data::Division;
 use crate::world::ground::{areas, standing};
 use crate::world::{World, class_rank};
@@ -1058,7 +1059,7 @@ fn ranked(w: &World, class: i32, keep: impl Fn(&crate::world::Person) -> bool) -
         .filter(|(_, p)| p.class_of == class && keep(p))
         .map(|(i, p)| (p.stars, p.cal.service_read.get().unwrap_or(0.0), p.player.id, i))
         .collect();
-    v.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.total_cmp(&a.1)).then(a.2.cmp(&b.2)));
+    v.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.same_cmp(&a.1)).then(a.2.cmp(&b.2)));
     v.into_iter().map(|x| x.3).collect()
 }
 
@@ -1167,7 +1168,7 @@ pub fn campus_area(w: &World, prog: usize) -> Option<u16> {
         .enumerate()
         .filter(|(_, a)| a.state == st)
         .min_by(|a, b| {
-            crate::world::geo::miles_between(c, a.1.center).total_cmp(&crate::world::geo::miles_between(c, b.1.center))
+            crate::world::geo::miles_between(c, a.1.center).same_cmp(&crate::world::geo::miles_between(c, b.1.center))
         })
         .map(|(k, _)| k as u16)
 }
@@ -1190,7 +1191,7 @@ fn top_ten(w: &World) -> Vec<usize> {
         .filter(|(_, p)| p.division == Division::FBS)
         .map(|(j, p)| (p.prestige, j))
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.into_iter().take(10).map(|x| x.1).collect()
 }
 
@@ -1346,7 +1347,7 @@ pub fn read(w: &World, prog: usize, a: &Aim, class: i32) -> Read {
             let c = areas::campus(w, prog);
             let near = (0..w.high_schools.len()).filter(|&h| w.high_schools[h].state == st).min_by(|&a, &b| {
                 crate::world::geo::miles_between(c, areas::school_place(w, a))
-                    .total_cmp(&crate::world::geo::miles_between(c, areas::school_place(w, b)))
+                    .same_cmp(&crate::world::geo::miles_between(c, areas::school_place(w, b)))
             });
             let Some(h0) = near else { return Read::of(0.0, "no county") };
             let county = w.high_schools[h0].county.clone();

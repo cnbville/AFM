@@ -4,6 +4,7 @@
 //! and changes nothing in them; the film keeps each throw; your games keep
 //! the names of players who leave; saves written before lane 9 load.
 
+use crate::same::Same;
 use std::cmp::Ordering;
 
 use crate::game::synthetic::synthetic_league;
@@ -266,7 +267,7 @@ fn win_chance_is_calibrated_on_engine_games() {
             for pl in r.stats.plays.iter().filter(|x| x.offense <= 1) {
                 let x = home_before(&p, pl, home);
                 assert!((0.0..=1.0).contains(&x), "{level:?}: {x}");
-                brier += (x - won).powi(2);
+                brier += (x - won).same_powi(2);
                 n += 1;
                 let b = ((x * 5.0) as usize).min(4);
                 bins[b].0 += x;

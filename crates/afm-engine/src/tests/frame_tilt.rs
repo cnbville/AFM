@@ -11,6 +11,7 @@ use crate::athlete::{create, playing_weight};
 use crate::attributes::Attr;
 use crate::positions::{Position, overall_for};
 use crate::rng::Rng;
+use crate::same::Same;
 
 /// Points of `a` per 10 lb of the weight his frame plays at, and per inch of height, at the
 /// same overall among a spot's new boys' ceilings.
@@ -35,8 +36,9 @@ fn slopes(pos: Position, attrs: &[Attr]) -> Vec<(Attr, f64, f64)> {
         let (ma, mb) = (m(a), m(b));
         a.iter().zip(b).map(|(x, y)| (x - ma) * (y - mb)).sum::<f64>()
     };
-    let held =
-        |x: &[f64], y: &[f64]| (c(x, y) * c(&o, &o) - c(&o, y) * c(x, &o)) / (c(x, x) * c(&o, &o) - c(x, &o).powi(2));
+    let held = |x: &[f64], y: &[f64]| {
+        (c(x, y) * c(&o, &o) - c(&o, y) * c(x, &o)) / (c(x, x) * c(&o, &o) - c(x, &o).same_powi(2))
+    };
     attrs
         .iter()
         .map(|&a| {

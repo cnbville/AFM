@@ -15,6 +15,7 @@
 //! as rare as it really is at that level: almost never at a Power 4
 //! school, one team in five in the FCS.
 
+use crate::same::Same;
 /// A game on its way to a date.
 pub(super) struct Fixture {
     pub home: usize,
@@ -354,7 +355,7 @@ pub(super) fn deal(games: &mut [Fixture], sides: &[Side], weeks: usize, seed: u6
         let worse: f32 = after.iter().zip(&touched).map(|(a, &p)| a - d.now[p]).sum();
         let done = t as f32 / tries as f32;
         let loose = if done < SETTLING { LOOSE + (1.0 - LOOSE) * done / SETTLING } else { 1.0 };
-        if worse <= 0.0 || dice < (-worse / loose).exp() {
+        if worse <= 0.0 || dice < (-worse / loose).same_exp() {
             for (&p, &a) in touched.iter().zip(&after) {
                 d.now[p] = a;
             }

@@ -11,6 +11,7 @@ use super::super::terms::Weighed;
 use super::super::wants::{Boil, Heat, Patience, Want, Willing};
 use super::store::Open;
 use crate::player::Trait;
+use crate::same::Same;
 use crate::world::World;
 
 /// Heat at which he boils over. Proposed, not confirmed.
@@ -56,9 +57,9 @@ pub enum Progress {
 pub fn repeat_wear(relationships: f32) -> f32 {
     let r = relationships.clamp(1.0, 20.0);
     if r >= REPEAT_MID {
-        REPEAT_TOP.powf((r - REPEAT_MID) / (20.0 - REPEAT_MID))
+        REPEAT_TOP.same_powf((r - REPEAT_MID) / (20.0 - REPEAT_MID))
     } else {
-        REPEAT_BOTTOM.powf((REPEAT_MID - r) / (REPEAT_MID - 1.0))
+        REPEAT_BOTTOM.same_powf((REPEAT_MID - r) / (REPEAT_MID - 1.0))
     }
 }
 
@@ -326,7 +327,7 @@ impl Felt {
         if age >= FELT_LINES {
             return 0.0;
         }
-        let x = self.strength * FELT_FADE.powi(i32::from(age));
+        let x = self.strength * FELT_FADE.same_powi(i32::from(age));
         if x < FELT_TRACE { 0.0 } else { x }
     }
 
@@ -336,7 +337,7 @@ impl Felt {
             return 0;
         }
         // now = strength x FADE^age.
-        ((self.now / self.strength).ln() / FELT_FADE.ln()).round().clamp(0.0, 255.0) as u8
+        ((self.now / self.strength).same_ln() / FELT_FADE.same_ln()).round().clamp(0.0, 255.0) as u8
     }
 
     /// How far it opens (+) or closes (-) him on his life on `line`.
@@ -526,7 +527,7 @@ fn sources(w: &World, him: Them, who: Them, open: &Open, t: &Turn, wants: &[Want
     }
     // An offer: one he'd take, or would with more, on what he wants most
     // from it; a lowball a slight.
-    let top = wants.iter().max_by(|a, b| a.weight.total_cmp(&b.weight)).map(|x| x.kind);
+    let top = wants.iter().max_by(|a, b| a.weight.same_cmp(&b.weight)).map(|x| x.kind);
     for (_, wd) in &t.weighed {
         match (wd, top) {
             (Weighed::Yes, Some(k)) => out.push(on_want(Emotion::Glad, k, 0.8, Some(0.6))),
@@ -577,7 +578,7 @@ pub fn felt(w: &World, him: Them, who: Them, open: &Open, t: &Turn, wants: &[Wan
         .collect();
     // The strongest thing the line did each way; a line that cheers and
     // stings at once leaves the stronger, less the other.
-    let best = |good: bool| all.iter().filter(|x| x.0.feeling.good() == good).max_by(|a, b| a.3.total_cmp(&b.3));
+    let best = |good: bool| all.iter().filter(|x| x.0.feeling.good() == good).max_by(|a, b| a.3.same_cmp(&b.3));
     let new = match (best(true), best(false)) {
         (Some(a), Some(b)) if a.3 >= b.3 => Some((a, a.3 - b.3)),
         (Some(a), Some(b)) => Some((b, b.3 - a.3)),

@@ -6,6 +6,7 @@
 //! revenue; and with no athletic aid nobody is a counter, so no
 //! scholarship limit binds them and only boys who apply can sign there.
 
+use crate::same::Same;
 use crate::world::data::Division;
 use crate::world::finance::college as fin;
 use crate::world::ncaa::{self, Aid};
@@ -163,7 +164,7 @@ fn recruits_weigh_the_service_years_after_an_academy() {
         if ncaa::reserve_places(draft).is_none() {
             let other = if ncaa::active_first(draft) == 2 { 2021 } else { 2010 };
             let (a, b) = (ncaa::active_first(draft), ncaa::active_first(ncaa::known_draft(other)));
-            assert_eq!(a.cmp(&b).reverse(), ncaa::pro_door(season).total_cmp(&ncaa::pro_door(other)), "{season}");
+            assert_eq!(a.cmp(&b).reverse(), ncaa::pro_door(season).same_cmp(&ncaa::pro_door(other)), "{season}");
         }
     }
     assert!(ncaa::pro_door(2003) < ncaa::pro_door(2010));

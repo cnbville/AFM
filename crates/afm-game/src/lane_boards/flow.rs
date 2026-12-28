@@ -7,6 +7,7 @@
 use afm_engine::calendar::{Date, Level as CalLevel};
 use afm_engine::game::stats::{GameStats, PlayRecord, PlayType};
 use afm_engine::game::win_chance::{self, Params};
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::season_page::{self, Held};
 use afm_engine::world::seat::SeatGame;
@@ -193,7 +194,7 @@ pub fn board(w: &World, k: usize) -> Reply {
             swings.push((d, i));
         }
     }
-    swings.sort_by(|a, b| b.0.abs().total_cmp(&a.0.abs()));
+    swings.sort_by(|a, b| b.0.abs().same_cmp(&a.0.abs()));
     let mut picked: Vec<usize> = swings.iter().filter(|x| x.0.abs() >= 0.04).take(5).map(|x| x.1).collect();
     picked.sort();
     let letters = ["A", "B", "C", "D", "E"];
@@ -227,8 +228,8 @@ pub fn board(w: &World, k: usize) -> Reply {
         .collect();
     // The low and high points of ours before the final whistle, with the
     // time left then.
-    let low = series.iter().min_by(|a, b| a.2.total_cmp(&b.2)).copied();
-    let high = series.iter().max_by(|a, b| a.2.total_cmp(&b.2)).copied();
+    let low = series.iter().min_by(|a, b| a.2.same_cmp(&b.2)).copied();
+    let high = series.iter().max_by(|a, b| a.2.same_cmp(&b.2)).copied();
     series.push((plays.last().map_or(0, |r| r.n + 1), end_t, fin, plays.last().copied().unwrap_or(&s.plays[0])));
     let point = |x: Option<(u32, f64, f64, &PlayRecord)>| {
         x.map(|(n, t, p, r)| {

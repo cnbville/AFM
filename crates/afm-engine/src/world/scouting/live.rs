@@ -8,6 +8,7 @@
 //! your calls with the bonus and guarantee you set (topic 12).
 
 use super::super::recruiting::{self, DraftRun};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::pro::climb::{self, Swap};
 use crate::world::pro::scouts::Offer;
@@ -386,7 +387,7 @@ pub fn staff_choice(w: &World, l: &LiveDraft) -> Option<u32> {
         .map(|k| l.run.pool[k].0)
         .chain(board.moved.iter().filter_map(|x| left.get(&x.0).copied()))
         .filter_map(value)
-        .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
+        .max_by(|a, b| a.1.same_cmp(&b.1).then(b.0.cmp(&a.0)))
         .or_else(|| l.run.pool.iter().find_map(|&(i, _)| value(i)))
         .map(|x| x.0)
 }
@@ -625,11 +626,11 @@ pub fn default_pfa(w: &World, l: &LiveDraft) -> Vec<(u32, u32, u32)> {
     let min_pay = crate::world::pro::money::minimum(l.run.year, 0);
     let ids: Vec<u32> = order.into_iter().filter(|id| !w.scouting.board.is_dnd(*id)).take(n).collect();
     let k = ids.len();
-    let total: f64 = (0..k).map(|j| ((k - j) as f64).powi(2)).sum::<f64>().max(1.0);
+    let total: f64 = (0..k).map(|j| ((k - j) as f64).same_powi(2)).sum::<f64>().max(1.0);
     ids.into_iter()
         .enumerate()
         .map(|(j, id)| {
-            let bonus = pool * ((k - j) as f64).powi(2) / total;
+            let bonus = pool * ((k - j) as f64).same_powi(2) / total;
             let gtd = match j {
                 0 => 0.5,
                 1 => 0.3,

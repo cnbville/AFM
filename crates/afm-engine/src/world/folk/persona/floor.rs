@@ -40,6 +40,7 @@ use super::talk::{self, hits};
 use super::wants::{Boil, WantKind};
 use crate::calendar::Date;
 use crate::player::Trait;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Group as Pos, Role};
 use crate::world::folk::claims::{self, Kind, Ref, Whose};
@@ -595,7 +596,7 @@ pub fn shared(w: &World, room: &Room) -> Vec<Shared> {
     let need = if crowd::big(room) { SHARE_FULL } else { SHARE_SMALL };
     out.retain(|q| q.men.len() >= need);
     for q in out.iter_mut() {
-        q.men.sort_by(|a, b| b.1.total_cmp(&a.1));
+        q.men.sort_by(|a, b| b.1.same_cmp(&a.1));
     }
     out
 }
@@ -661,7 +662,7 @@ pub fn pick(w: &World, s: Option<&Scene>, room: &Room, o: &Open, questions: &[Sh
                 * standing(w, x, &leads, big)
                 * (0.4 + talk::trust_of(w, x))
                 * room_k
-                * ASKED_AGAIN.powi(again);
+                * ASKED_AGAIN.same_powi(again);
             if best.is_none_or(|b| v > b.0) {
                 best = Some((v, k, x, stake));
             }
@@ -765,7 +766,7 @@ fn held(w: &World, room: &Room, reading: &Reading, o: &Open, ask: Option<&Asked>
             (worry >= crowd::WORRY).then_some((x, worry))
         })
         .collect();
-    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1));
     v.into_iter().take(3).map(|x| x.0).collect()
 }
 

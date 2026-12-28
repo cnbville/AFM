@@ -4,6 +4,7 @@
 //! flights cost the week's money; the metro trip in the spring; the news
 //! you keep follows the areas your men worked and the places of your finds.
 
+use crate::same::Same;
 use std::collections::HashSet;
 
 use crate::calendar::{Date, Weekday};
@@ -26,7 +27,7 @@ fn seat() -> (World, usize) {
 fn far_metro(w: &World, prog: usize) -> u16 {
     (0..areas::table().len() as u16)
         .filter(|&a| areas::schools_a_day(a) >= plan::METRO_SCHOOLS && areas::trip_to_area(w, prog, a).flight())
-        .max_by(|x, y| areas::area(*x).near.total_cmp(&areas::area(*y).near).then(y.cmp(x)))
+        .max_by(|x, y| areas::area(*x).near.same_cmp(&areas::area(*y).near).then(y.cmp(x)))
         .expect("a far metro")
 }
 
@@ -39,7 +40,7 @@ fn into_area(w: &mut World, prog: usize, area: u16, n: usize) -> Vec<usize> {
         .filter(|&h| w.high_schools[h].state != home && w.high_schools[h].coach.is_some())
         .collect();
     let miles = |h: usize| crate::world::geo::miles(st, w.high_schools[h].state);
-    v.sort_by(|&a, &b| miles(a).total_cmp(&miles(b)).then(a.cmp(&b)));
+    v.sort_by(|&a, &b| miles(a).same_cmp(&miles(b)).then(a.cmp(&b)));
     v.truncate(n);
     assert_eq!(v.len(), n, "schools to move");
     for &h in &v {
@@ -169,7 +170,7 @@ fn the_map_reads_talent_and_your_pull_with_footprint_one_part_of_it() {
 /// The map's five biggest areas, for a failure's message.
 fn top(v: &[f64]) -> Vec<(usize, String)> {
     let mut i: Vec<usize> = (0..v.len()).collect();
-    i.sort_by(|a, b| v[*b].total_cmp(&v[*a]));
+    i.sort_by(|a, b| v[*b].same_cmp(&v[*a]));
     i.into_iter().take(5).map(|a| (a, format!("{:.2}", v[a]))).collect()
 }
 

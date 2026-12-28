@@ -5,6 +5,7 @@
 //! there, and a personnel staffer on a state studies its film instead of
 //! his share of the board.
 
+use crate::same::Same;
 use std::collections::HashSet;
 
 use crate::calendar::{Date, Period, Weekday};
@@ -182,7 +183,7 @@ fn an_nfl_scout_on_cross_checks_takes_the_top_of_your_board() {
                 w.clubs[t].files.iter().filter(|(_, v)| v.iter().any(|l| l.who == k)).map(|(&id, _)| id).collect();
             let mut v: Vec<(f64, u32)> =
                 g.into_iter().filter(|(id, _)| !mine.contains(id)).map(|(id, g)| (g, id)).collect();
-            v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
             v.into_iter().take(3).map(|x| x.1).collect()
         };
         dept::day(&mut w, d);

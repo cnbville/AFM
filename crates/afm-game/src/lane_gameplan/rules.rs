@@ -16,6 +16,7 @@ use afm_engine::game::tables::real_fourth_go_share;
 use afm_engine::game::win_chance::{Params, State};
 use afm_engine::game::{GamePlayer, PlayType, Rules};
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::live_seat::GameRules;
@@ -79,8 +80,8 @@ fn kicker(s: &Seat) -> Option<&GamePlayer> {
         .players
         .iter()
         .filter(|p| p.position == Position::K)
-        .max_by(|a, b| fg_make(a, 40.0).total_cmp(&fg_make(b, 40.0)))
-        .or_else(|| s.team.players.iter().max_by(|a, b| a.a(Attr::KickPower).total_cmp(&b.a(Attr::KickPower))))
+        .max_by(|a, b| fg_make(a, 40.0).same_cmp(&fg_make(b, 40.0)))
+        .or_else(|| s.team.players.iter().max_by(|a, b| a.a(Attr::KickPower).same_cmp(&b.a(Attr::KickPower))))
 }
 
 /// One cell's numbers, tied at the half with every timeout: what the game

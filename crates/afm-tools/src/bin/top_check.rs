@@ -10,6 +10,7 @@ use afm_engine::attributes::Attr;
 use afm_engine::career::{CohortOptions, simulate_cohort};
 use afm_engine::player::Player;
 use afm_engine::positions::weight;
+use afm_engine::same::Same;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -130,7 +131,7 @@ fn main() {
                     .collect();
                 let w: f64 = ks.iter().map(|k| k.0).sum();
                 let m = ks.iter().map(|k| k.0 * k.1).sum::<f64>() / w;
-                (ks.iter().map(|k| k.0 * (k.1 - m).powi(2)).sum::<f64>() / w).sqrt()
+                (ks.iter().map(|k| k.0 * (k.1 - m).same_powi(2)).sum::<f64>() / w).sqrt()
             })
             .collect();
         let mean = sds.iter().sum::<f64>() / sds.len().max(1) as f64;

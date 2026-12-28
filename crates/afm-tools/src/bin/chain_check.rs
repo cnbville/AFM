@@ -15,6 +15,7 @@
 //! world on first (`afm_future`; with `AFM_HS_NAMES=off` every name is held
 //! where the build put it, for the comparison).
 
+use afm_engine::same::Same;
 use afm_engine::world::high_school::chain_why;
 use afm_engine::world::{Stage, World};
 use std::collections::BTreeMap;
@@ -165,7 +166,7 @@ fn ladder(w: &World) {
     }
     // Climbers and fallers.
     let mut order: Vec<usize> = (0..w.high_schools.len()).collect();
-    order.sort_by(|&a, &b| moved[b].total_cmp(&moved[a]));
+    order.sort_by(|&a, &b| moved[b].same_cmp(&moved[a]));
     let show = |h: usize| {
         let s = &w.high_schools[h];
         println!("  {} ({}): {}", w.school_name(h), w.states[s.state].code, chain_why(s, first));
@@ -192,7 +193,7 @@ fn ladder(w: &World) {
         sxy / (sxx * syy).sqrt().max(1e-9),
         {
             let mut v: Vec<f64> = w.high_schools.iter().map(|h| h.chain.made as f64).collect();
-            v.sort_by(|a, b| b.total_cmp(a));
+            v.sort_by(|a, b| b.same_cmp(a));
             let top: f64 = v.iter().take(v.len() / 10).sum();
             100.0 * top / v.iter().sum::<f64>().max(1e-9)
         }
@@ -216,7 +217,7 @@ fn state_table(w: &World, code: &str) {
         &schools.iter().map(|&h| (w.high_schools[h].prestige, score[h])).collect::<Vec<_>>(),
     );
     let mut rows: Vec<usize> = (0..schools.len()).collect();
-    rows.sort_by(|&a, &b| w.high_schools[schools[b]].prestige.total_cmp(&w.high_schools[schools[a]].prestige));
+    rows.sort_by(|&a, &b| w.high_schools[schools[b]].prestige.same_cmp(&w.high_schools[schools[a]].prestige));
     println!(
         "school                          score  college  power  nfl  prestige  built   name  enroll  real  form now"
     );
@@ -302,7 +303,7 @@ fn best(w: &World) {
                         (x, h)
                     })
                     .collect();
-                v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+                v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
                 v.into_iter().take(n).map(|x| x.1).collect()
             })
             .collect()
@@ -397,7 +398,7 @@ fn titles(w: &World) {
     }
     // The biggest names at the build: their share of the titles.
     let mut by_name: Vec<usize> = (0..won.len()).collect();
-    by_name.sort_by(|&a, &b| w.high_schools[b].chain.built.total_cmp(&w.high_schools[a].chain.built).then(a.cmp(&b)));
+    by_name.sort_by(|&a, &b| w.high_schools[b].chain.built.same_cmp(&w.high_schools[a].chain.built).then(a.cmp(&b)));
     let top = (by_name.len() / 100).max(1);
     let share: u32 = by_name.iter().take(top).map(|&h| won[h]).sum();
     println!(
@@ -464,8 +465,8 @@ fn corr(p: &[(f64, f64)]) -> f64 {
     let (mut sxy, mut sxx, mut syy) = (0.0, 0.0, 0.0);
     for &(x, y) in p {
         sxy += (x - mx) * (y - my);
-        sxx += (x - mx).powi(2);
-        syy += (y - my).powi(2);
+        sxx += (x - mx).same_powi(2);
+        syy += (y - my).same_powi(2);
     }
     sxy / (sxx * syy).sqrt().max(1e-12)
 }

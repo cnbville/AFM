@@ -227,7 +227,7 @@ impl<'tcx> Visitor<'tcx> for Compared<'_, '_, 'tcx> {
                 self.w.val(b).leaves(&mut self.parts);
             }
             ExprKind::MethodCall(s, r, args, _)
-                if matches!(s.ident.as_str(), "cmp" | "partial_cmp" | "total_cmp" | "eq" | "cmp_read") =>
+                if matches!(s.ident.as_str(), "cmp" | "partial_cmp" | "total_cmp" | "same_cmp" | "eq" | "cmp_read") =>
             {
                 self.w.val(r).leaves(&mut self.parts);
                 args.iter().for_each(|a| self.w.val(a).leaves(&mut self.parts));
@@ -237,7 +237,7 @@ impl<'tcx> Visitor<'tcx> for Compared<'_, '_, 'tcx> {
                     && let Res::Def(_, d) = self.w.tr.qpath_res(q, f.hir_id)
                     && matches!(
                         self.w.tcx.opt_item_name(d).as_ref().map(|s| s.as_str()),
-                        Some("cmp" | "partial_cmp" | "total_cmp")
+                        Some("cmp" | "partial_cmp" | "total_cmp" | "same_cmp")
                     )
                 {
                     args.iter().for_each(|a| self.w.val(a).leaves(&mut self.parts));
@@ -724,10 +724,10 @@ impl<'a, 'tcx> Walk<'a, 'tcx> {
     /// The parts of an item that `sort_by_key`'s or `max_by`'s closure reads.
     fn compared(&self, c: &'tcx Expr<'tcx>, key: bool) -> BTreeSet<Path> {
         let ExprKind::Closure(c) = c.kind else {
-            // `sort_by(f64::total_cmp)`, `max_by(f64::total_cmp)`.
+            // `sort_by(f64::same_cmp)`, `max_by(f64::total_cmp)`.
             if let ExprKind::Path(ref q) = c.kind
                 && let Res::Def(_, d) = self.tr.qpath_res(q, c.hir_id)
-                && matches!(self.short(Some(d)).as_str(), "cmp" | "partial_cmp" | "total_cmp")
+                && matches!(self.short(Some(d)).as_str(), "cmp" | "partial_cmp" | "total_cmp" | "same_cmp")
             {
                 return BTreeSet::from([Vec::new()]);
             }

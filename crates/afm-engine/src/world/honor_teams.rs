@@ -17,6 +17,7 @@
 //! team does (70%, 43% and 9%; the AP's 156 men of 2014-2023 70%, 42% and
 //! 8%). Every size here is proposed, not confirmed.
 
+use crate::same::Same;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use super::award_vote::SpotSeason;
@@ -286,9 +287,9 @@ fn candidates(w: &World, cs: &CollegeSeason, division: Division) -> Vec<Cand> {
 fn pick(cands: &[&Cand], place: &dyn Fn(usize) -> f64, teams: u8) -> Vec<Picked> {
     let vote = |c: &Cand| c.read + VOTE_TEAM * place(c.program);
     let mut order: Vec<(f64, &Cand)> = cands.iter().map(|c| (vote(c), *c)).collect();
-    order.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.id.cmp(&b.1.id)));
+    order.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.id.cmp(&b.1.id)));
     let mut returners: Vec<&Cand> = cands.iter().copied().filter(|c| c.returns > 0.0).collect();
-    returners.sort_by(|a, b| b.returns.total_cmp(&a.returns).then(a.id.cmp(&b.id)));
+    returners.sort_by(|a, b| b.returns.same_cmp(&a.returns).then(a.id.cmp(&b.id)));
     let mut used: BTreeSet<u32> = BTreeSet::new();
     let mut out: Vec<Picked> = Vec::new();
     for team in 1..=teams {

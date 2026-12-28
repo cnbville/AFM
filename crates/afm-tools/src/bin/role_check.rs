@@ -8,6 +8,7 @@
 //! reads the stat book, and each row's role as the season left it.
 //! Usage: role_check [seed] [history_years] [scale]
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap};
 
 use afm_engine::game::roster::GamePlayer;
@@ -57,7 +58,7 @@ fn game_day(w: &World) -> HashMap<u32, usize> {
                 .push((g.overall_at(p.player.position) + g.impression, p.player.id));
         }
         for (_, mut v) in by {
-            v.sort_by(|a, b| b.0.total_cmp(&a.0));
+            v.sort_by(|a, b| b.0.same_cmp(&a.0));
             for (k, (_, id)) in v.into_iter().enumerate() {
                 rank.insert(id, k);
             }
@@ -198,7 +199,7 @@ fn main() {
                 }
                 let n = v.len() as f64;
                 let mut sg: Vec<f64> = v.iter().map(|x| x.0).collect();
-                sg.sort_by(|a, b| a.total_cmp(b));
+                sg.sort_by(|a, b| a.same_cmp(b));
                 println!(
                     "{:<6} {:<9} {:>5} {:>8.1} {:>7.0}% {:>8.1} {:>9.0}%",
                     pos.name(),
@@ -251,7 +252,7 @@ fn main() {
             role_name(s.end),
         );
     }
-    tgts.sort_by(|a, b| a.total_cmp(b));
+    tgts.sort_by(|a, b| a.same_cmp(b));
     println!(
         "{low} of {total} FBS camp-starter receivers caught 5 or fewer; targets 10th/50th/90th: {:.0}/{:.0}/{:.0}",
         tgts.get(tgts.len() / 10).copied().unwrap_or(0.0),

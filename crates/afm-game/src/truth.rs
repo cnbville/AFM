@@ -19,6 +19,7 @@ use afm_engine::attributes::Attr;
 use afm_engine::body::body_now;
 use afm_engine::positions::{Position, overall_for};
 use afm_engine::progression::{self, KINDS};
+use afm_engine::same::Same;
 use afm_engine::tendencies::Tend;
 use afm_engine::world::World;
 use serde_json::{Map, Value, json};
@@ -134,7 +135,7 @@ pub fn full(w: &World, k: usize) -> Value {
             .filter(|&&x| l.get(x) >= 0.2)
             .map(|&x| (l.get(x), json!({ "name": x.name(), "strength": r1(l.get(x) * 100.0), "words": afm_engine::links::strength_words(l.get(x)) })))
             .collect();
-        out.sort_by(|a, b| b.0.total_cmp(&a.0));
+        out.sort_by(|a, b| b.0.same_cmp(&a.0));
         out.into_iter().map(|x| x.1).collect()
     };
     let projects = json!({

@@ -4,6 +4,7 @@
 //! flexes) and the NFL abroad (a home game given up, the trip, the clubs'
 //! international marketing rights from 2022).
 
+use crate::same::Same;
 use std::sync::LazyLock;
 
 use crate::calendar::{Date, Level, Loudness};
@@ -173,7 +174,7 @@ fn league_make(dist: f64, level: Level, year: i32) -> f64 {
         Level::Nfl => 58.0 + ((year - 2000) as f64 * 0.12).clamp(-1.5, 3.0),
         _ => 52.0,
     };
-    1.0 / (1.0 + ((dist - mid) / 6.0).exp())
+    1.0 / (1.0 + ((dist - mid) / 6.0).same_exp())
 }
 
 /// The bot's read of one fourth down: its call and each choice's expected
@@ -248,7 +249,7 @@ pub(crate) fn grade(w: &mut World, ctx: &GameCtx, s: &GameStats) {
                 let wp = [v[0], v[1], if v[2] > 0.0 { v[2] } else { -1.0 }];
                 let best = [Choice::Go, Choice::Punt, Choice::FieldGoal]
                     .into_iter()
-                    .max_by(|a, b| wp[i(*a)].total_cmp(&wp[i(*b)]))
+                    .max_by(|a, b| wp[i(*a)].same_cmp(&wp[i(*b)]))
                     .unwrap_or(Choice::Punt);
                 let mine = wp[i(chose)].max(0.0);
                 let second = [Choice::Go, Choice::Punt, Choice::FieldGoal]
@@ -299,7 +300,7 @@ pub(crate) fn grade(w: &mut World, ctx: &GameCtx, s: &GameStats) {
     let base = team_fill(w, me, Fill::new()).set("coach", coach.clone()).set("opp", super::short_name(w, opp));
     let mut lines = Vec::new();
     // The bot's verdict on the costliest call, or its nod to a good one.
-    let worst = calls.iter().max_by(|a, b| a.cost.total_cmp(&b.cost)).cloned();
+    let worst = calls.iter().max_by(|a, b| a.cost.same_cmp(&b.cost)).cloned();
     let bold = calls.iter().find(|c| c.chose == Choice::Go && c.bot == Choice::Go && c.lead <= 7);
     if let Some(b) = bot {
         let f = base.clone().set("bot", b.to_string());

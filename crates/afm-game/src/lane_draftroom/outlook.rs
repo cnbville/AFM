@@ -8,6 +8,7 @@
 //! last year's rounds. The college Squad's Draft view reads it too.
 
 use afm_engine::calendar::{Date, YearDates};
+use afm_engine::same::Same;
 use afm_engine::world::eligibility::{division_of, exhausted_after};
 use afm_engine::world::scouting::{med_news, public};
 use afm_engine::world::{Stage, World};
@@ -171,7 +172,7 @@ pub fn view(w: &World) -> Reply {
             }),
         ));
     }
-    rows.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    rows.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.same_cmp(&b.1)));
     let n = |g: u32| rows.iter().filter(|r| r.0 == g).count();
     let counts = json!({ "drafted": n(0), "class": n(1), "back": n(2), "next": n(3) });
     Ok(json!({

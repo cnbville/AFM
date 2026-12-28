@@ -201,8 +201,8 @@ pub(crate) fn seen_by(w: &World, staff: Staff, i: usize) -> Option<Arc<Says>> {
 }
 
 /// A man's rating as your own eye can make it out: at an NFL club with the
-/// combined grade on, what his record says of a prospect; anywhere else, the
-/// rating his play comes from.
+/// combined grade on, what his record says of a prospect (his effort aside:
+/// that is there to see); anywhere else, the rating his play comes from.
 pub(crate) fn yours(w: &World, i: usize, a: Attr) -> f64 {
     yours_at(w, i, w.people[i].player.attributes.get(a), a)
 }
@@ -215,6 +215,10 @@ pub(crate) fn yours_of(w: &World, p: &Person, a: Attr) -> f64 {
 
 fn yours_at(w: &World, i: usize, truth: f64, a: Attr) -> f64 {
     let Some(staff) = crate::world::scouting::readers::seat_staff(w) else { return truth };
+    // His effort you see for yourself on every snap; no record says it.
+    if crate::world::scouting::file::shown_by_effort(a) {
+        return truth;
+    }
     seen_by(w, staff, i).map_or(truth, |s| s.ratings.get(a))
 }
 

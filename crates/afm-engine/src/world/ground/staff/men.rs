@@ -4,6 +4,7 @@
 
 use super::{beats, count, last};
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Employer, Role};
 use crate::world::ground::areas;
@@ -120,8 +121,8 @@ pub fn mood(w: &World, prog: usize, man: usize) -> Mood {
     for (x, _) in &up {
         v += x;
     }
-    down.sort_by(|a, b| b.0.total_cmp(&a.0));
-    up.sort_by(|a, b| b.0.total_cmp(&a.0));
+    down.sort_by(|a, b| b.0.same_cmp(&a.0));
+    up.sort_by(|a, b| b.0.same_cmp(&a.0));
     let v = v.clamp(0.0, 1.0);
     Mood {
         value: v,
@@ -259,7 +260,7 @@ pub fn ground(w: &World, prog: usize, man: usize) -> Option<ManGround> {
         .map(|m| (m.points, m.who))
         .collect();
     let mut ties: Vec<(usize, f64)> = c.ties.iter().map(|(&h, &t)| (h, t)).collect();
-    ties.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    ties.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     for &(h, _) in &ties {
         if let Some(who) = people::head_coach_of(w, h)
             && !list.iter().any(|x| x.1 == who)
@@ -270,7 +271,7 @@ pub fn ground(w: &World, prog: usize, man: usize) -> Option<ManGround> {
             }
         }
     }
-    list.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    list.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut levels = (0, 0, 0);
     for (p, _) in &list {
         match Level::of(*p) {
@@ -402,7 +403,7 @@ pub fn signs(w: &World, prog: usize, c: usize) -> Vec<String> {
     }
     // Where his ties are.
     let mut ties: Vec<(usize, f64)> = co.ties.iter().filter(|x| *x.1 >= 0.2).map(|(&h, &t)| (h, t)).collect();
-    ties.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    ties.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     ties.truncate(8);
     let mut open: Vec<(u16, Vec<String>)> = Vec::new();
     let mut fogged: Vec<usize> = Vec::new();

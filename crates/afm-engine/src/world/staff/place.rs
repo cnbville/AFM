@@ -25,6 +25,7 @@
 //! regarded, to 75% respected, to 95% little known, then unproven, as is
 //! anyone who would stand below every man at the job).
 
+use crate::same::Same;
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
@@ -310,7 +311,7 @@ struct Key {
 
 /// Best first.
 fn order(a: &Key, b: &Key) -> Ordering {
-    b.value.total_cmp(&a.value).then(b.titles.cmp(&a.titles)).then(a.id.cmp(&b.id))
+    b.value.same_cmp(&a.value).then(b.titles.cmp(&a.titles)).then(a.id.cmp(&b.id))
 }
 
 /// The men at a job in a field, best first.

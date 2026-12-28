@@ -36,6 +36,7 @@
 //! until HS5 measures the world against the states' counts (Georgia 1.28%
 //! of athletes a year, Texas about 1.7%, Indiana about 2.6%).
 
+use crate::same::Same;
 use std::collections::{HashMap, HashSet};
 
 use rayon::prelude::*;
@@ -391,7 +392,7 @@ pub(crate) fn summer(
                 .collect();
             if ovr.len() >= 2 {
                 let m = ovr.iter().sum::<f64>() / ovr.len() as f64;
-                let sd = (ovr.iter().map(|x| (x - m).powi(2)).sum::<f64>() / ovr.len() as f64).sqrt();
+                let sd = (ovr.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / ovr.len() as f64).sqrt();
                 standing[s][k] = (m, sd.max(1e-6));
             }
         }
@@ -517,7 +518,7 @@ pub(crate) fn summer(
                         let name = football_name(w, r.school);
                         (r.route * (1.0 - r.far) * (0.5 + name), r)
                     })
-                    .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.school.cmp(&a.1.school)));
+                    .max_by(|a, b| a.0.same_cmp(&b.0).then(b.1.school.cmp(&a.1.school)));
                 if let Some((_, r)) = best {
                     let (sit, move_in) = sits(r.school, r.moves);
                     let chance = BURIED_RATE
@@ -562,11 +563,11 @@ pub(crate) fn summer(
                     .filter_map(|r| {
                         let gain = football_name(w, r.school) - cur_name;
                         (gain >= MIN_GAIN).then(|| {
-                            let noise = (0.3 * key_normal(seed ^ 2 ^ ((r.school as u64) << 20), id)).exp();
+                            let noise = (0.3 * key_normal(seed ^ 2 ^ ((r.school as u64) << 20), id)).same_exp();
                             (gain * r.route * (1.0 - r.far) * noise, r.school, r.moves, false)
                         })
                     })
-                    .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+                    .max_by(|a, b| a.0.same_cmp(&b.0).then(b.1.cmp(&a.1)));
             }
             let (appeal, to, moves, out) = best?;
             let dest = &w.high_schools[to];
@@ -606,7 +607,7 @@ pub(crate) fn summer(
         .collect();
     // The best boys' families are first for a school's room; a family's own
     // reasons (trouble, a rough home) take no football room.
-    found.sort_by(|a, b| b.seen.total_cmp(&a.seen).then(a.i.cmp(&b.i)));
+    found.sort_by(|a, b| b.seen.same_cmp(&a.seen).then(a.i.cmp(&b.i)));
     // A boy who leaves to play takes the one starting place he saw there.
     let mut room: HashMap<usize, usize> = HashMap::new();
     let mut spots: HashSet<(usize, Position)> = HashSet::new();

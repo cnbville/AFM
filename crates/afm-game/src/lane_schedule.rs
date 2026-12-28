@@ -15,6 +15,7 @@
 //! - `year_board`: the year as a ribbon (V13, `year.rs`).
 
 use afm_engine::calendar::{Date, Level as CalLevel, Weekday};
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::season_page::{self as sp, Held, PageGame, SeasonPage};
 use serde_json::{Value, json};
@@ -347,7 +348,7 @@ fn leaders(w: &World, k: usize, team: usize) -> Value {
     let theirs = &g.stats.players[1 - side];
     let best = |m: &std::collections::BTreeMap<u32, afm_engine::game::stats::StatLine>,
                 f: &dyn Fn(&afm_engine::game::stats::StatLine) -> f64| {
-        m.iter().filter(|(_, l)| f(l) > 0.0).max_by(|a, b| f(a.1).total_cmp(&f(b.1))).map(|(&id, l)| (id, l.clone()))
+        m.iter().filter(|(_, l)| f(l) > 0.0).max_by(|a, b| f(a.1).same_cmp(&f(b.1))).map(|(&id, l)| (id, l.clone()))
     };
     let pass = best(mine, &|l| l.pass_yds + 0.01 * l.att as f64).map(|(id, l)| {
         json!({ "id": id, "name": name(id), "line": format!("{}-{}, {:.0} yds, {} TD{}", l.cmp, l.att, l.pass_yds, l.pass_td, if l.int > 0 { format!(", {} INT", l.int) } else { String::new() }) })
@@ -365,8 +366,8 @@ fn leaders(w: &World, k: usize, team: usize) -> Value {
                 .map(|(id, l)| json!({ "id": id, "name": name(id), "line": format!("{:.0} rush yds", l.rush_yds) }))
         });
     // The staff's player of the game: the best film grade on your side.
-    let pog = mine.iter().filter(|(_, l)| l.graded >= 8).max_by(|a, b| a.1.grade().total_cmp(&b.1.grade())).map(
-        |(&id, l)| {
+    let pog =
+        mine.iter().filter(|(_, l)| l.graded >= 8).max_by(|a, b| a.1.grade().same_cmp(&b.1.grade())).map(|(&id, l)| {
             let line = if l.att > 0 {
                 format!("{}-{}, {:.0} yds, {} TD", l.cmp, l.att, l.pass_yds, l.pass_td)
             } else if l.rush >= 5 {
@@ -392,8 +393,7 @@ fn leaders(w: &World, k: usize, team: usize) -> Value {
                 format!("{} snaps", l.snaps_off + l.snaps_def + l.snaps_st)
             };
             json!({ "id": id, "name": name(id), "line": line, "grade": (l.grade() * 10.0).round() / 10.0 })
-        },
-    );
+        });
     json!({ "pass": pass, "rush": rush, "rec": rec, "opp": opp, "pog": pog })
 }
 

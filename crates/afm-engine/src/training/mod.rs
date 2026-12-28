@@ -42,6 +42,7 @@ use crate::development::{Focus, GrowthCtx, declines, focus_cost, focus_take, gro
 use crate::player::{Level, Player};
 use crate::positions::{Position, overall_for};
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 
 /// What a period grows (topic 1): the attribute families of training.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -245,7 +246,7 @@ impl Train {
         self.year.flags = self.year.flags & 7 | (in_season as u8) << 3 | (replace as u8) << 4 | (level as u8) << 5;
         let form = self.year.form as f64 / 4000.0;
         let ratio = if replace && form > 1e-6 { form_tested / form } else { 1.0 };
-        self.year.form_tested = clamp((128.0 + 32.0 * ratio.max(1e-9).log2()).round(), 0.0, 255.0) as u8;
+        self.year.form_tested = clamp((128.0 + 32.0 * ratio.max(1e-9).same_log2()).round(), 0.0, 255.0) as u8;
     }
 
     /// His snaps land in the week he plays them this year.
@@ -302,7 +303,7 @@ impl Train {
             focus,
             focus_take: focus_take(p.takes_teaching()),
             tested: if y.flags & 16 != 0 { crate::results::tested(self.position(), self.level()) } else { 0 },
-            form_tested: y.form as f64 / 4000.0 * ((y.form_tested as f64 - 128.0) / 32.0).exp2(),
+            form_tested: y.form as f64 / 4000.0 * ((y.form_tested as f64 - 128.0) / 32.0).same_exp2(),
         }
     }
 
@@ -463,7 +464,7 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
     let seconds = jobs::Second::read(p);
     let own = 1.0 - seconds.iter().map(|s| s.games).sum::<f64>();
     let ratio = |part: f64, e: f64| {
-        let at = |x: f64| crate::development::reps_ratio(x * part).powf(e);
+        let at = |x: f64| crate::development::reps_ratio(x * part).same_powf(e);
         at(before + share) - at(before)
     };
     let (mut attrs, mut ceil) = (p.attributes, p.ceilings);

@@ -54,6 +54,7 @@ pub mod view;
 
 use crate::calendar::{Date, Level, Weekday};
 use crate::rng::Rng;
+use crate::same::Same;
 
 use super::World;
 use super::stories::TeamKey;
@@ -1116,10 +1117,10 @@ fn fame(w: &World, cast: &[Member]) -> f32 {
 /// fully: N3, now that high schoolers earn some).
 pub(crate) fn player_fame(w: &World, i: usize) -> f32 {
     let p = &w.people[i];
-    let followers = ((p.followers as f32 + 1.0).log10() / 6.5).clamp(0.0, 1.0);
+    let followers = ((p.followers as f32 + 1.0).same_log10() / 6.5).clamp(0.0, 1.0);
     let stars = p.stars as f32 / 5.0;
     let pro = if p.pro.is_some() { 0.15 } else { 0.0 };
-    let brand = ((p.brand.max(0.0) + 1.0).log10() / 7.0).clamp(0.0, 1.0);
+    let brand = ((p.brand.max(0.0) + 1.0).same_log10() / 7.0).clamp(0.0, 1.0);
     (0.55 * followers + 0.3 * stars + pro + 0.2 * brand).clamp(0.0, 1.0)
 }
 
@@ -1394,7 +1395,7 @@ fn crowd_out(w: &mut World, d: Date) {
         .filter(|s| s.phase.open() && !s.near && s.you.is_none())
         .map(|s| (s.heat, s.id))
         .collect();
-    cold.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    cold.sort_by(|a, b| a.0.same_cmp(&b.0).then(a.1.cmp(&b.1)));
     let over = w.storylines.open.len().saturating_sub(MAX_OPEN - 200);
     for (_, id) in cold.into_iter().take(over) {
         fizzle(w, id, d);
@@ -1453,7 +1454,7 @@ fn rank(w: &mut World) {
                 audience_cap(l)
             }
         };
-        v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         on.extend(v.into_iter().take(cap).map(|x| x.1));
     }
     on.sort_unstable();
@@ -1655,7 +1656,7 @@ fn compact(s: &mut Story) {
 pub fn hottest(w: &World, level: Option<Level>, n: usize) -> Vec<&Story> {
     let mut v: Vec<&Story> =
         w.storylines.open.iter().filter(|s| s.public && s.phase.open() && level.is_none_or(|l| s.level == l)).collect();
-    v.sort_by(|a, b| b.heat.total_cmp(&a.heat).then(a.id.cmp(&b.id)));
+    v.sort_by(|a, b| b.heat.same_cmp(&a.heat).then(a.id.cmp(&b.id)));
     v.truncate(n);
     v
 }

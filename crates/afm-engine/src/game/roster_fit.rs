@@ -40,6 +40,7 @@ use super::synthetic::{typical_at, typical_fb};
 use crate::attributes::Attr;
 use crate::player::Level;
 use crate::positions::Position;
+use crate::same::Same;
 
 /// The measured weights (`call_values roster` writes them): one line a
 /// weight, `cell,slot,feature,weight`.
@@ -386,7 +387,7 @@ impl LeagueSum {
         let snapper = players
             .iter()
             .filter(|p| p.position == Position::LS)
-            .max_by(|a, b| a.a(Attr::LongSnapping).total_cmp(&b.a(Attr::LongSnapping)).then(b.id.cmp(&a.id)));
+            .max_by(|a, b| a.a(Attr::LongSnapping).same_cmp(&b.a(Attr::LongSnapping)).then(b.id.cmp(&a.id)));
         if let Some(p) = snapper {
             self.snapper.0.resize(ROW - 1, 0.0);
             for a in Attr::ALL {
@@ -862,7 +863,7 @@ pub fn depth_men(team: &super::roster::GameTeam, depth: &super::roster::Depth) -
         .skip(1)
         .chain(depth.list(Position::TE).iter().skip(1))
         .copied()
-        .max_by(|&a, &b| team.players[a].spot_r[fb].total_cmp(&team.players[b].spot_r[fb]));
+        .max_by(|&a, &b| team.players[a].spot_r[fb].same_cmp(&team.players[b].spot_r[fb]));
     m
 }
 

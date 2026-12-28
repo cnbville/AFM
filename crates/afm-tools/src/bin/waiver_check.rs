@@ -8,6 +8,7 @@
 //! Usage: waiver_check <world file> <days> [out world file]
 
 use afm_engine::league::depth_slots;
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::pro::Status;
 use std::collections::BTreeMap;
@@ -135,7 +136,7 @@ fn main() {
     println!("men claimed and let go again the same day: {again}");
     println!("men let go who were better (true rating) than the best man their club claimed that day: {better}");
     if !gap.is_empty() {
-        gap.sort_by(f64::total_cmp);
+        gap.sort_by(f64::same_cmp);
         let mean = gap.iter().sum::<f64>() / gap.len() as f64;
         println!("claimed minus let go, true rating: mean {mean:+.1}, median {:+.1}", gap[gap.len() / 2]);
     }

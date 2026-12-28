@@ -41,6 +41,7 @@ use super::super::ear::{Hit, How, Item};
 use super::super::makeup::{self, Makeup};
 use super::super::wants::{Kind, Want, WantKind};
 use super::stakes::{self, Holdover};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Employer, Group, Role};
 use crate::world::folk::bonds::{self, Step};
@@ -393,9 +394,9 @@ fn case(w: &World, c: usize, team: Team, role: Role, f: &mut Vec<Factor>) {
         // Above zero is good, whichever side he coaches.
         let off = if scored { (x - usual) / usual } else { (usual - x) / usual };
         let by = if off.abs() >= FAR {
-            UNIT_FAR_BY * off.signum() as f32
+            UNIT_FAR_BY * off.same_signum() as f32
         } else if off.abs() >= OFF {
-            UNIT_BY * off.signum() as f32
+            UNIT_BY * off.same_signum() as f32
         } else {
             0.0
         };
@@ -550,7 +551,7 @@ fn your_way_out(w: &World, c: usize, role: Role, team: Team, f: &mut Vec<Factor>
                     && matches!(r, Role::PositionCoach(g) if g != Group::Specialists && g.offense() == side)
                     && at(k) >= rep
             })
-            .max_by(|a, b| at(a.0).total_cmp(&at(b.0)).then(b.0.cmp(&a.0)));
+            .max_by(|a, b| at(a.0).same_cmp(&at(b.0)).then(b.0.cmp(&a.0)));
         if let Some((k, _)) = up {
             push(
                 f,
@@ -803,9 +804,9 @@ impl Leverage {
         }
         let reason = |x: &&Factor| x.part != Part::Case && x.part != Part::YourCase;
         let mut good: Vec<&Factor> = self.factors.iter().filter(reason).filter(|x| x.by > 0.0).collect();
-        good.sort_by(|a, b| b.by.total_cmp(&a.by));
+        good.sort_by(|a, b| b.by.same_cmp(&a.by));
         let mut bad: Vec<&Factor> = self.factors.iter().filter(reason).filter(|x| x.by < 0.0).collect();
-        bad.sort_by(|a, b| a.by.total_cmp(&b.by));
+        bad.sort_by(|a, b| a.by.same_cmp(&b.by));
         let words = |v: &[&Factor]| v.iter().take(REASONS).map(|x| x.words.as_str()).collect::<Vec<_>>().join("; ");
         if !good.is_empty() {
             out.push(format!("What you have going for you: {}", words(&good)));

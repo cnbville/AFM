@@ -1,6 +1,7 @@
 //! Capital lane C2: the rooms and the campus (`docs/design/capital.md`,
 //! CP17-CP19, CP21-CP23, CP26 and campus life in recruiting).
 
+use crate::same::Same;
 use crate::world::buildings::{self, Kind};
 use crate::world::capital::rooms::{self, AGE_A_YEAR, ROOMS, Room};
 use crate::world::data::Division;
@@ -216,7 +217,7 @@ fn the_build_year_is_temporary_space() {
 fn campus_life_matters_a_little_to_most_and_a_lot_to_some() {
     let w = World::empty(WorldOptions { scale: 0.02, history_years: 0, start_year: 2026, ..Default::default() });
     let mut v: Vec<f64> = w.people.iter().take(4000).map(rooms::campus_life_want).collect();
-    v.sort_by(f64::total_cmp);
+    v.sort_by(f64::same_cmp);
     let median = v[v.len() / 2];
     let top = v[v.len() * 95 / 100];
     assert!(median < 0.06, "median {median}");

@@ -24,6 +24,7 @@
 
 use afm_engine::debug::{NightTrade, draft_nights};
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::pro::trades::chart;
 use std::path::Path;
 use std::time::Instant;
@@ -137,7 +138,7 @@ fn line(name: &str, all: &[(&NightTrade, Move)], f: &dyn Fn(&NightTrade) -> bool
         return;
     }
     let mut p: Vec<f64> = s.iter().map(|m| m.price / m.gap.max(0.1)).collect();
-    p.sort_by(f64::total_cmp);
+    p.sort_by(f64::same_cmp);
     let mut d: Vec<u32> = s.iter().map(|m| m.places).collect();
     d.sort_unstable();
     let at = |q: f64| ((s.len() - 1) as f64 * q).round() as usize;

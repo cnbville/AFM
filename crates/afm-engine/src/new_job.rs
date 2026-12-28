@@ -25,6 +25,7 @@ use crate::game::synthetic::typical;
 use crate::open_learning::{drilled, taught_at};
 use crate::player::{Level, Player};
 use crate::positions::{POSITION_COUNT, Position, weight};
+use crate::same::Same;
 use std::sync::LazyLock;
 
 /// How fast he closes what he lacks, a year, where the old job asked for all
@@ -85,7 +86,7 @@ impl Move {
     /// What `years` at the new spot add to each skill the old one never
     /// asked for, on top of everyday work.
     pub(crate) fn learns(&self, ratings: &mut Attributes, years: f64) {
-        let share = -(-PACE * alike(self.from, self.to) * years).exp_m1();
+        let share = -(-PACE * alike(self.from, self.to) * years).same_exp_m1();
         if share <= 0.0 {
             return;
         }

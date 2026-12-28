@@ -15,6 +15,7 @@
 
 use super::*;
 use crate::calendar::{Date, date_text};
+use crate::same::Same;
 use crate::world::coach::{Away, Desk, Junior, Post, Road};
 use crate::world::folk::Team;
 use crate::world::front_office::planned;
@@ -177,7 +178,7 @@ pub(crate) fn out_chance(w: &World, c: usize, e: Employer) -> Option<f64> {
         + at
         + OUT_AGE * ((co.age as f64).min(OUT_AGE_TOP) - 50.0)
         + OUT_AMBITION * (co.personality.ambition - 10.0);
-    Some(1.0 / (1.0 + (-x).exp()))
+    Some(1.0 / (1.0 + (-x).same_exp()))
 }
 
 /// An AI head coach fired by an FBS program or an NFL club decides what he
@@ -544,8 +545,8 @@ pub fn analyst_posts(w: &World) -> Vec<AnalystPost> {
     }
     out.sort_by(|a, b| {
         b.knows
-            .total_cmp(&a.knows)
-            .then(w.programs[b.program].prestige.total_cmp(&w.programs[a.program].prestige))
+            .same_cmp(&a.knows)
+            .then(w.programs[b.program].prestige.same_cmp(&w.programs[a.program].prestige))
             .then(a.program.cmp(&b.program))
     });
     out.truncate(POSTS);

@@ -11,6 +11,7 @@
 //! Class-wide decisions (offers, the portal, the draft, the league) use the
 //! class's own stream in a fixed order.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use rayon::prelude::*;
@@ -610,13 +611,13 @@ pub fn watch_cohort(opts: CohortOptions, see: &mut dyn FnMut(Look)) -> CohortRes
     }
     let mut film_rank = vec![0u32; size];
     let mut by_film: Vec<usize> = (0..size).collect();
-    by_film.sort_by(|&a, &b| film_score[b].total_cmp(&film_score[a]));
+    by_film.sort_by(|&a, &b| film_score[b].same_cmp(&film_score[a]));
     for (k, &i) in by_film.iter().enumerate() {
         film_rank[i] = k as u32 + 1;
         records[i].senior_film_rank = k as u32 + 1;
     }
     let mut by_star_score: Vec<usize> = (0..size).collect();
-    by_star_score.sort_by(|&a, &b| star_score[b].total_cmp(&star_score[a]));
+    by_star_score.sort_by(|&a, &b| star_score[b].same_cmp(&star_score[a]));
     let fr = &PIPELINE.star_film_rank;
     for (stars, star_share) in PIPELINE.star_shares {
         let (max_rank, must_rank) = match stars {
@@ -653,9 +654,8 @@ pub fn watch_cohort(opts: CohortOptions, see: &mut dyn FnMut(Look)) -> CohortRes
     // FCS and then D2 staffs sign the best of what's left on film.
     let tier = |r: &CareerRecord| if r.stars >= 3 { r.stars } else { 0 };
     let mut by_recruit: Vec<usize> = (0..size).collect();
-    by_recruit.sort_by(|&a, &b| {
-        tier(&records[b]).cmp(&tier(&records[a])).then(recruit_score[b].total_cmp(&recruit_score[a]))
-    });
+    by_recruit
+        .sort_by(|&a, &b| tier(&records[b]).cmp(&tier(&records[a])).then(recruit_score[b].same_cmp(&recruit_score[a])));
     let mut cursor = 0usize;
     let mut col = College { coaching: vec![0.0; size], pending_dip: vec![None; size] };
     // Each level's signees so far: the room his new staff weighs.
@@ -669,11 +669,11 @@ pub fn watch_cohort(opts: CohortOptions, see: &mut dyn FnMut(Look)) -> CohortRes
                 on_film(b)
                     .cmp(&on_film(a))
                     .then(tier(&records[b]).cmp(&tier(&records[a])))
-                    .then(recruit_score[b].total_cmp(&recruit_score[a]))
+                    .then(recruit_score[b].same_cmp(&recruit_score[a]))
             });
         }
         if level == CollegeLevel::FCS {
-            by_recruit[cursor..].sort_by(|&a, &b| film_score[b].total_cmp(&film_score[a]));
+            by_recruit[cursor..].sort_by(|&a, &b| film_score[b].same_cmp(&film_score[a]));
         }
         let mut k = 0;
         while k < n && cursor < size {
@@ -978,7 +978,7 @@ pub fn watch_cohort(opts: CohortOptions, see: &mut dyn FnMut(Look)) -> CohortRes
                     // Coaches recruit the portal on film, so their order is only roughly by ability.
                     .map(|(i, ovr)| (i, ovr + rng.normal(0.0, 4.0)))
                     .collect();
-                candidates.sort_by(|a, b| b.1.total_cmp(&a.1));
+                candidates.sort_by(|a, b| b.1.same_cmp(&a.1));
                 let mut open = round_half_up(slots * size as f64) as i64;
                 for (i, _) in candidates {
                     if open <= 0 {
@@ -1135,7 +1135,7 @@ fn level_ratings(records: &[CareerRecord], collegians: &[usize], active: &[bool]
         }
     }
     for v in out.iter_mut() {
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
     }
     out
 }
@@ -1269,7 +1269,7 @@ pub fn first_year_adjustment(p: &Player, step: Step, rng: &mut Rng) -> Adjustmen
         terms[0].0 += &format!(" at a position that takes time ({})", p.position);
     }
     terms.retain(|t| t.1.abs() >= 0.04);
-    terms.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
+    terms.sort_by(|a, b| b.1.abs().same_cmp(&a.1.abs()));
     let reasons = terms
         .into_iter()
         .take(3)
@@ -1416,7 +1416,7 @@ fn decide_to_declare(
 /// Draft order: the weakest teams pick first. Returns team indices.
 pub(crate) fn draft_order(teams: &[Team], rng: &mut Rng) -> Vec<usize> {
     let mut v: Vec<(usize, f64)> = teams.iter().map(|t| (t.id, t.strength() + rng.normal(0.0, 0.6))).collect();
-    v.sort_by(|a, b| a.1.total_cmp(&b.1));
+    v.sort_by(|a, b| a.1.same_cmp(&b.1));
     v.into_iter().map(|(t, _)| t).collect()
 }
 
@@ -1444,7 +1444,7 @@ fn projected_picks(seen: &[(Position, f64)], n: usize, teams: &[Team], draft_slo
     let aligned: Vec<f64> = seen.iter().map(|&(pos, x)| align.align(pos, x)).collect();
     let ranked = |v: &[f64]| {
         let mut b = v.to_vec();
-        b.sort_by(|a, b| b.total_cmp(a));
+        b.sort_by(|a, b| b.same_cmp(a));
         b
     };
     let place = |board: &[f64], x: f64| board.partition_point(|&v| v > x) as u32 + 1;
@@ -1491,7 +1491,7 @@ pub fn need_planned(team: &Team, pos: Position, line: f64, planned: usize) -> f6
     }
     if pos == Position::QB {
         // A team with a young franchise quarterback doesn't spend a high pick on another.
-        if let Some(best) = team.depth[Position::QB.index()].iter().max_by(|a, b| a.rating.total_cmp(&b.rating))
+        if let Some(best) = team.depth[Position::QB.index()].iter().max_by(|a, b| a.rating.same_cmp(&b.rating))
             && best.rating >= FRANCHISE_QB
             && best.age <= 30
         {
@@ -1637,7 +1637,7 @@ fn run_draft(
     // plus what the position is worth and what the team needs.
     let order = draft_order(teams, rng);
     let mut by_strength: Vec<usize> = (0..teams.len()).collect();
-    by_strength.sort_by(|&a, &b| teams[b].strength().total_cmp(&teams[a].strength()));
+    by_strength.sort_by(|&a, &b| teams[b].strength().same_cmp(&teams[a].strength()));
     let mut strength_rank = vec![0usize; teams.len()];
     for (k, &t) in by_strength.iter().enumerate() {
         strength_rank[t] = k;
@@ -1657,10 +1657,10 @@ fn run_draft(
         let r = &mut records[i];
         r.draft_grade = Some(align.align(r.player.position, r.draft_grade.unwrap_or(0.0)));
     }
-    pool.sort_by(|&a, &b| grade_of(records, b).total_cmp(&grade_of(records, a)));
+    pool.sort_by(|&a, &b| grade_of(records, b).same_cmp(&grade_of(records, a)));
     let mut kickers: Vec<usize> =
         entrants.iter().copied().filter(|&i| records[i].player.position.is_specialist()).collect();
-    kickers.sort_by(|&a, &b| grade_of(records, b).total_cmp(&grade_of(records, a)));
+    kickers.sort_by(|&a, &b| grade_of(records, b).same_cmp(&grade_of(records, a)));
     let mut signed: Vec<Signing> = Vec::new();
     let mut boards: Vec<HashMap<usize, f64>> = vec![HashMap::new(); teams.len()];
     let mut board_offset = |team: &Team, i: usize, rng: &mut Rng| -> f64 {
@@ -1768,7 +1768,7 @@ fn run_draft(
     let udfa_slots = round_half_up(draft_slots as f64 * PIPELINE.udfa_ratio) as usize;
     let mut signed_udfa = 0;
     let mut rest: Vec<usize> = pool.iter().chain(kickers.iter()).copied().collect();
-    rest.sort_by(|&a, &b| grade_of(records, b).total_cmp(&grade_of(records, a)));
+    rest.sort_by(|&a, &b| grade_of(records, b).same_cmp(&grade_of(records, a)));
     for i in rest {
         if signed_udfa >= udfa_slots {
             break;
@@ -2287,10 +2287,10 @@ fn camp_battle(
             - cost.min(3.0);
     }
     let mut by_keep: Vec<usize> = (0..members.len()).collect();
-    by_keep.sort_by(|&a, &b| keep[b].total_cmp(&keep[a]));
+    by_keep.sort_by(|&a, &b| keep[b].same_cmp(&keep[a]));
     let made = roster.min(by_keep.len());
     let mut by_play: Vec<usize> = by_keep[..made].to_vec();
-    by_play.sort_by(|&a, &b| play[b].total_cmp(&play[a]));
+    by_play.sort_by(|&a, &b| play[b].same_cmp(&play[a]));
     for (slot, &j) in by_play.iter().enumerate() {
         let m = &mut members[j];
         m.role = Some(if slot < starters {
@@ -2418,7 +2418,7 @@ fn retires(s: &ProState, r: &mut CareerRecord, report: &SeasonReport, rng: &mut 
         standing += (1.0 - standing) * ((age - typical - 2.0) / 3.0).min(1.0);
     }
     let major = if report.events.has(Ev::MajorInjury) && age >= 27.0 { 0.12 } else { 0.0 };
-    let chance = (0.008 + 0.5 / (1.0 + (-(age - typical) / 1.3).exp())) * standing
+    let chance = (0.008 + 0.5 / (1.0 + (-(age - typical) / 1.3).same_exp())) * standing
         + major
         + (age - typical - 4.0).max(0.0) * 0.08;
     if !rng.chance(chance) {
@@ -2605,7 +2605,7 @@ fn roles_by_rank(seen: &[(Position, f64)], starter_share: f64, rotation_share: f
     }
     let mut roles = vec![PlayingTime::Backup; seen.len()];
     for mut g in by_position {
-        g.sort_by(|&a, &b| seen[b].1.total_cmp(&seen[a].1));
+        g.sort_by(|&a, &b| seen[b].1.same_cmp(&seen[a].1));
         let n = g.len() as f64;
         for (rank, &k) in g.iter().enumerate() {
             let q = rank as f64 / n;

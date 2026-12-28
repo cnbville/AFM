@@ -10,6 +10,7 @@ use super::plan::{Contact, Day, Kind, Period, Tempo, Week, Who};
 use crate::player::{Player, PlayingTime};
 use crate::positions::Position;
 use crate::rng::clamp;
+use crate::same::Same;
 
 /// A player's place in the week's reps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -206,7 +207,7 @@ pub fn day_work(d: &Day, role: Role, camp: bool, absorb: f64) -> [f64; FAMILIES]
     let mut out = [0.0; FAMILIES];
     for f in 0..FAMILIES {
         let cap = DAY_CAP[f] * if matches!(f, 3 | 5 | 6) { absorb } else { 1.0 };
-        out[f] = if raw[f] > 0.0 { cap * (1.0 - (-raw[f] / cap).exp()) } else { 0.0 };
+        out[f] = if raw[f] > 0.0 { cap * (1.0 - (-raw[f] / cap).same_exp()) } else { 0.0 };
     }
     out
 }
@@ -255,7 +256,7 @@ pub fn share(base: &[f64; FAMILIES], r: &[f64; FAMILIES], attend: f64) -> [f64; 
     for f in 0..FAMILIES {
         let pf = PRACTICE_DRIVEN[f];
         let raw = pf * (clamp(r[f], 0.0, 1.8) - 1.0);
-        s[f] = base[f] * (1.0 + PLAN_REACH * (raw / PLAN_REACH).tanh()) * attend;
+        s[f] = base[f] * (1.0 + PLAN_REACH * (raw / PLAN_REACH).same_tanh()) * attend;
     }
     s
 }

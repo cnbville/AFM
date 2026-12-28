@@ -7,6 +7,7 @@
 
 use afm_engine::player::{DevelopmentEvent as E, Level, PlayingTime};
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::norms::{Pool, Rated};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
@@ -163,7 +164,7 @@ fn alikes(w: &World, pos: Position, age: u32, tier: u8, at: f64, me: u32) -> Vec
         let top = reached(draft.is_some(), q.college.is_some(), c);
         take(&q.player.history, &q.name, Some(q.player.id), w.year, outcome, top);
     }
-    out.sort_by(|a, b| a.gap.total_cmp(&b.gap).then(b.year.cmp(&a.year)));
+    out.sort_by(|a, b| a.gap.same_cmp(&b.gap).then(b.year.cmp(&a.year)));
     out
 }
 

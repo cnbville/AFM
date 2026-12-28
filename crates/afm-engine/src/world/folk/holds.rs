@@ -20,6 +20,7 @@ use super::persona::{Them, coming, his_word};
 use super::talks::PromiseTo;
 use super::{boss, life};
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::World;
 use crate::world::pronoun::{self, turn};
@@ -53,7 +54,7 @@ pub struct Mark {
 /// against the man the stand is about (your boss's read of you).
 fn sorted(l: &Leverage, sign: f32, say: impl Fn(&str) -> String, keep: impl Fn(&Factor) -> bool) -> Stand {
     let mut by: Vec<&Factor> = l.factors.iter().filter(|f| keep(f)).collect();
-    by.sort_by(|a, b| b.by.abs().total_cmp(&a.by.abs()));
+    by.sort_by(|a, b| b.by.abs().same_cmp(&a.by.abs()));
     let pick = |want: fn(f32) -> bool| -> Vec<String> {
         by.iter().filter(|f| want(f.by * sign)).map(|f| upper_first(&say(&turn(&f.words)))).collect()
     };

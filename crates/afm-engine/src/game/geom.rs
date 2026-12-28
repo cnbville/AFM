@@ -3,6 +3,7 @@
 //! -10 and 110 (`back_line()`, `end_line()`). y runs across the field from 0
 //! to 53.33 (`width()`), with the offense's left at higher y.
 
+use crate::same::Same;
 pub const WIDTH: f64 = 160.0 / 3.0;
 pub const MID: f64 = WIDTH / 2.0;
 pub const DT: f64 = 0.1;
@@ -164,7 +165,7 @@ impl V2 {
     }
     pub fn angle_between(self, o: V2) -> f64 {
         let d = self.norm().dot(o.norm()).clamp(-1.0, 1.0);
-        d.acos()
+        d.same_acos()
     }
 }
 

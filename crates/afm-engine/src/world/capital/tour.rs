@@ -15,6 +15,7 @@
 
 use super::rooms::{ROOMS, Room};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::program::Program;
 use crate::world::{Person, Visit, World};
 
@@ -85,7 +86,7 @@ pub fn wants(p: &Person) -> [f64; ROOMS] {
 
 /// The room he cares about most.
 pub fn top(wants: &[f64; ROOMS]) -> Room {
-    let k = (0..ROOMS).max_by(|&a, &b| wants[a].total_cmp(&wants[b]).then(b.cmp(&a))).unwrap_or(0);
+    let k = (0..ROOMS).max_by(|&a, &b| wants[a].same_cmp(&wants[b]).then(b.cmp(&a))).unwrap_or(0);
     Room::ALL[k]
 }
 
@@ -106,7 +107,7 @@ pub fn tourable(prog: &Program) -> Vec<Room> {
 /// spec's order).
 pub fn usual(prog: &Program) -> Vec<Room> {
     let mut v = tourable(prog);
-    v.sort_by(|&a, &b| prog.campus.read[b as usize].total_cmp(&prog.campus.read[a as usize]).then(a.cmp(&b)));
+    v.sort_by(|&a, &b| prog.campus.read[b as usize].same_cmp(&prog.campus.read[a as usize]).then(a.cmp(&b)));
     v.truncate(STOPS);
     v
 }

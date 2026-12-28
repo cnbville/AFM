@@ -34,6 +34,7 @@
 //! (`new` defaults: 0.05, 3, 709; stand-in games, played on to the second
 //! Saturday of June and written to `out`)
 
+use afm_engine::same::Same;
 use std::collections::BTreeMap;
 
 use afm_engine::world::data::Division;
@@ -118,9 +119,9 @@ fn crowd(w: &World, prog: usize) -> Crowd {
             c.far += n;
         }
     }
-    c.states = by.values().map(|n| 1.0 - (-n).exp()).sum();
+    c.states = by.values().map(|n| 1.0 - (-n).same_exp()).sum();
     // Schools that send three or more (Poisson).
-    c.schools = schools.values().map(|&n| 1.0 - (-n).exp() * (1.0 + n + n * n / 2.0)).sum();
+    c.schools = schools.values().map(|&n| 1.0 - (-n).same_exp() * (1.0 + n + n * n / 2.0)).sum();
     let k = c.all.max(1e-9);
     c.money /= k;
     c.far /= k;
@@ -197,7 +198,7 @@ fn satellites(name: &str, w: &World, prog: usize) {
             *by.entry(st).or_default() += n;
             stars[[0, 1, 1, 2, 3, 3][p.stars.min(5) as usize]] += n;
         }
-        let states: f64 = by.values().map(|n| 1.0 - (-n).exp()).sum();
+        let states: f64 = by.values().map(|n| 1.0 - (-n).same_exp()).sum();
         let k = all.max(1e-9);
         println!(
             "{name:<22} satellite at {:<24} ({:<20}) worth {worth:.2}: {all:>5.0} kids, {states:>4.1} states, {:.0}% no offer, {:.0}% host's state, {board:.0} on the board, stars 0/1-2/3/4+ {:.0}/{:.0}/{:.0}/{:.0}",
@@ -412,7 +413,7 @@ fn main() {
                 (c.all, c.states, c.days)
             })
             .collect();
-        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        v.sort_by(|a, b| a.0.same_cmp(&b.0));
         let at = |q: f64| v[((v.len() - 1) as f64 * q) as usize];
         let line: Vec<String> = [0.0, 0.1, 0.5, 0.9, 1.0]
             .iter()

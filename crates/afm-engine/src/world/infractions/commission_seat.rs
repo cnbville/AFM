@@ -32,6 +32,7 @@ use super::yours::{self, Word};
 use super::{Act, Channel, Forum, Org, Party, refused};
 use crate::calendar::Date;
 use crate::calendar::infractions::{self as book, Body, RuleId as R};
+use crate::same::Same;
 use crate::world::folk::claims::words::list;
 use crate::world::folk::persona::Them;
 use crate::world::folk::persona::makeup::{self, Makeup};
@@ -377,7 +378,7 @@ fn gives(w: &World, c: u32, id: u32) -> bool {
     let z = GIVES - GIVES_GREED * Makeup::z(m.greed)
         + GIVES_PRO * Makeup::z(m.professionalism)
         + GIVES_TRUST * (makeup::trust(w, him) - 0.5);
-    key_uniform(seed(w, 0x1), (c as u64) << 32 ^ id as u64) < 1.0 / (1.0 + (-z).exp())
+    key_uniform(seed(w, 0x1), (c as u64) << 32 ^ id as u64) < 1.0 / (1.0 + (-z).same_exp())
 }
 
 /// You ask the men who still have the money to give it back. Those who won't.

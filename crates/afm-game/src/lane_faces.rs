@@ -22,6 +22,7 @@
 //! an autosave has none). Pictures travel to the page as data URLs (the Mac app has
 //! one `call` command and no file server).
 
+use afm_engine::same::Same;
 use afm_engine::text::{upper_first, with_article};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -410,9 +411,9 @@ fn colour_name(hex: &str) -> &'static str {
     let at = oklab([c(0), c(2), c(4)]);
     let far = |n: &[u8; 3]| {
         let o = oklab(*n);
-        (0.5 * (at[0] - o[0])).powi(2) + (at[1] - o[1]).powi(2) + (at[2] - o[2]).powi(2)
+        (0.5 * (at[0] - o[0])).same_powi(2) + (at[1] - o[1]).same_powi(2) + (at[2] - o[2]).same_powi(2)
     };
-    NAMED.iter().min_by(|a, b| far(&a.1).total_cmp(&far(&b.1))).map_or("grey", |n| n.0)
+    NAMED.iter().min_by(|a, b| far(&a.1).same_cmp(&far(&b.1))).map_or("grey", |n| n.0)
 }
 
 /// A screen colour as lightness, green to red and blue to yellow, evenly
@@ -420,11 +421,11 @@ fn colour_name(hex: &str) -> &'static str {
 fn oklab(rgb: [u8; 3]) -> [f64; 3] {
     let [r, g, b] = rgb.map(|v| {
         let v = v as f64 / 255.0;
-        if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).same_powf(2.4) }
     });
-    let l = (0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b).cbrt();
-    let m = (0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b).cbrt();
-    let s = (0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b).cbrt();
+    let l = (0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b).same_cbrt();
+    let m = (0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b).same_cbrt();
+    let s = (0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b).same_cbrt();
     [
         0.210_454_255_3 * l + 0.793_617_785_0 * m - 0.004_072_046_8 * s,
         1.977_998_495_1 * l - 2.428_592_205_0 * m + 0.450_593_709_9 * s,

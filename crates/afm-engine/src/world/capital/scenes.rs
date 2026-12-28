@@ -26,6 +26,7 @@ use super::week::{self, meal};
 use super::{Stage, donors};
 use crate::calendar::Date;
 use crate::calendar::date_text;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::folk::scene::{self as fscene, Kind as SceneKind, PickKind, Scene, Who as SWho};
 use crate::world::ground::week::{Slot, SlotKind};
@@ -252,7 +253,7 @@ pub fn gathered(w: &World, prog: usize, n: usize) -> Vec<u32> {
             (if lead { 100.0 } else { 0.0 } + 10.0 * (r.lo + r.hi) as f64 / 2.0 + d.warmth_to(me) as f64, d.id)
         })
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.into_iter().take(n).map(|x| x.1).collect()
 }
 

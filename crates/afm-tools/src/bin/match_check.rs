@@ -25,6 +25,7 @@ extern crate afm_tools;
 use afm_engine::game::stats::PlayType;
 use afm_engine::game::{Conditions, Venue, quick_game_in};
 use afm_engine::player::Level;
+use afm_engine::same::Same;
 use afm_engine::world::award_vote;
 use afm_tools::league::test_league;
 use rayon::prelude::*;
@@ -330,7 +331,7 @@ fn team_ratings(margins: &[(usize, usize, f64)], n: usize) -> (Vec<f64>, f64, f6
         }
         home = margins.iter().map(|&(h, a, m)| m - (r[h] - r[a])).sum::<f64>() / margins.len().max(1) as f64;
     }
-    let res = margins.iter().map(|&(h, a, m)| (m - home - (r[h] - r[a])).powi(2)).sum::<f64>();
+    let res = margins.iter().map(|&(h, a, m)| (m - home - (r[h] - r[a])).same_powi(2)).sum::<f64>();
     (r, home, (res / margins.len().max(1) as f64).sqrt())
 }
 
@@ -587,15 +588,15 @@ fn main() {
             let d: Vec<f64> =
                 (0..teams.len()).filter(|&t| opp[t].1 > 0.0).map(|t| q[t] - opp[t].0 / opp[t].1).collect();
             let dm = d.iter().sum::<f64>() / d.len().max(1) as f64;
-            let dsd = (d.iter().map(|x| (x - dm).powi(2)).sum::<f64>() / d.len().max(1) as f64).sqrt();
+            let dsd = (d.iter().map(|x| (x - dm).same_powi(2)).sum::<f64>() / d.len().max(1) as f64).sqrt();
             println!(
                 "teams' starters overall against their opponents' in the games played: sd {dsd:.2} ({} teams)",
                 d.len()
             );
         }
-        q.sort_by(|a, b| a.total_cmp(b));
+        q.sort_by(|a, b| a.same_cmp(b));
         let m = q.iter().sum::<f64>() / q.len().max(1) as f64;
-        let sd = (q.iter().map(|x| (x - m).powi(2)).sum::<f64>() / q.len().max(1) as f64).sqrt();
+        let sd = (q.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / q.len().max(1) as f64).sqrt();
         let at = |f: f64| q[((q.len() - 1) as f64 * f).round() as usize];
         println!(
             "teams' starters overall: mean {m:.1}, sd {sd:.2} | 1st pct {:.1}, 10th {:.1}, 50th {:.1}, 90th {:.1}, 99th {:.1} ({} teams)",
@@ -702,7 +703,7 @@ fn main() {
                 .filter(|p| p.position == afm_engine::positions::Position::WR)
                 .max_by(|a, b| {
                     let r = |p| afm_engine::game::scrimmage::receiving_ability(level, p);
-                    r(a).total_cmp(&r(b)).then(b.id.cmp(&a.id))
+                    r(a).same_cmp(&r(b)).then(b.id.cmp(&a.id))
                 })
                 .map(|p| p.id);
             t.prep.first = best.into_iter().collect();
@@ -739,7 +740,7 @@ fn main() {
         let pos = afm_engine::positions::Position::ALL.into_iter().find(|p| format!("{p:?}") == name);
         for t in teams.iter_mut() {
             let best = (0..t.players.len()).filter(|&i| Some(t.players[i].position) == pos).max_by(|&a, &b| {
-                t.players[a].overall_at(pos.unwrap()).total_cmp(&t.players[b].overall_at(pos.unwrap()))
+                t.players[a].overall_at(pos.unwrap()).same_cmp(&t.players[b].overall_at(pos.unwrap()))
             });
             if let Some(i) = best {
                 let p = &mut t.players[i];
@@ -762,7 +763,7 @@ fn main() {
         for t in teams.iter_mut() {
             let mut wrs: Vec<usize> = (0..t.players.len()).filter(|&i| t.players[i].position == Position::WR).collect();
             wrs.sort_by(|&a, &b| {
-                t.players[b].overall_at(Position::WR).total_cmp(&t.players[a].overall_at(Position::WR))
+                t.players[b].overall_at(Position::WR).same_cmp(&t.players[a].overall_at(Position::WR))
             });
             if let Some(&i) = wrs.get(1) {
                 let p = &mut t.players[i];
@@ -970,7 +971,7 @@ fn main() {
         let lead_rush = full.iter().map(|&y| lines(y).map(|(_, v)| v[0]).fold(0.0, f64::max)).sum::<f64>() / ny;
         let lead_rec = full.iter().map(|&y| lines(y).map(|(_, v)| v[2]).fold(0.0, f64::max)).sum::<f64>() / ny;
         let pct = |mut v: Vec<f64>, q: f64| {
-            v.sort_by(|a, b| a.total_cmp(b));
+            v.sort_by(|a, b| a.same_cmp(b));
             if v.is_empty() { 0.0 } else { v[((v.len() - 1) as f64 * q).round() as usize] }
         };
         let backs: Vec<f64> = full
@@ -1036,7 +1037,7 @@ fn main() {
                 }
                 for (w, col) in [13usize, 2].into_iter().enumerate() {
                     let mut men: Vec<(f64, u32)> = d.1.iter().map(|(id, v)| (v[col], *id)).collect();
-                    men.sort_by(|a, b| b.0.total_cmp(&a.0));
+                    men.sort_by(|a, b| b.0.same_cmp(&a.0));
                     let all: f64 = men.iter().map(|x| x.0).sum::<f64>().max(1.0);
                     let top5: f64 = men.iter().take(5).map(|x| x.0).sum::<f64>().max(1.0);
                     for k in 0..5 {
@@ -1117,7 +1118,7 @@ fn main() {
                 if men.len() < 5 {
                     continue;
                 }
-                men.sort_by(|a, b| b.0.total_cmp(&a.0));
+                men.sort_by(|a, b| b.0.same_cmp(&a.0));
                 let all: f64 = d.1.values().map(|v| v[13]).sum::<f64>().max(1.0);
                 for k in 0..5 {
                     tg[k] += men[k].1[13] / all;
@@ -1150,7 +1151,7 @@ fn main() {
             let mut out = [0.0f64; 3];
             for &y in &full {
                 let mut v: Vec<f64> = lines(y).map(|(_, x)| x[k]).collect();
-                v.sort_by(|a, b| b.total_cmp(a));
+                v.sort_by(|a, b| b.same_cmp(a));
                 for (o, i) in out.iter_mut().zip([0usize, 9, 99]) {
                     *o += v.get(i).copied().unwrap_or(0.0) / ny;
                 }
@@ -1188,7 +1189,7 @@ fn main() {
             let read = award_vote::heisman_reads(&seasons, teams.len());
             let mut reads: Vec<(usize, f64)> =
                 seasons.iter().zip(read).filter_map(|(s, r)| Some((award_vote::pool(s.0)?.min(3), r))).collect();
-            reads.sort_by(|a, b| b.1.total_cmp(&a.1));
+            reads.sort_by(|a, b| b.1.same_cmp(&a.1));
             for (i, r) in reads.iter().take(5).enumerate() {
                 five[r.0] += 1.0 / (5.0 * ny);
                 if i == 0 {
@@ -1301,7 +1302,7 @@ fn main() {
                         .filter_map(|p| lines.get(&p.id))
                         .map(|l| if defense { l.snaps_def } else { l.snaps_off } as f64)
                         .collect();
-                    v.sort_by(|x, y| y.total_cmp(x));
+                    v.sort_by(|x, y| y.same_cmp(x));
                     let top: f64 = v.iter().take(n).sum();
                     share[gi] += top / (n as f64 * if defense { def } else { off });
                     if let Some(r) = match pos {
@@ -1322,7 +1323,7 @@ fn main() {
                     .filter_map(|p| lines.get(&p.id))
                     .map(|l| l.rush as f64)
                     .collect();
-                c.sort_by(|x, y| y.total_cmp(x));
+                c.sort_by(|x, y| y.same_cmp(x));
                 carry[0] += c.first().copied().unwrap_or(0.0);
                 carry[1] += c.iter().sum::<f64>();
             }
@@ -2234,7 +2235,7 @@ fn main() {
     }
     let g = |k: &str| m.get(k).copied().unwrap_or(0.0);
     let mean = pts.iter().sum::<f64>() / pts.len() as f64;
-    let sd = (pts.iter().map(|p| (p - mean).powi(2)).sum::<f64>() / pts.len() as f64).sqrt();
+    let sd = (pts.iter().map(|p| (p - mean).same_powi(2)).sum::<f64>() / pts.len() as f64).sqrt();
     let real: Value = serde_json::from_str(include_str!("../../../../data/real-world/nfl_game_targets.json")).unwrap();
     let pt = &real["per_team_game"];
     let rr = &real["rates"];
@@ -2260,7 +2261,8 @@ fn main() {
     {
         let m: Vec<f64> = results.iter().map(|r| (r.stats.team[0].points - r.stats.team[1].points) as f64).collect();
         let hm = m.iter().sum::<f64>() / m.len() as f64;
-        let se = (m.iter().map(|x| (x - hm).powi(2)).sum::<f64>() / m.len() as f64).sqrt() / (m.len() as f64).sqrt();
+        let se =
+            (m.iter().map(|x| (x - hm).same_powi(2)).sum::<f64>() / m.len() as f64).sqrt() / (m.len() as f64).sqrt();
         let wins =
             m.iter().filter(|&&x| x > 0.0).count() as f64 / m.iter().filter(|&&x| x != 0.0).count().max(1) as f64;
         let target = if level == Level::NFL { 2.1 } else { 2.4 };
@@ -3143,7 +3145,7 @@ fn main() {
         played.sort_unstable();
         played.dedup();
         let mut v: Vec<f64> = played.iter().map(|&i| r[i]).collect();
-        v.sort_by(|a, b| b.total_cmp(a));
+        v.sort_by(|a, b| b.same_cmp(a));
         let rsd = (v.iter().map(|x| x * x).sum::<f64>() / v.len().max(1) as f64).sqrt();
         let at = |q: f64| v[((v.len() as f64 - 1.0) * q).round() as usize];
         row("teams' strength sd (points)", rsd, d["rating_sd"].as_f64());
@@ -3298,7 +3300,7 @@ fn main() {
         let (m, n) = (margins.len() as f64, teams.len() as f64);
         let luck = if m > n + 1.0 { luck * (m / (m - n)).sqrt() } else { luck };
         let mut v: Vec<f64> = r.clone();
-        v.sort_by(|a, b| b.total_cmp(a));
+        v.sort_by(|a, b| b.same_cmp(a));
         let rsd = (v.iter().map(|x| x * x).sum::<f64>() / v.len().max(1) as f64).sqrt();
         // The fitted ratings carry each club's own games' noise.
         let per_team = 2.0 * margins.len() as f64 / teams.len().max(1) as f64;
@@ -3344,14 +3346,14 @@ fn main() {
             let n = x.len().max(1) as f64;
             let (mx, my) = (x.iter().sum::<f64>() / n, y.iter().sum::<f64>() / n);
             let c = x.iter().zip(y).map(|(a, b)| (a - mx) * (b - my)).sum::<f64>();
-            let vx = x.iter().map(|a| (a - mx).powi(2)).sum::<f64>();
-            let vy = y.iter().map(|b| (b - my).powi(2)).sum::<f64>();
+            let vx = x.iter().map(|a| (a - mx).same_powi(2)).sum::<f64>();
+            let vy = y.iter().map(|b| (b - my).same_powi(2)).sum::<f64>();
             c / (vx * vy).sqrt().max(1e-9)
         };
         let sd = |x: &[f64]| {
             let n = x.len().max(1) as f64;
             let m = x.iter().sum::<f64>() / n;
-            (x.iter().map(|t| (t - m).powi(2)).sum::<f64>() / n).sqrt()
+            (x.iter().map(|t| (t - m).same_powi(2)).sum::<f64>() / n).sqrt()
         };
         // A side's points in quarters `q0..q1` (the fourth with overtime).
         let part = |r: &afm_engine::game::GameResult, k: usize, q0: usize, q1: usize| -> f64 {
@@ -3445,7 +3447,7 @@ fn main() {
             }
         }
         let quant = |v: &mut Vec<f64>, real: &str| {
-            v.sort_by(f64::total_cmp);
+            v.sort_by(f64::same_cmp);
             let q = |f: f64| v.get(((v.len() as f64 - 1.0) * f).round() as usize).copied().unwrap_or(0.0);
             format!(
                 "sd {:.1}, 5/10/25/50/75/90/95/99%: {:.0}/{:.0}/{:.0}/{:.0}/{:.0}/{:.0}/{:.0}/{:.0} (real 2025 {real})",
@@ -4042,7 +4044,7 @@ impl DefReal {
                 .as_object()
                 .map(|m| {
                     let mut v: Vec<(&String, f64)> = m.iter().map(|(a, b)| (a, f(b))).collect();
-                    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+                    v.sort_by(|a, b| b.1.same_cmp(&a.1));
                     v.iter().map(|(a, b)| format!("{a} {b:.3}")).collect::<Vec<_>>().join(", ")
                 })
                 .unwrap_or_default();
@@ -4191,7 +4193,7 @@ fn hs_season_spread(results: &[afm_engine::game::GameResult], pair: &dyn Fn(usiz
         .map(|v| {
             let n = v.len() as f64;
             let mu = v.iter().sum::<f64>() / n;
-            (mu, v.iter().map(|x| (x - mu).powi(2)).sum::<f64>() / n / n)
+            (mu, v.iter().map(|x| (x - mu).same_powi(2)).sum::<f64>() / n / n)
         })
         .collect();
     if season.len() < 3 {
@@ -4199,7 +4201,7 @@ fn hs_season_spread(results: &[afm_engine::game::GameResult], pair: &dyn Fn(usiz
     }
     let n = season.len() as f64;
     let mu = season.iter().map(|s| s.0).sum::<f64>() / n;
-    let seen = (season.iter().map(|s| (s.0 - mu).powi(2)).sum::<f64>() / n).sqrt();
+    let seen = (season.iter().map(|s| (s.0 - mu).same_powi(2)).sum::<f64>() / n).sqrt();
     let luck = season.iter().map(|s| s.1).sum::<f64>() / n;
     let real: Value = serde_json::from_str(include_str!("../../../../data/real-world/hs_games.json")).unwrap();
     let rs = &real["season_spread_11_man"];
@@ -4742,7 +4744,7 @@ fn defenders_read(
         let (mut best, mut share, mut lead, mut shares) = (0.0f64, 0.0f64, 0.0f64, Vec::new());
         for &y in &full {
             let mut v: Vec<f64> = all(y).map(|x| f(x.2)).collect();
-            v.sort_by(|a, b| b.total_cmp(a));
+            v.sort_by(|a, b| b.same_cmp(a));
             for (k, &n) in ranks.iter().enumerate() {
                 rung[k] += v.get(n - 1).copied().unwrap_or(0.0) / ny;
             }
@@ -4761,7 +4763,7 @@ fn defenders_read(
                 }
             }
         }
-        shares.sort_by(|a, b| a.total_cmp(b));
+        shares.sort_by(|a, b| a.same_cmp(b));
         let n = shares.len().max(1) as f64;
         let line = |v: &[f64]| v.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" ");
         println!(
@@ -4850,17 +4852,17 @@ fn defenders_read(
         )
     };
     let mut by: Vec<(&u32, &(usize, DefSeason, u32))> = men.iter().collect();
-    by.sort_by(|a, b| b.1.1.sacks.total_cmp(&a.1.1.sacks));
+    by.sort_by(|a, b| b.1.1.sacks.same_cmp(&a.1.1.sacks));
     println!("the top 15 by sacks a season:");
     for (id, (ti, v, team)) in by.iter().take(15) {
         println!("{}", row(**id, *ti, v, *team));
     }
-    by.sort_by(|a, b| b.1.1.tackles().total_cmp(&a.1.1.tackles()));
+    by.sort_by(|a, b| b.1.1.tackles().same_cmp(&a.1.1.tackles()));
     println!("the top 10 by tackles a season:");
     for (id, (ti, v, team)) in by.iter().take(10) {
         println!("{}", row(**id, *ti, v, *team));
     }
-    by.sort_by(|a, b| b.1.1.tfl.total_cmp(&a.1.1.tfl));
+    by.sort_by(|a, b| b.1.1.tfl.same_cmp(&a.1.1.tfl));
     println!("the top 10 by tackles for loss a season:");
     for (id, (ti, v, team)) in by.iter().take(10) {
         println!("{}", row(**id, *ti, v, *team));
@@ -5108,13 +5110,13 @@ fn defenders_plays(
                 }
             }
             for (q, v) in by_group.iter_mut().enumerate() {
-                v.sort_by(|a, b| b.total_cmp(a));
+                v.sort_by(|a, b| b.same_cmp(a));
                 for (k, t) in v.iter().take(8).enumerate() {
                     grp_game[q].0[k] += t;
                 }
                 grp_game[q].1 += v.len() as f64;
             }
-            game.sort_by(|a, b| b.total_cmp(a));
+            game.sort_by(|a, b| b.same_cmp(a));
             let all: f64 = game.iter().sum();
             if all > 0.0 {
                 for (k, t) in game.iter().enumerate() {
@@ -5142,7 +5144,7 @@ fn defenders_plays(
             e.0 += 1;
             if e.0 == len {
                 let mut v: Vec<f64> = e.1.values().copied().collect();
-                v.sort_by(|a, b| b.total_cmp(a));
+                v.sort_by(|a, b| b.same_cmp(a));
                 seasons.push(v);
                 e.0 = 0;
                 e.1.clear();
@@ -5153,7 +5155,7 @@ fn defenders_plays(
                         .filter(|(id, _)| who[ti].get(id).and_then(|p| group(p.position)) == Some(q))
                         .map(|x| *x.1)
                         .collect();
-                    v.sort_by(|a, b| b.total_cmp(a));
+                    v.sort_by(|a, b| b.same_cmp(a));
                     for (k, t) in v.iter().take(8).enumerate() {
                         out.0[k] += t / len as f64;
                     }
@@ -5958,7 +5960,7 @@ fn defenders_plays(
     // The top sack men again on true rushes.
     let mut by: Vec<(&(usize, u32), &DefPlays)> = men.iter().collect();
     by.sort_by(|a, b| {
-        (b.1.sacks / team_games[b.0.0].max(1) as f64).total_cmp(&(a.1.sacks / team_games[a.0.0].max(1) as f64))
+        (b.1.sacks / team_games[b.0.0].max(1) as f64).same_cmp(&(a.1.sacks / team_games[a.0.0].max(1) as f64))
     });
     // Who covers kicks: tackles on kickoffs and punts a team game by position,
     // and the share made by men who play half their side's scrimmage snaps.
@@ -5984,7 +5986,7 @@ fn defenders_plays(
         );
         let list = |m: &std::collections::BTreeMap<String, f64>, d: f64| {
             let mut v: Vec<(&String, &f64)> = m.iter().collect();
-            v.sort_by(|a, b| b.1.total_cmp(a.1));
+            v.sort_by(|a, b| b.1.same_cmp(a.1));
             v.iter().map(|(k, x)| format!("{k} {:.2}", *x / d)).collect::<Vec<_>>().join(", ")
         };
         for (u, name) in ["kickoffs", "punts"].iter().enumerate() {
@@ -6104,14 +6106,14 @@ fn defenders_plays(
         let differ = |hit: usize, of: usize| {
             let mut v: Vec<f64> =
                 team_pk.values().filter(|t| t[of] >= 40).map(|t| t[hit] as f64 / t[of] as f64).collect();
-            v.sort_by(|a, b| a.total_cmp(b));
+            v.sort_by(|a, b| a.same_cmp(b));
             if v.is_empty() {
                 return "none".to_string();
             }
             let at = |q: f64| v[((v.len() - 1) as f64 * q).round() as usize];
-            let lg = |x: f64| (x.clamp(0.005, 0.995) / (1.0 - x.clamp(0.005, 0.995))).ln();
+            let lg = |x: f64| (x.clamp(0.005, 0.995) / (1.0 - x.clamp(0.005, 0.995))).same_ln();
             let m = v.iter().map(|&x| lg(x)).sum::<f64>() / v.len() as f64;
-            let sd = (v.iter().map(|&x| (lg(x) - m).powi(2)).sum::<f64>() / (v.len() - 1).max(1) as f64).sqrt();
+            let sd = (v.iter().map(|&x| (lg(x) - m).same_powi(2)).sum::<f64>() / (v.len() - 1).max(1) as f64).sqrt();
             format!("{:.3} {:.3} {:.3} ({:.2})", at(0.1), at(0.5), at(0.9), sd)
         };
         println!(
@@ -6127,7 +6129,7 @@ fn defenders_plays(
         // typical coordinator, `Staff::dime`) and the head coaches' asks.
         let spread = |v: &[f64]| {
             let m = v.iter().sum::<f64>() / v.len().max(1) as f64;
-            let sd = (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len().max(1) as f64).sqrt();
+            let sd = (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / v.len().max(1) as f64).sqrt();
             format!("{m:+.2} ({sd:.2})")
         };
         use afm_engine::game::roster::{NICKEL_SPREAD, NICKEL_TYPICAL};
@@ -6440,7 +6442,7 @@ fn qb_runs_read(
     println!("{line}");
     // By team: each team's runs and scrambles a game.
     let pct = |mut v: Vec<f64>, q: f64| {
-        v.sort_by(|a, b| a.total_cmp(b));
+        v.sort_by(|a, b| a.same_cmp(b));
         if v.is_empty() { 0.0 } else { v[((v.len() - 1) as f64 * q).round() as usize] }
     };
     let per: Vec<f64> = team.iter().filter(|t| t[3] > 0.0).map(|t| t[0] / t[3]).collect();
@@ -6526,7 +6528,7 @@ fn qb_runs_read(
     }
     println!("{line}");
     let mut cs: Vec<(&&str, &[f64; 4])> = calls.iter().collect();
-    cs.sort_by(|a, b| b.1[0].total_cmp(&a.1[0]).then(a.0.cmp(b.0)));
+    cs.sort_by(|a, b| b.1[0].same_cmp(&a.1[0]).then(a.0.cmp(b.0)));
     let mut line = String::from(
         "  the run calls a team game (the quarterback's share of the carries, his yards a carry; everyone's yards a carry)",
     );
@@ -7123,7 +7125,7 @@ fn muff_counts(results: &[afm_engine::game::GameResult]) {
         if v.is_empty() {
             return 0.0;
         }
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         v[((v.len() - 1) as f64 * f).round() as usize]
     };
     let near = |v: &[f64]| v.iter().filter(|x| x.abs() <= 3.0).count() as f64 / (v.len() as f64).max(1.0);
@@ -7771,7 +7773,7 @@ fn gaps_counts(
         );
     }
     for (n, v) in rets.iter_mut().enumerate() {
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         let q = |f: f64| v.get(((v.len() as f64 - 1.0) * f).round().max(0.0) as usize).copied().unwrap_or(0.0);
         let share = |y: f64| v.iter().filter(|&&r| r >= y).count() as f64 / v.len().max(1) as f64;
         let marks: [f64; 3] = if n == 0 { [30.0, 40.0, 60.0] } else { [10.0, 20.0, 40.0] };
@@ -7936,7 +7938,7 @@ fn gaps_counts(
     println!("DPI accepted avg yards {:.2}", dpi[0] / dpi[1].max(1.0));
     println!("penalties a team game (flagged / accepted):");
     let mut pv: Vec<_> = pens.iter().collect();
-    pv.sort_by(|a, b| b.1[1].total_cmp(&a.1[1]));
+    pv.sort_by(|a, b| b.1[1].same_cmp(&a.1[1]));
     for (k, e) in pv {
         println!("  {k:<32} {:.3} {:.3}", e[0] / tg, e[1] / tg);
     }
@@ -8239,7 +8241,7 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
         "per team game", "flagged", "accepted", "declined", "yds", "1st dn"
     );
     let mut list: Vec<_> = kinds.iter().collect();
-    list.sort_by(|a, b| b.1[1].total_cmp(&a.1[1]));
+    list.sort_by(|a, b| b.1[1].same_cmp(&a.1[1]));
     for (k, e) in list {
         let real = REAL_FOULS.iter().find(|r| r.0 == *k).filter(|_| nfl);
         println!(
@@ -8314,7 +8316,7 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
             }
         );
     }
-    rpo_t.sort_by(f64::total_cmp);
+    rpo_t.sort_by(f64::same_cmp);
     let q = |f: f64| rpo_t.get(((rpo_t.len() as f64 - 1.0) * f).round().max(0.0) as usize).copied().unwrap_or(0.0);
     println!(
         "  ineligible men downfield flagged: on RPO calls {:.3}, screens {:.3}, play action {:.3}, other calls {:.3} a team game; RPO throws {:.2} a team game, time to throw p25 {:.2} p50 {:.2} p75 {:.2} s",
@@ -8351,7 +8353,7 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
         REAL_INEL[3][1],
     );
     let mut calls: Vec<(String, f64)> = inel_calls.into_iter().collect();
-    calls.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    calls.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     println!(
         "    on other calls, the most: {}",
         calls.iter().take(8).map(|(c, n)| format!("{c} {:.3}", n / tg)).collect::<Vec<_>>().join(", ")
@@ -8646,7 +8648,7 @@ fn kneel_counts(results: &[afm_engine::game::GameResult], level: Level) {
         100.0 * runs[4] / n,
         rl("62.7%, 21.2%, 15.8%, 0.5%")
     );
-    first.sort_by(f64::total_cmp);
+    first.sort_by(f64::same_cmp);
     let q = |f: f64| first.get(((first.len() as f64 - 1.0) * f).round() as usize).copied().unwrap_or(0.0);
     let early = first.iter().filter(|&&t| t > 120.0).count() as f64 / first.len().max(1) as f64;
     println!(
@@ -8976,7 +8978,7 @@ fn qb_press_read(results: &[afm_engine::game::GameResult], teams: &[afm_engine::
     let spread = |v: &[(f64, f64)]| -> (f64, f64, f64) {
         let n = v.len() as f64;
         let m = v.iter().map(|x| x.0).sum::<f64>() / n;
-        let var = v.iter().map(|x| (x.0 - m).powi(2)).sum::<f64>() / n;
+        let var = v.iter().map(|x| (x.0 - m).same_powi(2)).sum::<f64>() / n;
         let noise = v.iter().map(|x| x.1).sum::<f64>() / n;
         (m, var.sqrt(), (var - noise).max(0.0).sqrt())
     };
@@ -9143,7 +9145,7 @@ fn package_read(
     let real: Value = serde_json::from_str(include_str!("../../../../data/real-world/package_rush.json")).unwrap();
     let nfl = level == Level::NFL;
     let mid = |v: &mut Vec<f64>| {
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         v.get(v.len() / 2).copied().unwrap_or(0.0)
     };
     let all = cells[4][3].n.max(1.0);
@@ -9327,7 +9329,7 @@ fn rush_clock_read(results: &[afm_engine::game::GameResult]) {
         }
     }
     let q = |v: &mut Vec<f64>, x: f64| {
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         v.get(((v.len().max(1) - 1) as f64 * x) as usize).copied().unwrap_or(0.0)
     };
     let mean = |v: &Vec<f64>| v.iter().sum::<f64>() / v.len().max(1) as f64;
@@ -9517,7 +9519,7 @@ fn off_script_counts(results: &[afm_engine::game::GameResult]) {
             }
         }
     }
-    prs.sort_by(f64::total_cmp);
+    prs.sort_by(f64::same_cmp);
     let pq = |x: f64| prs.get(((prs.len().max(1) - 1) as f64 * x) as usize).copied().unwrap_or(0.0);
     println!(
         "  pressure at {:.2} s (real 2.9), p10 {:.2}, p50 {:.2}, p90 {:.2}; inside 2.5 s {:.3}",
@@ -9529,7 +9531,7 @@ fn off_script_counts(results: &[afm_engine::game::GameResult]) {
     );
     for (k, name) in ["in the pocket", "out of the pocket"].iter().enumerate() {
         let v = &mut sacks[k];
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         let q = |x: f64| v.get(((v.len().max(1) - 1) as f64 * x) as usize).copied().unwrap_or(0.0);
         println!(
             "  sacks {name}: {:.3} a team game, at {:.2} s (p10 {:.2}, p50 {:.2}, p90 {:.2}); passers who slipped a rusher on a throw or sack {:.3} a team game",
@@ -9574,7 +9576,7 @@ fn off_script_counts(results: &[afm_engine::game::GameResult]) {
             line += &format!(" {:>w$.3} ({:>w$.3})", x, real[j], w = w);
         }
         println!("{line}");
-        a.ttt.sort_by(f64::total_cmp);
+        a.ttt.sort_by(f64::same_cmp);
         let q = |x: f64| a.ttt.get(((a.ttt.len().max(1) - 1) as f64 * x) as usize).copied().unwrap_or(0.0);
         let mean = a.ttt.iter().sum::<f64>() / a.ttt.len().max(1) as f64;
         let late = a.ttt.iter().filter(|&&x| x > 3.94).count() as f64 / a.ttt.len().max(1) as f64;
@@ -9967,7 +9969,7 @@ fn red_zone_counts(results: &[afm_engine::game::GameResult], level: Level) {
     for (k, name) in ["inside the 10", "11-20", "inside the 10 in man"].iter().enumerate() {
         let n: f64 = routes[k].values().map(|x| x[0]).sum();
         let mut v: Vec<_> = routes[k].iter().collect();
-        v.sort_by(|a, b| b.1[0].total_cmp(&a.1[0]));
+        v.sort_by(|a, b| b.1[0].same_cmp(&a.1[0]));
         let line: Vec<String> = v
             .iter()
             .take(12)
@@ -10631,7 +10633,7 @@ fn run_diag(
     use afm_engine::attributes::Attr;
     let top = |t: &afm_engine::game::GameTeam, ps: &[afm_engine::positions::Position], a: Attr, n: usize| {
         let mut v: Vec<f64> = t.players.iter().filter(|p| ps.contains(&p.position)).map(|p| p.attrs.get(a)).collect();
-        v.sort_by(|x, y| y.total_cmp(x));
+        v.sort_by(|x, y| y.same_cmp(x));
         v.truncate(n);
         v.iter().sum::<f64>() / v.len().max(1) as f64
     };
@@ -11000,7 +11002,7 @@ fn run_diag(
     for id in &ids {
         let v: Vec<f64> = blocks.iter().filter(|b| b.0 == *id).map(|b| b.1).collect();
         if v.len() >= 2 {
-            within += sd(&v).powi(2) * (v.len() - 1) as f64;
+            within += sd(&v).same_powi(2) * (v.len() - 1) as f64;
             wn += (v.len() - 1) as f64;
         }
     }
@@ -11091,7 +11093,7 @@ fn run_diag(
         let w: Vec<f64> = ybc_blocks.iter().map(|b| wt_of.get(&b.0).copied().unwrap_or(215.0)).collect();
         let k = w.len().max(2) as f64;
         let mw = w.iter().sum::<f64>() / k;
-        let vw = w.iter().map(|x| (x - mw).powi(2)).sum::<f64>() / (k - 1.0);
+        let vw = w.iter().map(|x| (x - mw).same_powi(2)).sum::<f64>() / (k - 1.0);
         let slope = |bl: &[(u32, f64)]| {
             let m = bl.iter().map(|b| b.1).sum::<f64>() / k;
             bl.iter().zip(&w).map(|(b, x)| (x - mw) * (b.1 - m)).sum::<f64>() / (k - 1.0) / vw.max(1e-9)
@@ -11139,8 +11141,8 @@ fn run_diag(
             let mx = v.iter().map(|x| x.0).sum::<f64>() / k;
             let my = v.iter().map(|x| x.1).sum::<f64>() / k;
             let c: f64 = v.iter().map(|x| (x.0 - mx) * (x.1 - my)).sum();
-            let vx: f64 = v.iter().map(|x| (x.0 - mx).powi(2)).sum();
-            let vy: f64 = v.iter().map(|x| (x.1 - my).powi(2)).sum();
+            let vx: f64 = v.iter().map(|x| (x.0 - mx).same_powi(2)).sum();
+            let vy: f64 = v.iter().map(|x| (x.1 - my).same_powi(2)).sum();
             c / (vx * vy).sqrt().max(1e-9)
         };
         println!(
@@ -11192,7 +11194,7 @@ fn run_diag(
                 y[1] / k,
                 y[2] / k,
                 y[3] / k,
-                (y[4] / k - (y[1] / k).powi(2)).max(0.0).sqrt()
+                (y[4] / k - (y[1] / k).same_powi(2)).max(0.0).sqrt()
             )
         })
         .collect();
@@ -11312,7 +11314,7 @@ fn run_diag(
         );
     }
     let mut w: Vec<_> = why.into_iter().collect();
-    w.sort_by(|a, b| b.1.total_cmp(&a.1));
+    w.sort_by(|a, b| b.1.same_cmp(&a.1));
     for (k, v) in w.iter().take(12) {
         println!("  stuff: {k:<16} {:.3} of runs", v / n);
     }
@@ -11642,7 +11644,7 @@ fn true_sd(rows: &[(f64, f64)], min: f64) -> (usize, f64, f64) {
     let pb = r.iter().map(|x| x.0).sum::<f64>() / r.iter().map(|x| x.1).sum::<f64>();
     let p: Vec<f64> = r.iter().map(|x| x.0 / x.1).collect();
     let m = p.iter().sum::<f64>() / n as f64;
-    let var = p.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (n - 1) as f64;
+    let var = p.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / (n - 1) as f64;
     let noise = r.iter().map(|x| pb * (1.0 - pb) / x.1).sum::<f64>() / n as f64;
     (n, pb, (var - noise).max(0.0).sqrt())
 }
@@ -11652,8 +11654,8 @@ fn slope(rows: &[(f64, f64)]) -> (f64, f64) {
     let n = rows.len().max(1) as f64;
     let (mx, my) = (rows.iter().map(|r| r.0).sum::<f64>() / n, rows.iter().map(|r| r.1).sum::<f64>() / n);
     let sxy: f64 = rows.iter().map(|r| (r.0 - mx) * (r.1 - my)).sum();
-    let sxx: f64 = rows.iter().map(|r| (r.0 - mx).powi(2)).sum();
-    let syy: f64 = rows.iter().map(|r| (r.1 - my).powi(2)).sum();
+    let sxx: f64 = rows.iter().map(|r| (r.0 - mx).same_powi(2)).sum();
+    let syy: f64 = rows.iter().map(|r| (r.1 - my).same_powi(2)).sum();
     (sxy / sxx.max(1e-9), sxy / (sxx * syy).sqrt().max(1e-9))
 }
 
@@ -11760,11 +11762,11 @@ fn rec_diag(results: &[afm_engine::game::GameResult], teams: &[afm_engine::game:
         let (sep_m, sep_noise) = {
             let k = sep.len().max(2) as f64;
             let m = sep.iter().map(|x| x.1).sum::<f64>() / k;
-            let var = sep.iter().map(|x| (x.1 - m).powi(2)).sum::<f64>() / (k - 1.0);
+            let var = sep.iter().map(|x| (x.1 - m).same_powi(2)).sum::<f64>() / (k - 1.0);
             let noise = men
                 .iter()
                 .filter(|m| m.1[7] >= 40.0)
-                .map(|m| (m.1[6] / m.1[7] - (m.1[5] / m.1[7]).powi(2)) / m.1[7])
+                .map(|m| (m.1[6] / m.1[7] - (m.1[5] / m.1[7]).same_powi(2)) / m.1[7])
                 .sum::<f64>()
                 / k;
             (m, (var - noise).max(0.0).sqrt())
@@ -11793,7 +11795,7 @@ fn rec_diag(results: &[afm_engine::game::GameResult], teams: &[afm_engine::game:
         let sd_hands = {
             let k = hands.len().max(2) as f64;
             let m = hands.iter().map(|x| x.0).sum::<f64>() / k;
-            (hands.iter().map(|x| (x.0 - m).powi(2)).sum::<f64>() / (k - 1.0)).sqrt()
+            (hands.iter().map(|x| (x.0 - m).same_powi(2)).sum::<f64>() / (k - 1.0)).sqrt()
         };
         println!(
             "      a 10 points of Catching: drops a target {:+.2} pts; Catching spreads {:.1} points between them, so it alone spreads drops {:.2}",
@@ -11816,7 +11818,7 @@ fn rec_diag(results: &[afm_engine::game::GameResult], teams: &[afm_engine::game:
             let k = fast.len().max(2) as f64;
             let mean = |v: &[(f64, f64)], f: fn(&(f64, f64)) -> f64| v.iter().map(f).sum::<f64>() / k;
             let m40 = mean(&adot, |x| x.0);
-            let sd40 = (adot.iter().map(|x| (x.0 - m40).powi(2)).sum::<f64>() / (k - 1.0)).sqrt();
+            let sd40 = (adot.iter().map(|x| (x.0 - m40).same_powi(2)).sum::<f64>() / (k - 1.0)).sqrt();
             println!(
                 "      the same men: forty {m40:.2} s (sd {sd40:.3}), aDOT {:.2} yd, targets 20+ yards {:.1}%",
                 mean(&adot, |x| x.1),
@@ -12010,7 +12012,7 @@ fn doubles_read(
     let top = |t: &afm_engine::game::GameTeam, pos: P, sp: Spot, n: usize| -> Vec<(u32, f64)> {
         let mut v: Vec<(u32, f64)> =
             t.players.iter().filter(|p| p.position == pos).map(|p| (p.id, p.spot_r[sp.index()])).collect();
-        v.sort_by(|a, b| b.1.total_cmp(&a.1));
+        v.sort_by(|a, b| b.1.same_cmp(&a.1));
         v.truncate(n);
         v
     };
@@ -12019,7 +12021,7 @@ fn doubles_read(
         .map(|t| {
             let mut v = top(t, P::EDGE, Spot::EDGE, 2);
             v.extend(top(t, P::DT, Spot::DT, 2));
-            v.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((0, 0.0))
+            v.into_iter().max_by(|a, b| a.1.same_cmp(&b.1)).unwrap_or((0, 0.0))
         })
         .collect();
     let tackles: Vec<f64> = teams
@@ -12192,7 +12194,7 @@ fn doubles_read(
     for (w, key) in [(0usize, "edges"), (1, "interior")] {
         let mut v: Vec<(&(usize, u32), &Cell)> =
             men.iter().filter(|(k, c)| c.n >= min && who[k.0].get(&k.1).is_some_and(|x| x.0 == w)).collect();
-        v.sort_by(|a, b| (b.1.dbl / b.1.n).total_cmp(&(a.1.dbl / a.1.n)).then(a.0.cmp(b.0)));
+        v.sort_by(|a, b| (b.1.dbl / b.1.n).same_cmp(&(a.1.dbl / a.1.n)).then(a.0.cmp(b.0)));
         println!("  {} ({} men)", GROUPS[w], v.len());
         for (i, (k, c)) in v.iter().take(8).enumerate() {
             println!(
@@ -12556,7 +12558,7 @@ fn look_read(results: &[afm_engine::game::GameResult], teams: &[afm_engine::game
         pc(&thrown),
     );
     let mut by: Vec<_> = calls.into_iter().filter(|k| k.1[0] >= 0.002 * drops).collect();
-    by.sort_by(|a, b| (b.1[1] / b.1[0]).total_cmp(&(a.1[1] / a.1[0])).then(a.0.cmp(&b.0)));
+    by.sort_by(|a, b| (b.1[1] / b.1[0]).same_cmp(&(a.1[1] / a.1[0])).then(a.0.cmp(&b.0)));
     let say =
         |k: &(String, [f64; 2])| format!("{} {:+.3} ({:.1})", k.0, k.1[1] / k.1[0], 100.0 * k.1[0] / drops.max(1.0));
     println!("worth a play (and calls of 100 dropbacks): {}", by.iter().map(say).collect::<Vec<_>>().join(" | "));
@@ -12584,7 +12586,7 @@ fn look_read(results: &[afm_engine::game::GameResult], teams: &[afm_engine::game
         }
     }
     let at = |v: &mut Vec<f64>, q: f64| {
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         v.get(((v.len().max(1) - 1) as f64 * q).round() as usize).map_or(f64::NAN, |x| 100.0 * x)
     };
     println!(
@@ -12884,7 +12886,7 @@ fn kick_read(results: &[afm_engine::game::GameResult], level: Level) {
     println!("\n=== The kicking game (AFM_KICKS; real: {}) ===", if nfl { "NFL 2021-25" } else { "FBS 2022-25" });
     let plays = || results.iter().flat_map(|r| r.stats.plays.iter()).filter(|p| !p.nullified);
     let spread = |name: &str, mut v: Vec<f64>, real: &str| {
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         let n = v.len().max(1) as f64;
         let q = |x: f64| v.get(((v.len() as f64 - 1.0) * x).round().max(0.0) as usize).copied().unwrap_or(0.0);
         let over = |c: f64| v.iter().filter(|&&x| x >= c).count() as f64 / n;
@@ -13222,7 +13224,7 @@ fn awards_read(
         }
         let reads = award_vote::read_seasons(&men.iter().map(|m| m.0).collect::<Vec<_>>(), teams.len());
         let best = |kinds: &[P], case: &dyn Fn(usize) -> f64| {
-            (0..men.len()).filter(|&k| kinds.contains(&men[k].0.pos)).max_by(|&a, &b| case(a).total_cmp(&case(b)))
+            (0..men.len()).filter(|&k| kinds.contains(&men[k].0.pos)).max_by(|&a, &b| case(a).same_cmp(&case(b)))
         };
         let offense = [P::QB, P::RB, P::WR, P::TE];
         let defense = [P::EDGE, P::DT, P::LB, P::CB, P::S];

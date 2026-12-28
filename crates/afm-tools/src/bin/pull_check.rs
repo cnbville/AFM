@@ -16,6 +16,7 @@ use afm_engine::game::stats::{GameStats, PlayType};
 use afm_engine::game::{GameTeam, quick_game};
 use afm_engine::player::Level;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::fill_in::{self, Case};
 use afm_engine::world::qb_job::{self, Form, Week};
 use afm_engine::world::stories::TeamKey;
@@ -301,7 +302,7 @@ fn season(
                         let week = Week { gap: read(id, x), young: high(x, 2) && starts(x) < 4.0, ..base };
                         (qb_job::weekly_chance(&week), x, week)
                     })
-                    .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+                    .max_by(|a, b| a.0.same_cmp(&b.0).then(b.1.cmp(&a.1)));
                 let Some((chance, man, week)) = best else { continue };
                 let changed = qb_job::falls(key, 1, chance);
                 if changed {
@@ -421,7 +422,7 @@ fn returns(
                     (p.position, p.overall_at(p.position) + p.impression)
                 };
                 let mut missing: Vec<u32> = squad.iter().map(|p| p.id).filter(|&id| !there(id)).collect();
-                missing.sort_by(|&a, &b| rated(b).1.total_cmp(&rated(a).1).then(a.cmp(&b)));
+                missing.sort_by(|&a, &b| rated(b).1.same_cmp(&rated(a).1).then(a.cmp(&b)));
                 let mut now: Vec<Gone> = gone[t].extract_if(.., |g| g.held.is_some()).collect();
                 for id in missing.into_iter().filter(|&id| men[t].get(&id).is_some_and(|m| m.starts > 0.0)) {
                     if now.iter().any(|g| g.out == id) {
@@ -432,7 +433,7 @@ fn returns(
                         .men
                         .iter()
                         .filter(|m| m.pos == pos && m.start && !now.iter().any(|g| g.man == m.id))
-                        .min_by(|a, b| a.rated.total_cmp(&b.rated).then(b.id.cmp(&a.id)));
+                        .min_by(|a, b| a.rated.same_cmp(&b.rated).then(b.id.cmp(&a.id)));
                     let Some(man) = weakest.filter(|m| m.rated < r) else { continue };
                     let last = gone[t].iter().find(|g| g.out == id);
                     let line = men[t][&id];
@@ -561,7 +562,7 @@ fn back(v: &[Return], apart: &[(Position, f64)], seasons: usize) {
     let sd = |x: Vec<f64>| {
         let n = x.len().max(1) as f64;
         let m = x.iter().sum::<f64>() / n;
-        (x.iter().map(|v| (v - m).powi(2)).sum::<f64>() / n).sqrt()
+        (x.iter().map(|v| (v - m).same_powi(2)).sum::<f64>() / n).sqrt()
     };
     println!("  position: lost it; how far the starters' and the new men's play stand apart; the gap");
     for pos in Position::ALL {

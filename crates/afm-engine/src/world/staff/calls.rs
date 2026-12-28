@@ -38,6 +38,7 @@ use super::super::season::{key_normal, key_uniform, play_caller};
 use super::super::systems::Kind;
 use super::{college_news, hot_seat, side_read, story};
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::front_office::market;
 
 /// What a head coach has settled about calling plays in the job he holds.
@@ -194,7 +195,7 @@ fn leaning(w: &World, head: usize, coordinator: Option<usize>, base: [f64; 2], o
 }
 
 fn sigmoid(z: f64) -> f64 {
-    1.0 / (1.0 + (-z).exp())
+    1.0 / (1.0 + (-z).same_exp())
 }
 
 /// The chance he calls it this season: his leaning, with what he did last

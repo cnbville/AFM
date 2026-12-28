@@ -10,6 +10,7 @@ use crate::attributes::Attr::{self, *};
 use crate::attributes::Attributes;
 use crate::player::Player;
 use crate::positions::{Position, overall_for};
+use crate::same::Same;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize)]
 pub enum Spot {
@@ -489,7 +490,7 @@ pub fn choose_spots(players: &[&Player]) -> Vec<Spot> {
     let lefty = players
         .iter()
         .filter(|p| p.position == Position::QB)
-        .max_by(|a, b| a.overall().total_cmp(&b.overall()))
+        .max_by(|a, b| a.overall().same_cmp(&b.overall()))
         .is_some_and(|q| q.body.left_handed);
     let r = |p: &Player, s: Spot| spot_rating(blind_side(s, lefty), &p.attributes, p.body.weight, p.body.height);
     for pos in Position::ALL {
@@ -497,7 +498,7 @@ pub fn choose_spots(players: &[&Player]) -> Vec<Spot> {
         if idx.is_empty() {
             continue;
         }
-        idx.sort_by(|&a, &b| players[b].overall().total_cmp(&players[a].overall()));
+        idx.sort_by(|&a, &b| players[b].overall().same_cmp(&players[a].overall()));
         let spots = starter_spots(pos);
         let k = spots.len().min(idx.len());
         let mut done = 0;
@@ -513,7 +514,7 @@ pub fn choose_spots(players: &[&Player]) -> Vec<Spot> {
         for &i in &idx[done..] {
             // A fullback is a fullback only when he's clearly one.
             let v = |s: Spot| r(players[i], s) - if s == Spot::FB { 5.0 } else { 0.0 };
-            out[i] = spots_of(pos).iter().copied().max_by(|&a, &b| v(a).total_cmp(&v(b))).unwrap_or(spots_of(pos)[0]);
+            out[i] = spots_of(pos).iter().copied().max_by(|&a, &b| v(a).same_cmp(&v(b))).unwrap_or(spots_of(pos)[0]);
         }
     }
     out
@@ -532,7 +533,7 @@ pub fn set_spot(p: &mut Player, s: Spot) {
 /// `lineup`). Their places in `players`.
 pub fn sub_safeties(players: &[&Player]) -> Vec<usize> {
     let mut idx: Vec<usize> = (0..players.len()).filter(|&i| players[i].position == Position::S).collect();
-    idx.sort_by(|&a, &b| players[b].overall().total_cmp(&players[a].overall()));
+    idx.sort_by(|&a, &b| players[b].overall().same_cmp(&players[a].overall()));
     idx.into_iter().skip(2).take(2).collect()
 }
 

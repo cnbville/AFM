@@ -10,6 +10,7 @@
 use afm_engine::calendar::{Date, day_text};
 use afm_engine::game::sheet;
 use afm_engine::game::week::Part;
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::folk::{Team, boss};
 use afm_engine::world::plans::{self, Draft, Next, WET};
@@ -212,7 +213,7 @@ fn weigh_json(r: &Weigh) -> Value {
                 About::Himself => "His way",
                 About::Size => "The change",
             };
-            let way = if p.by.abs() < SPEAKS { 0 } else { p.by.signum() as i8 };
+            let way = if p.by.abs() < SPEAKS { 0 } else { p.by.same_signum() as i8 };
             json!({ "about": about, "text": p.text, "way": way })
         })
         .collect();

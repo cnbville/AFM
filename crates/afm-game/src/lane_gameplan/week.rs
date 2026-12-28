@@ -14,6 +14,7 @@ use afm_engine::game::playbook::{LOOK_GROUPS, Personnel, SET_COUNT};
 use afm_engine::game::roster::{CHECKS, IFS};
 use afm_engine::game::week::Part;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::plan_back::{if_side, order_side};
 use afm_engine::world::plans::{self, ORDERS};
@@ -154,7 +155,7 @@ pub(super) fn view(w: &World) -> Reply {
             flagged.push((key, json!({ "id": id, "name": w.people[i].name, "pos": pos.name(), "practice": practice, "note": note, "limit": limit, "may": may_limit(w, *pos) })));
         }
     }
-    flagged.sort_by(|a, b| b.0.total_cmp(&a.0));
+    flagged.sort_by(|a, b| b.0.same_cmp(&a.0));
     let more_limits = flagged.len().saturating_sub(LIMIT_ROWS);
     let limit_rows: Vec<Value> = flagged.into_iter().take(LIMIT_ROWS).map(|x| x.1).collect();
     let two_deep: Vec<Value> = order
@@ -234,7 +235,7 @@ pub(super) fn view(w: &World) -> Reply {
     };
     let kickers: Vec<afm_engine::game::GamePlayer> =
         s.team.players.iter().filter(|p| p.position == Position::K).map(read_kicker).collect();
-    let kicker = kickers.iter().max_by(|a, b| fg_make(a, 40.0).total_cmp(&fg_make(b, 40.0)));
+    let kicker = kickers.iter().max_by(|a, b| fg_make(a, 40.0).same_cmp(&fg_make(b, 40.0)));
     let range = kicker.map(|k| (20..=65).rev().find(|&d| fg_make(k, d as f64) >= 0.5).unwrap_or(20));
     // Their return teams on the tapes your staff keeps (G18): the punts and
     // kickoffs they fielded, and how often they showed the look a fake or

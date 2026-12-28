@@ -14,6 +14,7 @@
 use afm_engine::calendar::date_text;
 use afm_engine::calendar::short_text;
 use afm_engine::calendar::{Date, Period};
+use afm_engine::same::Same;
 use afm_engine::world::coach::Role;
 use afm_engine::world::folk::facts::state_name;
 use afm_engine::world::ground::areas::{self, Pin};
@@ -101,7 +102,7 @@ fn top_two(w: &World, schools: &[usize], talent: &[f32]) -> Vec<(usize, f32)> {
         .map(|p| (p, standing::area_points(w, p, schools, talent)))
         .filter(|x| x.1 > 0.0)
         .collect();
-    all.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    all.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     all.truncate(2);
     all
 }
@@ -296,7 +297,7 @@ fn area_detail(w: &World, prog: usize, id: u16, talent: &[f32], schools: &[usize
     );
     // Its people by name, the schools holding the most talent first; hidden
     // while the area is fogged.
-    rows.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    rows.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let people: Vec<Value> = if fog {
         Vec::new()
     } else {
@@ -314,7 +315,7 @@ fn area_detail(w: &World, prog: usize, id: u16, talent: &[f32], schools: &[usize
     let public: Vec<Value> = {
         let mut s: Vec<usize> = schools.to_vec();
         s.sort_by(|&x, &y| {
-            talent.get(y).copied().unwrap_or(1.0).total_cmp(&talent.get(x).copied().unwrap_or(1.0)).then(x.cmp(&y))
+            talent.get(y).copied().unwrap_or(1.0).same_cmp(&talent.get(x).copied().unwrap_or(1.0)).then(x.cmp(&y))
         });
         s.iter()
             .take(6)

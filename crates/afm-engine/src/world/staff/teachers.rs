@@ -20,6 +20,7 @@
 //! confirmed.
 
 use super::*;
+use crate::same::Same;
 use crate::world::coach::{Away, Road, level_ability};
 use crate::world::folk::coach_life;
 
@@ -133,11 +134,11 @@ pub fn chances(w: &World, c: usize, s: usize, job: Job) -> [f64; 3] {
     let leads = (ab.discipline + ab.relationships + ab.network) / 3.0 - typical;
     let age = (co.age as f64 - ADMIN_AGE) / ADMIN_SPREAD;
     let administration = ADMIN
-        * (-age * age).exp()
-        * (0.2 * leads).exp()
-        * clamp((school.enrollment as f64 / 1000.0).powf(0.25), 0.6, 1.4)
+        * (-age * age).same_exp()
+        * (0.2 * leads).same_exp()
+        * clamp((school.enrollment as f64 / 1000.0).same_powf(0.25), 0.6, 1.4)
         * clamp(taught as f64 / 10.0, 0.0, 1.0)
-        * (-0.06 * (co.personality.ambition - 10.0)).exp();
+        * (-0.06 * (co.personality.ambition - 10.0)).same_exp();
 
     let salary = if school::coaching_salary(w, s) { STEP_SALARY } else { 0.0 };
     let x = STEP
@@ -146,7 +147,7 @@ pub fn chances(w: &World, c: usize, s: usize, job: Job) -> [f64; 3] {
         + STEP_AMBITION * (co.personality.ambition - 10.0)
         + STEP_TEMPER * (co.personality.temper - 10.0)
         + salary;
-    [pension, administration.min(0.25), 1.0 / (1.0 + (-x).exp())]
+    [pension, administration.min(0.25), 1.0 / (1.0 + (-x).same_exp())]
 }
 
 /// Whether the head coach of school `s` leaves on his own this winter, and

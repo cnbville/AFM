@@ -27,6 +27,7 @@
 //! typical room, so the level's totals stay where they were. Every size
 //! here is proposed, not confirmed, unless the spec gives it.
 
+use crate::same::Same;
 use serde::{Deserialize, Serialize};
 
 use crate::rng::clamp;
@@ -394,7 +395,7 @@ pub fn has_indoor(p: &Program) -> bool {
 pub fn campus_life_want(p: &crate::world::Person) -> f64 {
     let u = key_uniform(0xCA4F_11FE, p.player.id as u64);
     let pro = p.player.personality.traits.z(crate::player::Trait::Professionalism);
-    clamp(0.02 + 0.14 * u.powi(3) - 0.02 * pro, 0.01, 0.22)
+    clamp(0.02 + 0.14 * u.same_powi(3) - 0.02 * pro, 0.01, 0.22)
 }
 
 /// The NFL wall (CP17): every first-round pick the program sent to the
@@ -496,7 +497,7 @@ pub fn rooms_of(b: &Building) -> u16 {
 /// money in 2024 dollars (proposed, not confirmed: $4M a room reads 3, each
 /// doubling about another 0.8 of a level, 5 at about $25M a room).
 pub fn built_level(per_room_2024: f64) -> f32 {
-    clamp(3.0 + (per_room_2024.max(0.1) / 4.0e6).log2() / 1.2, 1.5, 5.0) as f32
+    clamp(3.0 + (per_room_2024.max(0.1) / 4.0e6).same_log2() / 1.2, 1.5, 5.0) as f32
 }
 
 fn spread(mask: u16, money_2024: f64) -> [f32; ROOMS] {
@@ -865,7 +866,7 @@ pub fn most_behind(p: &Program, target: f64) -> Option<(Room, f64)> {
         .filter(|&r| p.campus.level(r) > 0.0)
         .map(|r| (r, goal - p.campus.level(r)))
         .filter(|x| x.1 > 0.0)
-        .max_by(|a, b| (a.1 * a.0.weight()).total_cmp(&(b.1 * b.0.weight())).then(b.0.cmp(&a.0)))
+        .max_by(|a, b| (a.1 * a.0.weight()).same_cmp(&(b.1 * b.0.weight())).then(b.0.cmp(&a.0)))
 }
 
 /// The ADs' renovation chance for the room furthest behind, by how far

@@ -6,6 +6,7 @@
 
 use afm_engine::attributes::{Attr, Category};
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::norms::{self, Rated};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
@@ -132,7 +133,7 @@ pub(crate) fn view(w: &World, id: u32) -> Reply {
                 .filter(|&k| k != i && w.people[k].player.position == pos)
                 .map(|k| (mid(super::own_read(w, t, k)).unwrap_or(0.0), k))
                 .collect();
-            v.sort_by(|a, b| b.0.total_cmp(&a.0));
+            v.sort_by(|a, b| b.0.same_cmp(&a.0));
             v.into_iter().take(8).map(|x| x.1).collect()
         }
         _ => Vec::new(),
@@ -167,12 +168,12 @@ pub(crate) fn view(w: &World, id: u32) -> Reply {
     let mids: Vec<Option<f64>> =
         fam_json.iter().map(|f| f["lo"].as_f64().zip(f["hi"].as_f64()).map(|(a, b)| (a + b) / 2.0)).collect();
     let best =
-        mids.iter().enumerate().filter_map(|(k, m)| m.map(|m| (k, m))).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
+        mids.iter().enumerate().filter_map(|(k, m)| m.map(|m| (k, m))).max_by(|a, b| a.1.same_cmp(&b.1)).map(|x| x.0);
     let widest = fam_json
         .iter()
         .enumerate()
         .filter_map(|(k, f)| f["hi"].as_f64().zip(f["lo"].as_f64()).map(|(h, l)| (k, h - l)))
-        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .max_by(|a, b| a.1.same_cmp(&b.1))
         .map(|x| x.0);
     let fam_json: Vec<Value> = fam_json
         .into_iter()
@@ -231,7 +232,7 @@ pub(crate) fn view(w: &World, id: u32) -> Reply {
                 (b > 0).then(|| (f.0.to_string(), a - b as f64))
             })
             .collect();
-        gains.sort_by(|a, b| b.1.total_cmp(&a.1));
+        gains.sort_by(|a, b| b.1.same_cmp(&a.1));
         json!({
             "season": l.season,
             "then": super::pair_json(l.ovr),

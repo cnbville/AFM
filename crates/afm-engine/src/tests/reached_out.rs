@@ -4,6 +4,7 @@
 //! one letter).
 
 use crate::calendar::{Date, Weekday};
+use crate::same::Same;
 use crate::world::background::Bloodline;
 use crate::world::data::Division;
 use crate::world::ground::leads::{self, Classes, How};
@@ -57,7 +58,7 @@ fn more_kids_reach_out_to_a_bigger_name_and_in_the_winter() {
     let aug = Date::ymd(w.year, 8, 3).on_or_after(Weekday::Mon);
     let prog = (0..w.programs.len())
         .filter(|&j| w.programs[j].division == Division::FBS && w.programs[j].plays(w.year))
-        .min_by(|&a, &b| (w.programs[a].prestige_rel - 0.5).abs().total_cmp(&(w.programs[b].prestige_rel - 0.5).abs()))
+        .min_by(|&a, &b| (w.programs[a].prestige_rel - 0.5).abs().same_cmp(&(w.programs[b].prestige_rel - 0.5).abs()))
         .unwrap();
     let mid = expected(&mut w, prog, jan);
     assert!(expected(&mut w, prog, aug) < mid, "August's camp is the quiet month");
@@ -112,7 +113,7 @@ fn the_weeks_by_level() {
             let aug_n = expected(&mut w, j, aug);
             v.push((jan_n, aug_n, over, j));
         }
-        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        v.sort_by(|a, b| a.0.same_cmp(&b.0));
         let n = v.len() as f64;
         let mean = |k: usize| v.iter().map(|x| [x.0, x.1, x.2][k]).sum::<f64>() / n;
         let med = v[v.len() / 2];

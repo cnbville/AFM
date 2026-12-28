@@ -3,6 +3,7 @@
 //! mistakes, and the tape's own hints when you study one yourself (Cain:
 //! the same whatever the staff's rating, always true to that tape).
 
+use afm_engine::same::Same;
 use afm_engine::text::upper_first;
 use std::collections::HashMap;
 
@@ -679,7 +680,7 @@ pub fn hints(t: &Tape, side: u8, n: &Names) -> Vec<Hint> {
         }
     }
     // order-ok: a hint's key names what it is about, and each is found once.
-    all.sort_by(|a, b| b.strength.total_cmp(&a.strength).then(a.key.cmp(&b.key)));
+    all.sort_by(|a, b| b.strength.same_cmp(&a.strength).then(a.key.cmp(&b.key)));
     // At most two "for your eyes" notes, so a tape whose strongest finds
     // are all lost battles still shows the best one the plan can answer.
     let mut notes = 0;
@@ -1102,7 +1103,7 @@ pub fn report(tapes: &[&Tape], team: usize, film_study: f64, seed: u32, n: &Name
         }
         let mut lines = Vec::new();
         let mut pv: Vec<(u32, (u32, u32, u32))> = pro.into_iter().filter(|x| x.1.0 >= 10).collect();
-        pv.sort_by(|a, b| (b.1.1 as f64 / b.1.0 as f64).total_cmp(&(a.1.1 as f64 / a.1.0 as f64)).then(a.0.cmp(&b.0)));
+        pv.sort_by(|a, b| (b.1.1 as f64 / b.1.0 as f64).same_cmp(&(a.1.1 as f64 / a.1.0 as f64)).then(a.0.cmp(&b.0)));
         for (id, (reps, lost, pr)) in pv.into_iter().take(2) {
             if lost >= 2 {
                 lines.push(json!({

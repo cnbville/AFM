@@ -15,6 +15,7 @@ use super::{Stage, World};
 use crate::calendar::Date;
 use crate::calendar::infractions::RuleId;
 use crate::positions::Position;
+use crate::same::Same;
 
 /// The first offseason with legal NIL money (the NCAA's interim policy, July 1, 2021).
 pub const NIL_START: i32 = 2021;
@@ -107,7 +108,7 @@ pub const ACADEMY_LEAN: f64 = 0.15;
 /// confirmed.
 pub fn pro_door(season: i32) -> f64 {
     let draft = known_draft(season);
-    let door = |years: u8| DOOR_OPEN * DOOR_KEEP.powi(i32::from(years));
+    let door = |years: u8| DOOR_OPEN * DOOR_KEEP.same_powi(i32::from(years));
     let shut = door(service_wait(draft, usize::MAX));
     match reserve_places(draft) {
         Some(n) => {
@@ -498,7 +499,7 @@ pub fn nil_market(year: i32) -> f64 {
         2022 => 0.67,
         2023 => 0.84,
         ..=2026 => 1.0,
-        y => MARKET_GROWTH.powi(y - 2026),
+        y => MARKET_GROWTH.same_powi(y - 2026),
     }
 }
 
@@ -616,7 +617,7 @@ pub fn revenue_share(prog: &Program, year: i32, earned: f64, rules: &crate::cale
     match prog.division {
         Division::FBS if prog.power_four() => FOOTBALL_SHARE * cap,
         Division::FBS if year == HOUSE_START => FOOTBALL_SHARE * 10.0e6 / 3.0,
-        Division::FBS => (G5_SHARE * (earned / G5_AT).powi(3)).clamp(G5_LOW, G5_HIGH) * grown,
+        Division::FBS => (G5_SHARE * (earned / G5_AT).same_powi(3)).clamp(G5_LOW, G5_HIGH) * grown,
         _ => (FCS_SHARE * earned).clamp(0.1e6, 1.0e6) * grown,
     }
 }
@@ -903,7 +904,7 @@ pub(crate) fn before_matching(w: &mut World, recruits: &[usize]) {
                     (reach >= 0.3).then(|| (p.stars as f64 + reach + 0.5 * key_uniform(pseed, p.player.id as u64), i))
                 })
                 .collect();
-            cands.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            cands.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
             let mut left = pot;
             for &(_, i) in &cands {
                 let amount = booster_price(w.people[i].stars);

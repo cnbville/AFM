@@ -48,6 +48,7 @@
 //! proposed, not confirmed: IF9's world measure sets them against the share
 //! found and how it surfaces (a fifth self-reported in 2025).
 
+use crate::same::Same;
 use std::collections::{HashMap, HashSet};
 
 use super::{Act, Aide, Channel, Knower, Lead, Org, Part, Party};
@@ -343,7 +344,7 @@ pub(crate) fn draw(w: &World, a: &Act, id: u32) -> Vec<Knower> {
     if super::practice_rule(a.rule) {
         let mut men: Vec<(f64, u32)> =
             room(w, a.at).into_iter().map(|id| (key_uniform(s ^ 0x5, k << 32 ^ id as u64), id)).collect();
-        men.sort_by(|x, y| x.0.total_cmp(&y.0));
+        men.sort_by(|x, y| x.0.same_cmp(&y.0));
         for (_, id) in men.into_iter().take(ROOM) {
             add(&mut all, Party::Player(id), Part::There);
         }
@@ -601,13 +602,13 @@ fn town(a: &Act, part: Part) -> f64 {
 fn lean(part: Part, willful: bool, m: &Makeup) -> f64 {
     let z = Makeup::z;
     if part == Part::Did && !willful {
-        return (CAREFUL * z(m.professionalism)).exp();
+        return (CAREFUL * z(m.professionalism)).same_exp();
     }
     let honest = if matches!(part, Part::Did | Part::Gained) { HONEST_PART } else { HONEST_KNEW };
     if part == Part::Rival {
-        return (honest * z(m.honesty)).exp();
+        return (honest * z(m.honesty)).same_exp();
     }
-    (honest * z(m.honesty) + TEMPER * z(m.temper) - LOYAL * z(m.loyalty)).exp()
+    (honest * z(m.honesty) + TEMPER * z(m.temper) - LOYAL * z(m.loyalty)).same_exp()
 }
 
 /// A knower's chance this month to tell, all of it.
@@ -729,7 +730,7 @@ const EYES: [Channel; 4] = [Channel::Paper, Channel::Press, Channel::Law, Channe
 
 /// A year's chance as a month's.
 fn monthly(p: f64) -> f64 {
-    if p >= 1.0 { 1.0 } else { 1.0 - (1.0 - p.max(0.0)).powf(1.0 / 12.0) }
+    if p >= 1.0 { 1.0 } else { 1.0 - (1.0 - p.max(0.0)).same_powf(1.0 / 12.0) }
 }
 
 /// How long knowers still matter: past it most have moved on and no body

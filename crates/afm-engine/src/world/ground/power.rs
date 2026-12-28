@@ -23,6 +23,7 @@
 //!
 //! The sizes are the build's picks (proposed, not confirmed).
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use super::people::{self, Who};
@@ -161,7 +162,7 @@ pub fn home_areas(w: &World, h: usize) -> Vec<u16> {
                 super::areas::in_state(p.home_state)
                     .iter()
                     .copied()
-                    .max_by(|a, b| t[*a as usize].total_cmp(&t[*b as usize]).then(b.cmp(a)))
+                    .max_by(|a, b| t[*a as usize].same_cmp(&t[*b as usize]).then(b.cmp(a)))
             }
             None => None,
         };

@@ -14,6 +14,7 @@ use super::super::wants::Want;
 use super::store::Open;
 use super::{trust_of, z};
 use crate::player::Trait;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::folk::claims;
 use crate::world::folk::scene::{Kind as SceneKind, Scene};
@@ -313,7 +314,7 @@ pub fn size(w: &World, h: &Hit, wants: &[Want], open: &Open) -> Option<Sized> {
 /// adding up after three or four lines of it.
 fn fade(w: &World, h: &Hit, open: &Open) -> f32 {
     let times = open.times(h);
-    let mut fade = AGAIN_IN_TALK.powi(times as i32);
+    let mut fade = AGAIN_IN_TALK.same_powi(times as i32);
     if let (Item::Point(key), Them::Player(id)) = (&h.item, h.on)
         && let Some(i) = folk::person(w, id)
         && let Some(k) = claims::Kind::from_key(key)
@@ -425,7 +426,7 @@ pub fn apology(w: &World, him: Them, for_promise: Option<u32>, open: &Open) -> O
     let hit = Hit { on: him, item: Item::Promise(k), how: How::Reassured };
     let times = open.times(&hit);
     let ego = z(w, him, Trait::Ego).max(0.0);
-    let fade = AGAIN_IN_TALK.powi(times as i32);
+    let fade = AGAIN_IN_TALK.same_powi(times as i32);
     Some(Sized { hit, trust: (0.05 - 0.02 * ego) * fade, mood: 0.02 * fade, faded: times > 0 })
 }
 

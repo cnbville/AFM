@@ -21,6 +21,7 @@ use super::{Catch, Target, words};
 use crate::attributes::Attr;
 use crate::calendar::{Date, Weekday};
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::grade::skills::yours;
 use crate::world::scouting::file;
 use crate::world::scouting::own::TripKind;
@@ -189,7 +190,7 @@ pub fn watchers(w: &World, id: u32) -> Vec<String> {
             };
             let mut keyed: Vec<(u32, usize)> = (0..w.nfl.len())
                 .filter(|&t| crate::world::franchise::active(t, w.year))
-                .map(|t| (key_uniform(id as u64 ^ (d.0 as u64) << 32, t as u64).to_bits() as u32, t))
+                .map(|t| (key_uniform(id as u64 ^ (d.0 as u64) << 32, t as u64).same_bits() as u32, t))
                 .collect();
             keyed.sort_unstable();
             clubs.extend(keyed.into_iter().take(n).map(|x| x.1));
@@ -311,7 +312,7 @@ pub(crate) fn watch(w: &mut World, id: u32, attrs: &[Attr], salt: u64) -> Vec<St
     let e = your_eye(w);
     let d = w.today;
     let mut lines = Vec::new();
-    let (pos, stage) = (w.people[i].player.position, w.people[i].stage);
+    let pos = w.people[i].player.position;
     for (k, &a) in attrs.iter().enumerate() {
         let u = key_uniform(w.options.seed as u64 ^ salt ^ (d.0 as u64) << 24, id as u64 ^ (k as u64) << 40);
         let p_see = clamp(0.55 + 0.03 * (e - 10.0) - 0.3 * words::subtle(a), 0.1, 0.95);
@@ -319,7 +320,10 @@ pub(crate) fn watch(w: &mut World, id: u32, attrs: &[Attr], salt: u64) -> Vec<St
             continue;
         }
         catch_one(w, i, a, k, salt);
-        lines.push(words::cue(pos, a, words::band(yours(w, i, a), words::mark(stage, a))).to_string());
+        lines.push(
+            words::cue(pos, a, words::band_at(super::super::effort::stands(w, &w.people[i], a, yours(w, i, a))))
+                .to_string(),
+        );
     }
     lines
 }
@@ -565,7 +569,7 @@ pub fn camp_coach(w: &mut World, group: u8) -> Result<String, String> {
         let first = lines.first().cloned().unwrap_or_else(|| "Solid day.".to_string());
         scored.push((ovr + noise, id, first));
     }
-    scored.sort_by(|a, b| b.0.total_cmp(&a.0));
+    scored.sort_by(|a, b| b.0.same_cmp(&a.0));
     c.standouts = scored.iter().take(3).map(|x| (x.1, x.2.clone())).collect();
     // One-on-ones: the group's campers paired off, decided by the
     // battle's attributes and the day's luck.
@@ -641,7 +645,7 @@ pub fn team_camp(w: &mut World, program: usize) -> Result<String, String> {
         })
         .collect();
     let mut boys = boys;
-    boys.sort_by(|a, b| b.0.total_cmp(&a.0));
+    boys.sort_by(|a, b| b.0.same_cmp(&a.0));
     let seen: Vec<u32> = boys.iter().take(4).map(|x| x.1).collect();
     for &id in &seen {
         w.scouting.hs.promoted.push(crate::world::scouting::hs::Promo {

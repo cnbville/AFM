@@ -3,6 +3,7 @@
 use super::data::StateRow;
 use super::names;
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 
 /// Powerhouses that recruit nationally, not just in-state (topic 2: "even out of state").
 pub const NATIONAL_POWERHOUSES: [&str; 8] = [
@@ -328,7 +329,7 @@ pub const MIN_ENROLLMENT: u32 = 105;
 
 /// A school's weight in its state's class of football boys (HS1).
 pub fn pool_weight(enrollment: u32) -> f64 {
-    f64::from(enrollment.max(1)).powf(POOL_BEND)
+    f64::from(enrollment.max(1)).same_powf(POOL_BEND)
 }
 
 /// Generates a state's high schools. The state's real top programs keep their
@@ -434,9 +435,11 @@ pub fn generate_state_schools(
         // The town's household money moves the area's (2010 Census median
         // household income against the national $51,914).
         let money = match place {
-            Some(r) if r.income > 0.0 => {
-                clamp(0.5 * money + 0.5 * clamp(0.5 + 0.6 * (r.income as f64 / 51_914.0).ln(), 0.05, 0.95), 0.0, 1.0)
-            }
+            Some(r) if r.income > 0.0 => clamp(
+                0.5 * money + 0.5 * clamp(0.5 + 0.6 * (r.income as f64 / 51_914.0).same_ln(), 0.05, 0.95),
+                0.0,
+                1.0,
+            ),
             _ => money,
         };
         let county = place.map_or_else(String::new, |r| r.county.clone());
@@ -619,11 +622,11 @@ pub fn results_score(h: &HighSchool, first: i32, year: i32) -> Option<(f64, f64)
         let v = s.wins as f64 / games as f64
             + PLAYOFF_WIN * s.playoff_wins as f64
             + if s.state_title { TITLE_WIN } else { 0.0 };
-        let wt = NAME_FADE.powi(year - 1 - s.year);
+        let wt = NAME_FADE.same_powi(year - 1 - s.year);
         sum += wt * v;
         weight += wt;
     }
-    let full: f64 = (0..NAME_SEASONS as i32).map(|k| NAME_FADE.powi(k)).sum();
+    let full: f64 = (0..NAME_SEASONS as i32).map(|k| NAME_FADE.same_powi(k)).sum();
     (weight > 0.0).then(|| (sum / weight, weight / full))
 }
 
@@ -644,7 +647,7 @@ pub fn results_read(w: &super::World, s: usize, year: i32) -> Vec<Option<(f64, f
             return None;
         }
         let m = v.iter().sum::<f64>() / v.len() as f64;
-        let sd = (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len() as f64).sqrt();
+        let sd = (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / v.len() as f64).sqrt();
         (sd > 1e-9).then_some((m, sd))
     };
     let all: Vec<usize> = (0..schools.len()).collect();
@@ -686,10 +689,9 @@ pub fn earn_names(w: &mut super::World, s: usize, year: i32) {
         stand(&mut w.high_schools[h], read);
     }
     let mut ladder: Vec<f64> = order.iter().map(|&h| w.high_schools[h].chain.built).collect();
-    ladder.sort_by(|a, b| b.total_cmp(a));
-    order.sort_by(|&a, &b| {
-        w.high_schools[b].chain.standing.total_cmp(&w.high_schools[a].chain.standing).then(a.cmp(&b))
-    });
+    ladder.sort_by(|a, b| b.same_cmp(a));
+    order
+        .sort_by(|&a, &b| w.high_schools[b].chain.standing.same_cmp(&w.high_schools[a].chain.standing).then(a.cmp(&b)));
     for (&h, rung) in order.iter().zip(ladder) {
         let name = &mut w.high_schools[h].chain.start;
         *name = clamp(*name + NAME_STEP * (rung - *name), 0.02, 1.0);
@@ -852,7 +854,7 @@ pub fn state_form(schools: &[(f64, f64)]) -> Vec<Option<f64>> {
     let nf = n as f64;
     let mx = schools.iter().map(|s| s.0).sum::<f64>() / nf;
     let my = schools.iter().map(|s| s.1).sum::<f64>() / nf;
-    let sxx: f64 = schools.iter().map(|s| (s.0 - mx).powi(2)).sum();
+    let sxx: f64 = schools.iter().map(|s| (s.0 - mx).same_powi(2)).sum();
     let sxy: f64 = schools.iter().map(|s| (s.0 - mx) * (s.1 - my)).sum();
     let b = if sxx > 1e-12 { sxy / sxx } else { 0.0 };
     let resid: Vec<f64> = schools.iter().map(|s| s.1 - (my + b * (s.0 - mx))).collect();

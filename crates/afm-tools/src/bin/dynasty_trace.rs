@@ -14,6 +14,7 @@ use afm_engine::debug;
 use afm_engine::game::{GameTeam, OffScheme, Staff, quick_game};
 use afm_engine::player::Level;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::data::Division;
 use afm_engine::world::{World, WorldOptions};
 use rayon::prelude::*;
@@ -71,7 +72,7 @@ fn line(x: &[f64], y: &[f64]) -> (f64, f64) {
     let n = x.len() as f64;
     let (mx, my) = (x.iter().sum::<f64>() / n, y.iter().sum::<f64>() / n);
     let sxy: f64 = x.iter().zip(y).map(|(a, b)| (a - mx) * (b - my)).sum();
-    let sxx: f64 = x.iter().map(|a| (a - mx).powi(2)).sum();
+    let sxx: f64 = x.iter().map(|a| (a - mx).same_powi(2)).sum();
     let b = sxy / sxx;
     (my - b * mx, b)
 }
@@ -98,7 +99,7 @@ fn main() {
         };
         let mut fbs: Vec<usize> =
             w.programs.iter().filter(|p| p.division == Division::FBS && teams[p.id].is_some()).map(|p| p.id).collect();
-        fbs.sort_by(|&a, &b| strength[b].total_cmp(&strength[a]));
+        fbs.sort_by(|&a, &b| strength[b].same_cmp(&strength[a]));
         let side: Vec<GameTeam> = fbs.iter().map(|&p| teams[p].clone().unwrap()).collect();
 
         // 1. Every FBS team against the median team.
@@ -123,7 +124,7 @@ fn main() {
             println!("| Program | {year} | lineup | as is | residual | players only | residual | staff only |");
             println!("|---|---|---|---|---|---|---|---|");
             let mut order: Vec<usize> = (0..fbs.len()).collect();
-            order.sort_by(|&i, &j| (as_is[j] - a0 - b0 * x[j]).total_cmp(&(as_is[i] - a0 - b0 * x[i])));
+            order.sort_by(|&i, &j| (as_is[j] - a0 - b0 * x[j]).same_cmp(&(as_is[i] - a0 - b0 * x[i])));
             let mut shown: Vec<usize> = order[..10].to_vec();
             shown.extend((0..top).filter(|k| !order[..10].contains(k)));
             for k in shown {

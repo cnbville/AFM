@@ -1,0 +1,99 @@
+name: Same world on every machine
+# Proves one seed builds one world wherever it runs: a small world compiled
+# and built on Ubuntu 24.04, on the newest Ubuntu, on an ARM chip and on a
+# Mac like Cain's, every store compared at every season's end
+# (tools/seed-check/compare.py). The seed check (seed-check.yml) does the
+# same for runs and core counts on one kind of machine, at full size.
+#
+# Why: until 2026-12-27 the math functions came from each system's own
+# library, and those differ in the last bit; so did the sign of a zero
+# (crates/afm-engine/src/same.rs).
+# clippy.toml stops that way back in; this finds any other. A split names its
+# first season and its stores in the run's notices. Every Monday night, and
+# by hand (Actions, Same world on every machine, Run workflow).
+on:
+  schedule:
+    - cron: "23 1 * * 1"
+  workflow_dispatch:
+    inputs:
+      seed: { description: "Seed", default: "13" }
+      years: { description: "Years of history", default: "1" }
+      scale: { description: "World scale", default: "0.02" }
+permissions:
+  contents: read
+env:
+  SEED: ${{ inputs.seed || '13' }}
+  YEARS: ${{ inputs.years || '1' }}
+  SCALE: ${{ inputs.scale || '0.02' }}
+  AFM_WORLD_LOG: "off"
+  AFM_STOP: jan1
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.100.1
+      - run: .github/scripts/compile_tools.sh --bin afm_world
+      - name: Build the world
+        run: |
+          mkdir -p prints
+          AFM_PRINTS=$PWD/prints/prints-${{ matrix.os }}.txt target/release/afm_world "$SEED" "$YEARS" out "$SCALE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: same-${{ matrix.os }}
+          path: prints/
+          retention-days: 30
+  mac-compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.100.1
+        with:
+          targets: aarch64-apple-darwin
+      - run: pip install --user --break-system-packages ziglang==0.17.1
+      - run: .github/scripts/mac-tool.sh afm_world afm-world-mac.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: afm-world-mac
+          path: afm-world-mac.tar.zst
+          compression-level: 0
+          retention-days: 3
+  mac:
+    needs: mac-compile
+    runs-on: macos-15
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: afm-world-mac
+      - run: bash .github/scripts/mac-link.sh afm-world-mac.tar.zst bin/afm_world
+      - name: Build the world
+        run: |
+          mkdir -p prints
+          AFM_PRINTS=$PWD/prints/prints-macos-15.txt bin/afm_world "$SEED" "$YEARS" out "$SCALE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: same-macos-15
+          path: prints/
+          retention-days: 30
+  compare:
+    needs: [linux, mac]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: same-*
+          path: prints
+          merge-multiple: true
+      - name: Four machines, one world
+        run: python3 -I tools/seed-check/compare.py prints

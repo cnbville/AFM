@@ -5,6 +5,7 @@
 //! on.
 
 use crate::calendar::{Change, ChangeState, Date};
+use crate::same::Same;
 use crate::world::data::Division;
 use crate::world::finance::{self, Book, college as fin};
 use crate::world::{World, WorldOptions, ncaa, sports_act};
@@ -29,7 +30,7 @@ fn the_settlements_own_figures_and_its_four_percent() {
     assert!(near(c.revenue_cap(2026).unwrap(), 21.58e6));
     assert!(near(c.revenue_cap(2027).unwrap(), 21.58e6 * 1.04));
     // A reset the books could not read keeps the 4%.
-    assert!(near(c.revenue_cap(2030).unwrap(), 21.58e6 * 1.04f64.powi(4)));
+    assert!(near(c.revenue_cap(2030).unwrap(), 21.58e6 * 1.04f64.same_powi(4)));
     assert!(ncaa::cap_reset(2028) && ncaa::cap_reset(2031) && ncaa::cap_reset(2034));
     assert!(!ncaa::cap_reset(2026) && !ncaa::cap_reset(2027) && !ncaa::cap_reset(2029));
     // A kept reset sets its season, and the next two rise 4% from it.
@@ -37,8 +38,8 @@ fn the_settlements_own_figures_and_its_four_percent() {
     r.keep_reset(2028, 25.0e6);
     assert!(near(r.revenue_cap(2027).unwrap(), 21.58e6 * 1.04));
     assert!(near(r.revenue_cap(2028).unwrap(), 25.0e6));
-    assert!(near(r.revenue_cap(2030).unwrap(), 25.0e6 * 1.04f64.powi(2)));
-    assert!(near(r.revenue_cap(2031).unwrap(), 25.0e6 * 1.04f64.powi(3)));
+    assert!(near(r.revenue_cap(2030).unwrap(), 25.0e6 * 1.04f64.same_powi(2)));
+    assert!(near(r.revenue_cap(2031).unwrap(), 25.0e6 * 1.04f64.same_powi(3)));
     // The rule book reads the same store.
     assert_eq!(r.rules(2028).revenue_sharing, r.revenue_cap(2028));
 }

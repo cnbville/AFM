@@ -7,6 +7,7 @@
 //! Defaults 0.02, 14, 797 (stand-in games); the firings of the last four
 //! seasons are left out, too young to tell who comes back.
 
+use afm_engine::same::Same;
 use afm_engine::world::coach::{Employer, Role};
 use afm_engine::world::data::Division;
 use afm_engine::world::staff::roads;
@@ -95,7 +96,7 @@ fn main() {
         })
         .map(|c| c.name_value())
         .collect();
-    names.sort_by(f64::total_cmp);
+    names.sort_by(f64::same_cmp);
     let at = |q: f64| names.get(((names.len().max(1) - 1) as f64 * q) as usize).copied().unwrap_or(0.0);
     println!(
         "FBS and NFL head coaches' names: 10th {:.1}, middle {:.1}, 90th {:.1}, top {:.1}",

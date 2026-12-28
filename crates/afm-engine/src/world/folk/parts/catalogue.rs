@@ -9,6 +9,7 @@
 use super::{About, Ctx, Mark, Part, Shape, When, season_end, season_window};
 use crate::calendar::{Date, Level, date_text};
 use crate::positions::{POSITION_COUNT, Position};
+use crate::same::Same;
 use crate::world::capital::rooms::{ROOMS, Room};
 use crate::world::coach::{Group, Role};
 use crate::world::folk::persona::Them;
@@ -1043,10 +1044,10 @@ pub fn likely(w: &World, to: PromiseTo, team: Option<Team>, p: &Part) -> f64 {
         Fact::Clean => 0.85,
         Fact::Drafted => i.map_or(0.5, |i| promise::likely_own(w, i, PromiseKind::Draft(p.n as u8), &plain)),
         Fact::CoachJob => match p.about {
-            About::Coach(c) => stay(w, c as usize).powf(years) * if you_hot { 0.8 } else { 1.0 },
+            About::Coach(c) => stay(w, c as usize).same_powf(years) * if you_hot { 0.8 } else { 1.0 },
             _ => 0.5,
         },
-        Fact::YouStay => you(w).map_or(0.6, |c| stay(w, c).powf(years)),
+        Fact::YouStay => you(w).map_or(0.6, |c| stay(w, c).same_powf(years)),
         Fact::System => {
             let Some(inst) = team.and_then(|t| installed(w, t)) else { return 0.5 };
             if system_slot(&inst, p.arg / 8) != (p.arg % 8) as usize {
@@ -1054,8 +1055,8 @@ pub fn likely(w: &World, to: PromiseTo, team: Option<Team>, p: &Part) -> f64 {
             } else {
                 let by = inst.by[(p.arg / 8).min(2) as usize];
                 let base = match by {
-                    Some(c) if Some(c) == you(w) => 0.9 * stay(w, c).powf(years),
-                    Some(c) => stay(w, c).powf(years),
+                    Some(c) if Some(c) == you(w) => 0.9 * stay(w, c).same_powf(years),
+                    Some(c) => stay(w, c).same_powf(years),
                     None => 0.8,
                 };
                 base * if you_hot { 0.8 } else { 1.0 }

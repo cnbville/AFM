@@ -8,6 +8,7 @@
 //! on the first varsity schedule).
 
 use crate::rng::Rng;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::data::Division;
 
@@ -15,7 +16,7 @@ use crate::world::data::Division;
 /// `nfl::MARKETS`).
 pub fn nfl_markets(w: &World) -> Vec<usize> {
     let mut v = super::nfl::open_markets(w);
-    v.sort_by(|&a, &b| super::nfl::MARKETS[b].2.total_cmp(&super::nfl::MARKETS[a].2));
+    v.sort_by(|&a, &b| super::nfl::MARKETS[b].2.same_cmp(&super::nfl::MARKETS[a].2));
     v
 }
 
@@ -27,7 +28,7 @@ pub fn nfl_club(w: &mut World, market: usize) -> usize {
     let others: Vec<(usize, f64)> = super::nfl::open_markets(w)
         .into_iter()
         .filter(|&k| k != market)
-        .map(|k| (k, super::nfl::MARKETS[k].2.powi(2)))
+        .map(|k| (k, super::nfl::MARKETS[k].2.same_powi(2)))
         .collect();
     let mut picked = vec![market];
     if !others.is_empty() {

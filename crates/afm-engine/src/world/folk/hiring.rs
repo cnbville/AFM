@@ -30,6 +30,7 @@ use super::{Team, coach_key, facts, network};
 use crate::calendar::date_text;
 use crate::calendar::{Date, Loudness};
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::bar::Rung;
 use crate::world::coach::{Employer, Group, Role};
@@ -387,7 +388,7 @@ impl Weigh {
         self.parts
             .iter()
             .filter(|p| p.0 < -0.02 && !p.1.is_empty())
-            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .min_by(|a, b| a.0.same_cmp(&b.0))
             .map_or("it isn't enough to move him".to_string(), |p| p.1.clone())
     }
 }

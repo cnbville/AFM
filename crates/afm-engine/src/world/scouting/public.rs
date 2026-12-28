@@ -13,6 +13,7 @@
 //! (`med_news`). Only the latest board and mock of each desk and the weekly
 //! consensus top 50 are kept.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use crate::calendar::{Date, Weekday};
@@ -259,7 +260,7 @@ const DRIFT_WEEKS: i32 = 8;
 fn drift(key: u64, id: u64, week: i32) -> f64 {
     let (k, f) = (week.div_euclid(DRIFT_WEEKS), week.rem_euclid(DRIFT_WEEKS) as f64 / DRIFT_WEEKS as f64);
     let at = |k: i32| key_normal(key ^ (k as u64) << 30, id);
-    (at(k) * (1.0 - f) + at(k + 1) * f) / (1.0 - f).hypot(f)
+    (at(k) * (1.0 - f) + at(k + 1) * f) / (1.0 - f).same_hypot(f)
 }
 
 /// How far a desk's read of a prospect is from the public's, in grade
@@ -626,7 +627,7 @@ fn big_board_with(
         .par_iter()
         .filter_map(|(i, f)| reading.by_desk(w, desk, *i, week, f).map(|x| (x.0, w.people[*i].player.id)))
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.truncate(100);
     v.into_iter().map(|x| x.1).collect()
 }
@@ -667,7 +668,7 @@ fn mock_with(
             Some((place, g, pro_spot(&w.people[*i]), *i))
         })
         .collect();
-    cands.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.3.cmp(&b.3)));
+    cands.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.3.cmp(&b.3)));
     cands.truncate(picks * 3);
     let lines = crate::league::starter_lines(&w.nfl);
     let franchise: Vec<bool> = (0..w.nfl.len()).map(|t| crate::world::recruiting::franchise_qb(w, t)).collect();
@@ -687,7 +688,7 @@ fn mock_with(
         // The two best quarterbacks left, until the first is mocked.
         let mut qbs: Vec<f64> =
             if first_qb { cands.iter().filter(|c| c.2 == Position::QB).map(|c| c.1).collect() } else { Vec::new() };
-        qbs.sort_by(|a, b| b.total_cmp(a));
+        qbs.sort_by(|a, b| b.same_cmp(a));
         let value = |&(_, g, pos, _): &(f64, f64, Position, usize)| {
             let n = need(pos);
             let chance = match qbs[..] {
@@ -699,7 +700,7 @@ fn mock_with(
             reading.scale.worth(pos, g, round, k as u32 + 1, n, 1.0).total + chance
         };
         let Some((idx, _)) =
-            cands.iter().enumerate().map(|(j, c)| (j, value(c))).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
+            cands.iter().enumerate().map(|(j, c)| (j, value(c))).max_by(|a, b| a.1.same_cmp(&b.1).then(b.0.cmp(&a.0)))
         else {
             break;
         };

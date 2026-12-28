@@ -44,6 +44,7 @@ use super::projection;
 use super::standing::{self, Level};
 use crate::calendar::Date;
 use crate::player::PlayingTime;
+use crate::same::Same;
 use crate::world::data::Division;
 use crate::world::folk::voice::{Facts, Pen};
 use crate::world::scouting::{Kind, SeatLook, readers};
@@ -173,7 +174,7 @@ pub(crate) fn pipeline_points(w: &World, prog: usize, j: usize) -> f32 {
     if on == 0 {
         return 0.0;
     }
-    let miss = (1.0 - PLAYS).powi(plays as i32) * (1.0 - ON_ROSTER).powi((on - plays) as i32);
+    let miss = (1.0 - PLAYS).same_powi(plays as i32) * (1.0 - ON_ROSTER).same_powi((on - plays) as i32);
     ((100.0 * (1.0 - miss)) as f32).min(DAY_ONE_TOP)
 }
 

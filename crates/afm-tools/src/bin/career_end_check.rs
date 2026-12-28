@@ -14,6 +14,7 @@
 //! Usage: career_end_check <world file | new:<scale>:<history years>:<seed>> <days> [file to keep the new world in]
 //! `AFM_ENDS_ROWS=<csv>` writes every college injury weighed.
 
+use afm_engine::same::Same;
 use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
@@ -244,7 +245,7 @@ fn normal(q: f64) -> f64 {
     // Its running total by steps, close enough for a read-out.
     let below = |x: f64| {
         let t = 1.0 / (1.0 + 0.2316419 * x.abs());
-        let d = (-x * x / 2.0).exp() / (2.0 * std::f64::consts::PI).sqrt();
+        let d = (-x * x / 2.0).same_exp() / (2.0 * std::f64::consts::PI).sqrt();
         let up = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
         if x >= 0.0 { 1.0 - up } else { up }
     };

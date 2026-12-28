@@ -19,6 +19,7 @@
 
 use super::{BeatKind, Family, Part, Phase, Rating, Story};
 use crate::calendar::{Date, Weekday};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::Employer;
 use crate::world::desk::{Answer, Head, Mail};
@@ -213,7 +214,7 @@ pub struct JobRead {
 pub fn job_read(w: &mut World, t: TeamKey) -> JobRead {
     let v = volatility(w, t);
     let mut list: Vec<Story> = w.storylines.open.iter().filter(|s| handed(s, t)).cloned().collect();
-    list.sort_by(|a, b| b.heat.total_cmp(&a.heat).then(a.id.cmp(&b.id)));
+    list.sort_by(|a, b| b.heat.same_cmp(&a.heat).then(a.id.cmp(&b.id)));
     list.truncate(6);
     let boss = crate::world::folk::boss::boss(w, super::folk_team(t));
     let straight = boss.honesty >= 13.0;
@@ -824,7 +825,7 @@ fn place_teach(w: &mut World, g: usize) {
     t[g] -= take;
     need -= take;
     while need > 0.001 {
-        let Some(k) = (0..GROUP_COUNT).filter(|&k| t[k] > 0.0).max_by(|&a, &b| t[a].total_cmp(&t[b])) else { break };
+        let Some(k) = (0..GROUP_COUNT).filter(|&k| t[k] > 0.0).max_by(|&a, &b| t[a].same_cmp(&t[b])) else { break };
         let x = t[k].min(need);
         t[k] -= x;
         need -= x;
@@ -862,7 +863,7 @@ fn place(w: &mut World, r: Rating) {
     bank[r.index()] -= take;
     need -= take;
     while need > 0.001 {
-        let Some(k) = (0..11).filter(|&k| bank[k] > 0.0).max_by(|&a, &b| bank[a].total_cmp(&bank[b])) else { break };
+        let Some(k) = (0..11).filter(|&k| bank[k] > 0.0).max_by(|&a, &b| bank[a].same_cmp(&bank[b])) else { break };
         let t = bank[k].min(need);
         bank[k] -= t;
         need -= t;
@@ -889,7 +890,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         });
         if lapsed {
             let all = banks(w);
-            let best = all.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map_or(0, |x| x.0);
+            let best = all.iter().max_by(|a, b| a.1.same_cmp(&b.1)).map_or(0, |x| x.0);
             place_any(w, best);
             w.storylines.credit.letter = None;
         }
@@ -901,7 +902,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         return;
     }
     let mut order: Vec<&(u32, f32, String)> = all.iter().filter(|x| x.1 > 0.01).collect();
-    order.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    order.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     order.truncate(3);
     let Some(team) = crate::world::stories::seat_team(w) else { return };
     let (from, role) = staff_voice(w, team);

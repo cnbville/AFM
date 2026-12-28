@@ -4,6 +4,7 @@ use crate::calendar::Loudness;
 use crate::game::pull::{Note, Span, Today, Why};
 use crate::game::stats::GameStats;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::nfl_year;
 use crate::world::pro::{self, games};
@@ -204,7 +205,7 @@ fn a_high_school_dresses_the_man_with_the_job_first() {
         .find_map(|h| {
             let t = team(&w, h, true)?;
             let mut qbs: Vec<_> = t.players.iter().filter(|p| p.position == Position::QB).collect();
-            qbs.sort_by(|a, b| a.overall_at(Position::QB).total_cmp(&b.overall_at(Position::QB)));
+            qbs.sort_by(|a, b| a.overall_at(Position::QB).same_cmp(&b.overall_at(Position::QB)));
             (qbs.len() > 1).then(|| (h, qbs[0].id))
         })
         .expect("a school with two quarterbacks");

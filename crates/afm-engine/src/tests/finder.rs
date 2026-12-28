@@ -5,6 +5,7 @@
 
 use super::legacy::seat;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::front_office::{deals, finder};
 use crate::world::pro::{self, DeadWhy, bargain, market, trades};
@@ -46,7 +47,7 @@ fn shoppable(w: &World) -> Vec<usize> {
             (i, best)
         })
         .collect();
-    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1));
     v.into_iter().map(|x| x.0).collect()
 }
 
@@ -72,7 +73,7 @@ fn the_builder_pays_with_what_the_buyer_owns_and_leverage_lowers_the_price() {
     let buyer = crate::world::franchise::active_teams_in(&w, year)
         .into_iter()
         .filter(|&o| o != t)
-        .max_by(|&a, &b| trades::player_points(&w, a, i).total_cmp(&trades::player_points(&w, b, i)))
+        .max_by(|&a, &b| trades::player_points(&w, a, i).same_cmp(&trades::player_points(&w, b, i)))
         .unwrap();
     let value = trades::player_points(&w, buyer, i).max(200.0);
     let lim = bargain::Limits { back: true, cond: true, change: true, ..Default::default() };
@@ -229,7 +230,7 @@ fn a_shop_runs_over_days_and_a_deal_closes_through_the_physical() {
     let rival = crate::world::franchise::active_teams_in(&w, year)
         .into_iter()
         .filter(|&o| o != t && o != club)
-        .min_by(|&a, &b| finder::believable(&w, club, a, i).total_cmp(&finder::believable(&w, club, b, i)))
+        .min_by(|&a, &b| finder::believable(&w, club, a, i).same_cmp(&finder::believable(&w, club, b, i)))
         .unwrap();
     let before = deals::margin(&w, club, t, 200.0);
     let mut caught = false;
@@ -258,7 +259,7 @@ fn a_shop_runs_over_days_and_a_deal_closes_through_the_physical() {
     // Accept the best offer still standing: it closes through the physical.
     w.front_office.trades.distrust.clear();
     let s = w.front_office.trades.shop.clone().unwrap();
-    let Some(best) = s.bids.iter().filter(|b| b.state == finder::State::Offer).max_by(|a, b| a.bid.total_cmp(&b.bid))
+    let Some(best) = s.bids.iter().filter(|b| b.state == finder::State::Offer).max_by(|a, b| a.bid.same_cmp(&b.bid))
     else {
         return;
     };
@@ -310,7 +311,7 @@ fn a_contract_nobody_wants_has_a_price_club_by_club() {
         .iter()
         .copied()
         .filter(|&i| bargain::movable(&w, t, i))
-        .min_by(|&a, &b| trades::player_points(&w, t, a).total_cmp(&trades::player_points(&w, t, b)))
+        .min_by(|&a, &b| trades::player_points(&w, t, a).same_cmp(&trades::player_points(&w, t, b)))
         .unwrap();
     let id = w.people[i].player.id;
     let (_, list) = finder::dumps(&w, id).unwrap();
@@ -340,7 +341,7 @@ fn shopped(w: &mut World) -> (usize, usize) {
     let (due, minute) = w.front_office.trades.shop.as_ref().unwrap().replies_at.unwrap();
     finder::step(w, due, minute);
     let s = w.front_office.trades.shop.as_ref().unwrap();
-    let best = s.bids.iter().filter(|b| b.state == finder::State::Offer).max_by(|a, b| a.bid.total_cmp(&b.bid));
+    let best = s.bids.iter().filter(|b| b.state == finder::State::Offer).max_by(|a, b| a.bid.same_cmp(&b.bid));
     (i, best.expect("an offer").club)
 }
 
@@ -635,7 +636,7 @@ fn a_buyer_pays_little_for_what_it_alone_sees() {
     for i in shoppable(&w).into_iter().take(25) {
         // Each club's whole read, and what it would pay (none of them his own).
         let mut read: Vec<(f64, usize)> = clubs.iter().map(|&t| (trades::price(&w, t, i), t)).collect();
-        read.sort_by(|a, b| a.0.total_cmp(&b.0));
+        read.sort_by(|a, b| a.0.same_cmp(&b.0));
         let (mid, (top, t)) = (read[read.len() / 2].0, read[read.len() - 1]);
         let pays = trades::player_price(&w, t, i);
         assert!(pays <= top + 1e-6 && pays >= mid - 1e-6, "{pays} of {top}, the league {mid}");

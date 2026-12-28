@@ -15,6 +15,7 @@
 //! tally's unit ranks already did. Rounding noise in a sum or an average
 //! is not a difference (`TIE`).
 
+use afm_engine::same::Same;
 use std::cmp::Ordering;
 
 /// How far apart two numbers must be to rank apart, as a share of the
@@ -36,7 +37,7 @@ fn ahead(x: f64, v: f64, up: bool) -> bool {
 /// whatever order the rows came in.
 fn cmp<T, K: Ord>(a: &T, b: &T, up: bool, num: &impl Fn(&T) -> f64, key: &impl Fn(&T) -> K) -> Ordering {
     let (x, y) = (num(a), num(b));
-    let o = if up { y.total_cmp(&x) } else { x.total_cmp(&y) };
+    let o = if up { y.same_cmp(&x) } else { x.same_cmp(&y) };
     o.then_with(|| key(a).cmp(&key(b)))
 }
 
@@ -92,7 +93,7 @@ pub(crate) fn best<T, K: Ord>(
 /// are 2.5 each), so the order the rows came in never moves it.
 pub(crate) fn mid_ranks(v: &[f64]) -> Vec<f64> {
     let mut idx: Vec<usize> = (0..v.len()).collect();
-    idx.sort_by(|&a, &b| v[a].total_cmp(&v[b]));
+    idx.sort_by(|&a, &b| v[a].same_cmp(&v[b]));
     let mut out = vec![0.0; v.len()];
     let mut i = 0;
     while i < idx.len() {

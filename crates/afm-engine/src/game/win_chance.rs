@@ -24,6 +24,7 @@ use super::stats::{PlayRecord, PlayType};
 use crate::athlete::phi;
 use crate::player::Level;
 use crate::rng::clamp;
+use crate::same::Same;
 
 /// What a level's games are like, for the model.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -288,7 +289,7 @@ fn in_time(avail: f64, need: f64) -> f64 {
     if need <= 0.0 {
         return 1.0;
     }
-    1.0 - (-1.6 * avail.max(0.0) / need).exp()
+    1.0 - (-1.6 * avail.max(0.0) / need).same_exp()
 }
 
 /// The two-minute warning as a stop still to come.
@@ -388,7 +389,7 @@ impl Clocked {
         // Given no touchdown, a side short of time kicks once it gets to
         // range: from outside it has to get there first.
         let beyond = (real - range).max(0.0);
-        let reach = (-beyond / REACH).exp() * if s.down >= 4 && beyond > 0.0 { FOURTH_REACH } else { 1.0 };
+        let reach = (-beyond / REACH).same_exp() * if s.down >= 4 && beyond > 0.0 { FOURTH_REACH } else { 1.0 };
         // The half's last snap: a kick from the real spot (nothing past the
         // longest kick), or a shot at the end zone, whichever is worth more.
         let more = in_time(half_left, gap(2.0));
@@ -446,8 +447,8 @@ impl Clocked {
         // From the spot, before down and distance: touchdowns about as real
         // NFL drives score them (a fifth from the 25, three in five from the
         // 10), field goals as often as drives stall in range.
-        let td0 = 0.15 + 0.65 * (-yl / 28.0).exp();
-        let attempt = 0.2 + 0.4 / (1.0 + ((yl - (range - 8.0)) / 6.0).exp());
+        let td0 = 0.15 + 0.65 * (-yl / 28.0).same_exp();
+        let attempt = 0.2 + 0.4 / (1.0 + ((yl - (range - 8.0)) / 6.0).same_exp());
         let make = p.fg_make(yl.min(range).max(2.0));
         let fg0 = (1.0 - td0) * attempt * make;
         let def_td = 0.012;
@@ -503,7 +504,7 @@ impl Clocked {
 fn time_to_score(avail: f64, need: f64) -> f64 {
     let a = avail.max(0.0);
     let m = need.max(1.0) / 1.6;
-    let e = (-a / m).exp();
+    let e = (-a / m).same_exp();
     if 1.0 - e < 1e-9 {
         return a / 2.0;
     }
@@ -610,7 +611,7 @@ impl<'a> Rest<'a> {
             let after = (self.game_left - t).max(0.0);
             let half_after = (self.half_left - t).max(0.0);
             out.next[k] = in_time(half_after, 110.0);
-            out.sd[k] = (rest_sd(self.p, after).powi(2) + (after / len).powi(2) * self.gap_var).sqrt();
+            out.sd[k] = (rest_sd(self.p, after).same_powi(2) + (after / len).same_powi(2) * self.gap_var).sqrt();
         }
         out
     }
@@ -1082,7 +1083,7 @@ mod tests {
                         answering: false,
                     };
                     let (quick, whole) = (chance(&p, &s), read_whole(&p, &s));
-                    assert_eq!(quick.to_bits(), whole.to_bits(), "{level:?} {s:?}: {quick} for {whole}");
+                    assert_eq!(quick.same_bits(), whole.same_bits(), "{level:?} {s:?}: {quick} for {whole}");
                 }
             }
         }

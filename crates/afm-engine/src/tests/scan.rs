@@ -4,6 +4,7 @@
 //! everyone, played day by day.
 
 use super::legacy::seat;
+use crate::same::Same;
 use crate::world::scan::{Row, Use};
 use crate::world::{Stage, World};
 
@@ -43,7 +44,7 @@ fn walks_find_the_same_men_with_the_table() {
     use crate::world::{counts, legacy, recruiting as rec};
     let mut w = seat("scholarship");
     let j = crate::world::front_office::program(&w).expect("a college seat");
-    let bits = |m: &rec::Medians| m.iter().flatten().map(|x| x.to_bits()).collect::<Vec<_>>();
+    let bits = |m: &rec::Medians| m.iter().flatten().map(|x| x.same_bits()).collect::<Vec<_>>();
     let read = |w: &World| {
         let next = counts::next_fall(w);
         let mut out: Vec<String> = Vec::new();
@@ -57,7 +58,7 @@ fn walks_find_the_same_men_with_the_table() {
         }
         out.push(format!("{:?}", counts::places_next(w, j, w.dates.season)));
         out.push(format!("{:?}", bits(&rec::fresh_medians(w))));
-        out.push(format!("{:?}", rec::bid_lifts(w).iter().flatten().map(|x| x.to_bits()).collect::<Vec<_>>()));
+        out.push(format!("{:?}", rec::bid_lifts(w).iter().flatten().map(|x| x.same_bits()).collect::<Vec<_>>()));
         out.push(format!("{:?}", rec::class_outlook(w, j)));
         out.push(format!("{:?}", rec::college_men(w, &[j])));
         out.push(format!("{:?}", crate::world::front_office::class_places::read(w, j)));

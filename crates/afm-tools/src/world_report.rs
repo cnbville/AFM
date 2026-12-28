@@ -1,5 +1,6 @@
 //! Headline checks for a built world.
 
+use afm_engine::same::Same;
 use std::collections::BTreeMap;
 
 use afm_engine::world::World;
@@ -54,7 +55,7 @@ pub fn print(w: &World) {
     }
     // Prestige top 15.
     let mut fbs: Vec<_> = w.programs.iter().filter(|p| p.division == Division::FBS).collect();
-    fbs.sort_by(|a, b| b.prestige.total_cmp(&a.prestige));
+    fbs.sort_by(|a, b| b.prestige.same_cmp(&a.prestige));
     println!("top FBS prestige:");
     for p in fbs.iter().take(15) {
         let g = |c: GradeCat| letter(p.grades[c as usize]);
@@ -121,7 +122,7 @@ pub fn talent(w: &World) {
         .iter()
         .filter_map(|p| p.seasons.last().map(|s| (s.strength, p.real_name.as_str(), p.prestige)))
         .collect();
-    strongest.sort_by(|a, b| b.0.total_cmp(&a.0));
+    strongest.sort_by(|a, b| b.0.same_cmp(&a.0));
     let top: Vec<String> = strongest.iter().take(15).map(|(s, n, pr)| format!("{n} {s:.1} ({pr:.2})")).collect();
     println!("strongest last season: {}", top.join(", "));
 }

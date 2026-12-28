@@ -6,6 +6,7 @@ use crate::attributes::Attributes;
 use crate::career::CareerRecord;
 use crate::development::SeasonReport;
 use crate::player::{Player, SeasonRecord};
+use crate::same::Same;
 
 /// True potential: the overall the player would have if every attribute reached its ceiling.
 pub fn potential(p: &Player) -> f64 {
@@ -568,7 +569,7 @@ pub fn season_line(
             .collect(),
         None => w.stats.year(year).iter().filter(|r| r.division == division).map(|r| (r.id, r.get(stat))).collect(),
     };
-    out.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    out.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.same_cmp(&b.1)));
     out
 }
 
@@ -1282,9 +1283,9 @@ pub fn lower_years(w: &mut World, years: u32) {
             // One level up a team meets better ones for a year.
             let moved = w.lower.moved.iter().rev().find(|m| m.program == p && m.season == year);
             let step = moved.map_or(0.0, |m| if m.to < m.from { -0.6 } else { 0.6 });
-            let z = 0.8 * (form / (1.0 - form)).ln() / 1.7 + 0.6 * draw_normal(w, 0x7E57, p as u64, year) + step
+            let z = 0.8 * (form / (1.0 - form)).same_ln() / 1.7 + 0.6 * draw_normal(w, 0x7E57, p as u64, year) + step
                 - if new { 0.7 } else { 0.0 };
-            let share = 1.0 / (1.0 + (-1.7 * z).exp());
+            let share = 1.0 / (1.0 + (-1.7 * z).same_exp());
             let wins = (share * 11.0).round() as u32;
             let prog = &mut w.programs[p];
             prog.seasons.push(ProgramSeason {
@@ -1587,7 +1588,7 @@ pub fn give_receiver(w: &mut crate::world::World, i: usize, touchdowns: u32, awa
         .filter(|r| r.pos == Position::WR && r.division == crate::world::data::Division::FBS)
         .map(|r| (r.get(Stat::Routes), r.id, r.get(Stat::SepSum) / r.get(Stat::Targets).max(1.0)))
         .collect();
-    routes.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    routes.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let full = routes.get(179).or(routes.last()).map_or(0.0, |r| r.0);
     routes.retain(|r| r.0 >= 0.7 * full);
     let starters: Vec<u32> = routes.iter().map(|r| r.1).collect();

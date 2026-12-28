@@ -5,6 +5,7 @@ use afm_engine::game::GameResult;
 use afm_engine::game::stats::PlayType;
 use afm_engine::game::{playbook::PASS_CONCEPTS, quick_game};
 use afm_engine::player::Level;
+use afm_engine::same::Same;
 use afm_tools::league::test_league;
 use rayon::prelude::*;
 
@@ -33,7 +34,7 @@ impl Kind {
         self.1 / self.0
     }
     fn luck(&self) -> f64 {
-        ((self.2 / self.0 - self.mean().powi(2)) / self.0).sqrt()
+        ((self.2 / self.0 - self.mean().same_powi(2)) / self.0).sqrt()
     }
 }
 
