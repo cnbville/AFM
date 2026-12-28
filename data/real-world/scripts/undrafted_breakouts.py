@@ -2,8 +2,8 @@
 which positions and by which road.
 
 Reads nflverse-data releases, saved in DOWNLOADS_DIR: `players.csv`,
-`draft_picks.csv`, `roster_weekly_YEAR.csv` (2002-2025) and
-`snap_counts_YEAR.csv` (2013-2025); and two answers of Wikipedia's API
+`draft_picks.csv`, `advstats_season_def.csv`, `roster_weekly_YEAR.csv`
+(2002-2025) and `snap_counts_YEAR.csv` (2013-2025); and two answers of Wikipedia's API
 (action=query, prop=revisions, rvprop=content, rvslots=main, formatversion=2),
 `ap.json` for the pages "YEAR All-Pro Team" of 2002-2025 and `pb.json` for
 "YEAR Pro Bowl" of 2003-2022 and "YEAR Pro Bowl Games" of 2023-2026. Writes
@@ -222,6 +222,21 @@ def real(folder):
     return m
 
 
+def edges_apart(folder, m):
+    """Starters undrafted in 100 with the edge rushers out of the linebackers.
+    Clubs in a three-man front list their edge rushers as linebackers, and the
+    game never does. A listed linebacker with as many pressures as throws at
+    him, or more, is an edge rusher (PFR's counts, from 2018)."""
+    adv = pd.read_csv(f"{folder}/advstats_season_def.csv", low_memory=False)
+    adv = adv.rename(columns={"pfr_id": "pfr"})[["season", "pfr", "prss", "tgt"]].drop_duplicates(["season", "pfr"])
+    st = m[(m.share >= 0.5) & m.pos.isin(["LB", "DL"])].merge(adv, on=["season", "pfr"])
+    st = st[st.tgt.notna()]
+    lb = (st.pos == "LB") & (st.prss < st.tgt)
+    share = lambda d: {"starters": len(d), "undrafted in 100": round(100 * float(d.undrafted.mean()), 1)}  # noqa: E731
+    by = {int(y): round(100 * float(x), 1) for y, x in st[lb].groupby("season").undrafted.mean().items()}
+    return {"LB": share(st[lb]), "DL": share(st[~lb]), "LB, by season": by}
+
+
 def main(folder, out):
     m = real(folder)
     # The files count snaps from 2013 and practice squads from 2017.
@@ -240,6 +255,7 @@ def main(folder, out):
     found["undrafted men first honoured, in 100 by NFL year, classes from 2002"] = {
         int(y): round(100 * float(x), 1) for y, x in first.value_counts(normalize=True).sort_index().items()
     }
+    found["starters by position, edge rushers out of the linebackers, 2018 to 2025"] = edges_apart(folder, m)
     with open(out, "w") as f:
         json.dump(found, f, indent=1)
         f.write("\n")
