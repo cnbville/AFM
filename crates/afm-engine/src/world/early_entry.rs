@@ -274,7 +274,7 @@ pub(crate) fn lean(w: &World, p: &Person, round: f64, draft_year: i32) -> Lean {
 /// His lean from what he weighs.
 fn weigh(f: &Facts) -> Lean {
     let parts = parts(f);
-    let logit = by_round(3.5) + parts.iter().map(|x| x.0).sum::<f64>();
+    let logit = crate::tune::get("ENTRY", 0.0) + by_round(3.5) + parts.iter().map(|x| x.0).sum::<f64>();
     let chance = clamp(1.0 / (1.0 + (-logit).same_exp()), 0.0, 0.97);
     let going = chance >= 0.5;
     let why = parts
