@@ -416,7 +416,7 @@ pub(crate) struct GrowthCtx {
     pub aptitude: f64,
     /// The level the year opened at.
     pub level: Level,
-    /// How much a quarterback's year in the NFL teaches him (`pro_lesson`).
+    /// How much this year in the NFL teaches him (`pro_lesson`).
     pub pro_lesson: f64,
 }
 
@@ -606,15 +606,20 @@ pub const BODY_LEVELS: f64 = 2.5;
 /// earlier by how his body is made (`longevity`), and by his position, whose
 /// bodies and whose craft each have their own years.
 fn decline_onset(position: crate::positions::Position, longevity: f64, key: Attr, open: bool) -> f64 {
+    let (craft, body) = later_years(position, open);
+    key.profile().decline_age + longevity + if key.fades_with_body() { body } else { craft }
+}
+
+/// Years a position's craft and its bodies start to go after the usual age:
+/// the profile's, or in a standard career a quarterback's craft and an
+/// offensive lineman's both by real careers (`QB_CRAFT_AGES`, `LINE_AGES`).
+pub(crate) fn later_years(position: Position, open: bool) -> (f64, f64) {
     let at = position.profile();
-    let offset = if key.fades_with_body() {
-        at.body_aging_offset
-    } else if real_qb_years(position, open) {
-        QB_CRAFT_AGES
-    } else {
-        at.aging_offset
-    };
-    key.profile().decline_age + longevity + offset
+    match position {
+        Position::QB if !open => (QB_CRAFT_AGES, at.body_aging_offset),
+        Position::OT | Position::IOL if !open => (LINE_AGES, LINE_AGES),
+        _ => (at.aging_offset, at.body_aging_offset),
+    }
 }
 
 /// Whether he is a quarterback of a standard career, whose years are read
@@ -634,23 +639,36 @@ fn real_qb_years(position: Position, open: bool) -> bool {
 /// a third). Proposed, not confirmed.
 const QB_CRAFT_AGES: f64 = -2.0;
 
-/// How much of a year's growth a quarterback's first NFL season is worth
-/// beside a usual one, and what each season after it keeps of the one
-/// before. The pro game is new to him once: real quarterbacks gain 0.05
-/// expected points a dropback from their first season to their second,
-/// about 3 points of overall, and nothing after it
-/// (`data/real-world/qb_careers.json`). Until 2026-12-28 every season taught
-/// as much as the first until he was 30, so a first-round pick was behind
-/// the usual starter until his fifth. Proposed, not confirmed.
+/// Years added to the decline age of an offensive lineman, his craft and his
+/// body: a tight end's and a defensive tackle's half year. Real tackles and
+/// guards don't last longer than the men across from them: the usual snap at
+/// tackle is played at 26.9, at edge and defensive tackle at 26.8, and men of
+/// 31 and older take 15 of 100 snaps at tackle, 14 at guard and center, 14 at
+/// edge and 13 at defensive tackle (`data/real-world/playing_time.json`).
+/// Until 2026-12-28 it was the profile's year and a half, so nothing went
+/// before 32 and men of 31 and older took 26 and 22. Proposed, not confirmed.
+const LINE_AGES: f64 = 0.5;
+
+/// How much of a year's growth a quarterback's or an offensive lineman's
+/// first NFL season is worth beside a usual one, and what each season after
+/// it keeps of the one before. The pro game is new to him once: real
+/// quarterbacks gain 0.05 expected points a dropback from their first season
+/// to their second, about 3 points of overall, and nothing after it
+/// (`data/real-world/qb_careers.json`), and tackles of 23 to 26 play 45 of
+/// 100 snaps, a third in the game before (`playing_time.json`). Until 2026-12-28 every season taught as much as
+/// the first until he was 30, so a first-round quarterback was behind the
+/// usual starter until his fifth and a tackle was at his best at 30.
+/// Proposed, not confirmed.
 const PRO_LESSON: f64 = 2.6;
 const PRO_LESSON_KEPT: f64 = 0.58;
 
 /// How much a season teaches a man of his craft and his reads, beside a
-/// usual year: a quarterback's by the NFL seasons behind him
-/// (`PRO_LESSON`), everyone else's 1. `opened` is whether this season is in
+/// usual year: a quarterback's and an offensive lineman's in a standard
+/// career by the NFL seasons behind him (`PRO_LESSON`), everyone else's 1. `opened` is whether this season is in
 /// his record already.
 pub(crate) fn pro_lesson(p: &Player, position: Position, level: Level, opened: bool) -> f64 {
-    if level != Level::NFL || !real_qb_years(position, p.learning.is_some()) {
+    let learns_early = matches!(position, Position::QB | Position::OT | Position::IOL) && p.learning.is_none();
+    if level != Level::NFL || !learns_early {
         return 1.0;
     }
     let seasons = p.history.iter().filter(|h| h.level == Level::NFL).count();
@@ -1571,8 +1589,8 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     // Reading defenses, poise and route timing keep deepening with real snaps
     // well after the body has stopped growing: veterans earn new ceiling and
     // most of it shows up on the field straight away.
-    // A quarterback has seen most of it after his first pro seasons
-    // (`pro_lesson`).
+    // A quarterback or an offensive lineman has seen most of it after his
+    // first pro seasons (`pro_lesson`).
     let pro_lesson = pro_lesson(player, position, ctx.level, false);
     if (21.0..=31.0).contains(&age) && ctx.trouble.is_none() {
         let snaps_share = match (ctx.snaps, pt) {
