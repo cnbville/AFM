@@ -166,6 +166,16 @@ jobs:
         run: python3 .github/scripts/heavy_step.py -- cargo build $ENGINE --lib --profile test $ENGINE_LEAN
       - name: The other libraries
         run: python3 .github/scripts/heavy_step.py --engine-built -- cargo build --workspace --lib --profile test $ENGINE_LEAN
+      # The test league's pros come from 32 national classes, six minutes to
+      # grow (afm-tools, league_men.rs). They stay the same until the code
+      # that grows men changes, so main keeps them. league_men.rs checks for
+      # itself that they are this engine's, and grows them again if not.
+      - name: The test league's pros, from main
+        id: league
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/afm-test-league/*/class*-4.msgpack
+          key: test-league-${{ hashFiles('crates/afm-tools/src/league_men.rs', 'crates/afm-engine/src/**', '!crates/afm-engine/src/game/**', '!crates/afm-engine/src/world/**', '!crates/afm-engine/src/calendar/**', '!crates/afm-engine/src/tests/**') }}
       # Every unit test but the engine's and afm-ai's (the other half runs
       # those) and the quick integration tests. A test that builds a world
       # goes in SKIPS and runs in full-tests.yml. The tools' tests are in
@@ -178,6 +188,12 @@ jobs:
           cargo test --workspace --exclude afm-engine --exclude afm-ai --lib
           --test national_class --test match_engine --test ab_direction --test league --test fit_check --test bar_check --test fresh_load --test save_kept --test papers_kept --test studio
           $ENGINE_LEAN -- $SKIPS
+      - name: Keep the test league's pros
+        if: github.ref == 'refs/heads/main' && steps.league.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/afm-test-league/*/class*-4.msgpack
+          key: ${{ steps.league.outputs.cache-primary-key }}
       - run: cargo test --workspace --doc $ENGINE_LEAN
   # The engine's own unit tests (and afm-ai's, which build with it), on a
   # machine of their own beside "test (workspace)". Their build needs no

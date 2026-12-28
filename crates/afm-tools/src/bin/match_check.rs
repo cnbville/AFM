@@ -413,6 +413,15 @@ const REAL_FOULS: &[(&str, f64, f64, f64)] = &[
 /// count as `REAL_FOULS`).
 const REAL_SCRIMMAGE_FOULS: (f64, f64) = (5.244, 42.6);
 
+/// Real NFL seasons counted as the headline rows are
+/// (`data/real-world/scripts/nfl_baseline.py`).
+fn nfl_baseline() -> &'static Value {
+    static REAL: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| {
+        serde_json::from_str(include_str!("../../../../data/real-world/nfl_baseline.json")).expect("the real seasons")
+    });
+    &REAL
+}
+
 /// Team games in `games` games.
 fn n_games(games: usize) -> f64 {
     2.0 * games as f64
@@ -1569,7 +1578,19 @@ fn main() {
         // Drives: a new one starts when the offense changes.
         let mut last: Option<usize> = None;
         let (mut in_rz, mut rz_td) = (false, false);
-        for p in &s.plays {
+        // The game's last drive has no next one to close it.
+        let end = s.plays.iter().rposition(|p| {
+            matches!(
+                p.kind,
+                PlayType::Run
+                    | PlayType::Pass
+                    | PlayType::Sack
+                    | PlayType::Scramble
+                    | PlayType::Punt
+                    | PlayType::FieldGoal
+            )
+        });
+        for (at, p) in s.plays.iter().enumerate() {
             if matches!(
                 p.kind,
                 PlayType::Run
@@ -1598,6 +1619,10 @@ fn main() {
                 }
                 if p.touchdown && !p.turnover && in_rz {
                     rz_td = true;
+                }
+                if end == Some(at) && in_rz {
+                    *m.entry("rz").or_default() += 1.0;
+                    *m.entry("rz_td").or_default() += rz_td as u8 as f64;
                 }
             }
             emergencies += p.emergency as u8 as f64;
@@ -1685,17 +1710,19 @@ fn main() {
                 *m.entry("neutral_pass").or_default() += dropback as u8 as f64;
             }
             if p.kind == PlayType::Run {
-                let b = if p.yards <= 0.0 {
+                // Whole yards, as real spots are written (YAC below too).
+                let y = p.yards.round();
+                let b = if y <= 0.0 {
                     "run<=0"
-                } else if p.yards < 4.0 {
+                } else if y < 4.0 {
                     "run1-3"
-                } else if p.yards < 7.0 {
+                } else if y < 7.0 {
                     "run4-6"
-                } else if p.yards < 10.0 {
+                } else if y < 10.0 {
                     "run7-9"
-                } else if p.yards < 20.0 {
+                } else if y < 20.0 {
                     "run10-19"
-                } else if p.yards < 40.0 {
+                } else if y < 40.0 {
                     "run20-39"
                 } else {
                     "run40+"
@@ -2524,28 +2551,22 @@ fn main() {
     );
     row("clock per run play (all)", g("run_gap") / g("run_gap_n").max(1.0), None);
     row("clock per run play (Q1/Q3)", g("run_gap_q13") / g("run_gap_q13_n").max(1.0), Some(38.0));
-    // engine_targets.json (nflverse 2021-25, a trip is a drive with a play
-    // at or inside the 20).
-    row("red zone trips", g("rz") / n, Some(3.98));
-    row("red zone TD rate", g("rz_td") / g("rz").max(1.0), Some(0.598));
-    row("drives", g("drives") / n, Some(11.0));
-    row("drive start (to goal)", g("drive_start") / g("drives").max(1.0), Some(70.5));
+    // nfl_baseline.json (nflverse 2021-25): a trip is a drive with a snap at
+    // or inside the 20, the try after a touchdown not among them
+    // (engine_targets.json's 3.98 counted it).
+    let bl = |k: &str| nfl_baseline()["mean"][k].as_f64();
+    row("red zone trips", g("rz") / n, bl("red zone trips"));
+    row("red zone TD rate", g("rz_td") / g("rz").max(1.0), bl("red zone TD rate"));
+    row("drives", g("drives") / n, bl("drives"));
+    row("drive start (to goal)", g("drive_start") / g("drives").max(1.0), bl("drive start (to goal)"));
     row("drives starting in opp half", g("short_fields") / g("drives").max(1.0), None);
-    row("points per drive", g("points") / g("drives").max(1.0), Some(2.0));
-    row("FG attempts", g("fg_att") / n, Some(1.85));
+    row("points per drive", g("points") / g("drives").max(1.0), bl("points per drive"));
+    row("FG attempts", g("fg_att") / n, bl("FG attempts"));
     row("TDs of 40+ yards", g("long_td") / n, None);
     row("  of them runs", g("long_td_run") / n, None);
-    // Real run distribution: nflverse 2021-2024 designed runs (approximate).
-    for (k, real) in [
-        ("run<=0", 0.19),
-        ("run1-3", 0.33),
-        ("run4-6", 0.235),
-        ("run7-9", 0.10),
-        ("run10-19", 0.115),
-        ("run20-39", 0.022),
-        ("run40+", 0.006),
-    ] {
-        row(k, g(k) / g("runs_all").max(1.0), Some(real));
+    // Designed runs by whole yards.
+    for k in ["run<=0", "run1-3", "run4-6", "run7-9", "run10-19", "run20-39", "run40+"] {
+        row(k, g(k) / g("runs_all").max(1.0), bl(k));
     }
     row("kickoff returns", g("kr") / n, None);
     // 2025 dynamic kickoff (touchback to the 35): 74.6% returned, 25.9 a

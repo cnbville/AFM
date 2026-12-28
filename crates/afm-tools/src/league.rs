@@ -13,6 +13,11 @@
 //! at each position are rated (`Room`), with the men of the class nearest
 //! that rating.
 //!
+//! The men come from many classes (`league_men::bank`): one or two make a
+//! handful of starting passers, tackles and corners, who then play in every
+//! league on every seed, and their luck moves all of them the same way
+//! (`docs/engine-baseline.md`).
+//!
 //! The engine's own reference men (`synthetic::typical` and the rest) stay
 //! where they were: they are part of how a career's games play.
 
@@ -21,72 +26,26 @@ use std::sync::{Arc, LazyLock};
 
 use afm_engine::Rng;
 use afm_engine::attributes::Attr;
-use afm_engine::career::{CohortOptions, watch_cohort};
 use afm_engine::game::playbook::Family;
 use afm_engine::game::roster_fit::LeagueMen;
 use afm_engine::game::synthetic::{finish_team, synthetic_league_people, synthetic_team};
 use afm_engine::game::{GameTeam, OffScheme, Shell};
-use afm_engine::player::{Level, Player, PlayingTime};
+use afm_engine::player::{Level, Player};
 use afm_engine::positions::{POSITION_COUNT, Position};
 
-/// A man of the pool: himself going into a season, his overall and his
-/// seasons at the level.
-struct Man {
-    player: Player,
-    overall: f64,
-    seasons: u32,
-}
+use crate::league_men::{Man, bank, class_men, slot};
 
-/// Every man of the class sim at a level, by position, worst first.
+/// The men of a league's classes at a level, by position, worst first.
 type Pool = [Vec<Man>; POSITION_COUNT];
-
-fn slot(level: Level) -> usize {
-    match level {
-        Level::HS => 0,
-        Level::FBS => 1,
-        Level::FCS => 2,
-        Level::SmallCollege => 3,
-        Level::NFL => 4,
-    }
-}
-
-static POOLS: [LazyLock<Pool>; 5] = [
-    LazyLock::new(|| pool(Level::HS)),
-    LazyLock::new(|| pool(Level::FBS)),
-    LazyLock::new(|| pool(Level::FCS)),
-    LazyLock::new(|| pool(Level::SmallCollege)),
-    LazyLock::new(|| pool(Level::NFL)),
-];
-
-/// Classes the pool draws on, and their size. A full national class sends
-/// thousands of man-seasons through each college level but only about 2,400
-/// to the NFL, so the NFL takes two; a high school season needs a small one.
-fn classes(level: Level) -> (usize, usize) {
-    match level {
-        Level::NFL => (2, 250_000),
-        Level::HS => (1, 50_000),
-        _ => (1, 250_000),
-    }
-}
 
 fn pool(level: Level) -> Pool {
     let mut out: Pool = std::array::from_fn(|_| Vec::new());
-    let (n, size) = classes(level);
-    for c in 0..n {
-        let class = CohortOptions::new(size, format!("test-league-{c}").as_str());
-        let class = if env_on("AFM_OPEN_LEAGUE") { class.open() } else { class };
-        watch_cohort(class, &mut |l| {
-            // High school varsities dress few freshmen; nobody else sits a
-            // whole season out and dresses.
-            let plays = match level {
-                Level::HS => l.player.id % 4 == l.seasons % 4,
-                _ => !matches!(l.role, PlayingTime::Unsigned | PlayingTime::PracticeSquad),
-            };
-            if l.level == level && plays {
-                let overall = l.player.overall();
-                out[l.player.position.index()].push(Man { player: l.player.clone(), overall, seasons: l.seasons });
-            }
-        });
+    for (k, c) in bank(level).enumerate() {
+        for mut m in class_men(level, c, env_on("AFM_OPEN_LEAGUE")) {
+            // Boys are numbered inside their class.
+            m.player.id += (k as u32) << 18;
+            out[m.player.position.index()].push(m);
+        }
     }
     // Where the class sim made nobody (no long snappers past high school,
     // some years no kicker in the pros) the engine's own stand in.
@@ -100,10 +59,20 @@ fn pool(level: Level) -> Pool {
         }
     }
     for men in &mut out {
-        men.sort_by(|a, b| a.overall.same_cmp(&b.overall).then(a.player.id.cmp(&b.player.id)));
+        men.sort_by(|a, b| {
+            a.overall.same_cmp(&b.overall).then(a.player.id.cmp(&b.player.id)).then(a.seasons.cmp(&b.seasons))
+        });
     }
     out
 }
+
+static POOLS: [LazyLock<Pool>; 5] = [
+    LazyLock::new(|| pool(Level::HS)),
+    LazyLock::new(|| pool(Level::FBS)),
+    LazyLock::new(|| pool(Level::FCS)),
+    LazyLock::new(|| pool(Level::SmallCollege)),
+    LazyLock::new(|| pool(Level::NFL)),
+];
 
 /// What the first man, the second and so on at a position are rated on a
 /// world's depth charts, and how teams differ there: `room` moves the whole
