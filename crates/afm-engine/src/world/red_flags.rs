@@ -5,8 +5,9 @@
 //! Before, each of them read one mark on his season and took the same points
 //! for it, a size guessed when a suspension meant a season out and never set
 //! beside a real draft. Once coaches ruled game by game (`folk::offfield`,
-//! 2026-12-23), a man who sat one game over a DUI paid that price: about 64
-//! picks at pick 28, where real clubs take off about ten.
+//! 2026-12-23), a man who sat one game over a DUI paid that price: from about
+//! pick 30 to 64 and from 100 to 190, where real clubs took suspended men
+//! about 25 picks later (`flag_check`).
 //!
 //! A matter costs by how it ended for him, what it was and how long ago it
 //! was, in logs of the pick, since clubs mind by the round and not by the

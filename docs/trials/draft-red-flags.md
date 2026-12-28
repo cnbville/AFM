@@ -17,3 +17,36 @@ One full-size world (seed 651) played on to its 2026 draft morning, once as each
 | Two suspensions, or sent off | 168 | 277 | 138 | 272 |
 
 Of men worth about pick 100, 39 more in 100 went undrafted over one game in a standard career and 24 in an Open one; over a dismissal 71 and 76. A suspension three seasons back cost as much as last fall's.
+
+## What real drafts did
+
+- Weir and Wu (1,273 men drafted 2005 to 2009): a suspended man went about 25 picks later, a charged one about 15. Arrests without a charge moved nobody they could measure.
+- Our own read of 2,502 men, drafts of 2005 to 2025, 134 of them with trouble (`data/real-world/red_flags.json`; one line each on their Wikipedia page, coded by hand): games sat 0.1 to 0.2 logs of the pick later, sent off 0.5 to 0.7 (1.7 to 2 times his pick). What it was, a second matter and how long ago it was didn't measure apart; those sizes are judgment. Pages say more about famous men, so every number reads low.
+- Set beside those men, the old sizes charged 3 to 7 times too much (0.15 to 0.35 where 1 is right) and the new ones about right (0.43 to 1.20).
+- A log of the pick is the same share for every man: a good player loses fewer places than a late-round one.
+
+## After
+
+The same mornings and the same men:
+
+| Trouble | Standard: about pick 45 | about pick 107 | Open: about pick 31 | about pick 110 |
+| --- | --- | --- | --- | --- |
+| An arrest, no games | 43 | 125 | 42 | 125 |
+| Team rules, 1 game | 43 | 130 | 46 | 130 |
+| A DUI, 1 game | 47 | 135 | 50 | 135 |
+| The same, three seasons ago | 43 | 127 | 44 | 129 |
+| A fight, 2 games | 47 | 141 | 53 | 141 |
+| A failed test, 4 games | 48 | 142 | 59 | 148 |
+| NCAA benefits, 4 games | 41 | 124 | 39 | 122 |
+| A DUI, then a fight | 48 | 143 | 64 | 150 |
+| Sent off for theft | 62 | 180 | 91 | 193 |
+
+Clean men go a little later than before, since the flagged men above them are back in their places. Averaged over the whole board a one-game DUI is worth 0.12 logs of the pick in a standard career and 0.24 in an Open one (real 0.18, give or take 0.23), a dismissal 0.32 and 0.58 (real 0.52, give or take 0.21).
+
+Of men worth about pick 100 to 110, 11 more in 100 go undrafted over the DUI in a standard career and none in an Open one (39 and 24 before); over a dismissal 22 and 7 (71 and 76).
+
+No hidden number is read: dealing every one of them out again moved no grade, no board and no pick (`grade_check hidden`).
+
+## How many men have trouble
+
+Not part of the cause. After three and a half seasons of today's night-by-night trouble (seed 661, `flag_check count`), 4 of the public's first 100 prospects had sat games or been sent off for trouble and 2.7 in 100 of the first 257. Among real men on file it is 4.0 in 100 first-rounders, 2.5 in 100 picks 33 to 100 and 2.3 in 100 later picks, and those are floors.

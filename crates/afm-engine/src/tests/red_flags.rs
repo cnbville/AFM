@@ -1,6 +1,7 @@
 //! What trouble in college costs a man in a draft (`world/red_flags.rs`).
 
 use crate::player::{DevelopmentEvent as Ev, Level, PlayingTime};
+use crate::same::Same;
 use crate::world::grade::board::{log_pick, number_at, slid};
 use crate::world::red_flags::{self as flags, cost, matters};
 use crate::world::{Person, World};
@@ -127,7 +128,7 @@ fn a_marked_season_without_a_story_counts() {
 fn a_short_suspension_moves_a_man_about_as_far_as_in_real_drafts() {
     let (mut w, i) = man();
     let cost = told(&mut w.people[i], &["Suspended 1 game by his team at 21 for a DUI."]);
-    let to = |pick: f64| log_pick(slid(number_at(pick.ln()), cost)).exp();
+    let to = |pick: f64| log_pick(slid(number_at(pick.same_ln()), cost)).same_exp();
     assert!((3.0..15.0).contains(&(to(28.0) - 28.0)), "pick 28 goes {:.0}", to(28.0));
     assert!((15.0..45.0).contains(&(to(100.0) - 100.0)), "pick 100 goes {:.0}", to(100.0));
     let clean = number_at(3.0);

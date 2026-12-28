@@ -206,14 +206,14 @@ Two different public numbers about the same prospect on the same day (`world/sco
 
 One read of his public record for every board, in both kinds of career (`world/red_flags.rs`; since 2026-12-28, all sizes proposed, not confirmed).
 
-- **What counts:** each matter in his story since his first college season, once however many lines it has (`matters`): off-field trouble, games his team or the NCAA gave him, a dismissal. Bad grades and high school trouble don't. A season marked with a suspension his story has no games for counts as one game.
+- **What counts:** each matter in his story since his first college season, once however many lines it has (`matters`): off-field trouble, games his team or the NCAA gave him, a dismissal. Bad grades, high school trouble and a coach's own sits for his team rules (curfew, class, `folk/rules.rs`) don't, as before. A season marked with a suspension his story has no games for counts as one game.
 - **What a matter costs** is in logs of the pick, so it moves a man by a share of where he stands: no games 0.12 (pick 28 goes 32nd), one or two games 0.25 (36th), three to six 0.35 (40th), more 0.5 (46th), sent off 0.75 (59th).
 - **By what it was** (`weight`): an arrest, a fight, theft or gambling ×1.2, a DUI or a failed test ×1, team rules ×0.8, academic misconduct ×0.6, NCAA benefits ×0.3.
 - **By when:** ×0.85 for each season since. **More than one:** the worst in full, each other matter a third (`MORE`).
 - **On the boards:** a standard career's read loses 4 points a log (`POINTS`), the slope of the board's own numbers past pick 10. An open career's grade says only how good he is; its board number is moved down the scale by the cost (`grade/board.rs`, `slid`; `draft_scale.rs`, `of_man`).
-- **By club** (`pro/scouts.rs`, `minds`): the cost × exp(1.2 × (0.5 - the GM's `risk`) - 0.4 × what the club heard of him). A bold GM minds about half as much as a careful one, so some club usually stops the fall.
+- **By club** (`pro/scouts.rs`, `minds`): the cost × exp(1.2 × (0.5 - the GM's `risk`) - 0.4 × what the club heard of him). A bold GM (0.8) minds about half as much as a careful one (0.2), so some club usually stops the fall. About one club in five takes a man off its board whose college sent him off (`risk_shown`, open careers).
 - **On his page:** the draft card says how many places the trouble costs him (`draft_case.rs`, `clean`).
-- **Why the old sizes were wrong:** 4 points a suspension and 8 a dismissal were guessed when a suspension meant a season out. Since 2026-12-23 coaches rule by the game, so one game over a DUI wrote the same mark and cost about 64 picks at pick 28. Real clubs take off about 15 to 25 (Weir and Wu; our own read of 2,502 men says between a seventh and a third of the old cost, `data/real-world/red_flags.json`).
+- **Why the old sizes were wrong:** 4 points a suspension and 8 a dismissal were guessed when a suspension meant a season out. Since 2026-12-23 coaches rule by the game, so one game over a DUI wrote the same mark and took a man from about pick 30 to 64 and from 100 to 190. Real clubs take a man about 15 to 25 picks later (Weir and Wu; our own read of 2,502 men says between a seventh and a third of the old cost, `data/real-world/red_flags.json`).
 - Measure: `flag_check cost <draft morning world>`; results in `docs/trials/draft-red-flags.md`.
 
 ## What clubs draft for
