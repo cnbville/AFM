@@ -55,8 +55,8 @@ fn an_open_career_keeps_its_ages() {
     let of = |open| usual_decline_age(Position::QB, Attr::ShortAccuracy, open);
     assert_eq!((of(true), of(false)), (39.0, 34.0));
     assert_eq!(
-        usual_decline_age(Position::OT, Attr::PassBlocking, true),
-        usual_decline_age(Position::OT, Attr::PassBlocking, false)
+        usual_decline_age(Position::WR, Attr::RouteRunning, true),
+        usual_decline_age(Position::WR, Attr::RouteRunning, false)
     );
 }
 

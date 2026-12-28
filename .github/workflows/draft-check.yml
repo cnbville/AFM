@@ -104,6 +104,7 @@ jobs:
               awk -F, 'NR==1||$10>=2024' "$d/careers.csv" | cut -d, -f1,3-8,10-20,22 | xz -9e | base64 -w 3000 | sed "s/^/ROWS ${a%%=*} careers /"
               awk -F, 'NR==1||substr($1,6,2)=="09"' "$d/pros.csv" | cut -d, -f1-17,19-23 | xz -9e | base64 -w 3000 | sed "s/^/ROWS ${a%%=*} pros /"
             done
+            echo "in the log" > risers.txt
           elif [ "$CHECK" = undrafted ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/undrafted.py 2026 2032 5 2027 "${arms[@]}" | tee risers.txt
           elif [ "$CHECK" = playing ]; then
