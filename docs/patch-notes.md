@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1448 (28 Dec, shipped): draw race from every spot a player may end up at, and make snapping a craft (PR #1714)
+**TLDR:** Rosters look more like real ones: who plays quarterback, tight end and defensive back now matches real college football more closely.
+- A player's name and face now go with every position he could end up at, not only the one his body suited at 14. (PR #1714)
+- Long snappers are boys who have worked at snapping for years, and the snapping camps find them among those. (PR #1714)
+- Nothing about how good a player is, or how anyone rates him, depends on it. (PR #1714)
+- A team's news page no longer shows another school's news: Western Michigan's stories stay off Michigan's page. (PR #1714)
+- Look at: any college roster in a new world. (PR #1714)
+
 ## 0.2.1447 (28 Dec, shipped): let young tackles take over jobs in standard careers (PR #1717)
 **TLDR:** Young offensive linemen now take over jobs in standard careers, instead of waiting behind men of 33 who never slowed down.
 - Tackles, guards and centers learn the pro game in their first few seasons and are at their best at about 25 to 28. (PR #1717)

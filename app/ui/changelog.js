@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1448", date: "28 Dec", title: "Draw race from every spot a player may end up at, and make snapping a craft",
+    notes: [
+      "Rosters look more like real ones: who plays quarterback, tight end and defensive back now matches real college football more closely.",
+      "A player's name and face now go with every position he could end up at, not only the one his body suited at 14.",
+      "Long snappers are boys who have worked at snapping for years, and the snapping camps find them among those.",
+      "Nothing about how good a player is, or how anyone rates him, depends on it.",
+      "A team's news page no longer shows another school's news: Western Michigan's stories stay off Michigan's page.",
+    ],
+  },
+  {
     v: "0.2.1447", date: "28 Dec", title: "Let young tackles take over jobs in standard careers",
     notes: [
       "Young offensive linemen now take over jobs in standard careers, instead of waiting behind men of 33 who never slowed down.",
