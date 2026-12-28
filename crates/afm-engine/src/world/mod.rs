@@ -3220,6 +3220,7 @@ fn new_kid(
         ethnicity::Plays::Rated(&rates)
     };
     let ethnicity = ethnicity::player_ethnicity(s, z, plays, &mut rng);
+    ethnicity::scratch(&player, s, z, player.position, snaps);
     // Grades drift through high school: effort pushes them up.
     let gpa_trend =
         rng.normal(0.0, 0.07) + 0.012 * (player.personality.work_ethic - 10.0) + 0.04 * (bg.home_stability - 0.5);
