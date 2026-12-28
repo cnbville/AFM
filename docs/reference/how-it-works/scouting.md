@@ -325,7 +325,7 @@ How an AI club reads its file (`world/pro/scouts.rs`, `read`, `eye`). Same lean-
 
 - Base misread: school call and all-star physical 6, other 7; film, cross-check, director, GM, coach physical 8, other 7; interview and visit mental 8 only. Combine 2, pro day 3 on physical (`LookKind::sees`, `measured`).
 - Coaches' eye here is their teaching of the player's group for judge and potential (not `evaluation()`), athletic 10, character = relationships; the head coach's say is 1.5 when the coach holds the final say, else 1.0. GM and scouts as in the table above.
-- Grade = now + q × (potential - now) + gift - competition discount - red flags, q = 0.25 + 0.2 × youth, youth = clamp((23 - age)/3, 0, 1). Gift: 2.0 points per full Dynamic Link once tested, 1.0 on film. Discount: FCS 1, D2/JUCO 5, NAIA 6, D3 7. Flags: 4 per suspension, 8 per dismissal (`DRAFT_GIFT`, `competition_discount`, `flags`; `career.rs`, `PIPELINE.red_flag_discount`).
+- Grade = now + q × (potential - now) + gift - competition discount - red flags, q = 0.25 + 0.2 × youth, youth = clamp((23 - age)/3, 0, 1). Gift: 2.0 points per full Dynamic Link once tested, 1.0 on film. Discount: FCS 1, D2/JUCO 5, NAIA 6, D3 7. Red flags: what his college trouble costs, by the club's own tolerance ([draft.md](draft.md), "What trouble in college costs"; `DRAFT_GIFT`, `competition_discount`, `minds`, `red_flags.rs`).
 - A category nobody saw gets a prior of 9 × visibility; potential nobody read gets (3 + 7 × plasticity) × 1.6 × visibility.
 - Your NFL seat's file screen uses `readers.rs` (coach eye = `evaluation()`), while its draft board grades come from this `scouts::read` (coach eye = teaching). The two can differ for the same coach.
 

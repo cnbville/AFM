@@ -311,7 +311,7 @@ pub fn seat_grades(w: &World) -> HashMap<u32, f64> {
     }
     let scale = DraftScale::of(w, &raw, coming_slots(w).len());
     let mut aligned: Vec<(usize, f64)> =
-        pool.iter().filter_map(|&i| read(i).map(|(pos, raw)| (i, scale.grade(pos, raw)))).collect();
+        pool.iter().filter_map(|&i| read(i).map(|(pos, raw)| (i, scale.of_man(&w.people[i], pos, raw)))).collect();
     aligned.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     let b = crate::world::pro::scouts::board_for(w, t, &aligned, &scale.align);
     aligned.iter().map(|&(i, g)| (w.people[i].player.id, b.grade.get(&i).copied().unwrap_or(g))).collect()

@@ -2538,7 +2538,10 @@ function draftCase(p) {
   ].filter(Boolean);
   const head = c.place > 300 ? "Not in the picture for the draft today" : `${TP_ORD(c.place)} in the class, ${TP_ORD(c.at_spot)} at ${esc(c.pos)}`;
   const film = c.place <= 300 && c.on_film !== c.place ? `On film alone he'd be ${TP_ORD(c.on_film)}.` : "";
-  return `<div class="panel"><h2>Where he stands for the ${c.year} draft <small>how the league's scouts see him</small></h2><p class="bigline">${head}</p>${film ? `<p class="sub">${film}</p>` : ""}${table("pdcase", [
+  // What the trouble on his record costs him.
+  const lost = c.clean == null ? 0 : c.place - c.clean;
+  const record = lost > 0 && c.clean <= 300 ? `The trouble on his record costs him ${lost} place${lost === 1 ? "" : "s"}: without it he'd be ${TP_ORD(c.clean)}.` : "";
+  return `<div class="panel"><h2>Where he stands for the ${c.year} draft <small>how the league's scouts see him</small></h2><p class="bigline">${head}</p>${film || record ? `<p class="sub">${[film, record].filter(Boolean).join(" ")}</p>` : ""}${table("pdcase", [
     { k: "part", t: "What they judge", l: true },
     { k: "what", t: "", l: true, wrap: true },
     { k: "place", t: `Of ${c.spot} at ${esc(c.pos)}`, f: (r) => r.place },

@@ -137,6 +137,7 @@ pub(crate) mod qualify;
 pub mod records;
 pub(crate) mod recruit_risk;
 pub(crate) mod recruiting;
+pub(crate) mod red_flags;
 pub mod rest;
 pub mod road_marks;
 pub mod sandbox;

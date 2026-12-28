@@ -139,7 +139,10 @@ pub const PIPELINE: Pipeline = Pipeline {
         serious_quit_share: 0.45,
         lesser_quit_share: 0.1,
     },
-    red_flag_discount: RedFlags { suspended: 4.0, dismissed: 8.0 },
+    red_flag_discount: RedFlags {
+        suspended: crate::world::red_flags::CLASS_SEASON,
+        dismissed: crate::world::red_flags::CLASS_SENT_OFF,
+    },
     star_film_rank: StarFilmRank {
         max_for5: 100.0,
         max_for4: 1000.0,

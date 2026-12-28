@@ -38,6 +38,9 @@ pub struct Case {
     pub by_age: bool,
     /// Where his film alone would put him in the class.
     pub on_film: usize,
+    /// Where he would stand with nothing on his record; None for a man who
+    /// has been in no trouble (`red_flags`).
+    pub clean: Option<usize>,
 }
 
 /// His case in the class that is out now, from the December reads to the
@@ -75,6 +78,9 @@ pub fn of(w: &World, i: usize) -> Option<Case> {
     let scale = DraftScale::of(w, &films, super::recruiting::read_slots(w));
     let on = |pos: Position, film: f64| scale.score(pos, scale.grade(pos, film));
     let mine = on(position, f64::from(parts.film));
+    // The combined grade has no trouble in it, only his number does.
+    let trouble = super::red_flags::points(&w.people[i]);
+    let clean = if graded { scale.grade(position, his.grade) } else { his.score + trouble };
     Some(Case {
         year,
         position,
@@ -88,6 +94,7 @@ pub fn of(w: &World, i: usize) -> Option<Case> {
         room: at(|x| x.room),
         by_age: graded,
         on_film: 1 + films.iter().filter(|&&(pos, film)| on(pos, film) > mine).count(),
+        clean: (trouble > 0.0).then(|| 1 + class.iter().filter(|x| x.0 != i && x.2.score > clean).count()),
     })
 }
 
@@ -115,6 +122,7 @@ mod tests {
         assert_eq!((star.place, star.class, star.at_spot, star.spot), (1, 3, 1, 3));
         assert_eq!((star.film, star.made, star.room), (2, Some(1), 2));
         assert_eq!(star.on_film, 2, "his season lifts him over the best film");
+        assert_eq!(star.clean, None, "nothing on his record to say");
         let film = of(&w, men[1]).unwrap();
         assert_eq!((film.place, film.film, film.made, film.room, film.on_film), (2, 1, Some(3), 3, 1));
         // Nobody else has one, nor does a read from before the parts were kept.

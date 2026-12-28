@@ -10,7 +10,7 @@ use afm_engine::career::{
 };
 use afm_engine::player::{Level, PlayingTime};
 use afm_engine::positions::Position;
-use afm_tools::stats::{Summary, median_last_age, summarize};
+use afm_tools::stats::{Summary, summarize};
 
 static CLASS: LazyLock<(CohortResult, Summary)> = LazyLock::new(|| {
     let result = simulate_cohort(CohortOptions::new(250_000, "national-class"));
@@ -269,12 +269,14 @@ fn gives_early_picks_time_and_sends_cut_players_to_the_practice_squad_or_free_ag
 
 #[test]
 fn drafts_kickers_and_punters_off_their_own_board_late() {
-    let res = result();
-    let specialists: Vec<_> =
-        res.records.iter().filter(|r| r.draft_pick.is_some() && r.player.position.is_specialist()).collect();
-    assert!(!specialists.is_empty() && specialists.len() < 12);
-    for r in specialists {
-        assert!(draft_round(r.draft_pick.unwrap(), res.draft_slots) >= 4);
+    // About five a draft, but one class draws anywhere from none to ten (32
+    // classes, 2026-12-28; this one draws none), so the number is read over
+    // all of them and the round in each.
+    let drafted = mean_of(|s| s.nfl.specialists.drafted as f64);
+    assert!((3.0..8.0).contains(&drafted), "{drafted} kickers and punters a draft");
+    for s in MORE.iter().chain([s()]) {
+        assert!(s.nfl.specialists.drafted < 14);
+        assert!(s.nfl.specialists.earliest_round.is_none_or(|r| r >= 4), "{:?}", s.nfl.specialists);
     }
 }
 
@@ -283,18 +285,14 @@ fn ends_running_back_careers_sooner_than_quarterback_careers() {
     // Real NFL careers of 4+ seasons that ended in 2000-2020 (nflverse,
     // `nfl_careers.json`): the last season comes at a median 31.1 for
     // quarterbacks and 28.9 for backs. A class has about a dozen such
-    // quarterbacks, so each median gets 2.5 years. (The check before read
-    // only retirements after 3+ seasons, 7 quarterbacks a class, whose
-    // median moved from 35 to 28 with minor bug 165's placement fix.)
-    // The split ceiling doesn't move it (four classes with `calibrate`,
-    // 2026-11-15: quarterbacks 31-32 off, 31-34 on; backs 27-29 both), but
-    // this class's seed draws 34 with it on, so each median gets 3 years
-    // (about two of a dozen men's medians' spreads).
-    let records = &result().records;
-    let (rb, qb) = (median_last_age(records, Position::RB), median_last_age(records, Position::QB));
-    assert!(rb < qb, "backs' careers end at {rb}, quarterbacks' at {qb}");
+    // quarterbacks, so one class's medians swing by years (30 to 33 for
+    // quarterbacks and 28 to 30 for backs over 32 classes, 2026-12-28) and
+    // the mean over all of them is read (31.1 and 28.9).
+    let qb = mean_of(|s| s.nfl.median_last_age.qb);
+    let rb = mean_of(|s| s.nfl.median_last_age.rb);
+    assert!(rb + 1.0 < qb, "backs' careers end at {rb}, quarterbacks' at {qb}");
     assert!(
-        (qb - 31.1).abs() <= 3.0 && (rb - 28.9).abs() <= 3.0,
+        (qb - 31.1).abs() <= 1.5 && (rb - 28.9).abs() <= 1.5,
         "quarterbacks {qb} (real 31.1), backs {rb} (real 28.9)"
     );
 }

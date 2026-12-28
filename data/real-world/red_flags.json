@@ -1,0 +1,132 @@
+{
+ "what": "What trouble in college cost real men in the NFL draft, and how many had any",
+ "date": "2026-12-28",
+ "published": {
+  "weir_wu_2014": {
+   "source": "Weir and Wu, Criminal Records and the Labor Market for Professional Athletes, Journal of Sports Economics 15(6), 2014; abstract at https://econpapers.repec.org/RePEc:sae:jospec:v:15:y:2014:i:6:p:617-635 and the press release at https://www.sciencedaily.com/releases/2014/05/140506161232.htm (the paper itself was not read)",
+   "sample": "1,273 men drafted 2005 to 2009",
+   "picks_later": {
+    "charged": 15,
+    "suspended": 25,
+    "charged_or_suspended_abstract": [
+     16,
+     22
+    ],
+    "arrested_not_charged": "about 15 in the press release, not significant in the paper's own account"
+   },
+   "clubs": "more than a quarter of the Bengals' and the Cardinals' picks came with a worry about character, none of the Seahawks'"
+  },
+  "police_records": {
+   "source": "Sports Illustrated and CBS News, 2011 (rosters of 25 ranked teams)",
+   "share_with_a_police_record": 0.07
+  },
+  "football_arrests": {
+   "source": "counts of arrests of Division I football players, 2010 to 2016",
+   "arrests": 1154,
+   "share_a_year": [
+    0.007,
+    0.011
+   ]
+  }
+ },
+ "own_read": {
+  "method": "nflverse combine and draft data 2005 to 2025, each man's Wikipedia page read for trouble before his draft and coded by hand: 2,502 men with a page that names him, 731 undrafted, 134 with trouble (more than half of the 5,400 names, the rest not read). A censored fit of the log of the pick on position, weight, forty, power conference, college honors, length of the page and the trouble. An undrafted man counts as past the last pick. The men are not listed here: they are real people's arrests.",
+  "bias": "A page is longer the better known the man, so trouble that cost him nothing is written up mostly for good men: every number below reads somewhat low. Pages also miss trouble, so the shares are a floor.",
+  "log_picks_later": {
+   "charged_or_arrested_no_games": [
+    -0.49,
+    0.17
+   ],
+   "sat_games_or_a_season": [
+    0.09,
+    0.17
+   ],
+   "sent_off": [
+    0.52,
+    0.21
+   ],
+   "one_or_two_games": [
+    0.18,
+    0.23
+   ],
+   "three_to_six_games": [
+    0.16,
+    0.38
+   ],
+   "a_season": [
+    0.15,
+    0.39
+   ],
+   "sent_off_beside_the_games": [
+    0.73,
+    0.24
+   ],
+   "bad_grades": [
+    0.13,
+    0.31
+   ],
+   "ncaa_benefits": [
+    -0.53,
+    0.33
+   ],
+   "each_matter_after_the_first": [
+    -0.39,
+    0.22
+   ],
+   "serious_against_other": [
+    -0.37,
+    0.19
+   ],
+   "last_two_years": [
+    0.0,
+    0.19
+   ],
+   "earlier": [
+    0.28,
+    0.25
+   ]
+  },
+  "scale_of_a_rule": {
+   "note": "1 is a rule that charges what real drafts did; the second pair allows for the pages' bias",
+   "before_2026_12_28": [
+    [
+     0.15,
+     0.07
+    ],
+    [
+     0.35,
+     0.1
+    ]
+   ],
+   "red_flags_rs": [
+    [
+     0.43,
+     0.24
+    ],
+    [
+     1.2,
+     0.36
+    ]
+   ]
+  },
+  "share_with_trouble": {
+   "note": "trouble other than grades; the second number a suspension or a dismissal",
+   "picks_1_32": [
+    0.076,
+    0.04
+   ],
+   "picks_33_100": [
+    0.052,
+    0.025
+   ],
+   "picks_101_257": [
+    0.033,
+    0.023
+   ],
+   "undrafted": [
+    0.047,
+    0.043
+   ]
+  }
+ }
+}
