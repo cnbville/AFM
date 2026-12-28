@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1446 (28 Dec, shipped): one mistake no longer ruins a draft (PR #1715)
+**TLDR:** College players with a suspension on their record now fall about as far in the draft as real ones do, not off the board.
+- A one-game suspension costs a mid-round prospect about 25 picks. It used to cost him close to a hundred. (PR #1715)
+- What he did, how many games he sat and how long ago it was all count. A dismissal still costs the most. (PR #1715)
+- Clubs differ: a bold general manager takes the risk a careful one passes on. (PR #1715)
+- A player's draft card tells you how many places the trouble on his record costs him. (PR #1715)
+- Your saves keep working; the next draft in your career already uses it. (PR #1715)
+- Look at: the draft card on the page of a prospect who was suspended in college. (PR #1715)
+
 ## 0.2.1445 (28 Dec, shipped): let first-round quarterbacks play in standard careers (PR #1709)
 **TLDR:** First-round quarterbacks now get their chance: they start early, take a clear step in their second season, and old starters finally slow down.
 - A quarterback drafted high usually plays right away, unless a star is in front of him. (PR #1709)

@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1446", date: "28 Dec", title: "One mistake no longer ruins a draft",
+    notes: [
+      "College players with a suspension on their record now fall about as far in the draft as real ones do, not off the board.",
+      "A one-game suspension costs a mid-round prospect about 25 picks. It used to cost him close to a hundred.",
+      "What he did, how many games he sat and how long ago it was all count. A dismissal still costs the most.",
+      "Clubs differ: a bold general manager takes the risk a careful one passes on.",
+      "A player's draft card tells you how many places the trouble on his record costs him.",
+      "Your saves keep working; the next draft in your career already uses it.",
+    ],
+  },
+  {
     v: "0.2.1445", date: "28 Dec", title: "Let first-round quarterbacks play in standard careers",
     notes: [
       "First-round quarterbacks now get their chance: they start early, take a clear step in their second season, and old starters finally slow down.",
