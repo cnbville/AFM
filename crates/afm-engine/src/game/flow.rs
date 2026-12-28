@@ -2277,6 +2277,9 @@ struct Game<'a> {
     /// far (`wants_ball`).
     ball_due: Vec<(usize, usize)>,
     waited: Option<usize>,
+    /// The one of them who comes to you at this stoppage (his place in your
+    /// side's `Side::waits`), chosen when the plays are read.
+    ball_pick: Option<usize>,
     /// Changing the lineup (`pull`): the plays read into each man's day so
     /// far, the drive each side's offense and defense was last looked at,
     /// the changes each staff wants that haven't been made or turned down,
@@ -2660,6 +2663,7 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
         drive_fouls: Vec::new(),
         word_pick: None,
         ball_due: Vec::new(),
+        ball_pick: None,
         waited: None,
         seen: 0,
         looks: [[0; 2]; 2],
@@ -5988,9 +5992,13 @@ impl<'a> Game<'a> {
         // The plays since the last snap, read for mistakes that call for a
         // word on the sideline (dialogue D6).
         self.scan_mistakes();
-        self.pick_your_word();
-        // And for the men who need the ball: how long each has waited.
+        // And for the men who need the ball: how long each has waited. One
+        // man comes to you at a stoppage, and one who needs the ball comes
+        // before a word: it is rarer (`TAKEN_UP`), and a word is due after
+        // most drives, so he would hardly ever get to you behind it.
         self.read_waits();
+        self.ball_pick = self.pick_your_ball();
+        self.pick_your_word();
         // Who sits and who plays (`pull`): men whose series on the bench is
         // over go back, and both staffs look at their men on a new drive.
         self.read_day();
@@ -12819,6 +12827,7 @@ fn bare_game<'a>(setup: &'a GameSetup, off: &'a GameTeam, def: &'a GameTeam, los
         drive_fouls: Vec::new(),
         word_pick: None,
         ball_due: Vec::new(),
+        ball_pick: None,
         waited: None,
         seen: 0,
         looks: [[0; 2]; 2],
@@ -13761,7 +13770,7 @@ impl<'a> Game<'a> {
     fn pick_your_word(&mut self) {
         let k = self.ctl_team();
         self.word_pick = None;
-        if k > 1 {
+        if k > 1 || self.ball_pick.is_some() {
             return;
         }
         let lost = |w: &super::talk::WordDue| -> f64 {
@@ -13898,13 +13907,16 @@ impl Game<'_> {
         self.ball_due.iter().copied().filter(|x| x.0 != self.poss)
     }
 
-    /// The one who comes to you at this stoppage: the furthest gone of the
-    /// men your job covers. One man comes to you at a stoppage: when a word
-    /// is yours to give (`pick_your_word`), your staff sees to this one.
+    /// The one who comes to you at this stoppage, while nobody has seen to
+    /// him: your staff sees to the others and to any word that is due
+    /// (`pick_your_word`).
     fn your_ball_due(&self) -> Option<usize> {
-        if self.word_pick.is_some() {
-            return None;
-        }
+        let k = self.ctl_team();
+        self.ball_pick.filter(|&w| self.balls_ready().any(|x| x == (k, w)))
+    }
+
+    /// Pick him: the furthest gone of the men your job covers.
+    fn pick_your_ball(&self) -> Option<usize> {
         let (k, c) = (self.ctl_team(), self.ctl.as_ref()?);
         let yours = |w: usize| {
             let x = &self.sides[k].waits[w];

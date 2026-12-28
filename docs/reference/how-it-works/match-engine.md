@@ -509,7 +509,7 @@ A receiver, tight end or back who works less for the others the longer he waits 
 - A word (`Answer::Word`): takes up to half of it away by how much of a calm, straight word reaches him (`WORD`, `talk::Landing::ear`), 13% less of that with each chance after (`WORD_KEEP`).
 - Keep the plan: nothing.
 - An AI staff chooses by its makeup (`choose`): the call more for a better receiver and by a less strict head coach, the word more by one who motivates men, the plan more by a strict one. About 25, 45 and 30 of 100.
-- Yours comes to you at a stoppage while they have the ball (`Pending::ball`, `Input::Ball`; "decisions" in your stops): the furthest gone, and only when no word after a mistake is waiting for you too; your staff sees to the others. A coordinator of the offense has all three answers, a position coach his own men's word or plan. Unanswered, your staff chooses. The record keeps each one (`talk::Record::balls`).
+- Yours comes to you at a stoppage while they have the ball (`Pending::ball`, `Input::Ball`; "decisions" in your stops): the furthest gone (`pick_your_ball`). He comes before a word after a mistake, since a word is due after most drives and one man comes to you at a stoppage; your staff has that word and sees to the others. A coordinator of the offense has all three answers, a position coach his own men's word or plan. Unanswered, your staff chooses. The record keeps each one (`talk::Record::balls`).
 - What it measures: `docs/match-engine.md`, "The man who needs the ball"; `ball_check` runs it again.
 
 ## The catch and the contested catch

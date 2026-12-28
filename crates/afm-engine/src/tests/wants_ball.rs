@@ -181,9 +181,12 @@ fn he_comes_to_you_on_the_sideline() {
             live.answer(input);
             step = live.run();
         }
-        let Some((_, chances)) = asked else { continue };
-        met[k] = true;
         let r = step.result;
+        let Some((_, chances)) = asked else {
+            assert!(r.talks.balls.iter().all(|n| n.id != id), "seed {seed}: the staff saw to him and you never heard");
+            continue;
+        };
+        met[k] = true;
         let n = r.talks.balls.iter().find(|n| n.id == id).expect("it is written down");
         assert_eq!((n.yours, n.chances), (how.is_some(), chances));
         assert!(how.is_none_or(|h| h == n.how));
