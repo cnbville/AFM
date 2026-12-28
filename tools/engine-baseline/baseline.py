@@ -148,8 +148,24 @@ def real(level):
             "third down conv": r.get("third_down_conversion"),
         }
         return {k: (v, []) for k, v in found.items() if v is not None}
-    d = json.loads((real_world / "hs_scores.json").read_text())["all"]
-    return {"points": (d["points_per_team_game"], [])}
+    # MaxPreps' 11-man games, winners and losers together. Its runs hold the
+    # sacks, as high schools count them, so they aren't the engine's runs.
+    d = json.loads((real_world / "hs_games.json").read_text())
+    score, pair = d["scores"]["11_man"], d["team_lines_11_man"]["paired_games"]
+    sides = [pair["winners"], pair["losers"]]
+    passes = sum(t["passes"] for t in sides)
+    found = {
+        "points": score["points_per_team_game"],
+        "games decided by <= 8": score["decided_by_8_or_less"],
+        "plays": sum(t["plays"] for t in sides) / 2,
+        "pass attempts": passes / 2,
+        "completion %": sum(t["completion"] * t["passes"] for t in sides) / passes,
+        "yards per attempt": sum(t["pass_yards"] for t in sides) / passes,
+        "interceptions": sum(t["picks_thrown"] for t in sides) / 2,
+        "sacks": sum(t["sacked"] for t in sides) / 2,
+        "punts": sum(t["punts"] for t in sides) / 2,
+    }
+    return {k: (v, []) for k, v in found.items()}
 
 
 def write(v, kind):
