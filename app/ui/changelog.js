@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1449", date: "28 Dec", title: "Keep the press conference after a late game",
+    notes: [
+      "Late games out West now keep their postgame press conference in front of you before the day ends.",
+      "The final screen lists the press conference after a late kickoff in Pacific or Mountain time.",
+      "\"Finish the day\" warns you before it would skip it.",
+      "In Mountain time, a coordinator's morning-after meeting waits for you.",
+    ],
+  },
+  {
     v: "0.2.1448", date: "28 Dec", title: "Draw race from every spot a player may end up at, and make snapping a craft",
     notes: [
       "Rosters look more like real ones: who plays quarterback, tight end and defensive back now matches real college football more closely.",

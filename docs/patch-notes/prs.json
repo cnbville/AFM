@@ -8999,6 +8999,19 @@
   "title": "Let young tackles take over jobs in standard careers",
   "tldr": "Young offensive linemen now take over jobs in standard careers, instead of waiting behind men of 33 who never slowed down."
  },
+ "1719": {
+  "auto": false,
+  "bullets": [
+   "The final screen lists the press conference after a late kickoff in Pacific or Mountain time.",
+   "\"Finish the day\" warns you before it would skip it.",
+   "In Mountain time, a coordinator's morning-after meeting waits for you."
+  ],
+  "h": "d569e8e04a42",
+  "look": "the final screen after a 7:30 PM game out West.",
+  "players": true,
+  "title": "Keep the press conference after a late game",
+  "tldr": "Late games out West now keep their postgame press conference in front of you before the day ends."
+ },
  "318": {
   "auto": true,
   "bullets": [],
