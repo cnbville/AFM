@@ -39,13 +39,19 @@ fn fresh() -> World {
     w
 }
 
-/// A program whose season is over and on file, taken on January 1.
+/// A program whose season is over and on file, taken on January 1. Most of
+/// its assistants coached that season: where a new head coach had just
+/// hired them all, those jobs are held for you and nobody is left to ask
+/// (`staff::held_for_you`), and which programs those are is the world's luck.
 fn take_job(w: &mut World) -> usize {
     let d0 = w.today;
     let p = (0..w.programs.len())
         .filter(|&p| w.programs[p].division == crate::world::data::Division::FBS)
         .find(|&p| {
-            review::season_of(w, Team::College(p)).is_some()
+            let Some((season, _)) = review::season_of(w, Team::College(p)) else { return false };
+            let staff = facts::assistants(w, Team::College(p));
+            let stayed = staff.iter().filter(|x| w.coaches[x.0].job.is_some_and(|j| j.first_season() <= season));
+            stayed.count() >= 5
                 && !w.college_fixtures(Some(p)).iter().any(|f| f.score.is_none() && !f.cancelled && f.date >= d0)
         })
         .expect("an FBS program done for the year with its season in the tallies");
