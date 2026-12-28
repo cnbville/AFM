@@ -2894,11 +2894,12 @@ pub(crate) fn coaches_needs(w: &World, t: usize, marks: Option<&LevelMarks>) -> 
             let starters = crate::game::roster::starters(c.spot).max(1);
             let starter = c.job == roster_call::Job::Starter;
             (starter || c.place.0 <= 2 * starters).then(|| {
-                let short = ((c.bar - c.last) / COACHES_STEP).clamp(0.0, COACHES_NEED);
+                let short = ((c.bar - c.soon) / COACHES_STEP).clamp(0.0, COACHES_NEED);
                 let need = say * short * if starter { 1.0 } else { COACHES_DEPTH };
                 (Called { club: t, pos: c.spot, i: c.i, starter, need }, c.now)
             })
         })
+        .filter(|(c, _)| c.need > 0.0)
         .collect();
     out.sort_by(|a, b| {
         a.0.pos

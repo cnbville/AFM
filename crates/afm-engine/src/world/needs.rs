@@ -655,7 +655,7 @@ pub fn map(w: &World, team: Team, tools: &Tools) -> Map {
                 }
             }
         }
-        let path = growth::carry(tools.growth, m0, age, &tiers, growth::MID);
+        let path = growth::carry(tools.growth, m0, age, pos, &tiers, growth::MID);
         let mut vals: [Option<f64>; 3] = [0, 1, 2].map(|n| here[n].then_some(path[n]));
         // A college player among the level's best leaves early for the
         // draft once three years out of high school. A man whose time to

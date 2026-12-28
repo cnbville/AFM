@@ -124,6 +124,7 @@ pub struct Call {
     /// and in a good case.
     pub now: f64,
     pub last: f64,
+    pub soon: f64,
     pub good: f64,
     /// Years of growth before his last season (seasons, contract years).
     pub years: u32,
@@ -674,8 +675,10 @@ pub fn calls_by(
                 Job::Depth => backup,
             };
             let tiers = vec![gtier; years as usize];
-            let last = *growth::carry(table, now, p.player.age, &tiers, growth::MID).last().unwrap_or(&now);
-            let good = *growth::carry(table, now, p.player.age, &tiers, growth::GOOD).last().unwrap_or(&now);
+            let last = *growth::carry(table, now, p.player.age, pos, &tiers, growth::MID).last().unwrap_or(&now);
+            let good = *growth::carry(table, now, p.player.age, pos, &tiers, growth::GOOD).last().unwrap_or(&now);
+            let path = growth::carry(table, now, p.player.age, pos, &tiers, growth::MID);
+            let soon = path[(crate::career::knob("SOON", 2.0) as usize).min(path.len() - 1)];
             // The market at his job: the men a window at or above the mark
             // the program could land. Without a market read yet (an old
             // save before its first window, the NFL, high school) it is
@@ -717,6 +720,7 @@ pub fn calls_by(
                 place: (place, back.len()),
                 now,
                 last,
+                soon,
                 good,
                 years,
                 line,

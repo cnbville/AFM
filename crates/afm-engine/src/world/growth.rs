@@ -14,10 +14,15 @@ use std::sync::{Arc, Mutex};
 
 use super::World;
 use crate::player::Level;
+use crate::positions::Position;
 
 /// A year's growth at (age, tier): the 10th, 25th, 50th, 75th and 90th
 /// percentile of the change in overall.
-pub type Table = HashMap<(u32, u8), [f64; 5]>;
+#[derive(Clone, Debug, Default)]
+pub struct Table {
+    pub all: HashMap<(u32, u8), [f64; 5]>,
+    pub pros: HashMap<(u32, Position), [f64; 5]>,
+}
 
 /// The middle of a year's growth.
 pub const MID: usize = 2;
@@ -55,12 +60,25 @@ pub fn table(w: &World) -> Table {
             }
         }
     }
+    let mut pros: HashMap<(u32, Position), Vec<f64>> = HashMap::new();
+    {
+        for p in w.people.iter() {
+            for h in &p.player.history {
+                if h.level == Level::NFL && h.age <= 42 {
+                    for age in h.age.saturating_sub(1)..=h.age + 1 {
+                        pros.entry((age, p.player.position)).or_default().push(h.overall - h.overall_start);
+                    }
+                }
+            }
+        }
+    }
+    Table { all: read(by), pros: read(pros) }
+}
+
+fn read<K: std::hash::Hash + Eq>(by: HashMap<K, Vec<f64>>) -> HashMap<K, [f64; 5]> {
     by.into_iter()
         .filter(|(_, v)| v.len() >= 20)
-        .map(|(k, mut v)| {
-            let q = [0.1, 0.25, 0.5, 0.75, 0.9].map(|x| quantile(&mut v, x));
-            (k, q)
-        })
+        .map(|(k, mut v)| (k, [0.1, 0.25, 0.5, 0.75, 0.9].map(|x| quantile(&mut v, x))))
         .collect()
 }
 
@@ -91,7 +109,7 @@ pub fn cached(w: &World) -> Arc<Table> {
 pub fn at(table: &Table, age: u32, tier: u8) -> [f64; 5] {
     for d in 0..6 {
         for a in [age + d, age.saturating_sub(d)] {
-            if let Some(q) = table.get(&(a, tier)) {
+            if let Some(q) = table.all.get(&(a, tier)) {
                 return *q;
             }
         }
@@ -99,13 +117,21 @@ pub fn at(table: &Table, age: u32, tier: u8) -> [f64; 5] {
     [0.0; 5]
 }
 
+/// [`at`] for a man at a position.
+pub fn at_spot(table: &Table, age: u32, tier: u8, pos: Position) -> [f64; 5] {
+    match table.pros.get(&(age, pos)) {
+        Some(q) if tier == 2 && crate::career::knob("SPOT", 1.0) > 0.0 => *q,
+        _ => at(table, age, tier),
+    }
+}
+
 /// Carries a read forward a year at a time at one band of the table (`MID`
 /// or `GOOD`): the read now, then after each year, at the level of each.
-pub fn carry(table: &Table, start: f64, age: u32, tiers: &[u8], band: usize) -> Vec<f64> {
+pub fn carry(table: &Table, start: f64, age: u32, pos: Position, tiers: &[u8], band: usize) -> Vec<f64> {
     let mut v = vec![start];
     let mut x = start;
     for (k, &tier) in tiers.iter().enumerate() {
-        x = (x + at(table, age + k as u32, tier)[band]).clamp(1.0, 99.0);
+        x = (x + at_spot(table, age + k as u32, tier, pos)[band]).clamp(1.0, 99.0);
         v.push(x);
     }
     v
@@ -125,10 +151,10 @@ mod tests {
 
     #[test]
     fn a_carry_adds_each_year_at_its_band() {
-        let mut t = Table::new();
-        t.insert((20, 1), [-1.0, 0.0, 2.0, 4.0, 6.0]);
-        t.insert((21, 1), [-1.0, 0.0, 1.0, 3.0, 5.0]);
-        assert_eq!(carry(&t, 60.0, 20, &[1, 1], MID), vec![60.0, 62.0, 63.0]);
-        assert_eq!(carry(&t, 60.0, 20, &[1, 1], GOOD), vec![60.0, 64.0, 67.0]);
+        let mut t = Table::default();
+        t.all.insert((20, 1), [-1.0, 0.0, 2.0, 4.0, 6.0]);
+        t.all.insert((21, 1), [-1.0, 0.0, 1.0, 3.0, 5.0]);
+        assert_eq!(carry(&t, 60.0, 20, Position::QB, &[1, 1], MID), vec![60.0, 62.0, 63.0]);
+        assert_eq!(carry(&t, 60.0, 20, Position::QB, &[1, 1], GOOD), vec![60.0, 64.0, 67.0]);
     }
 }

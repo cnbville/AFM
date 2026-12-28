@@ -1934,6 +1934,9 @@ pub(crate) fn draft_value(w: &World, run: &DraftRun, t: usize, i: usize, pick: u
 fn club_need(w: &World, run: &DraftRun, t: usize, pos: Position, g: f64, round: u32, pick: u32) -> f64 {
     let called = called_need(w, run, t, pos);
     let starter = run.need_planned(w, t, pos, run.made_at(w, t, pos));
+    if starter <= crate::career::FRANCHISE_NEED && crate::career::knob("SET", 1.0) > 0.0 {
+        return starter;
+    }
     if pos.is_specialist() {
         let need = starter + called.map_or(0.0, |c| c.need);
         let Some(b) = run.boards.get(t) else { return need };

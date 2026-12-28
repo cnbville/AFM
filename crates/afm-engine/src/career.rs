@@ -1426,6 +1426,19 @@ pub(crate) fn draft_order(teams: &[Team], rng: &mut Rng) -> Vec<usize> {
 /// The weakest starter a club is content with, at any position.
 pub const STARTER_LINE: f64 = 78.0;
 
+/// TRIAL: sizes set while the program runs ("OLD=31 SET=0").
+static KNOBS: std::sync::RwLock<Vec<(String, f64)>> = std::sync::RwLock::new(Vec::new());
+pub fn set_knobs(text: &str) {
+    *KNOBS.write().unwrap() = text
+        .split_whitespace()
+        .filter_map(|x| x.split_once('='))
+        .filter_map(|(k, v)| Some((k.to_string(), v.parse().ok()?)))
+        .collect();
+}
+pub fn knob(name: &str, usual: f64) -> f64 {
+    KNOBS.read().unwrap().iter().find(|x| x.0 == name).map_or(usual, |x| x.1)
+}
+
 /// How much of a position's value a club pays in a round: all of it in the
 /// first two, less as the picks get cheap.
 pub(crate) fn round_weight(round: u32) -> f64 {
@@ -1509,7 +1522,7 @@ pub fn need_planned(team: &Team, pos: Position, line: f64, planned: usize) -> f6
         return backup_snaps(pos).first().map_or(NEED_FLOOR, |plays| NEED_FLOOR * BACKUP_SNAPS / plays);
     }
     let (rating, age) = held[unplanned - 1];
-    clamp((line - rating) / NEED_STEP, NEED_FLOOR, NEED_CAP) + if age >= 31 { 1.0 } else { 0.0 }
+    clamp((line - rating) / NEED_STEP, NEED_FLOOR, NEED_CAP) + if age >= old_at(pos) { 1.0 } else { 0.0 }
 }
 
 /// How much of a club's need for a starter a pick of each round answers over
@@ -1593,6 +1606,10 @@ pub fn need_in_round(starter: f64, depth: f64, round: u32) -> f64 {
 /// club with one reads at quarterback.
 pub const FRANCHISE_QB: f64 = 82.0;
 pub const FRANCHISE_NEED: f64 = -8.0;
+
+fn old_at(pos: Position) -> u32 {
+    if pos == Position::QB { knob("OLD", 35.0) as u32 } else { 31 }
+}
 
 /// The rating points short of the line that make a point of need.
 pub const NEED_STEP: f64 = 2.5;

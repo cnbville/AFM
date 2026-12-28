@@ -162,8 +162,9 @@ pub fn worth(pos: Position, g: f64, round: u32, pick: u32, need: f64, style: f64
     // A quarterback's premium is about need: a team happy with its starter
     // doesn't spend a first-round pick on another.
     // At the very top any team without a franchise QB takes the best one.
-    let top_qb = clamp(1.0 - (pick as f64 - 1.0) / 8.0, 0.0, 1.0);
-    let qb_gate = if pos == Position::QB { clamp((need + 2.0) / 4.0, 0.2, 1.0).max(top_qb) } else { 1.0 };
+    let set = need <= -7.0 && crate::career::knob("SET", 1.0) > 0.0;
+    let top_qb = if set { 0.0 } else { clamp(1.0 - (pick as f64 - 1.0) / 8.0, 0.0, 1.0) };
+    let qb_gate = if pos == Position::QB { clamp((need + crate::career::knob("A", 2.0)) / crate::career::knob("B", 4.0), crate::career::knob("MIN", 0.2), 1.0).max(top_qb) } else { 1.0 };
     let position = position_value(pos, g) * round_weight(round) * qb_gate;
     // At the very top, a great player at a lesser position is worth less than
     // his grade says: a generational WR or safety rarely goes first.
