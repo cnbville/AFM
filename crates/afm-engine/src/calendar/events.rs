@@ -370,6 +370,12 @@ pub struct Calendar {
     /// for the whole day. None between steps.
     #[serde(skip)]
     pub now: Option<(Date, Moment)>,
+    /// Set while "Finish the day" plays on to the morning after your game
+    /// (`clock::on_to_morning_after`): you have stood nowhere since this
+    /// morning began, so a meeting made in it isn't handed on
+    /// (`folk::scene::day`).
+    #[serde(skip)]
+    pub morning_after: bool,
 }
 
 impl Calendar {

@@ -206,17 +206,17 @@ pub fn lapsing(w: &World, seen: &[Source], before: Moment) -> Option<Decision> {
     open(w).into_iter().find(|d| d.costs && !seen.contains(&d.source) && d.by.is_some_and(|b| b > now && b <= before))
 }
 
-/// The open decisions a whole day played from here passes: each one that
-/// lapses after now and by tomorrow's first stop (lane T5). The live game's
-/// "Finish the day" plays the rest of today and stops there, so it names
-/// these first (the big-actions confirm) and the final whistle's screen
-/// lists them: the postgame press conference, a meeting of tonight, a
-/// letter or a calendar call due today. Each lapses as its `if_not` says.
+/// The open decisions "Finish the day" passes: each one that lapses after
+/// now and by where it stands (`clock::finish_day_stands`: tomorrow's first
+/// stop, or the morning after your game). The live game's button plays that
+/// far, so it names these first (the big-actions confirm, lane T5) and the
+/// final whistle's screen lists them: the postgame press conference, a
+/// meeting of tonight, a letter or a calendar call due today. Each lapses
+/// as its `if_not` says.
 pub fn tonight(w: &World) -> Vec<Decision> {
     let now = w.now();
-    let next = w.today.add(1);
-    let morning = zone::moment(next, w.seat_zone().stops(next)[0]);
-    open(w).into_iter().filter(|d| d.by.is_some_and(|b| b > now && b <= morning)).collect()
+    let end = super::clock::finish_day_stands(w);
+    open(w).into_iter().filter(|d| d.by.is_some_and(|b| b > now && b <= end)).collect()
 }
 
 /// Whether a letter waits on you (the inbox's "Needs you"): unanswered,
