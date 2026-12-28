@@ -7,6 +7,7 @@
 
 use super::legacy::seat;
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::data::Division;
 use crate::world::folk::case::{self, CASE_FLOOR, CASE_TOP, Case, SIT_DOWN_EXCHANGES};
 use crate::world::folk::claims::{self, Ear, Group, Kind, Tier};
@@ -108,7 +109,7 @@ fn recruits_classes(n: usize, near: bool, classes: usize, fbs: bool) -> (World, 
             let a = recruiting::appeals(&w, i, &others, None);
             let me = recruiting::appeals(&w, i, &[mine], None)[0];
             let mut v: Vec<(f64, usize)> = a.iter().zip(&others).map(|(x, &j)| ((x - me).abs(), j)).collect();
-            v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            v.sort_by(|a, b| a.0.same_cmp(&b.0).then(a.1.cmp(&b.1)));
             v.iter().take(3).map(|x| x.1).collect()
         } else {
             (1..=3).map(|x| others[(k * 7 + x * 41) % others.len()]).collect()
@@ -163,7 +164,7 @@ fn best_talk(w: &mut World, i: usize, mine: usize) -> Scene {
             .chain(&s.reach)
             .filter(|p| POINT.contains(&p.code))
             .map(|p| (adds(w, i, mine, p.code), p.code))
-            .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+            .max_by(|a, b| a.0.same_cmp(&b.0).then(b.1.cmp(&a.1)));
         let code = match best {
             Some((x, c)) if x > 0.0 => c,
             _ => LEAVE,
@@ -180,7 +181,7 @@ fn race(w: &World, i: usize, mine: usize) -> (usize, Vec<(usize, f64)>) {
     schools.push(mine);
     let a = recruiting::appeals(w, i, &schools, None);
     let v: Vec<(usize, f64)> = schools.into_iter().zip(a).collect();
-    let lead = v.iter().max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).unwrap().0;
+    let lead = v.iter().max_by(|a, b| a.1.same_cmp(&b.1).then(b.0.cmp(&a.0))).unwrap().0;
     (lead, v)
 }
 
@@ -452,7 +453,7 @@ fn after_three_talks_your_file_beats_the_free_guess_and_reading_people_helps() {
         }
         let truth = |w: &World, i: usize| {
             let c = claims::group_cares(&w.people[i], pulls::deciding_ear(w, i));
-            Group::ALL.into_iter().max_by(|a, b| c[*a as usize].total_cmp(&c[*b as usize]).then(b.cmp(a))).unwrap()
+            Group::ALL.into_iter().max_by(|a, b| c[*a as usize].same_cmp(&c[*b as usize]).then(b.cmp(a))).unwrap()
         };
         let guessed = kids.iter().filter(|&&i| pulls::guess(&w, i).is_some_and(|g| g.1 == truth(&w, i))).count();
         for talk in 0..3 {

@@ -4,6 +4,7 @@
 
 use crate::calendar::date_text;
 use crate::calendar::{Date, Weekday};
+use crate::same::Same;
 use crate::world::capital::ceremony::Rite;
 use crate::world::capital::drive::{self, Stage};
 use crate::world::capital::rooms::Room;
@@ -298,7 +299,7 @@ fn the_tour_you_choose_moves_his_weekend() {
         let c = &pr.campus;
         wants[r as usize] * ((c.read[r as usize] - c.typical_read[r as usize]) as f64 / 2.0).clamp(-1.0, 1.0)
     };
-    rooms.sort_by(|&a, &b| fit_of(b).total_cmp(&fit_of(a)));
+    rooms.sort_by(|&a, &b| fit_of(b).same_cmp(&fit_of(a)));
     let mut best: Vec<Room> = rooms.iter().copied().take(tour::STOPS).collect();
     let top = tour::top(&wants);
     if rooms.contains(&top) && !best.contains(&top) {

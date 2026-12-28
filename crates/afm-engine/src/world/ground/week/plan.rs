@@ -9,6 +9,7 @@ use super::{
 };
 use crate::calendar::short_text;
 use crate::calendar::{Date, Weekday};
+use crate::same::Same;
 use crate::world::ground::areas;
 use crate::world::ground::people::{self, Who};
 use crate::world::ground::standing::{self, Contact, Level};
@@ -139,7 +140,7 @@ fn area_of_kids(w: &World, kids: &[usize]) -> Option<u16> {
             *count.entry(s.ground_area).or_default() += unseen / (1.0 + k as f64 * 0.05);
         }
     }
-    count.into_iter().max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).map(|x| x.0)
+    count.into_iter().max_by(|a, b| a.1.same_cmp(&b.1).then(b.0.cmp(&a.0))).map(|x| x.0)
 }
 
 /// The states a man recruits: the areas you set, else the staff's split.
@@ -264,7 +265,7 @@ fn draft_roads(w: &World, prog: usize, monday: Date, from: Date) -> Vec<Road> {
                 let best = areas::in_state(st as usize)
                     .iter()
                     .copied()
-                    .max_by(|x, y| need[*x as usize].total_cmp(&need[*y as usize]).then(y.cmp(x)));
+                    .max_by(|x, y| need[*x as usize].same_cmp(&need[*y as usize]).then(y.cmp(x)));
                 (
                     best,
                     format!(
@@ -338,14 +339,14 @@ fn draft_roads(w: &World, prog: usize, monday: Date, from: Date) -> Vec<Road> {
                     .flat_map(|st| areas::in_state(st as usize).iter().copied())
                     .collect(),
             };
-            v.sort_by(|a, b| need[*b as usize].total_cmp(&need[*a as usize]).then(a.cmp(b)));
+            v.sort_by(|a, b| need[*b as usize].same_cmp(&need[*a as usize]).then(a.cmp(b)));
             (m, v)
         })
         .collect();
     rest.sort_by(|a, b| {
         let na = a.1.first().map_or(0.0, |&x| need[x as usize]);
         let nb = b.1.first().map_or(0.0, |&x| need[x as usize]);
-        nb.total_cmp(&na).then(a.0.cmp(&b.0))
+        nb.same_cmp(&na).then(a.0.cmp(&b.0))
     });
     // The national power schools (NR2): in the spring, a stop your men
     // haven't made in six weeks takes a free man for a day at that one
@@ -378,7 +379,7 @@ fn draft_roads(w: &World, prog: usize, monday: Date, from: Date) -> Vec<Road> {
         }
     }
     let mut all: Vec<u16> = (0..need.len() as u16).filter(|&a| need[a as usize] > 0.0).collect();
-    all.sort_by(|a, b| need[*b as usize].total_cmp(&need[*a as usize]).then(a.cmp(b)));
+    all.sort_by(|a, b| need[*b as usize].same_cmp(&need[*a as usize]).then(a.cmp(b)));
     // A metro trip (national recruiting NR1): in the spring, a man whose
     // map holds a far, dense metro nobody of yours has worked in six weeks
     // flies there and works its schools, whatever the board holds there
@@ -422,7 +423,7 @@ fn draft_roads(w: &World, prog: usize, monday: Date, from: Date) -> Vec<Road> {
         }
     }
     // Days, in priority, while the budget and the money last.
-    picks.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.0.cmp(&b.0)));
+    picks.sort_by(|a, b| b.2.same_cmp(&a.2).then(a.0.cmp(&b.0)));
     let mut rows: Vec<Road> = Vec::new();
     let mut left = budget;
     let mut per_day = [0usize; 7];
@@ -546,13 +547,13 @@ fn draft_calls(w: &World, prog: usize, monday: Date) -> Vec<Planned> {
             && let Some(h) = people::school(w, m.who)
         {
             let t = talent.get(h).copied().unwrap_or(1.0) as f64;
-            add(3.0 + t.ln_1p(), m.who, format!("Slipping: no contact since {}", short_text(m.last)), &mut cand);
+            add(3.0 + t.same_ln_1p(), m.who, format!("Slipping: no contact since {}", short_text(m.last)), &mut cand);
         }
     }
     let since = road::recruiting_year(monday);
     for (&h, kids) in &by_school {
         let Some(who) = people::head_coach_of(w, h) else { continue };
-        let best = kids.iter().copied().max_by(|&a, &b| weight(a).total_cmp(&weight(b)).then(b.cmp(&a)));
+        let best = kids.iter().copied().max_by(|&a, &b| weight(a).same_cmp(&weight(b)).then(b.cmp(&a)));
         let Some(best) = best else { continue };
         let q = &w.people[best];
         let lv = standing::level(w, prog, who);
@@ -566,7 +567,7 @@ fn draft_calls(w: &World, prog: usize, monday: Date) -> Vec<Planned> {
         let stars = if q.stars > 0 { format!(" ({}★)", q.stars) } else { String::new() };
         if lv == Level::Stranger && mem_contacts == 1 {
             add(
-                2.0 + t.ln_1p(),
+                2.0 + t.same_ln_1p(),
                 who,
                 format!("One more contact and he gives you his list: his {}{stars}", q.name),
                 &mut cand,
@@ -575,14 +576,14 @@ fn draft_calls(w: &World, prog: usize, monday: Date) -> Vec<Planned> {
         {
             let seen = if road::seen(w, best, since) { "" } else { ", nobody's seen him in person" };
             add(
-                1.0 + t.ln_1p(),
+                1.0 + t.same_ln_1p(),
                 who,
                 format!("Nobody of yours is in his area this week: {}{stars}{seen}", q.name),
                 &mut cand,
             );
         }
     }
-    cand.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    cand.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     cand.into_iter().take(CALLS).map(|(_, who, why)| Planned { who, why, state: 0 }).collect()
 }
 

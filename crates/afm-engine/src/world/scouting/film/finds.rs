@@ -19,6 +19,7 @@ use crate::attributes::{ATTRIBUTE_COUNT, Attr};
 use crate::calendar::Date;
 use crate::positions::{overall_for, weight};
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::scouting::{Kind, file, readers, yours};
 use crate::world::season::{key_normal, key_uniform};
 use crate::world::{Stage, World};
@@ -86,7 +87,7 @@ pub fn pop(w: &mut World, on: u32, others: &[u32], watched: usize, eye: f64, gav
             cands.push((ovr, id, j));
         }
     }
-    cands.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    cands.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let &(_, id, j) = cands.first()?;
     let d = w.today;
     let p_pop = clamp(0.10 * watched as f64 / 6.0 * (1.0 + 0.05 * (eye - 10.0)), 0.01, 0.3);
@@ -182,7 +183,7 @@ fn read(w: &mut World, id: u32, on: u32, watch: &Watch) {
             })
         })
         .collect();
-    gave.sort_by(f64::total_cmp);
+    gave.sort_by(f64::same_cmp);
     // The kid's ratings his look shows, the ones his position leans on
     // first.
     let p = &w.people[j];
@@ -190,7 +191,7 @@ fn read(w: &mut World, id: u32, on: u32, watch: &Watch) {
     let tape = yours::tape_sd(w, staff, id, Kind::SideFilm, 1);
     let mut his: Vec<Attr> =
         Attr::ALL.iter().copied().filter(|&a| weight(pos, a) > 0.0 && tape[a.index()].is_some()).collect();
-    his.sort_by(|a, b| weight(pos, *b).total_cmp(&weight(pos, *a)).then(a.index().cmp(&b.index())));
+    his.sort_by(|a, b| weight(pos, *b).same_cmp(&weight(pos, *a)).then(a.index().cmp(&b.index())));
     let wide = file::GUESS_SD * file::visibility(w, j);
     let steady = super::session::lasting_eye(w, pos);
     let seed = w.options.seed as u64 ^ 0x51DE ^ (d.0 as u64) << 20;

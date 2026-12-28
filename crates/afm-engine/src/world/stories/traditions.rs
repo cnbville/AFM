@@ -8,6 +8,7 @@
 
 use crate::calendar::{Date, Event, Kind, Level, Loudness, Weekday};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::data::Division;
 use crate::world::schedule::GameKind;
@@ -406,7 +407,7 @@ pub(crate) fn after_college_game(w: &mut World, k: usize, pre: f64) {
     };
     let fans = (w.programs[h].fans / 1.0).clamp(0.4, 1.4);
     let chance =
-        (under.powf(1.3) * ranked * own * era * fans * if rivalry { 1.35 } else { 1.0 } * 0.9).clamp(0.0, 0.92);
+        (under.same_powf(1.3) * ranked * own * era * fans * if rivalry { 1.35 } else { 1.0 } * 0.9).clamp(0.0, 0.92);
     let seed = w.options.seed;
     if chance <= 0.0 || !w.stories.rng(seed).chance(chance) {
         return;

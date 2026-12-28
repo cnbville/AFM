@@ -20,6 +20,7 @@
 //! `AFM_SAVE=<file>` as played; `AFM_READS=1` prints each league's best
 //! reads; `AFM_ROWS=<file>` writes every move below the FBS as a row).
 
+use afm_engine::same::Same;
 use afm_engine::world::data::Division;
 use afm_engine::world::program::{Program, season_share};
 use afm_engine::world::{World, WorldOptions};
@@ -298,8 +299,8 @@ fn reads(w: &World) {
             g5.push((f, &x.real_name));
         }
     }
-    g5.sort_by(|a, b| b.0.total_cmp(&a.0));
-    p4.sort_by(|a, b| a.0.total_cmp(&b.0));
+    g5.sort_by(|a, b| b.0.same_cmp(&a.0));
+    p4.sort_by(|a, b| a.0.same_cmp(&b.0));
     let show =
         |v: &[(f64, &str)]| v.iter().take(8).map(|x| format!("{} {:.2}", x.1, x.0)).collect::<Vec<_>>().join(", ");
     println!("\nlast three seasons' form, the Group of 5's best: {}", show(&g5));
@@ -318,7 +319,7 @@ fn reads(w: &World) {
             })
             .filter_map(|p| realign::case(w, p, &d.conference, w.year).map(|c| (c.read, p, c)))
             .collect();
-        r.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        r.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         println!("  {}:", d.conference);
         // The FCS schools the leagues outside the power four could call up.
         if !power(&d.conference, w.year) {
@@ -329,7 +330,7 @@ fn reads(w: &World) {
                     Some((c.read, w.programs[p].real_name.as_str(), c.draw))
                 })
                 .collect();
-            up.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(b.1)));
+            up.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(b.1)));
             let show: Vec<String> =
                 up.iter().take(6).map(|x| format!("{} {:.2} (draw {:.2})", x.1, x.0, x.2)).collect();
             println!("    from the FCS: {}", show.join(", "));
@@ -473,7 +474,7 @@ fn report(w: &World) {
         let under = mean(pcts.iter().map(|&p| if p < 0.5 { 1.0 } else { 0.0 }).collect());
         let low = mean(ms.iter().filter_map(|m| m.above_low).map(|a| if a { 0.0 } else { 1.0 }).collect());
         let mut fans: Vec<f64> = ms.iter().map(|m| m.fans_vs).collect();
-        fans.sort_by(f64::total_cmp);
+        fans.sort_by(f64::same_cmp);
         let fans = fans.get(fans.len() / 2).copied().unwrap_or(f64::NAN);
         println!(
             "{name}: {} ({:.2} a season), share3 {share:.3}, pct {pct:.3}, under half {under:.3}, under the league's lowest {low:.3}, fans vs league {fans:.2}",
@@ -529,7 +530,7 @@ fn below_reads(w: &World) {
         let gain = |r: &afm_engine::debug::LeagueRead| r.best.as_ref().map_or(-9.0, |b| b.1 - r.now);
         let over = |g: f64| mine.iter().filter(|r| gain(r) >= g).count();
         let mut now: Vec<f64> = mine.iter().map(|r| r.now).collect();
-        now.sort_by(f64::total_cmp);
+        now.sort_by(f64::same_cmp);
         println!(
             "  {} ({n}): worth {:.2} at the 10th, {:.2} in the middle, {:.2} at the 90th percentile; a better \
              league by 0 {}, 0.05 {}, 0.1 {}, 0.15 {}, 0.2 {}, 0.3 {}",
@@ -544,13 +545,13 @@ fn below_reads(w: &World) {
             over(0.2),
             over(0.3),
         );
-        mine.sort_by(|a, b| gain(b).total_cmp(&gain(a)).then(a.program.cmp(&b.program)));
+        mine.sort_by(|a, b| gain(b).same_cmp(&gain(a)).then(a.program.cmp(&b.program)));
         for r in mine.iter().take(14) {
             let p = &w.programs[r.program];
             let (name, v) = r.best.clone().unwrap_or_default();
             println!("    {} ({}, {:.0} miles): {:.2}, the {name} {v:.2}", p.real_name, p.conference, r.miles, r.now);
         }
-        mine.sort_by(|a, b| b.miles.total_cmp(&a.miles).then(a.program.cmp(&b.program)));
+        mine.sort_by(|a, b| b.miles.same_cmp(&a.miles).then(a.program.cmp(&b.program)));
         let trip = |r: &&afm_engine::debug::LeagueRead| {
             let p = &w.programs[r.program];
             format!("{} {:.0} ({})", p.real_name, r.miles, p.conference)
@@ -562,7 +563,7 @@ fn below_reads(w: &World) {
     for d in [Division::FCS, Division::D2, Division::NAIA, Division::D3, Division::JUCO] {
         let mut mine: Vec<&afm_engine::debug::StopRead> =
             stops.iter().filter(|r| w.programs[r.program].division == d).collect();
-        mine.sort_by(|a, b| (b.closes + b.cuts).total_cmp(&(a.closes + a.cuts)).then(a.program.cmp(&b.program)));
+        mine.sort_by(|a, b| (b.closes + b.cuts).same_cmp(&(a.closes + a.cuts)).then(a.program.cmp(&b.program)));
         let sum = |f: &dyn Fn(&afm_engine::debug::StopRead) -> f64| mine.iter().map(|r| f(r)).sum::<f64>();
         println!("  {}: {:.2} close and {:.2} drop it a season", d.name(), sum(&|r| r.closes), sum(&|r| r.cuts));
         let line = |r: &afm_engine::debug::StopRead| {

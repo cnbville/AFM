@@ -6,6 +6,7 @@
 use afm_engine::game::GameResult;
 use afm_engine::game::stats::PlayType;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use std::collections::HashMap;
 
 /// One receiver at one throw.
@@ -51,11 +52,15 @@ impl Read {
                 continue;
             }
             let off = |f: &afm_engine::game::sim::Frame| (f.t - p.time_to_throw).abs();
-            let Some(f) = frames.iter().min_by(|a, b| off(a).total_cmp(&off(b))) else { continue };
+            let Some(f) = frames.iter().min_by(|a, b| off(a).same_cmp(&off(b))) else { continue };
             let line = 100.0 - p.yardline_100;
             let at = |id: u32| f.players.iter().find(|q| q.0 == id).map(|q| (q.1 as f64, q.2 as f64));
             let near = |(x, y): (f64, f64)| {
-                p.on_field[1].iter().filter_map(|&d| at(d)).map(|(a, b)| (a - x).hypot(b - y)).fold(f64::MAX, f64::min)
+                p.on_field[1]
+                    .iter()
+                    .filter_map(|&d| at(d))
+                    .map(|(a, b)| (a - x).same_hypot(b - y))
+                    .fold(f64::MAX, f64::min)
             };
             self.dropbacks += 1;
             for &id in &p.on_field[0] {

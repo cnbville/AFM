@@ -9,6 +9,7 @@
 //! does at a real table.
 
 use super::{Bonus, Package, Term, longest, open_terms};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::bar::{self, Rung};
 use crate::world::coach::{Contract, Employer, Role};
@@ -461,7 +462,7 @@ fn chance(w: &World, team: Team, mark: GoalKind, season: i32) -> f64 {
         GoalKind::Grades => 0.8,
         GoalKind::BeatRival => 0.5,
         m => {
-            let share = bar_goals::worth(w, team, m, season).map_or(0.05, |x| 0.5f64.powf(x));
+            let share = bar_goals::worth(w, team, m, season).map_or(0.05, |x| 0.5f64.same_powf(x));
             let (hit, n) = paid_lately(w, team, m).unwrap_or((0, 0));
             (hit as f64 + 5.0 * share) / (n as f64 + 5.0)
         }
@@ -475,7 +476,7 @@ fn wins_chance(w: &World, team: Team, n: u32) -> f64 {
         Team::Nfl(_) => (8.5, 1.9),
         _ => (6.5, 1.5),
     };
-    let share = 1.0 / (1.0 + ((f64::from(n) - middle) / spread).exp());
+    let share = 1.0 / (1.0 + ((f64::from(n) - middle) / spread).same_exp());
     let seasons = lately(w, team);
     let hit = seasons.iter().filter(|s| s.0 >= n).count() as f64;
     (hit + 5.0 * share) / (seasons.len() as f64 + 5.0)

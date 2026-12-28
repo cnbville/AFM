@@ -6,6 +6,7 @@ use crate::attributes::{Attr, MIN_RATING, RATING_BOUND};
 use crate::player::{Level, ProspectOptions, generate_prospect, talent_from_z};
 use crate::positions::{POSITION_COUNT, Position, overall_for};
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 
 /// Typical overall of a starter and of a backup at each level, from the
 /// player model's own calibration (`calibrate`: NFL seasons average about
@@ -402,7 +403,7 @@ static TYPICAL: std::sync::LazyLock<Vec<Typical>> = std::sync::LazyLock::new(|| 
                         .skip(1)
                         .chain(d.list(Position::TE).iter().skip(1))
                         .map(|&i| &t.players[i])
-                        .max_by(|a, b| a.spot_r[fb].total_cmp(&b.spot_r[fb]))
+                        .max_by(|a, b| a.spot_r[fb].same_cmp(&b.spot_r[fb]))
                 })
                 .collect();
             let fb = mean(&fbs, (attrs[Position::RB.index()], body[Position::RB.index()].1));

@@ -19,6 +19,7 @@
 //! Below the FCS nearly every man is unrated, so those classes stand by
 //! their size (`A_MAN`), as they did.
 
+use crate::same::Same;
 use std::collections::{BTreeMap, HashMap};
 
 use super::program::Program;
@@ -47,8 +48,8 @@ pub(crate) const CLASS_RANK_REV: u8 = 1;
 /// Values best first, the first counting whole and each one after a little
 /// less.
 pub(crate) fn weighed(mut v: Vec<f64>) -> f64 {
-    v.sort_by(|a, b| b.total_cmp(a));
-    v.iter().enumerate().map(|(n, x)| x * (-((n as f64).powi(2)) / (2.0 * PLACES * PLACES)).exp()).sum()
+    v.sort_by(|a, b| b.same_cmp(a));
+    v.iter().enumerate().map(|(n, x)| x * (-((n as f64).same_powi(2)) / (2.0 * PLACES * PLACES)).same_exp()).sum()
 }
 
 /// A class's points from its men's composite ratings (0.70 to 1.00).
@@ -112,7 +113,7 @@ pub(crate) fn men(w: &World, class: i32) -> BTreeMap<usize, Vec<Man>> {
 
 /// Best first; two alike in the programs' order.
 fn ordered(mut v: Vec<(f64, usize)>) -> Vec<(f64, usize)> {
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v
 }
 

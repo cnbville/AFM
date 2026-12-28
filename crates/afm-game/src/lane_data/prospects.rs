@@ -15,6 +15,7 @@
 //! Never a hidden rating or a true potential: the staff's read is the
 //! range the scouting screens show.
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::LazyLock;
 
@@ -60,7 +61,7 @@ fn phi(z: f64) -> f64 {
     let y = 1.0
         - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592)
             * t
-            * (-(z * z) / 2.0).exp();
+            * (-(z * z) / 2.0).same_exp();
     if z >= 0.0 { 0.5 * (1.0 + y) } else { 0.5 * (1.0 - y) }
 }
 

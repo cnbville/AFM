@@ -3,6 +3,7 @@
 //! playing holds no deal and draws nobody; the league's members read the
 //! school, and a power school never steps down.
 
+use crate::same::Same;
 use crate::world::World;
 use crate::world::WorldOptions;
 use crate::world::data::Division;
@@ -20,7 +21,7 @@ fn find(w: &World, name: &str) -> usize {
 
 fn pull(w: &World, p: usize) -> f64 {
     let x = &w.programs[p];
-    0.55 * x.fans.powf(1.5) + 0.25 * x.prestige + 0.2 * x.tradition
+    0.55 * x.fans.same_powf(1.5) + 0.25 * x.prestige + 0.2 * x.tradition
 }
 
 #[test]

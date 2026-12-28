@@ -24,6 +24,7 @@
 //! Every size here is proposed, not confirmed.
 
 use super::{deals, hotness, salary};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Contract, Employer, Role};
 use crate::world::data::Division;
@@ -144,7 +145,7 @@ pub(crate) fn newcomer(w: &World, c: usize, e: Employer, role: Role, price: f64)
     let worth = crate::world::folk::hiring::promotion_worth(co.personality.ambition, co.age);
     let want = (1.0 - 0.25 * (worth - 0.5)).clamp(0.6, 1.1);
     let k = (NEW_SHARE * (0.5 + 0.5 * proof) * want).clamp(0.0, 1.0);
-    let blend = price.powf(k) * anchor.powf(1.0 - k);
+    let blend = price.same_powf(k) * anchor.same_powf(1.0 - k);
     blend.max(BAND_FLOOR * line).min(price)
 }
 
@@ -231,11 +232,11 @@ pub(crate) fn refresh(w: &mut World) {
         if ls.is_empty() {
             continue;
         }
-        ls.sort_by(|a, b| b.total_cmp(a));
-        list.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        ls.sort_by(|a, b| b.same_cmp(a));
+        list.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
         for (k, (c, _)) in list.into_iter().enumerate() {
             let line = ls[k.min(ls.len() - 1)];
-            let premium = 1.0 + TOP_PREMIUM * (-(k as f64) / 2.0).exp();
+            let premium = 1.0 + TOP_PREMIUM * (-(k as f64) / 2.0).same_exp();
             read.push((c as u32, (line * premium) as f32));
         }
     }

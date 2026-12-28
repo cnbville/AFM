@@ -12,6 +12,7 @@
 //! (`[[p:12|Name]]` and the like); the screens draw them with `rich`.
 
 use afm_engine::calendar::{Date, Level};
+use afm_engine::same::Same;
 use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::coach::{Group, Role};
@@ -1872,7 +1873,7 @@ pub(crate) fn coach_moves(w: &World, c: usize) -> Vec<Value> {
 fn contacts(w: &World) -> Value {
     let today = w.today;
     let mut list: Vec<&network::Contact> = w.folk.network.contacts.iter().collect();
-    list.sort_by(|a, b| b.warmth.total_cmp(&a.warmth));
+    list.sort_by(|a, b| b.warmth.same_cmp(&a.warmth));
     // Coaches and, from lane 5 (C13, C15, C19), former players in their
     // lives after football, agents and athletic directors.
     let rows: Vec<Value> = list

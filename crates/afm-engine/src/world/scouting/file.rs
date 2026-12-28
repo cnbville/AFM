@@ -18,6 +18,7 @@
 //! (topic 7). Nothing here leaves the engine as a true number: ranges,
 //! words and how sure.
 
+use crate::same::Same;
 use std::sync::{Arc, LazyLock};
 
 use super::Kind;
@@ -919,7 +920,7 @@ fn graded(
     // land from it on top of what each eye misses.
     let says = norms.says.as_deref();
     let his = says.map_or(&p.player.attributes, |s| &s.ratings);
-    let past = |a: Attr, sd: f64| says.map_or(sd, |s| sd.hypot(f64::from(s.miss[a.index()])));
+    let past = |a: Attr, sd: f64| says.map_or(sd, |s| sd.same_hypot(f64::from(s.miss[a.index()])));
     let mut attrs = vec![AttrRead::default(); ATTRIBUTE_COUNT];
     let mut look_sd = [0.0f64; ATTRIBUTE_COUNT];
     let mut per_reader = vec![vec![None; ATTRIBUTE_COUNT]; n_r];
@@ -1022,7 +1023,7 @@ fn graded(
     }
     let corr: f64 = by_cat.iter().map(|x| x * x).sum::<f64>();
     // What a record says of the whole man is surer than of each skill.
-    let now_sd = (0.49 * corr + 0.51 * var_sum).sqrt().hypot(says.map_or(0.0, |s| s.now.1));
+    let now_sd = (0.49 * corr + 0.51 * var_sum).sqrt().same_hypot(says.map_or(0.0, |s| s.now.1));
     Graded { looks, year, vis, attrs, per_reader, centres, now: (overall_for(pos, &centres), now_sd) }
 }
 
@@ -1084,10 +1085,10 @@ pub fn read_in(
     }
     let ceiling = if pprec > 0.0 {
         let sd = (1.0 / pprec).sqrt();
-        ((truth_pot + pacc / pprec).max(now), sd.hypot(apart))
+        ((truth_pot + pacc / pprec).max(now), sd.same_hypot(apart))
     } else {
         let sd = (3.0 + 7.0 * plast) * 1.6 * vis;
-        ((truth_pot + sd * key_normal(0x9A11, id)).max(now), sd.hypot(apart))
+        ((truth_pot + sd * key_normal(0x9A11, id)).max(now), sd.same_hypot(apart))
     };
     let mut traits = trait_reads(w, i, readers, &looks);
     // The reads counted the written looks only; `main` is the look's place in
@@ -1515,7 +1516,7 @@ pub fn hints(w: &World, i: usize, readers: &[Reader], looks: &[Evidence]) -> Vec
         .enumerate()
         .filter(|(r, rd)| rd.link != Link::Event && looks.iter().any(|l| l.reader == *r))
         .map(|(r, rd)| (r, rd.potential))
-        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .max_by(|a, b| a.1.same_cmp(&b.1))
     else {
         return out;
     };
@@ -1576,8 +1577,8 @@ pub fn comparison(w: &World, i: usize, eye: f64, file: &FileRead) -> Option<(Str
             v.iter().sum::<f64>() / v.len().max(1) as f64
         };
         let theirs = shape(&|a: Attr| pl.attributes.get(a), m);
-        let style: f64 = mine.iter().zip(theirs.iter()).map(|(a, b)| (a - b).powi(2)).sum::<f64>().sqrt() / 10.0;
-        let body = ((pl.body.height - h) / 1.5).powi(2) + ((pl.body.weight - wt) / 12.0).powi(2);
+        let style: f64 = mine.iter().zip(theirs.iter()).map(|(a, b)| (a - b).same_powi(2)).sum::<f64>().sqrt() / 10.0;
+        let body = ((pl.body.height - h) / 1.5).same_powi(2) + ((pl.body.weight - wt) / 12.0).same_powi(2);
         let fuzz = noise_sd * key_normal(0xC03A ^ pl.id as u64, id).abs();
         let d = style + 0.6 * body.sqrt() + fuzz;
         if best.as_ref().is_none_or(|b| d < b.0) {

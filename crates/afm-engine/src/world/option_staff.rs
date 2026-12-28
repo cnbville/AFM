@@ -43,6 +43,7 @@ use crate::game::guide::{Firm, Guidelines};
 use crate::game::option::Mix;
 use crate::positions::Position;
 use crate::rng::clamp;
+use crate::same::Same;
 
 /// How a coach who comes from the option plays it, kept for his career.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -326,7 +327,7 @@ fn never_had(w: &mut World, c: usize) {
 
 /// The common offense a coach knows best.
 fn usual(s: &Systems) -> usize {
-    Kind::Offense.common().iter().copied().max_by(|&a, &b| s.know[a].total_cmp(&s.know[b])).unwrap_or(0)
+    Kind::Offense.common().iter().copied().max_by(|&a, &b| s.know[a].same_cmp(&s.know[b])).unwrap_or(0)
 }
 
 /// The men who teach a program's offense: its head coach, its coordinator

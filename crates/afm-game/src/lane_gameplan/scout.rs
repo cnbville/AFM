@@ -9,6 +9,7 @@ use afm_engine::calendar::Level as Cal;
 use afm_engine::game::PlayRecord;
 use afm_engine::game::PlayType;
 use afm_engine::game::playbook::Formation;
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::plans::{self, BREAKER, Play};
 use serde_json::{Value, json};
@@ -218,7 +219,7 @@ pub(super) fn view(w: &World, args: &Value) -> Reply {
     let overall = if all > 0 { right_all as f64 / all as f64 } else { 0.0 };
     let worst = (0..7).filter(|&i| by[i].1 >= 6).max_by(|&a, &b| {
         let d = |i: usize| (by[i].0 as f64 / by[i].1 as f64 - base[i]).abs();
-        d(a).total_cmp(&d(b))
+        d(a).same_cmp(&d(b))
     });
     let read = if all < 30 {
         format!(

@@ -29,6 +29,7 @@
 //!
 //! Display only: nothing here moves him or feeds a world step.
 
+use afm_engine::same::Same;
 use std::sync::{Arc, Mutex};
 
 use afm_engine::body::{self, DAY_SD, Drills, TRACK_SD};
@@ -451,12 +452,13 @@ pub(crate) fn project(w: &World, i: usize, k: &Known, t: &Target, arm_ratio: f64
     }
     // The read's doubt in each drill's units, and a year's growth's.
     let slope = slopes(&st, ratings, weight, arm);
-    let v_read: [f64; 6] = std::array::from_fn(|d| (0..6).map(|n| (slope[d][n] * sds[n]).powi(2)).sum());
+    let v_read: [f64; 6] = std::array::from_fn(|d| (0..6).map(|n| (slope[d][n] * sds[n]).same_powi(2)).sum());
     let year_cell: Option<&Cell> = st.years.first().and_then(|y| fit.cell(y.age, y.tier, st.pos));
     let v_year: [f64; 6] = std::array::from_fn(|d| {
         year_cell.map_or(0.0, |c| {
             let n = c.resid.len().max(1) as f64;
-            c.resid.iter().map(|x| (0..6).map(|q| slope[d][q] * f64::from(x[q])).sum::<f64>().powi(2)).sum::<f64>() / n
+            c.resid.iter().map(|x| (0..6).map(|q| slope[d][q] * f64::from(x[q])).sum::<f64>().same_powi(2)).sum::<f64>()
+                / n
         })
     });
     // Anchor on his real tests.
@@ -466,7 +468,7 @@ pub(crate) fn project(w: &World, i: usize, k: &Known, t: &Target, arm_ratio: f64
     for d in 0..6 {
         let row = DRILL_ROW[d];
         let kn = knack(st.pos, d);
-        let target_day = DAY_SD[d].powi(2);
+        let target_day = DAY_SD[d].same_powi(2);
         static_var[d] = v_read[d] + kn * kn + target_day;
         let (Some(v), Some((src, when))) = (k.vals[row], k.src[row]) else { continue };
         let Some((shift, day_sd, carries)) = day_of(src, d) else { continue };

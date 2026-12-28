@@ -21,6 +21,7 @@
 //! names a real source.
 
 use crate::positions::POSITION_COUNT;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::data::Division;
 use crate::world::ground::people;
@@ -163,7 +164,7 @@ fn fades() -> [f64; 6] {
 /// The chance a kid takes a school that reads this much better to him than
 /// the one he'd usually sign with.
 fn chance(better: f64) -> f64 {
-    1.0 / (1.0 + (-better / SPREAD).exp())
+    1.0 / (1.0 + (-better / SPREAD).same_exp())
 }
 
 /// What a trip leaves of its days once a flight's half day at the airport
@@ -339,7 +340,7 @@ pub fn read(w: &World, prog: usize) -> Read {
             (h, v, power_signees.get(&h).copied().unwrap_or(0))
         })
         .collect();
-    powers.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    powers.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     Read { value, signees, powers }
 }
 

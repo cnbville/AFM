@@ -15,6 +15,7 @@
 //! Usage: growth_check [history_years] [seed] [scale]
 //! (`AFM_ENGINE_FROM` and `AFM_HS_YEARS` as in the other checks.)
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashSet};
 use std::time::Instant;
 
@@ -59,7 +60,7 @@ fn role_name(r: PlayingTime) -> &'static str {
 }
 
 fn pct(v: &mut [f64], q: f64) -> f64 {
-    v.sort_by(|a, b| a.total_cmp(b));
+    v.sort_by(|a, b| a.same_cmp(b));
     if v.is_empty() { 0.0 } else { v[((v.len() - 1) as f64 * q).round() as usize] }
 }
 

@@ -6,6 +6,7 @@
 use crate::game::kicking;
 use crate::game::sim::Conditions;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::pro::kicks::{self, KICK_SEASONS, KICK_SLOPE, KICK_TRUST, KickRates};
 use crate::world::pro::{self, Status, market};
 use crate::world::{World, WorldOptions};
@@ -145,7 +146,7 @@ fn the_slope_is_the_engines() {
     let cond = Conditions { wind: 0.0, ..Default::default() };
     let make = |d: f64, acc: f64| {
         let sd = kicking::fg_spread(d, acc, 70.0, &cond);
-        let posts = (3.083_f64 / d).atan().to_degrees();
+        let posts = (3.083_f64 / d).same_atan().to_degrees();
         // The miss is normal in its angle: twice the normal's area out to the posts.
         2.0 * normal_cdf(posts / sd) - 1.0
     };
@@ -165,6 +166,6 @@ fn normal_cdf(z: f64) -> f64 {
     let y = 1.0
         - (((((1.061_405_429 * t - 1.453_152_027) * t) + 1.421_413_741) * t - 0.284_496_736) * t + 0.254_829_592)
             * t
-            * (-x * x).exp();
+            * (-x * x).same_exp();
     if z >= 0.0 { 0.5 * (1.0 + y) } else { 0.5 * (1.0 - y) }
 }

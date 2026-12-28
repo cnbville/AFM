@@ -22,6 +22,7 @@ use afm_engine::calendar::short_text_from;
 use afm_engine::calendar::{Date, Period, YearDates};
 use afm_engine::player::{Level, PlayingTime};
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::text::upper_first;
 use afm_engine::world::desk::Head;
 use afm_engine::world::help::{Help, Level as HelpLevel, Task, Week};
@@ -646,7 +647,7 @@ fn number_two(w: &World, t: TeamRef) -> (String, String) {
             .into_iter()
             .filter_map(|(c, r)| c.map(|c| (c, r)))
             .filter(|(c, _)| w.career.as_ref().is_none_or(|k| k.coach != *c))
-            .max_by(|a, b| w.coaches[a.0].reputation.total_cmp(&w.coaches[b.0].reputation))?;
+            .max_by(|a, b| w.coaches[a.0].reputation.same_cmp(&w.coaches[b.0].reputation))?;
         Some((w.coaches[pick.0].name.clone(), pick.1.to_string()))
     };
     let found = match t {
@@ -1612,7 +1613,7 @@ fn page(g: &mut Game, args: &Value) -> Reply {
         let r = views::roster_people(w, t);
         let best = |qb: bool| {
             r.iter().copied().filter(|&k| !qb || w.people[k].player.position == Position::QB).max_by(|&a, &b| {
-                crate::reads::centre(w, a).unwrap_or(0.0).total_cmp(&crate::reads::centre(w, b).unwrap_or(0.0))
+                crate::reads::centre(w, a).unwrap_or(0.0).same_cmp(&crate::reads::centre(w, b).unwrap_or(0.0))
             })
         };
         best(true).or_else(|| best(false)).map(|k| w.people[k].player.id)
@@ -1881,11 +1882,11 @@ fn live_ratings(w: &World, t: TeamRef) -> Option<Value> {
         .filter(|&q| q != pos && !q.is_specialist())
         .map(|q| (q, afm_engine::positions::overall_for(q, &at)))
         .collect();
-    others.sort_by(|a, b| b.1.total_cmp(&a.1));
+    others.sort_by(|a, b| b.1.same_cmp(&a.1));
     let qb = (pos != Position::QB).then(|| afm_engine::positions::overall_for(Position::QB, &at));
     // The three ratings his position weighs most, with your reads.
     let mut keys: Vec<(Attr, f64)> = Attr::ALL.iter().map(|&a| (a, afm_engine::positions::weight(pos, a))).collect();
-    keys.sort_by(|a, b| b.1.total_cmp(&a.1));
+    keys.sort_by(|a, b| b.1.same_cmp(&a.1));
     let key_line: Vec<String> = keys
         .iter()
         .take(3)
@@ -1925,7 +1926,7 @@ fn live_body(w: &World, t: TeamRef) -> Option<Value> {
         .filter(|&&k| !w.people[k].player.position.is_specialist())
         .filter_map(|&k| forty_at(w, k, None).map(|f| (k, f)))
         .collect();
-    fast.sort_by(|a, b| a.1.total_cmp(&b.1));
+    fast.sort_by(|a, b| a.1.same_cmp(&b.1));
     let &(k, f) = fast.first()?;
     let p = &w.people[k];
     let b = body_now(&p.player);
@@ -2009,7 +2010,7 @@ fn field(w: &World, pos: Position, lv: &str, state: Option<usize>) -> Option<(St
     if xs.len() < 20 {
         return None;
     }
-    xs.sort_by(|a, b| a.total_cmp(b));
+    xs.sort_by(|a, b| a.same_cmp(b));
     let (name, sub) = match lv {
         "hs" => (
             state
@@ -2099,7 +2100,7 @@ fn live_tendencies(w: &World, t: TeamRef) -> Option<Value> {
             Read::NotSeen => None,
         })
         .collect();
-    far.sort_by(|a, b| b.0.total_cmp(&a.0));
+    far.sort_by(|a, b| b.0.same_cmp(&a.0));
     let (_, tend, (lo, hi)) = *far.first()?;
     let (low_end, high_end) = tend.ends();
     let high = (lo as f64 + hi as f64) / 2.0 > 49.5;
@@ -2242,7 +2243,7 @@ fn live_contracts(w: &World, t: TeamRef) -> Option<Value> {
         .into_iter()
         .filter_map(|k| w.people[k].pro.as_ref().and_then(|c| c.contract.as_ref()).map(|c| (k, c.cap_hit(w.year))))
         .collect();
-    hits.sort_by(|a, b| b.1.total_cmp(&a.1));
+    hits.sort_by(|a, b| b.1.same_cmp(&a.1));
     let mut lines = vec![format!("You have {} of cap room this year.", money(room))];
     if let Some(&(k, h)) = hits.first() {
         lines

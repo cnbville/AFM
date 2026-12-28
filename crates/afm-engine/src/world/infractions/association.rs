@@ -38,6 +38,7 @@ use crate::calendar::infractions::{self as book, Body, RuleId as R};
 use crate::calendar::text::date_words_year;
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
 use crate::player::PlayingTime;
+use crate::same::Same;
 use crate::world::coach::Employer;
 use crate::world::data::{HsBan, HsForfeits, HsOut, HsPenalties, hs_penalties};
 use crate::world::finance::hs as fin;
@@ -381,7 +382,7 @@ fn finding(w: &World, c: u32, acts: &[u32], h: usize) -> Finding {
     Finding {
         staff,
         grave: repeat || boys.len() >= 3 || lied || papers,
-        bad: (0.65 * x + 0.35 * u).clamp(0.02, 1.0).powf(1.5),
+        bad: (0.65 * x + 0.35 * u).clamp(0.02, 1.0).same_powf(1.5),
     }
 }
 

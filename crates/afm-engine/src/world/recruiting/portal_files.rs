@@ -26,6 +26,7 @@
 //!
 //! Sizes proposed, not confirmed.
 
+use crate::same::Same;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
@@ -248,7 +249,7 @@ fn listed(n: &Night, j: usize, files: &[File]) -> Vec<Listed> {
             Some((rank, Listed { id: m.id, group: m.group, worth: true, seen: file.is_some() }))
         })
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.id.cmp(&b.1.id)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.id.cmp(&b.1.id)));
     v.into_iter().map(|x| x.1).collect()
 }
 
@@ -404,7 +405,7 @@ pub(super) fn form(pairs: impl Iterator<Item = (Division, usize, f64)>) -> Vec<[
     v.iter_mut()
         .map(|spots| {
             std::array::from_fn(|k| {
-                spots[k].sort_by(f64::total_cmp);
+                spots[k].sort_by(f64::same_cmp);
                 spots[k].get(spots[k].len() / 2).map_or(0.0, |&x| x as f32)
             })
         })

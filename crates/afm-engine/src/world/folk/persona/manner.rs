@@ -22,6 +22,7 @@ use super::wants::Kind;
 use crate::calendar::Date;
 use crate::game::talk::Tone;
 use crate::player::Trait;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::folk::Team;
 
@@ -54,7 +55,7 @@ fn word(list: &[(&str, f32)], w: &str) -> f32 {
 }
 
 fn near(list: &[(&'static str, f32)], v: f32) -> &'static str {
-    list.iter().min_by(|a, b| (a.1 - v).abs().total_cmp(&(b.1 - v).abs())).map_or("", |x| x.0)
+    list.iter().min_by(|a, b| (a.1 - v).abs().same_cmp(&(b.1 - v).abs())).map_or("", |x| x.0)
 }
 
 impl Manner {
@@ -134,7 +135,7 @@ pub const HALF_LIFE_DAYS: f32 = 120.0;
 impl Acc {
     fn faded(&self, d: Date) -> Acc {
         let days = self.day.days_to(d).max(0) as f32;
-        let k = 0.5f32.powf(days / HALF_LIFE_DAYS);
+        let k = 0.5f32.same_powf(days / HALF_LIFE_DAYS);
         let mut a = *self;
         a.w *= k;
         for s in a.sum.iter_mut() {
@@ -350,7 +351,7 @@ pub fn prototypes(m: &Manner, public: Option<&Manner>) -> (Prototype, Option<Pro
             (p, if p == Prototype::Showman { dist(public.unwrap_or(m), &p.center()) } else { dist(m, &p.center()) })
         })
         .collect();
-    all.sort_by(|a, b| a.1.total_cmp(&b.1));
+    all.sort_by(|a, b| a.1.same_cmp(&b.1));
     let first = all[0];
     let second = all.get(1).filter(|s| s.1 - first.1 < 0.12).map(|s| s.0);
     (first.0, second)
@@ -873,7 +874,7 @@ fn see(w: &mut World, him: Them, m: Manner, weight: f32) {
         }
     }
     if b.seen.len() > SEEN_KEPT
-        && let Some(k) = (0..b.seen.len()).min_by(|&x, &y| b.seen[x].1.weight(d).total_cmp(&b.seen[y].1.weight(d)))
+        && let Some(k) = (0..b.seen.len()).min_by(|&x, &y| b.seen[x].1.weight(d).same_cmp(&b.seen[y].1.weight(d)))
     {
         b.seen.swap_remove(k);
     }
@@ -951,7 +952,7 @@ fn file(w: &mut World, who: Them, t: &Took) {
         Them::Coach(c) => c as u64 | 1 << 40,
         _ => 7,
     };
-    let seed = 0xC0AC_F01C ^ (d.0 as u64) << 20 ^ book(w).yours.w.to_bits() as u64;
+    let seed = 0xC0AC_F01C ^ (d.0 as u64) << 20 ^ book(w).yours.w.same_bits() as u64;
     if t.abuse > 0.0 && (crate::world::folk::roll(w, seed, k) as f32) < t.abuse {
         let kind = if matches!(who, Them::Coach(_)) { Complaint::Leak } else { Complaint::Abuse };
         complain(w, kind, who);

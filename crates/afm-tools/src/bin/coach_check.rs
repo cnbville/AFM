@@ -36,6 +36,7 @@
 //! that small world themselves for its rosters and staffs.
 
 use afm_engine::calendar::date_text;
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
@@ -149,7 +150,7 @@ fn sd(v: &[f64]) -> f64 {
         return 0.0;
     }
     let m = mean(v);
-    (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (v.len() - 1) as f64).sqrt()
+    (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / (v.len() - 1) as f64).sqrt()
 }
 
 // ------------------------------------------------------------ game day
@@ -183,12 +184,12 @@ fn job_at(w: &World, level: &str) -> Job {
             let mut v: Vec<usize> = (0..w.programs.len())
                 .filter(|&p| w.programs[p].division == Division::FBS && w.programs[p].head_coach.is_some())
                 .collect();
-            v.sort_by(|&a, &b| w.programs[a].prestige.total_cmp(&w.programs[b].prestige));
+            v.sort_by(|&a, &b| w.programs[a].prestige.same_cmp(&w.programs[b].prestige));
             Job::College(v[v.len() / 2])
         }
         _ => {
             let mut v: Vec<usize> = (0..w.high_schools.len()).filter(|&h| w.high_schools[h].coach.is_some()).collect();
-            v.sort_by(|&a, &b| w.high_schools[a].prestige.total_cmp(&w.high_schools[b].prestige));
+            v.sort_by(|&a, &b| w.high_schools[a].prestige.same_cmp(&w.high_schools[b].prestige));
             Job::HighSchool(v[v.len() * 3 / 4])
         }
     }
@@ -229,7 +230,7 @@ fn seat_world(file: &Path, level: &str) -> (World, Vec<GameTeam>) {
         })
         .unwrap_or_else(|| panic!("{level}: eight careers in a row lost the job before 10 October"));
     let near = |mine: usize, mut v: Vec<usize>, key: &dyn Fn(usize) -> f64| -> Vec<usize> {
-        v.sort_by(|&a, &b| key(a).total_cmp(&key(b)));
+        v.sort_by(|&a, &b| key(a).same_cmp(&key(b)));
         let at = v.iter().position(|&x| x == mine).unwrap_or(v.len() / 2);
         let lo = at.saturating_sub(8).min(v.len().saturating_sub(17));
         v.into_iter().skip(lo).take(17).filter(|&x| x != mine).collect()
@@ -837,7 +838,7 @@ fn feats(args: &[String]) {
                 let n = v.len().max(2) as f64 - 1.0;
                 let rank = |f: fn(&power::Rating) -> f64| -> HashMap<u32, f64> {
                     let mut s = v.clone();
-                    s.sort_by(|a, b| f(&r[b]).total_cmp(&f(&r[a])).then(a.cmp(b)));
+                    s.sort_by(|a, b| f(&r[b]).same_cmp(&f(&r[a])).then(a.cmp(b)));
                     s.iter().enumerate().map(|(k, t)| (*t, k as f64 / n)).collect()
                 };
                 let (off, def) = (rank(|x| x.off), rank(|x| x.def));
@@ -934,7 +935,7 @@ fn feats(args: &[String]) {
     let mut signee = |staff: &[(i32, usize, Option<usize>, Option<usize>)], stars: u8, drafted: Option<i32>| {
         let Some(&(y, p, hc, _)) = staff.first() else { return };
         let e = class.entry((p, y)).or_default();
-        e.0.push((stars as f64).powi(2));
+        e.0.push((stars as f64).same_powi(2));
         e.1 = e.1.or(hc);
         if let (Some(c), Some(d), true) = (hc, drafted, stars <= 3) {
             raw_picks.entry(c).or_default().push(d);
@@ -954,14 +955,14 @@ fn feats(args: &[String]) {
         let mut by: HashMap<(String, i32), Classes> = HashMap::new();
         for ((p, y), (v, hc)) in &class {
             let mut v = v.clone();
-            v.sort_by(|a, b| b.total_cmp(a));
+            v.sort_by(|a, b| b.same_cmp(a));
             let score: f64 = v.iter().take(25).sum();
             let prog = &w.programs[*p];
             let conf = prog.seasons.iter().find(|s| s.year == *y).and_then(|s| s.conference.clone());
             by.entry((conf.unwrap_or_else(|| prog.conference.clone()), *y)).or_default().push((score, *hc));
         }
         for ((_, y), v) in by.iter_mut() {
-            v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
             for c in v.iter().take(2).filter_map(|x| x.1) {
                 top2.entry(c).or_default().push(*y);
             }

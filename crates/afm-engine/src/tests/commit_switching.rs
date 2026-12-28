@@ -2,6 +2,7 @@
 //! changes his mind before he can sign, and a school that moves on.
 
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::front_office::class_places::{self, Told};
 use crate::world::ground::race;
 use crate::world::recruiting::{self, knows_campus, reopen, word_bar};
@@ -77,7 +78,7 @@ fn he_sees_a_school_before_he_flips_to_it() {
     let far = (0..w.programs.len())
         .max_by(|&a, &b| {
             let miles = |j: usize| crate::world::geo::miles(w.programs[mine].state, w.programs[j].state);
-            miles(a).total_cmp(&miles(b)).then(b.cmp(&a))
+            miles(a).same_cmp(&miles(b)).then(b.cmp(&a))
         })
         .unwrap();
     let d = w.today;

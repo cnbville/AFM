@@ -15,6 +15,7 @@
 //!   (man, looker, kind) are in both, and how far the clubs' grades and the
 //!   order of their boards moved.
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Write;
 use std::path::Path;
@@ -86,7 +87,7 @@ fn play(file: &str, out: &Path, year: Option<i32>) {
     }
     let total: f64 = days.iter().map(|d| d.0).sum();
     println!("\n{} days in {total:.0} s", days.len());
-    days.sort_by(|a, b| b.0.total_cmp(&a.0));
+    days.sort_by(|a, b| b.0.same_cmp(&a.0));
     for (s, d) in days.iter().take(12) {
         println!("  {d}: {s:.1} s");
     }
@@ -231,13 +232,13 @@ fn compare(a: &Path, b: &Path) {
     }
     let (ba, bb) = (boards(a), boards(b));
     let mut d: Vec<f64> = ba.iter().filter_map(|(k, g)| bb.get(k).map(|h| h - g)).collect();
-    d.sort_by(f64::total_cmp);
+    d.sort_by(f64::same_cmp);
     let mean = d.iter().sum::<f64>() / d.len().max(1) as f64;
-    let sd = (d.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / d.len().max(1) as f64).sqrt();
+    let sd = (d.iter().map(|x| (x - mean).same_powi(2)).sum::<f64>() / d.len().max(1) as f64).sqrt();
     println!("\ngrades in both: {}, the change {mean:+.2} on average, sd {sd:.2}", d.len());
     let top = |m: &HashMap<(usize, u32), f64>, t: usize, n: usize| -> HashSet<u32> {
         let mut v: Vec<(f64, u32)> = m.iter().filter(|x| x.0.0 == t).map(|x| (*x.1, x.0.1)).collect();
-        v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         v.into_iter().take(n).map(|x| x.1).collect()
     };
     let mut teams: Vec<usize> = ba.keys().map(|k| k.0).collect();

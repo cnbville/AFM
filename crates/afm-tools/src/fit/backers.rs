@@ -18,6 +18,7 @@
 //! `play <level> <games> <seed> <out>` plays them and keeps the sums.
 //! `table <data file> <folders...>` reads the levels together (`table`).
 
+use afm_engine::same::Same;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -357,7 +358,7 @@ fn read_job(sums: &[f64], s: usize) -> JobRead {
     let spread = |f: &dyn Fn(&[f64]) -> f64| {
         let v: Vec<f64> = without.iter().map(|w| f(w)).collect();
         let m = v.iter().sum::<f64>() / v.len() as f64;
-        ((v.len() - 1) as f64 / v.len() as f64 * v.iter().map(|x| (x - m).powi(2)).sum::<f64>()).sqrt()
+        ((v.len() - 1) as f64 / v.len() as f64 * v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>()).sqrt()
     };
     let ratings = |w: &[f64]| w[..N_ATTR].iter().sum::<f64>();
     JobRead {
@@ -377,8 +378,8 @@ fn input_name(i: usize) -> String {
 
 /// Mean of numbers by their noise, with its own noise.
 fn weighted(v: &[(f64, f64)]) -> (f64, f64) {
-    let sw: f64 = v.iter().map(|x| x.1.powi(-2)).sum();
-    (v.iter().map(|x| x.0 * x.1.powi(-2)).sum::<f64>() / sw, sw.powf(-0.5))
+    let sw: f64 = v.iter().map(|x| x.1.same_powi(-2)).sum();
+    (v.iter().map(|x| x.0 * x.1.same_powi(-2)).sum::<f64>() / sw, sw.same_powf(-0.5))
 }
 
 /// Reads the levels' sums into the game's file.
@@ -435,7 +436,7 @@ pub fn table(data: &Path, dirs: &[PathBuf]) -> Result<(), String> {
             let v: Vec<(f64, f64)> =
                 levels.iter().map(|l| (l[s].slope[i] / l[s].point, l[s].noise[i] / l[s].point)).collect();
             *x = weighted(&v);
-            apart[s] += v.iter().map(|y| ((y.0 - x.0) / y.1).powi(2)).sum::<f64>() / NX as f64;
+            apart[s] += v.iter().map(|y| ((y.0 - x.0) / y.1).same_powi(2)).sum::<f64>() / NX as f64;
         }
     }
     let df = levels.len().saturating_sub(1).max(1) as f64;
@@ -445,21 +446,21 @@ pub fn table(data: &Path, dirs: &[PathBuf]) -> Result<(), String> {
     for (i, out) in w.iter_mut().enumerate() {
         let v: Vec<(f64, f64)> = by_job.iter().map(|r| r[i]).collect();
         let (m, _) = weighted(&v);
-        let q: f64 = v.iter().map(|x| ((x.0 - m) / x.1).powi(2)).sum();
+        let q: f64 = v.iter().map(|x| ((x.0 - m) / x.1).same_powi(2)).sum();
         let df = (v.len() - 1) as f64;
         let tau2 = if q > super::values::chi2_95(df) {
-            let (a, b) = v.iter().fold((0.0, 0.0), |t, x| (t.0 + x.1.powi(-2), t.1 + x.1.powi(-4)));
+            let (a, b) = v.iter().fold((0.0, 0.0), |t, x| (t.0 + x.1.same_powi(-2), t.1 + x.1.same_powi(-4)));
             ((q - df) / (a - b / a)).max(0.0)
         } else {
             0.0
         };
         let can = weighed(i);
-        let (m, se) = weighted(&v.iter().map(|x| (x.0, (x.1.powi(2) + tau2).sqrt())).collect::<Vec<_>>());
+        let (m, se) = weighted(&v.iter().map(|x| (x.0, (x.1.same_powi(2) + tau2).sqrt())).collect::<Vec<_>>());
         for (s, x) in v.iter().enumerate() {
-            let pull = tau2 / (tau2 + x.1.powi(2));
+            let pull = tau2 / (tau2 + x.1.same_powi(2));
             let own = m + pull * (x.0 - m);
             // The noise of his own, between the shared one's and its own.
-            let noise = if tau2 > 0.0 { (pull * x.1.powi(2)).sqrt().max(se.min(x.1)) } else { se };
+            let noise = if tau2 > 0.0 { (pull * x.1.same_powi(2)).sqrt().max(se.min(x.1)) } else { se };
             let helps = own > 0.0 || i >= N_ATTR;
             out[s] = if can && helps && own.abs() > KEEP * noise { own } else { 0.0 };
         }

@@ -11,6 +11,7 @@
 
 use super::promise::{self, Cond, Hearer, Parts, Terms};
 use super::talks::{PromiseKind, PromiseTo};
+use crate::same::Same;
 use crate::world::background::{Decider, ParentStyle};
 use crate::world::{Stage, World};
 
@@ -47,7 +48,7 @@ pub fn holds_back(p: &Parts) -> Option<Part> {
     ]
     .into_iter()
     .filter(|x| x.1 > 1e-6)
-    .max_by(|a, b| a.1.total_cmp(&b.1))
+    .max_by(|a, b| a.1.same_cmp(&b.1))
     .map(|x| x.0)
 }
 

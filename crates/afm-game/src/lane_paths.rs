@@ -20,6 +20,7 @@
 //! confirmed: a college player stays for his seasons left, a pro to 32 (a
 //! quarterback 36, a kicker 38).
 
+use afm_engine::same::Same;
 use std::collections::{HashMap, HashSet};
 
 use afm_engine::positions::Position;
@@ -270,7 +271,7 @@ fn class_fit(w: &World) -> Value {
             let poor = fits.iter().filter(|&&f| f <= -0.4).count();
             rows.push((name, avg, fits.len(), good, poor));
         }
-        rows.sort_by(|a, b| (b.3 as i64 - b.4 as i64).cmp(&(a.3 as i64 - a.4 as i64)).then(b.1.total_cmp(&a.1)));
+        rows.sort_by(|a, b| (b.3 as i64 - b.4 as i64).cmp(&(a.3 as i64 - a.4 as i64)).then(b.1.same_cmp(&a.1)));
         let words = |n: usize, good: usize, poor: usize| {
             let edge = (good as f64 - poor as f64) / n.max(1) as f64;
             if n == 0 {
@@ -375,7 +376,7 @@ fn college_coverage(w: &World, j: usize, seen: &HashSet<u32>, ever: &dyn Fn(u32)
         .filter(|&s| came[s] + eyes[s] + rival[s] > 0)
         .map(|s| json!({ "state": w.states[s].code, "eyes": eyes[s], "came": came[s], "rivals": rival[s] }))
         .collect();
-    missed.sort_by(|a, b| b.0.total_cmp(&a.0));
+    missed.sort_by(|a, b| b.0.same_cmp(&a.0));
     json!({
         "seat": "college", "rows": rows,
         "missed": missed.iter().take(25).map(|&(_, i)| miss_row(w, i)).collect::<Vec<_>>(),

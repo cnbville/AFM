@@ -11,6 +11,7 @@
 use crate::calendar::date_text;
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
 use crate::rng::Rng;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::franchise::{self, Era, NewClub, Roof};
 
@@ -103,7 +104,7 @@ pub(crate) fn vote(w: &mut World, d: Date, rng: &mut Rng) {
     // ownership group and stadium deal (proposed, not confirmed).
     let mut picked = Vec::new();
     for _ in 0..2 {
-        let weights: Vec<(usize, f64)> = open.iter().map(|&k| (k, MARKETS[k].2.powi(2))).collect();
+        let weights: Vec<(usize, f64)> = open.iter().map(|&k| (k, MARKETS[k].2.same_powi(2))).collect();
         let k = rng.weighted(&weights);
         open.retain(|&x| x != k);
         picked.push(k);
@@ -159,7 +160,7 @@ fn nearest_division(w: &World, conf: usize, k: usize) -> (usize, f64) {
     let here = market_place(k);
     (conf * 4..conf * 4 + 4)
         .filter_map(|d| division_center(w, d).map(|c| (d, crate::world::geo::miles_between(here, c))))
-        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .min_by(|a, b| a.1.same_cmp(&b.1))
         .unwrap_or((conf * 4, 0.0))
 }
 
@@ -319,9 +320,9 @@ pub(crate) fn open_lists(w: &World, new: &[usize], judge: impl Fn(usize, usize) 
                 (i, judge(t, i) - 1.5 * (age as f64 - 29.0).max(0.0), age)
             })
             .collect();
-        ranked.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        ranked.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
         let mut tail: Vec<_> = ranked.into_iter().skip(22).collect();
-        tail.sort_by(|a, b| b.2.cmp(&a.2).then(b.1.total_cmp(&a.1)).then(a.0.cmp(&b.0)));
+        tail.sort_by(|a, b| b.2.cmp(&a.2).then(b.1.same_cmp(&a.1)).then(a.0.cmp(&b.0)));
         for &(i, keep, _) in tail.iter().take(open_n) {
             pool.push((t, i, keep));
         }
@@ -417,7 +418,7 @@ fn run_draft(w: &mut World, d: Date, new: &[usize]) {
             (0..pool.len())
                 .filter(|&e| haul[k] + hit(pool[e].1) <= HAUL_CAP * cap)
                 .filter(|&e| value(&pool[e]) > streets[k][w.people[pool[e].1].player.position.index()])
-                .max_by(|&a, &b| value(&pool[a]).total_cmp(&value(&pool[b])).then(b.cmp(&a)))
+                .max_by(|&a, &b| value(&pool[a]).same_cmp(&value(&pool[b])).then(b.cmp(&a)))
         });
         let Some(best) = choice else {
             done[k] = true;
@@ -431,7 +432,7 @@ fn run_draft(w: &mut World, d: Date, new: &[usize]) {
         }
         if new.len() >= 2
             && let Some(pull) =
-                (0..pool.len()).filter(|&e| pool[e].0 == from).max_by(|&a, &b| pool[a].2.total_cmp(&pool[b].2))
+                (0..pool.len()).filter(|&e| pool[e].0 == from).max_by(|&a, &b| pool[a].2.same_cmp(&pool[b].2))
         {
             pool.swap_remove(pull);
         }

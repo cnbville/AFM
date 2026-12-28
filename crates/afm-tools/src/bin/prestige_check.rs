@@ -7,6 +7,7 @@
 //! Usage:
 //!   prestige_check <seed> <history years> <scale> [world out]
 
+use afm_engine::same::Same;
 use afm_engine::world::data::Division;
 use afm_engine::world::{World, WorldOptions};
 use std::collections::BTreeMap;
@@ -60,7 +61,7 @@ fn parts(w: &World) -> Vec<(bool, [f64; 9])> {
 fn stats(v: &[f64]) -> (f64, f64, f64, f64) {
     let n = v.len().max(1) as f64;
     let m = v.iter().sum::<f64>() / n;
-    let sd = (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / n).sqrt();
+    let sd = (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / n).sqrt();
     let lo = v.iter().copied().fold(f64::MAX, f64::min);
     let hi = v.iter().copied().fold(f64::MIN, f64::max);
     (m, sd, lo, hi)

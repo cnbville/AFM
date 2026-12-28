@@ -40,6 +40,7 @@
 use super::college as fc;
 use super::{dollars, key, note};
 use crate::calendar::{Date, Weekday, date_text};
+use crate::same::Same;
 use crate::world::folk::persona::wants::Kind as WantKind;
 use crate::world::folk::persona::{Them, stores};
 use crate::world::folk::scene::{self, Kind as Meet, Scene};
@@ -304,7 +305,7 @@ fn where_it_went(w: &World) -> String {
         .chain(desk.signed.iter().map(|x| (x.1 + x.2, x.0, "signed with")))
         .filter(|x| x.0 >= 1.0)
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0));
     let named: Vec<String> = v
         .iter()
         .take(3)

@@ -8,6 +8,7 @@ use crate::game::synthetic::synthetic_league;
 use crate::player::Level;
 use crate::positions::{Position, overall_for};
 use crate::rng::Rng;
+use crate::same::Same;
 use crate::spots::{Spot, best_order, job_worth, spot_rating, spot_ratings};
 
 const JOBS: [Spot; 3] = [Spot::MLB, Spot::OLB, Spot::SAM];
@@ -87,7 +88,7 @@ fn the_best_linebacker_is_not_the_sam() {
                 .filter(|p| p.position == Position::LB)
                 .map(|p| (overall_for(Position::LB, &p.attrs), p.id))
                 .collect();
-            v.sort_by(|a, b| b.0.total_cmp(&a.0));
+            v.sort_by(|a, b| b.0.same_cmp(&a.0));
             let seats = seating(&t, level);
             if v[0].0 - v[2].0 > 6.0 && seats.at("SAM", 0).is_some() {
                 read += 1;

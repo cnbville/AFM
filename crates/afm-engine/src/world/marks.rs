@@ -27,6 +27,7 @@
 //! Nothing here feeds the simulation: the store reads games and seasons and
 //! writes only its own lists, so every seed plays exactly as before.
 
+use crate::same::Same;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::analytics;
@@ -1098,7 +1099,7 @@ struct SeasonRow {
 fn leaders_of(w: &mut World, scope: &Scope, year: i32, rows: &[SeasonRow]) {
     for j in 0..N {
         let mut best: Vec<&SeasonRow> = rows.iter().filter(|r| r.v[j] > 0.0).collect();
-        best.sort_by(|a, b| b.v[j].total_cmp(&a.v[j]).then(a.id.cmp(&b.id)));
+        best.sort_by(|a, b| b.v[j].same_cmp(&a.v[j]).then(a.id.cmp(&b.id)));
         let entry = |r: &SeasonRow| RecordEntry {
             value: r.v[j] as f64,
             id: r.id,
@@ -1955,7 +1956,7 @@ pub fn chasing(w: &World, scope: &Scope) -> Vec<Chase> {
                 .map(|l| (l.all[k] as f64 / l.games as f64 * total.max(l.games as f64), l))
                 .filter(|(pace, _)| *pace >= 0.9 * rec.value)
                 .collect();
-            best.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.id.cmp(&b.1.id)));
+            best.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.id.cmp(&b.1.id)));
             for (pace, l) in best.into_iter().take(2) {
                 out.push(Chase {
                     book: Book::Season(j),
@@ -1998,7 +1999,7 @@ pub fn chasing(w: &World, scope: &Scope) -> Vec<Chase> {
         }
     }
     let close = |c: &Chase| c.pace.unwrap_or(c.have) / c.record.max(1e-9);
-    out.sort_by(|a, b| close(b).total_cmp(&close(a)).then(a.id.cmp(&b.id)));
+    out.sort_by(|a, b| close(b).same_cmp(&close(a)).then(a.id.cmp(&b.id)));
     out.truncate(12);
     out
 }

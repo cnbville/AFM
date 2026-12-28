@@ -7,6 +7,7 @@
 //! public grade follows a prospect's true lean to one job, by scheme.
 use afm_engine::game::roster::{Front, Shell};
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::pro::roles::{Job, lift, three_wide};
 use afm_engine::world::systems::Installed;
 use afm_engine::world::{Stage, World};
@@ -84,7 +85,7 @@ fn boards(w: &mut World) {
         .filter(|(_, p)| p.stage == Stage::Declared)
         .filter_map(|(i, p)| p.cal.draft_read.map(|r| (r.score, i)))
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let top: Vec<usize> = v.iter().take(300).map(|x| x.1).collect();
     // The public grade: the mean board grade over the clubs.
     let public: HashMap<usize, f64> = top
@@ -157,7 +158,7 @@ fn main() {
                 .filter(|p| p.stage == Stage::Declared)
                 .filter_map(|p| p.cal.draft_read.map(|r| (r.score, p.player.id)))
                 .collect();
-            v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
             public = v.into_iter().enumerate().map(|(k, x)| (x.1, k)).collect();
         }
         w.advance_day();
@@ -197,7 +198,7 @@ fn main() {
     // part-time job against the rest.
     for (pos, what) in [(Position::CB, "nickel"), (Position::WR, "slot"), (Position::LB, "Sam")] {
         let mut v: Vec<&Pick> = picks.iter().filter(|x| x.pos == pos).collect();
-        v.sort_by(|a, b| b.lean.total_cmp(&a.lean));
+        v.sort_by(|a, b| b.lean.same_cmp(&a.lean));
         let q = v.len() / 4;
         let top: Vec<f64> = v[..q].iter().map(|x| x.pick as f64).collect();
         let rest: Vec<f64> = v[q..].iter().map(|x| x.pick as f64).collect();

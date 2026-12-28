@@ -17,6 +17,7 @@
 use afm_engine::calendar::{Date, Level as CalLevel};
 use afm_engine::player::PlayingTime;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::text::upper_first;
 use afm_engine::world::coach::{Employer, Role};
 use afm_engine::world::folk::{Team, boss, takeover, talks};
@@ -712,7 +713,7 @@ fn rival(c: &Ctx) -> Option<Value> {
                     )
                 })
                 .collect();
-            rows.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));
+            rows.sort_by(|a, b| b.0.same_cmp(&a.0).then(b.1.cmp(&a.1)));
             let top = rows.iter().find(|r| r.3 != t).map_or(t, |r| r.3);
             Some(json!({
                 "colors": views::team_colors(w, TeamRef::Nfl(top)),
@@ -1511,7 +1512,7 @@ fn wall(c: &Ctx) -> (String, String, Vec<Value>, String) {
                     hn.pos.map_or("", |x| x.name()),
                 ));
             }
-            v.sort_by(|a, b| b.0.total_cmp(&a.0));
+            v.sort_by(|a, b| b.0.same_cmp(&a.0));
             v.truncate(4);
             fill_with_picks(c, &mut v);
             let rows = legends(c, v);
@@ -1539,7 +1540,7 @@ fn wall(c: &Ctx) -> (String, String, Vec<Value>, String) {
                     }
                 }
             }
-            v.sort_by(|a, b| b.0.total_cmp(&a.0));
+            v.sort_by(|a, b| b.0.same_cmp(&a.0));
             v.truncate(4);
             fill_with_picks(c, &mut v);
             let rows = legends(c, v);
@@ -1880,7 +1881,7 @@ fn room(c: &Ctx) -> Value {
                 )
             })
             .collect();
-        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        v.sort_by(|a, b| a.0.same_cmp(&b.0));
         v.into_iter().map(|x| (x.1, x.2)).collect()
     };
     let hurt: Vec<(usize, String)> = roster
@@ -2053,7 +2054,7 @@ pub fn know(w: &World, me: TeamRef) -> Vec<Value> {
         .iter()
         .copied()
         .filter(|&k| w.people[k].mood < -0.25)
-        .min_by(|&a, &b| w.people[a].mood.total_cmp(&w.people[b].mood))
+        .min_by(|&a, &b| w.people[a].mood.same_cmp(&w.people[b].mood))
     {
         let why = talks::reasons(w, w.people[k].player.id)
             .into_iter()

@@ -32,6 +32,7 @@
 //! not confirmed: IF9's world measure sets the rates so the found counts
 //! land on the real ones.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use super::{Act, Aide, Gain, Org, Party, act};
@@ -54,7 +55,7 @@ use crate::world::{Stage, World};
 /// money and a name runs about 9 times the rate, a straight arrow a tenth).
 pub fn lean(m: &Makeup) -> f64 {
     let z = Makeup::z;
-    (-1.6 * z(m.honesty) - 0.8 * z(m.professionalism) + 1.2 * z(m.greed) + 0.6 * z(m.ambition)).exp().min(LEAN_CAP)
+    (-1.6 * z(m.honesty) - 0.8 * z(m.professionalism) + 1.2 * z(m.greed) + 0.6 * z(m.ambition)).same_exp().min(LEAN_CAP)
 }
 
 /// The most a makeup multiplies a rate.
@@ -63,7 +64,7 @@ const LEAN_CAP: f64 = 10.0;
 /// How careless a man is with the rules he means to keep (the mistakes):
 /// professionalism alone (proposed, not confirmed: 1.2 on its z).
 fn careless(m: &Makeup) -> f64 {
-    (-1.2 * Makeup::z(m.professionalism)).exp().min(LEAN_CAP)
+    (-1.2 * Makeup::z(m.professionalism)).same_exp().min(LEAN_CAP)
 }
 
 pub(super) fn coach_lean(w: &World, c: usize) -> f64 {
@@ -181,7 +182,7 @@ fn seed(w: &World, salt: u64) -> u64 {
 
 /// A count of events with mean `lambda`, from one uniform.
 fn poisson(lambda: f64, u: f64) -> u32 {
-    let mut p = (-lambda).exp();
+    let mut p = (-lambda).same_exp();
     let mut f = p;
     let mut k = 0;
     while u > f && k < 40 {
@@ -194,7 +195,7 @@ fn poisson(lambda: f64, u: f64) -> u32 {
 
 /// Between `lo` and `hi`, evenly in logs.
 fn span(lo: f64, hi: f64, u: f64) -> f64 {
-    (lo.ln() + u * (hi.ln() - lo.ln())).exp()
+    (lo.same_ln() + u * (hi.same_ln() - lo.same_ln())).same_exp()
 }
 
 /// A new act on a day, its year the day's.
@@ -233,7 +234,7 @@ const STAFF_TIE: f64 = 0.5;
 /// push him, and so does his bond with the school.
 pub(super) fn donor_lean(d: &crate::world::capital::donors::Donor) -> f64 {
     let z = |v: f32| (v as f64 - 10.0) / 10.0;
-    ((-3.0 * z(d.honesty) + 2.0 * z(d.meddling)).exp() * (0.5 + d.affinity as f64)).min(LEAN_CAP)
+    ((-3.0 * z(d.honesty) + 2.0 * z(d.meddling)).same_exp() * (0.5 + d.affinity as f64)).min(LEAN_CAP)
 }
 
 /// What a donor can pay a year, in 2026 dollars.
@@ -280,7 +281,7 @@ pub(crate) fn payers(w: &mut World, found: &[bool]) {
             let (gone, quits) = match r.donor.map(|id| w.capital.donor(id)) {
                 Some(Some(d)) if d.alive() => {
                     let z = |v: f32| (v as f64 - 10.0) / 10.0;
-                    (false, (PAYER_QUITS * (2.0 * z(d.honesty) - 1.5 * z(d.meddling)).exp()).clamp(0.03, 0.4))
+                    (false, (PAYER_QUITS * (2.0 * z(d.honesty) - 1.5 * z(d.meddling)).same_exp()).clamp(0.03, 0.4))
                 }
                 Some(_) => (true, 1.0),
                 None => (false, PAYER_QUITS),

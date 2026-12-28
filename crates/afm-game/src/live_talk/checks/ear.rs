@@ -832,6 +832,7 @@ pub(crate) fn perfect(l: &EarLine) -> Value {
 
 #[cfg(test)]
 mod tests {
+    use afm_engine::same::Same;
     use serde_json::json;
 
     use super::*;
@@ -1431,7 +1432,7 @@ mod tests {
                 writeln!(f, "{j}").unwrap();
             }
         }
-        secs_all.sort_by(f64::total_cmp);
+        secs_all.sort_by(f64::same_cmp);
         let at = |q: f64| secs_all.get(((secs_all.len() as f64 - 1.0) * q).round() as usize).copied().unwrap_or(0.0);
         for ((p, ex), (ok, of, not_run)) in &tally {
             println!(

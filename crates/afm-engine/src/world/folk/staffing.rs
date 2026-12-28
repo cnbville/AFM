@@ -27,6 +27,7 @@ use super::talks::{self, Reason};
 use super::{Team, coach_key, coach_link, facts, player_link};
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::player::Trait;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Contract, Employer, Group, Job, Role};
 use crate::world::data::Division;
@@ -789,7 +790,7 @@ pub fn candidates(w: &World, role: Role, f: &Filter) -> Search {
             (k, c)
         })
         .collect();
-    keyed.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    keyed.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let pages = total.div_ceil(PAGE);
     let page = f.page.min(pages.saturating_sub(1));
     // Each man's standing words by his place, as your seat reads him.

@@ -5,6 +5,7 @@
 
 use super::legacy::seat;
 use crate::player::PlayingTime;
+use crate::same::Same;
 use crate::world::clock::PortalWindow;
 use crate::world::data::Division;
 use crate::world::folk::scene;
@@ -753,7 +754,7 @@ fn a_usage_promise_keeps_its_doubt_in_his_race() {
     w.add_class_aged(20);
     // A full room at your school, so a role with you is worth a promise.
     let mut men: Vec<usize> = (0..w.people.len()).filter(|&k| w.people[k].stage == Stage::HighSchool).collect();
-    men.sort_by(|&a, &b| w.people[b].player.overall().total_cmp(&w.people[a].player.overall()).then(a.cmp(&b)));
+    men.sort_by(|&a, &b| w.people[b].player.overall().same_cmp(&w.people[a].player.overall()).then(a.cmp(&b)));
     for &k in men.iter().take(men.len() / 3) {
         let p = &mut w.people[k];
         (p.stage, p.college, p.class_of) = (Stage::College, Some(mine), w.year - 1);

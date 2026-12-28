@@ -28,6 +28,7 @@
 //! after the season says so: it isn't his to own, but he has studied its
 //! tape. Every size here is Claude's, proposed, not confirmed.
 
+use crate::same::Same;
 use std::collections::{HashMap, HashSet};
 
 use super::Them;
@@ -257,10 +258,10 @@ fn read(w: &World, team: Team, role: Role, since: i32, m: &Makeup) -> Option<Rev
     let (stood, middling) = starters(w, team, season, &mine, of, peers.as_ref().map(|p| p.0.as_str()));
     pts.extend(stood);
     even.extend(middling);
-    pts.sort_by(|a, b| b.0.total_cmp(&a.0));
+    pts.sort_by(|a, b| b.0.same_cmp(&a.0));
     pts.truncate(reach(m));
     if pts.len() < REACH_MIN {
-        even.sort_by(|a, b| b.0.total_cmp(&a.0));
+        even.sort_by(|a, b| b.0.same_cmp(&a.0));
         even.truncate(REACH_MIN - pts.len());
         pts.extend(even);
     }
@@ -764,7 +765,7 @@ fn got_away(w: &World, team: Team, games: &[GameRow]) -> Vec<(f64, String)> {
             v.push((0.55, format!("lost {us}-{them} to {opp}")));
         }
     }
-    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0));
     v.truncate(3);
     v
 }
@@ -970,9 +971,9 @@ fn starters(w: &World, team: Team, season: i32, mine: &Season, of: Of, label: Op
             }
         }
     }
-    struggled.sort_by(|a, b| b.0.total_cmp(&a.0));
+    struggled.sort_by(|a, b| b.0.same_cmp(&a.0));
     struggled.truncate(2);
-    stood.sort_by(|a, b| b.0.total_cmp(&a.0));
+    stood.sort_by(|a, b| b.0.same_cmp(&a.0));
     stood.truncate(1);
     let mut missed = Vec::new();
     for r in &ours {
@@ -989,7 +990,7 @@ fn starters(w: &World, team: Team, season: i32, mine: &Season, of: Of, label: Op
             format!("{who}, a starting {}, missed {out} of the {} games{how}", r.pos.unwrap().name(), mine.games),
         ));
     }
-    missed.sort_by(|a, b| b.0.total_cmp(&a.0));
+    missed.sort_by(|a, b| b.0.same_cmp(&a.0));
     missed.truncate(2);
     (struggled.into_iter().chain(stood).chain(missed).collect(), middling)
 }

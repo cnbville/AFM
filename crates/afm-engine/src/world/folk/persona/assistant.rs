@@ -10,6 +10,7 @@
 
 use super::Them;
 use super::wants::Kind;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Group, Role};
 use crate::world::folk::{self as folk, Team};
@@ -70,7 +71,7 @@ pub fn room_coach(w: &World, team: Team, g: Group) -> Option<Them> {
     let here = || staff(w, team).iter().filter(|a| !barred(w, a));
     here()
         .filter(|a| a.coordinator.is_none() && a.group == g as u8)
-        .max_by(|a, b| a.teaching.total_cmp(&b.teaching).then(b.slot.cmp(&a.slot)))
+        .max_by(|a, b| a.teaching.same_cmp(&b.teaching).then(b.slot.cmp(&a.slot)))
         .or_else(|| here().find(|a| g != Group::Specialists && a.coordinator == Some(g.offense())))
         .map(them)
 }

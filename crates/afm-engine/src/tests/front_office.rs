@@ -3,6 +3,7 @@
 //! staff is decided the AI's way.
 
 use crate::attributes::Attr;
+use crate::same::Same;
 use crate::world::front_office::{self as fo, Duty, Owner, deals, nfl, roster};
 use crate::world::pro::{self, Status, money};
 use crate::world::seat::{Job, You};
@@ -123,7 +124,7 @@ fn the_agents_number_moves_with_what_his_client_wants_besides_money() {
         .iter()
         .filter(|&&i| w.people[i].pro.as_ref().unwrap().status == Status::Roster)
         .filter(|&&i| (4.0e6..15.0e6).contains(&nfl::market_read(&w, i).0))
-        .max_by(|&&a, &&b| moves(&w, a).total_cmp(&moves(&w, b)))
+        .max_by(|&&a, &&b| moves(&w, a).same_cmp(&moves(&w, b)))
         .unwrap();
     make_expiring(&mut w, t, i, 5);
     let f = nfl::want_factor(&w, i, t, nfl::TalkKind::ReSign);
@@ -520,7 +521,7 @@ fn a_man_wanted_on_another_53_turns_your_squad_down() {
             let c = w.people[i].pro.as_ref().unwrap();
             c.status == Status::Roster && c.out_weeks == 0 && c.contract.is_some()
         })
-        .max_by(|&a, &b| pro::grade(&w, t, a).total_cmp(&pro::grade(&w, t, b)))
+        .max_by(|&a, &b| pro::grade(&w, t, a).same_cmp(&pro::grade(&w, t, b)))
         .unwrap();
     let id = w.people[best].player.id;
     let c = w.people[best].pro.as_mut().unwrap();
@@ -788,7 +789,7 @@ fn every_clubs_cut_reads_its_coaches_calls() {
         men += desk.len();
         // The measure: who the coaches' word moves across the line.
         let mut by_desk = desk.clone();
-        by_desk.sort_by(|a, b| b.1.total_cmp(&a.1));
+        by_desk.sort_by(|a, b| b.1.same_cmp(&a.1));
         let (a, _, _) = pro::cut_split(&w, t, &by_desk);
         let (b, _, _) = pro::cut_split(&w, t, &cut);
         for &i in a.iter().filter(|i| !b.contains(i)) {
@@ -1010,7 +1011,7 @@ fn the_draft_hears_the_coaches_calls() {
     let (t, pos) = heard
         .iter()
         .filter(|c| c.club != you && c.starter && !c.pos.is_specialist() && c.need >= need(&w.nfl[c.club], c.pos))
-        .max_by(|a, b| (a.need + need(&w.nfl[a.club], a.pos)).total_cmp(&(b.need + need(&w.nfl[b.club], b.pos))))
+        .max_by(|a, b| (a.need + need(&w.nfl[a.club], a.pos)).same_cmp(&(b.need + need(&w.nfl[b.club], b.pos))))
         .map(|c| (c.club, c.pos))
         .expect("an AI club's starter's job carried by its coaches");
     let c = heard.iter().find(|c| c.club == t && c.pos == pos).unwrap().clone();

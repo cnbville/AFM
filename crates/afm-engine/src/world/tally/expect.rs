@@ -18,6 +18,7 @@
 #![allow(clippy::approx_constant)]
 
 use crate::player::Level;
+use crate::same::Same;
 
 /// The levels in `XRUSH` and `XYAC` order (as `XCOMP`'s).
 fn row(level: Level) -> usize {
@@ -222,7 +223,7 @@ pub fn xpass_features(
         on(down == 2),
         on(down == 3),
         on(down == 4),
-        togo.max(1.0).ln(),
+        togo.max(1.0).same_ln(),
         on(togo <= 2.0),
         to_goal / 100.0,
         on(to_goal <= 10.0),
@@ -263,7 +264,7 @@ pub const XPASS: [[f64; XPASS_TERMS]; 5] = [
 /// level's own play calling in that situation.
 pub fn pass_chance(level: Level, x: &[f64; XPASS_TERMS]) -> f64 {
     let z: f64 = XPASS[row(level)].iter().zip(x).map(|(b, x)| b * x).sum();
-    1.0 / (1.0 + (-z).exp())
+    1.0 / (1.0 + (-z).same_exp())
 }
 
 /// A scrimmage snap's expected pass rate, from the situation it was called

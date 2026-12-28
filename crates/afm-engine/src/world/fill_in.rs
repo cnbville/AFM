@@ -24,6 +24,7 @@
 //! goes by the NFL's. The sizes are proposed, not confirmed. Every draw is
 //! keyed.
 
+use crate::same::Same;
 use std::collections::BTreeMap;
 
 use super::World;
@@ -151,20 +152,20 @@ pub struct Case {
 /// The chance the new man keeps the job when the starter is healthy.
 pub fn chance(c: &Case) -> f64 {
     let qb = c.pos == Position::QB;
-    let x = if qb { BASE[0] } else { BASE[1] } + 0.5 * c.missed.max(1.0).ln()
-        - if qb { 0.2 } else { 0.6 } * c.starts.max(1.0).ln()
+    let x = if qb { BASE[0] } else { BASE[1] } + 0.5 * c.missed.max(1.0).same_ln()
+        - if qb { 0.2 } else { 0.6 } * c.starts.max(1.0).same_ln()
         - 0.7 * c.play[0]
         + 0.35 * c.play[1]
         + if qb { 0.75 } else { 0.0 } * (c.won - 0.5)
         - 0.08 * c.gap;
-    1.0 / (1.0 + (-x).exp())
+    1.0 / (1.0 + (-x).same_exp())
 }
 /// A quarterback's, and every other man's.
 const BASE: [f64; 2] = [-0.95, -1.3];
 
 /// The chance in a week that the staff goes back to the old starter.
 pub fn goes_back(gap: f64, play: f64) -> f64 {
-    1.0 / (1.0 + (3.7 - 0.05 * gap + 0.4 * play).exp())
+    1.0 / (1.0 + (3.7 - 0.05 * gap + 0.4 * play).same_exp())
 }
 
 /// A man's snaps weigh against this many of a usual starter's: two games.
@@ -307,7 +308,7 @@ pub(crate) fn after_game(w: &mut World, t: TeamKey, level: u16, l: &Look) {
         .filter(|&i| seen(w.people[i].player.id).is_none() && hurt(w, i))
         .map(|i| (super::qb_job::rated(&w.people[i].player), i))
         .collect();
-    out.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    out.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     for (rated, i) in out {
         let (id, pos) = (w.people[i].player.id, w.people[i].player.position);
         if now.iter().any(|f| f.out == id) {
@@ -317,7 +318,7 @@ pub(crate) fn after_game(w: &mut World, t: TeamKey, level: u16, l: &Look) {
             .men
             .iter()
             .filter(|m| m.pos == pos && m.start && !now.iter().any(|f| f.man == m.id))
-            .min_by(|a, b| a.rated.total_cmp(&b.rated).then(b.id.cmp(&a.id)));
+            .min_by(|a, b| a.rated.same_cmp(&b.rated).then(b.id.cmp(&a.id)));
         let Some(man) = weakest.filter(|m| m.rated < rated) else { continue };
         let last = old.iter().find(|f| f.out == id && !f.held);
         let fresh = Fill {

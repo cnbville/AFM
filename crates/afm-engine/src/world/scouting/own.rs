@@ -11,6 +11,7 @@
 //! Claude's, proposed, not confirmed (listed in `docs/game.md`, lane 8).
 
 use crate::calendar::date_text;
+use crate::same::Same;
 use crate::text::upper_first;
 use std::collections::HashMap;
 
@@ -1433,7 +1434,7 @@ pub fn flagged_worries(w: &World, id: u32) -> Vec<usize> {
             (depth > 0.0).then_some((depth, k))
         })
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.into_iter().take(WORRIES).map(|x| x.1).collect()
 }
 
@@ -1949,8 +1950,8 @@ fn hold_meeting(w: &mut World, d: Date, kind: &str) {
         if per.len() < 2 {
             continue;
         }
-        let hi = per.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
-        let lo = per.iter().copied().min_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
+        let hi = per.iter().copied().max_by(|a, b| a.1.same_cmp(&b.1)).unwrap();
+        let lo = per.iter().copied().min_by(|a, b| a.1.same_cmp(&b.1)).unwrap();
         if hi.1 - lo.1 < 4.0 {
             continue;
         }
@@ -2767,7 +2768,7 @@ pub(crate) fn ai_athletes(w: &mut World) {
         let best = spotted(w, h, eye, "Your staff")
             .into_iter()
             .filter(|a| a.truth >= 14.0)
-            .max_by(|a, b| a.truth.total_cmp(&b.truth));
+            .max_by(|a, b| a.truth.same_cmp(&b.truth));
         let Some(a) = best else { continue };
         let rel = w.high_schools[h].coach.map_or(10.0, |c| w.coaches[c].ability().relationships);
         if key_uniform(a.key ^ 0x5A7, season as u64) < yes_chance(&a, rel, season) {

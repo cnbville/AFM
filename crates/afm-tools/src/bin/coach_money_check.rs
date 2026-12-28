@@ -11,6 +11,7 @@
 //! full chance it leaves him), the history included.
 //! Usage: coach_money_check [scale] [history_years] [seed] [seasons] [out.csv]
 
+use afm_engine::same::Same;
 use afm_engine::world::coach::{Employer, Role};
 use afm_engine::world::data::Division;
 use afm_engine::world::finance::{college, nfl};
@@ -34,7 +35,7 @@ fn tier(w: &World, p: usize, year: i32) -> usize {
 }
 
 fn median(v: &mut [f64]) -> f64 {
-    v.sort_by(f64::total_cmp);
+    v.sort_by(f64::same_cmp);
     if v.is_empty() { 0.0 } else { v[v.len() / 2] }
 }
 
@@ -224,7 +225,7 @@ fn main() {
             median(&mut v) / 1e3
         };
         let mut res: Vec<f64> = rows.iter().map(|r| r.1.reserves as f64 / 1e3).collect();
-        res.sort_by(f64::total_cmp);
+        res.sort_by(f64::same_cmp);
         let q = |x: f64| res[((res.len() - 1) as f64 * x) as usize];
         let s = signed
             .get(&(*y, *t))

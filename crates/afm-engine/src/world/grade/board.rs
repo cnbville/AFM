@@ -11,6 +11,7 @@ use super::formula::{Grade, M, Table, points};
 use super::prices::{Graded, Prices, best};
 use crate::game::roster::{OffScheme, Shell};
 use crate::positions::{POSITION_COUNT, Position};
+use crate::same::Same;
 use crate::world::season::key_normal;
 use crate::world::systems::Installed;
 use crate::world::{DraftParts, DraftRead, Person, Stage, World};
@@ -51,7 +52,7 @@ const MARKS: [(f64, f64); 10] = [
 /// The board number of the log of a pick. A better man than the first pick
 /// goes on past it.
 pub(crate) fn number_at(log_pick: f64) -> f64 {
-    let at = |k: usize| (MARKS[k].0.ln(), MARKS[k].1);
+    let at = |k: usize| (MARKS[k].0.same_ln(), MARKS[k].1);
     let k = (1..MARKS.len() - 1).find(|&k| log_pick <= at(k).0).unwrap_or(MARKS.len() - 1);
     let ((x0, y0), (x1, y1)) = (at(k - 1), at(k));
     y0 + (y1 - y0) * (log_pick - x0) / (x1 - x0)
@@ -59,7 +60,7 @@ pub(crate) fn number_at(log_pick: f64) -> f64 {
 
 /// The log of the pick a board number stands for.
 pub(crate) fn log_pick(number: f64) -> f64 {
-    let at = |k: usize| (MARKS[k].0.ln(), MARKS[k].1);
+    let at = |k: usize| (MARKS[k].0.same_ln(), MARKS[k].1);
     let k = (1..MARKS.len() - 1).find(|&k| number >= at(k).1).unwrap_or(MARKS.len() - 1);
     let ((x0, y0), (x1, y1)) = (at(k - 1), at(k));
     x0 + (x1 - x0) * (number - y0) / (y1 - y0)
@@ -273,7 +274,7 @@ fn public(w: &World, class: &Class, people: &[usize], draft_year: i32) -> Vec<Ro
             (i, read, parts)
         })
         .collect();
-    rows.sort_by(|a, b| b.1.score.total_cmp(&a.1.score).then(a.0.cmp(&b.0)));
+    rows.sort_by(|a, b| b.1.score.same_cmp(&a.1.score).then(a.0.cmp(&b.0)));
     rows.into_iter()
         .enumerate()
         .map(|(k, (i, read, parts))| {
@@ -362,24 +363,24 @@ mod tests {
     #[test]
     fn a_number_and_its_pick_are_two_sides_of_one_scale() {
         for (pick, n) in MARKS {
-            assert!((number_at(f64::ln(pick)) - n).abs() < 1e-9);
+            assert!((number_at(f64::same_ln(pick)) - n).abs() < 1e-9);
         }
         for k in 0..200 {
-            let pick = 0.5 * 1.045f64.powi(k);
-            assert!((log_pick(number_at(pick.ln())) - pick.ln()).abs() < 1e-9, "pick {pick:.1}");
+            let pick = 0.5 * 1.045f64.same_powi(k);
+            assert!((log_pick(number_at(pick.same_ln())) - pick.same_ln()).abs() < 1e-9, "pick {pick:.1}");
         }
     }
 
     #[test]
     fn a_need_moves_a_man_up_and_a_set_quarterback_moves_him_down() {
-        let n = number_at(f64::ln(40.0));
+        let n = number_at(f64::same_ln(40.0));
         assert!((for_club(n, 0.0, 0.0) - n).abs() < 1e-9);
         assert!(for_club(n, 3.0, 0.0) > n);
         assert!(for_club(n, -1.5, 0.0) < n);
         assert!(for_club(n, 0.0, 1.5) < n);
         // The same need moves the 200th man of a class as many times over as
         // the 40th.
-        let up = |pick: f64| (log_pick(for_club(number_at(pick.ln()), 2.0, 0.0)) - pick.ln()).exp();
+        let up = |pick: f64| (log_pick(for_club(number_at(pick.same_ln()), 2.0, 0.0)) - pick.same_ln()).same_exp();
         assert!((up(40.0) - up(200.0)).abs() < 1e-9);
     }
 }

@@ -31,6 +31,7 @@
 
 use super::leads::{self, How, Lead};
 use crate::calendar::{Date, short_text};
+use crate::same::Same;
 use crate::world::folk::tips;
 use crate::world::scouting::reach;
 use crate::world::scouting::readers::{self, PERSONNEL};
@@ -259,7 +260,7 @@ pub fn cleared(w: &World) -> Vec<Pick> {
             .cmp(&claim(a))
             .then(proj(b).cmp(&proj(a)))
             .then(fits(b).cmp(&fits(a)))
-            .then(b.sort.at.total_cmp(&a.sort.at))
+            .then(b.sort.at.same_cmp(&a.sort.at))
             .then(a.kid.cmp(&b.kid))
     });
     v

@@ -19,6 +19,7 @@
 //! Looks never decide anything in the sim. The rates are Claude's estimates
 //! from real roster photos and the faces research (proposed, not confirmed).
 
+use crate::same::Same;
 use serde::{Serialize, Serializer};
 
 use super::ethnicity::Ethnicity;
@@ -587,7 +588,7 @@ fn fashion(world_seed: u32, s: usize, row: &[f64; 5], year: i32) -> f64 {
     let k = d.floor() as i32;
     let f = d - k as f64;
     let z = at(k) * (1.0 - f) + at(k + 1) * f;
-    floor * (z * (d / 1.5).min(1.0)).exp()
+    floor * (z * (d / 1.5).min(1.0)).same_exp()
 }
 
 impl HairStyle {

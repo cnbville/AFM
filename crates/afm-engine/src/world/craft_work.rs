@@ -9,6 +9,7 @@ use crate::calendar::Date;
 use crate::craft::{Craft, GONE, Point, Stage, Teach};
 use crate::game::stats::PlayRecord;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::coach::Group;
 use crate::world::folk::Team;
 use crate::world::season::key_uniform;
@@ -133,7 +134,7 @@ impl World {
                 (c, (1.0 + lost as f64) * (1.0 - m + m * (0.3 + 0.7 * w)))
             })
             .collect();
-        v.sort_by(|a, b| b.1.total_cmp(&a.1).then((a.0 as u8).cmp(&(b.0 as u8))));
+        v.sort_by(|a, b| b.1.same_cmp(&a.1).then((a.0 as u8).cmp(&(b.0 as u8))));
         v.into_iter().take(2).map(|x| x.0).collect()
     }
 

@@ -31,6 +31,7 @@ use super::readers::{self, COACH, PERSONNEL, Personnel, Staff};
 use super::{Kind, file};
 use crate::calendar::Date;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::coach::Group;
 use crate::world::folk::Team;
 use crate::world::needs::{self, Map};
@@ -120,7 +121,7 @@ impl Board {
     /// The men your staff's reads call fits, best first by its read.
     pub fn fits(&self) -> Vec<&Entrant> {
         let mut v: Vec<&Entrant> = self.entrants.iter().filter(|e| e.fit).collect();
-        v.sort_by(|a, b| b.mid().unwrap_or(0.0).total_cmp(&a.mid().unwrap_or(0.0)).then(a.i.cmp(&b.i)));
+        v.sort_by(|a, b| b.mid().unwrap_or(0.0).same_cmp(&a.mid().unwrap_or(0.0)).then(a.i.cmp(&b.i)));
         v
     }
 
@@ -185,7 +186,7 @@ fn entrants(w: &World, prog: usize, map: &Map) -> Vec<(usize, Position, f64, boo
         let worth = bar(map, pos).is_none_or(|b| centre + PASS_SD * sd >= b);
         v.push((i, pos, centre, worth));
     }
-    v.sort_by(|a, b| b.2.total_cmp(&a.2).then(w.people[a.0].player.id.cmp(&w.people[b.0].player.id)));
+    v.sort_by(|a, b| b.2.same_cmp(&a.2).then(w.people[a.0].player.id.cmp(&w.people[b.0].player.id)));
     v.dedup_by_key(|x| x.0);
     v
 }

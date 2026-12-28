@@ -9,6 +9,7 @@
 use crate::calendar::date_text;
 use crate::calendar::{Date, Kind, Loudness};
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::pro::{self, DeadWhy, Status, bargain, handshake, money, trades};
 
@@ -619,7 +620,7 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
     }
     let far = gives > 0.0 && gets < gives * 0.5;
     // Your offer beats his own price, not the other clubs': he says so.
-    let others = men.iter().max_by(|a, b| (a.1 - a.2).total_cmp(&(b.1 - b.2))).filter(|_| gets - own >= need).map_or(
+    let others = men.iter().max_by(|a, b| (a.1 - a.2).same_cmp(&(b.1 - b.2))).filter(|_| gets - own >= need).map_or(
         String::new(),
         |m| {
             let name = &w.people[m.0].name;
@@ -910,7 +911,7 @@ pub fn shop(w: &mut World, id: u32) -> Result<Vec<(usize, Vec<Pick>, f64)>, Stri
             out.push((o, picks, v));
         }
     }
-    out.sort_by(|a, b| b.2.total_cmp(&a.2));
+    out.sort_by(|a, b| b.2.same_cmp(&a.2));
     out.truncate(8);
     trades::shopping_rumor(w, i, me, w.today);
     Ok(out)

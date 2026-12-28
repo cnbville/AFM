@@ -15,6 +15,7 @@
 //! to school in a dead or quiet period.
 
 use afm_engine::calendar::short_text;
+use afm_engine::same::Same;
 use std::collections::HashMap;
 
 use afm_engine::calendar::{Date, Period, Weekday};
@@ -256,7 +257,7 @@ fn touches(w: &World, i: usize, promoted: bool) -> Vec<Touch> {
                 )
             })
             .collect();
-        cands.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        cands.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         for &(_, k) in cands.iter().take(reach) {
             let camp = camp_day(k, w.today.year());
             let invited = !senior && (2..=6).contains(&w.today.month()) && w.today <= camp;

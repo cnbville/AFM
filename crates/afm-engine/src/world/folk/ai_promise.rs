@@ -59,6 +59,7 @@
 //! Every size here is Claude's, proposed, not confirmed, except the ones
 //! that are P1's (confirmed 2026-11-14).
 
+use crate::same::Same;
 use rayon::prelude::*;
 use std::collections::{BTreeMap, HashMap};
 
@@ -472,7 +473,7 @@ fn first_season_end(w: &World, i: usize) -> Date {
 pub fn coach_odds(w: &World, j: usize, k: usize, until: Date) -> f64 {
     let years = (w.today.days_to(until).max(30) as f64 / 365.0).clamp(0.1, 6.0);
     let head = w.programs.get(j).and_then(|p| p.head_coach);
-    coach_year(w, k).powf(years) * head.map_or(1.0, |h| seat_odds(w, h, 0.8, 0.9))
+    coach_year(w, k).same_powf(years) * head.map_or(1.0, |h| seat_odds(w, h, 0.8, 0.9))
 }
 
 /// What head coach `h`'s seat takes off the odds: `on` when his boss has put
@@ -536,7 +537,7 @@ pub(crate) fn read_odds(w: &mut World) {
         .into_iter()
         .filter(|x| x.1.len() >= 8)
         .map(|(c, mut v)| {
-            v.sort_by(f64::total_cmp);
+            v.sort_by(f64::same_cmp);
             let cuts = (0..=20).map(|q| v[(q * (v.len() - 1)) / 20] as f32).collect();
             (c, cuts)
         })
@@ -788,7 +789,7 @@ pub(crate) fn stay(w: &mut World, i: usize, j: usize, others: &[f64]) -> Option<
     // How likely it looks to him: the man he must pass (the last starter
     // he'd beat) against his own view of himself.
     let mut sorted: Vec<f64> = others.to_vec();
-    sorted.sort_by(|a, b| b.total_cmp(a));
+    sorted.sort_by(|a, b| b.same_cmp(a));
     let bar = sorted.get(starters - 1).copied();
     let me = crate::world::people::self_view(p);
     let likely = bar.map_or(1.0, |b| 0.65 + 0.06 * (me - b - 1.0));

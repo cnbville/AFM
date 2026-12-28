@@ -1,6 +1,7 @@
 //! World trial 3: the debug dashboard export and full player pages, as JSON
 //! for the mock GUI and the player pages. Hidden values included: debug only.
 
+use afm_engine::same::Same;
 use std::collections::BTreeMap;
 
 use afm_engine::debug;
@@ -239,7 +240,7 @@ pub fn extras(w: &World, years: u32) -> Value {
             .collect();
         let top = |f: &dyn Fn(&PlayerSeason) -> f64| -> Vec<Value> {
             let mut v: Vec<(f64, u32, usize)> = rows.iter().map(|(id, s)| (f(s), *id, s.program)).collect();
-            v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
             v.iter()
                 .take(5)
                 .map(|&(val, id, prog)| {

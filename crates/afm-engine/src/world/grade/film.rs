@@ -10,6 +10,7 @@
 use super::duels::{self, Dropback, Edge, Pair, Solved};
 use super::formula::M;
 use crate::game::stats::{GameStats, PlayRecord, PlayType, facet};
+use crate::same::Same;
 use crate::world::season::key_normal;
 use std::collections::BTreeMap;
 
@@ -360,7 +361,7 @@ impl Film {
         s.snaps += 1.0;
         s.bad += f64::from(u8::from(p.bad_snap));
         if p.snap_time > 0.0 && !p.bad_snap {
-            let play = u64::from(p.n) ^ u64::from(p.hang.to_bits()) << 20 ^ p.kick_distance.to_bits();
+            let play = u64::from(p.n) ^ u64::from(p.hang.same_bits()) << 20 ^ p.kick_distance.same_bits();
             s.timed += 1.0;
             s.secs += f64::from(p.snap_time) + STOPWATCH * key_normal(play, u64::from(id));
         }

@@ -3,6 +3,7 @@
 //! own chart, and what a man about to be cut goes for.
 
 use super::finder::{mine, world};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::front_office::deals;
 use crate::world::pro::office::Mode;
@@ -79,7 +80,7 @@ fn a_rebuilding_club_keeps_a_star_it_will_win_with() {
         .flat_map(|t| w.clubs[t].roster.iter().map(move |&i| (t, i)))
         .filter(|&(_, i)| !w.people[i].player.position.is_specialist())
         .map(|(t, i)| (t, i, a_year(&w, t, i)))
-        .max_by(|a, b| a.2.total_cmp(&b.2))
+        .max_by(|a, b| a.2.same_cmp(&b.2))
         .unwrap();
     let (year, pay) = (w.year, 0.5 * market::worth(&w, t, i).1);
     let price = |w: &mut World, mode, age, years: i32| {

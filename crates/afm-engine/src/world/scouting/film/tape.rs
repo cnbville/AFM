@@ -17,6 +17,7 @@ use crate::game::sim::Frame;
 use crate::game::stats::{BlockRep, PlayType};
 use crate::game::{GamePlayer, GameSetup, GameTeam, PlayRecord, play_game};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::season::key_uniform;
 use crate::world::{Stage, World};
 
@@ -455,7 +456,7 @@ fn opponents(w: &World, kin: Kin, salt: u64) -> Vec<(String, GameTeam)> {
         Kin::Club(t) => (0..w.nfl.len()).filter(|&o| o != t).collect(),
     };
     // A fixed draw of three, by the season and him.
-    picks.sort_by(|a, b| key_uniform(salt, *a as u64).total_cmp(&key_uniform(salt, *b as u64)));
+    picks.sort_by(|a, b| key_uniform(salt, *a as u64).same_cmp(&key_uniform(salt, *b as u64)));
     let mut out = Vec::new();
     for o in picks {
         if out.len() >= 3 {
@@ -478,7 +479,7 @@ fn opponents(w: &World, kin: Kin, salt: u64) -> Vec<(String, GameTeam)> {
 /// A team's strength: its 22 best at their own spots.
 fn strength(t: &GameTeam) -> f32 {
     let mut v: Vec<f64> = t.players.iter().map(|g| g.overall_at(g.position)).collect();
-    v.sort_by(|a, b| b.total_cmp(a));
+    v.sort_by(|a, b| b.same_cmp(a));
     let n = v.len().clamp(1, 22);
     (v.iter().take(n).sum::<f64>() / n as f64) as f32
 }
@@ -1236,7 +1237,7 @@ pub(crate) fn job_on(
     for w2 in fr.windows(2) {
         let (a, b) = (&w2[0].players[mi], &w2[1].players[mi]);
         let dt = (w2[1].t - w2[0].t).max(0.05) as f32;
-        let v = ((b.1 - a.1).powi(2) + (b.2 - a.2).powi(2)).sqrt() / dt;
+        let v = ((b.1 - a.1).same_powi(2) + (b.2 - a.2).same_powi(2)).sqrt() / dt;
         if v < 13.0 {
             speed = speed.max(v);
         }
@@ -1247,7 +1248,7 @@ pub(crate) fn job_on(
         && release.filter(|&k| k > 0).is_some_and(|k| {
             let (a, b) = (&fr[k - 1].players[mi], &fr[k].players[mi]);
             let dt = (fr[k].t - fr[k - 1].t).max(0.05) as f32;
-            ((b.1 - a.1).powi(2) + (b.2 - a.2).powi(2)).sqrt() / dt > 3.0
+            ((b.1 - a.1).same_powi(2) + (b.2 - a.2).same_powi(2)).sqrt() / dt > 3.0
         });
     // Flat out: within a tenth of his top speed, where his speed shows.
     let flat_out = vmax > 0.0 && speed >= 0.9 * vmax;
@@ -1309,11 +1310,11 @@ pub(crate) fn job_on(
         .collect();
     let trailing = match (held_by.first(), held_by.last()) {
         (Some(&(k0, h0)), Some(&(k1, h1))) if k1 > k0 => {
-            let way = (fr[k1].players[h1].1 - fr[k0].players[h0].1).signum();
+            let way = (fr[k1].players[h1].1 - fr[k0].players[h0].1).same_signum();
             held_by.iter().any(|&(k, h)| {
                 let (c, me) = (fr[k].players[h], fr[k].players[mi]);
                 let past = (c.1 - me.1) * way;
-                let dist = ((c.1 - me.1).powi(2) + (c.2 - me.2).powi(2)).sqrt();
+                let dist = ((c.1 - me.1).same_powi(2) + (c.2 - me.2).same_powi(2)).sqrt();
                 let on_block = fr[k].poses.get(mi).is_some_and(|p| p.act == Act::Engaged);
                 (past > 4.0 && dist > 8.0) || (on_block && past > 1.5)
             })
@@ -1411,9 +1412,9 @@ fn facing(
             .enumerate()
             .filter(|(_, x)| pos_of(x.0).is_some_and(|q| q.0 != side))
             .min_by(|a, b| {
-                let da = (a.1.1 - mx).powi(2) + (a.1.2 - my).powi(2);
-                let db = (b.1.1 - mx).powi(2) + (b.1.2 - my).powi(2);
-                da.total_cmp(&db)
+                let da = (a.1.1 - mx).same_powi(2) + (a.1.2 - my).same_powi(2);
+                let db = (b.1.1 - mx).same_powi(2) + (b.1.2 - my).same_powi(2);
+                da.same_cmp(&db)
             })
             .map(|x| x.0)
     })
@@ -2427,7 +2428,7 @@ fn call_of(
                     .players
                     .iter()
                     .filter(|o| pos_of(o.0).is_some_and(|q| q.0 != side))
-                    .map(|o| ((o.1 - x).powi(2) + (o.2 - y).powi(2)).sqrt())
+                    .map(|o| ((o.1 - x).same_powi(2) + (o.2 - y).same_powi(2)).sqrt())
                     .fold(99.0f32, f32::min);
                 let third = third_of(place(x, y).0);
                 if best.is_none_or(|b| sep > b.0) {
@@ -2696,12 +2697,12 @@ pub fn cut_for(tape: &Tape, c: Cut, n: usize, ask: &[u8], old: &[bool]) -> Vec<u
             let g = games
                 .iter()
                 .copied()
-                .max_by(|a, b| tape.games[*a as usize].strength.total_cmp(&tape.games[*b as usize].strength))
+                .max_by(|a, b| tape.games[*a as usize].strength.same_cmp(&tape.games[*b as usize].strength))
                 .unwrap_or(0);
             (0..snaps.len()).filter(|&k| snaps[k].game == g).collect()
         }
         Cut::WorstGame => {
-            let g = games.iter().copied().min_by(|a, b| game_score(*a).total_cmp(&game_score(*b))).unwrap_or(0);
+            let g = games.iter().copied().min_by(|a, b| game_score(*a).same_cmp(&game_score(*b))).unwrap_or(0);
             (0..snaps.len()).filter(|&k| snaps[k].game == g).collect()
         }
         Cut::Ours => (0..snaps.len()).collect(),

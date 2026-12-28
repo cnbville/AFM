@@ -22,6 +22,7 @@
 use super::{K, open_id, open_of, pid, player_spot, pname, ran, s_player, team_of, tell};
 use crate::player::PlayingTime;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::data::Division;
 use crate::world::storylines::{Story, fact, pi};
 use crate::world::{Stage, World};
@@ -66,7 +67,7 @@ fn band(pos: Position, per_slot: usize) -> usize {
 /// his rank among the candidates at his spot (ties by id).
 pub(crate) fn ranked(mut cands: Vec<(usize, u32, Position, f64, f64, f64)>) -> Vec<Read> {
     let top_ten = |mut v: Vec<f64>| {
-        v.sort_by(|a, b| b.total_cmp(a));
+        v.sort_by(|a, b| b.same_cmp(a));
         let top = &v[..v.len().min(10)];
         (top.iter().sum::<f64>() / top.len().max(1) as f64).max(1.0)
     };
@@ -81,7 +82,7 @@ pub(crate) fn ranked(mut cands: Vec<(usize, u32, Position, f64, f64, f64)>) -> V
         let bf = top_ten(at.iter().map(|c| c.4).collect());
         let mut reads: Vec<(f64, u32, usize)> =
             at.iter().map(|c| ((1.0 - c.5) * c.3 / bs + c.5 * c.4 / bf, c.1, c.0)).collect();
-        reads.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        reads.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         out.extend(reads.into_iter().enumerate().map(|(r, (_, id, i))| Read { i, id, pos, rank: r + 1 }));
     }
     out

@@ -4,6 +4,7 @@
 //! the offers, your staff's ranges and your own chart's points.
 
 use afm_engine::calendar::{Date, day_text, zone};
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::front_office::{self as fo, deals, finder};
 use afm_engine::world::pro::{self, bargain, handshake, money};
@@ -330,7 +331,7 @@ fn view(w: &World, args: &Value) -> Reply {
                 .filter(|b| b.state == finder::State::Offer)
                 .max_by(|a, b| {
                     let worth = |x: &finder::Bid| x.package.as_ref().map_or(0.0, |p| p.worth);
-                    worth(a).total_cmp(&worth(b)).then(b.club.cmp(&a.club))
+                    worth(a).same_cmp(&worth(b)).then(b.club.cmp(&a.club))
                 })
                 .map(|b| b.club)
         });
@@ -354,7 +355,7 @@ fn view(w: &World, args: &Value) -> Reply {
                     (truth, believe, v)
                 })
                 .collect();
-            rivals.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.total_cmp(&a.1)));
+            rivals.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.same_cmp(&a.1)));
             let rivals: Vec<Value> = rivals.into_iter().map(|x| x.2).collect();
             out["talk"] = json!({
                 "club": c, "team": views::team_brief(w, TeamRef::Nfl(c)), "gm": w.clubs[c].office.gm.name,

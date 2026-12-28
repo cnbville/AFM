@@ -10,6 +10,7 @@ use crate::player::{Level, Player, PlayingTime, ProspectOptions, generate_prospe
 use crate::positions::Position;
 use crate::results::{self, Dice, Ledger, Man, Mode, Read};
 use crate::rng::Rng;
+use crate::same::Same;
 use crate::world::season::{depth_chart, reps_read, sat_season, your_order};
 use crate::world::{Reps, Stage};
 
@@ -485,7 +486,7 @@ fn replaced_dice_keep_the_average() {
             .collect()
     };
     let (today, replaced) = (gains(None), gains(Some(Mode { dice: Dice::Replaced, ..Mode::default() })));
-    let sd = |v: &[f64]| (v.iter().map(|x| (x - mean(v)).powi(2)).sum::<f64>() / v.len() as f64).sqrt();
+    let sd = |v: &[f64]| (v.iter().map(|x| (x - mean(v)).same_powi(2)).sum::<f64>() / v.len() as f64).sqrt();
     eprintln!(
         "a year with no games read: today {:+.2} (sd {:.2}), dice replaced {:+.2} (sd {:.2})",
         mean(&today),
@@ -638,7 +639,7 @@ fn a_band_that_spreads_wider_than_the_fit_stays_inside_the_seasons_limit() {
     // (seed 92), and results moved them about 3 points a season.
     let (on, fit_only) = (Mode::default(), Mode { spread: false, ..Mode::default() });
     let limit = results::CHANGE / 2.0;
-    let sd = |v: &[f64]| (v.iter().map(|x| (x - mean(v)).powi(2)).sum::<f64>() / v.len() as f64).sqrt();
+    let sd = |v: &[f64]| (v.iter().map(|x| (x - mean(v)).same_powi(2)).sum::<f64>() / v.len() as f64).sqrt();
     // A band that plays as the fit says is weighed as before.
     let (plain, over) = band_seasons(1.0, &on);
     let (plain_fit, at_fit) = band_seasons(1.0, &fit_only);

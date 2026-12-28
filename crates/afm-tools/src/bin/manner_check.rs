@@ -7,6 +7,7 @@
 //! points; and the firings for cause in the history against the real rate.
 //! Usage: manner_check [scale] [history_years] [seed]
 
+use afm_engine::same::Same;
 use std::collections::BTreeMap;
 
 use afm_engine::world::coach::Employer;
@@ -68,7 +69,7 @@ fn main() {
             n += 1;
         }
     }
-    fits.sort_by(|a, b| a.total_cmp(b));
+    fits.sort_by(|a, b| a.same_cmp(b));
     let q = |x: f64| fits.get(((fits.len() as f64 - 1.0) * x) as usize).copied().unwrap_or(0.0);
     let list: Vec<String> =
         by.iter().map(|(k, v)| format!("{k} {:.1}%", 100.0 * *v as f64 / n.max(1) as f64)).collect();
@@ -89,7 +90,7 @@ fn main() {
 
     // 3. The staff offers' pull.
     let mut pulls: Vec<f64> = (0..w.coaches.len()).filter_map(|c| manner::offer_pull(&w, c).map(|x| x.0)).collect();
-    pulls.sort_by(|a, b| a.total_cmp(b));
+    pulls.sort_by(|a, b| a.same_cmp(b));
     let staff =
         w.coaches.iter().filter(|c| c.job.is_some_and(|j| j.role != afm_engine::world::coach::Role::HeadCoach)).count();
     let out = pulls.iter().filter(|&&x| x > 0.0).count();
@@ -110,7 +111,7 @@ fn main() {
             rf.push(manner::recruit_fit(&w, c, p));
         }
     }
-    rf.sort_by(|a, b| a.total_cmp(b));
+    rf.sort_by(|a, b| a.same_cmp(b));
     let rq = |x: f64| rf.get(((rf.len() as f64 - 1.0) * x) as usize).copied().unwrap_or(0.0);
     println!(
         "Recruits ({}) on an FBS head coach's manner, in head-coach points (skill 1-20): 10th {:+.2}, median {:+.2}, 90th {:+.2}",

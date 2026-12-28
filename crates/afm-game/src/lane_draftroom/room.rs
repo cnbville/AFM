@@ -4,6 +4,7 @@
 //! yours, your needs, the trade calls priced on your GM's chart and the
 //! picks so far against your board.
 
+use afm_engine::same::Same;
 use std::collections::{HashMap, HashSet};
 
 use afm_engine::positions::Position;
@@ -38,14 +39,14 @@ pub(crate) fn own_needs(w: &World) -> Vec<(String, f64)> {
             None => by.push((j.pos.name().to_string(), j.asks())),
         }
     }
-    by.sort_by(|a, b| b.1.total_cmp(&a.1));
+    by.sort_by(|a, b| b.1.same_cmp(&a.1));
     by
 }
 
 /// A club's top needs as anyone reads them off its depth chart.
 fn public_needs(w: &World, run: &afm_engine::world::DraftRun, club: usize) -> Vec<&'static str> {
     let mut v: Vec<(f64, Position)> = DRAFT_POS.iter().map(|&p| (sim::need(w, run, club, p), p)).collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0));
     v.into_iter().filter(|x| x.0 > 0.0).take(3).map(|x| x.1.name()).collect()
 }
 

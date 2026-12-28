@@ -19,6 +19,7 @@
 //! reads scores, the schedule, the production back and the recruiting
 //! stars (`world::power`).
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
@@ -873,7 +874,7 @@ fn share_rows(t: &teams::Season, prefix: &str, total: f64, order: &[&str]) -> Ve
         .collect();
     rows.sort_by(|a, b| {
         let at = |k: &str| order.iter().position(|o| *o == k).unwrap_or(usize::MAX);
-        at(&a.0).cmp(&at(&b.0)).then(b.1.total_cmp(&a.1))
+        at(&a.0).cmp(&at(&b.0)).then(b.1.same_cmp(&a.1))
     });
     rows.into_iter()
         .map(|(k, n, pass, epa)| {
@@ -944,7 +945,7 @@ pub(super) fn tendencies(w: &World, tier: Tier, team: usize, year: i32, me: &Sq,
         })
         .collect();
     let mut calls: Vec<(String, f64)> = cov.into_iter().collect();
-    calls.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    calls.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     let blitz: Vec<Value> = (1..=4)
         .map(|dn| {
             let label = ["1st down", "2nd down", "3rd down", "4th down"][dn - 1];

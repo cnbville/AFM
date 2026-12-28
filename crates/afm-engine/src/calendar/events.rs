@@ -31,6 +31,7 @@
 //! or team adds its refs.
 
 use super::date::{Date, Moment};
+use crate::same::Same;
 use std::collections::BTreeMap;
 
 /// How loud a moment is (topic 8): small is a news line, medium an inbox
@@ -439,7 +440,7 @@ impl Calendar {
                 continue;
             }
             let days = p.opened.date.days_to(p.due.date).max(1) as f64;
-            let survive = (1.0 - p.fall_apart_per_day).powf(days);
+            let survive = (1.0 - p.fall_apart_per_day).same_powf(days);
             let outcome = if roll() < survive { Outcome::Answered } else { Outcome::FellApart };
             self.resolved.push((p.clone(), now, outcome.clone()));
             out.push((p, outcome));

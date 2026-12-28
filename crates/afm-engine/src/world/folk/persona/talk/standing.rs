@@ -28,6 +28,7 @@ use super::super::Them;
 use super::super::makeup;
 use super::super::wants::Kind;
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::eligibility as el;
 use crate::world::folk::{self as folk, Team, facts};
@@ -587,7 +588,7 @@ fn push_words(w: &World, i: usize, k: usize, v: Voice) -> Option<String> {
 /// A list of schools with their levels and what each has done, the best
 /// name first, the rest counted.
 fn schools_list(w: &World, i: usize, mut schools: Vec<usize>, v: Voice) -> String {
-    schools.sort_by(|&a, &b| w.programs[b].prestige.total_cmp(&w.programs[a].prestige).then(a.cmp(&b)));
+    schools.sort_by(|&a, &b| w.programs[b].prestige.same_cmp(&w.programs[a].prestige).then(a.cmp(&b)));
     let named: Vec<String> = schools
         .iter()
         .take(OFFERS_NAMED)
@@ -699,7 +700,7 @@ fn recruitment(w: &World, i: usize, v: Voice) -> Vec<String> {
     out.extend(days(w, i, v));
     let Some(j) = j else { return out };
     let school = w.program_name(j);
-    let best = others.iter().copied().max_by(|&a, &b| w.programs[a].prestige.total_cmp(&w.programs[b].prestige));
+    let best = others.iter().copied().max_by(|&a, &b| w.programs[a].prestige.same_cmp(&w.programs[b].prestige));
     let your = v.your();
     out.push(match (yours, reach(w, i, j, false), best) {
         (true, _, None) => {

@@ -29,6 +29,7 @@
 use super::claims::{Ear, Group, Tier};
 use crate::calendar::Date;
 use crate::player::PlayingTime;
+use crate::same::Same;
 use crate::world::program::GradeCat;
 use crate::world::{Person, World};
 
@@ -381,7 +382,7 @@ pub(crate) fn one_step_rated(
             (truth + sd * crate::game::talk::normal(seed, k as u64), k)
         })
         .collect();
-    read.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    read.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut c = Case::new(j);
     for (n, &(r, k)) in read.iter().enumerate().take(points.max(1)) {
         if n > 0 && r <= CLEAR {
@@ -397,7 +398,7 @@ pub(crate) fn one_step_rated(
 /// staff brings back when you hand it a talk).
 pub(crate) fn covered(c: &Case) -> Vec<Group> {
     let mut v: Vec<Group> = Group::ALL.into_iter().filter(|&g| c.has(g)).collect();
-    v.sort_by(|a, b| c.groups[*b as usize].total_cmp(&c.groups[*a as usize]).then(a.cmp(b)));
+    v.sort_by(|a, b| c.groups[*b as usize].same_cmp(&c.groups[*a as usize]).then(a.cmp(b)));
     v
 }
 
@@ -447,7 +448,7 @@ pub fn unsettle(w: &World, i: usize, j: usize, c: usize) -> String {
             })
         })
         .collect();
-    ways.sort_by(|a, b| a.0.cmp(&b.0).then(b.2.total_cmp(&a.2)).then(a.3.cmp(&b.3)));
+    ways.sort_by(|a, b| a.0.cmp(&b.0).then(b.2.same_cmp(&a.2)).then(a.3.cmp(&b.3)));
     ways.truncate(UNSETTLE_MOST);
     // What your case could still add at its best (each new point at most
     // the top of a point's range, the whole case under its cap), against

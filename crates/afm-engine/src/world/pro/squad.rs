@@ -8,6 +8,7 @@ use super::{DeadWhy, Status, market, money};
 use crate::calendar::Date;
 use crate::league::depth_slots;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::season::{key_normal, key_uniform};
 
@@ -87,7 +88,7 @@ pub(crate) fn elevate(w: &World, t: usize, out: &mut Vec<(usize, bool)>) {
             .copied()
             .filter(|&(i, _)| w.people[i].player.position == pos && !out.iter().any(|x| x.0 == i))
             .collect();
-        here.sort_by(|a, b| b.1.total_cmp(&a.1));
+        here.sort_by(|a, b| b.1.same_cmp(&a.1));
         for (i, _) in here.into_iter().take((s.starters + s.rotation - have).min(per_game - used)) {
             out.push((i, false));
             used += 1;
@@ -102,7 +103,7 @@ pub(crate) fn elevate(w: &World, t: usize, out: &mut Vec<(usize, bool)>) {
     while used < per_game {
         let free: Vec<&(usize, f64)> = squad.iter().filter(|x| !out.iter().any(|y| y.0 == x.0)).collect();
         if out.len() < limit {
-            let Some(&&(i, _)) = free.iter().max_by(|a, b| a.1.total_cmp(&b.1)) else { break };
+            let Some(&&(i, _)) = free.iter().max_by(|a, b| a.1.same_cmp(&b.1)) else { break };
             out.push((i, false));
             used += 1;
             continue;
@@ -128,7 +129,7 @@ pub(crate) fn elevate(w: &World, t: usize, out: &mut Vec<(usize, bool)>) {
         let best = free
             .iter()
             .filter(|x| TEAMS_SPOTS.contains(&w.people[x.0].player.position))
-            .max_by(|a, b| a.1.total_cmp(&b.1));
+            .max_by(|a, b| a.1.same_cmp(&b.1));
         match (weakest, best) {
             (Some((k, v)), Some(&&(i, g))) if g > v + 1.0 => {
                 out[k] = (i, false);
@@ -177,7 +178,7 @@ pub(crate) fn poach(w: &mut World, d: Date) -> bool {
     for &t in &teams {
         let mut squad: Vec<usize> =
             w.clubs[t].roster.iter().copied().filter(|&i| healthy(w, i, Status::PracticeSquad)).collect();
-        squad.sort_by(|&a, &b| super::grade(w, t, b).total_cmp(&super::grade(w, t, a)));
+        squad.sort_by(|&a, &b| super::grade(w, t, b).same_cmp(&super::grade(w, t, a)));
         // Your four are the ones you protect (lane 10).
         if let Some(mine) = crate::world::front_office::roster::protected(w, t) {
             let mut kept = 0;
@@ -215,7 +216,7 @@ pub(crate) fn poach(w: &mut World, d: Date) -> bool {
         }
     }
     for list in street.iter_mut() {
-        list.sort_by(|a, b| b.0.total_cmp(&a.0));
+        list.sort_by(|a, b| b.0.same_cmp(&a.0));
         list.truncate(3);
     }
     let limit = w.rules.nfl_roster as usize;
@@ -243,7 +244,7 @@ pub(crate) fn poach(w: &mut World, d: Date) -> bool {
                 .copied()
                 .filter(|&i| w.people[i].player.position == pos && healthy(w, i, Status::PracticeSquad))
                 .map(|i| (i, market::worth(w, t, i).0 + upside(w, i) + 1.0))
-                .max_by(|a, b| a.1.total_cmp(&b.1));
+                .max_by(|a, b| a.1.same_cmp(&b.1));
             let theirs = open
                 .iter()
                 .filter(|&&(from, i)| from != t && w.people[i].player.position == pos)
@@ -251,7 +252,7 @@ pub(crate) fn poach(w: &mut World, d: Date) -> bool {
                     let noise = 0.6 * key_normal(w.options.seed as u64 ^ 0x9AC4 ^ d.0 as u64, i as u64);
                     (from, i, market::worth(w, t, i).0 + upside(w, i) + noise)
                 })
-                .max_by(|a, b| a.2.total_cmp(&b.2));
+                .max_by(|a, b| a.2.same_cmp(&b.2));
             let vet = street[pos.index()]
                 .iter()
                 .map(|&(_, j)| {
@@ -447,7 +448,7 @@ pub(crate) fn refill_squads(w: &mut World, d: Date) -> bool {
         }
     }
     let best = |w: &World, mut v: Vec<usize>, n: usize| {
-        v.sort_by(|&a, &b| w.people[b].player.overall().total_cmp(&w.people[a].player.overall()));
+        v.sort_by(|&a, &b| w.people[b].player.overall().same_cmp(&w.people[a].player.overall()));
         v.truncate(n);
         v
     };
@@ -478,7 +479,7 @@ pub(crate) fn refill_squads(w: &mut World, d: Date) -> bool {
                             && squad_room(w, t, pool[k])
                             && squad_fits(w, t, pos, on[pos.index()], size, strict)
                     })
-                    .max_by(|&a, &b| super::grade(w, t, pool[a]).total_cmp(&super::grade(w, t, pool[b])))
+                    .max_by(|&a, &b| super::grade(w, t, pool[a]).same_cmp(&super::grade(w, t, pool[b])))
             };
             let Some(k) = pick(true).or_else(|| pick(false)) else {
                 break;

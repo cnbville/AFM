@@ -26,6 +26,16 @@ impl std::ops::AddAssign for Line {
     }
 }
 
+/// Our own order for decimals (`afm_engine::same::Same`), known by its name.
+trait Same {
+    fn same_cmp(&self, o: &Self) -> std::cmp::Ordering;
+}
+impl Same for f64 {
+    fn same_cmp(&self, o: &f64) -> std::cmp::Ordering {
+        self.partial_cmp(o).unwrap()
+    }
+}
+
 struct Coach {
     ties: HashMap<u32, f64>,
     best: Vec<f64>,
@@ -191,7 +201,7 @@ fn from_a_field(c: &Coach) -> f64 {
     c.best.iter().sum() // BAD
 }
 fn calmed(c: &mut Coach) -> f64 {
-    c.calm.sort_by(f64::total_cmp);
+    c.calm.sort_by(f64::same_cmp);
     c.calm.iter().sum()
 }
 fn its_neighbour(m: &HashMap<u32, f64>, mut rows: Vec<f64>) -> f64 {
@@ -246,7 +256,7 @@ fn sorted_first(m: &HashMap<u32, f64>) -> f64 {
     v.iter().map(|(_, x)| **x).sum()
 }
 fn put_in_order(v: &mut Vec<f64>) {
-    v.sort_by(f64::total_cmp);
+    v.sort_by(f64::same_cmp);
 }
 fn sorted_by_a_helper(m: &HashMap<u32, f64>) -> f64 {
     let mut v: Vec<f64> = m.values().copied().collect();
@@ -260,7 +270,7 @@ fn best_ten(m: &HashMap<u32, f64>) -> Vec<f64> {
     }
     by.iter_mut()
         .map(|v| {
-            v.sort_by(|a, b| b.total_cmp(a));
+            v.sort_by(|a, b| b.same_cmp(a));
             let top = &v[..v.len().min(10)];
             top.iter().sum::<f64>()
         })
@@ -272,7 +282,7 @@ fn sorted_groups(m: &HashMap<u32, f64>) -> f64 {
         by.entry(state(*k)).or_default().push(*x);
     }
     for v in by.values_mut() {
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
     }
     by.values().map(|v| v.iter().sum::<f64>()).sum()
 }
@@ -351,7 +361,7 @@ fn best_by_key(m: &HashMap<Id, u32>) -> Option<Id> {
 }
 fn sorted_by_score(m: &HashMap<Id, f64>) -> Vec<(Id, f64)> {
     let mut v: Vec<(Id, f64)> = m.iter().map(|(k, s)| (*k, *s)).collect();
-    v.sort_by(|a, b| b.1.total_cmp(&a.1)); // BAD
+    v.sort_by(|a, b| b.1.same_cmp(&a.1)); // BAD
     v
 }
 fn sorted_rows(m: &HashMap<Id, u32>) -> Vec<Row> {
@@ -373,12 +383,12 @@ fn sorted_groups_by_score(men: &HashMap<Id, Man>) -> BTreeMap<u32, Vec<(f64, Id)
         by.entry(x.state).or_default().push((x.score, *id));
     }
     for v in by.values_mut() {
-        v.sort_by(|a, b| b.0.total_cmp(&a.0)); // BAD
+        v.sort_by(|a, b| b.0.same_cmp(&a.0)); // BAD
     }
     by
 }
 fn top(v: &mut Vec<(Id, f64)>) {
-    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1));
 }
 fn sorted_in_a_helper(m: &HashMap<Id, f64>) -> Vec<(Id, f64)> {
     let mut v: Vec<(Id, f64)> = m.iter().map(|(k, s)| (*k, *s)).collect();
@@ -446,13 +456,13 @@ fn any_past_three(m: &HashMap<Id, f64>, me: Id) -> Option<Id> {
 }
 fn one_state_by_score(m: &HashMap<(u32, Id), f64>, state: u32) -> Vec<(f64, u32, Id)> {
     let mut v: Vec<(f64, u32, Id)> = m.iter().filter(|(k, _)| k.0 == state).map(|(k, s)| (*s, k.0, k.1)).collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1))); // BAD
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1))); // BAD
     v
 }
 fn one_or_the_other(m: &HashMap<Id, (u32, f64)>) -> Option<Id> {
     m.iter() // BAD
         .map(|(k, x)| if x.0 > 3 { (x.1, k.0) } else { (x.1, x.0) })
-        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .max_by(|a, b| a.0.same_cmp(&b.0))
         .map(|x| Id(x.1))
 }
 fn no_reason_for_a_tie(m: &HashMap<Id, f64>) -> Option<Id> {
@@ -485,17 +495,17 @@ fn dice(m: &mut HashMap<Id, f64>, rng: &mut Rng) {
 // Ties that are settled.
 
 fn best_with_a_key(m: &HashMap<Id, f64>) -> Option<Id> {
-    m.iter().max_by(|a, b| a.1.total_cmp(b.1).then(b.0.cmp(a.0))).map(|(k, _)| *k)
+    m.iter().max_by(|a, b| a.1.same_cmp(b.1).then(b.0.cmp(a.0))).map(|(k, _)| *k)
 }
 fn best_with_a_tuple(m: &HashMap<Id, u32>) -> Option<Id> {
     m.iter().max_by_key(|(k, n)| (**n, std::cmp::Reverse(**k))).map(|(k, _)| *k)
 }
 fn best_by_names(m: &HashMap<Id, f64>) -> Option<Id> {
-    m.iter().map(|(k, s)| (*s, k)).max_by(|(a, i), (b, j)| a.total_cmp(b).then_with(|| j.0.cmp(&i.0))).map(|x| *x.1)
+    m.iter().map(|(k, s)| (*s, k)).max_by(|(a, i), (b, j)| a.same_cmp(b).then_with(|| j.0.cmp(&i.0))).map(|x| *x.1)
 }
 fn sorted_with_a_key(m: &HashMap<Id, f64>) -> Vec<(Id, f64)> {
     let mut v: Vec<(Id, f64)> = m.iter().map(|(k, s)| (*k, *s)).collect();
-    v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     v
 }
 fn rows_with_a_key(m: &HashMap<Id, u32>) -> Vec<Row> {
@@ -520,7 +530,7 @@ fn all_of_it(m: &HashMap<Id, (u32, u32)>) -> Vec<(u32, u32)> {
 }
 fn men_by_id(m: &HashMap<Id, Man>) -> Vec<&Man> {
     let mut v: Vec<&Man> = m.values().filter(|x| x.score > 0.2).collect();
-    v.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.id.cmp(&b.id)));
+    v.sort_by(|a, b| b.score.same_cmp(&a.score).then(a.id.cmp(&b.id)));
     v
 }
 fn groups_with_a_key(men: &HashMap<Id, Man>) -> BTreeMap<u32, Vec<(f64, Id)>> {
@@ -529,7 +539,7 @@ fn groups_with_a_key(men: &HashMap<Id, Man>) -> BTreeMap<u32, Vec<(f64, Id)>> {
         by.entry(x.state).or_default().push((x.score, *id));
     }
     for v in by.values_mut() {
-        v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     }
     by
 }
@@ -579,12 +589,12 @@ fn turned_round(m: &HashMap<Id, Man>) -> HashMap<Id, u32> {
     by
 }
 fn from_an_ordered_list(v: &mut Vec<(Id, f64)>) -> Option<Id> {
-    v.sort_by(|a, b| b.1.total_cmp(&a.1));
-    v.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
+    v.sort_by(|a, b| b.1.same_cmp(&a.1));
+    v.iter().max_by(|a, b| a.1.same_cmp(&b.1)).map(|x| x.0)
 }
 fn one_year(m: &HashMap<(u32, Id), f64>, year: u32) -> Vec<(Id, f64)> {
     let mut v: Vec<(Id, f64)> = m.iter().filter(|(k, _)| k.0 == year).map(|(k, s)| (k.1, *s)).collect();
-    v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     v
 }
 fn the_one(m: &HashMap<Id, f64>, me: Id) -> Option<f64> {

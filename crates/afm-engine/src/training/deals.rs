@@ -18,6 +18,7 @@ mod tests;
 use crate::calendar::Date;
 use crate::calendar::anchors::league_year_day;
 use crate::player::{Personality, Trait};
+use crate::same::Same;
 use crate::world::Person;
 use crate::world::pro::money::{Contract, Kind};
 
@@ -57,7 +58,7 @@ pub fn after_a_big_deal(p: &Personality) -> f64 {
 /// 2026), so no screen, file, agent or talk reads this until that attribute
 /// is built.
 pub fn would_do(p: &Personality) -> &'static str {
-    let left = after_a_big_deal(p).exp();
+    let left = after_a_big_deal(p).same_exp();
     if left > 0.97 {
         "He'd be the same man the day after he signs."
     } else if left > 0.9 {

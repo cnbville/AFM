@@ -1,6 +1,7 @@
 //! Coaches (topic 3): a hidden ability split into parts, a public reputation
 //! that lags behind it, a personality, a career arc and a coaching tree.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use super::ethnicity::Ethnicity;
@@ -658,7 +659,7 @@ pub fn generate_coach_as(
         .iter()
         .copied()
         .filter(|g| g.offense() == offense && *g != Group::Specialists)
-        .max_by(|a, b| teaching[*a as usize].total_cmp(&teaching[*b as usize]))
+        .max_by(|a, b| teaching[*a as usize].same_cmp(&teaching[*b as usize]))
         .unwrap_or(Group::ALL[0]);
     let drawn = rng.chance(match tier {
         // About 130 of some 14,000 high school head coaches played in the

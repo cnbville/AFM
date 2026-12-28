@@ -20,6 +20,7 @@ use super::talks::{self, Reason};
 use super::{Team, offfield, player_link};
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::player::{PlayingTime, Trait};
+use crate::same::Same;
 use crate::world::storylines::decided::{self, Why};
 use crate::world::{Stage, World};
 
@@ -418,7 +419,7 @@ pub fn ai_book(w: &World, coach: usize, level: Level) -> Rulebook {
 /// $3,089 for being late or missing curfew, rising about 3% a year; before
 /// the 2011 CBA the schedule was about $1,700).
 pub fn nfl_fine(year: i32, kind: RuleKind) -> f64 {
-    let base = 3089.0 * 1.03f64.powi(year - 2025);
+    let base = 3089.0 * 1.03f64.same_powi(year - 2025);
     let k = match kind {
         RuleKind::Weight => 822.0 / 3089.0 * 3.0,
         RuleKind::Conduct => 4.0,
@@ -1870,7 +1871,7 @@ fn hit_fine(year: i32, kind: u8) -> u32 {
         1 => 16883.0,
         _ => 25325.0,
     };
-    let scale = 1.03f64.powi(year - 2025) * if year < 2011 { 0.55 } else { 1.0 };
+    let scale = 1.03f64.same_powi(year - 2025) * if year < 2011 { 0.55 } else { 1.0 };
     (base * scale).round() as u32
 }
 

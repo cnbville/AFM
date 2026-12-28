@@ -4,6 +4,7 @@
 use crate::calendar::Date;
 use crate::calendar::anchors::{early_signing, signing_day};
 use crate::calendar::text::date_words;
+use crate::same::Same;
 use crate::world::background::Decider;
 use crate::world::data::Division;
 use crate::world::deadlines::{self, Deadline, Ends, Extra, State, staffs, yours};
@@ -45,7 +46,7 @@ fn schools(w: &World, mine: usize) -> Vec<usize> {
                 && !crate::world::ncaa::service_academy(p)
         })
         .collect();
-    v.sort_by(|&a, &b| w.programs[b].prestige.total_cmp(&w.programs[a].prestige).then(a.cmp(&b)));
+    v.sort_by(|&a, &b| w.programs[b].prestige.same_cmp(&w.programs[a].prestige).then(a.cmp(&b)));
     v
 }
 

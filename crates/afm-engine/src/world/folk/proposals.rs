@@ -22,6 +22,7 @@ use super::scene::{self, Kind, Scene};
 use super::{Team, facts};
 use crate::calendar::Date;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::availability::can_play;
 use crate::world::coach::Group;
@@ -146,7 +147,7 @@ pub fn to_start(w: &World, first: &[(Position, Vec<u32>)], room: &[usize]) -> Op
     let starts = |i: usize| first.iter().any(|x| x.1.contains(&w.people[i].player.id));
     let best = |i: &usize, j: &usize| {
         let (a, b) = (&w.people[*i].player, &w.people[*j].player);
-        b.overall().total_cmp(&a.overall()).then(a.id.cmp(&b.id))
+        b.overall().same_cmp(&a.overall()).then(a.id.cmp(&b.id))
     };
     let mut young: Vec<usize> =
         room.iter().copied().filter(|&i| w.people[i].player.age <= 22 && !starts(i) && can_play(w, i)).collect();

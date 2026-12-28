@@ -33,6 +33,7 @@ mod notes;
 use afm_engine::calendar::Weekday;
 use afm_engine::calendar::day_text;
 use afm_engine::calendar::iso;
+use afm_engine::same::Same;
 use std::collections::HashMap;
 
 use afm_engine::calendar::anchors::nfl_regular_weeks;
@@ -1554,7 +1555,7 @@ fn tag_read(w: &World, c: usize) -> Option<(String, f64, f64)> {
             p.contract.as_ref().is_some_and(|k| k.last_year() < year) && p.accrued >= money::ufa_seasons(year)
         })
     });
-    let i = best.max_by(|&a, &b| nfl::market_read(w, a).1.total_cmp(&nfl::market_read(w, b).1))?;
+    let i = best.max_by(|&a, &b| nfl::market_read(w, a).1.same_cmp(&nfl::market_read(w, b).1))?;
     let (franchise, _, _) = nfl::tag_prices(w, i);
     let room = afm_engine::world::pro::cap_room(w, c, year);
     Some((w.people[i].name.clone(), franchise, room))

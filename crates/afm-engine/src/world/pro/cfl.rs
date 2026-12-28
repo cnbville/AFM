@@ -25,6 +25,7 @@
 //! kickers and punters. Sizes, shares and weights here are Claude's,
 //! proposed, not confirmed.
 
+use crate::same::Same;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use super::Status;
@@ -565,7 +566,7 @@ fn club_list(w: &World, fr: usize, class: &[usize]) -> Vec<usize> {
             (consensus(w, i) + 3.0 * key_normal(0xC1B0 ^ (fr as u64) << 20, id), i)
         })
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.into_iter().map(|x| x.1).collect()
 }
 
@@ -659,7 +660,7 @@ pub fn invited(w: &World, draft: i32, invitational: bool) -> Vec<usize> {
         .filter(|&i| w.people[i].stage == Stage::CflPool)
         .map(|i| (consensus(w, i), i))
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let (top, inv) = (45usize, 40usize);
     let invitational_list: Vec<usize> = v.iter().skip(top).take(inv).map(|x| x.1).collect();
     if invitational {
@@ -674,7 +675,7 @@ pub fn invited(w: &World, draft: i32, invitational: bool) -> Vec<usize> {
             (a.get(Attr::Speed) + a.get(Attr::Acceleration) + a.get(Attr::Strength), i)
         })
         .collect();
-    best.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    best.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.iter().take(top).map(|x| x.1).chain(best.into_iter().take(9).map(|x| x.1)).collect()
 }
 
@@ -918,7 +919,7 @@ fn bureau_order(w: &World, class: &[usize]) -> Vec<u32> {
             (g, w.people[i].player.id)
         })
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.into_iter().map(|x| x.1).collect()
 }
 
@@ -931,7 +932,7 @@ pub fn order(w: &World, year: i32, global: bool) -> Vec<u16> {
     let mut by: Vec<usize> = teams.clone();
     by.sort_by(|&a, &b| {
         let r = |fr: usize| last.and_then(|s| s.table.iter().find(|r| r.fr as usize == fr)).map_or(0.5, |r| r.pct());
-        r(a).total_cmp(&r(b)).then(a.cmp(&b))
+        r(a).same_cmp(&r(b)).then(a.cmp(&b))
     });
     let n = rounds(year, global);
     (0..n).flat_map(|_| by.iter().map(|&f| f as u16)).collect()
@@ -1005,14 +1006,14 @@ fn ai_choice(w: &World, fr: usize, year: i32, global: bool) -> Option<usize> {
         w.others.teams[fr].roster.iter().filter(|&&i| w.people[i as usize].player.position == pos).count() as f64
     };
     let mut v: Vec<(f64, usize)> = left.iter().map(|&i| (b.get(&i).copied().unwrap_or(0.0), i)).collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.truncate(6);
     v.into_iter()
         .map(|(g, i)| {
             let need = if global { 0.0 } else { 0.8 * have(w.people[i].player.position) };
             (g - need, i)
         })
-        .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))
+        .max_by(|a, b| a.0.same_cmp(&b.0).then(b.1.cmp(&a.1)))
         .map(|x| x.1)
 }
 
@@ -1032,7 +1033,7 @@ pub fn seat_board(w: &World) -> Vec<(usize, f64)> {
     let ctx = scouts::Ctx::rated(w, &pool);
     let b = board(w, fr, &pool, &ctx);
     let mut v: Vec<(usize, f64)> = b.into_iter().collect();
-    v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     v
 }
 
@@ -1194,7 +1195,7 @@ pub fn there_odds(w: &World) -> (Option<usize>, HashMap<u32, u8>) {
                 .iter()
                 .filter(|(i, _)| !gone.contains(i))
                 .map(|(&i, &g)| (g + 2.0 * key_normal(0x7E40 ^ key, w.people[i].player.id as u64), i))
-                .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+                .max_by(|a, b| a.0.same_cmp(&b.0).then(b.1.cmp(&a.1)));
             if let Some((_, i)) = best {
                 gone.insert(i);
             }

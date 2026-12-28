@@ -2,6 +2,7 @@
 //! its source; values no source publishes are marked "proposed, not
 //! confirmed" and are the build's own (final build, Claude's pick).
 
+use crate::same::Same;
 /// Piecewise-linear lookup over (year, value) anchors; flat outside them,
 /// or grown at `after` a year past the last anchor.
 pub fn interp(anchors: &[(i32, f64)], year: i32, after: f64) -> f64 {
@@ -17,7 +18,7 @@ pub fn interp(anchors: &[(i32, f64)], year: i32, after: f64) -> f64 {
         }
     }
     let last = anchors[anchors.len() - 1];
-    last.1 * (1.0 + after).powi(year - last.0)
+    last.1 * (1.0 + after).same_powi(year - last.0)
 }
 
 // --- The NFL -------------------------------------------------------------------------------
@@ -59,7 +60,7 @@ pub const NATIONAL_SHARE: [(i32, f64); 8] =
 /// league's opt-out after 2029. From 2030 the trend of the last three
 /// deals (proposed, not confirmed: about 6% a year).
 pub fn league_revenue(year: i32) -> f64 {
-    if year <= 2029 { interp(&LEAGUE_REVENUE, year, 0.0) * 1e9 } else { 30.5e9 * 1.06f64.powi(year - 2029) }
+    if year <= 2029 { interp(&LEAGUE_REVENUE, year, 0.0) * 1e9 } else { 30.5e9 * 1.06f64.same_powi(year - 2029) }
 }
 
 pub fn national_share(year: i32) -> f64 {
@@ -478,7 +479,7 @@ pub fn conference_payout(conf: &str, division: super::super::data::Division, yea
     // 12's new deal from 2025 pays about what the old one did).
     let curve = match conf {
         _ if !power => small_curve(year),
-        "ACC" | "Big 12" if year > 2024 => power_curve(2024) * 1.04f64.powi(year - 2024),
+        "ACC" | "Big 12" if year > 2024 => power_curve(2024) * 1.04f64.same_powi(year - 2024),
         _ => power_curve(year),
     };
     base * 1e6 * curve

@@ -1,6 +1,7 @@
 //! The other leagues (later extras X7): their teams by year, their seasons,
 //! their rule books on the engine and the CFL's ratio.
 
+use crate::same::Same;
 use std::collections::HashSet;
 
 use crate::calendar::Date;
@@ -89,7 +90,7 @@ fn the_cfl_starts_seven_canadians() {
     let mut nat: HashSet<u32> = HashSet::new();
     for pos in [IOL, S, LB, WR] {
         let mut v: Vec<&GamePlayer> = t.players.iter().filter(|p| p.position == pos).collect();
-        v.sort_by(|a, b| a.overall_at(pos).total_cmp(&b.overall_at(pos)));
+        v.sort_by(|a, b| a.overall_at(pos).same_cmp(&b.overall_at(pos)));
         nat.extend(v.iter().take(2).map(|p| p.id));
     }
     let starting = |t: &crate::game::GameTeam| {

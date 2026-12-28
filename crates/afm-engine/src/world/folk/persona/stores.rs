@@ -21,6 +21,7 @@ use super::Them;
 use super::makeup::{self, Makeup};
 use super::memory::{Colour, Heard, HisLie, Passed, Secret, Treated, Treatment, Unseen};
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::folk::rules::RuleKind;
 use crate::world::folk::{Team, roll, ties};
@@ -134,7 +135,7 @@ pub fn listeners(w: &World, him: Them) -> Vec<(Them, f64)> {
         // An agent talks to clubs, not on the grapevine; others keep it.
         _ => {}
     }
-    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1));
     v.truncate(6);
     v
 }
@@ -419,7 +420,7 @@ pub fn record_unseen(w: &mut World, i: usize, rule: RuleKind, day: Date) {
         .map(|&j| (roll(w, 0x9E74 ^ day.0 as u64, w.people[j].player.id as u64), w.people[j].player.id))
         .filter(|x| !there.contains(&x.1))
         .collect();
-    unit.sort_by(|a, b| a.0.total_cmp(&b.0));
+    unit.sort_by(|a, b| a.0.same_cmp(&b.0));
     let n = 1 + (roll(w, 0x9E75 ^ day.0 as u64, id as u64) * 2.0) as usize;
     there.extend(unit.into_iter().take(n).map(|x| x.1));
     there.truncate(THERE_MOST);

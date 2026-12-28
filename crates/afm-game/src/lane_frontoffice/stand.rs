@@ -20,6 +20,7 @@
 
 use afm_engine::calendar::short_text;
 use afm_engine::player::PlayingTime;
+use afm_engine::same::Same;
 use afm_engine::world::folk::claims::Group;
 use afm_engine::world::folk::pulls::Ev;
 use afm_engine::world::front_office::college::{PortalTarget, Stand, StandRow, VisitState, coordinator};
@@ -241,7 +242,7 @@ fn winners(t: &PortalTarget, rows: &[StandRow], me: usize) -> [usize; 7] {
     let mut out = [0usize; 7];
     for (k, o) in out.iter_mut().enumerate() {
         let score = |r: &StandRow| if k == 6 { work(t, r, r.program == me).1 } else { r.parts[k] as f64 };
-        *o = (0..rows.len()).max_by(|&a, &b| score(&rows[a]).total_cmp(&score(&rows[b])).then(b.cmp(&a))).unwrap_or(0);
+        *o = (0..rows.len()).max_by(|&a, &b| score(&rows[a]).same_cmp(&score(&rows[b])).then(b.cmp(&a))).unwrap_or(0);
     }
     out
 }
@@ -263,9 +264,9 @@ fn staff_line(
     let gap = |k: usize| (other.parts[k] - you.parts[k]) as f64 * scale[k];
     let lead = you.place < other.place;
     let k = if lead {
-        (0..7).min_by(|&a, &b| gap(a).total_cmp(&gap(b))).unwrap_or(1)
+        (0..7).min_by(|&a, &b| gap(a).same_cmp(&gap(b))).unwrap_or(1)
     } else {
-        (0..7).max_by(|&a, &b| gap(a).total_cmp(&gap(b))).unwrap_or(1)
+        (0..7).max_by(|&a, &b| gap(a).same_cmp(&gap(b))).unwrap_or(1)
     };
     let first = w.people[i].name.split_whitespace().next().unwrap_or("He").to_string();
     let says = match (lead, k) {
@@ -431,7 +432,7 @@ pub(crate) fn lost(w: &World, j: usize, i: usize, t: &PortalTarget, to: usize) -
     // What weighed most for him there over you (he knows his own mind).
     let gap = |k: usize| (win.parts[k] - you.parts[k]) as f64;
     let mut ks: Vec<usize> = (0..7).collect();
-    ks.sort_by(|&a, &b| gap(b).total_cmp(&gap(a)));
+    ks.sort_by(|&a, &b| gap(b).same_cmp(&gap(a)));
     let top = ks[0];
     let talked = contacts(t) > 0;
     if talked {

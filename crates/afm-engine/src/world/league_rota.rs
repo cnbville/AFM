@@ -13,6 +13,7 @@
 //!   the season), so a league that gains or loses a school goes on from
 //!   where it was: the newcomer has never played anyone, and comes first.
 
+use crate::same::Same;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use super::World;
@@ -319,7 +320,7 @@ fn draw(value: &[Vec<Option<i64>>], games: &[u32], seed: u64) -> Vec<Vec<bool>> 
             }
         }
     }
-    order.sort_by(|x, y| y.0.cmp(&x.0).then(x.1.total_cmp(&y.1)).then((x.2, x.3).cmp(&(y.2, y.3))));
+    order.sort_by(|x, y| y.0.cmp(&x.0).then(x.1.same_cmp(&y.1)).then((x.2, x.3).cmp(&(y.2, y.3))));
     for &(_, _, i, j) in &order {
         if count[i] < games[i] && count[j] < games[j] {
             (on[i][j], on[j][i]) = (true, true);

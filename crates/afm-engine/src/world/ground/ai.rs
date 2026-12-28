@@ -19,6 +19,7 @@
 //! which the world itself moves as pipelines and men's ties change).
 //! Nothing here draws on the world's random stream.
 
+use crate::same::Same;
 use std::collections::{BTreeMap, HashMap};
 
 use super::people::{self, Holder, Who};
@@ -455,7 +456,7 @@ pub(crate) fn plan(w: &mut World) {
     for (a, schools) in by_area.iter().enumerate() {
         for (class, o) in order.iter_mut().enumerate() {
             let mut v: Vec<(f32, u32)> = schools.iter().map(|&h| (talent(&counts[h], class), h as u32)).collect();
-            v.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)));
+            v.sort_by(|x, y| y.0.same_cmp(&x.0).then(x.1.cmp(&y.1)));
             o[a] = v.into_iter().map(|x| x.1).collect();
         }
     }
@@ -511,7 +512,7 @@ fn plan_one(
         .map(|a| (read.worth(w, prog, &stars[a], table[a].state, table[a].center), a as u16))
         .filter(|x| x.0 > 0.0)
         .collect();
-    val.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)));
+    val.sort_by(|x, y| y.0.same_cmp(&x.0).then(x.1.cmp(&y.1)));
     let top = val.first().map_or(0.0, |x| x.0);
     let mut flights = road::purse(w, prog, &[]).flights;
     val.retain(|x| {
@@ -549,7 +550,7 @@ fn plan_one(
             (last > 0.0 && v >= last).then_some((v, h as u32))
         })
         .collect();
-    stops.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)));
+    stops.sort_by(|x, y| y.0.same_cmp(&x.0).then(x.1.cmp(&y.1)));
     // A second man where an area matters most.
     let extra: Vec<u16> = val.iter().take_while(|x| x.0 >= SECOND_MAN * last && last > 0.0).map(|x| x.1).collect();
     for a in extra {

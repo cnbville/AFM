@@ -7,6 +7,7 @@
 
 use super::Team;
 use crate::calendar::{Date, Level};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Employer, Role};
 use crate::world::data::Division;
@@ -210,7 +211,7 @@ pub fn rival(w: &World, team: Team) -> Option<(Team, &'static str, u32, u32)> {
                         - 0.2 * (w.high_schools[a].classification as f64 - s.classification as f64).abs();
                     let fb = w.high_schools[b].prestige
                         - 0.2 * (w.high_schools[b].classification as f64 - s.classification as f64).abs();
-                    fa.total_cmp(&fb)
+                    fa.same_cmp(&fb)
                 })?;
             Some((Team::High(other), "the crosstown game", 0, 0))
         }

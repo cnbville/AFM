@@ -4,6 +4,7 @@
 //! and timed, and the walk-ups your coaches stop for are your leads, in one
 //! letter.
 
+use crate::same::Same;
 use std::collections::BTreeSet;
 
 use crate::world::coach::Group;
@@ -73,7 +74,7 @@ fn a_bigger_name_draws_more_kids_from_further_and_far_trips_take_money() {
     let (i, _) = camp::odds(&w, prog, season)
         .into_iter()
         .filter(|x| miles(&w, prog, x.0) > 700.0 && !board.contains(&x.0))
-        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .max_by(|a, b| a.1.same_cmp(&b.1))
         .expect("a kid from far away");
     let chance = |w: &World| camp::odds(w, prog, season).iter().find(|x| x.0 == i).map_or(0.0, |x| x.1);
     w.people[i].bg.money = 1.0;
@@ -102,7 +103,7 @@ fn an_unrated_kid_goes_where_he_can_be_found_and_shops_from_his_own_town() {
         .filter(|&i| w.people[i].stage == Stage::HighSchool && w.people[i].class_of == season + 1)
         .filter(|i| !board.contains(i) && !w.people[*i].player.position.is_specialist())
         .filter(|&i| miles(&w, prog, i) < 240.0)
-        .max_by(|&a, &b| miles(&w, prog, a).total_cmp(&miles(&w, prog, b)))
+        .max_by(|&a, &b| miles(&w, prog, a).same_cmp(&miles(&w, prog, b)))
         .expect("a kid a day's drive away");
     w.people[i].cal.offers.clear();
     w.people[i].cal.early_offers.clear();
@@ -132,7 +133,7 @@ fn an_unrated_kid_goes_where_he_can_be_found_and_shops_from_his_own_town() {
         .filter(|(j, p)| *j != prog && crate::world::times::camp_host_ok(p) && p.plays(w.year))
         .map(|(_, p)| (p.state, p.city.clone(), geo::miles_between(geo::campus(p.state, &p.city), here)))
         .filter(|x| x.2 > 150.0 && geo::place(x.0, &x.1) == geo::campus(x.0, &x.1))
-        .min_by(|a, b| a.2.total_cmp(&b.2))
+        .min_by(|a, b| a.2.same_cmp(&b.2))
         .map(|x| (x.0, x.1))
         .expect("another school's town");
     (w.high_schools[h].state, w.high_schools[h].town) = (state, city);
@@ -148,7 +149,7 @@ fn an_unrated_kid_goes_where_he_can_be_found_and_shops_from_his_own_town() {
     let quiet = crate::world::high_school::state_towns(geo::STATE_CENTERS[state].0)
         .iter()
         .filter(|t| (geo::miles_between(geo::place(state, &t.town), here) - far).abs() < 25.0)
-        .max_by(|a, b| nearest(&a.town).total_cmp(&nearest(&b.town)))
+        .max_by(|a, b| nearest(&a.town).same_cmp(&nearest(&b.town)))
         .expect("a quiet town");
     w.high_schools[h].town = quiet.town.clone();
     assert!(chance(&w) > beside, "{} {beside}", chance(&w));
@@ -258,7 +259,7 @@ fn a_kid_you_invite_comes_and_you_see_part_of_a_big_camp() {
     w.today = one;
     let far = (0..w.people.len())
         .filter(|&i| w.people[i].stage == Stage::HighSchool && w.people[i].class_of == season + 1)
-        .max_by(|&a, &b| miles(&w, prog, a).total_cmp(&miles(&w, prog, b)))
+        .max_by(|&a, &b| miles(&w, prog, a).same_cmp(&miles(&w, prog, b)))
         .unwrap();
     let id = w.people[far].player.id;
     w.scouting.dept.asks.push((id, Kind::Camp, one));

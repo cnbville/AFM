@@ -13,6 +13,7 @@
 //!
 //! Marks are cached for the season: a pool is read once a year per world.
 
+use afm_engine::same::Same;
 use afm_engine::text::upper_first;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -746,8 +747,8 @@ fn evidence(w: &World, m: &Member) -> Vec<Value> {
 fn says(w: &World, r: &sr::Record) -> Option<String> {
     use afm_engine::world::coach::Group;
     let all: Vec<(u32, f64)> = r.seasons.iter().flat_map(|s| s.2.iter().copied()).collect();
-    let best = all.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1))?;
-    let worst = all.iter().copied().min_by(|a, b| a.1.total_cmp(&b.1))?;
+    let best = all.iter().copied().max_by(|a, b| a.1.same_cmp(&b.1))?;
+    let worst = all.iter().copied().min_by(|a, b| a.1.same_cmp(&b.1))?;
     let (id, good) = if r.mean < -0.4 && worst.1 < -1.0 {
         (worst.0, false)
     } else if best.1 >= 1.0 {

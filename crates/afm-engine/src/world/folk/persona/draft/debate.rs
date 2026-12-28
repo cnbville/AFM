@@ -10,6 +10,7 @@
 //!
 //! Sizes are Claude's picks, proposed, not confirmed.
 
+use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::World;
 use crate::world::scouting::file::Link;
@@ -83,7 +84,7 @@ pub fn case(w: &World, t: usize, id: u32) -> Option<Case> {
     if reads.is_empty() {
         return None;
     }
-    reads.sort_by(|a, b| b.0.total_cmp(&a.0));
+    reads.sort_by(|a, b| b.0.same_cmp(&a.0));
     let p = &w.people[i];
     let (hc, hr, best, _) = reads[0];
     let high = &rds[hr];

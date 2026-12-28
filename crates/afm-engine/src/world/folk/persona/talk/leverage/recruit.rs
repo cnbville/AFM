@@ -31,6 +31,7 @@
 use super::{CASE_BAR, Decides, Factor, Frame, HAND_BAR, Hand, Leverage, Part, push, sum};
 use crate::calendar::Date;
 use crate::calendar::text::date_words;
+use crate::same::Same;
 use crate::world::background::Decider;
 use crate::world::coach::Group as Room;
 use crate::world::data::Division;
@@ -330,7 +331,7 @@ fn offers(w: &World, i: usize, j: usize, transfer: bool, v: &Voice, f: &mut Vec<
         (k, b) if b == k => Some(format!("{k} other offers, all from FBS schools")),
         (k, b) => Some(format!("{k} other offers, {b} from FBS schools")),
     };
-    let best = others.iter().copied().max_by(|&a, &b| w.programs[a].prestige.total_cmp(&w.programs[b].prestige));
+    let best = others.iter().copied().max_by(|&a, &b| w.programs[a].prestige.same_cmp(&w.programs[b].prestige));
     let (mut by, words) = match (held, reach) {
         (None, _) => (NONE_BY, v.say("no other school has offered you", format!("no other school has offered {n}"))),
         (Some(h), Reach::Below) => {

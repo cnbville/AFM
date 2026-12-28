@@ -10,6 +10,7 @@
 use afm_engine::game::flow::quick_game_in;
 use afm_engine::game::stats::PlayType;
 use afm_engine::player::Level;
+use afm_engine::same::Same;
 use afm_engine::world::tally::expect::{
     XRUSH_TERMS, XYAC_TERMS, depth_row, expected_rush, expected_yac, run_gap, third, xrush_features, xyac_features,
 };
@@ -39,7 +40,7 @@ fn ols<const N: usize>(rows: &[([f64; N], f64)]) -> [f64; N] {
 #[allow(clippy::needless_range_loop)]
 fn solve<const N: usize>(mut h: [[f64; N]; N], mut g: [f64; N]) -> [f64; N] {
     for c in 0..N {
-        let p = (c..N).max_by(|&a, &b| h[a][c].abs().total_cmp(&h[b][c].abs())).unwrap();
+        let p = (c..N).max_by(|&a, &b| h[a][c].abs().same_cmp(&h[b][c].abs())).unwrap();
         h.swap(c, p);
         g.swap(c, p);
         if h[c][c].abs() < 1e-12 {

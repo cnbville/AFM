@@ -29,6 +29,7 @@ use afm_engine::level_rating::{LevelGroup, among};
 use afm_engine::open_learning;
 use afm_engine::player::{DevelopmentEvent as E, Level, PlayingTime};
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::text::upper_first;
 use afm_engine::training::{hours, jobs};
 use afm_engine::world::program::GradeCat;
@@ -351,7 +352,7 @@ fn grows_open(a: Attr) -> String {
 fn matters(a: Attr) -> Vec<String> {
     let mut v: Vec<(f64, Position)> =
         Position::ALL.iter().map(|&p| (afm_engine::positions::weight(p, a), p)).filter(|x| x.0 >= 0.03).collect();
-    v.sort_by(|x, y| y.0.total_cmp(&x.0));
+    v.sort_by(|x, y| y.0.same_cmp(&x.0));
     v.into_iter().take(4).map(|(_, p)| crate::lane_ratings::pos_words(p).1.to_string()).collect()
 }
 
@@ -897,7 +898,7 @@ pub(crate) fn why_here(
         .filter(|&k| k != a && (w.people[k].player.position == pos || men.contains(&Some(k))))
         .map(|k| (mid(read_at(w, k, pos)).unwrap_or(0.0), k))
         .collect();
-    pool.sort_by(|x, y| y.0.total_cmp(&x.0));
+    pool.sort_by(|x, y| y.0.same_cmp(&x.0));
     let healthy = |k: usize| health(w, k).0 != "out";
     let next = men[1].filter(|&k| healthy(k)).or_else(|| pool.iter().map(|x| x.1).find(|&k| healthy(k)));
     let mut why: Vec<(String, String)> = Vec::new();
@@ -938,7 +939,7 @@ pub(crate) fn why_here(
             let best = key_attrs(pos)
                 .into_iter()
                 .filter_map(|x| Some((mid(get(&ea, x))? - mid(get(&eb, x))?, x)))
-                .max_by(|p, q| p.0.total_cmp(&q.0));
+                .max_by(|p, q| p.0.same_cmp(&q.0));
             if let Some((d, x)) = best.filter(|b| b.0 >= 3.0) {
                 let _ = d;
                 why.push((
@@ -994,7 +995,7 @@ pub(crate) fn why_here(
                 && !w.people[k].player.position.is_specialist()
         })
         .map(|k| (mid(read_at(w, k, pos)).unwrap_or(0.0), k))
-        .max_by(|x, y| x.0.total_cmp(&y.0));
+        .max_by(|x, y| x.0.same_cmp(&y.0));
     if let Some((_, k)) = cross {
         alts.push(k);
     }
@@ -1090,7 +1091,7 @@ pub(crate) fn weak_spots(w: &World, t: TeamRef) -> Vec<(Position, String)> {
             let best = bench
                 .iter()
                 .filter(|(r, _)| matches!(r, Read::Range(lo, _) if *lo > shi) && mid(*r).is_some_and(|m| m - sm >= 8.0))
-                .max_by(|x, y| mid(x.0).unwrap_or(0.0).total_cmp(&mid(y.0).unwrap_or(0.0)));
+                .max_by(|x, y| mid(x.0).unwrap_or(0.0).same_cmp(&mid(y.0).unwrap_or(0.0)));
             if let Some(&(rb, b)) = best {
                 let (one, _) = crate::lane_ratings::pos_words(pos);
                 let ps = &w.people[s];
@@ -1134,7 +1135,7 @@ fn program_reads(w: &World, i: usize, home: usize, prog: usize) -> [f64; 6] {
     let g = |c: GradeCat| pr.grades[c as usize] / 100.0;
     let miles = afm_engine::world::geo::miles(home, pr.state);
     [
-        1.0 / (1.0 + (miles / 300.0).powi(2)),
+        1.0 / (1.0 + (miles / 300.0).same_powi(2)),
         (g(GradeCat::TitleChances)
             + g(GradeCat::StadiumAtmosphere)
             + g(GradeCat::Tradition)
@@ -1183,14 +1184,14 @@ pub(crate) fn pick_why(w: &World, i: usize, chosen: usize, versus: Option<usize>
             (wants[k] / total * edge, text)
         })
         .collect();
-    scored.sort_by(|x, y| y.0.total_cmp(&x.0));
+    scored.sort_by(|x, y| y.0.same_cmp(&x.0));
     let decider = match f.decider {
         Decider::Himself => "He decided himself",
         Decider::Parent => "A parent made the call",
         Decider::Grandparent => "His grandparents made the call",
         Decider::Handler => "A trainer close to the family steered it",
     };
-    let top = (0..6).max_by(|&x, &y| wants[x].total_cmp(&wants[y])).unwrap_or(0);
+    let top = (0..6).max_by(|&x, &y| wants[x].same_cmp(&wants[y])).unwrap_or(0);
     let want =
         ["staying close to home", "the biggest name", "playing time", "academics", "development", "the money"][top];
     let mut v = vec![format!("{decider}; the family weighs {want} most")];
@@ -1272,7 +1273,7 @@ fn lost_why(w: &World, i: usize, chosen: usize, yours: usize) -> Vec<String> {
         None => format!("{name}'s facilities over ours"),
     };
     let mut ks: Vec<usize> = (0..7).collect();
-    ks.sort_by(|&x, &y| edge[y].total_cmp(&edge[x]));
+    ks.sort_by(|&x, &y| edge[y].same_cmp(&edge[x]));
     let mut v = vec![decider.to_string()];
     v.extend(ks.iter().filter(|&&k| edge[k] > 0.004).take(2).map(|&k| if k == 6 { room_fact() } else { fact(k) }));
     if v.len() == 1 {

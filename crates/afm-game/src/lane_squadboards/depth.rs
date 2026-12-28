@@ -5,6 +5,7 @@
 //! coach's word and the depth behind him). The flat boards and lane 5's
 //! packages stay as they were; this reads the same depth.
 
+use afm_engine::same::Same;
 use afm_engine::text::upper_first;
 use std::collections::HashMap;
 
@@ -236,7 +237,7 @@ pub(super) fn staff_list(
             (m, w.people[i].player.id)
         })
         .collect();
-    rest.sort_by(|a, b| b.0.total_cmp(&a.0));
+    rest.sort_by(|a, b| b.0.same_cmp(&a.0));
     v.extend(rest.into_iter().map(|x| x.1));
     v
 }

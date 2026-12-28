@@ -30,6 +30,7 @@
 //! and the junior colleges take Division II's spreads (proposed, not
 //! confirmed).
 
+use crate::same::Same;
 use std::collections::BTreeMap;
 
 use super::World;
@@ -84,12 +85,12 @@ pub(crate) struct Model {
 }
 
 fn logistic(z: f64) -> f64 {
-    1.0 / (1.0 + (-z).exp())
+    1.0 / (1.0 + (-z).same_exp())
 }
 
 /// ln(1 + e^z) without overflow.
 fn soft_plus(z: f64) -> f64 {
-    if z > 0.0 { z + (-z).exp().ln_1p() } else { z.exp().ln_1p() }
+    if z > 0.0 { z + (-z).same_exp().same_ln_1p() } else { z.same_exp().same_ln_1p() }
 }
 
 impl Model {
@@ -164,19 +165,19 @@ impl Model {
             sum += y * z - soft_plus(z);
         }
         for k in 0..self.n() {
-            let q = 1.0 / WITHIN[self.division[k]].powi(2);
+            let q = 1.0 / WITHIN[self.division[k]].same_powi(2);
             let e = x[k] - x[self.conference(self.group[k])];
             sum -= 0.5 * q * e * e;
         }
         for (g, &d) in self.groups.iter().enumerate() {
-            let q = 1.0 / BETWEEN[d].powi(2);
+            let q = 1.0 / BETWEEN[d].same_powi(2);
             let e = x[self.conference(g)] - x[self.level(d)];
             sum -= 0.5 * q * e * e;
         }
         for d in 0..DIVISION_COUNT {
-            sum -= 0.5 * x[self.level(d)].powi(2) / (LOOSE * LOOSE);
+            sum -= 0.5 * x[self.level(d)].same_powi(2) / (LOOSE * LOOSE);
         }
-        sum - 0.5 * x[h].powi(2) / (LOOSE * LOOSE)
+        sum - 0.5 * x[h].same_powi(2) / (LOOSE * LOOSE)
     }
 
     /// The posterior's slope at `x`, and each game's weight p (1 - p).
@@ -193,14 +194,14 @@ impl Model {
             weight.push(p * (1.0 - p));
         }
         for k in 0..self.n() {
-            let q = 1.0 / WITHIN[self.division[k]].powi(2);
+            let q = 1.0 / WITHIN[self.division[k]].same_powi(2);
             let c = self.conference(self.group[k]);
             let e = q * (x[k] - x[c]);
             grad[k] -= e;
             grad[c] += e;
         }
         for (g, &d) in self.groups.iter().enumerate() {
-            let q = 1.0 / BETWEEN[d].powi(2);
+            let q = 1.0 / BETWEEN[d].same_powi(2);
             let (c, l) = (self.conference(g), self.level(d));
             let e = q * (x[c] - x[l]);
             grad[c] -= e;
@@ -226,14 +227,14 @@ impl Model {
             out[h] += at_home * t;
         }
         for k in 0..self.n() {
-            let q = 1.0 / WITHIN[self.division[k]].powi(2);
+            let q = 1.0 / WITHIN[self.division[k]].same_powi(2);
             let c = self.conference(self.group[k]);
             let e = q * (v[k] - v[c]);
             out[k] += e;
             out[c] -= e;
         }
         for (g, &d) in self.groups.iter().enumerate() {
-            let q = 1.0 / BETWEEN[d].powi(2);
+            let q = 1.0 / BETWEEN[d].same_powi(2);
             let (c, l) = (self.conference(g), self.level(d));
             let e = q * (v[c] - v[l]);
             out[c] += e;
@@ -256,12 +257,12 @@ impl Model {
             diag[h] += w * at_home * at_home;
         }
         for k in 0..self.n() {
-            let q = 1.0 / WITHIN[self.division[k]].powi(2);
+            let q = 1.0 / WITHIN[self.division[k]].same_powi(2);
             diag[k] += q;
             diag[self.conference(self.group[k])] += q;
         }
         for (g, &d) in self.groups.iter().enumerate() {
-            let q = 1.0 / BETWEEN[d].powi(2);
+            let q = 1.0 / BETWEEN[d].same_powi(2);
             diag[self.conference(g)] += q;
             diag[self.level(d)] += q;
         }

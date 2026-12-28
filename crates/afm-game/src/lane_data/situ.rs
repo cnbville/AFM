@@ -19,6 +19,7 @@
 //! only charting there. Concepts against coverages need film charting
 //! (depth 2) or deeper.
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap};
 
 use afm_engine::calendar::Level as CalLevel;
@@ -664,7 +665,7 @@ fn median(mut v: Vec<f64>) -> Option<f64> {
     if v.is_empty() {
         return None;
     }
-    v.sort_by(f64::total_cmp);
+    v.sort_by(f64::same_cmp);
     Some(v[v.len() / 2])
 }
 
@@ -973,7 +974,7 @@ pub fn concepts(w: &World, args: &Value) -> Value {
     let mut covs: Vec<&str> = cov_n.keys().copied().collect();
     rank::order(&mut covs, true, |v| cov_n[v] as f64, |v| *v);
     let mut cons: Vec<&str> = con_n.keys().copied().collect();
-    cons.sort_by(|a, b| is_pass(b).cmp(&is_pass(a)).then(con_n[b].total_cmp(&con_n[a])).then(a.cmp(b)));
+    cons.sort_by(|a, b| is_pass(b).cmp(&is_pass(a)).then(con_n[b].same_cmp(&con_n[a])).then(a.cmp(b)));
     let total: f32 = cov_n.values().sum();
     let grid: Vec<Value> = cons
         .iter()

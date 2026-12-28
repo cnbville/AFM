@@ -30,6 +30,7 @@
 //! AI staffs work them by the same rules (`ground::channels`, NR15). Every
 //! size here is the build's pick, proposed, not confirmed.
 
+use crate::same::Same;
 use serde::{Deserialize, Serialize};
 
 use super::camp::{self, Site};
@@ -157,7 +158,7 @@ pub fn host_for(w: &World, prog: usize, area: u16) -> Option<usize> {
         })
         .map(|j| (geo::miles_between(c, areas::campus(w, j)), j))
         .filter(|x| x.0 <= HOST_MILES)
-        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+        .min_by(|a, b| a.0.same_cmp(&b.0).then(a.1.cmp(&b.1)))
         .map(|x| x.1)
 }
 
@@ -185,7 +186,7 @@ pub fn candidates(w: &World, prog: usize) -> Vec<(u16, usize, f64)> {
             Some((a, host_for(w, prog, a)?, x))
         })
         .collect();
-    v.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.0.cmp(&b.0)));
+    v.sort_by(|a, b| b.2.same_cmp(&a.2).then(a.0.cmp(&b.0)));
     v
 }
 

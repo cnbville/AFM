@@ -24,6 +24,7 @@
 
 use crate::calendar::Date;
 use crate::player::Trait;
+use crate::same::Same;
 use crate::world::background::{FamilyStructure, ParentStyle};
 use crate::world::coach::Group;
 use crate::world::{Stage, World};
@@ -894,7 +895,7 @@ pub(crate) fn week(w: &mut World, d: Date) {
                         }
                     }
                     None => {
-                        let k = FADE_YEAR.powf(fade / 52.0);
+                        let k = FADE_YEAR.same_powf(fade / 52.0);
                         b.close = (b.close * k).max(0.5 * b.best).min(b.close);
                     }
                 }
@@ -1379,7 +1380,7 @@ pub(crate) fn favoritism(w: &mut World, roles: &[(usize, crate::world::PlayingTi
                 }
                 let so = w.people[s].player.overall();
                 if let Some(&best) =
-                    rest.iter().max_by(|&&a, &&b| w.people[a].player.overall().total_cmp(&w.people[b].player.overall()))
+                    rest.iter().max_by(|&&a, &&b| w.people[a].player.overall().same_cmp(&w.people[b].player.overall()))
                 {
                     let gap = (w.people[best].player.overall() - so) as f32;
                     if gap >= 3.0 && w.people[best].player.position == w.people[s].player.position {
@@ -1583,7 +1584,7 @@ pub fn seen(w: &World, i: usize) -> Vec<Seen> {
             },
         ));
     }
-    out.sort_by(|a, b| b.0.total_cmp(&a.0));
+    out.sort_by(|a, b| b.0.same_cmp(&a.0));
     out.into_iter().map(|x| x.1).collect()
 }
 
@@ -1596,7 +1597,7 @@ pub fn staff_words(w: &World, i: usize) -> Option<String> {
         .into_iter()
         .filter(|x| Some(x.0) != me)
         .filter_map(|(c, s)| bond(w, id, c).map(|b| ((c, s), *b)))
-        .max_by(|a, b| a.1.close.total_cmp(&b.1.close))?;
+        .max_by(|a, b| a.1.close.same_cmp(&b.1.close))?;
     let who = match c.1 {
         Seat::Head => "his head coach",
         Seat::Coordinator => "his coordinator",
@@ -1637,7 +1638,7 @@ pub fn closest(w: &World, coach: usize, n: usize) -> Vec<(u32, String)> {
             }
         }
     }
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.into_iter().take(n).map(|x| (x.1, x.2)).collect()
 }
 

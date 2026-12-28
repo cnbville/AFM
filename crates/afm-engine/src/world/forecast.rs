@@ -37,6 +37,7 @@ use crate::development::{Focus, SeasonContext, develop_season, take_why};
 use crate::player::{Level, Player, PlayingTime};
 use crate::positions::Position;
 use crate::rng::Rng;
+use crate::same::Same;
 
 /// Copies of each player.
 pub const COPIES: usize = 200;
@@ -290,7 +291,7 @@ fn quantile(sorted: &[f64], q: f64) -> f32 {
 }
 
 fn band(mut v: Vec<f64>) -> Band {
-    v.sort_by(f64::total_cmp);
+    v.sort_by(f64::same_cmp);
     Band { low: quantile(&v, LOW), mid: quantile(&v, 0.5), high: quantile(&v, HIGH) }
 }
 

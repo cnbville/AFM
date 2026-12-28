@@ -3,6 +3,7 @@
 //! Hidden values included: debug only. It only reads the world.
 
 use afm_engine::calendar::date_text;
+use afm_engine::same::Same;
 use std::io::Write;
 
 use afm_engine::debug;
@@ -141,10 +142,10 @@ pub fn tend_summary(w: &World) -> Value {
                 .iter()
                 .map(|&k| {
                     let mut v: Vec<f64> = rows[k.index()].iter().map(|x| x.0).collect();
-                    v.sort_by(f64::total_cmp);
+                    v.sort_by(f64::same_cmp);
                     let n = v.len().max(1) as f64;
                     let mean = v.iter().sum::<f64>() / n;
-                    let sd = (v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n).sqrt();
+                    let sd = (v.iter().map(|x| (x - mean).same_powi(2)).sum::<f64>() / n).sqrt();
                     let q = |f: f64| v.get(((v.len() as f64 - 1.0) * f).round() as usize).copied().unwrap_or(0.0);
                     let moved = rows[k.index()].iter().map(|x| x.1).sum::<f64>() / n;
                     (k.key().to_string(), json!({"n": v.len(), "mean": r2(mean), "sd": r2(sd), "p5": r1(q(0.05)), "p95": r1(q(0.95)), "moved": r2(moved)}))
@@ -676,7 +677,7 @@ pub fn write_raw(w: &World, dir: &str, seed: u32, years: u32) -> String {
         }
     }
     for v in peers.values_mut() {
-        v.sort_by(|a, b| a.total_cmp(b));
+        v.sort_by(|a, b| a.same_cmp(b));
     }
     let percentile = |r: &rec::SeasonRecord, m: rec::Metric| -> Option<f64> {
         let v = m.value(r)?;

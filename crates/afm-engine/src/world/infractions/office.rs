@@ -31,6 +31,7 @@
 use super::{Act, Aide, Channel, Gain, Knower, Lead, Org, Part, Party, Verdict};
 use crate::calendar::infractions::{self as book, RuleId as R, Weight};
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::folk::Team;
 use crate::world::folk::persona::Them;
@@ -175,7 +176,7 @@ pub fn who_at(w: &World, o: Org) -> Option<Who> {
 
 /// Where a team's athletic budget stands within its level, 0-1.
 fn money(w: &World, who: Who, ys: &Yardstick) -> f64 {
-    clamp(0.5 + 0.55 * people::money_ratio(w, who, Dept::Academic, ys).ln(), 0.0, 1.0)
+    clamp(0.5 + 0.55 * people::money_ratio(w, who, Dept::Academic, ys).same_ln(), 0.0, 1.0)
 }
 
 /// Your office's team, if you hold a college or club seat.
@@ -210,7 +211,7 @@ fn target(w: &World, who: Who, ys: &Yardstick, backing: Backing) -> usize {
 /// What a team pays its director, or one of his staff, this year.
 fn pay(w: &World, who: Who, ys: &Yardstick, director: bool) -> f64 {
     going_rate(crate::world::departments::level(w, who))
-        * people::money_ratio(w, who, Dept::Academic, ys).clamp(0.35, 10.0).powf(0.8)
+        * people::money_ratio(w, who, Dept::Academic, ys).clamp(0.35, 10.0).same_powf(0.8)
         * crate::world::finance::data::coach_index(w.year)
         * if director { 1.0 } else { STAFF_PAY }
 }
@@ -389,7 +390,7 @@ pub fn score(w: &World, who: Who) -> f64 {
 }
 
 fn strength(people: f64, rating: f64) -> f64 {
-    clamp(0.5 * (people.max(0.25) / REF_PEOPLE).log2() + 0.5 * (rating - REF_DIRECTOR) / 4.0, -2.5, 2.5)
+    clamp(0.5 * (people.max(0.25) / REF_PEOPLE).same_log2() + 0.5 * (rating - REF_DIRECTOR) / 4.0, -2.5, 2.5)
 }
 
 /// How far the office's teaching moves the staff's mistakes (proposed, not
@@ -403,7 +404,7 @@ const WATCH: f64 = 0.4;
 
 /// The staff's mistakes at a team, times this.
 pub fn teach(w: &World, who: Who) -> f64 {
-    (-TEACH * score(w, who)).exp()
+    (-TEACH * score(w, who)).same_exp()
 }
 
 /// What an office of ordinary strength finds itself in a year at its own
@@ -455,7 +456,7 @@ pub fn sees(w: &World, a: &Act) -> f64 {
 }
 
 fn watched(score: f64, b: f64) -> f64 {
-    (b * (WATCH * score).exp()).min(0.95)
+    (b * (WATCH * score).same_exp()).min(0.95)
 }
 
 /// The chance a year a college's office of a strength (`score`) finds a
@@ -515,7 +516,7 @@ pub fn reports(w: &World, a: &Act, hc: Option<usize>) -> f64 {
     let m: Makeup = makeup::makeup(w, Them::Coach(hc));
     let hot = if crate::world::staff::hot_seat::on(w, hc) { HOT } else { 1.0 };
     let odds = p / (1.0 - p)
-        * (HONEST * Makeup::z(m.honesty) + PRO * Makeup::z(m.professionalism) - GREED * Makeup::z(m.greed)).exp()
+        * (HONEST * Makeup::z(m.honesty) + PRO * Makeup::z(m.professionalism) - GREED * Makeup::z(m.greed)).same_exp()
         * hot
         * if matches!(a.gained, Gain::Signed | Gain::Moved) { LANDED } else { 1.0 };
     odds / (1.0 + odds)

@@ -29,6 +29,7 @@ use super::{Team, player_link};
 use crate::calendar::date_text;
 use crate::calendar::{Date, Level, Loudness};
 use crate::player::PlayingTime;
+use crate::same::Same;
 use crate::world::pronoun::Pro;
 use crate::world::{Stage, World};
 
@@ -190,7 +191,7 @@ pub fn kid(w: &World, team: Team) -> Option<usize> {
     team.roster(w)
         .into_iter()
         .filter(|&i| w.people[i].home_state == st && !super::talks::is_starter(w, i))
-        .max_by(|&a, &b| super::takeover::standing(w, a).total_cmp(&super::takeover::standing(w, b)))
+        .max_by(|&a, &b| super::takeover::standing(w, a).same_cmp(&super::takeover::standing(w, b)))
 }
 
 /// Remembers the kid you promised a booster a look for.
@@ -305,7 +306,7 @@ pub fn his_coach(w: &World, c: &Cast) -> Option<(usize, Tie)> {
             let here = if matches!(t, Tie::State) { TIE_STATE } else { TIE_HERE };
             Some((k, t, here + co.renown / 20.0 + TASTE * taste(key, k)))
         })
-        .max_by(|a, b| a.2.total_cmp(&b.2))
+        .max_by(|a, b| a.2.same_cmp(&b.2))
         .map(|(k, t, _)| (k, t))
 }
 

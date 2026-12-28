@@ -6,6 +6,7 @@
 //! a college staff become the call's word for the trail and your
 //! credibility.
 
+use afm_engine::same::Same;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -89,7 +90,7 @@ pub(super) fn unoffered_qb(name: &str) -> (Game, u32) {
         .iter()
         .enumerate()
         .filter(|(_, p)| p.division == Division::FBS)
-        .max_by(|a, b| a.1.prestige.total_cmp(&b.1.prestige))
+        .max_by(|a, b| a.1.prestige.same_cmp(&b.1.prestige))
         .unwrap()
         .0;
     w.start_career(&you(), Job::College(mine), 7);
@@ -688,7 +689,7 @@ fn his_answer_to_a_visit_is_the_one_he_says() {
             let today = w.today;
             let others: Vec<usize> = (0..w.programs.len()).filter(|&x| x != mine).collect();
             let pick = if k == 1 {
-                others.iter().copied().max_by(|&a, &b| fc::appeal_of(w, i, a).total_cmp(&fc::appeal_of(w, i, b)))
+                others.iter().copied().max_by(|&a, &b| fc::appeal_of(w, i, a).same_cmp(&fc::appeal_of(w, i, b)))
             } else {
                 let mut near: Option<(usize, f64)> = None;
                 for &x in &others {
@@ -1076,7 +1077,7 @@ fn best_want(g: &Game, sid: u32) -> String {
             .and_then(|gr| pitch::typed_point(w, &s, None, Some(gr)))
             .map_or(f32::MIN, |p| p.lean)
     };
-    let k = (0..wants.len()).max_by(|a, b| lean(*a).total_cmp(&lean(*b))).expect("his wants");
+    let k = (0..wants.len()).max_by(|a, b| lean(*a).same_cmp(&lean(*b))).expect("his wants");
     assert!(lean(k) > 0.0, "a want your case speaks to: {wants:?}");
     format!("c{}", k + 1)
 }

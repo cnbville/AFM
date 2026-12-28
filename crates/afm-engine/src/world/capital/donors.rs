@@ -12,6 +12,7 @@
 use super::Capital;
 use crate::calendar::Date;
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::data::Division;
 use crate::world::ethnicity::Ethnicity;
@@ -249,7 +250,7 @@ fn median_capacity(w: &World, p: usize, year: i32) -> f64 {
 
 /// Dollars of a year against 2026 (3% a year).
 pub fn dollars(year: i32) -> f64 {
-    1.03f64.powi(year - 2026)
+    1.03f64.same_powi(year - 2026)
 }
 
 /// The share of new donors who are new money: 30% in 1990, 50% by 2026.
@@ -513,7 +514,7 @@ pub(crate) fn year(w: &mut World) {
                 continue;
             }
             let age = d.age(year) as f64;
-            let q = (GOMPERTZ_A * (GOMPERTZ_B * age).exp() * WEALTHY_MORTALITY).min(0.4);
+            let q = (GOMPERTZ_A * (GOMPERTZ_B * age).same_exp() * WEALTHY_MORTALITY).min(0.4);
             let u = super::draw(w, 1, (d.id as u64) << 16 ^ year as u64);
             if u < q {
                 leave.push((k, true));

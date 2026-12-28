@@ -6,6 +6,7 @@
 
 use afm_engine::calendar::date_text;
 use afm_engine::calendar::day_text;
+use afm_engine::same::Same;
 use std::collections::HashMap;
 
 use afm_engine::calendar::Date;
@@ -1762,7 +1763,7 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
             }),
         ));
     }
-    entrants.sort_by(|a, b| b.0.total_cmp(&a.0));
+    entrants.sort_by(|a, b| b.0.same_cmp(&a.0));
     // Every entrant the filters keep goes to the screen (no cut at 400): the
     // table draws them in steps as you scroll and searches all of them.
     let shown = entrants.len();
@@ -2413,7 +2414,7 @@ fn walk_ons(w: &World, j: usize) -> Reply {
             }),
         ));
     }
-    rows.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)));
+    rows.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.same_cmp(&a.1)));
     let (from, to) = walk::window(w);
     let held = w.front_office.college.tryout.as_ref().filter(|t| t.season == season);
     let came: Vec<Value> = held

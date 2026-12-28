@@ -17,6 +17,7 @@
 //! now overrides their highs, lows and wet days wherever a town is listed.
 
 use super::date::Date;
+use crate::same::Same;
 
 /// One state's climate: (state code, town, highs, lows, precipitation days,
 /// mean wind mph, July dew point F).
@@ -746,7 +747,7 @@ impl Weather {
 fn relative_humidity(t: f64, dew: f64) -> f64 {
     let c = |f: f64| (f - 32.0) / 1.8;
     let (tc, dc) = (c(t), c(dew.min(t)));
-    let es = |x: f64| (17.625 * x / (243.04 + x)).exp();
+    let es = |x: f64| (17.625 * x / (243.04 + x)).same_exp();
     (100.0 * es(dc) / es(tc)).clamp(1.0, 100.0)
 }
 
@@ -764,7 +765,7 @@ pub(super) fn uniform(a: u64, b: u64) -> f64 {
 fn normal(a: u64, b: u64) -> f64 {
     let u1 = uniform(a, b).max(1e-12);
     let u2 = uniform(a ^ 0x5DEE_CE66, b.wrapping_add(11));
-    (-2.0 * u1.ln()).sqrt() * (std::f64::consts::TAU * u2).cos()
+    (-2.0 * u1.same_ln()).sqrt() * (std::f64::consts::TAU * u2).same_cos()
 }
 
 /// The climate normals for a date, interpolated between mid-month values:

@@ -11,6 +11,7 @@
 
 use crate::views::{self, TeamRef};
 use afm_engine::calendar::short_text_from;
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::background::Decider;
 use afm_engine::world::folk::claims::{self, Ear, Group, Kind, Point, Sheet, Tier, words};
@@ -306,7 +307,7 @@ pub(crate) fn ahead_line(w: &World, i: usize, j: usize) -> Option<String> {
         .copied()
         .filter(|&k| k != i && w.people[k].player.position == pos && spot_room::left_at(w, &w.people[k], arrive) > 0)
         .map(|k| (spot_room::ahead(spot_room::read(w, &w.people[k]), me), k))
-        .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+        .max_by(|a, b| a.0.same_cmp(&b.0).then(b.1.cmp(&a.1)));
     Some(match best {
         Some((x, k)) if x > 0.5 => {
             let q = &w.people[k];
@@ -323,7 +324,7 @@ fn yours(sheet: &Sheet, g: Group, spot: &str) -> Option<Value> {
     let mut pts: Vec<&Point> = sheet.group(g).filter(|p| p.known && p.proof.is_some()).collect();
     pts.sort_by(|a, b| {
         let (x, y) = (a.proof.unwrap(), b.proof.unwrap());
-        y.tier.cmp(&x.tier).then(y.strength.total_cmp(&x.strength))
+        y.tier.cmp(&x.tier).then(y.strength.same_cmp(&x.strength))
     });
     pts.into_iter().find_map(|p| {
         let text = yours_words(p, spot)?;

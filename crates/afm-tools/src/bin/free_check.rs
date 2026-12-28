@@ -5,6 +5,7 @@
 
 use afm_engine::game::flow::{GameSetup, play_game};
 use afm_engine::player::Level;
+use afm_engine::same::Same;
 use afm_tools::free::{Read, Room};
 use afm_tools::league::test_league;
 use afm_tools::schedule::league_pair;
@@ -46,7 +47,7 @@ fn main() {
     );
     let row = |name: &str, which: &dyn Fn(&Room) -> bool, r: &serde_json::Value| {
         let mut near: Vec<f64> = all.rooms.iter().filter(|q| which(q)).map(|q| q.near).collect();
-        near.sort_by(f64::total_cmp);
+        near.sort_by(f64::same_cmp);
         let n = near.len().max(1) as f64;
         let real = |k: &str| r[k].as_f64().unwrap_or(f64::NAN);
         println!(

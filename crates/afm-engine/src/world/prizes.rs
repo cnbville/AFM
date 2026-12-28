@@ -23,6 +23,7 @@
 //! first years are the real ones; every size here is proposed, not
 //! confirmed.
 
+use crate::same::Same;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::award_vote::{HEISMAN_LOSS, HEISMAN_POINT, HEISMAN_RANK, Read, Season, rank_share, read_seasons};
@@ -328,13 +329,13 @@ impl Case {
 fn luck(w: &World, prize: Prize, field: u64, team: usize) -> f64 {
     let key = w.options.seed as u64 ^ 0xC0AC_4000 ^ (w.year as u64) << 32 ^ (prize as u64) << 48 ^ field << 20;
     let u = key_uniform(key, team as u64).clamp(1e-9, 1.0 - 1e-9);
-    -(-u.ln()).ln()
+    -(-u.same_ln()).same_ln()
 }
 
 /// The winner of a vote.
 fn elect(w: &World, prize: Prize, field: u64, cases: &[Case], b: Ballots) -> Option<Case> {
     let score = |c: &Case| c.vote(b) + luck(w, prize, field, c.team);
-    cases.iter().copied().max_by(|x, y| score(x).total_cmp(&score(y)).then(y.team.cmp(&x.team)))
+    cases.iter().copied().max_by(|x, y| score(x).same_cmp(&score(y)).then(y.team.cmp(&x.team)))
 }
 
 /// The man a season belongs to. Once its row is booked that is the row's:
@@ -456,11 +457,11 @@ fn broyles(w: &World) -> Vec<Case> {
                 losses: t.losses,
                 before: None,
             };
-            let unit = -BROYLES_UNIT * (1.0 - pct).max(0.004).ln();
+            let unit = -BROYLES_UNIT * (1.0 - pct).max(0.004).same_ln();
             (c.vote(AP) + unit + luck(w, Prize::Broyles, 0, coach), c)
         })
         .collect();
-    field.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.coach.cmp(&b.1.coach)));
+    field.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.coach.cmp(&b.1.coach)));
     // A school puts up one of its assistants.
     let mut schools = HashSet::new();
     field.into_iter().map(|x| x.1).filter(|c| schools.insert(c.team)).collect()
@@ -672,7 +673,7 @@ fn trophy_field(
             field.push((read + team - former, m.id, m.i, m.team));
         }
     }
-    field.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    field.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     field.into_iter().map(|x| (x.1, x.2, x.3)).collect()
 }
 
@@ -743,7 +744,7 @@ fn leagues(w: &mut World, d: Date, y: &YearDates) {
                 };
                 men.iter()
                     .filter(|m| side(m.pos) && teams.contains(&m.team))
-                    .max_by(|a, b| score(a).total_cmp(&score(b)).then(b.id.cmp(&a.id)))
+                    .max_by(|a, b| score(a).same_cmp(&score(b)).then(b.id.cmp(&a.id)))
                     .map(|m| (m.id, m.i, m.team))
             };
             let off = best(super::award_vote::is_offense, 0.5);
@@ -1056,7 +1057,7 @@ fn school_coach(w: &mut World, d: Date, y: &YearDates) {
     }
     // The national rankings: how strong each team is beside the others.
     let mut order = named.clone();
-    order.sort_by(|&a, &b| hs.results[b].strength.total_cmp(&hs.results[a].strength).then(a.cmp(&b)));
+    order.sort_by(|&a, &b| hs.results[b].strength.same_cmp(&hs.results[a].strength).then(a.cmp(&b)));
     let place: HashMap<usize, usize> = order.iter().take(25).enumerate().map(|(k, &h)| (h, k + 1)).collect();
     let cases: Vec<Case> = school_cases(w, &named)
         .into_iter()
@@ -1113,7 +1114,7 @@ fn school_players(w: &mut World, d: Date, y: &YearDates) {
         let worth: Vec<f64> = read_seasons(&lines, teams).iter().map(|r| r.worth).collect();
         let n = worth.len().max(1) as f64;
         let mean = worth.iter().sum::<f64>() / n;
-        let sd = (worth.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n).sqrt().max(1e-6);
+        let sd = (worth.iter().map(|x| (x - mean).same_powi(2)).sum::<f64>() / n).sqrt().max(1e-6);
         let score = |k: usize| {
             let p = &w.people[men[k].0];
             worth[k] / sd
@@ -1124,7 +1125,7 @@ fn school_players(w: &mut World, d: Date, y: &YearDates) {
         let top = (0..men.len())
             .filter(|&k| !nation || of_state.contains(&w.people[men[k].0].player.id))
             .map(|k| (score(k), k))
-            .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+            .max_by(|a, b| a.0.same_cmp(&b.0).then(b.1.cmp(&a.1)));
         if let Some((v, k)) = top {
             best.push((v, s, men[k].0, men[k].1));
         }
@@ -1134,7 +1135,7 @@ fn school_players(w: &mut World, d: Date, y: &YearDates) {
         put(w, prize, d, Who::Player(p.player.id), p.name.clone(), Employer::HighSchool(h), String::new())
     };
     if nation {
-        if let Some(x) = best.iter().max_by(|a, b| a.0.total_cmp(&b.0).then(b.2.cmp(&a.2))) {
+        if let Some(x) = best.iter().max_by(|a, b| a.0.same_cmp(&b.0).then(b.2.cmp(&a.2))) {
             let b = ballot(w, Prize::HsPlayer, x);
             w.prizes.open.push(b);
             name_winners(w, d);

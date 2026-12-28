@@ -8,6 +8,7 @@ use crate::athlete::{create, fits, frame_height_after_load};
 use crate::body::Body;
 use crate::positions::Position;
 use crate::rng::Rng;
+use crate::same::Same;
 
 fn boy(k: u32, talent: f64) -> (Position, Body) {
     let (_, body, natural, _) = create(&mut Rng::new(9_000 + k), talent);
@@ -38,7 +39,7 @@ fn lower_levels_are_shorter_and_run_wider() {
     };
     let sd = |v: &[f64]| {
         let m = mean(v);
-        (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len() as f64).sqrt()
+        (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / v.len() as f64).sqrt()
     };
     let gap = |spot: &[Position]| mean(&of(70.0, spot)) - mean(&of(45.0, spot));
     let line = [Position::OT, Position::IOL];

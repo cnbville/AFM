@@ -25,6 +25,7 @@
 
 use afm_engine::calendar::Date;
 use afm_engine::calendar::iso;
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::capital::rooms::Room;
 use afm_engine::world::capital::{ceremony, names, scenes as cscenes, screen, tour, week};
@@ -344,7 +345,7 @@ fn donors_view(w: &World) -> Reply {
             (rank, v)
         })
         .collect();
-    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    rows.sort_by(|a, b| b.0.same_cmp(&a.0));
     Ok(json!({
         "today": iso(w.today),
         "program": w.programs[prog].name(w.options.names),
@@ -367,7 +368,7 @@ fn fever_view(w: &World, prog: usize) -> Value {
         .map(|m| (m.what.strength() * fever::fade(m.date.days_to(w.today)), m))
         .filter(|x| x.0 > 0.0)
         .collect();
-    parts.sort_by(|a, b| b.0.total_cmp(&a.0));
+    parts.sort_by(|a, b| b.0.same_cmp(&a.0));
     let sum: f64 = parts.iter().map(|x| x.0).sum();
     let word = match now {
         x if x < 0.05 => "Cold",

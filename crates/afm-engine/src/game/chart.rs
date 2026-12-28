@@ -4,6 +4,7 @@
 //! that keep their setup, and live ones); every other game skips it. Small
 //! fixed-size records: 16 bytes a rep and 8 a rusher in memory.
 
+use crate::same::Same;
 /// One block on one snap.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Rep {
@@ -223,7 +224,7 @@ impl LineChart {
 pub fn gap_at(y: f64, ol: &[f64]) -> u8 {
     let mut v: Vec<f64> = ol.to_vec();
     // From the offense's left (high y) to its right.
-    v.sort_by(|a, b| b.total_cmp(a));
+    v.sort_by(|a, b| b.same_cmp(a));
     if v.len() < 5 {
         return 2;
     }

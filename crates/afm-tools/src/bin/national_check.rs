@@ -34,6 +34,7 @@
 //!
 //! Only reads: the world plays as the game's would.
 
+use afm_engine::same::Same;
 use afm_engine::world::coach::Group;
 use afm_engine::world::data::Division;
 use afm_engine::world::{Person, Stage, World, WorldOptions, geo};
@@ -320,7 +321,7 @@ fn class(w: &World, year: i32) -> String {
         .filter(|p| p.class_of == year && first(p).is_some_and(|(j, walk)| fbs(j) && !walk))
         .map(afm_engine::debug::person_potential)
         .collect();
-    ceil.sort_by(f64::total_cmp);
+    ceil.sort_by(f64::same_cmp);
     // Down to 3 points under the 10th percentile of the FBS scholarship
     // signees' ceilings: every raw kid a staff could have wanted.
     let bar = ceil.get(ceil.len() / 10).copied().unwrap_or(0.0) - 3.0;
@@ -401,7 +402,7 @@ fn headline(w: &World, year: i32, mid: f64) {
         .filter(|p| p.division == Division::FBS)
         .map(|p| (p.prestige_history.iter().find(|x| x.0 == year - 1).map_or(p.prestige, |x| x.1), p.id))
         .collect();
-    ranked.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    ranked.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut tier = vec![usize::MAX; w.programs.len()];
     for (r, &(_, j)) in ranked.iter().enumerate() {
         tier[j] = match r {

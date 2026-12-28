@@ -17,6 +17,7 @@ use super::{
 use crate::calendar::{Date, Level};
 use crate::player::PlayingTime;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::coach::{Employer, Role};
 use crate::world::data::Division;
 use crate::world::folk::courts::Step;
@@ -389,7 +390,7 @@ fn candidates(w: &mut World, t: TeamKey, due: Date) {
             Role::PositionCoach(_) => {}
         }
     }
-    let by = |v: &mut Vec<(f64, usize, TeamKey, f64)>| v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    let by = |v: &mut Vec<(f64, usize, TeamKey, f64)>| v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     by(&mut heads);
     by(&mut coords);
     by(&mut old);
@@ -867,7 +868,7 @@ fn flagship(w: &World, state: usize) -> Option<usize> {
     w.programs
         .iter()
         .filter(|g| g.state == state && g.division == Division::FBS)
-        .max_by(|a, b| a.prestige.total_cmp(&b.prestige).then(b.id.cmp(&a.id)))
+        .max_by(|a, b| a.prestige.same_cmp(&b.prestige).then(b.id.cmp(&a.id)))
         .map(|g| g.id)
 }
 
@@ -1479,7 +1480,7 @@ fn hall_finalists(w: &mut World) {
         .filter(|c| year - c.retired >= 6 && year - c.retired <= 25)
         .map(|c| (c.score + 0.6 * (year - c.retired - 6) as f64, c.id, c.name.clone()))
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let due = w.dates.super_bowl.add(-1);
     for (score, id, name) in v.into_iter().take(7) {
         if score < 16.0 {
@@ -1637,7 +1638,7 @@ fn free_agents(w: &mut World) {
             }
         }
     }
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let due = w.dates.league_year.date;
     for (_, i) in v.into_iter().take(10) {
         let s = player_spot(w, K::FreeAgentStar, i).due(due).public();

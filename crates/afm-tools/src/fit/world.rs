@@ -8,6 +8,7 @@
 //! `systems::fits`: tenths of a rating point at his job).
 
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::data::Division;
 use afm_engine::world::systems::{self, Kind};
 use afm_engine::world::{Stage, World, WorldOptions};
@@ -27,7 +28,7 @@ fn pct(v: &mut [f64], q: f64) -> f64 {
     if v.is_empty() {
         return 0.0;
     }
-    v.sort_by(f64::total_cmp);
+    v.sort_by(f64::same_cmp);
     v[((v.len() - 1) as f64 * q).round() as usize]
 }
 

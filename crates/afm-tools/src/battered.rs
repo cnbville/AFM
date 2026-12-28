@@ -6,6 +6,7 @@
 
 use afm_engine::game::GameResult;
 use afm_engine::game::stats::PlayType;
+use afm_engine::same::Same;
 
 /// One dropback.
 #[derive(Clone, Copy, Debug)]
@@ -190,7 +191,7 @@ pub fn read(rows: &[Row]) -> Vec<Effect> {
                 (0..K).for_each(|c| s[k][c] += z[c] * e);
             }
             let size = |c: usize| -> Size {
-                let v: f64 = s.iter().map(|q| (0..K).map(|j| inv[c][j] * q[j]).sum::<f64>().powi(2)).sum();
+                let v: f64 = s.iter().map(|q| (0..K).map(|j| inv[c][j] * q[j]).sum::<f64>().same_powi(2)).sum();
                 (b[c], v.sqrt())
             };
             Effect {
@@ -222,7 +223,7 @@ fn solve<const K: usize, const N: usize>(m: &[[f64; N]]) -> ([f64; K], [[f64; K]
         r[i] += 1e-9;
     }
     for i in 0..K {
-        let p = (i..K).max_by(|&x, &y| a[x][i].abs().total_cmp(&a[y][i].abs())).unwrap();
+        let p = (i..K).max_by(|&x, &y| a[x][i].abs().same_cmp(&a[y][i].abs())).unwrap();
         a.swap(i, p);
         let d = a[i][i];
         a[i].iter_mut().for_each(|v| *v /= d);

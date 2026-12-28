@@ -7,6 +7,7 @@ use super::super::Them;
 use super::super::knows::{Known, Knows, Source, Topic};
 use super::{Facet, gm_club};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::folk::cast;
 use crate::world::folk::claims::words::spot;
@@ -60,7 +61,7 @@ pub fn club_facts(w: &World, club: usize, eye: f64) -> Vec<Known> {
         .map(|&p| (p, crate::career::need(&w.nfl[club], p)))
         .filter(|x| x.1 >= HOLE)
         .collect();
-    holes.sort_by(|a, b| b.1.total_cmp(&a.1));
+    holes.sort_by(|a, b| b.1.same_cmp(&a.1));
     if !holes.is_empty() {
         let spots: Vec<&str> = holes.iter().take(2).map(|x| spot(x.0)).collect();
         v.push(known(Topic::Club, None, eye, format!("They need help at {}.", spots.join(" and "))));

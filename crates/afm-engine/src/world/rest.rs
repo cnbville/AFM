@@ -31,6 +31,7 @@ use crate::calendar::{Date, Event, Kind, Level, Loudness};
 use crate::league::depth_slots;
 use crate::positions::Position;
 use crate::rng::clamp;
+use crate::same::Same;
 
 /// The weeks before the end of the season the race is read in.
 const WEEKS: usize = 9;
@@ -300,7 +301,7 @@ fn held(w: &World, t: usize, share: f64) -> Vec<(u32, u16)> {
             (i, spot + age + best + own + if weak(i) { 0.9 } else { 0.0 })
         })
         .collect();
-    v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     let want = (share * men.len() as f64).round() as usize;
     let mut out: Vec<usize> = Vec::new();
     let mut line_left = line_room;
@@ -444,7 +445,7 @@ pub(crate) fn young_qb(w: &World, t: usize) -> Option<(usize, usize)> {
         let p = |i: usize| &w.people[i].player;
         let first = |i: usize| Some(p(i).id) == mine;
         let rated = |i: usize| super::pro::rated_qb(w, t, i);
-        first(b).cmp(&first(a)).then(rated(b).total_cmp(&rated(a)))
+        first(b).cmp(&first(a)).then(rated(b).same_cmp(&rated(a)))
     });
     let (&first, rest) = ok.split_first()?;
     let years = |i: usize| w.people[i].pro.as_ref().map_or(0, |c| w.year - c.first_year);
@@ -458,7 +459,7 @@ pub(crate) fn young_qb(w: &World, t: usize) -> Option<(usize, usize)> {
         .filter(|&i| years(i) <= 2 && starts(i) < 16)
         .min_by(|&a, &b| {
             let r = |i: usize| w.people[i].player.overall();
-            round(a).cmp(&round(b)).then(r(b).total_cmp(&r(a)))
+            round(a).cmp(&round(b)).then(r(b).same_cmp(&r(a)))
         })
         .map(|y| (first, y))
 }

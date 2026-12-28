@@ -8,6 +8,7 @@ use crate::calendar::date_text;
 use crate::calendar::{Date, Moment};
 use crate::game::GameStats;
 use crate::positions::Position;
+use crate::same::Same;
 
 use super::front_office as fo;
 use super::{World, pro};
@@ -2016,7 +2017,7 @@ impl World {
         let taught = rooms.clone().map(lost).sum::<f64>() / n;
         let led = staff.iter().find(|a| a.coordinator == Some(offense) && gone(a)).map_or(0.0, |lead| {
             let next = staff.iter().filter(|a| !gone(a) && rooms.contains(&a.group)).map(|a| a.teaching - HS_STRETCH);
-            (lead.teaching - next.max_by(f64::total_cmp).unwrap_or(HS_NOBODY)).max(0.0)
+            (lead.teaching - next.max_by(f64::same_cmp).unwrap_or(HS_NOBODY)).max(0.0)
         });
         0.5 * taught + 0.5 * led
     }
@@ -2039,11 +2040,11 @@ fn room_without(staff: &[HsAssistant], g: u8, gone: impl Fn(&HsAssistant) -> boo
             .iter()
             .filter(|a| here(a) && (a.group == g || a.coordinator == Some(offense) && g != 7))
             .map(|a| if a.group == g { a.teaching } else { a.teaching - HS_STRETCH })
-            .max_by(f64::total_cmp)
+            .max_by(f64::same_cmp)
     };
     let all = best(&|_| true)?;
     let now = best(&|a| !gone(a)).unwrap_or_else(|| {
-        let left = staff.iter().filter(|a| !gone(a)).map(|a| a.teaching).max_by(f64::total_cmp);
+        let left = staff.iter().filter(|a| !gone(a)).map(|a| a.teaching).max_by(f64::same_cmp);
         left.map_or(HS_NOBODY, |t| (t - 2.0 * HS_STRETCH).max(HS_NOBODY))
     });
     Some(now.min(all))

@@ -17,6 +17,28 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1440", date: "28 Dec", title: "Find out who he really is",
+    notes: [
+      "Two players with the same grade can be very different men, and now your staff can tell you. Open a player's scouting file and read the two new lines on his Character tab.",
+      "Away from the ball: how hard he goes when the play isn't for him. Film shows it.",
+      "In the week: how he works from Monday to Friday. Film never shows it, so send a scout to his school, call his position coach or interview him.",
+      "When nobody knows yet, the line says who would, with the button to ask.",
+      "New calls: a prospect's position coach, and the coaches a pro or a transfer had before.",
+      "Other NFL teams weigh it on their draft boards too, and weak teams want hard workers most.",
+    ],
+  },
+  {
+    v: "0.2.1439", date: "28 Dec", title: "Receivers run routes at a real pace",
+    notes: [
+      "Deep routes now take as long to develop as they do on Sundays, so protection, timing and a quick release matter more.",
+      "A receiver is about 14 yards downfield after three seconds on a go route. He used to be at 20.",
+      "Far fewer receivers run free. In the NFL it now happens about as often as in real games.",
+      "When his ball is in the air a receiver opens up and runs for it, and the quarterback leads him to that spot.",
+      "Tacklers come under control instead of flying in, so a good cut buys yards.",
+      "Coordinators call games from fresh numbers, with man and zone at their real share.",
+    ],
+  },
+  {
     v: "0.2.1438", date: "28 Dec", title: "College men who will be drafted leave for the NFL again",
     notes: [
       "College stars leave for the NFL when they should again. Expect younger draft classes and more 21- and 22-year-old rookies on the field.",

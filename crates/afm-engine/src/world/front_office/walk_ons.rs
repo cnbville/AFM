@@ -7,6 +7,7 @@
 use crate::calendar::Date;
 use crate::calendar::date_text;
 use crate::player::PlayingTime;
+use crate::same::Same;
 use crate::world::data::Division;
 use crate::world::{Stage, World, key_normal, key_uniform, ncaa, recruiting as rec};
 
@@ -237,7 +238,7 @@ fn students(w: &World, j: usize) -> Vec<usize> {
         })
         .map(|(i, _)| i)
         .collect();
-    v.sort_by(|&a, &b| w.people[b].player.overall().total_cmp(&w.people[a].player.overall()).then(a.cmp(&b)));
+    v.sort_by(|&a, &b| w.people[b].player.overall().same_cmp(&w.people[a].player.overall()).then(a.cmp(&b)));
     v
 }
 

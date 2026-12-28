@@ -6,6 +6,7 @@
 //! and `standing_rank(ahead, of, role)` with `standing_word(rank)`, the
 //! game's standing words by place (`staff::place`).
 
+use afm_engine::same::Same;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -67,7 +68,7 @@ impl Book {
             },
         )?;
         // Older SQLite builds lack the math functions the checks use.
-        for (name, f) in [("sqrt", f64::sqrt as fn(f64) -> f64), ("ln", f64::ln), ("exp", f64::exp)] {
+        for (name, f) in [("sqrt", f64::sqrt as fn(f64) -> f64), ("ln", f64::same_ln), ("exp", f64::same_exp)] {
             conn.create_scalar_function(
                 name,
                 1,

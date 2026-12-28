@@ -9,6 +9,7 @@ use afm_engine::attributes::Attr;
 use afm_engine::craft::{self, Craft, FULL, Kind, Point, Stage, Teach};
 use afm_engine::development::{AgeOn, age_on, usual_decline_age};
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::craft_work::{self as cw, Tag};
 use afm_engine::world::{Person, World};
 use serde_json::{Value, json};
@@ -248,7 +249,7 @@ pub(super) fn tab(w: &World, t: TeamRef, i: usize, eye: f64) -> Value {
             )
         })
         .collect();
-    tools.sort_by(|a, b| b.0.total_cmp(&a.0));
+    tools.sort_by(|a, b| b.0.same_cmp(&a.0));
     json!({
         "by": by,
         "set": w.points_of(id).len(),

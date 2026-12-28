@@ -40,6 +40,7 @@
 
 use super::{World, college_news, ordinal, review, story};
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::bar;
 use crate::world::coach::{Employer, Role};
 use crate::world::data::Division;
@@ -113,7 +114,7 @@ pub fn heat(w: &World, c: usize) -> Option<f64> {
 /// Heat on the firing read's bend, 0-1: past about one mark more adds
 /// little (`review::HEAT_SCALE`).
 pub fn bent(heat: f64) -> f64 {
-    1.0 - (-heat.max(0.0) / review::HEAT_SCALE).exp()
+    1.0 - (-heat.max(0.0) / review::HEAT_SCALE).same_exp()
 }
 
 /// Head coach `c`'s last booked season in the job he holds.
@@ -219,9 +220,9 @@ pub(crate) fn feel(w: &World, c: usize) -> f64 {
     let (Some(last), Some(job)) = (booked(w, c), w.coaches[c].job) else { return 0.0 };
     let hot = bent(heat(w, c).unwrap_or(0.0));
     let next = job.season_no(last.year + 1);
-    let grace = if next <= 2 { review::SEASON_2.exp() } else { 1.0 };
+    let grace = if next <= 2 { review::SEASON_2.same_exp() } else { 1.0 };
     let titles = review::legacy(w, Team::from_employer(job.employer), c, last.year + 1);
-    hot * grace * (review::LEGACY * titles).exp()
+    hot * grace * (review::LEGACY * titles).same_exp()
 }
 
 /// An NFL owner's hurry, 0.6 (patient) to 1.4, from his patience (0-1),

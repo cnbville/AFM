@@ -28,6 +28,7 @@
 //!
 //! The sizes are proposed, not confirmed. Every draw is keyed.
 
+use crate::same::Same;
 use std::collections::BTreeMap;
 
 use super::World;
@@ -253,12 +254,12 @@ pub struct Case {
 /// to six and seven or more starts (NFL 88%, 71% and 59%).
 pub fn chance(c: &Case) -> f64 {
     let relief = c.epa * 20.0 / (c.dropbacks as f64 + 20.0);
-    let x = BASE - 0.7 * c.starts[0].max(1.0).ln()
+    let x = BASE - 0.7 * c.starts[0].max(1.0).same_ln()
         + 0.08 * relief
         + if c.starts[1] >= 1.0 { 0.2 } else { 0.0 }
         + if c.won { 0.5 } else { 0.0 }
         - 0.08 * c.gap;
-    1.0 / (1.0 + (-x).exp())
+    1.0 / (1.0 + (-x).same_exp())
 }
 const BASE: f64 = 2.3;
 
@@ -294,13 +295,13 @@ pub struct Week {
 /// point. A college staff changes about twice as often on the same shape,
 /// less the longer he has had the job.
 pub fn weekly_chance(c: &Week) -> f64 {
-    let x = if c.nfl { WEEK_BASE[0] } else { WEEK_BASE[1] - 0.4 * c.starts.max(1.0).ln() } - 12.0 * c.form
+    let x = if c.nfl { WEEK_BASE[0] } else { WEEK_BASE[1] - 0.4 * c.starts.max(1.0).same_ln() } - 12.0 * c.form
         + if c.lost { 1.7 } else { 0.0 }
         + 0.12 * c.games
         - 0.08 * c.gap
         - if c.first_rounder { 1.4 } else { 0.0 }
         + if c.young { 1.6 } else { 0.0 };
-    1.0 / (1.0 + (-x).exp())
+    1.0 / (1.0 + (-x).same_exp())
 }
 /// The NFL's, and every level's below it.
 const WEEK_BASE: [f64; 2] = [-8.2, -6.2];
@@ -397,7 +398,7 @@ fn waiting(w: &World, t: TeamKey, over: u32, d: &Day) -> Option<u32> {
         .filter(|&i| !d.dressed(w.people[i].player.id) && !up(w, t, i))
         .filter(|&i| last.is_none_or(|j| j.over != w.people[i].player.id))
         .filter(|&i| rate(i) > rated || starts(w, t, i) > had)
-        .max_by(|&a, &b| rate(a).total_cmp(&rate(b)).then(b.cmp(&a)))
+        .max_by(|&a, &b| rate(a).same_cmp(&rate(b)).then(b.cmp(&a)))
         .map(|i| w.people[i].player.id)
 }
 
@@ -546,7 +547,7 @@ fn between(w: &mut World, t: TeamKey, d: &Day) {
             };
             (weekly_chance(&c), i, man, c.young)
         })
-        .max_by(|a, b| a.0.total_cmp(&b.0).then(b.2.cmp(&a.2)));
+        .max_by(|a, b| a.0.same_cmp(&b.0).then(b.2.cmp(&a.2)));
     let Some((chance, new, man, young)) = best else { return };
     if !falls(key ^ 0x9B0B_7EE4, id as u64, chance) || !plays_again(w, t) {
         return;

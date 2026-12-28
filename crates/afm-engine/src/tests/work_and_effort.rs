@@ -8,6 +8,7 @@ use crate::player::{Level, Player, ProspectOptions, generate_prospect};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::rng::Rng;
 use crate::roots::{Road, start};
+use crate::same::Same;
 use crate::training::sports::Sports;
 use crate::world::background::Bloodline;
 
@@ -21,7 +22,7 @@ fn man(p: &Player) -> Man {
 fn spread(xs: impl Iterator<Item = f64> + Clone) -> (f64, f64) {
     let n = xs.clone().count() as f64;
     let mean = xs.clone().sum::<f64>() / n;
-    (mean, (xs.map(|x| (x - mean).powi(2)).sum::<f64>() / n).sqrt())
+    (mean, (xs.map(|x| (x - mean).same_powi(2)).sum::<f64>() / n).sqrt())
 }
 
 /// How many spreads each man's work ethic and Motor stand over the usual man
@@ -100,7 +101,7 @@ fn the_best_men_show_it_and_the_exceptions_stay() {
         let mut best = Vec::new();
         for k in 0..POSITION_COUNT {
             let mut his: Vec<Man> = men.iter().filter(|m| m.0.index() == k).copied().collect();
-            his.sort_by(|a, b| b.1.total_cmp(&a.1));
+            his.sort_by(|a, b| b.1.same_cmp(&a.1));
             his.truncate(his.len() / 2);
             best.extend(his);
         }

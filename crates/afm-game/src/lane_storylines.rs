@@ -19,6 +19,7 @@
 use afm_engine::calendar::events::add_ref;
 use afm_engine::calendar::short_text;
 use afm_engine::calendar::{Date, Level, Link, Weekday};
+use afm_engine::same::Same;
 use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::coach::{Employer, Role};
@@ -397,7 +398,7 @@ fn ended_row(w: &World, s: &Story) -> Value {
 fn week(w: &World) -> Value {
     let mut mine: Vec<&Story> = view::mine(w);
     mine.extend(view::private(w));
-    mine.sort_by(|a, b| b.heat.total_cmp(&a.heat).then(a.id.cmp(&b.id)));
+    mine.sort_by(|a, b| b.heat.same_cmp(&a.heat).then(a.id.cmp(&b.id)));
     let following: Vec<&Story> = {
         let mut v: Vec<&Story> = w
             .storylines
@@ -406,7 +407,7 @@ fn week(w: &World) -> Value {
             .filter_map(|&id| w.storylines.get(id))
             .filter(|s| s.phase.open() && s.you.is_none())
             .collect();
-        v.sort_by(|a, b| b.heat.total_cmp(&a.heat));
+        v.sort_by(|a, b| b.heat.same_cmp(&a.heat));
         v
     };
     // Ended since the season turned, whenever they started.
@@ -1291,10 +1292,10 @@ fn jobs(w: &mut World) -> Value {
     // you have none.
     let hottest = out
         .iter()
-        .max_by(|a, b| a["volatility"].as_f64().unwrap_or(0.0).total_cmp(&b["volatility"].as_f64().unwrap_or(0.0)));
+        .max_by(|a, b| a["volatility"].as_f64().unwrap_or(0.0).same_cmp(&b["volatility"].as_f64().unwrap_or(0.0)));
     let calmest = out
         .iter()
-        .min_by(|a, b| a["volatility"].as_f64().unwrap_or(0.0).total_cmp(&b["volatility"].as_f64().unwrap_or(0.0)));
+        .min_by(|a, b| a["volatility"].as_f64().unwrap_or(0.0).same_cmp(&b["volatility"].as_f64().unwrap_or(0.0)));
     let agent = match (hottest, calmest) {
         (Some(h), Some(c)) if h["name"] != c["name"] && h["w"].as_u64().unwrap_or(0) >= 2 => format!(
             "\"{} pays for the trouble it carries. {} is the quiet one. Both are true.\"",
@@ -1312,7 +1313,7 @@ fn jobs(w: &mut World) -> Value {
         || {
             c.known
                 .iter()
-                .max_by(|a, b| a.strength.total_cmp(&b.strength))
+                .max_by(|a, b| a.strength.same_cmp(&b.strength))
                 .map_or("a coaching friend".to_string(), |k| format!("{}, who knows you", w.coaches[k.coach].name))
         },
         |a| format!("{}, your agent", a.name),

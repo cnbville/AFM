@@ -25,6 +25,7 @@ use super::memory::{Fared, Memory, Moment};
 use super::people::{self, Holder, Who};
 use super::{Ground, key};
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::coach::{Employer, Role};
 use crate::world::desk::{Head, Mail};
 use crate::world::scouting::{Kind, readers};
@@ -469,7 +470,7 @@ pub fn contact(w: &mut World, prog: usize, man: Option<usize>, who: Who, kind: C
         let mut by = size;
         if !matches!(kind, Contact::Event(_)) {
             // A second visit the same week buys half of the first (GR54).
-            by *= 0.5f32.powi(m.week.1.min(4) as i32);
+            by *= 0.5f32.same_powi(m.week.1.min(4) as i32);
             m.week.1 = m.week.1.saturating_add(1);
         }
         if m.holding(d).is_some() {
@@ -1256,7 +1257,7 @@ fn month(w: &mut World, prog: usize, d: Date) {
             warn.push((t, who, holder, text));
         }
     }
-    warn.sort_by(|a, b| b.0.total_cmp(&a.0));
+    warn.sort_by(|a, b| b.0.same_cmp(&a.0));
     let mut memo: Vec<(Who, String, String)> = Vec::new();
     for (_, who, holder, text) in warn.into_iter().take(WARN_MAX) {
         let lv = level(w, prog, who);
@@ -1911,5 +1912,5 @@ pub fn leader(w: &World, schools: &[usize], talent: &[f32]) -> Option<(usize, f3
     (0..w.programs.len())
         .map(|p| (p, area_points(w, p, schools, talent)))
         .filter(|x| x.1 > 0.0)
-        .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
+        .max_by(|a, b| a.1.same_cmp(&b.1).then(b.0.cmp(&a.0)))
 }

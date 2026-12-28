@@ -21,6 +21,7 @@ use super::date::Date;
 use super::weather::{Weather, uniform, weather_at, weather_in};
 use crate::game::Conditions;
 use crate::player::Level;
+use crate::same::Same;
 
 /// Where the rest of a game held for lightning is played.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -200,7 +201,7 @@ pub fn game_sky(slot: &Slot, wx: &Weather, along: f64) -> Sky {
     // A spell that meets the game is on at its kickoff or starts in it.
     let on = u(3) < mean / (mean + hours);
     let start = if on { 0.0 } else { u(4) * hours };
-    let end = start - mean * u(5).max(1e-9).ln();
+    let end = start - mean * u(5).max(1e-9).same_ln();
     let storm = wx.lightning;
     let dry = Turn { wind: wx.wind / RAIN_WIND, rain: false, snow: false, ..now };
     let mut wet = now;
@@ -221,7 +222,7 @@ pub fn game_sky(slot: &Slot, wx: &Weather, along: f64) -> Sky {
     let after = Turn { rain: false, snow: false, wind: dry.wind, ..wet };
     let mut lost = 0.0;
     if storm {
-        let hold = (CLEAR - STRIKES * u(7).max(1e-9).ln()).min(LONGEST);
+        let hold = (CLEAR - STRIKES * u(7).max(1e-9).same_ln()).min(LONGEST);
         lost = hold / 60.0;
         let mut back = if end <= start + lost { after } else { wet };
         back.at = at(start);

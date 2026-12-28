@@ -26,6 +26,7 @@
 //!
 //! The sizes are the build's picks (proposed, not confirmed).
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use super::leads::{self, How, Lead, Said};
@@ -119,7 +120,7 @@ pub fn best_bond(w: &World, prog: usize, id: u32) -> Option<(Step, u32)> {
             Holder::Coach(c) => bonds::bond(w, id, c as usize).map(|b| (Step::of(b), b.close, c)),
             Holder::Program(_) => None,
         })
-        .max_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(b.2.cmp(&a.2)))
+        .max_by(|a, b| a.0.cmp(&b.0).then(a.1.same_cmp(&b.1)).then(b.2.cmp(&a.2)))
         .map(|x| (x.0, x.2))
 }
 

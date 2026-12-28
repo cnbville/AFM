@@ -55,6 +55,7 @@ const fn e(
 
 const FAR: i32 = 9999;
 const OLD: i32 = 1900;
+use crate::same::Same;
 use Roof::*;
 
 /// Each franchise's eras, in `league::NFL_TEAM_NAMES` order.
@@ -576,9 +577,9 @@ fn expansion(w: &mut super::World, year: i32) {
                 (i, super::pro::grade(w, t, i) - 1.5 * (age as f64 - 29.0).max(0.0), age)
             })
             .collect();
-        ranked.sort_by(|a, b| b.1.total_cmp(&a.1));
+        ranked.sort_by(|a, b| b.1.same_cmp(&a.1));
         let mut tail: Vec<_> = ranked.into_iter().skip(22).collect();
-        tail.sort_by(|a, b| b.2.cmp(&a.2).then(b.1.total_cmp(&a.1)));
+        tail.sort_by(|a, b| b.2.cmp(&a.2).then(b.1.same_cmp(&a.1)));
         for &(i, keep, _) in tail.iter().take(open_n) {
             pool.push((t, i, keep));
         }
@@ -596,13 +597,13 @@ fn expansion(w: &mut super::World, year: i32) {
             let age = w.people[e.1].player.age as f64;
             super::pro::grade(w, new[k], e.1) - 0.6 * (age - 28.0).max(0.0)
         };
-        let Some(best) = (0..pool.len()).max_by(|&a, &b| value(&pool[a]).total_cmp(&value(&pool[b]))) else {
+        let Some(best) = (0..pool.len()).max_by(|&a, &b| value(&pool[a]).same_cmp(&value(&pool[b]))) else {
             break;
         };
         let (t, i, _) = pool.swap_remove(best);
         picks[k].push(i);
         // The team that lost him pulls its most valued open player.
-        if let Some(pull) = (0..pool.len()).filter(|&e| pool[e].0 == t).max_by(|&a, &b| pool[a].2.total_cmp(&pool[b].2))
+        if let Some(pull) = (0..pool.len()).filter(|&e| pool[e].0 == t).max_by(|&a, &b| pool[a].2.same_cmp(&pool[b].2))
         {
             pool.swap_remove(pull);
         }

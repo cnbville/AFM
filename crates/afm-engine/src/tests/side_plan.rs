@@ -8,6 +8,7 @@ use crate::game::stats::GameStats;
 use crate::game::synthetic::synthetic_league;
 use crate::game::week::Part;
 use crate::game::{GameSetup, play_game};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Group, Role};
 use crate::world::decisions;
@@ -396,7 +397,7 @@ fn he_asks_as_often_as_his_hand_is_in_it() {
         let (w, _, n) = week(role);
         let team = plans::our_team(&w).expect("a team");
         let mut hcs: Vec<usize> = w.programs.iter().filter_map(|p| p.head_coach).collect();
-        hcs.sort_by(|&a, &b| w.coaches[a].style().mould.total_cmp(&w.coaches[b].style().mould));
+        hcs.sort_by(|&a, &b| w.coaches[a].style().mould.same_cmp(&w.coaches[b].style().mould));
         let share = |hcs: &[usize]| {
             let weeks = (0..4).flat_map(|k| hcs.iter().map(move |&hc| (hc, n.date.add(7 * k))));
             let asks = weeks.clone().filter(|&(hc, date)| {

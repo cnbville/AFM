@@ -33,6 +33,7 @@ use afm_engine::PlayingTime;
 use afm_engine::calendar::Date;
 use afm_engine::calendar::date_text;
 use afm_engine::debug;
+use afm_engine::same::Same;
 use afm_engine::world::front_office::college as desk;
 use afm_engine::world::{Stage, World};
 use std::path::Path;
@@ -86,7 +87,7 @@ fn list_of(p: &afm_engine::world::Person) -> Vec<usize> {
 /// The place of the best money in `money` when it is $1,000 or more, and
 /// how many times the next it is.
 fn richest(money: &[f64]) -> Option<(usize, f64)> {
-    let at = (0..money.len()).max_by(|&a, &b| money[a].total_cmp(&money[b]))?;
+    let at = (0..money.len()).max_by(|&a, &b| money[a].same_cmp(&money[b]))?;
     let next = money.iter().enumerate().filter(|x| x.0 != at).map(|x| *x.1).fold(0.0, f64::max);
     (money[at] >= 1_000.0).then(|| (at, money[at] / next.max(1_000.0)))
 }
@@ -122,7 +123,7 @@ fn moved_schools(w: &World) -> (Vec<usize>, f64) {
     let times: f64 = parts.next().and_then(|x| x.parse().ok()).expect("AFM_RICH=<times>[:conference]");
     let conference = parts.next().unwrap_or("SEC");
     let mut schools: Vec<usize> = (0..w.programs.len()).filter(|&j| w.programs[j].conference == conference).collect();
-    schools.sort_by(|&a, &b| w.programs[b].prestige.total_cmp(&w.programs[a].prestige).then(a.cmp(&b)));
+    schools.sort_by(|&a, &b| w.programs[b].prestige.same_cmp(&w.programs[a].prestige).then(a.cmp(&b)));
     let schools: Vec<usize> = schools.into_iter().skip(4).take(4).collect();
     (schools, times)
 }
@@ -172,7 +173,7 @@ fn play(args: &[String]) {
             }
             let appeals = debug::recruit_appeals(&w, i, &schools, None);
             let money: Vec<f64> = schools.iter().map(|&j| debug::recruit_money(&w, j, i)).collect();
-            let leader = (0..schools.len()).max_by(|&a, &b| appeals[a].total_cmp(&appeals[b]))?;
+            let leader = (0..schools.len()).max_by(|&a, &b| appeals[a].same_cmp(&appeals[b]))?;
             Some(Pick {
                 id: p.player.id,
                 stars: p.stars,
@@ -228,7 +229,7 @@ fn moved_outcome(
     // Every FBS class of the year by the services' score, best first.
     let score = |j: usize| w.programs[j].class_scores.iter().rev().find(|c| c.0 == class).map_or(0.0, |c| c.1);
     let mut ranked: Vec<usize> = (0..w.programs.len()).filter(|&j| w.programs[j].division == Division::FBS).collect();
-    ranked.sort_by(|&a, &b| score(b).total_cmp(&score(a)).then(a.cmp(&b)));
+    ranked.sort_by(|&a, &b| score(b).same_cmp(&score(a)).then(a.cmp(&b)));
     println!("\n## The four schools whose money was multiplied by {times}");
     println!(
         "| school | signed | blue-chips | 3-stars | class rank in FBS | open recruits with it on their list on the first date | signed there | transfers in | from FBS | their overall |"
@@ -358,7 +359,7 @@ fn outcome(w: &World, class: i32, picks: &[Pick], shoppers: &[Shopper]) {
     );
     // The ten biggest collectives' share of the blue-chips.
     let mut rich: Vec<usize> = (0..w.programs.len()).collect();
-    rich.sort_by(|&a, &b| w.programs[b].collective.budget.total_cmp(&w.programs[a].collective.budget));
+    rich.sort_by(|&a, &b| w.programs[b].collective.budget.same_cmp(&w.programs[a].collective.budget));
     let top: std::collections::HashSet<usize> = rich.into_iter().take(10).collect();
     println!(
         "The ten biggest collectives signed {:.0}% of them.",
@@ -492,7 +493,7 @@ fn recruits(w: &World, conference: &str) {
         if p.cal.commit.is_none()
             && let Some((rich, _)) = richest(&money)
         {
-            let leader = (0..schools.len()).max_by(|&a, &b| appeals[a].total_cmp(&appeals[b]));
+            let leader = (0..schools.len()).max_by(|&a, &b| appeals[a].same_cmp(&appeals[b]));
             for row in led.iter_mut().take(1 + (money_place(&weights) == 0) as usize) {
                 row[0] += 1;
                 row[1] += (leader == Some(rich)) as usize;
@@ -541,7 +542,7 @@ fn recruits(w: &World, conference: &str) {
                 moved(j, schools.len(), debug::recruit_money(w, j, i), &mut fresh);
             }
             let field = money.iter().copied().fold(0.0, f64::max);
-            let best = schools.iter().zip(&money).max_by(|a, b| a.1.total_cmp(b.1)).map(|x| *x.0);
+            let best = schools.iter().zip(&money).max_by(|a, b| a.1.same_cmp(b.1)).map(|x| *x.0);
             if field >= 1_000.0
                 && let Some(j) = best
             {
@@ -681,7 +682,7 @@ fn portal(w: &World, conference: &str, most: usize) {
         }
         let n = v.len();
         let mean = v.iter().sum::<f64>() / n as f64;
-        v.sort_by(|a, b| a.total_cmp(b));
+        v.sort_by(|a, b| a.same_cmp(b));
         println!(
             "What a transfer weighs money by over the recruit he was, {name}: {mean:.2} on average ({n} entrants; a tenth under {:.2}, half under {:.2}, a tenth over {:.2})",
             v[n / 10],
@@ -713,7 +714,7 @@ fn median(v: &mut [f64]) -> f64 {
     if v.is_empty() {
         return f64::NAN;
     }
-    v.sort_by(|a, b| a.total_cmp(b));
+    v.sort_by(|a, b| a.same_cmp(b));
     v[v.len() / 2]
 }
 

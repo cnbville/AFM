@@ -2,6 +2,7 @@
 //! do. All on small generated worlds, never a user's save.
 
 use super::*;
+use crate::same::Same;
 use crate::tests::legacy;
 use crate::world::folk::life::Happening;
 
@@ -15,11 +16,11 @@ fn man(parts: &[(Cause, f64)], asked: f64) -> Own {
 
 #[test]
 fn twice_the_hours_teach_two_fifths_more() {
-    assert!((worth(2f64.ln()) - 2f64.sqrt()).abs() < 1e-9);
-    assert!((worth(0.5f64.ln()) - 0.5f64.sqrt()).abs() < 1e-9);
+    assert!((worth(2f64.same_ln()) - 2f64.sqrt()).abs() < 1e-9);
+    assert!((worth(0.5f64.same_ln()) - 0.5f64.sqrt()).abs() < 1e-9);
     // Nobody lives in the film room, and nobody does nothing at all.
-    assert_eq!(worth(5.0), worth(MOST.ln()));
-    assert_eq!(worth(-9.0), worth(LEAST.ln()));
+    assert_eq!(worth(5.0), worth(MOST.same_ln()));
+    assert_eq!(worth(-9.0), worth(LEAST.same_ln()));
     assert_eq!(man(&[], 0.0).hours(), 5.0);
     assert_eq!(man(&[], 0.0).worth(), 1.0);
     assert_eq!(man(&[(Cause::Drive, 3.0)], 2.0).hours(), 15.0);
@@ -109,7 +110,7 @@ fn every_spot_is_lined_up_by_rating() {
     w.career.as_mut().unwrap().rooms = Some(league.1);
     let (league, ours) = (league.0, team_spots(&w, &roster));
     let mut qbs: Vec<usize> = roster.iter().copied().filter(|&i| w.people[i].player.position == Position::QB).collect();
-    qbs.sort_by(|&a, &b| w.people[b].player.overall().total_cmp(&w.people[a].player.overall()));
+    qbs.sort_by(|&a, &b| w.people[b].player.overall().same_cmp(&w.people[a].player.overall()));
     assert!(qbs.len() >= 2);
     let (first, second) = (ours[&qbs[0]], ours[&qbs[1]]);
     assert!(first.starts && !second.starts);
@@ -130,7 +131,7 @@ fn own_hours_put_a_fifth_between_two_typical_pros() {
     assert!(pros.len() > 1000, "{}", pros.len());
     let n = pros.len() as f64;
     let mean = pros.iter().sum::<f64>() / n;
-    let sd = (pros.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n).sqrt();
+    let sd = (pros.iter().map(|x| (x - mean).same_powi(2)).sum::<f64>() / n).sqrt();
     assert!((0.95..1.08).contains(&mean), "{mean}");
     assert!((0.15..0.25).contains(&(sd / mean)), "{sd} around {mean}");
 }

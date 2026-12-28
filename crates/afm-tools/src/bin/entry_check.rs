@@ -16,6 +16,7 @@
 //! draft's December read goes to the last file, to play only that winter again.
 
 use afm_engine::calendar::Date;
+use afm_engine::same::Same;
 use afm_engine::world::{Stage, World, WorldOptions};
 
 /// Real drafted men in 100 by years out of high school (3, 4, 5, 6 or more),
@@ -85,7 +86,7 @@ fn went(w: &World, year: i32) {
                 .collect();
             let gone = men.iter().filter(|p| p.stage == Stage::Declared).count();
             let mut pay: Vec<f64> = men.iter().map(|p| p.nil_income).collect();
-            pay.sort_by(f64::total_cmp);
+            pay.sort_by(f64::same_cmp);
             let usual = pay.get(pay.len() / 2).copied().unwrap_or(0.0);
             row.push_str(&format!("  {gone:>3} of {:<4} ({:>5.0}K)", men.len(), usual / 1000.0));
         }

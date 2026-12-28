@@ -46,6 +46,7 @@ use super::recruiting::{competition_discount, film_raw, hs_played, recruiting_st
 use super::{Person, Stage, World};
 use crate::player::Level;
 use crate::positions::Position;
+use crate::same::Same;
 
 /// How sharp two public reads are against each other, in rating points: a
 /// man this far ahead is ahead 73 times in 100, twice as far 88. A man's
@@ -104,7 +105,7 @@ pub(crate) fn refresh(w: &mut World) {
     let mut lift = LIFT_START;
     for (s, v) in by.iter_mut().enumerate() {
         if v.len() >= LIFT_MIN {
-            v.sort_by(|a, b| a.total_cmp(b));
+            v.sort_by(|a, b| a.same_cmp(b));
             lift[s] = v[v.len() / 2] as f32;
         } else if s > 0 {
             lift[s] = lift[s - 1] + (LIFT_START[s] - LIFT_START[s - 1]);
@@ -312,7 +313,7 @@ pub fn horizon(w: &World, p: &Person) -> u8 {
 /// The chance the public has a man who reads `him` ahead of one who reads
 /// `me`: a half when they are even.
 pub fn ahead(him: f64, me: f64) -> f64 {
-    1.0 / (1.0 + ((me - him) / SHARP).exp())
+    1.0 / (1.0 + ((me - him) / SHARP).same_exp())
 }
 
 /// The odds a room gives him, 0 to 1.

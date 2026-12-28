@@ -6,6 +6,7 @@
 //! zone's players, who must move, who chooses, your visits to the
 //! juniors).
 
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::new_teams::{ground_zero as gz, nfl, school};
 use afm_engine::world::seat::Job;
@@ -302,7 +303,7 @@ fn page(w: &World) -> Result<Value, String> {
                 Vec::new()
             } else {
                 let mut z = school::zone(w, h);
-                z.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+                z.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
                 // This spring's seniors graduate before the new school opens.
                 z.into_iter()
                     .filter(|&(i, _)| w.people[i].class_of > year)

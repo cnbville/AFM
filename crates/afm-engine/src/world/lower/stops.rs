@@ -23,6 +23,7 @@ use super::{Read, closed_league, least, members, next_home};
 use crate::calendar::{Event, Kind, Level, Loudness};
 use crate::numbers::num;
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::data::{self, Division};
 use crate::world::finance::{college, draw};
@@ -170,21 +171,21 @@ impl Levels {
         for d in super::LEVELS {
             let play = |p: &&Program| p.division == d && p.plays(season);
             let mut crowds: Vec<f64> = w.programs.iter().filter(play).map(crowd).filter(|&x| x > 0.0).collect();
-            crowds.sort_by(f64::total_cmp);
+            crowds.sort_by(f64::same_cmp);
             lv.crowd[d as usize] = crowds.get(crowds.len() / 2).copied().unwrap_or(0.0);
             // In the order of the programs, so the sums are the same each run.
             let pays: Vec<(f64, f64)> = w
                 .programs
                 .iter()
                 .filter(play)
-                .map(|p| (students(p).ln(), cost(w, p.id)))
+                .map(|p| (students(p).same_ln(), cost(w, p.id)))
                 .filter(|x| x.1 > 0.0)
-                .map(|x| (x.0, x.1.ln()))
+                .map(|x| (x.0, x.1.same_ln()))
                 .collect();
             let n = pays.len().max(1) as f64;
             let (mx, my) = pays.iter().fold((0.0, 0.0), |a, x| (a.0 + x.0 / n, a.1 + x.1 / n));
             let (over, under) =
-                pays.iter().fold((0.0, 0.0), |a, x| (a.0 + (x.0 - mx) * (x.1 - my), a.1 + (x.0 - mx).powi(2)));
+                pays.iter().fold((0.0, 0.0), |a, x| (a.0 + (x.0 - mx) * (x.1 - my), a.1 + (x.0 - mx).same_powi(2)));
             let steep = if under > 0.0 { over / under } else { 0.0 };
             lv.cost[d as usize] = (my - steep * mx, steep);
         }
@@ -197,7 +198,7 @@ impl Levels {
         let prog = &w.programs[p];
         let (at, steep) = self.cost[prog.division as usize];
         let mine = cost(w, p);
-        if mine > 0.0 && at != 0.0 { mine / (at + steep * students(prog).ln()).exp() } else { 1.0 }
+        if mine > 0.0 && at != 0.0 { mine / (at + steep * students(prog).same_ln()).same_exp() } else { 1.0 }
     }
 }
 
@@ -229,7 +230,7 @@ pub(crate) fn risk(w: &World, read: &Read, lv: &Levels, p: usize, season: i32) -
     let mut out = Risk::default();
     let students = students(prog);
     let then = w.lower.students.get(p).copied().unwrap_or(prog.enrollment).max(150) as f64;
-    let fall = (then / students).ln().max(0.0);
+    let fall = (then / students).same_ln().max(0.0);
     // Every count to the nearest ten.
     let number = |n: f64| num((n / 10.0).round() as i64 * 10);
     let fell = (fall > 0.08).then(|| {
@@ -238,8 +239,8 @@ pub(crate) fn risk(w: &World, read: &Read, lv: &Levels, p: usize, season: i32) -
 
     // The school itself.
     if !public(prog) {
-        let small = (CLOSE_SIZE * (1000f64.ln() - students.ln())).exp().min(5.0);
-        out.closes = CLOSE * small * (CLOSE_FALL * fall).exp() * (-CLOSE_BAR * super::choosy(prog)).exp();
+        let small = (CLOSE_SIZE * (1000f64.same_ln() - students.same_ln())).same_exp().min(5.0);
+        out.closes = CLOSE * small * (CLOSE_FALL * fall).same_exp() * (-CLOSE_BAR * super::choosy(prog)).same_exp();
         out.school = Some(match &fell {
             Some(f) => f.clone(),
             None if students < 1500.0 => format!("it has only {} students", number(students)),
@@ -249,19 +250,19 @@ pub(crate) fn risk(w: &World, read: &Read, lv: &Levels, p: usize, season: i32) -
 
     // Football alone.
     let mut parts: Vec<(f64, String)> = Vec::new();
-    let small = clamp((CUT_SIZE * (super::levels::middle(d) - students.ln())).exp(), 0.5, 2.5);
+    let small = clamp((CUT_SIZE * (super::levels::middle(d) - students.same_ln())).same_exp(), 0.5, 2.5);
     parts.push((small, format!("it is a small school for its level, with {} students", number(students))));
     if let Some(f) = fell {
-        parts.push(((CUT_FALL * fall).exp().min(3.0), f));
+        parts.push(((CUT_FALL * fall).same_exp().min(3.0), f));
     }
     let form = read.form(p);
     let recent: Vec<_> = prog.seasons.iter().rev().filter(|s| s.wins + s.losses > 0).take(3).collect();
     let (won, lost) = recent.iter().fold((0, 0), |a, s| (a.0 + s.wins, a.1 + s.losses));
-    let losing = (CUT_FORM * (0.5 - form)).exp();
+    let losing = (CUT_FORM * (0.5 - form)).same_exp();
     parts.push((losing, format!("it has won {won} of its last {} games", won + lost)));
     let (mid, mine) = (lv.crowd[d as usize], crowd(prog));
     if mid > 0.0 && mine > 0.0 {
-        let few = clamp((mid / mine).powf(CUT_CROWD), 0.3, 2.5);
+        let few = clamp((mid / mine).same_powf(CUT_CROWD), 0.3, 2.5);
         parts.push((few, format!("only {} people come to an ordinary home game", number(mine))));
     }
     // Its league next season, with the moves already announced.
@@ -278,20 +279,20 @@ pub(crate) fn risk(w: &World, read: &Read, lv: &Levels, p: usize, season: i32) -
             && f.far > 0.3
         {
             parts.push((
-                (CUT_FAR * f.far).exp(),
+                (CUT_FAR * f.far).same_exp(),
                 format!("its league mates are {} miles away on average", number(f.miles)),
             ));
         }
     }
-    let heavy = clamp(lv.heavy(w, p).powf(CUT_COST), 0.5, 2.0);
+    let heavy = clamp(lv.heavy(w, p).same_powf(CUT_COST), 0.5, 2.0);
     parts.push((heavy, "the school pays more for its teams than others its size".to_string()));
     // A winner with a name at its level has friends on the board.
     let name = 1.3 - 0.8 * clamp(prog.prestige_rel, 0.0, 1.0);
     let new = if running(prog, season) <= 4 { CUT_NEW } else { 1.0 };
     let tied = if matches!(prog.conference.as_str(), "Ivy" | "NESCAC" | "MACCC") { CUT_TIED } else { 1.0 };
     out.cuts = (cut_rate(d) * name * new * tied * parts.iter().map(|x| x.0).product::<f64>()).min(0.25);
-    out.why = parts.into_iter().filter(|x| x.0 > 1.15).map(|(x, text)| (out.cuts * x.ln(), text)).collect();
-    out.why.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    out.why = parts.into_iter().filter(|x| x.0 > 1.15).map(|(x, text)| (out.cuts * x.same_ln(), text)).collect();
+    out.why.sort_by(|a, b| b.0.same_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
     Some(out)
 }
 
@@ -331,7 +332,7 @@ pub(crate) fn decide(w: &mut World, season: i32) {
     for p in 0..w.programs.len() {
         let Some(r) = risk(w, &read, &lv, p, season) else { continue };
         let asked = table.iter().find(|x| x.0 == p).map(|x| x.1);
-        if draw(w, 0x2ED0, p as u64, season) >= 1.0 - (-r.total() * answer(asked)).exp() {
+        if draw(w, 0x2ED0, p as u64, season) >= 1.0 - (-r.total() * answer(asked)).same_exp() {
             if asked.is_some() && super::at_yours(w, p) {
                 kept = Some((p, r.reasons()));
             }

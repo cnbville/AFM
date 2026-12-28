@@ -11,6 +11,7 @@
 //! The game's own allocator (the system one) is kept; a thin counter
 //! around it gives the live heap.
 
+use afm_engine::same::Same;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
@@ -398,7 +399,7 @@ fn weigh(w: &mut World) {
     take("seat games", w, &|w| w.seat_games = Vec::new());
     take("career", w, &|w| w.career = None);
     let rest = heap_gb();
-    rows.sort_by(|a, b| b.1.total_cmp(&a.1));
+    rows.sort_by(|a, b| b.1.same_cmp(&a.1));
     println!("\n| store | GB |\n|---|---|");
     for (name, gb) in &rows {
         println!("| {name} | {gb:.3} |");

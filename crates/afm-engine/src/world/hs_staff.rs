@@ -22,6 +22,7 @@
 //! proposed, not confirmed, until lane HS5 measures the world.
 
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{GROUP_COUNT, Group};
 use crate::world::departments::{Aide, Job};
@@ -50,7 +51,7 @@ pub const STRETCH: f64 = 1.5;
 /// four, a 2,000-student suburban one nine, a powerhouse of 2,800 twelve or
 /// thirteen (TSSAA: 6A nearly nine, 1A about half that).
 pub fn staff_size(s: &HighSchool) -> usize {
-    let e = (s.enrollment.max(60) as f64 / 150.0).ln();
+    let e = (s.enrollment.max(60) as f64 / 150.0).same_ln();
     let n = 3.5 + 1.9 * e + 4.0 * (s.resources - 0.4) + 2.0 * (s.prestige - 0.3);
     (n.round().max(0.0) as usize).clamp(STAFF_MIN, STAFF_MAX)
 }

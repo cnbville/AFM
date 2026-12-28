@@ -26,6 +26,7 @@
 //! `docs/reference/how-it-works/academic-progress-rate.md`. Sizes marked
 //! below are proposed, not confirmed.
 
+use crate::same::Same;
 use std::collections::{HashMap, HashSet};
 
 use rayon::prelude::*;
@@ -434,7 +435,7 @@ impl Help {
     /// sized on how far apart Division I's teams are).
     fn adrift(&self, w: &World, team: usize, p: &Person) -> f64 {
         let typical = self.typical[usize::from(w.programs[team].division == Division::FCS)];
-        let school = (-SCHOOL * (self.at(team, p) - typical)).exp().clamp(0.25, 3.0);
+        let school = (-SCHOOL * (self.at(team, p) - typical)).same_exp().clamp(0.25, 3.0);
         let selective = 1.0 - SELECTIVE * super::program::academic_reach(&w.programs[team]);
         school * selective * (1.0 - 0.6 * (p.bg.gpa - 3.0)).clamp(0.25, 2.2)
     }
@@ -899,7 +900,7 @@ fn poor(w: &World) -> Vec<bool> {
             (if money > 0.0 { money } else { w.programs[j].prestige }, j)
         })
         .collect();
-    v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| a.0.same_cmp(&b.0).then(a.1.cmp(&b.1)));
     let n = (v.len() as f64 * FEW_RESOURCES).round() as usize;
     let mut out = vec![false; w.programs.len()];
     for x in &v[..n] {

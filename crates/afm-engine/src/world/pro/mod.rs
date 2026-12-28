@@ -45,6 +45,7 @@ use crate::league::{Member, depth_slots};
 use crate::player::{Level, PlayingTime, ProspectOptions, generate_prospect};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::rng::{Rng, clamp, round_half_up};
+use crate::same::Same;
 
 /// Where a pro is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -688,17 +689,17 @@ pub(crate) fn rated_qb(w: &World, t: usize, i: usize) -> f64 {
 /// picks 1-10, 11-32, 33-64 and 65-105, of the men who still play
 /// (`data/real-world/qb_careers.json`). Proposed, not confirmed.
 pub(crate) fn drafted_to_be(pick: f64) -> f64 {
-    1.0 - 2.0 * (pick / 10.0).max(1.0).log2()
+    1.0 - 2.0 * (pick / 10.0).max(1.0).same_log2()
 }
 
 /// The league's usual starting quarterback: the middle club's best man.
 fn usual_quarterback(w: &World) -> f64 {
     let best = |c: &Club| {
         let men = c.roster.iter().map(|&i| &w.people[i].player).filter(|p| p.position == Position::QB);
-        men.map(|p| p.overall()).max_by(f64::total_cmp)
+        men.map(|p| p.overall()).max_by(f64::same_cmp)
     };
     let mut all: Vec<f64> = w.clubs.iter().filter_map(best).collect();
-    all.sort_by(f64::total_cmp);
+    all.sort_by(f64::same_cmp);
     all.get(all.len() / 2).copied().unwrap_or(0.0)
 }
 
@@ -767,7 +768,7 @@ pub(crate) fn order_depth(w: &mut World, t: usize) {
     club.depth = depth
         .into_iter()
         .map(|mut v| {
-            v.sort_by(|a, b| b.1.total_cmp(&a.1));
+            v.sort_by(|a, b| b.1.same_cmp(&a.1));
             v.into_iter().map(|x| x.0).collect()
         })
         .collect();
@@ -904,7 +905,7 @@ pub fn payroll_after(w: &World, t: usize, year: i32, out: &[usize], inn: &[f64])
     }
     let held = if top51 && n > TOP_51 {
         let hits = &mut buf[..n];
-        hits.select_nth_unstable_by(TOP_51 - 1, |a, b| b.total_cmp(a));
+        hits.select_nth_unstable_by(TOP_51 - 1, |a, b| b.same_cmp(a));
         hits[..TOP_51].iter().sum()
     } else {
         all
@@ -955,7 +956,7 @@ pub(crate) fn next_in(w: &World, t: usize, year: i32) -> f64 {
     if hits.len() <= TOP_51 {
         return 0.0;
     }
-    hits.select_nth_unstable_by(TOP_51, |a, b| b.total_cmp(a));
+    hits.select_nth_unstable_by(TOP_51, |a, b| b.same_cmp(a));
     hits[TOP_51]
 }
 
@@ -1224,7 +1225,7 @@ pub(crate) fn fill_league(w: &mut World) {
         if mine.is_empty() {
             continue;
         }
-        mine.sort_by(|&a, &b| asks[b].total_cmp(&asks[a]));
+        mine.sort_by(|&a, &b| asks[b].same_cmp(&asks[a]));
         let top: f64 = mine.iter().take(TOP_51).map(|&k| asks[k]).sum();
         let target = cap * (0.86 + 0.10 * key_uniform(w.options.seed as u64 ^ 0xCA9F, t as u64));
         if top > target {
@@ -1848,7 +1849,7 @@ fn opening_day_cap(w: &mut World) {
     let cap = money::price_cap(year);
     let teams = super::franchise::active_teams_in(w, year);
     let spread = |mut v: Vec<f64>| {
-        v.sort_by(|a, b| a.total_cmp(b));
+        v.sort_by(|a, b| a.same_cmp(b));
         if v.is_empty() { [0.0; 3] } else { [v[0], v[v.len() / 2], v[v.len() - 1]] }
     };
     let carry = |t: usize| if money::capped(year) { w.clubs[t].carryover } else { 0.0 };
@@ -2116,13 +2117,13 @@ pub(crate) fn ask(w: &World, i: usize, year: i32, d: Date) -> (f64, u32) {
     let min = money::minimum(year, credited);
     let years = money::usual_years(p.player.position, g, p.player.age);
     if let Some(id) = c.filter(|c| c.status == Status::FreeAgent).and_then(|c| c.ideal) {
-        return ((id.apy * ASK_WEEK.powi(out as i32)).max(min), years.min(id.years));
+        return ((id.apy * ASK_WEEK.same_powi(out as i32)).max(min), years.min(id.years));
     }
     let rel = market::market_grade(w, p.player.position, g);
     let price = money::price_cap(year)
         * money::market_share(market::top5(w, year, p.player.position), rel)
         * market::decline(p.player.position, p.player.age)
-        * ASK_WEEK.powi(weeks as i32);
+        * ASK_WEEK.same_powi(weeks as i32);
     (price.max(min), years)
 }
 
@@ -2152,7 +2153,7 @@ fn street_signings(w: &mut World, d: Date, in_season: bool) -> bool {
                 && !w.market.pending.iter().any(|x| x.person == i)
         })
         .collect();
-    pool.sort_by(|&a, &b| kicks::seen(w, b).total_cmp(&kicks::seen(w, a)));
+    pool.sort_by(|&a, &b| kicks::seen(w, b).same_cmp(&kicks::seen(w, a)));
     // The men each club has agreed with on the open market who haven't
     // signed yet: each takes a place on its books and at his spot.
     let mut coming = vec![0usize; w.clubs.len()];
@@ -2643,7 +2644,7 @@ fn preseason_week(w: &mut World, d: Date, week: usize, weeks: usize) {
     }
     let seed = w.options.seed as u64 ^ (year as u64) << 20 ^ (week as u64) << 8 ^ 0x9E;
     let mut teams: Vec<usize> = (0..w.clubs.len()).filter(|&t| super::franchise::active_in(w, t, year)).collect();
-    teams.sort_by(|&a, &b| key_uniform(seed, a as u64).total_cmp(&key_uniform(seed, b as u64)));
+    teams.sort_by(|&a, &b| key_uniform(seed, a as u64).same_cmp(&key_uniform(seed, b as u64)));
     let pairs: Vec<(usize, usize)> = teams.chunks(2).filter(|c| c.len() == 2).map(|c| (c[0], c[1])).collect();
     let sides: Vec<Option<(games::Side, games::Side)>> = pairs
         .iter()
@@ -2702,7 +2703,7 @@ pub(crate) fn hof_game(w: &mut World, d: Date) {
     }
     let seed = w.options.seed as u64 ^ (year as u64) << 20 ^ 0x40F;
     let mut teams: Vec<usize> = (0..w.clubs.len()).filter(|&t| super::franchise::active_in(w, t, year)).collect();
-    teams.sort_by(|&a, &b| key_uniform(seed, a as u64).total_cmp(&key_uniform(seed, b as u64)));
+    teams.sort_by(|&a, &b| key_uniform(seed, a as u64).same_cmp(&key_uniform(seed, b as u64)));
     let [h, a, ..] = teams[..] else { return };
     let weeks = preseason_dates(w).len() + 1;
     let (Some(sa), Some(sb)) = (games::preseason_side(w, h, 0, weeks), games::preseason_side(w, a, 0, weeks)) else {
@@ -2758,7 +2759,7 @@ pub(crate) fn cut_scores_at(w: &World, t: usize, marks: Option<&LevelMarks>) -> 
     for x in &mut keep {
         x.1 += word.get(&x.0).copied().unwrap_or(0.0);
     }
-    keep.sort_by(|a, b| b.1.total_cmp(&a.1));
+    keep.sort_by(|a, b| b.1.same_cmp(&a.1));
     keep
 }
 
@@ -2864,8 +2865,8 @@ pub(crate) fn coaches_needs(w: &World, t: usize, marks: Option<&LevelMarks>) -> 
             .index()
             .cmp(&b.0.pos.index())
             .then(b.0.starter.cmp(&a.0.starter))
-            .then(b.0.need.total_cmp(&a.0.need))
-            .then(a.1.total_cmp(&b.1))
+            .then(b.0.need.same_cmp(&a.0.need))
+            .then(a.1.same_cmp(&b.1))
     });
     out.into_iter().map(|x| x.0).collect()
 }
@@ -3026,7 +3027,7 @@ impl CutMarks {
             }
             for pos in Position::ALL {
                 let v = &mut by[pos.index()];
-                v.sort_by(|a, b| b.total_cmp(a));
+                v.sort_by(|a, b| b.same_cmp(a));
                 let usual = depth_slots(pos).roster * w.rules.nfl_roster as usize / 53;
                 if let Some(&g) = v.get(usual.max(1) - 1) {
                     sum[pos.index()] += g;
@@ -3074,7 +3075,7 @@ pub(crate) fn cut_split_at(
         on[pos.index()] = chosen.iter().filter(|&&i| pos_of(i) == pos).count();
     }
     let mut rest: Vec<(usize, f64)> = keep.iter().map(over).collect();
-    rest.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    rest.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     for &(i, _) in &rest {
         if chosen.len() >= limit {
             break;
@@ -3285,7 +3286,7 @@ fn tell_cutdown(w: &mut World, d: Date, chosen: &[usize], squad: &[usize], cut: 
     };
     let calls = [yours(chosen, Cut::Keep), yours(squad, Cut::Squad), yours(cut, Cut::Release)];
     let mut best: Vec<usize> = cut.to_vec();
-    best.sort_by(|&a, &b| market::consensus(w, b).total_cmp(&market::consensus(w, a)));
+    best.sort_by(|&a, &b| market::consensus(w, b).same_cmp(&market::consensus(w, a)));
     best.truncate(3);
     let names: Vec<String> = best.iter().map(|&i| describe(w, i)).collect();
     let mut text = format!("Your 53 is set: {} cut and {} kept on the practice squad.", cut.len(), squad.len());
@@ -3462,7 +3463,7 @@ fn back_from_reserve(w: &mut World, i: usize, t: usize, pup: bool, d: Date) {
             .filter(|&j| j != i && w.people[j].pro.as_ref().is_some_and(|c| c.status == Status::Roster))
             .min_by(|&a, &b| {
                 let v = |j: usize| grade(w, t, j) + release::costs(w, j, d);
-                v(a).total_cmp(&v(b))
+                v(a).same_cmp(&v(b))
             });
         if let Some(j) = cut {
             cut_by_club(w, j, d, "cut to make room for a player back from injured reserve");
@@ -3671,8 +3672,8 @@ fn season_end(w: &mut World, d: Date) {
         let owed =
             c.contract.as_ref().and_then(|k| k.year(year + 1)).map_or(0.0, |y| y.pay()) / money::price_cap(year + 1);
         let worn = clamp(1.0 - (age - typical) / 4.0, 0.0, 1.0);
-        let hold = (-60.0 * owed * worn).exp();
-        let chance = ((0.008 + 0.5 / (1.0 + (-(age - typical) / 1.3).exp())) * standing
+        let hold = (-60.0 * owed * worn).same_exp();
+        let chance = ((0.008 + 0.5 / (1.0 + (-(age - typical) / 1.3).same_exp())) * standing
             + (age - typical - 4.0).max(0.0) * 0.08)
             * hold;
         let roll = key_uniform(w.options.seed as u64 ^ 0x2E71 ^ (year as u64) << 32, p.player.id as u64);

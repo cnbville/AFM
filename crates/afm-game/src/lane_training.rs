@@ -7,6 +7,7 @@
 //! (a range or words), never a true number, and never a ceiling.
 
 use afm_engine::calendar::Weekday;
+use afm_engine::same::Same;
 use std::collections::{HashMap, HashSet};
 
 use afm_engine::attributes::Attr;
@@ -629,7 +630,7 @@ pub(crate) fn focus_options(pos: Position, open: bool) -> Vec<Value> {
         .filter(|&a| weight(pos, a) > 0.0 || open && (taught_at(pos, a) || a == Attr::PlayRecognition))
         .collect();
     opts.sort_by(|&a, &b| {
-        place(b).total_cmp(&place(a)).then(body(b).cmp(&body(a))).then(weight(pos, b).total_cmp(&weight(pos, a)))
+        place(b).same_cmp(&place(a)).then(body(b).cmp(&body(a))).then(weight(pos, b).same_cmp(&weight(pos, a)))
     });
     opts.into_iter()
         .map(|a| json!({ "key": a.key(), "label": a.label(), "code": a.index(), "stuck": open && lived(a) }))
@@ -967,7 +968,7 @@ fn practice(w: &World) -> Reply {
         .iter()
         .filter(|x| x.2.status == PS::Limited && x.2.game && roles.get(&x.0) == Some(&Role::Starter))
         .map(|x| &w.people[x.0])
-        .max_by(|a, b| a.player.overall().total_cmp(&b.player.overall()))
+        .max_by(|a, b| a.player.overall().same_cmp(&b.player.overall()))
         .map(|p| {
             format!("{} is limited, so he gets the install in the walkthrough and on film instead of reps.", p.name)
         });
@@ -1480,7 +1481,7 @@ fn dev(w: &World, id: u32) -> Reply {
     // The skills that matter most at his position, with your staff's read.
     let mut key: Vec<(f64, Attr)> =
         Attr::ALL.iter().map(|&a| (afm_engine::positions::weight(pos, a), a)).filter(|x| x.0 > 0.02).collect();
-    key.sort_by(|a, b| b.0.total_cmp(&a.0));
+    key.sort_by(|a, b| b.0.same_cmp(&a.0));
     let key: Vec<Value> = key.iter().take(8).map(|&(_, a)| json!({ "key": a.key(), "label": a.label(), "read": read_of(a), "family": afm_engine::training::family_of(a).label(), "focus": Some(a) == focus })).collect();
     // How far into the year's work each family is (the calendar, not his growth).
     let landed: f64 =
@@ -2281,7 +2282,7 @@ pub(crate) fn squad(w: &World) -> Reply {
             v["attrs"] = crate::quick_filter::attrs_json(&attrs);
             v["prod"] = prod.as_ref().map_or(Value::Null, |x| x.of_player(id));
             let mut key: Vec<(f64, Attr)> = Attr::ALL.iter().map(|&a| (afm_engine::positions::weight(pos, a), a)).filter(|x| x.0 > 0.02).collect();
-            key.sort_by(|a, b| b.0.total_cmp(&a.0));
+            key.sort_by(|a, b| b.0.same_cmp(&a.0));
             v["keys"] = json!(key.iter().take(4).map(|&(_, a)| json!({ "label": a.label(), "read": attrs.iter().find(|x| x.0 == a).map(|x| x.1.json()) })).collect::<Vec<_>>());
             for (k, (_, a)) in key.iter().take(4).enumerate() {
                 v[format!("k{k}")] = attrs.iter().find(|x| x.0 == *a).map_or(Value::Null, |x| x.1.json());
@@ -2606,7 +2607,7 @@ pub(crate) fn boards_with(w: &World, args: &Value, staff_order: Vec<(Position, V
                 .iter()
                 .filter(free)
                 .filter(|p| f(p))
-                .max_by(|a, b| a.overall_at(pos).total_cmp(&b.overall_at(pos)))
+                .max_by(|a, b| a.overall_at(pos).same_cmp(&b.overall_at(pos)))
         };
         let off = |q: Position| {
             matches!(q, Position::QB | Position::RB | Position::WR | Position::TE | Position::OT | Position::IOL)
@@ -2816,7 +2817,7 @@ fn proposal(
                     }
                     (i, s)
                 })
-                .max_by(|a, b| a.1.total_cmp(&b.1))
+                .max_by(|a, b| a.1.same_cmp(&b.1))
                 .map(|x| x.0);
             // No one listed at a kicking job: the engine's own pick, the
             // best leg for the kick and anyone for the snap (its staff

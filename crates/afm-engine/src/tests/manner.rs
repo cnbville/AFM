@@ -7,6 +7,7 @@
 
 use super::legacy::seat;
 use crate::player::PlayingTime;
+use crate::same::Same;
 use crate::world::folk::persona::Them;
 use crate::world::folk::persona::ear::{Reading, Resolving};
 use crate::world::folk::persona::manner::{
@@ -441,7 +442,7 @@ fn an_ai_coachs_fire_lifts_a_losing_room_as_yours_does() {
         .enumerate()
         .filter_map(|(k, p)| p.head_coach.map(|c| (k, c)))
         .filter(|&(_, c)| c != you)
-        .max_by(|a, b| out(&manner::ai(&w, a.1)).total_cmp(&out(&manner::ai(&w, b.1))))
+        .max_by(|a, b| out(&manner::ai(&w, a.1)).same_cmp(&out(&manner::ai(&w, b.1))))
         .unwrap();
     assert!(out(&manner::ai(&w, c)) > 0.05, "{:?}", manner::ai(&w, c));
     // His team's last finished season, a year before any live results.
