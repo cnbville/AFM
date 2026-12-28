@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1441 (28 Dec, shipped): one seed builds one world on every machine (PR #1708)
+**TLDR:** The same seed now builds exactly the same world on every computer, your Mac included. Share a seed and you share the world.
+- A seed gives the same players, coaches and history on a Mac, on Linux and on any chip. (PR #1708)
+- Your saves and finished worlds load as before. (PR #1708)
+- A seed you used before now builds a new world, with the same realism. (PR #1708)
+- Look at: start a new world from a seed you like and note it down to use again. (PR #1708)
+
 ## 0.2.1440 (28 Dec, shipped): find out who he really is (PR #1707)
 **TLDR:** Two players with the same grade can be very different men, and now your staff can tell you. Open a player's scouting file and read the two new lines on his Character tab.
 - Away from the ball: how hard he goes when the play isn't for him. Film shows it. (PR #1707)

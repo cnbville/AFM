@@ -8881,6 +8881,19 @@
   "title": "Find out who he really is",
   "tldr": "Two players with the same grade can be very different men, and now your staff can tell you. Open a player's scouting file and read the two new lines on his Character tab."
  },
+ "1708": {
+  "auto": false,
+  "bullets": [
+   "A seed gives the same players, coaches and history on a Mac, on Linux and on any chip.",
+   "Your saves and finished worlds load as before.",
+   "A seed you used before now builds a new world, with the same realism."
+  ],
+  "h": "2ff22785f32e",
+  "look": "start a new world from a seed you like and note it down to use again.",
+  "players": true,
+  "title": "One seed builds one world on every machine",
+  "tldr": "The same seed now builds exactly the same world on every computer, your Mac included. Share a seed and you share the world."
+ },
  "318": {
   "auto": true,
   "bullets": [],

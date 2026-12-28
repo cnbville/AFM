@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1441", date: "28 Dec", title: "One seed builds one world on every machine",
+    notes: [
+      "The same seed now builds exactly the same world on every computer, your Mac included. Share a seed and you share the world.",
+      "A seed gives the same players, coaches and history on a Mac, on Linux and on any chip.",
+      "Your saves and finished worlds load as before.",
+      "A seed you used before now builds a new world, with the same realism.",
+    ],
+  },
+  {
     v: "0.2.1440", date: "28 Dec", title: "Find out who he really is",
     notes: [
       "Two players with the same grade can be very different men, and now your staff can tell you. Open a player's scouting file and read the two new lines on his Character tab.",
