@@ -649,7 +649,7 @@ fn standing(w: &World, t: usize, i: usize) -> f64 {
     // reads it all season; a standard one loses it on opening day until he
     // has started eight, which only says who dresses there (`held_for`).
     let started = |s: &ProSeason| s.team == Some(t) && s.starts_all() >= 8;
-    let job = if w.open_development() {
+    let job = if w.open_development() || believes {
         pro.seasons.iter().rev().take_while(|s| s.year >= w.year - 1).any(started)
     } else {
         pro.seasons.last().is_some_and(started)
