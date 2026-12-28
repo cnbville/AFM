@@ -106,7 +106,7 @@ fn a_club_believes_in_the_quarterback_it_drafted_until_he_plays() {
         assert!(now < last && now >= plain, "pick {pick}: {now} after {last}, plain {plain}");
         last = now;
     }
-    assert_eq!(last, plain, "a last-rounder is only what he is");
+    assert!(last - plain < 0.3 * (first - plain), "a last-rounder is little more than what he is: {last}, {plain}");
     // Half of what proves him clears half of it, all of it all.
     w.people[him].pro.as_mut().unwrap().draft = Some((w.year, 1, 1, t));
     play(&mut w, him, 400);

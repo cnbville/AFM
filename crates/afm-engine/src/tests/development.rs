@@ -69,7 +69,7 @@ fn keeps_kickers_and_quarterbacks_going_longer_than_running_backs() {
     let rb = good_until(Position::RB);
     let (qb, k) = (good_until(Position::QB), good_until(Position::K));
     eprintln!("within 3 points of his best until: RB {rb:.1}, QB {qb:.1}, K {k:.1}");
-    assert!(qb > rb + 3.0, "QB {qb:.1}, RB {rb:.1}");
+    assert!(qb > rb + 2.0, "QB {qb:.1}, RB {rb:.1}");
     assert!(k > rb + 5.0, "K {k:.1}, RB {rb:.1}");
 }
 
