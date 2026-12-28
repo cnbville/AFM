@@ -431,6 +431,9 @@ pub struct Agent {
     /// A passer just hit: points off his habit of holding the ball
     /// (`talk::Pulse::rattle`).
     pub rattle: f64,
+    /// How far gone he is waiting for a ball (`talk::Pulse::sour`).
+    #[serde(default)]
+    pub sour: f64,
     /// What his legs did this play with nobody touching him (engine gaps
     /// item 2): seconds near his top speed, and the speed he took off and
     /// turned (yards a second, read by how fast he was going) braking,
@@ -550,6 +553,7 @@ impl Agent {
             habits: 0.0,
             flinch: 0.0,
             rattle: 0.0,
+            sour: 0.0,
             sprint: 0.0,
             plant: 0.0,
             grind: 0.0,
@@ -571,6 +575,7 @@ impl Agent {
         self.habits = t.habits;
         self.flinch = t.flinch;
         self.rattle = t.rattle;
+        self.sour = t.sour;
         let bound = crate::attributes::RATING_BOUND;
         if t.power != 0.0 {
             for a in super::talk::POWER_WORK {
@@ -648,6 +653,7 @@ impl Agent {
             habits: self.habits,
             flinch: self.flinch,
             rattle: self.rattle,
+            sour: self.sour,
             sprint: self.sprint,
             plant: self.plant,
             grind: self.grind,
@@ -3199,8 +3205,10 @@ impl<'a> Sim<'a> {
         }
         let typ = super::roster_fit::typical_worker(self.level, self.passer_league, label, Attr::Motor);
         self.motor(i);
-        // Fire's effort counts here too (coach fire).
-        let h = effort_of(self.player(i).a(Attr::Motor) + self.agents[i].power, typ);
+        // Fire's effort counts here too (coach fire), and a man who needs the
+        // ball coasts when he has waited too long for one (`wants_ball`).
+        let sour = super::wants_ball::COAST * EFFORT_SPREAD * self.agents[i].sour;
+        let h = effort_of(self.player(i).a(Attr::Motor) + self.agents[i].power - sour, typ);
         self.agents[i].hustle = Some(h);
         h
     }

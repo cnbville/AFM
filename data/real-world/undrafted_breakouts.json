@@ -572,5 +572,25 @@
   "9": 2.3,
   "10": 3.4,
   "11": 1.1
+ },
+ "starters by position, edge rushers out of the linebackers, 2018 to 2025": {
+  "LB": {
+   "starters": 479,
+   "undrafted in 100": 13.6
+  },
+  "DL": {
+   "starters": 847,
+   "undrafted in 100": 6.3
+  },
+  "LB, by season": {
+   "2018": 12.3,
+   "2019": 13.6,
+   "2020": 13.6,
+   "2021": 10.2,
+   "2022": 8.3,
+   "2023": 16.9,
+   "2024": 15.5,
+   "2025": 17.7
+  }
  }
 }

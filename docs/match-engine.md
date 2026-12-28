@@ -3253,7 +3253,7 @@ The red zone at the NFL (`match_check`, the test league, 2,000 games on each of 
 | red zone completion | 65.5% | 62.4% | 60.4% |
 | a touchdown a red zone throw | 28.9% | 27.5% | 24.6% |
 | touchdowns a trip | 68.5% | 63.9% | 59.8% |
-| trips a team game | 3.63 | 3.56 | 3.98 |
+| trips a team game | 3.63 | 3.56 | 3.29 (3.98 counted the try after a touchdown too) |
 | points a drive | 2.75 | 2.64 | 2.00 |
 | pass and rush touchdowns a team game | 2.24, 0.97 | 2.12, 0.85 | 1.46, 0.91 |
 | field goal tries a team game | 1.85 | 1.94 | 1.85 |
@@ -6751,6 +6751,7 @@ Sizes proposed, not confirmed.
 
 **The fix** (`afm_tools::league`, only tools; no career's game changes).
 - Every man comes out of the class sim (`career::watch_cohort`), the model a world runs on: made, placed, coached, recruited and drafted, seen as he goes into a season at the level. The class sim now coaches his habits as a world's staffs do (`career.rs`, `habit_staff`); its ratings don't move.
+- The men come from 32 national classes at the NFL and 4 at the other levels (`league_men.rs`, since 2026-12-28; two and one before). The two NFL classes were in every league on every seed, so their luck moved every NFL number written before that date: by 0.18 yards a pass and 0.39 sacks a team game, one standard deviation. Today's numbers beside real life, over 12 leagues a level: `docs/engine-baseline.md`.
 - Teams are filled to a world's depth chart (`league_chart.rs`): what the first, second and third man at each position are rated, how many men a team carries, the staff's ratings, schemes and shells, and how long a line has played together. Measured with `league_check table` on worlds 661 and 659 (high school and the small colleges on 661).
 - `AFM_OLD_LEAGUE=1` gives the old league back, to read an older number again.
 
@@ -7762,6 +7763,66 @@ Three things had pulled every level's runs and passes about 1% down and were fix
 **One step taken out.** The chase rule jumped from 98% to full speed at a Motor of 9 on the 1-20 scale; it now rises to full speed at 10.
 
 **Tests.** `crates/afm-engine/src/tests/effort.rs`, and `tests::tape_cues` holds the film to the snaps where the engine read it.
+
+## The man who needs the ball (2026-12-28)
+
+**What it is.** Step 4 of the personality design (Cain's yes, 2026-12-26: "Yes but you'll never truly change a player, gives more meaning to scouting on personality"). A receiver, tight end or back with a big ego and little professionalism gives less of his effort when the ball isn't his the longer he waits for one. His staff can call one for him, have a word or keep its plan; your own man comes to you on the sideline. A ball or a word wears off, and his makeup never moves. How it works: `docs/reference/how-it-works/match-engine.md`, "The man who needs the ball". Every size is proposed, not confirmed.
+
+**The real waits** (NFL 2021 to 2024, play by play with who was on the field; `data/real-world/ball_waits.json`). A wait is counted in the balls his role should have brought him, so 1 is about 4 passes for a first receiver and 3 about 14.
+
+| Of 100 chances, a wait over | 1 | 1.5 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| First receivers, real | 22.8 | 11.6 | 6.0 | 1.6 | 0.5 |
+| First receivers, the game's NFL / FBS / high school | 25 / 26 / 25 | 14 / 16 / 11 | 10 / 10 / 6 | 3.5 / 3.3 / 1.3 | 1.6 / 1.4 / 0.2 |
+| All receivers, real | 21.8 | 10.9 | 5.5 | 1.4 | 0.4 |
+| All receivers, the game's NFL / FBS / high school | 26 / 24 / 23 | 14 / 13 / 11 | 8 / 7 / 6 | 2.7 / 2.1 / 1.2 | 1.0 / 0.8 / 0.2 |
+| First backs, real | 15.9 | 8.3 | 4.4 | 1.3 | 0.4 |
+| First backs, the game's NFL / FBS / high school | 15 / 15 / 15 | 9 / 9 / 9 | 5 / 5 / 5 | 1.8 / 1.8 / 1.8 | 0.6 / 0.7 / 0.6 |
+
+Two more things real football says, and both shaped the build:
+
+- Callers as a whole don't feed a man because he has waited. His rate of throws stays at his usual up to a wait of 3 and then falls (0.90 of it at 3 to 4, 0.80 past 4, errors 0.07 and 0.10), and after a game with almost no throws the next one brings his usual share (1.02, error 0.06). So an AI staff calls one for him on its own makeup, about one time in four that it comes up, and nothing in the game pulls the ball his way otherwise.
+- A throw to him after a long wait is worth as much as any other (+0.31 at a wait of 3 to 4, his usual +0.23, error 0.11).
+
+Coaches do plan it for one man: Minnesota's plan of 2002 to throw 40 of 100 passes to Randy Moss, dropped halfway through a 6-10 season, and a box on the call sheet with a couple of sure ways to get a star his ball early.
+
+**Who needs the ball** (`ball_check who`, 12 leagues of 32 teams a level, after step 5 changed how makeups are drawn).
+
+| Of 100 men | Not at all | Any | Over a quarter | Over half | Over three quarters |
+|---|---|---|---|---|---|
+| NFL | 76 | 24 | 12 | 5 | 2 |
+| FBS | 67 | 33 | 16 | 10 | 6 |
+| High school | 60 | 40 | 19 | 12 | 7 |
+
+Among NFL first receivers 31 are over a quarter and 14 over half. Only a man over about 0.3 ever shows it. A staff has one to see to about every third game (0.41 a team game at the NFL, 0.30 at the FBS and in high school).
+
+**What the answers are worth** (`ball_check star`: one team's first receiver at an ego of 19 and a professionalism of 5, nobody else needy, 6,000 games an arm on the same seeds, seed 911; errors: points 0.13 at the NFL and 0.17 at the FBS).
+
+| | NFL points | NFL throws to him | FBS points | FBS throws to him |
+|---|---|---|---|---|
+| Waiting takes nothing from him | 23.74 | 9.56 | 25.74 | 5.83 |
+| Keep the plan | 23.78 | 9.51 | 25.50 | 5.85 |
+| Call one for him | 23.72 | 9.71 | 25.64 | 6.11 |
+| A word | 23.80 | 9.57 | 25.48 | 5.87 |
+| The staff's own choice | 23.84 | 9.59 | 25.58 | 5.92 |
+| A professional, any answer | 23.77 | 9.56 | 25.78 | 5.85 |
+
+- **No arm moves the score by more than luck.** He is all the way gone on a few plays of a game, and step 3 already measured what one man's effort is worth: 0.006 points a point of Motor for a whole game, so all of it for a whole game is about 0.1.
+- **A call for him gets him the ball.** On the next two early-down passes he gets 36 of 100 throws in place of 25 at the NFL, and 36 in place of 18 at the FBS.
+- **It costs no more than luck can hide.** Those passes are worth -0.003 with his name on them and +0.007 without at the NFL, -0.175 and -0.192 at the FBS (error 0.02 each). Read alone, a call for him in college looks awful (-0.25 a pass against a usual -0.06). That is the bad drive he waited through, not the call: the same passes without his name are as bad. A rule that kept his name to short routes changed nothing but how often he got the ball (25 of 100), and was left out.
+- **A professional is unchanged**, to the last play, whatever the staff would do.
+
+**What the averages did** (`match_check`, the same seeds before and after, 12,000 NFL games and 6,000 at the other levels).
+
+| A team game, before and now | NFL | FBS | High school |
+|---|---|---|---|
+| Points | 22.13 to 22.11 | 25.85 to 25.83 | 23.94 to 24.06 |
+| Yards a carry | 4.50 to 4.49 | 5.25 to 5.26 | 6.31 to 6.31 |
+| Yards an attempt | 6.39 to 6.37 | 6.91 to 6.90 | 6.84 to 6.84 |
+| Targets to receivers | 64.9% to 64.8% | 67.0% to 67.0% | 63.4% to 63.4% |
+| Targets to tight ends | 16.2% to 16.3% | 19.1% to 19.2% | 15.3% to 15.3% |
+
+**Tests.** `crates/afm-engine/src/tests/wants_ball.rs`.
 
 ## The Mike's skills (2026-12-26)
 

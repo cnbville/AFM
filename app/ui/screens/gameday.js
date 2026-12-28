@@ -440,7 +440,7 @@
   }
   const tapeKey = (d) => ({ date: Number(d.date), home: Number(d.home), away: Number(d.away) });
   document.addEventListener("click", async (ev) => {
-    const el = ev.target.closest("[data-act^='gd-'],[data-act^='lv-'],[data-act^='gp-'],[data-act='tk-word']");
+    const el = ev.target.closest("[data-act^='gd-'],[data-act^='lv-'],[data-act^='gp-'],[data-act='tk-word'],[data-act='tk-ball']");
     if (!el) return;
     const d = el.dataset;
     // Its control says it is busy while the game works on it (`acting`).
@@ -758,7 +758,7 @@
         ${fourth && choose && (choose !== "go" || last) ? `<div class="lv-row"><button class="st-btn primary" data-act="lv-fourth-go">${choose === "punt" ? "Send the punt team" : choose === "go" ? "Head for the locker room" : "Send the kicking team"} <kbd>↵</kbd></button></div>` : ""}`;
       foot = sideline();
     }
-    const word = typeof tkWordCard === "function" ? tkWordCard(st) : "";
+    const word = typeof tkWordCard === "function" ? tkWordCard(st) + tkBallCard(st) : "";
     return `<div class="panel warm lv-decide">${clock}${word}${lineupOffers(st)}${officialCard(st)}${head}${ruling && p.ask !== "challenge" ? ruling : ""}${body}
       <div class="lv-row lv-keys"><button class="st-btn small glass" data-act="lv-staff" title="Your staff's call on this snap"><kbd>↵</kbd> Go with the staff</button>
       <button class="st-btn small glass" data-act="lv-watch" title="Your staff calls the snaps and you watch, stepping in at any one"><kbd>W</kbd> Watch</button>
@@ -1095,6 +1095,8 @@
       const o = w && w.options[Number(d.i)];
       if (o) return send({ kind: "word", id: w.id, move: o.pick.move, tone: o.pick.tone });
     },
+    // A man who needs the ball (personality step 4).
+    "tk-ball": (d) => send({ kind: "ball", id: Number(d.id), how: d.how }),
     "lv-half": () => {
       const st = LV.state;
       const input = { kind: "halftime" };

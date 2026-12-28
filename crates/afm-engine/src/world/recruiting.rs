@@ -1818,8 +1818,14 @@ pub(crate) fn called_need<'a>(w: &World, run: &'a DraftRun, t: usize, pos: Posit
 /// or a Pro Bowl in either of his last two seasons. What he has shown counts
 /// as the club has seen it, not only his rating: real clubs with a Pro Bowl
 /// starter 31 or younger took a quarterback in rounds 1-3 about once in
-/// seven drafts (Mills 2021, Hooker 2023, Milroe 2025).
+/// seven drafts (Mills 2021, Hooker 2023, Milroe 2025). So does a man the
+/// club itself drafted to be that, until he has had his chance
+/// (`pro::plans_on_quarterback`): without it a club forgot its plan
+/// overnight and took another the year after.
 pub fn franchise_qb(w: &World, t: usize) -> bool {
+    if super::pro::plans_on_quarterback(w, t) {
+        return true;
+    }
     let year = w.year;
     w.clubs.get(t).is_some_and(|c| {
         c.roster.iter().any(|&i| {

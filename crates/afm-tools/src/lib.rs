@@ -113,6 +113,7 @@ pub mod fit;
 pub mod free;
 pub mod infractions;
 pub mod league;
+mod league_men;
 pub mod pace;
 pub mod raw;
 pub mod schedule;

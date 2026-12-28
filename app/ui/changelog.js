@@ -17,6 +17,37 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1445", date: "28 Dec", title: "Let first-round quarterbacks play in standard careers",
+    notes: [
+      "First-round quarterbacks now get their chance: they start early, take a clear step in their second season, and old starters finally slow down.",
+      "A quarterback drafted high usually plays right away, unless a star is in front of him.",
+      "His first pro seasons teach him most, so you see early what you have.",
+      "Quarterbacks stay in their prime into their early thirties and fade from about 34.",
+      "The depth chart's quarterback is the one who plays.",
+      "A club that just drafted its quarterback gives him time and doesn't draft another right away.",
+    ],
+  },
+  {
+    v: "0.2.1443", date: "28 Dec", title: "Linebackers get drafted",
+    notes: [
+      "In Open development careers, clubs now see how much a college player has really played, so good linebackers no longer slip through the draft.",
+      "Three-year college starters at linebacker go where they belong, and men who hardly played wait longer.",
+      "Every position's playing time counts by what games show it is worth.",
+      "Players, ratings and saves stay as they are; the next draft in your career already uses it.",
+    ],
+  },
+  {
+    v: "0.2.1442", date: "28 Dec", title: "The star who needs the ball",
+    notes: [
+      "Some stars pout when the ball doesn't come. You can now call one for him, have a word on the sideline, or stick to your plan and see who he really is.",
+      "A receiver, tight end or back with a big ego and little professionalism works less for his teammates the longer he waits for a ball. Most players never do.",
+      "He comes to you on the sideline while your defense is out there, with how long he has waited and what your staff would do.",
+      "A ball gives you all of him back, a word some of it for a shorter while. It always wears off: next week he's the same man.",
+      "Other teams' coaches deal with their own stars in their own way.",
+      "The game feed says it when your bench can see it, and why.",
+    ],
+  },
+  {
     v: "0.2.1441", date: "28 Dec", title: "One seed builds one world on every machine",
     notes: [
       "The same seed now builds exactly the same world on every computer, your Mac included. Share a seed and you share the world.",

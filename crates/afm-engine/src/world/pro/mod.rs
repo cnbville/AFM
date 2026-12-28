@@ -634,22 +634,29 @@ fn standing(w: &World, t: usize, i: usize) -> f64 {
     let Some(pro) = p.pro.as_ref() else { return v };
     let pos = p.player.position;
     let age = p.player.age as f64;
+    // A standard career's quarterback is held for what his club drafted him
+    // to be, and counts as old only past his prime.
+    let believes = pos == Position::QB && !w.open_development();
+    let old = if believes { market::prime_end(pos) as f64 } else { 30.0 };
     if !pos.is_specialist() {
-        v -= (age - 30.0).max(0.0) * 0.6;
+        v -= (age - old).max(0.0) * 0.6;
         if w.open_development() {
             v -= unproven(pro, w.year);
         }
     }
-    // Last season's starter here, his playoff starts counted. An open career
-    // reads it all season; a standard one loses it on opening day until he
-    // has started eight, which only says who dresses there (`held_for`).
+    if believes {
+        v = v.max(belief(w, t, i, v));
+    }
+    // Last season's starter here, his playoff starts counted. Where it says who
+    // plays (`held_for`) it is read all season; elsewhere he loses it on
+    // opening day until he has started eight, which only says who dresses.
     let started = |s: &ProSeason| s.team == Some(t) && s.starts_all() >= 8;
-    let job = if w.open_development() {
+    let job = if w.open_development() || believes {
         pro.seasons.iter().rev().take_while(|s| s.year >= w.year - 1).any(started)
     } else {
         pro.seasons.last().is_some_and(started)
     };
-    if job && age < 32.0 {
+    if job && age < if believes { old + 1.0 } else { 32.0 } {
         v += if pos == Position::QB { 3.0 } else { 1.5 };
     }
     v
@@ -658,13 +665,98 @@ fn standing(w: &World, t: usize, i: usize) -> f64 {
 /// The points between what his club holds a man for and what he is
 /// (`standing`), for the match engine, which names its starters from the
 /// ratings: without them a club's depth chart said who dressed and never who
-/// played. Open careers only; a standard one plays as it always has.
+/// played. In a standard career it is only a quarterback's yet; every other
+/// job there still goes by the ratings alone.
 pub(crate) fn held_for(w: &World, t: usize, i: usize) -> f64 {
     let p = &w.people[i].player;
-    if !w.open_development() || p.position.is_specialist() {
+    if p.position.is_specialist() || !w.open_development() && p.position != Position::QB {
         return 0.0;
     }
     standing(w, t, i) - p.overall()
+}
+
+/// How club `t` rates a man when it settles who starts (`held_for`): a
+/// standard career's quarterback by what it holds him for, everyone else by
+/// his rating. An open career still reads the rating alone here, though its
+/// games don't.
+pub(crate) fn rated_qb(w: &World, t: usize, i: usize) -> f64 {
+    w.people[i].player.overall() + if w.open_development() { 0.0 } else { held_for(w, t, i) }
+}
+
+/// What clubs draft a quarterback at a pick to be, in rating points beside
+/// the league's usual starter: a top-10 pick a little better than him, the
+/// 20th a point worse, and 2 points less each time the pick doubles. Real
+/// ones by draft slot in their third to eighth seasons are worth 0.03,
+/// 0.03, -0.01 and -0.01 expected points a dropback beside the league's for
+/// picks 1-10, 11-32, 33-64 and 65-105, of the men who still play
+/// (`data/real-world/qb_careers.json`). Proposed, not confirmed.
+pub(crate) fn drafted_to_be(pick: f64) -> f64 {
+    1.0 - 2.0 * (pick / 10.0).max(1.0).same_log2()
+}
+
+/// The league's usual starting quarterback: the middle club's best man.
+fn usual_quarterback(w: &World) -> f64 {
+    let best = |c: &Club| {
+        let men = c.roster.iter().map(|&i| &w.people[i].player).filter(|p| p.position == Position::QB);
+        men.map(|p| p.overall()).max_by(f64::same_cmp)
+    };
+    let mut all: Vec<f64> = w.clubs.iter().filter_map(best).collect();
+    all.sort_by(f64::same_cmp);
+    all.get(all.len() / 2).copied().unwrap_or(0.0)
+}
+
+/// The snaps that prove half of what a quarterback is. Over real careers a
+/// season of `n` dropbacks says as much about the next as `n / (n + 600)`
+/// (nflverse 2006-2025), and 600 dropbacks are about 1,000 snaps.
+const QB_SHOWN_SNAPS: f64 = 1000.0;
+
+/// The share of what a club drafted a quarterback to be that it still goes
+/// by, 0-1: all of it before he plays, half after a season as its starter, a
+/// third after two (`QB_SHOWN_SNAPS`). A season in the building shows some of
+/// him by itself, as it does of an undrafted man (`SHOWN_YEAR`). Sizes
+/// proposed, not confirmed.
+pub(crate) fn trust(w: &World, i: usize) -> f64 {
+    let Some(c) = w.people[i].pro.as_ref() else { return 0.0 };
+    let snaps: u32 = c.seasons.iter().map(|s| s.snaps[0]).sum();
+    let years = c.seasons.iter().filter(|s| s.year < w.year).count() as f64;
+    1.0 / (1.0 + f64::from(snaps) / QB_SHOWN_SNAPS + SHOWN_YEAR * years)
+}
+
+/// What club `t` holds a quarterback it drafted for, when it rates him `now`:
+/// as much of what it drafted him to be (`drafted_to_be`) as it still goes by
+/// (`trust`), and what he is for the rest. Real clubs start a first-round
+/// rookie who plays like a backup, 62 snaps in 100, and 72 in 100 a year
+/// later, because the job is what they drafted him for and playing is how
+/// they find out.
+fn belief(w: &World, t: usize, i: usize, now: f64) -> f64 {
+    let Some((_, _, pick, club)) = w.people[i].pro.as_ref().and_then(|c| c.draft) else { return now };
+    if club != t {
+        return now;
+    }
+    now + trust(w, i) * (usual_quarterback(w) + drafted_to_be(f64::from(pick)) - now)
+}
+
+/// The drafts a club goes by its plan at quarterback for, once it has used a
+/// first-round pick on one.
+const QB_PLAN_DRAFTS: i32 = 2;
+
+/// Whether club `t` has its quarterback of the future already: a man it took
+/// in the first round of one of the last two drafts. Real clubs with one
+/// took another in rounds 1-3 in 2 of 83 drafts the year after and 4 of 77
+/// the next, against 16 in 100 for any club; from the third they draft like
+/// everyone else, and so do clubs that took theirs in rounds two or three
+/// (nflverse, 1996-2025). An open career's draft has its own rule.
+pub(crate) fn plans_on_quarterback(w: &World, t: usize) -> bool {
+    let next = if w.today <= w.dates.draft[2].date { w.year } else { w.year + 1 };
+    !w.open_development()
+        && w.clubs.get(t).is_some_and(|c| {
+            c.roster.iter().map(|&i| &w.people[i]).filter(|p| p.player.position == Position::QB).any(|p| {
+                let drafted = p.pro.as_ref().and_then(|c| c.draft);
+                drafted.is_some_and(|(y, round, _, club)| {
+                    club == t && round == 1 && (1..=QB_PLAN_DRAFTS).contains(&(next - y))
+                })
+            })
+        })
 }
 
 /// Orders a team's active players at each position by its view of them:

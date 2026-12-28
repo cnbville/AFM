@@ -69,6 +69,9 @@ def flat(f):
 def side_by_side(arms, classes, years, first):
     real = json.loads((ROOT / "data/real-world/undrafted_breakouts.json").read_text())
     ours = real["classes of 2013 to 2021" if years <= 5 else "classes of 2013 to 2017"]
+    # The game's linebackers are never edge rushers, so the real ones aren't here either.
+    apart = real["starters by position, edge rushers out of the linebackers, 2018 to 2025"]
+    ours["starters, undrafted in 100, by position"] |= {p: apart[p]["undrafted in 100"] for p in ("DL", "LB")}
     squads = real["classes of 2017 to 2021"]["a class, first 5 years, undrafted"]
     t = {"real": {k: v for k, v in flat(ours) if ", drafted" not in k}}
     for k, v in squads.items():

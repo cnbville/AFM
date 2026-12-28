@@ -359,6 +359,12 @@ pub enum Input {
     /// A change of your lineup (topics 5 and 8, `pull`): sit a man, put one
     /// back, or turn down your staff's change; the snap asks again.
     Lineup(super::pull::Change),
+    /// Your answer to a man who needs the ball and has waited too long for
+    /// one (`wants_ball`); the snap asks again.
+    Ball {
+        id: u32,
+        how: super::wants_ball::Answer,
+    },
 }
 
 /// The kinds of points where you may decide.
@@ -521,6 +527,27 @@ pub struct Pending {
     /// in a sack or a hit as he threw.
     #[serde(default)]
     pub rattled: Option<Rattled>,
+    /// Your man who needs the ball and has waited too long for one, on the
+    /// sideline now.
+    #[serde(default)]
+    pub ball: Option<BallOffer>,
+}
+
+/// A man who needs the ball, waiting for your answer (`wants_ball`).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct BallOffer {
+    pub id: u32,
+    /// Chances since his last ball (passes he was on the field for; plays,
+    /// for a back), and his balls today.
+    pub chances: u16,
+    pub balls: u16,
+    /// What your staff would do.
+    pub staff: super::wants_ball::Answer,
+    /// Whether calls are yours to change.
+    pub feed: bool,
+    /// Others waiting the same way, whom the staff sees to.
+    #[serde(default)]
+    pub others: Vec<u32>,
 }
 
 /// The passer who just went down, for the card and the call (a battered
