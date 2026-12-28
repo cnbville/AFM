@@ -62,14 +62,15 @@ fn main() {
     let mut f = BufWriter::new(File::create(&a[3]).expect("the csv"));
     writeln!(
         f,
-        "id,name,pos,born,entry,round,pick,year,team,games,starts,field_starts,snaps,weeks,dropbacks,epa,start_ovr,end_ovr,open"
+        "id,name,pos,born,entry,round,pick,club,year,team,games,starts,field_starts,snaps,weeks,dropbacks,epa,start_ovr,end_ovr,open"
     )
     .unwrap();
     let mut row = |name: &str, born: i32, left: Option<i32>, q: &Player, c: &ProCareer| {
         if !matches!(q.position, Position::QB | Position::OT) {
             return;
         }
-        let (d, round, pick) = c.draft.map_or((left.unwrap_or(c.first_year), 0, 0), |d| (d.0, d.1, d.2));
+        let (d, round, pick, club) =
+            c.draft.map_or((left.unwrap_or(c.first_year), 0, 0, -1), |d| (d.0, d.1, d.2, d.3 as i64));
         // His pro seasons in the growth record, last one last: the world
         // keeps a row a year there and one here.
         let rows: Vec<_> = q.history.iter().filter(|r| r.level == Level::NFL).collect();
@@ -77,7 +78,7 @@ fn main() {
             let r = rows.iter().find(|r| (r.age as i32) - (s.year - born) == 1 || (r.age as i32) == s.year - born);
             writeln!(
                 f,
-                "{},{},{},{born},{d},{round},{pick},{},{},{},{},{},{},{},{},{:.2},{:.2},{:.2},{}",
+                "{},{},{},{born},{d},{round},{pick},{club},{},{},{},{},{},{},{},{},{:.2},{:.2},{:.2},{}",
                 q.id,
                 name.replace(',', " "),
                 q.position,

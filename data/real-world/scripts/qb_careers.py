@@ -3,8 +3,8 @@
 
     python3 -I qb_careers.py DIR [out.json]
 
-DIR holds nflverse-data releases: `players.csv` and `stats_YEAR.csv`
-(player stats, regular and postseason by season), 2006-2025. Writes
+DIR holds nflverse-data releases: `players.csv`, `draft_picks.csv` and
+`stats_YEAR.csv` (player stats, regular and postseason by season), 2006-2025. Writes
 data/real-world/qb_careers.json. `tools/nfl/quarterbacks.py` reads the same
 figures from a world with `same_man`.
 
@@ -46,6 +46,26 @@ def same_man(d, by, lo, hi, base, y, weight):
     return {str(k): [float(u), float(v)] for k, u, v in zip(keys, m, se)}
 
 
+def drafted_again(q, years=3, last=None):
+    """Of the clubs that took a quarterback in round one, how many took another
+    in rounds 1-3 one, two and three drafts later: [clubs, of]. `q` has a
+    drafted quarterback a row: `season`, `team`, `round`."""
+    last = last or q.season.max()
+    early = {(t, y) for t, y in zip(q.team[q["round"] <= 3], q.season[q["round"] <= 3])}
+    first = q[q["round"] == 1]
+    out = []
+    for k in range(1, years + 1):
+        g = first[first.season + k <= last]
+        out.append([sum((t, y + k) in early for t, y in zip(g.team, g.season)), len(g)])
+    return out
+
+
+def by_round(q):
+    """Quarterbacks a draft in round 1, rounds 2-3 and rounds 4-7."""
+    n = q.season.nunique()
+    return [round(float(q["round"].between(a, b).sum()) / n, 1) for a, b in [(1, 1), (2, 3), (4, 7)]]
+
+
 def rounded(d, n):
     return {k: [round(x, n) for x in v] for k, v in d.items()}
 
@@ -72,10 +92,14 @@ def main():
         g = q[q.draft_pick.between(a, b) & q.year.between(1, 8) & (q.dropbacks > 0)]
         t = g.groupby("year").apply(lambda v: np.average(v.over, weights=v.dropbacks), include_groups=False)
         slots[f"{a}-{b}"] = [round(x, 3) for x in t]
+    picks = pd.read_csv(f"{where}/draft_picks.csv")
+    picks = picks[(picks.position == "QB") & picks.season.between(1996, 2025)]
     json.dump(
         {
             "source": "nflverse player stats and players, 2006-2025, regular season; written by scripts/qb_careers.py",
             "unit": "expected points a dropback less the league's that season; the career curves are [size, standard error]",
+            "quarterbacks a draft in round 1, rounds 2-3 and 4-7, 2006-2025": by_round(picks[picks.season >= 2006]),
+            "clubs with a first-round quarterback that took another in rounds 1-3 one, two and three drafts later, 1996-2025": drafted_again(picks),
             "same man by NFL year against year 4": rounded(same_man(played, "year", 1, 15, 4, "over", "dropbacks"), 3),
             "same man by age against 27": rounded(same_man(played, "age", 21, 40, 27, "over", "dropbacks"), 3),
             "by draft slot, NFL years 1 to 8": slots,

@@ -21,7 +21,7 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 REAL = os.path.join(HERE, "..", "..", "data", "real-world")
 sys.path.insert(0, os.path.join(REAL, "scripts"))
-from qb_careers import same_man  # noqa: E402
+from qb_careers import by_round, drafted_again, same_man  # noqa: E402
 
 JOBS = {"QB": 1, "OT": 2}
 SLOTS = [(1, 10), (11, 32), (33, 64), (65, 105), (106, 300), (0, 0)]
@@ -46,6 +46,7 @@ def curve(d, by, keys, sign=1.0):
 def main():
     d = pd.read_csv(sys.argv[1])
     lo, hi = int(sys.argv[2]), int(sys.argv[3])
+    every = d[(d.pos == "QB") & (d["round"] > 0)].drop_duplicates("id").rename(columns={"entry": "season"})
     d = d[d.year.between(lo, hi)].copy()
     d["nfl"] = d.year - d.entry + 1
     d["age"] = d.year - d.born
@@ -84,6 +85,16 @@ def main():
             print(f"  {name(a, b):12}" + "".join(f"{v:7.1f}" for v in row) + "   |" + "".join(f"{v:7.1f}" for v in r))
         drafted = classes[(classes.slot > 0) & classes.entry.between(lo, hi)]
         print(f"Drafted a class {len(drafted) / years:.1f}, real {real['drafted men a class']}")
+        if pos == "QB":
+            men = every[every.season.between(lo - 5, hi)]
+            by, again = [v for k, v in career.items() if k.startswith(("quarterbacks a draft", "clubs with a first"))]
+            print("Drafted in round 1, rounds 2-3 and 4-7 by draft, the world then real")
+            for y, g in men.groupby("season"):
+                line(str(y), by_round(g))
+            line("  real", by)
+            print("Clubs with a first-round quarterback that took another in rounds 1-3 one, two and three drafts later")
+            print("  the world    " + "  ".join(f"{a} of {b}" for a, b in drafted_again(men.assign(team=men.club), last=hi)))
+            print("  real         " + "  ".join(f"{a} of {b}" for a, b in again))
         print("Overall beside the usual starter's, by pick and NFL year, on 5 September")
         for a, b in SLOTS:
             g = rated[rated.slot.between(a, b)]
