@@ -1072,7 +1072,7 @@ pub(crate) fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed:
         brand: 0.0,
         stars: 0,
         camp_stars: 0,
-        regular_talent: super::ethnicity::regular_talent(z),
+        never_snaps: pos != Position::LS,
         visibility: 0.0,
         sit_out: 0.0,
         hs_transfers: 0,

@@ -316,35 +316,32 @@ const STATE_LEAN: [(&str, f64, f64, f64); 51] = [
     ("WY", 0.06, -0.57, -0.04),
 ];
 
-/// A boy with a long snapper's knack draws with the snapper's odds (A25):
-/// nobody's body is built as a snapper; the camps find the best snappers
-/// among the other positions as seniors (`recruiting.rs`, from his long
-/// snapping, among boys no one recruits at another spot), and real
-/// snappers are 94% white. His knack is his long snapping ceiling over his
-/// talent, a little more for more talent; a boy talented enough to be
-/// recruited as a regular (`SNAPPER_TOP`) is left out. At this mark it takes
-/// in 92% of the boys the camps later make snappers, and about 4% of all
-/// boys.
+/// A long snapper's knack: how far his long snapping ceiling stands over his
+/// talent, a little more for more talent. Nobody's body is built as a
+/// snapper, so the knack is what marks him; about 4% of boys have it.
 pub const SNAPPER_KNACK: f64 = 1.25;
-/// The talent draw from which a boy is recruited as a regular, not as a
-/// snapper (95% of the world's snappers are below it).
-const SNAPPER_TOP: f64 = 2.6;
+/// The talent draws over which a boy with the knack goes from surely giving
+/// himself to snapping to surely giving himself to a regular position. The
+/// better he is, the likelier a college wants him at his own spot: of the
+/// college players with the knack, 6 in 10 snap at a draw under 0.5, 1 in 4
+/// at 1.4 and 1 in 20 above 2 (two full worlds, seeds 859 and 863).
+const SNAPPER_RAMP: (f64, f64) = (0.75, 2.5);
 
 /// Whether a boy has a snapper's knack when he is made (see `SNAPPER_KNACK`).
 pub fn snapper_knack(long_snapping_ceiling: f64, talent: f64, talent_z: f64) -> bool {
-    !regular_talent(talent_z) && long_snapping_ceiling / talent.max(1.0) * (0.1 * talent_z).same_exp() >= SNAPPER_KNACK
+    long_snapping_ceiling / talent.max(1.0) * (0.1 * talent_z).same_exp() >= SNAPPER_KNACK
 }
 
-/// Whether a boy is talented enough to be recruited as a regular
-/// (`SNAPPER_TOP`): he draws his own position's odds, so the camps never
-/// make him a snapper either. Before, the camps made an unrated boy his
-/// school's snapper whatever his talent, and the most gifted snappers are
-/// the ones the NFL keeps: the test world's NFL long snappers read 4 of 33
-/// Black (real none), all four linebackers, edge rushers or safeties as
-/// boys. After, 0 of 29; FBS snappers 0.4% Black and FCS 1.8% (real 3 and
-/// 6; 1.5 and 4.1 before).
-pub fn regular_talent(talent_z: f64) -> bool {
-    talent_z >= SNAPPER_TOP
+/// Whether a boy with the knack takes up snapping as his craft, the way real
+/// snappers work at it for years with their own coaches and camps; `roll` is
+/// his own keyed number, 0 to 1. A boy who does draws with the snapper's
+/// odds, and the camps find their snappers among these boys only
+/// (`recruiting::camp_rankings`), so the odds and the spot go together.
+/// Before, every boy with the knack carried the snapper's odds (real ones
+/// are 94% white) and four in five college players with it played another
+/// position. Nothing here reads his ethnicity.
+pub fn takes_up_snapping(talent_z: f64, roll: f64) -> bool {
+    roll >= ramp(talent_z, SNAPPER_RAMP)
 }
 
 /// How much likelier a group is at a position than its share of the boys
@@ -405,43 +402,43 @@ pub fn regular_talent(talent_z: f64) -> bool {
 /// every position at every level within its margin.
 /// Sizes proposed, not confirmed.
 const ODDS_LOW: [[f64; 4]; 11] = [
-    [2.17, 0.171, 0.740, 0.740],
-    [0.545, 2.00, 0.377, 0.580],
-    [1.04, 0.685, 0.488, 0.530],
-    [3.24, 0.116, 0.136, 0.630],
-    [1.69, 0.322, 1.76, 1.53],
-    [0.493, 0.678, 0.324, 1.84],
-    [1.67, 0.480, 0.343, 1.11],
-    [0.174, 4.12, 0.308, 0.580],
-    [6.51, 0.00866, 9.04, 1.42],
-    [2.19, 0.00858, 0.333, 0.110],
-    [5.94, 0.00804, 0.682, 0.580],
+    [1.5, 0.0828, 0.74, 0.74],
+    [0.759, 1.58, 0.377, 0.58],
+    [1.2, 0.516, 0.488, 0.53],
+    [3.91, 0.0987, 0.136, 0.63],
+    [1.55, 0.198, 1.76, 1.53],
+    [0.558, 0.479, 0.324, 1.84],
+    [1.97, 0.388, 0.343, 1.11],
+    [0.257, 2.32, 0.308, 0.58],
+    [5.93, 0.00797, 9.04, 1.42],
+    [2.92, 0.00817, 0.333, 0.11],
+    [3.08, 0.00909, 0.682, 0.58],
 ];
 const ODDS_MID: [[f64; 4]; 11] = [
-    [3.10, 0.123, 0.684, 0.740],
-    [0.357, 2.74, 0.408, 0.580],
-    [0.546, 1.16, 0.491, 0.530],
-    [3.81, 0.0897, 0.135, 0.630],
-    [1.73, 0.288, 1.61, 1.53],
-    [0.293, 0.841, 0.330, 1.84],
-    [1.32, 0.562, 0.330, 1.11],
-    [0.147, 4.95, 0.288, 0.580],
-    [6.08, 0.00869, 9.92, 1.42],
-    [2.16, 0.00855, 0.395, 0.110],
-    [5.78, 0.00811, 0.698, 0.580],
+    [2.93, 0.0494, 0.684, 0.74],
+    [0.509, 2.05, 0.408, 0.58],
+    [0.553, 0.928, 0.491, 0.53],
+    [5.44, 0.0685, 0.135, 0.63],
+    [1.72, 0.149, 1.61, 1.53],
+    [0.304, 0.59, 0.33, 1.84],
+    [2.38, 0.359, 0.33, 1.11],
+    [0.243, 1.8, 0.288, 0.58],
+    [5.78, 0.00777, 9.92, 1.42],
+    [2.95, 0.00798, 0.395, 0.11],
+    [3.46, 0.00922, 0.698, 0.58],
 ];
 const ODDS_HIGH: [[f64; 4]; 11] = [
-    [3.33, 0.118, 0.638, 0.740],
-    [0.555, 1.54, 0.438, 0.580],
-    [0.486, 1.11, 0.499, 0.530],
-    [3.89, 0.0776, 0.133, 0.630],
-    [2.75, 0.165, 1.60, 1.53],
-    [0.287, 0.530, 0.342, 1.84],
-    [1.45, 0.457, 0.324, 1.11],
-    [0.195, 3.38, 0.279, 0.580],
-    [7.40, 0.00842, 8.96, 1.42],
-    [2.23, 0.00828, 0.465, 0.110],
-    [5.70, 0.00804, 0.716, 0.580],
+    [2.26, 0.0634, 0.638, 0.74],
+    [0.826, 1.11, 0.438, 0.58],
+    [0.563, 0.815, 0.499, 0.53],
+    [4.21, 0.0719, 0.133, 0.63],
+    [2.23, 0.103, 1.6, 1.53],
+    [0.278, 0.392, 0.342, 1.84],
+    [1.63, 0.399, 0.324, 1.11],
+    [0.337, 1.41, 0.279, 0.58],
+    [7.54, 0.00768, 8.96, 1.42],
+    [3.21, 0.00748, 0.465, 0.11],
+    [3.31, 0.00869, 0.716, 0.58],
 ];
 
 /// Where a talent draw sits on a ramp, 0 to 1.
@@ -485,8 +482,8 @@ pub enum Plays<'a> {
 /// there, in points (`SPOT_ROOM`: college rosters carry more linebackers,
 /// backs and tight ends than boys suit those spots best). See
 /// `spot_chances`.
-const SPOT_SHARP: f64 = 1.13;
-const SPOT_ROOM: [f64; 8] = [0.0, -0.1, 0.3, 1.4, 0.1, 0.6, 1.9, 1.4];
+const SPOT_SHARP: f64 = 1.06;
+const SPOT_ROOM: [f64; 8] = [0.0, -0.5, -0.1, 1.3, 0.6, 0.8, 1.7, 1.2];
 
 /// How likely a boy is to end up at each spot as a grown player, by row, from
 /// how he rates at every spot.

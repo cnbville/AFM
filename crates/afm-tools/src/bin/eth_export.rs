@@ -19,8 +19,7 @@ fn main() {
     writeln!(f, "level,team,tstate,pos,eth,home,state,z,born,knack,class,age,stars,camp,walk,transfers,hs,starter,hist,f0,f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13").unwrap();
     let mut put = |level: String, team: String, ts: usize, i: usize| {
         let q = &w.people[i];
-        let hist: Vec<String> =
-            q.player.position_history.iter().map(|h| format!("{}:{}", h.0, h.1.index())).collect();
+        let hist: Vec<String> = q.player.position_history.iter().map(|h| format!("{}:{}", h.0, h.1.index())).collect();
         let (st, z, born, knack, fits) = match draw.get(&q.player.id) {
             Some(r) => (r.1 as i32, r.2, r.3 as i32, r.4, r.5),
             None => (-1, 0.0, -1, false, [0.0; 14]),
