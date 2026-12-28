@@ -647,7 +647,7 @@ const QB_CRAFT_AGES: f64 = -2.0;
 /// edge and 13 at defensive tackle (`data/real-world/playing_time.json`).
 /// Until 2026-12-28 it was the profile's year and a half, so nothing went
 /// before 32 and men of 31 and older took 26 and 22. Proposed, not confirmed.
-const LINE_AGES: f64 = 0.5;
+const LINE_AGES: f64 = 0.0;
 
 /// How much of a year's growth a quarterback's or an offensive lineman's
 /// first NFL season is worth beside a usual one, and what each season after
