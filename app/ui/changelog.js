@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1445", date: "28 Dec", title: "Let first-round quarterbacks play in standard careers",
+    notes: [
+      "First-round quarterbacks now get their chance: they start early, take a clear step in their second season, and old starters finally slow down.",
+      "A quarterback drafted high usually plays right away, unless a star is in front of him.",
+      "His first pro seasons teach him most, so you see early what you have.",
+      "Quarterbacks stay in their prime into their early thirties and fade from about 34.",
+      "The depth chart's quarterback is the one who plays.",
+      "A club that just drafted its quarterback gives him time and doesn't draft another right away.",
+    ],
+  },
+  {
     v: "0.2.1443", date: "28 Dec", title: "Linebackers get drafted",
     notes: [
       "In Open development careers, clubs now see how much a college player has really played, so good linebackers no longer slip through the draft.",

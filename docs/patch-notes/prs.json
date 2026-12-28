@@ -8894,6 +8894,21 @@
   "title": "One seed builds one world on every machine",
   "tldr": "The same seed now builds exactly the same world on every computer, your Mac included. Share a seed and you share the world."
  },
+ "1709": {
+  "auto": false,
+  "bullets": [
+   "A quarterback drafted high usually plays right away, unless a star is in front of him.",
+   "His first pro seasons teach him most, so you see early what you have.",
+   "Quarterbacks stay in their prime into their early thirties and fade from about 34.",
+   "The depth chart's quarterback is the one who plays.",
+   "A club that just drafted its quarterback gives him time and doesn't draft another right away."
+  ],
+  "h": "d6f0cef388ff",
+  "look": "your young quarterback's second season.",
+  "players": true,
+  "title": "Let first-round quarterbacks play in standard careers",
+  "tldr": "First-round quarterbacks now get their chance: they start early, take a clear step in their second season, and old starters finally slow down."
+ },
  "1710": {
   "auto": false,
   "bullets": [
