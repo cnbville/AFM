@@ -29,6 +29,7 @@ use super::{World, franchise, geo, key_uniform, moved};
 use crate::calendar::data::{INDOOR_PROGRAMS, et_offset};
 use crate::calendar::weather::{self, Severe};
 use crate::calendar::{Date, Event, Kind, Level, Loudness, Moment, Weekday, date_text};
+use crate::same::Same;
 
 /// A game severe weather moved: the day it was due, and the storm.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -242,7 +243,7 @@ fn roof_near(w: &World, home: usize, at: Moment) -> Option<String> {
         .filter_map(|t| {
             place(t).filter(|(_, town)| *town != own).map(|(p, town)| (geo::miles_between(here, p), t, town))
         })
-        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+        .min_by(|a, b| a.0.same_cmp(&b.0).then(a.1.cmp(&b.1)))
         .map(|x| x.2)
 }
 

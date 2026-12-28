@@ -5,6 +5,7 @@
 use super::kinds::Kind;
 use super::sheet::{Point, Tier};
 use crate::calendar::Date;
+use crate::same::Same;
 use serde::{Deserialize, Serialize};
 
 /// The talked-through points are kept this long (the design: "for a
@@ -227,7 +228,7 @@ impl Talked {
         if same(r, today, talk) || !r.landed || (r.tier != 0 && r.tier < Tier::Strong.rank()) {
             return 0.0;
         }
-        AGAIN.powi(r.times as i32)
+        AGAIN.same_powi(r.times as i32)
     }
 
     /// Whether you have already made this point to him (he says he

@@ -8,6 +8,7 @@
 //! staff's next, and for another team's man nobody of yours has seen, the
 //! public read off film (`reads::public`).
 
+use afm_engine::same::Same;
 use std::collections::HashMap;
 
 use afm_engine::positions::Position;
@@ -83,7 +84,7 @@ fn key_players(w: &World, t: TeamRef) -> Vec<Value> {
             mid(r).map(|m| (m, k, r, whose))
         })
         .collect();
-    men.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    men.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     men.into_iter()
         .take(3)
         .map(|(m, k, r, whose)| {

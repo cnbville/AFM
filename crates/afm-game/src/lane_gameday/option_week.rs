@@ -10,6 +10,7 @@ use afm_engine::game::option;
 use afm_engine::game::playbook::Family;
 use afm_engine::game::synthetic::typical_starter;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::option_staff;
 use afm_engine::world::plans;
@@ -119,7 +120,7 @@ fn man(w: &World, team: &afm_engine::game::GameTeam, level: afm_engine::player::
         (option::loses_job(gp, level, discipline, typical), "he sees it late (Play Recognition)"),
         (option::loses_job(&knows, level, discipline, sees), "he is still learning your front"),
     ];
-    let why = parts.iter().filter(|x| x.0 < leaves).min_by(|a, b| a.0.total_cmp(&b.0));
+    let why = parts.iter().filter(|x| x.0 < leaves).min_by(|a, b| a.0.same_cmp(&b.0));
     out["word"] = json!(word);
     out["leaves"] = json!((100.0 * leaves).round());
     if let Some(why) = why.filter(|_| word == "worry") {

@@ -40,6 +40,7 @@ pub(crate) mod staffs;
 pub(crate) mod talk;
 pub mod yours;
 
+use crate::same::Same;
 use rayon::prelude::*;
 
 use super::background::Decider;
@@ -955,7 +956,7 @@ pub(crate) fn why_not(w: &World, i: usize, j: usize, r: &Weighed) -> String {
         (r.push.early / 0.016, 5),
         (0.4, 6),
     ];
-    let top = parts.iter().max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1))).map_or(6, |x| x.1);
+    let top = parts.iter().max_by(|a, b| a.0.same_cmp(&b.0).then(b.1.cmp(&a.1))).map_or(6, |x| x.1);
     match top {
         0 if p.family.decider == Decider::Handler && r.alone => say(&[
             "his trainer was sure more offers would come",

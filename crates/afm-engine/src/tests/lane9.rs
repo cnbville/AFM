@@ -3,6 +3,7 @@
 //! one ledger of film hours (SK60, SK61), a tired eye (SK59), and the
 //! opponent's tape (SK54).
 
+use crate::same::Same;
 use crate::world::scouting::film::{self as fm, session, tape, time};
 use crate::world::scouting::{self as sc, readers};
 use crate::world::seat::{Job, You};
@@ -1274,7 +1275,7 @@ fn a_kid_off_the_tape_comes_with_a_read_at_three_quarters() {
         let sr = readers::read(w, staff, on).unwrap();
         let r = yours::own_read(w, staff, on, Some(&sr.2)).unwrap();
         let mut v: Vec<f64> = eyed.iter().map(|&k| r.attrs[k as usize].unwrap().1).collect();
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         assert!(v.iter().all(|&g| g < wide_on));
         (v, r.looks)
     };
@@ -1367,7 +1368,7 @@ fn a_kid_off_the_tape_comes_with_a_read_at_three_quarters() {
         let mut order: Vec<Attr> = (Attr::ALL.iter().copied())
             .filter(|&a| weight(pos, a) > 0.0 && side.per_reader[me][a.index()].is_some())
             .collect();
-        order.sort_by(|a, b| weight(pos, *b).total_cmp(&weight(pos, *a)).then(a.index().cmp(&b.index())));
+        order.sort_by(|a, b| weight(pos, *b).same_cmp(&weight(pos, *a)).then(a.index().cmp(&b.index())));
         let mut landed = 0;
         for (a, &theirs) in order.iter().zip(gave) {
             let k = a.index();
@@ -1702,10 +1703,10 @@ fn a_units_read_is_the_same_on_every_thread() {
         (here, there)
     };
     let (morning, there) = both(&w);
-    assert_eq!(morning.to_bits(), there.to_bits());
+    assert_eq!(morning.same_bits(), there.same_bits());
     let best = |w: &World| {
         let q = w.programs[c].roster.iter().copied();
-        q.max_by(|&a, &b| w.people[a].player.overall().total_cmp(&w.people[b].player.overall())).unwrap()
+        q.max_by(|&a, &b| w.people[a].player.overall().same_cmp(&w.people[b].player.overall())).unwrap()
     };
     // The same day, both change, and nobody else does.
     for &i in &men[..2] {
@@ -1715,12 +1716,12 @@ fn a_units_read_is_the_same_on_every_thread() {
         }
     }
     let (here, there) = both(&w);
-    assert_ne!(there.to_bits(), morning.to_bits(), "weaker quarterbacks move the read");
-    assert_eq!(here.to_bits(), there.to_bits(), "both threads read them as they are now");
+    assert_ne!(there.same_bits(), morning.same_bits(), "weaker quarterbacks move the read");
+    assert_eq!(here.same_bits(), there.same_bits(), "both threads read them as they are now");
     // And the best one leaves the roster: no one on the people list changed.
     let i = best(&w);
     w.programs[c].roster.retain(|&k| k != i);
     let (gone_here, gone_there) = both(&w);
-    assert_ne!(gone_there.to_bits(), there.to_bits(), "his leaving moves the read");
-    assert_eq!(gone_here.to_bits(), gone_there.to_bits(), "both threads read the roster as it is now");
+    assert_ne!(gone_there.same_bits(), there.same_bits(), "his leaving moves the read");
+    assert_eq!(gone_here.same_bits(), gone_there.same_bits(), "both threads read the roster as it is now");
 }

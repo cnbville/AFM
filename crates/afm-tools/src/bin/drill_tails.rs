@@ -16,6 +16,7 @@ use afm_engine::career::{CohortOptions, simulate_cohort};
 use afm_engine::player::Player;
 use afm_engine::positions::Position;
 use afm_engine::rng::Rng;
+use afm_engine::same::Same;
 
 /// Real drafted men by position: (mean, sd, best 1%) for the forty,
 /// vertical, broad, bench, 3-cone and shuttle.
@@ -161,11 +162,11 @@ const NAMES: [&str; 6] = ["forty", "vertical", "broad", "bench", "3-cone", "shut
 fn ms(v: &[f64]) -> (f64, f64) {
     let n = v.len().max(1) as f64;
     let m = v.iter().sum::<f64>() / n;
-    (m, (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / n).sqrt())
+    (m, (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / n).sqrt())
 }
 
 fn q(v: &mut [f64], p: f64) -> f64 {
-    v.sort_by(|a, b| a.total_cmp(b));
+    v.sort_by(|a, b| a.same_cmp(b));
     v[((v.len() - 1) as f64 * p) as usize]
 }
 
@@ -217,7 +218,7 @@ fn main() {
     for (k, name) in NAMES.iter().enumerate() {
         let mut v: Vec<f64> = tests.iter().map(|t| t.1[k]).collect();
         let low = matches!(k, 0 | 4 | 5);
-        v.sort_by(|a, b| a.total_cmp(b));
+        v.sort_by(|a, b| a.same_cmp(b));
         let best = if low { v[0] } else { v[v.len() - 1] };
         let same = v.iter().filter(|&&x| x == best).count();
         println!("{name} best {best} ({same} men at it)");

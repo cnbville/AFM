@@ -26,6 +26,7 @@ use crate::open_learning::{drilled, teachable};
 use crate::player::{Player, ProspectOptions, generate_prospect};
 use crate::positions::{POSITION_COUNT, Position, weight};
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 use crate::training::instruction::lesson_family;
 use crate::training::sports::{Sport, Sports};
 use crate::world::background::Bloodline;
@@ -212,13 +213,13 @@ impl Past {
 
     /// What is left of that at an age.
     pub fn left(self, age: f64) -> f64 {
-        self.at_start() * (-FADES * (age - f64::from(self.began().max(LATEST))).max(0.0)).exp()
+        self.at_start() * (-FADES * (age - f64::from(self.began().max(LATEST))).max(0.0)).same_exp()
     }
 
     /// What a year at that age brings a late starter beside everyday work.
     /// Below 0 for an early one: he knows part of what he's taught.
     pub(crate) fn catches_up(self, age: u32) -> f64 {
-        self.left(f64::from(age)) * (-FADES).exp_m1()
+        self.left(f64::from(age)) * (-FADES).same_exp_m1()
     }
 }
 
@@ -296,7 +297,7 @@ static USUAL: LazyLock<[Usual; POSITION_COUNT]> = LazyLock::new(|| {
         if n < 50.0 {
             return Usual { level: 45.0, gifts: (30.0, 5.0), motor: (1.0, 0.2) };
         }
-        let spread = |x: f64, xx: f64, least: f64| (x / n, (xx / n - (x / n).powi(2)).sqrt().max(least));
+        let spread = |x: f64, xx: f64, least: f64| (x / n, (xx / n - (x / n).same_powi(2)).sqrt().max(least));
         Usual { level: level / n, gifts: spread(b, bb, 1.0), motor: spread(m, mm, 0.01) }
     })
 });
@@ -348,7 +349,7 @@ pub(crate) fn start(p: &mut Player, culture: f64, father: Bloodline, sports: Spo
 /// A stream of his own, from who he was drawn as: ids start again in every
 /// world.
 fn stream(p: &Player, salt: u32) -> Rng {
-    let own = p.ceilings.get(Attr::Speed).to_bits() ^ p.body.height.to_bits().rotate_left(23);
+    let own = p.ceilings.get(Attr::Speed).same_bits() ^ p.body.height.same_bits().rotate_left(23);
     Rng::new(p.id.wrapping_mul(0x9E37_79B9) ^ (own ^ own >> 32) as u32 ^ salt)
 }
 
@@ -378,7 +379,7 @@ pub(crate) fn keep_promise(p: &mut Player, stands: f64) {
     if left <= 0.0 {
         return;
     }
-    let more = TO_COME * left.min(1.0).powf(RUNS_OUT) * stands;
+    let more = TO_COME * left.min(1.0).same_powf(RUNS_OUT) * stands;
     let before = p.overall();
     for a in Attr::ALL.into_iter().filter(|&a| drilled(a)) {
         p.attributes.set(a, clamp(p.attributes.get(a) + more, MIN_RATING, RATING_BOUND));
@@ -399,8 +400,8 @@ pub(crate) fn recall(p: &mut Player, culture: f64, father: Bloodline, sports: Sp
     let [own, coach] = std::array::from_fn(|_| rng.normal(0.0, 1.0));
     // Of the gap between two boys at 14 their years make about a quarter, and
     // less of it is left the older they are.
-    let left = (-FADES * (f64::from(p.age) - f64::from(LATEST)).max(0.0)).exp();
-    let (years, all) = ((BEGAN_SD * left).powi(2), APART * APART * (0.6 + 0.4 * left * left));
+    let left = (-FADES * (f64::from(p.age) - f64::from(LATEST)).max(0.0)).same_exp();
+    let (years, all) = ((BEGAN_SD * left).same_powi(2), APART * APART * (0.6 + 0.4 * left * left));
     let share = years / all;
     let ahead = stands * share / left.max(0.05) + BEGAN_SD * (1.0 - share).sqrt() * own;
     let began = BEGAN - CULTURE_YEARS * culture * (1.0 - share) - ahead / YEAR;

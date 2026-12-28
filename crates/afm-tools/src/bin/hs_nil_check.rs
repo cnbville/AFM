@@ -5,6 +5,7 @@
 //! Usage: hs_nil_check build <seed> <history years> <scale> <start year> <out>
 //!        hs_nil_check report <world file>
 
+use afm_engine::same::Same;
 use afm_engine::world::data::{HsNilScope, hs_nil_rule};
 use afm_engine::world::fame;
 use afm_engine::world::{Stage, World, WorldOptions};
@@ -62,7 +63,7 @@ fn report(w: &World, full: bool) {
             paid.push((i, m));
         }
     }
-    paid.sort_by(|a, b| b.1.total_cmp(&a.1));
+    paid.sort_by(|a, b| b.1.same_cmp(&a.1));
     let over = |x: f64| paid.iter().filter(|p| p.1 >= x).count();
     let total: f64 = paid.iter().map(|p| p.1).sum();
     println!(
@@ -92,7 +93,7 @@ fn report(w: &World, full: bool) {
         let all: Vec<usize> = hs.iter().copied().filter(|&i| w.people[i].stars == stars).collect();
         let can = all.iter().filter(|&&i| fame::hs_nil_open(w, &w.people[i])).count();
         let mut m: Vec<f64> = all.iter().map(|&i| w.people[i].brand as f64).filter(|&x| x > 0.0).collect();
-        m.sort_by(|a, b| a.total_cmp(b));
+        m.sort_by(|a, b| a.same_cmp(b));
         let med = m.get(m.len() / 2).copied().unwrap_or(0.0);
         let top = m.last().copied().unwrap_or(0.0);
         println!("  {stars}*: {} / {} / {} / ${:.0} and ${:.0}", all.len(), can, m.len(), med, top);
@@ -105,7 +106,7 @@ fn report(w: &World, full: bool) {
             by_state[s].2 += m;
         }
     }
-    by_state.sort_by(|a, b| b.2.total_cmp(&a.2));
+    by_state.sort_by(|a, b| b.2.same_cmp(&a.2));
     println!("\nStates by money (deals, $):");
     for &(s, n, m) in by_state.iter().take(12) {
         let st = &w.states[s];
@@ -121,7 +122,7 @@ fn report(w: &World, full: bool) {
     // The best-known who earn nothing, and why not.
     let mut famous: Vec<(usize, f64)> =
         hs.iter().map(|&i| (i, fame::fame(w, i))).filter(|&(i, f)| f >= 0.25 && w.people[i].brand <= 0.0).collect();
-    famous.sort_by(|a, b| b.1.total_cmp(&a.1));
+    famous.sort_by(|a, b| b.1.same_cmp(&a.1));
     println!("\nBest-known high schoolers with no deals (fame >= 0.25): {}", famous.len());
     let mut why = std::collections::BTreeMap::<&str, usize>::new();
     for &(i, _) in &famous {

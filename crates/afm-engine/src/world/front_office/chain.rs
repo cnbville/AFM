@@ -31,6 +31,7 @@
 //! look-back calls a kid a hit when he starts at your level or higher, or
 //! is drafted.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use super::college as desk;
@@ -157,7 +158,7 @@ fn strengths(f: &scouting::file::FileRead, pos: Position) -> (String, String) {
         .map(|&a| (crate::positions::weight(pos, a) * (f.centres.get(a) - f.now.0), a))
         .filter(|x| x.0.abs() > 0.0)
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0));
     let best = v.first().map_or("", |x| lines::attr_phrase(x.1, true));
     let worst = v.last().map_or("", |x| lines::attr_phrase(x.1, false));
     (best.to_string(), worst.to_string())
@@ -287,7 +288,7 @@ fn recommend(w: &mut World, j: usize, d: Date) -> usize {
         if list.is_empty() {
             continue;
         }
-        list.sort_by(|a, b| b.0.total_cmp(&a.0));
+        list.sort_by(|a, b| b.0.same_cmp(&a.0));
         let need = outlook.need[pos];
         let cap = (per * need as f64).round() as usize;
         let line = list[cap.clamp(1, list.len()) - 1].0;

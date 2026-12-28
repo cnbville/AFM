@@ -47,6 +47,7 @@
 //! holds about 100 draft picks' worth of talent in the real 224, so read the
 //! draft against the other arm, never against real.
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 
@@ -113,11 +114,11 @@ fn own_hours(w: &World) {
     let spread = |v: &[f64]| {
         let n = v.len() as f64;
         let mean = v.iter().sum::<f64>() / n;
-        (mean, (v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n).sqrt())
+        (mean, (v.iter().map(|x| (x - mean).same_powi(2)).sum::<f64>() / n).sqrt())
     };
     for (l, men) in &levels {
         let mut h: Vec<f64> = men.iter().map(Own::hours).collect();
-        h.sort_by(f64::total_cmp);
+        h.sort_by(f64::same_cmp);
         let at = |q: f64| h[((h.len() - 1) as f64 * q) as usize];
         let (worth, worth_sd) = spread(&men.iter().map(Own::worth).collect::<Vec<_>>());
         let by: Vec<String> = Cause::ALL
@@ -147,7 +148,7 @@ fn star_marks(men: &Men) -> BTreeMap<&'static str, f64> {
         levels.entry(level).or_default().push(v.overall);
     }
     let mark = |mut v: Vec<f64>| {
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         v[(v.len() - 1) * 99 / 100]
     };
     levels.into_iter().map(|(l, v)| (l, mark(v))).collect()
@@ -178,7 +179,7 @@ fn men(w: &World, f: &mut impl Write) {
             let best = Position::ALL
                 .into_iter()
                 .filter(|s| !s.is_specialist() && *s != q.position)
-                .max_by(|a, b| fit[a.index()].total_cmp(&fit[b.index()]))
+                .max_by(|a, b| fit[a.index()].same_cmp(&fit[b.index()]))
                 .expect("another spot");
             (to, over) = (best, fit[best.index()] - fit[q.position.index()]);
         }
@@ -453,12 +454,12 @@ fn playstyles(
             let all: Vec<f64> = men.iter().map(|m| m.0.skills[k].1).collect();
             let (good, n) = (mean(&all), all.len());
             skills.push(format!("{} {good:.2}", a.key()));
-            let apart = mean(&all.iter().map(|x| (x - good).powi(2)).collect::<Vec<_>>()).sqrt();
+            let apart = mean(&all.iter().map(|x| (x - good).same_powi(2)).collect::<Vec<_>>()).sqrt();
             let mut grew: Vec<(f64, f64)> = men
                 .iter()
                 .filter_map(|(m, was)| Some((m.used.as_ref()?[k], m.skills[k].1 - was.as_ref()?.skills[k].1)))
                 .collect();
-            grew.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.total_cmp(&y.1)));
+            grew.sort_by(|x, y| x.0.same_cmp(&y.0).then(x.1.same_cmp(&y.1)));
             let side = |v: &[(f64, f64)]| {
                 (mean(&v.iter().map(|x| x.0).collect::<Vec<_>>()), mean(&v.iter().map(|x| x.1).collect::<Vec<_>>()))
             };
@@ -490,7 +491,7 @@ fn playstyles(
             continue;
         }
         let all = mean(&said.iter().map(|x| x.0).collect::<Vec<_>>());
-        said.sort_by(|x, y| y.0.total_cmp(&x.0).then_with(|| x.1.cmp(&y.1)));
+        said.sort_by(|x, y| y.0.same_cmp(&x.0).then_with(|| x.1.cmp(&y.1)));
         let first: Vec<&str> = said.iter().take(4).map(|x| x.1.as_str()).collect();
         println!("{level:<5} {pos:<5} {all:>+5.2} a skill; {}", first.join(", "));
     }
@@ -532,10 +533,10 @@ fn drafts(w: &World, since: i32) {
         };
         let n = v.len() as f64;
         let mean = |f: &dyn Fn(&(f64, f64)) -> f64| v.iter().map(f).sum::<f64>() / n;
-        let (x, y) = (mean(&|a| -a.0.ln()), mean(&|a| a.1));
-        let with = mean(&|a| (-a.0.ln() - x) * (a.1 - y));
+        let (x, y) = (mean(&|a| -a.0.same_ln()), mean(&|a| a.1));
+        let with = mean(&|a| (-a.0.same_ln() - x) * (a.1 - y));
         let sd = |f: &dyn Fn(&(f64, f64)) -> f64| mean(f).sqrt();
-        let told = with / (sd(&|a| (-a.0.ln() - x).powi(2)) * sd(&|a| (a.1 - y).powi(2)));
+        let told = with / (sd(&|a| (-a.0.same_ln() - x).same_powi(2)) * sd(&|a| (a.1 - y).same_powi(2)));
         println!(
             "draft {year}: first round {}, rounds 2 and 3 {}, later {}; the order told {told:.2}; {} of {} two stars or fewer",
             part(1.0, 32.0),
@@ -681,7 +682,7 @@ fn main() {
             let up =
                 |f: fn(&Now) -> f64| stayed.iter().map(|(b, a)| f(b) - f(a)).sum::<f64>() / stayed.len().max(1) as f64;
             let mut top: Vec<f64> = v.iter().map(|x| x.0.overall).collect();
-            top.sort_by(f64::total_cmp);
+            top.sort_by(f64::same_cmp);
             let best = |per_cent: usize| top[(top.len() - 1) * per_cent / 100];
             let r = [of(|x| x.overall), best(90), best(99), of(|x| x.skills), of(|x| x.body)];
             let u = [up(|x| x.overall), up(|x| x.skills), up(|x| x.body)];

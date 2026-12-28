@@ -16,6 +16,7 @@
 use super::super::Them;
 use super::super::ear::{Act, Reading, Turn};
 use super::super::knows::{Answer, Known, Source, Topic};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Employer, GROUP_COUNT};
 use crate::world::folk::cast::{self, CastRef, Role as CastRole};
@@ -390,8 +391,8 @@ fn what(f: usize) -> &'static str {
 pub fn honest_words(w: &mut World, him: Them, c: usize) -> Option<String> {
     let reads: Vec<(usize, f64)> =
         seen(w, him, c).into_iter().filter_map(|f| read(w, him, c, f).map(|r| (f, r))).collect();
-    let best = *reads.iter().max_by(|a, b| a.1.total_cmp(&b.1))?;
-    let worst = *reads.iter().min_by(|a, b| a.1.total_cmp(&b.1))?;
+    let best = *reads.iter().max_by(|a, b| a.1.same_cmp(&b.1))?;
+    let worst = *reads.iter().min_by(|a, b| a.1.same_cmp(&b.1))?;
     let (mean, sd) = level_at(w, c);
     let z = |r: f64| (r - mean) / sd;
     let take = z(reads.iter().map(|x| x.1).sum::<f64>() / reads.len() as f64);

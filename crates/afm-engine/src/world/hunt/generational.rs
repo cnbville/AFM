@@ -16,6 +16,7 @@
 
 use crate::calendar::{Date, Event, Kind as CalKind, Level, Loudness};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::scouting as sc;
 use crate::world::{Stage, World};
 
@@ -89,7 +90,7 @@ fn class(w: &mut World, d: Date) {
         .iter()
         .filter(|p| matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) && p.class_of == class_of && p.stars >= 4)
         .filter_map(|p| p.cal.service_read.get().map(|r| (r, p.player.id)))
-        .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+        .max_by(|a, b| a.0.same_cmp(&b.0).then(b.1.cmp(&a.1)));
     let Some((read, id)) = best else { return };
     let Some(i) = sc::place(w, id) else { return };
     let (name, pos, hs) = (w.people[i].name.clone(), w.people[i].player.position, w.people[i].hs);
@@ -123,7 +124,7 @@ fn draft(w: &mut World, d: Date) {
         .enumerate()
         .filter(|&(i, _)| window.holds(w, i))
         .filter_map(|(_, p)| p.cal.draft_read.map(|r| (r.score, p.player.id)))
-        .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+        .max_by(|a, b| a.0.same_cmp(&b.0).then(b.1.cmp(&a.1)));
     let Some((read, id)) = best else { return };
     let Some(i) = sc::place(w, id) else { return };
     let (name, pos) = (w.people[i].name.clone(), w.people[i].player.position);

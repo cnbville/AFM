@@ -16,6 +16,7 @@
 use super::{TOLD_FAMILY, TOLD_HIM};
 use crate::calendar::{Date, date_text};
 use crate::player::Trait;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::folk::persona::{self, Them};
 use crate::world::folk::roster_call::Move;
@@ -192,7 +193,7 @@ pub fn owns(w: &World, i: usize) -> f64 {
     ];
     let t = 0.3;
     let top = weights.iter().map(|x| x.1).fold(f64::MIN, f64::max);
-    let ex: Vec<(f64, f64)> = weights.iter().map(|&(a, x)| (a, ((x - top) / t).exp())).collect();
+    let ex: Vec<(f64, f64)> = weights.iter().map(|&(a, x)| (a, ((x - top) / t).same_exp())).collect();
     let sum: f64 = ex.iter().map(|x| x.1).sum();
     (ex.iter().map(|x| x.0 * x.1).sum::<f64>() / sum).clamp(0.0, 1.0)
 }

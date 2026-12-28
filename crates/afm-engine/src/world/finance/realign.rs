@@ -21,6 +21,7 @@
 use super::college::{announce, football_members, media_value, tier, tier_name_power};
 use super::{data, draw};
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::data::{AcademicTier, Division};
 use crate::world::geo;
@@ -243,7 +244,8 @@ fn yes_chance(w: &World, p: usize, c: &str, year: i32) -> f64 {
     let m = roster(w, c, year);
     let mean = m.iter().map(|&q| media_value(w, q)).sum::<f64>() / m.len().max(1) as f64;
     let v = media_value(w, p);
-    let new_pay = d.k as f64 * (mean * m.len() as f64 + v) / (m.len() + 1) as f64 * 1.035f64.powi((year - 2026).max(0));
+    let new_pay =
+        d.k as f64 * (mean * m.len() as f64 + v) / (m.len() + 1) as f64 * 1.035f64.same_powi((year - 2026).max(0));
     let exit = own_pay * if from_power { 2.0 } else { 0.8 };
     let gain = 0.85 * new_pay - own_pay - exit / EXIT_YEARS;
     if gain > 0.0 {
@@ -315,7 +317,7 @@ pub(crate) fn realign(w: &mut World, year: i32) {
             Some((mean, d.conference.clone(), d.until))
         })
         .collect();
-    leagues.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    leagues.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut asked: Vec<usize> = Vec::new();
     for (_, c, until) in &leagues {
         let n = roster(w, c, year).len();
@@ -350,7 +352,7 @@ pub(crate) fn realign(w: &mut World, year: i32) {
                 cands.push((x.read, p));
             }
         }
-        cands.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        cands.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         let mut took = 0;
         for (_, p) in cands {
             if took >= room {

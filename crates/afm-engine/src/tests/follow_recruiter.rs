@@ -3,6 +3,7 @@
 //! your own men's commits use (`carousel::reopen_chance`, `follow_to`).
 
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::coach::{Employer, Group, Role};
 use crate::world::scouting::dept;
 use crate::world::staff;
@@ -39,7 +40,7 @@ fn two_schools(w: &World, seat: usize) -> (usize, usize, usize) {
         .filter(|&p| p != seat && w.programs[p].division == crate::world::data::Division::FBS)
         .filter(|&p| w.programs[p].position_coaches.iter().flatten().count() >= 2)
         .collect();
-    fbs.sort_by(|&a, &b| w.programs[a].prestige.total_cmp(&w.programs[b].prestige));
+    fbs.sort_by(|&a, &b| w.programs[a].prestige.same_cmp(&w.programs[b].prestige));
     let (a, b) = (fbs[fbs.len() / 2], fbs[fbs.len() - 1]);
     let m = dept::default_area_coach(w, a, st).unwrap();
     assert!(w.programs[a].head_coach != Some(m), "an assistant recruits the state");

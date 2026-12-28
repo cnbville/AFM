@@ -38,6 +38,7 @@
 //! person ids (people move when the world compacts each year).
 
 use crate::calendar::date_text;
+use crate::same::Same;
 use crate::text::upper_first;
 use std::collections::HashMap;
 
@@ -1298,7 +1299,7 @@ pub(crate) fn after_payouts(w: &mut World, roster: Vec<PaidMan>, held: (usize, f
     let players = roster.iter().filter(|m| m.man.money > 0.0).count() as u32;
     let mut men: Vec<Unpaid> =
         roster.into_iter().filter(|m| m.man.upset || (m.man.money <= 0.0 && !m.leaving)).map(|m| m.man).collect();
-    men.sort_by(|a, b| b.upset.cmp(&a.upset).then(b.worth.total_cmp(&a.worth)).then(a.id.cmp(&b.id)));
+    men.sort_by(|a, b| b.upset.cmp(&a.upset).then(b.worth.same_cmp(&a.worth)).then(a.id.cmp(&b.id)));
     let upset: Vec<(u32, f64)> = men.iter().filter(|m| m.upset).map(|m| (m.id, m.money)).collect();
     let at = indices(w, &upset.iter().map(|m| m.0).collect::<Vec<_>>());
     for (id, money) in upset {
@@ -2038,7 +2039,7 @@ fn answer(w: &World, i: usize, j: usize, kind: VisitKind, d: Date) -> Result<Str
     schools.dedup();
     let mut ranked: Vec<(f64, usize)> = schools.iter().map(|&x| (rec::appeal(w, i, x, None), x)).collect();
     let mine = rec::appeal(w, i, j, None) - if offered { 0.0 } else { 0.12 };
-    ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
+    ranked.sort_by(|a, b| b.0.same_cmp(&a.0));
     let ahead: Vec<usize> = ranked.iter().filter(|r| r.0 > mine).map(|r| r.1).collect();
     let draw = key(w, 0x1515 ^ kind as u64, p.player.id as u64 ^ (d.0 as u64) << 32);
     let committed_elsewhere = p.cal.commit.filter(|c| c.0 != j);
@@ -3894,7 +3895,7 @@ const WANTS: [&str; 6] =
 /// Where money sits among his wants (0: first), and his first want.
 fn money_place(weights: &[f64; 6]) -> (usize, &'static str) {
     let place = weights.iter().filter(|&&x| x > weights[2]).count();
-    let top = (0..6).max_by(|&a, &b| weights[a].total_cmp(&weights[b])).unwrap_or(2);
+    let top = (0..6).max_by(|&a, &b| weights[a].same_cmp(&weights[b])).unwrap_or(2);
     (place, WANTS[top])
 }
 
@@ -3974,7 +3975,7 @@ fn promise_reaction(w: &World, i: usize, j: usize, before: Option<(f64, f64)>, a
     schools.dedup();
     let others: Vec<(usize, f64, f64)> =
         schools.iter().map(|&x| (x, rec::usual_nil_offer(w, x, i), rec::appeal(w, i, x, None))).collect();
-    let best = others.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1)).filter(|b| b.1 >= 1_000.0);
+    let best = others.iter().copied().max_by(|a, b| a.1.same_cmp(&b.1)).filter(|b| b.1 >= 1_000.0);
     let (place, top) = money_place(&rec::reason_weights(w, i));
     let cares = place < 3;
     // With no other money on the table, any money of yours is a plus and
@@ -4599,9 +4600,11 @@ pub fn cut(w: &mut World, id: u32) -> Result<String, String> {
 /// hand it over.
 pub fn coordinator(w: &World, j: usize) -> Option<usize> {
     let prog = &w.programs[j];
-    [prog.oc, prog.dc].into_iter().chain(prog.position_coaches).flatten().max_by(|&a, &b| {
-        w.coaches[a].ability().recruiting.total_cmp(&w.coaches[b].ability().recruiting).then(b.cmp(&a))
-    })
+    [prog.oc, prog.dc]
+        .into_iter()
+        .chain(prog.position_coaches)
+        .flatten()
+        .max_by(|&a, &b| w.coaches[a].ability().recruiting.same_cmp(&w.coaches[b].ability().recruiting).then(b.cmp(&a)))
 }
 
 pub fn coordinator_name(w: &World, j: usize) -> String {
@@ -4696,7 +4699,7 @@ pub fn race_at(w: &World, i: usize) -> Vec<(usize, f64)> {
     let schools = offered_by(w, i);
     let appeals = rec::appeals(w, i, &schools, None);
     let mut v: Vec<(usize, f64)> = schools.into_iter().zip(appeals).collect();
-    v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     v
 }
 
@@ -5571,7 +5574,7 @@ mod tests {
                 p.stage == Stage::HighSchool && p.class_of == class_of && !p.player.position.is_specialist()
             })
             .collect();
-        v.sort_by(|&a, &b| w.people[b].player.overall().total_cmp(&w.people[a].player.overall()));
+        v.sort_by(|&a, &b| w.people[b].player.overall().same_cmp(&w.people[a].player.overall()));
         v[nth.min(v.len() - 1)]
     }
 
@@ -5689,7 +5692,7 @@ mod tests {
                         == rec::Eligibility::Qualifier
             })
             .collect();
-        v.sort_by(|&a, &b| w.people[a].player.overall().total_cmp(&w.people[b].player.overall()));
+        v.sort_by(|&a, &b| w.people[a].player.overall().same_cmp(&w.people[b].player.overall()));
         let (low, other) = (v[0], v[1]);
         let id = w.people[low].player.id;
         offer(&mut w, id).unwrap();

@@ -12,6 +12,7 @@ use afm_engine::attributes::Attr;
 use afm_engine::player::{ProspectOptions, generate_prospect};
 use afm_engine::positions::{Position, weight};
 use afm_engine::rng::Rng;
+use afm_engine::same::Same;
 use rayon::prelude::*;
 
 /// The slope of `y` on `x` with `z` held, by least squares, per 10 of `x`.
@@ -48,7 +49,7 @@ fn main() {
             continue;
         }
         let mut ps: Vec<f64> = all.iter().map(|r| r.2).collect();
-        ps.sort_by(|a, b| a.total_cmp(b));
+        ps.sort_by(|a, b| a.same_cmp(b));
         let q = ps[ps.len() * 97 / 100];
         let top: Vec<_> = all.iter().copied().filter(|r| r.2 >= q).collect();
         let cols = |g: &[&(Position, f64, f64, afm_engine::attributes::Attributes)], a: Attr| {
@@ -60,7 +61,7 @@ fn main() {
         println!("\n{pos:?}: {} boys, {} in the top 3%", all.len(), top.len());
         println!("  {:<18} {:>6} {:>8} {:>8}", "rating", "weight", "all", "top 3%");
         let mut attrs: Vec<Attr> = Attr::ALL.iter().copied().filter(|&a| weight(pos, a) > 0.0).collect();
-        attrs.sort_by(|a, b| weight(pos, *b).total_cmp(&weight(pos, *a)));
+        attrs.sort_by(|a, b| weight(pos, *b).same_cmp(&weight(pos, *a)));
         for a in attrs {
             println!(
                 "  {:<18} {:>6.3} {:>+8.2} {:>+8.2}",

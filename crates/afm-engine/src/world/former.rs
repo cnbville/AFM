@@ -16,6 +16,7 @@
 //! since 2000 played in the NFL, ESPN). Sizes the research doesn't settle
 //! are Claude's picks (proposed, not confirmed; logged in `docs/game.md`).
 
+use crate::same::Same;
 use serde::{Deserialize, Serialize};
 
 use crate::calendar::Date;
@@ -350,7 +351,7 @@ pub(crate) fn intake(w: &mut World) {
             let skill = matches!(p.player.position, Position::QB | Position::WR | Position::RB | Position::CB);
             let pos = if matches!(l, Life::Camp | Life::Trainer) && skill { 1.5 } else { 1.0 };
             let star = if l == Life::Reporter && grade >= PRO_BOWLER { 2.5 } else { 1.0 };
-            life_base(l, nfl) * (0.8 * x).exp() * pos * star
+            life_base(l, nfl) * (0.8 * x).same_exp() * pos * star
         };
         let u = key_uniform(seed ^ year as u64, id as u64);
         let mut acc = 0.0;
@@ -599,7 +600,7 @@ pub(crate) fn apply(c: &mut Coach, p: Played, year: i32, standing: f64) {
     c.ex_pro = p.nfl();
     // His name from playing fades slowly (proposed, not confirmed: 1% a
     // season since he last played).
-    c.fame = p.fame() * 0.99f64.powi((year - p.last).max(0));
+    c.fame = p.fame() * 0.99f64.same_powi((year - p.last).max(0));
     c.renown = c.fame.max(0.5 * standing);
     c.played = Some(p);
 }

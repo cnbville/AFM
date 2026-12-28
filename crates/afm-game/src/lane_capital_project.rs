@@ -16,6 +16,7 @@
 //! (lane CS3); the rooms' map is the campus screen's (CS1).
 
 use afm_engine::calendar::iso;
+use afm_engine::same::Same;
 use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::capital::drive::{self, Drive, Fix};
@@ -251,7 +252,7 @@ fn view(w: &World) -> Reply {
             ))
         })
         .collect();
-    gifts.sort_by(|a, b| b.1.cmp(&a.1).then(b.0.total_cmp(&a.0)));
+    gifts.sort_by(|a, b| b.1.cmp(&a.1).then(b.0.same_cmp(&a.0)));
     let more = gifts.len().saturating_sub(8);
     let gifts: Vec<Value> = gifts.into_iter().take(8).map(|g| g.2).collect();
 

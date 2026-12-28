@@ -17,6 +17,7 @@
 //! A `grp` column splits a panel into groups the reader picks between (a
 //! level, a position); a `year` column lets the year slider pick a year.
 
+use afm_engine::same::Same;
 use rusqlite::params;
 use rusqlite::types::Value as S;
 
@@ -66,7 +67,7 @@ fn json_of(v: &S) -> serde_json::Value {
             let r = if *x == 0.0 || !x.is_finite() {
                 *x
             } else {
-                let m = 10f64.powi(6 - x.abs().log10().floor() as i32);
+                let m = 10f64.same_powi(6 - x.abs().same_log10().floor() as i32);
                 (x * m).round() / m
             };
             serde_json::Number::from_f64(r).map_or(serde_json::Value::Null, serde_json::Value::Number)

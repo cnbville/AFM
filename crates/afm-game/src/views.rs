@@ -6,6 +6,7 @@ use afm_engine::body::body_now;
 use afm_engine::calendar::{Date, Level as CalLevel, Link, Loudness, Ref};
 use afm_engine::player::{Level, PlayingTime};
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::text::upper_first;
 use afm_engine::world::coach::{Employer, Group, Role};
 use afm_engine::world::staff::place::Places;
@@ -2915,7 +2916,7 @@ pub fn depth(w: &World) -> Value {
             let mut own: Vec<usize> = people.iter().copied().filter(|&k| w.people[k].player.position == pos).collect();
             // Without a game team (too few players to dress), the staff's read.
             let read = |k: usize| reads::centre(w, k).unwrap_or(0.0);
-            own.sort_by(|&a, &b| read(b).total_cmp(&read(a)));
+            own.sort_by(|&a, &b| read(b).same_cmp(&read(a)));
             let names = slot_names(pos);
             let ids: Vec<u32> = game
                 .as_ref()
@@ -3326,7 +3327,7 @@ pub fn game(w: &World, k: usize) -> Result<Value, String> {
             }
         }
         fn by(v: &mut [Value], k: &str) {
-            v.sort_by(|a, b| b[k].as_f64().unwrap_or(0.0).total_cmp(&a[k].as_f64().unwrap_or(0.0)));
+            v.sort_by(|a, b| b[k].as_f64().unwrap_or(0.0).same_cmp(&a[k].as_f64().unwrap_or(0.0)));
         }
         by(&mut passing, "att");
         by(&mut rushing, "yds");

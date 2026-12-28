@@ -20,6 +20,7 @@
 
 mod lists;
 mod worth;
+use afm_engine::same::Same;
 pub(crate) use lists::list;
 
 use std::collections::HashSet;
@@ -208,7 +209,7 @@ fn strip(w: &World, k: usize, r: &Rows) -> Value {
     };
     let mut above: Vec<(usize, f64)> =
         (0..ATTRIBUTE_COUNT).filter(|&i| r.play[i]).filter_map(|i| r.gaps[i].map(|g| (i, g))).collect();
-    above.sort_by(|x, y| y.1.total_cmp(&x.1));
+    above.sort_by(|x, y| y.1.same_cmp(&x.1));
     let strongest: Vec<Value> = above
         .iter()
         .filter(|x| x.1 > 0.0)

@@ -38,6 +38,7 @@ use crate::open_learning as learning;
 use crate::player::{Player, Trait};
 use crate::positions::weight;
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::text::lower;
 use crate::world::World;
 use crate::world::folk::persona::asks::Effort;
@@ -472,7 +473,7 @@ pub fn odds(p: &Player, mood: f64, meant: f64, stake: bool, weeks: f64, others: 
         - FADE * weeks * clamp(1.0 - 0.8 * drive, 0.0, 2.5)
         - SPREAD * others as f64
         + luck;
-    1.0 / (1.0 + (-x).exp())
+    1.0 / (1.0 + (-x).same_exp())
 }
 
 /// Each Monday, before the week's growth: the sheet for the week behind,
@@ -517,8 +518,8 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             let luck = TAKES * crate::world::season::key_normal(said, id as u64);
             let odds = odds(&p.player, f64::from(p.mood), meant, !stakes(w, id).is_empty(), since, others, luck);
             let week = WEEK * crate::world::season::key_normal(key, id as u64);
-            let x = (odds / (1.0 - odds)).ln() + week;
-            let odds = 1.0 / (1.0 + (-x).exp());
+            let x = (odds / (1.0 - odds)).same_ln() + week;
+            let odds = 1.0 / (1.0 + (-x).same_exp());
             done = (0..owed)
                 .filter(|&s| crate::world::season::key_uniform(key ^ (u64::from(s) + 1) << 44, id as u64) < odds)
                 .count() as u8;

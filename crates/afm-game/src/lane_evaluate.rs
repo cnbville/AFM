@@ -19,6 +19,7 @@
 //!
 //! Only your staff's reads show: ranges, words and counts.
 
+use afm_engine::same::Same;
 use std::collections::HashMap;
 
 use afm_engine::positions::Position;
@@ -564,7 +565,7 @@ fn college_desk(w: &World, c: usize) -> Value {
             row
         })
         .collect();
-    juniors.sort_by(|a, b| b["score"].as_f64().unwrap_or(0.0).total_cmp(&a["score"].as_f64().unwrap_or(0.0)));
+    juniors.sort_by(|a, b| b["score"].as_f64().unwrap_or(0.0).same_cmp(&a["score"].as_f64().unwrap_or(0.0)));
     for j in juniors.iter_mut() {
         if let Some(o) = j.as_object_mut() {
             o.remove("score");

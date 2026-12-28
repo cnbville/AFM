@@ -1,6 +1,7 @@
 //! The program's bar (lane PB1): the ladder, the 40/20 move, the means
 //! drift, what each level keeps of its postseason and the replay on load.
 
+use crate::same::Same;
 use crate::world::bar::{self, Level, Rung};
 use crate::world::data::Division;
 use crate::world::hs_playoffs::Bracket;
@@ -139,15 +140,15 @@ fn a_division_books_its_ladder_marks_and_bars() {
     }
     let worths = w.bars.worths(Level::College(Division::FBS), 2024);
     // One champion in n teams: -log2(1/n).
-    assert!((worths[Rung::Title.index()].unwrap() - n.log2()).abs() < 1e-9);
+    assert!((worths[Rung::Title.index()].unwrap() - n.same_log2()).abs() < 1e-9);
     // A bowl: 20 of n each season, read over both seasons in 2025.
     let bowl = w.bars.worths(Level::College(Division::FBS), 2025)[Rung::Bowl.index()].unwrap();
-    assert!((bowl - -(40.0 / (2.0 * n)).log2()).abs() < 1e-9, "{bowl}");
+    assert!((bowl - -(40.0 / (2.0 * n)).same_log2()).abs() < 1e-9, "{bowl}");
     let b = &w.bars.college[champ];
     assert_eq!(b.seasons.len(), 2);
     let first = b.seasons[0];
     assert_eq!(first.bar, None);
-    assert!((f64::from(first.mark) - n.log2()).abs() < 1e-5);
+    assert!((f64::from(first.mark) - n.same_log2()).abs() < 1e-5);
     // The second season sets out from the first's mark, moves 20% down
     // toward the bowl and drifts toward its means.
     let second = b.seasons[1];

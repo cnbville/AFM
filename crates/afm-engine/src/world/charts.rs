@@ -8,6 +8,7 @@
 
 use crate::calendar::Date;
 use crate::game::{GameStats, PlayType};
+use crate::same::Same;
 
 use super::World;
 
@@ -422,14 +423,14 @@ impl World {
                     .filter_map(|dv| {
                         (0..n)
                             .filter(|&x| s.div[x] == c * 4 + dv && s.active.get(x).copied().unwrap_or(true))
-                            .max_by(|&a, &b| key(a).total_cmp(&key(b)))
+                            .max_by(|&a, &b| key(a).same_cmp(&key(b)))
                     })
                     .collect();
-                winners.sort_by(|&a, &b| key(b).total_cmp(&key(a)));
+                winners.sort_by(|&a, &b| key(b).same_cmp(&key(a)));
                 let mut rest: Vec<usize> = (0..n)
                     .filter(|&x| s.conf[x] == c && !winners.contains(&x) && s.active.get(x).copied().unwrap_or(true))
                     .collect();
-                rest.sort_by(|&a, &b| key(b).total_cmp(&key(a)));
+                rest.sort_by(|&a, &b| key(b).same_cmp(&key(a)));
                 for &x in &winners {
                     rows[x].leader = true;
                 }

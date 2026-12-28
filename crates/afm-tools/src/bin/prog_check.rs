@@ -13,12 +13,13 @@
 use afm_engine::career::{CohortOptions, simulate_cohort};
 use afm_engine::positions::Position;
 use afm_engine::progression::{self, LIMITED, kind_of};
+use afm_engine::same::Same;
 
 fn q(v: &mut [f64], p: f64) -> f64 {
     if v.is_empty() {
         return f64::NAN;
     }
-    v.sort_by(|a, b| a.total_cmp(b));
+    v.sort_by(|a, b| a.same_cmp(b));
     v[((p * (v.len() - 1) as f64).round() as usize).min(v.len() - 1)]
 }
 
@@ -125,8 +126,8 @@ fn fit(args: &[String]) {
                     continue;
                 }
                 let (o, n) = (off[pos.index()][k], on[pos.index()][k]);
-                let e70 = ((n[0] as f64 + 2.0) / (o[0] as f64 + 2.0)).ln();
-                let e80 = ((n[1] as f64 + 2.0) / (o[1] as f64 + 2.0)).ln();
+                let e70 = ((n[0] as f64 + 2.0) / (o[0] as f64 + 2.0)).same_ln();
+                let e80 = ((n[1] as f64 + 2.0) / (o[1] as f64 + 2.0)).same_ln();
                 let [a, b] = t[pos.index()][k];
                 println!(
                     "  {:<5} {:<15} trim {:>4.2}/{:>4.2} (at 70 {:>4.1}, 80 {:>4.1}, 90 {:>4.1})  70+ {:>5} > {:>5}   80+ {:>4} > {:>4}",

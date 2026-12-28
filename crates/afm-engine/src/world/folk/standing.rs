@@ -19,6 +19,7 @@ use super::Team;
 use super::boss::{self, GoalKind, Pace};
 use super::{bar_goals, facts};
 use crate::calendar::{Date, YearDates, day_text};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::bar::{self, Rung};
 use crate::world::data::Division;
@@ -391,7 +392,7 @@ fn title(w: &World, team: Team, season: i32) -> Reading {
                     let ahead = mates.iter().filter(|&&q| q != p && games_apart(rec(q), rec(p)) > 0.0).count();
                     let mut others: Vec<f64> =
                         mates.iter().filter(|&&q| q != p).map(|&q| games_apart(rec(p), rec(q))).collect();
-                    others.sort_by(|a, b| a.total_cmp(b));
+                    others.sort_by(|a, b| a.same_cmp(b));
                     // The best other team left without a place is the line.
                     let line = others.get(places - 1).copied().unwrap_or(0.0);
                     r.heading = ahead < places;

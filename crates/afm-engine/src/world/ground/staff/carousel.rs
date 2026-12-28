@@ -15,6 +15,7 @@ use super::{Courted, Left, Promise, Waver, beats, count, last, memo, men};
 use crate::calendar::Date;
 use crate::calendar::short_text;
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::coach::{Employer, Role};
 use crate::world::folk::coach_key;
 use crate::world::front_office::planned;
@@ -81,7 +82,7 @@ fn pull_of(w: &World, prog: usize, man: usize, e: Employer, r: Role, pay: f64) -
     let up = (rung(r) - rung(now_role)).max(0.0) * 0.2 * (1.0 + 0.5 * a);
     let bigger = crate::world::staff::employer_prestige(w, e) - w.programs[prog].prestige;
     let now = crate::world::folk::hiring::pay_now(w, man).max(1.0);
-    let money = 0.05 * (pay / now).max(0.1).ln();
+    let money = 0.05 * (pay / now).max(0.1).same_ln();
     let mood = 0.06 * (0.5 - super::men::mood(w, prog, man).value as f64);
     let trust: f64 = crate::world::staff::trust::pull(w, man, e).iter().map(|x| x.0).sum();
     (up + bigger + money + mood + trust).max(0.01) as f32
@@ -199,7 +200,7 @@ fn worth(w: &World, man: usize, x: &Courted, kind: Counter) -> (f64, f64) {
     let now = crate::world::folk::hiring::pay_now(w, man).max(1.0);
     let share = (x.pay / now - 1.0).clamp(0.05, 0.30);
     let v = match kind {
-        Counter::Raise => 0.05 * (1.0 + share).ln() + 0.01,
+        Counter::Raise => 0.05 * (1.0 + share).same_ln() + 0.01,
         Counter::Title => 0.06 + 0.04 * a,
         Counter::Promise => 0.07 * (1.0 + 0.5 * a),
     };

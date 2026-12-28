@@ -12,6 +12,7 @@
 //!        of the blue chips, the top 25 60-78%).
 //!        `AFM_DEV_GAP=off` reads the ranks, the world before the lane.
 
+use afm_engine::same::Same;
 use afm_engine::world::data::Division;
 use afm_engine::world::program::GradeCat;
 use afm_engine::world::{Person, Stage, World};
@@ -40,7 +41,7 @@ fn main() {
 }
 
 fn pct(v: &mut [f64], q: f64) -> f64 {
-    v.sort_by(|a, b| a.total_cmp(b));
+    v.sort_by(|a, b| a.same_cmp(b));
     if v.is_empty() {
         return 0.0;
     }
@@ -61,7 +62,7 @@ fn reads(w: &World) {
             (j, picks, ranks(j), gap, p.dev_gap[1] as f64)
         })
         .collect();
-    rows.sort_by(|a, b| b.3.total_cmp(&a.3));
+    rows.sort_by(|a, b| b.3.same_cmp(&a.3));
     println!("== FBS: development part, ranks against gaps ({} programs) ==", rows.len());
     println!("program | picks a year | pipeline gap | coach gap | ranks | gaps");
     for (k, r) in rows.iter().enumerate() {
@@ -88,7 +89,7 @@ fn reads(w: &World) {
     );
     for (name, k) in [("ranks", 2), ("gaps", 3)] {
         let mut v: Vec<f64> = rows.iter().map(|r| if k == 2 { r.2 } else { r.3 }).collect();
-        v.sort_by(|a, b| a.total_cmp(b));
+        v.sort_by(|a, b| a.same_cmp(b));
         let (fifth, fifteenth) = (v[v.len() - 5], v[v.len() - 15]);
         println!(
             "{name}: p10 {:.3} p25 {:.3} p50 {:.3} p75 {:.3} p90 {:.3} 5th {:.3} 15th {:.3} max {:.3}",

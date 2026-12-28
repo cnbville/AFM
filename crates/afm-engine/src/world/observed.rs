@@ -33,6 +33,7 @@ use super::World;
 use super::data::Division;
 use super::records::{STAT_COUNT, Stat, from_line};
 use crate::positions::{POSITION_COUNT, Position};
+use crate::same::Same;
 use std::collections::{HashMap, HashSet};
 
 /// Whether this world drafts on observed evidence.
@@ -198,7 +199,7 @@ fn center(mut xs: Vec<f64>) -> Option<(f64, f64)> {
     if xs.len() < 10 {
         return None;
     }
-    xs.sort_by(f64::total_cmp);
+    xs.sort_by(f64::same_cmp);
     let (lo, hi) = (xs[0], xs[xs.len() - 1]);
     if hi == lo {
         return None;
@@ -212,7 +213,7 @@ fn center(mut xs: Vec<f64>) -> Option<(f64, f64)> {
     };
     let median = at(0.5);
     let mean = xs.iter().sum::<f64>() / n as f64;
-    let sd = (xs.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n as f64).sqrt();
+    let sd = (xs.iter().map(|x| (x - mean).same_powi(2)).sum::<f64>() / n as f64).sqrt();
     Some((median, ((at(0.8) - at(0.2)) / 1.684).max(sd * 0.8).max(1e-6)))
 }
 
@@ -266,7 +267,7 @@ impl Year {
             // work: smooth tails, no production cutoff.
             let z = (c.val(r.num) / n - mid) / sd;
             let strength = n / (n + r.prior);
-            terms.push((r.weight, 1.65 * (z / 1.65).asinh() * strength));
+            terms.push((r.weight, 1.65 * (z / 1.65).same_asinh() * strength));
         }
         let total: f64 = terms.iter().map(|t| t.0.abs()).sum();
         if total == 0.0 {
@@ -288,11 +289,11 @@ impl Year {
 }
 
 fn signal(score: f64, mid: f64, sd: f64) -> f64 {
-    6.5 * 1.9 * ((score - mid) / (1.9 * sd)).asinh()
+    6.5 * 1.9 * ((score - mid) / (1.9 * sd)).same_asinh()
 }
 
 fn volume(c: &Card) -> f64 {
-    1.8 * cap((c.work().max(1.0) / (2.0 * min_work(c.pos))).log2(), 2.0)
+    1.8 * cap((c.work().max(1.0) / (2.0 * min_work(c.pos))).same_log2(), 2.0)
 }
 
 /// One season read with its year's standards.
@@ -357,7 +358,7 @@ fn season_rows(w: &World, year: i32, keep: &dyn Fn(u32) -> bool, all: bool) -> V
             .collect(),
     };
     // A man with two rows in one season keeps the bigger workload.
-    out.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.work().total_cmp(&a.1.work())));
+    out.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.work().same_cmp(&a.1.work())));
     out.dedup_by_key(|x| x.0);
     out
 }
@@ -448,7 +449,7 @@ impl Opening {
             .filter(|s| s.stats.punts >= 30)
             .map(|s| s.stats.punt_net / f64::from(s.stats.punts))
             .collect();
-        nets.sort_by(f64::total_cmp);
+        nets.sort_by(f64::same_cmp);
         Opening {
             plans: (0..n).map(|t| super::pro::camp_jobs::CampPlan::new(w, t)).collect(),
             coverage: (0..n).map(|t| super::pro::camp_jobs::qb_coverage(w, t)).collect(),

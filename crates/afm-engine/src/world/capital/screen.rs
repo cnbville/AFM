@@ -8,6 +8,7 @@
 //! Sizes are Claude's (proposed, not confirmed).
 
 use super::donors::Donor;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::data::Division;
 
@@ -71,10 +72,10 @@ pub fn read(w: &World, p: usize, d: &Donor, met: u16) -> Read {
     let sd = (ERROR_BASE - ERROR_OFFICE * office(w, p) - ERROR_MET * met.min(4) as f64).max(0.1);
     let u1 = super::draw(w, 9, (d.id as u64) << 20 ^ p as u64).max(1e-9);
     let u2 = super::draw(w, 10, (d.id as u64) << 20 ^ p as u64);
-    let z = (-2.0 * u1.ln()).sqrt() * (std::f64::consts::TAU * u2).cos();
-    let est = d.paper / super::donors::dollars(w.year) * (z * sd).exp();
-    let lo = band(est * (-sd).exp());
-    let hi = band(est * sd.exp());
+    let z = (-2.0 * u1.same_ln()).sqrt() * (std::f64::consts::TAU * u2).same_cos();
+    let est = d.paper / super::donors::dollars(w.year) * (z * sd).same_exp();
+    let lo = band(est * (-sd).same_exp());
+    let hi = band(est * sd.same_exp());
     Read { lo, hi, words: words(lo, hi) }
 }
 
@@ -86,7 +87,7 @@ pub fn catch_read(w: &World, p: usize, d: &Donor, met: u16) -> &'static str {
     let sd = (0.25 - 0.15 * office(w, p) - 0.03 * met.min(4) as f64).max(0.05);
     let u1 = super::draw(w, 11, (d.id as u64) << 20 ^ p as u64).max(1e-9);
     let u2 = super::draw(w, 12, (d.id as u64) << 20 ^ p as u64);
-    let z = (-2.0 * u1.ln()).sqrt() * (std::f64::consts::TAU * u2).cos();
+    let z = (-2.0 * u1.same_ln()).sqrt() * (std::f64::consts::TAU * u2).same_cos();
     let seen = d.collects as f64 + z * sd;
     match seen {
         x if x >= 0.45 => "Likes to collect.",

@@ -7,6 +7,7 @@
 //! Usage: record_check <world file> <days>
 
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::pro::{market, money};
 use std::collections::HashSet;
 use std::path::Path;
@@ -30,7 +31,7 @@ fn deals(w: &afm_engine::world::World, pos: Position) -> Vec<(f64, usize)> {
             Some((share(k), i))
         })
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0));
     v
 }
 
@@ -97,7 +98,7 @@ fn main() {
         println!("{pos:<4} {:>8.3} {:>8.3} {:>8.3} {:>8.2}", v[0].0 / t5, avg / t5, v[0].0 / avg, gap);
     }
     let over = fa.iter().filter(|&&x| x > 1.08).count();
-    fa.sort_by(|a, b| a.total_cmp(b));
+    fa.sort_by(|a, b| a.same_cmp(b));
     let mean = fa.iter().sum::<f64>() / fa.len().max(1) as f64;
     println!(
         "\nnew veteran deals {}: mean {:.4} of the top five's share, median {:.4}, past 1.08x {}",
@@ -129,7 +130,7 @@ fn main() {
         println!("heat {}: {}", y.year, h.join(", "));
     }
     let mut j: Vec<f64> = jumps.iter().map(|x| x.1).collect();
-    j.sort_by(|a, b| a.total_cmp(b));
+    j.sort_by(|a, b| a.same_cmp(b));
     println!(
         "records {}: jump median {:.3}, max {:.3}",
         j.len(),

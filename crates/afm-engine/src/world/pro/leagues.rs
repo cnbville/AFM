@@ -9,6 +9,7 @@ use super::{ProCareer, Status};
 use crate::calendar::{Date, Kind, Loudness};
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::season::key_uniform;
 
@@ -152,7 +153,7 @@ fn allocate(w: &mut World, d: Date, l: &League) {
             })
             .map(|i| (i, super::grade(w, t, i)))
             .collect();
-        young.sort_by(|a, b| a.1.total_cmp(&b.1));
+        young.sort_by(|a, b| a.1.same_cmp(&b.1));
         for (i, _) in young.into_iter().rev().skip(10).take(3) {
             let name = w.nfl[t].name;
             let p = &mut w.people[i];

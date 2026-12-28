@@ -8,6 +8,7 @@
 
 use super::World;
 use super::coach::{Coach, Employer, Group, Role};
+use crate::same::Same;
 
 /// Program fortunes item 2: a draft from before the head coach came reads
 /// this share of his own picks from his last head-coaching seasons
@@ -64,7 +65,7 @@ const PORTAL_PC_BOND: f64 = 0.0022;
 
 /// A transfer's bond rate: [`bond_rate`] at the portal's own base.
 fn portal_rate(skill: f64) -> f64 {
-    PORTAL_BASE.powf((skill - 8.0) / 10.0)
+    PORTAL_BASE.same_powf((skill - 8.0) / 10.0)
 }
 
 /// Item 4: a transfer's few weeks in the portal, as a share of a
@@ -84,7 +85,7 @@ pub const OLD_TIE_FADE: f64 = 0.85;
 /// 1 at a skill of 8, [`BOND_BASE`] times that at 18, so 1.4 times a
 /// point: 3.0 at 12, 12.8 at 15.5, 30 at 18.
 pub fn bond_rate(skill: f64) -> f64 {
-    BOND_BASE.powf((skill - 8.0) / 10.0)
+    BOND_BASE.same_powf((skill - 8.0) / 10.0)
 }
 
 /// The share of a coach's bond above the typical one that a recruit still
@@ -236,7 +237,7 @@ pub fn transfer_bond(w: &World, i: usize, j: usize) -> (f64, f64) {
         p.cal.offers.iter().copied().chain(p.cal.early_offers.iter().map(|o| o.0)).filter(move |&x| Some(x) != signed)
     };
     let recruited_him = |c: usize, role: Role| offered().any(|x| held_at(&w.coaches[c], x, recruited) == Some(role));
-    let fade = OLD_TIE_FADE.powi((w.year - recruited).max(0));
+    let fade = OLD_TIE_FADE.same_powi((w.year - recruited).max(0));
     let old = fade
         * (hc
             .filter(|&c| recruited_him(c, Role::HeadCoach))
@@ -254,7 +255,7 @@ mod tests {
     fn each_point_of_recruiting_builds_the_bond_faster() {
         assert!((bond_rate(8.0) - 1.0).abs() < 1e-12);
         assert!((bond_rate(18.0) / bond_rate(8.0) - BOND_BASE).abs() < 1e-9);
-        assert!((bond_rate(13.0) / bond_rate(12.0) - BOND_BASE.powf(0.1)).abs() < 1e-9);
+        assert!((bond_rate(13.0) / bond_rate(12.0) - BOND_BASE.same_powf(0.1)).abs() < 1e-9);
         // A typical FBS head coach (15.5) builds 0.55 on an own target he
         // has visited, 4 times the sizes of the measuring pass (lane P3).
         assert!((HC_BOND * bond_rate(15.5) - 0.55).abs() < 0.01);

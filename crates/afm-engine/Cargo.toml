@@ -17,6 +17,9 @@ engine-reads = []
 # The threads a save runs on (`crew.rs`); a crate everything here already
 # builds, without its default features so it stays the same build.
 libc = { version = "0.2", default-features = false }
+# The rarer math functions in plain Rust, the same bits on every machine
+# (`same.rs`). Pinned: another version may answer in other bits.
+libm = "=0.2.16"
 rayon = "1.12"
 rmp-serde = "1"
 serde = { version = "1.0.229", features = ["derive", "rc"] }

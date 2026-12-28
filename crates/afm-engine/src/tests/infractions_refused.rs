@@ -5,6 +5,7 @@
 
 use crate::calendar::Date;
 use crate::calendar::infractions::{Body, RuleId};
+use crate::same::Same;
 use crate::world::data::Division;
 use crate::world::folk::Team;
 use crate::world::folk::scene::{self, Kind, PickKind};
@@ -137,7 +138,7 @@ fn who_goes_around_the_cap_reads_the_coach_his_seat_and_what_it_cost_last_time()
             chance(&w),
         ));
     }
-    by.sort_by(|a, b| a.0.total_cmp(&b.0));
+    by.sort_by(|a, b| a.0.same_cmp(&b.0));
     assert!(by[59].1 > 2.0 * by[0].1, "an honest man {:.3}, a crooked one {:.3}", by[0].1, by[59].1);
     w.programs[j].head_coach = Some(c);
     let before = chance(&w);

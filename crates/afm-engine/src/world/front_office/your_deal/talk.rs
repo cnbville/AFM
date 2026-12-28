@@ -18,6 +18,7 @@ use super::{
     Answer, Package, Round, SCHOOL_STAFF, STAFF_MOST, STAFF_STEP, Table, Term, Which, Why, across, agent, draw,
     longest, open_terms, put, table, words,
 };
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::Employer;
 use crate::world::folk::Team;
@@ -141,7 +142,7 @@ fn part(p: &Price, out: &Package, ask: &Package, t: Term, target: f64) -> Option
             let step = if t == Term::Exit { 0.02 } else { 0.05 };
             let n = ((to - from).abs() / step).ceil() as i32 - 1;
             (1..=n).rev().find_map(|k| {
-                let x = ((from + (to - from).signum() * step * f64::from(k)) * 100.0).round() / 100.0;
+                let x = ((from + (to - from).same_signum() * step * f64::from(k)) * 100.0).round() / 100.0;
                 match t {
                     Term::Buyout => q.buyout = x,
                     Term::Exit => q.exit = x,
@@ -189,7 +190,7 @@ fn counter(
     let wanted = |t: Term| ask.better(t, now) > EPS;
     let mut order: Vec<Term> =
         Term::ALL.into_iter().filter(|&t| wanted(t) && t != Term::Salary && Some(t) != lead).collect();
-    order.sort_by(|&a, &b| p.adds(a, now, ask).total_cmp(&p.adds(b, now, ask)));
+    order.sort_by(|&a, &b| p.adds(a, now, ask).same_cmp(&p.adds(b, now, ask)));
     if let Some(t) = lead.filter(|&t| wanted(t)) {
         order.insert(0, t);
     }
@@ -269,7 +270,7 @@ pub fn step(w: &mut World, which: Which, ask: &Package, lead: Option<Term>, by_a
         let greed = (man.tight - 10.0) / 10.0;
         let pace = (haggle::pace(greed, t.want, man.patience / 20.0) + SKILL * (agent::skill(w, by_agent) - 10.0))
             .clamp(0.12, 0.75);
-        let give = pace * haggle::DECAY.powi(n as i32) * if t.last { CALLED } else { 1.0 };
+        let give = pace * haggle::DECAY.same_powi(n as i32) * if t.last { CALLED } else { 1.0 };
         let target = now + give * (want.min(top) - now).max(0.0);
         let whole = now + WHOLE[n.min(WHOLE.len() - 1)] * (top - now).max(0.0);
         if want <= target * (1.0 + haggle::CLOSE) && want <= top {

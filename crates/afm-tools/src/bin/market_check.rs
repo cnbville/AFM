@@ -13,6 +13,7 @@
 //! Games are on the stand-in.
 
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::pro::{self, Status, money};
 use afm_engine::world::{Stage, World, WorldOptions};
 use std::collections::BTreeMap;
@@ -278,7 +279,7 @@ fn signed(w: &World, was: &BTreeMap<u32, Deal>, now: &BTreeMap<u32, Deal>) {
             ));
         }
     }
-    good.sort_by(|a, b| b.0.total_cmp(&a.0));
+    good.sort_by(|a, b| b.0.same_cmp(&a.0));
     println!(
         "signed since: {n} veterans ({one} for one year, {least} about the minimum), {} good enough to start",
         good.len()
@@ -292,7 +293,7 @@ fn signed(w: &World, was: &BTreeMap<u32, Deal>, now: &BTreeMap<u32, Deal>) {
 }
 
 fn spread(mut v: Vec<f64>) -> String {
-    v.sort_by(f64::total_cmp);
+    v.sort_by(f64::same_cmp);
     let n = v.len();
     let q = |x: f64| v[((n - 1) as f64 * x).round() as usize];
     format!(
@@ -328,7 +329,7 @@ fn clubs(w: &World) {
     // The three with the most room: who they are and why they aren't in on
     // the men graded 72 and up who have no club.
     let mut most = on.clone();
-    most.sort_by(|&a, &b| pro::cap_room(w, b, year).total_cmp(&pro::cap_room(w, a, year)));
+    most.sort_by(|&a, &b| pro::cap_room(w, b, year).same_cmp(&pro::cap_room(w, a, year)));
     let free: Vec<Vec<(usize, usize)>> = (0..w.people.len())
         .filter(|&i| {
             let p = &w.people[i];
@@ -367,7 +368,7 @@ fn clubs(w: &World) {
             .filter_map(|&i| w.people[i].pro.as_ref()?.contract.as_ref())
             .map(|k| k.cap_hit(year) / cap * 100.0)
             .collect();
-        hits.sort_by(|a, b| b.total_cmp(a));
+        hits.sort_by(|a, b| b.same_cmp(a));
         let top: Vec<String> = hits.iter().take(8).map(|x| format!("{x:.1}")).collect();
         println!("    its largest cap hits, %: {}; all {:.0}%", top.join(" "), hits.iter().sum::<f64>());
     }
@@ -412,7 +413,7 @@ fn unsigned(w: &World, tag: &str, rows: Option<&mut std::fs::File>) {
             }
         }
     }
-    men.sort_by(|a, b| b.0.total_cmp(&a.0));
+    men.sort_by(|a, b| b.0.same_cmp(&a.0));
     let good: Vec<_> = men.iter().filter(|m| m.0 >= GOOD).collect();
     let old = good.iter().filter(|m| m.2 >= 30).count();
     println!("no club: {} graded 72+, {} graded 80+ ({old} of them 30 or older)", men.len(), good.len());

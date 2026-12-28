@@ -96,6 +96,7 @@ pub mod your_people;
 
 use super::World;
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
+use crate::same::Same;
 
 /// An assistant's head coach by name.
 pub fn head_coach(w: &World) -> String {
@@ -433,7 +434,7 @@ impl Mine {
         if !self.named {
             return;
         }
-        let k = (1.0 - NAME_FADE).powf(1.0 / 52.0);
+        let k = (1.0 - NAME_FADE).same_powf(1.0 / 52.0);
         for v in self.names.iter_mut() {
             *v *= k;
         }

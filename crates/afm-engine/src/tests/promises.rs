@@ -13,6 +13,7 @@ use crate::calendar::{Date, Level};
 use crate::game::stats::{GameStats, StatLine};
 use crate::player::{PlayingTime, Trait};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::training::seat::{GROUP_ONES, GROUP_TWOS};
 use crate::world::background::{Decider, ParentStyle};
 use crate::world::folk::promise::{self, By, Cond, Parts, Stat, State, Terms, Verdict};
@@ -129,12 +130,12 @@ fn belief_spreads_by_his_traits_and_no_part_owns_the_swing() {
     // most a third of the whole (trust and record read through the base
     // they feed, the others by their clamps).
     let spans = [
-        ((0.25 + 0.45 + 0.15) / (0.25 + 0.15f64)).ln(),
-        ((0.25 + 0.225 + 0.30) / (0.25 + 0.225f64)).ln(),
-        (1.0 / 0.3f64).ln(),
-        (1.0 / 0.75f64).ln(),
-        (1.05 / 0.8f64).ln(),
-        (1.2 / 0.5f64).ln(),
+        ((0.25 + 0.45 + 0.15) / (0.25 + 0.15f64)).same_ln(),
+        ((0.25 + 0.225 + 0.30) / (0.25 + 0.225f64)).same_ln(),
+        (1.0 / 0.3f64).same_ln(),
+        (1.0 / 0.75f64).same_ln(),
+        (1.05 / 0.8f64).same_ln(),
+        (1.2 / 0.5f64).same_ln(),
     ];
     let total: f64 = spans.iter().sum();
     for (k, x) in spans.iter().enumerate() {
@@ -145,9 +146,9 @@ fn belief_spreads_by_his_traits_and_no_part_owns_the_swing() {
     let swing = |f: &dyn Fn(&Parts) -> f64| {
         let xs: Vec<f64> = parts.iter().map(f).collect();
         let (a, b) = (xs.iter().cloned().fold(f64::MAX, f64::min), xs.iter().cloned().fold(f64::MIN, f64::max));
-        (b / a).ln()
+        (b / a).same_ln()
     };
-    let all = (hi / lo).ln();
+    let all = (hi / lo).same_ln();
     assert!(swing(&|p: &Parts| p.likely) < all, "likely alone doesn't make the spread");
     assert!(swing(&|p: &Parts| 0.25 + 0.45 * p.trust + 0.15) > 0.3 * all, "his trust carries its share");
 }

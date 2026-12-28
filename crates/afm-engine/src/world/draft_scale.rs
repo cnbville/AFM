@@ -13,6 +13,7 @@ use crate::career::round_weight;
 use crate::level_rating::PositionAligner;
 use crate::positions::{POSITION_COUNT, Position};
 use crate::rng::clamp;
+use crate::same::Same;
 
 /// Board points per share of the cap a year (sized so the value term is
 /// about the old flat premiums at the top of the board: a quarterback
@@ -66,7 +67,7 @@ impl DraftScale {
     pub(crate) fn on(class: &[(Position, f64)], full: usize, picks: usize, demand: &[f64; POSITION_COUNT]) -> Self {
         let align = PositionAligner::for_draft(class, full, demand, picks);
         let mut all: Vec<f64> = class.iter().map(|&(p, x)| align.align(p, x)).collect();
-        all.sort_unstable_by(|a, b| b.total_cmp(a));
+        all.sort_unstable_by(|a, b| b.same_cmp(a));
         let at = |share: f64| {
             let k = (share * picks as f64).round() as usize;
             all.get(k.clamp(1, all.len().max(1)) - 1).copied().unwrap_or(0.0)

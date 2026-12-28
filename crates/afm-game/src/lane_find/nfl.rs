@@ -7,6 +7,7 @@
 //! files and the public desks: their big boards and mocks.
 
 use afm_engine::calendar::short_text;
+use afm_engine::same::Same;
 use std::collections::HashMap;
 
 use afm_engine::calendar::YearDates;
@@ -432,7 +433,7 @@ pub fn row(ctx: &Ctx, i: usize) -> Value {
             .map(|&t| (t, fields::tend_read(ctx, i, t, r)))
             .max_by(|a, b| {
                 let d = |x: &afm_engine::tendencies::TendRead| ((x.low as f64 + x.high as f64) / 2.0 - 10.5).abs();
-                d(&a.1).total_cmp(&d(&b.1))
+                d(&a.1).same_cmp(&d(&b.1))
             })
             .map(|(t, r)| format!("{}: {}", t.label(), r.word))
     });

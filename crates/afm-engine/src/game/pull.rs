@@ -14,6 +14,7 @@ use super::stats::{PlayRecord, PlayType};
 use crate::player::Level;
 use crate::positions::Position;
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::season::{key_normal, key_uniform};
 
 /// How long a man sits.
@@ -360,7 +361,7 @@ pub fn need(pos: Position, l: &Look, id: u32) -> f64 {
 /// four times as likely; a receiver, tight end or returner half as often
 /// (proposed, not confirmed).
 pub fn fumble(pos: Position, gap: f64, balls: u8, l: &Look, id: u32) -> Option<Span> {
-    let mut p = (1.0 + 0.06 * (l.strict - 10.0)) * (-(gap - 4.0) / 14.0).exp().clamp(0.4, 1.6);
+    let mut p = (1.0 + 0.06 * (l.strict - 10.0)) * (-(gap - 4.0) / 14.0).same_exp().clamp(0.4, 1.6);
     if pos != Position::RB {
         p *= 0.5;
     }

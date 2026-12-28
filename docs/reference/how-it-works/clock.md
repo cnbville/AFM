@@ -1,5 +1,7 @@
 # The clock: how it works today
 
+One seed, one world on every machine (2026-12-28, over main a622231, before it merged).
+
 Your week's work follows a game that gets another day (2026-12-26, over main 6bcdfd35, before it merged).
 
 Games the weather moves: blizzards at every level, the NFL and the high schools by their own rules (2026-12-25, over main 2bfe026, before it merged).
@@ -183,6 +185,15 @@ One answer, read by every screen and every rule that turns a date into a season 
 The world day costs the same in sections as in one go: the steps split one day's work, and none runs twice (`play_through`). What a stop adds is the game's own work at each stop: mail is written at every stop, and its linker looks up every name in the stop's lines among all people and coaches. It keeps a sorted index of each list's name hashes between stops, built again only when the list grows or shrinks or someone is renamed (`crates/afm-game/src/lane_core/links.rs`, `people_named`, `coaches_named`, `forget_names`; `world/mod.rs`, `World::rename`, `names_changed`). Measured on seed 1 on a 4-core thread machine, 13 to 16 quiet days in February 2026, medians: a quiet day's six stops take 0.89 s at a college seat (main's one day 0.76 s), 0.42 s at an NFL seat (0.52 s) and 0.55 s at a high school seat (0.56 s). The same day played whole takes 0.63, 0.43 and 0.44 s (`crates/afm-game/src/bin/seat_season.rs`, the quiet-day line; `AFM_SEAT_CMD=day` plays whole days).
 
 Why is a fall Friday the longest day? High school football: 5,600 to 6,300 games on the match engine in a full-size world (seed 661, 22 and 29 August 2025), about 87% of the day's work, the rest filing them. States whose final whistles blow together are played side by side, 400 games or more at a time, and held until each state files its own (`world/hs_year.rs`, `games_at`, `Played`, `play_bills`, `AT_ONCE`), so no core waits for a state's last game. A game reads only its two schools and its state, so the order changes no result; filing keeps the states' order.
+
+## One seed, one world
+
+One seed builds the same world on any machine, any number of cores and any run. Four things could break that, each with its own guard:
+
+- **The system's math (found 2026-12-27).** `exp`, `ln`, `powf`, `sin` and the like came from the math library of the machine, and those differ in the last bit: Ubuntu 26.04 from 24.04, an ARM chip from an Intel one, a Mac from all of them. The compiler also works some out itself, with the library of the machine it runs on. One bit decides one close call within a season, and from there one seed is two worlds. Traced on seed 13: two Ubuntus part before the first day is played, in how far a boy leans toward a flaw or a tool (`craft.rs`, a power of two), and by the end of the first season 32 stores differ; a Mac parts from both on day one in 67 of 105 places and in 41 stores. Everything now goes through our own functions (`crates/afm-engine/src/same.rs`, `Same`: `x.same_exp()`, `x.same_powi(2)`). `clippy.toml` bars the system's, so CI stops on one; `same::tests::the_bits_hold` keeps the exact bits. A processor's own `+ - * / %`, `sqrt` and rounding are exact everywhere and stay as they are.
+- **The sign of a zero (found 2026-12-27).** `(-0.0).max(0.0)` is 0 on an ARM chip or a Mac and -0 on an Intel one, and two builds for one chip can differ too. The two are equal, so sums and `<` never part on it; an order, a sign, an angle or the bare bits can. Those read both as one number now (`same.rs`: `a.same_cmp(&b)` in place of `total_cmp`, `same_signum`, `same_copysign`, `same_bits`, `same_atan2`), `clippy.toml` bars the plain ones, and the store prints (`world/wlog/fp.rs`) count them as one. What is left to the code: never divide by a number that can be 0.
+- **Random orders.** A hash map walks in a new order every run, so sums and ties in its order can differ. CI's `order` job reads the code for them (`tools/order-check/README.md`).
+- **Anything else.** The workflow "Same world on every machine" (`same-world.yml`, every Monday night and by hand) builds a small world on Ubuntu 24.04, the newest Ubuntu, an ARM chip and a Mac, and compares every store at every season's end; "Seed check" (`seed-check.yml`) does it at full size for runs and core counts.
 
 ## Next for you, measured
 

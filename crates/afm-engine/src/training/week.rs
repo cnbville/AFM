@@ -12,6 +12,7 @@ use super::{FAMILIES, cover, owe, settle};
 use crate::calendar::{Date, Weekday, YearDates};
 use crate::player::Level;
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::tendencies::Style;
 use crate::world::data::Division;
 use crate::world::{Stage, World};
@@ -385,7 +386,7 @@ pub fn team_week(f: &Frame, block: Block, bk: &[Book; 7], wk: &Week, nk: &Week) 
     let (_, full, field) = week_load(wk, Role::Starter, camp);
     let (_, nfull, nfield) = week_load(nk, Role::Starter, camp);
     let risk = if nfield > 0.0 {
-        clamp(((full + 10.0) / (nfull + 10.0)).sqrt() * ((field + 30.0) / (nfield + 30.0)).powf(0.3), 0.5, 2.0)
+        clamp(((full + 10.0) / (nfull + 10.0)).sqrt() * ((field + 30.0) / (nfield + 30.0)).same_powf(0.3), 0.5, 2.0)
     } else {
         1.0
     };
@@ -396,7 +397,7 @@ pub fn team_week(f: &Frame, block: Block, bk: &[Book; 7], wk: &Week, nk: &Week) 
     let prep = super::prep::prep_week(wk, nk, camp, own);
     let practices = wk.days.iter().filter(|x| x.periods.iter().any(|p| p.kind.on_field())).count() as f64;
     let field_days = super::seat::field_days(wk);
-    let contact = ((full + 10.0) / (nfull + 10.0)).powf(0.7);
+    let contact = ((full + 10.0) / (nfull + 10.0)).same_powf(0.7);
     let limber = super::seat::limber_of(wk, nk);
     let scout = super::across::scout_share(wk, camp);
     TeamWeek {
@@ -1013,7 +1014,7 @@ fn absent_news(w: &mut World, missing: &[usize]) {
     use crate::calendar::{Level, Loudness};
     use crate::world::stories::{TeamKey, news, post};
     let mut list: Vec<usize> = missing.to_vec();
-    list.sort_by(|&a, &b| w.people[b].player.overall().total_cmp(&w.people[a].player.overall()));
+    list.sort_by(|&a, &b| w.people[b].player.overall().same_cmp(&w.people[a].player.overall()));
     for i in list.into_iter().take(3) {
         let Some(t) = w.people[i].pro.as_ref().and_then(|c| c.team) else { continue };
         let (name, id) = (w.people[i].name.clone(), w.people[i].player.id);

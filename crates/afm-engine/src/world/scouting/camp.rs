@@ -39,6 +39,7 @@
 //! yours does (`guests`). Every size here is the build's pick, proposed,
 //! not confirmed.
 
+use crate::same::Same;
 use rayon::prelude::*;
 
 use super::dept::{self, Look};
@@ -161,7 +162,7 @@ pub fn draw(w: &World, p: &Program) -> f64 {
 /// bigger the name.
 pub(crate) fn near(draw: f64, miles: f64) -> f64 {
     let half = HALF.0 + (HALF.1 - HALF.0) * draw;
-    1.0 / (1.0 + (miles / half).powi(3))
+    1.0 / (1.0 + (miles / half).same_powi(3))
 }
 
 /// The part of a trip money has to pay for: none of a day's drive, all of
@@ -193,7 +194,7 @@ impl Pull {
 fn weigh(draw: f64, miles: f64) -> Pull {
     let (name, near, far) = (draw.max(0.02), near(draw, miles), far(miles));
     let split = |v: f64| (v * near * (1.0 - far), v * near * far);
-    Pull { rated: split(name.powf(STEEP)), unknown: split(name.powf(STEEP_UNKNOWN)) }
+    Pull { rated: split(name.same_powf(STEEP)), unknown: split(name.same_powf(STEEP_UNKNOWN)) }
 }
 
 /// How far a kid shops by the name (0-1): the stars the services gave him.
@@ -251,7 +252,7 @@ fn hosts(w: &World, prog: usize) -> Hosts {
         .chain(geo::STATE_CENTERS.iter().map(|&(_, lat, lon)| (lat, lon)))
         .collect();
     // Schools of one town read the same, so each place is summed once.
-    let bits = |a: (f64, f64)| (a.0.to_bits(), a.1.to_bits());
+    let bits = |a: (f64, f64)| (a.0.same_bits(), a.1.same_bits());
     let mut towns: Vec<(f64, f64)> = places.clone();
     towns.sort_unstable_by_key(|&a| bits(a));
     towns.dedup_by_key(|a| bits(*a));
@@ -358,7 +359,7 @@ fn odds_with(w: &World, prog: usize, season: i32, board: &[usize], site: Option<
                     rated * part(sat.0, us.0, them.0) + (1.0 - rated) * part(sat.1, us.1, them.1)
                 }
             };
-            let chance = (1.0 - (-camps * share).exp()).min(MOST);
+            let chance = (1.0 - (-camps * share).same_exp()).min(MOST);
             (chance > 1e-6).then_some((i, chance))
         })
         .collect()
@@ -459,8 +460,8 @@ impl June {
                     prog,
                     campus: geo::campus(p.state, &p.city),
                     half: HALF.0 + (HALF.1 - HALF.0) * draw,
-                    rated: name.powf(STEEP),
-                    unknown: name.powf(STEEP_UNKNOWN),
+                    rated: name.same_powf(STEEP),
+                    unknown: name.same_powf(STEEP_UNKNOWN),
                 }
             })
             .collect();
@@ -480,7 +481,7 @@ impl June {
             .iter()
             .map(|h| {
                 let miles = geo::miles_between(home, h.campus);
-                let near = 1.0 / (1.0 + (miles / h.half).powi(3));
+                let near = 1.0 / (1.0 + (miles / h.half).same_powi(3));
                 let far = far(miles);
                 let trip = (1.0 - far) + far * money;
                 let name = if by_name { h.rated } else { h.unknown };
@@ -528,7 +529,7 @@ pub(crate) fn guests(w: &World, d: Date, sites: &[Guests]) -> Vec<(usize, usize)
         .map(|s| {
             let mut v: Vec<(usize, f64, f64)> =
                 s.staffs.iter().map(|&(j, there)| (j, draw(w, &w.programs[j]), there)).collect();
-            v.sort_by(|a, b| (b.1 * b.2).total_cmp(&(a.1 * a.2)).then(a.0.cmp(&b.0)));
+            v.sort_by(|a, b| (b.1 * b.2).same_cmp(&(a.1 * a.2)).then(a.0.cmp(&b.0)));
             v.iter().enumerate().map(|(r, &(j, dr, there))| (j, dr, there * one_day(r))).collect()
         })
         .collect();
@@ -593,7 +594,7 @@ pub(crate) fn guests(w: &World, d: Date, sites: &[Guests]) -> Vec<(usize, usize)
                 let us = us.to(money);
                 let part = |us: f64, them: f64| here * us / (here * us + them).max(1e-12);
                 let share = rated * part(us.0, them.0) + (1.0 - rated) * part(us.1, them.1);
-                let chance = (1.0 - (-camps * share).exp()).min(MOST);
+                let chance = (1.0 - (-camps * share).same_exp()).min(MOST);
                 if key_uniform(key ^ (s.host as u64) << 4, q.player.id as u64) < chance {
                     return Some((i, s.host));
                 }
@@ -731,7 +732,7 @@ pub(super) fn order(look: Look, a: &Flag, b: &Flag) -> std::cmp::Ordering {
     first(&b.read)
         .cmp(&first(&a.read))
         .then(b.read.claim.cmp(&a.read.claim))
-        .then(b.read.at.total_cmp(&a.read.at))
+        .then(b.read.at.same_cmp(&a.read.at))
         .then(a.i.cmp(&b.i))
 }
 
@@ -753,7 +754,7 @@ pub fn from_states(w: &World, prog: usize, ids: impl Iterator<Item = u32>) -> (u
         .iter()
         .copied()
         .filter(|&s| s != home)
-        .max_by(|&a, &b| geo::miles(home, a).total_cmp(&geo::miles(home, b)).then(b.cmp(&a)));
+        .max_by(|&a, &b| geo::miles(home, a).same_cmp(&geo::miles(home, b)).then(b.cmp(&a)));
     (seen.len(), furthest)
 }
 
@@ -778,7 +779,7 @@ pub(crate) fn in_sight(w: &World, ids: &[u32], most: usize, salt: u64, known: bo
     let key = w.options.seed as u64 ^ SALT ^ salt ^ (w.today.0 as u64) << 24;
     let mut v: Vec<(bool, f64, u32)> =
         ids.iter().map(|&id| (known && !matters(w, id), key_uniform(key, id as u64), id)).collect();
-    v.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
+    v.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.same_cmp(&b.1)).then(a.2.cmp(&b.2)));
     v.truncate(most);
     v.into_iter().map(|x| x.2).collect()
 }

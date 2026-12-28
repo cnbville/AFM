@@ -24,6 +24,7 @@
 //! their undo (`big::undo`). How it works:
 //! `docs/reference/how-it-works/scouting.md`, "Your own scouting pools".
 
+use afm_engine::same::Same;
 use std::collections::{HashMap, HashSet};
 
 use afm_engine::positions::Position;
@@ -265,7 +266,7 @@ fn list(w: &World) -> Reply {
 /// them beside the men.
 fn open_jobs(jobs: &[Job]) -> Vec<Value> {
     let mut v: Vec<&Job> = jobs.iter().filter(|j| j.open()).collect();
-    v.sort_by(|a, b| b.asks().total_cmp(&a.asks()));
+    v.sort_by(|a, b| b.asks().same_cmp(&a.asks()));
     v.into_iter()
         .map(|j| json!({ "key": j.key, "pos": j.pos.name(), "words": j.words(), "asks": j.asks().round() }))
         .collect()
@@ -419,7 +420,7 @@ fn team_jobs(w: &World) -> Reply {
     let mut jobs = jobs::list(w, &map);
     jobs.sort_by(|a, b| {
         b.open().cmp(&a.open()).then(if a.open() && b.open() {
-            b.asks().total_cmp(&a.asks())
+            b.asks().same_cmp(&a.asks())
         } else {
             std::cmp::Ordering::Equal
         })

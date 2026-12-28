@@ -11,6 +11,7 @@ use afm_engine::attributes::Attr;
 use afm_engine::player::Level;
 use afm_engine::progression::{self as pg, BodyKind, Room};
 use afm_engine::rng::Rng;
+use afm_engine::same::Same;
 use afm_engine::training::seat as ts;
 use afm_engine::world::people::Support;
 use afm_engine::world::{Stage, World};
@@ -379,7 +380,7 @@ pub(crate) fn skill_check(w: &World, id: u32, key: &str) -> Result<Option<u32>, 
     if on.len() >= room.slots() {
         let today = w.today;
         let least = on.iter().copied().min_by(|&x, &y| {
-            pg::project_weeks(&w.people[x].player, today).total_cmp(&pg::project_weeks(&w.people[y].player, today))
+            pg::project_weeks(&w.people[x].player, today).same_cmp(&pg::project_weeks(&w.people[y].player, today))
         });
         return least.map(|k| Some(w.people[k].player.id)).ok_or_else(|| "His room has no project slots.".into());
     }

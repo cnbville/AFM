@@ -21,6 +21,7 @@ use super::{Catch, Target, words};
 use crate::attributes::Attr;
 use crate::calendar::{Date, Weekday};
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::grade::skills::yours;
 use crate::world::scouting::file;
 use crate::world::scouting::own::TripKind;
@@ -189,7 +190,7 @@ pub fn watchers(w: &World, id: u32) -> Vec<String> {
             };
             let mut keyed: Vec<(u32, usize)> = (0..w.nfl.len())
                 .filter(|&t| crate::world::franchise::active(t, w.year))
-                .map(|t| (key_uniform(id as u64 ^ (d.0 as u64) << 32, t as u64).to_bits() as u32, t))
+                .map(|t| (key_uniform(id as u64 ^ (d.0 as u64) << 32, t as u64).same_bits() as u32, t))
                 .collect();
             keyed.sort_unstable();
             clubs.extend(keyed.into_iter().take(n).map(|x| x.1));
@@ -568,7 +569,7 @@ pub fn camp_coach(w: &mut World, group: u8) -> Result<String, String> {
         let first = lines.first().cloned().unwrap_or_else(|| "Solid day.".to_string());
         scored.push((ovr + noise, id, first));
     }
-    scored.sort_by(|a, b| b.0.total_cmp(&a.0));
+    scored.sort_by(|a, b| b.0.same_cmp(&a.0));
     c.standouts = scored.iter().take(3).map(|x| (x.1, x.2.clone())).collect();
     // One-on-ones: the group's campers paired off, decided by the
     // battle's attributes and the day's luck.
@@ -644,7 +645,7 @@ pub fn team_camp(w: &mut World, program: usize) -> Result<String, String> {
         })
         .collect();
     let mut boys = boys;
-    boys.sort_by(|a, b| b.0.total_cmp(&a.0));
+    boys.sort_by(|a, b| b.0.same_cmp(&a.0));
     let seen: Vec<u32> = boys.iter().take(4).map(|x| x.1).collect();
     for &id in &seen {
         w.scouting.hs.promoted.push(crate::world::scouting::hs::Promo {

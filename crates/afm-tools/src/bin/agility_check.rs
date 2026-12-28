@@ -14,6 +14,7 @@ use afm_engine::career::{CohortOptions, simulate_cohort};
 use afm_engine::player::Player;
 use afm_engine::positions::Position;
 use afm_engine::rng::Rng;
+use afm_engine::same::Same;
 
 /// The slope of `y` on `x` (per 10 units of `x`), with `z` held when given:
 /// ordinary least squares with one or two predictors.
@@ -97,7 +98,7 @@ fn main() {
         let at = |a: Attr| g.iter().map(|p| p.attributes.get(a)).collect::<Vec<f64>>();
         let (ag, ba, fx) = (at(Attr::Agility), at(Attr::Balance), at(Attr::Flexibility));
         let mf = fx.iter().sum::<f64>() / fx.len() as f64;
-        let sf = (fx.iter().map(|x| (x - mf).powi(2)).sum::<f64>() / fx.len() as f64).sqrt();
+        let sf = (fx.iter().map(|x| (x - mf).same_powi(2)).sum::<f64>() / fx.len() as f64).sqrt();
         let (cr, ch) = real(pos, "cone");
         let (sr, sh) = real(pos, "shuttle");
         let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;

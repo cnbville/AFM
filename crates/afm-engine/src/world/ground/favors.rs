@@ -43,6 +43,7 @@ use super::standing::{self, Level};
 use super::{key, unit};
 use crate::calendar::{Date, Weekday};
 use crate::player::{PlayingTime, Trait};
+use crate::same::Same;
 use crate::world::coach::Employer;
 use crate::world::{Division, Stage, World};
 
@@ -430,7 +431,7 @@ pub fn takers(w: &World, kid: u32, n: usize) -> Vec<usize> {
             (home - gap + q.prestige, j)
         })
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.into_iter().take(n).map(|x| x.1).collect()
 }
 
@@ -710,7 +711,7 @@ fn list(w: &World, who: Who) -> String {
         let noise = (unit(w.options.seed, &[0xFA11, p.player.id as u64]) - 0.5) * (21.0 - eye) * 0.8;
         p.player.overall() + noise
     };
-    kids.sort_by(|&a, &b| read(b).total_cmp(&read(a)).then(a.cmp(&b)));
+    kids.sort_by(|&a, &b| read(b).same_cmp(&read(a)).then(a.cmp(&b)));
     kids.truncate(5);
     let names: Vec<String> = kids
         .iter()

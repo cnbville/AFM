@@ -4,6 +4,7 @@ use crate::development::{MAX_POTENTIAL_SHIFT, develop_season};
 use crate::player::{DevelopmentEvent as Ev, Player, PlayingTime, ProspectOptions, generate_prospect};
 use crate::positions::Position;
 use crate::rng::Rng;
+use crate::same::Same;
 
 #[test]
 fn peaks_speed_in_the_mid_20s_and_awareness_around_30() {
@@ -324,9 +325,7 @@ fn a_training_focus_grows_its_skill_and_costs_the_rest_a_little() {
         let key = Attr::ALL
             .into_iter()
             .filter(|&a| a.profile().group == crate::attributes::AttributeGroup::Technical)
-            .max_by(|&a, &b| {
-                crate::positions::weight(p.position, a).total_cmp(&crate::positions::weight(p.position, b))
-            })
+            .max_by(|&a, &b| crate::positions::weight(p.position, a).same_cmp(&crate::positions::weight(p.position, b)))
             .unwrap();
         let cost = crate::development::focus_cost_skills(p.position, key);
         for (k, m) in [None, Some(30.0), Some(60.0)].into_iter().enumerate() {

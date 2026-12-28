@@ -4,6 +4,7 @@ use crate::level_rating::{
 };
 use crate::player::Level;
 use crate::rng::Rng;
+use crate::same::Same;
 
 fn setup() -> (Vec<f64>, LevelScale) {
     let mut rng = Rng::new("level-rating");
@@ -28,7 +29,7 @@ fn puts_about_a_hundred_players_at_90_plus_and_saves_99_for_a_clear_no_1() {
     let (pool, scale) = setup();
     let rate = |x: f64| level_rating(x, Level::FBS, Some(&scale));
     let mut sorted = pool.clone();
-    sorted.sort_by(|a, b| b.total_cmp(a));
+    sorted.sort_by(|a, b| b.same_cmp(a));
     let ninety_plus = pool.iter().filter(|&&x| rate(x) >= 90).count();
     assert!(ninety_plus > 80 && ninety_plus < 130, "{ninety_plus}");
     assert!(rate(sorted[1]) < 98);

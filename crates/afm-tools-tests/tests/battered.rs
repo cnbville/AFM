@@ -5,6 +5,7 @@
 
 use afm_engine::game::quick_game;
 use afm_engine::player::Level;
+use afm_engine::same::Same;
 use afm_tools::battered::{read, rows};
 use afm_tools::league::test_league;
 use rayon::prelude::*;
@@ -38,7 +39,7 @@ fn battered_passers_match_the_real_ones() {
     // Real passers: -0.60 yards, -1.7 points, -0.056 seconds, +2.1 points.
     for (e, lo, hi) in [(air, -0.85, -0.35), (deep, -2.4, -1.0), (out, -0.08, -0.03), (screens, 1.0, 3.5)] {
         let (v, luck) = e.sack[0];
-        assert!((lo - 2.0 * luck..=hi + 2.0 * luck).contains(&v) && v * lo.signum() > 0.0, "{}: {v}", e.what);
+        assert!((lo - 2.0 * luck..=hi + 2.0 * luck).contains(&v) && v * lo.same_signum() > 0.0, "{}: {v}", e.what);
         // Two dropbacks later nothing is left of it.
         let (v, luck) = e.sack[2];
         assert!(v.abs() < 3.0 * luck, "{} two later: {v}", e.what);

@@ -9,6 +9,7 @@
 //! and burst from these times (`seen`), never from his hidden future; a kid
 //! nobody timed is judged by how fast he looks on film.
 
+use crate::same::Same;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -108,7 +109,7 @@ impl Times {
             self.of(id)
                 .iter()
                 .filter(|t| t.event == event && (t.timed == Timed::Hand) == hand)
-                .min_by(|a, b| a.secs.total_cmp(&b.secs))
+                .min_by(|a, b| a.secs.same_cmp(&b.secs))
         };
         best(false).or_else(|| best(true))
     }
@@ -174,7 +175,7 @@ fn spread(event: Event) -> f64 {
 /// (`body::KNACK_SPLIT_SD`), which a staff can't tell from burst.
 fn read_spread(event: Event) -> f64 {
     match event {
-        Event::Split => (spread(event).powi(2) + crate::body::KNACK_SPLIT_SD.powi(2)).sqrt(),
+        Event::Split => (spread(event).same_powi(2) + crate::body::KNACK_SPLIT_SD.same_powi(2)).sqrt(),
         _ => spread(event),
     }
 }
@@ -369,7 +370,7 @@ fn best_100(w: &World, id: u32, y: i32) -> Option<f64> {
         .iter()
         .filter(|t| t.event == Event::M100 && t.date.year() == y && t.at == At::Meet)
         .map(|t| t.secs as f64 + if t.timed == Timed::Hand { HAND_FAST } else { 0.0 })
-        .min_by(f64::total_cmp)
+        .min_by(f64::same_cmp)
 }
 
 /// The state meets (S6a): each state's 16 fastest in the 100m run it, fully timed.
@@ -385,7 +386,7 @@ fn state_meet(w: &mut World, d: Date) {
     }
     let mut fastest: Option<(f32, usize)> = None;
     for list in &mut by_state {
-        list.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        list.sort_by(|a, b| a.0.same_cmp(&b.0).then(a.1.cmp(&b.1)));
         list.truncate(16);
         for &(_, i) in list.iter() {
             let t = run(w, i, Event::M100, Timed::Fat, At::StateMeet, d, seed);
@@ -555,8 +556,8 @@ pub(crate) fn national_invited(w: &World, y: i32) -> Vec<(usize, f64)> {
         best.extend(rated);
         fast.extend(timed);
     }
-    best.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-    fast.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    best.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
+    fast.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut invited: Vec<(usize, f64)> = best.iter().take(150).map(|x| (x.1, 0.85)).collect();
     invited.extend(fast.iter().take(40).map(|x| (x.1, 0.6)));
     invited.sort_by_key(|x| x.0);
@@ -714,7 +715,7 @@ pub fn seen(w: &World, p: &Person) -> Seen {
         let off = head_start(t.timed, t.at);
         let (sd, wt) = match (t.timed, t.at) {
             (Timed::Hand, At::School) => (0.15, SCHOOL_WEIGHT),
-            (Timed::Hand, _) => ((read_spread(t.event).powi(2) + HAND_SD * HAND_SD).sqrt(), HAND_WEIGHT),
+            (Timed::Hand, _) => ((read_spread(t.event).same_powi(2) + HAND_SD * HAND_SD).sqrt(), HAND_WEIGHT),
             _ => (read_spread(t.event), 1.0),
         };
         timed |= t.timed != Timed::Hand;
@@ -722,7 +723,7 @@ pub fn seen(w: &World, p: &Person) -> Seen {
         let at_zero = base(t.event, 0.0, 0.0, t.lb as f64);
         let then = (at_zero - (t.secs as f64 + off)) / per;
         let u = then * share_now / typical_share(age_at(p, t.date)).max(0.5);
-        let k = wt / (sd / per).powi(2);
+        let k = wt / (sd / per).same_powi(2);
         m11 += k * mix * mix;
         m12 += k * mix * (1.0 - mix);
         m22 += k * (1.0 - mix) * (1.0 - mix);
@@ -807,7 +808,7 @@ fn floors_by_speed(
 ) -> std::collections::HashMap<usize, u8> {
     let mut out = std::collections::HashMap::new();
     for (k, list) in by_pos.iter_mut().enumerate() {
-        list.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        list.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         let owed = (class[k] / 100.0).round() as usize;
         for &(_, i) in list.iter().take(owed) {
             out.insert(i, SPEED_FLOOR);

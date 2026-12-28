@@ -13,6 +13,7 @@ use crate::calendar::{Date, Kind, Loudness};
 use crate::player::{Personality, PlayingTime, Trait};
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 
 // --- Topic 1: traits ----------------------------------------------------------------------
 
@@ -437,7 +438,7 @@ pub(crate) fn yardstick(w: &World) -> Yardstick {
         if v.is_empty() {
             return 0.0;
         }
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         v[v.len() / 2]
     };
     let mut y = Yardstick { staff: [0.0; 5], athletic: [0.0; 5] };
@@ -456,8 +457,10 @@ pub(crate) fn yardstick(w: &World) -> Yardstick {
 pub(crate) fn offer(w: &World, who: Who, d: Dept, ys: &Yardstick) -> f64 {
     let idx = super::finance::data::coach_index(w.year);
     match who {
-        Who::Prog(k) => d.going_rate(pay_level(w, k)) * clamp(money_ratio(w, who, d, ys), 0.35, 10.0).powf(0.8) * idx,
-        Who::Club(_) => d.going_rate(5) * money_ratio(w, who, d, ys).powf(0.8) * idx,
+        Who::Prog(k) => {
+            d.going_rate(pay_level(w, k)) * clamp(money_ratio(w, who, d, ys), 0.35, 10.0).same_powf(0.8) * idx
+        }
+        Who::Club(_) => d.going_rate(5) * money_ratio(w, who, d, ys).same_powf(0.8) * idx,
     }
 }
 
@@ -541,7 +544,7 @@ fn fill(w: &mut World, rng: &mut Rng, mut open: Vec<(Who, Dept)>, ys: &Yardstick
             .iter()
             .enumerate()
             .map(|(i, &(who, d))| (i, offer(w, who, d, ys)))
-            .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
+            .max_by(|a, b| a.1.same_cmp(&b.1).then(b.0.cmp(&a.0)))
             .unwrap();
         let (who, d) = open.swap_remove(i);
         if done.len() > 20_000 {
@@ -1119,7 +1122,7 @@ pub(crate) fn starter_bars(
     let mut bars = [0.0; crate::positions::POSITION_COUNT];
     for pos in Position::ALL {
         let v = &mut by[pos.index()];
-        v.sort_by(|a, b| b.total_cmp(a));
+        v.sort_by(|a, b| b.same_cmp(a));
         let n = places(pos).starters.max(1);
         bars[pos.index()] = v.get(n - 1).or(v.last()).copied().unwrap_or(0.0);
     }
@@ -1505,7 +1508,7 @@ pub(crate) fn room_read(w: &World, team: super::folk::Team) -> Option<RoomRead> 
         .filter(|&&i| votable(w, room, roster.len(), i))
         .map(|&i| (i, vote_score(w, room, strict, i, w.people[i].last_role)))
         .collect();
-    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1));
     Some(RoomRead { votes: v, strict, n })
 }
 
@@ -1539,7 +1542,7 @@ pub(crate) fn room_vote(w: &World, team: super::folk::Team, strict: bool, ballot
             (i, if ballots { ballot(w, room, strict, i, role) } else { vote_score(w, room, strict, i, role) })
         })
         .collect();
-    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1));
     v.into_iter().map(|x| x.0).collect()
 }
 
@@ -1578,7 +1581,7 @@ fn settle_room(
         .filter(|&&i| votable(w, room, roster.len(), i))
         .map(|&i| (i, ballot(w, room, strict, i, role(i))))
         .collect();
-    votes.sort_by(|a, b| b.1.total_cmp(&a.1));
+    votes.sort_by(|a, b| b.1.same_cmp(&a.1));
     let mut captains: Vec<usize> = votes.iter().take(n).map(|x| x.0).collect();
     // Your room: a captaincy you promised is your word to keep when the
     // room names its captains (`folk::captain`).

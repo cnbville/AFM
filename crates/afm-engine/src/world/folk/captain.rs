@@ -55,6 +55,7 @@ use super::talks::{PromiseKind, PromiseTo, Reason};
 use super::{Name, Team};
 use crate::calendar::{Date, Weekday};
 use crate::player::Trait;
+use crate::same::Same;
 use crate::world::{Stage, World, people};
 
 /// Days past the naming before a captain promise that never met a vote is
@@ -590,7 +591,7 @@ pub(crate) fn meet(w: &mut World, s: &mut Scene) {
         .iter()
         .copied()
         .filter(|&i| lost(w, i, last).is_none())
-        .max_by(|a, b| lead(a).total_cmp(&lead(b)))
+        .max_by(|a, b| lead(a).same_cmp(&lead(b)))
         .or(order.first().copied());
     let Some(from) = from else {
         s.end();

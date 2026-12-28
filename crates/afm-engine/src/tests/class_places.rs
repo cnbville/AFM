@@ -2,6 +2,7 @@
 //! `world/front_office/class_places.rs`).
 
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::front_office::class_places::{self as cp, Book, Part, Parts};
 use crate::world::{Signed, Stage, World};
 
@@ -191,7 +192,7 @@ fn commit(w: &mut World, mine: usize, n: usize) -> Vec<u32> {
                 && !w.front_office.college.board.iter().any(|t| t.id == p.player.id)
         })
         .collect();
-    free.sort_by(|&a, &b| w.people[a].player.overall().total_cmp(&w.people[b].player.overall()));
+    free.sort_by(|&a, &b| w.people[a].player.overall().same_cmp(&w.people[b].player.overall()));
     let mut ids = Vec::new();
     for &i in free.iter().take(n) {
         let id = w.people[i].player.id;
@@ -231,7 +232,7 @@ pub(super) fn over_by(over: usize) -> (World, usize, Vec<u32>) {
     });
     let top = (0..w.programs.len())
         .filter(|&j| w.programs[j].division == crate::world::data::Division::FBS)
-        .max_by(|&a, &b| w.programs[a].prestige.total_cmp(&w.programs[b].prestige))
+        .max_by(|&a, &b| w.programs[a].prestige.same_cmp(&w.programs[b].prestige))
         .unwrap();
     w.start_career(&legacy::you(), crate::world::seat::Job::College(top), 7);
     let mine = w.seat.and_then(|s| s.program).unwrap();

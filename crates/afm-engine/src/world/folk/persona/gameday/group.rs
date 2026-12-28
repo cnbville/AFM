@@ -17,6 +17,7 @@ use super::super::room::{Channel, Group, Present, Room, Seat};
 use super::super::talk::{self, z};
 use super::super::wants::Kind as PKind;
 use crate::player::Trait;
+use crate::same::Same;
 use crate::world::folk::scene::{self, Kind, Scene, Who};
 use crate::world::folk::{self as folk, Team, takeover, talks};
 use crate::world::{Stage, World};
@@ -65,7 +66,7 @@ pub fn leads(w: &World, s: &Scene) -> Vec<Them> {
             let caps: Vec<usize> = takeover::captains_of(w, team).into_iter().filter(|i| men.contains(i)).collect();
             if caps.is_empty() {
                 let lead = |i: usize| w.people[i].player.personality.traits.get(Trait::Leadership);
-                men.iter().copied().max_by(|a, b| lead(*a).total_cmp(&lead(*b))).into_iter().collect()
+                men.iter().copied().max_by(|a, b| lead(*a).same_cmp(&lead(*b))).into_iter().collect()
             } else {
                 caps
             }
@@ -310,7 +311,7 @@ pub fn read_of(w: &World, members: &[usize], pool: &[usize]) -> Vec<(Option<Stri
         .copied()
         .filter(|i| (pool.len() == members.len() || !members.contains(i)) && w.people[*i].mood < -0.1)
         .collect();
-    low.sort_by(|a, b| w.people[*a].mood.total_cmp(&w.people[*b].mood));
+    low.sort_by(|a, b| w.people[*a].mood.same_cmp(&w.people[*b].mood));
     let mut out = Vec::new();
     for i in low.into_iter().take(ASK_ABOUT) {
         let man = Them::Player(w.people[i].player.id);
@@ -324,7 +325,7 @@ pub fn read_of(w: &World, members: &[usize], pool: &[usize]) -> Vec<(Option<Stri
             .filter(|(_, k)| !k.is_empty())
             .max_by(|a, b| {
                 let e = |k: &[super::super::knows::Known]| k.iter().map(|x| x.eye).fold(0.0, f64::max);
-                e(&a.1).total_cmp(&e(&b.1))
+                e(&a.1).same_cmp(&e(&b.1))
             });
         let Some((m, known)) = best else { continue };
         let who = Them::Player(w.people[m].player.id);

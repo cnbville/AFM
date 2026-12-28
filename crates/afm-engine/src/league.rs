@@ -8,6 +8,7 @@
 use crate::player::PlayingTime;
 use crate::positions::{POSITION_COUNT, Position};
 use crate::rng::{Rng, clamp, round_half_up};
+use crate::same::Same;
 
 pub const NFL_TEAM_NAMES: [&str; 32] = [
     "Arizona Cardinals",
@@ -96,7 +97,7 @@ pub fn option_slots(pos: Position) -> DepthSlots {
 /// 31.
 pub fn leave_chance(pos: Position, age: f64) -> f64 {
     let past = age - crate::career::retire_age(pos);
-    0.19 + 0.22 / (1.0 + (-(past + 0.7) / 0.8).exp())
+    0.19 + 0.22 / (1.0 + (-(past + 0.7) / 0.8).same_exp())
 }
 
 /// Practice squad places per team.
@@ -158,7 +159,7 @@ impl Team {
     pub(crate) fn roster_ratings(&self, pos: Position) -> Vec<(f64, u32)> {
         let mut v: Vec<(f64, u32)> =
             self.depth[pos.index()].iter().filter(|m| m.on_roster()).map(|m| (m.rating, m.age)).collect();
-        v.sort_by(|a, b| b.0.total_cmp(&a.0));
+        v.sort_by(|a, b| b.0.same_cmp(&a.0));
         v
     }
 
@@ -215,7 +216,7 @@ pub fn demand(teams: &[Team]) -> [f64; POSITION_COUNT] {
 pub fn starter_lines(teams: &[Team]) -> [f64; POSITION_COUNT] {
     Position::ALL.map(|pos| {
         let mut v: Vec<f64> = teams.iter().filter_map(|t| t.weakest_starter(pos)).map(|x| x.0).collect();
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         v.get(v.len() / 2).copied().unwrap_or(crate::career::STARTER_LINE)
     })
 }
@@ -231,7 +232,7 @@ pub fn depth_lines(teams: &[Team]) -> Vec<Vec<f64>> {
             (slots.starters..slots.roster)
                 .map(|k| {
                     let mut v: Vec<f64> = held.iter().filter_map(|h| h.get(k)).map(|x| x.0).collect();
-                    v.sort_by(f64::total_cmp);
+                    v.sort_by(f64::same_cmp);
                     v.get(v.len() / 2).copied().unwrap_or(0.0)
                 })
                 .collect()
@@ -350,7 +351,7 @@ pub(crate) fn talent_of(team: &Team, rng: &mut Rng) -> f64 {
 /// after bad years.
 pub fn advance_league(teams: &mut [Team], rng: &mut Rng) {
     let mut strengths: Vec<f64> = teams.iter().map(Team::strength).collect();
-    strengths.sort_by(f64::total_cmp);
+    strengths.sort_by(f64::same_cmp);
     let bottom = strengths[7];
     for team in teams.iter_mut() {
         let weak = team.strength() <= bottom;
@@ -367,11 +368,11 @@ pub fn advance_league(teams: &mut [Team], rng: &mut Rng) {
         let talent = talent_of(team, rng);
         // The long snapper's own stream, seeded from the team as it stands.
         let state = team.depth.iter().flatten().map(|m| m.rating + m.age as f64).sum::<f64>();
-        let mut ls_rng = Rng::new(format!("nfl-long-snapper-{}-{}", team.id, state.to_bits()));
+        let mut ls_rng = Rng::new(format!("nfl-long-snapper-{}-{}", team.id, state.same_bits()));
         for pos in Position::ALL {
             let r: &mut Rng = if pos == Position::LS { &mut ls_rng } else { &mut *rng };
             let mut ranked = std::mem::take(&mut team.depth[pos.index()]);
-            ranked.sort_by(|x, y| y.rating.total_cmp(&x.rating));
+            ranked.sort_by(|x, y| y.rating.same_cmp(&x.rating));
             let mut kept: Vec<Member> = Vec::with_capacity(ranked.len() + 2);
             let mut open: Vec<usize> = Vec::new();
             for (slot, mut m) in ranked.into_iter().enumerate() {

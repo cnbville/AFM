@@ -32,6 +32,7 @@
 //! with your area man's why, and comes back on new news (Cain 2026-12-01).
 //! A closed lead's card stays on his file.
 
+use crate::same::Same;
 use std::collections::{HashMap, HashSet};
 
 use super::news::{self, News};
@@ -591,7 +592,7 @@ pub(crate) fn classes(w: &mut World) -> &Classes {
             }
         }
         for x in by.iter_mut().chain(ceil.iter_mut()) {
-            x.1.sort_by(|a, b| a.total_cmp(b));
+            x.1.sort_by(|a, b| a.same_cmp(b));
         }
         w.ground.classes = Classes { day: Some(d), by, ceil, kids };
     }

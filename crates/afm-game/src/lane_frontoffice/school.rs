@@ -10,6 +10,7 @@
 //! `school_grades` is a college player's: his term grades and hours.
 
 use afm_engine::calendar::data::{GradeCheck, hs_calendar};
+use afm_engine::same::Same;
 use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::folk::{self, boss};
@@ -111,7 +112,7 @@ fn mine(w: &World) -> Result<usize, String> {
 /// What a person weighs most, in words: his two biggest wants.
 fn wants_words(p: &SchoolPerson) -> String {
     let mut k: Vec<usize> = (0..4).collect();
-    k.sort_by(|&a, &b| p.wants[b].total_cmp(&p.wants[a]));
+    k.sort_by(|&a, &b| p.wants[b].same_cmp(&p.wants[a]));
     let say = |i: usize| match WANTS[i] {
         "wins" => "winning",
         "grades" => "grades",
@@ -213,7 +214,7 @@ fn office(w: &World) -> Result<Value, String> {
         .map(|(rank, &k)| {
             let (name, cost, _) = PROJECTS[k as usize];
             let done = b.done.iter().find(|x| x.1 == k).map(|x| x.0);
-            json!({ "k": k, "rank": rank + 1, "name": name, "cost": cost * 1.03f64.powi(year - 2026), "done": done })
+            json!({ "k": k, "rank": rank + 1, "name": name, "cost": cost * 1.03f64.same_powi(year - 2026), "done": done })
         })
         .collect();
     let t = &d.teaching;

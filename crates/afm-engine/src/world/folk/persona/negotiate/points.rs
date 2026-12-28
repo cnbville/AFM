@@ -24,6 +24,7 @@ use super::super::Them;
 use super::super::memory::Point;
 use crate::game::stats::StatLine;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::data::Division;
 use crate::world::folk::Team;
@@ -346,7 +347,7 @@ fn peers(w: &World, i: usize, s: &Stat) -> Vec<f64> {
     if v.iter().all(|&x| x == 0.0) {
         return Vec::new();
     }
-    v.sort_by(f64::total_cmp);
+    v.sort_by(f64::same_cmp);
     v
 }
 
@@ -441,7 +442,7 @@ pub fn named(w: &World, id: u32) -> Option<&'static Stat> {
         .points
         .iter()
         .filter(|p| p.with == Them::Player(id) && p.day.days_to(today) < KEEP_DAYS && p.pull > 0.0)
-        .max_by(|a, b| a.pull.total_cmp(&b.pull))
+        .max_by(|a, b| a.pull.same_cmp(&b.pull))
         .and_then(|p| STATS.iter().find(|s| s.key == p.key))
 }
 
@@ -613,7 +614,7 @@ pub fn recruit_read(w: &World, i: usize, j: usize, stated: &Stated) -> Option<(R
         if films.len() < 5 {
             return None;
         }
-        films.sort_by(f64::total_cmp);
+        films.sort_by(f64::same_cmp);
         let mid = films[films.len() / 2];
         return Some((RecruitPoint::Film, crate::world::recruiting::film_raw(p, &[]) < mid));
     }

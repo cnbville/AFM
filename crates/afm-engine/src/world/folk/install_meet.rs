@@ -27,6 +27,7 @@
 use super::scene::{self, Doc, DocRow, Kind as SceneKind, Scene, Who};
 use crate::calendar::{Date, Level, date_text};
 use crate::game::guide::{BaseFront, Firm, Guidelines, Want};
+use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::World;
 use crate::world::front_office::report::{self, Door};
@@ -185,7 +186,7 @@ pub(crate) fn read(w: &World, kind: Kind) -> Option<systems::Weighed> {
     let seed = systems::install_seed(w) ^ (t as u64) << 4 ^ 0x4A18;
     let know = &coach.systems.know;
     let pick =
-        (0..kind.common().len()).max_by(|&a, &b| know[kind.slot(a)].total_cmp(&know[kind.slot(b)])).unwrap_or(cur);
+        (0..kind.common().len()).max_by(|&a, &b| know[kind.slot(a)].same_cmp(&know[kind.slot(b)])).unwrap_or(cur);
     let read = (0..n)
         .map(|i| (i, kind.slot(i)))
         .map(|(i, s)| (i, value[s] + read_sd * key_normal(seed, (c as u64) << 8 | s as u64)))

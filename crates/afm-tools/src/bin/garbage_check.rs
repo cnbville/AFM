@@ -8,6 +8,7 @@ use afm_engine::game::stats::{GameStats, PlayType};
 use afm_engine::game::{GameTeam, OffScheme, quick_game};
 use afm_engine::player::Level;
 use afm_engine::rng::Rng;
+use afm_engine::same::Same;
 use afm_tools::league::test_team;
 use rayon::prelude::*;
 use serde_json::Value;
@@ -222,7 +223,7 @@ fn main() {
     }
     let n = margins.len() as f64;
     let mean = margins.iter().sum::<f64>() / n;
-    let msd = (margins.iter().map(|m| (m - mean).powi(2)).sum::<f64>() / n).sqrt();
+    let msd = (margins.iter().map(|m| (m - mean).same_powi(2)).sum::<f64>() / n).sqrt();
     let share = |t: f64| 100.0 * margins.iter().filter(|m| m.abs() >= t).count() as f64 / n;
     println!(
         "{:?}: {} games in {:.1}s, quality sd {sd}; final margin sd {:.1}, 28+ {:.1}%, 40+ {:.1}%, 60+ {:.1}%; {:.2} garbage-time calls a game",

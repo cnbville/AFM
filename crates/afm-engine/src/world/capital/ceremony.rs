@@ -19,6 +19,7 @@
 
 use super::rooms::Room;
 use crate::calendar::{Date, Level, Loudness, Weekday};
+use crate::same::Same;
 use crate::world::{Stage, World};
 
 /// The three moments.
@@ -171,7 +172,7 @@ pub fn reaction(w: &World, i: usize, rooms: u16) -> Reaction {
     let first = p.name.split_whitespace().next().unwrap_or(&p.name).to_string();
     let inside: Vec<Room> = Room::ALL.into_iter().filter(|r| rooms & r.bit() != 0).collect();
     let strength: f64 = inside.iter().map(|&r| wants[r as usize]).sum();
-    let best = inside.iter().copied().max_by(|&a, &b| wants[a as usize].total_cmp(&wants[b as usize]).then(b.cmp(&a)));
+    let best = inside.iter().copied().max_by(|&a, &b| wants[a as usize].same_cmp(&wants[b as usize]).then(b.cmp(&a)));
     let top = super::tour::top(&wants);
     let room = best.unwrap_or(top);
     let words = if strength >= 0.45 {
@@ -195,7 +196,7 @@ pub(crate) fn hold(w: &mut World, k: usize) {
             None => by.push((y.donor, y.total)),
         }
     }
-    by.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    by.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     let namer = w.capital.names.iter().find(|n| n.drive == c.drive && n.room.is_none() && n.up()).cloned();
     if let Some(n) = &namer
         && let Some(k) = by.iter().position(|b| b.0 == n.donor)

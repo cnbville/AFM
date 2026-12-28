@@ -18,6 +18,7 @@ use crate::game::guide::{self, BaseFront, Firm, Guidelines, Pace, Want};
 use crate::game::playbook::Personnel;
 use crate::game::{GameTeam, OffScheme, Shell};
 use crate::rng::clamp;
+use crate::same::Same;
 
 /// How firm a head coach is by nature: one who moulds every habit to his
 /// system holds his staff to it; one who adapts to his people lets them
@@ -37,7 +38,7 @@ fn firmness(w: &World, head: usize) -> Firm {
 /// of the rest (a real leaning, not a coin flip).
 fn leaning(know: &PerSystem, kind: Kind) -> Option<usize> {
     let mut v: Vec<(usize, f64)> = kind.common().iter().enumerate().map(|(i, &s)| (i, know[s])).collect();
-    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1));
     let (best, k) = v[0];
     let next = v.get(1).map_or(0.0, |x| x.1);
     (k >= 0.8 && k - next >= 0.15).then_some(best)
@@ -93,7 +94,7 @@ pub fn head_guidelines(w: &World, head: Option<usize>, level: Level) -> Guidelin
     }
     // A line or backs coach by background wants to run it; a quarterback
     // or receivers coach to throw it.
-    let best = (0..Kind::Offense.common().len()).max_by(|&a, &b| know[a].total_cmp(&know[b]));
+    let best = (0..Kind::Offense.common().len()).max_by(|&a, &b| know[a].same_cmp(&know[b]));
     let best_off = if option { OffScheme::Option } else { best.map_or(OffScheme::WestCoast, |o| OFFENSES[o]) };
     let own_run = 1.0 - guide::habit_pass(college, best_off, 10.0);
     let lean = match c.came_up {
@@ -252,7 +253,7 @@ pub(crate) fn install_wanted(g: &Guidelines, kind: Kind, i: usize) -> bool {
 pub(crate) fn wanted_install(g: &Guidelines, mut inst: super::systems::Installed) -> super::systems::Installed {
     for kind in Kind::ALL {
         let n = kind.slots().len();
-        let best = (0..n).max_by(|&a, &b| install_bonus(g, kind, a).total_cmp(&install_bonus(g, kind, b)));
+        let best = (0..n).max_by(|&a, &b| install_bonus(g, kind, a).same_cmp(&install_bonus(g, kind, b)));
         if let Some(i) = best.filter(|&i| install_wanted(g, kind, i)) {
             inst.put(kind, i);
         }
@@ -284,7 +285,7 @@ fn man_fit(w: &World, dc: Option<usize>, shell: Shell, g: &Guidelines) -> f64 {
     let alt = if d > 0.0 {
         2
     } else {
-        [0usize, 1, 3].into_iter().max_by(|&a, &b| know[7 + a].total_cmp(&know[7 + b])).unwrap_or(0)
+        [0usize, 1, 3].into_iter().max_by(|&a, &b| know[7 + a].same_cmp(&know[7 + b])).unwrap_or(0)
     };
     if alt == inst {
         return 1.0;

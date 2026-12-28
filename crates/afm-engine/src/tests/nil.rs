@@ -3,6 +3,7 @@
 
 use super::legacy::seat;
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::front_office::college::{
     MoneyKind, Mood, budget, clear_deals, collective_deals, deal_of, fill_deals, offer, race, reaction, set_deal,
     set_promise, set_usual_deals, stage_board, usual_deals, weighed_offer,
@@ -146,7 +147,7 @@ fn every_nil_dollar_is_yours_and_your_deals_stand() {
     w.front_office.set_owner(Duty::Nil, Owner::Staff);
     assert_eq!(w.front_office.owner(Duty::Nil), Owner::You);
     fill_deals(&mut w);
-    let (id, usual) = usual_deals(&w, j).into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
+    let (id, usual) = usual_deals(&w, j).into_iter().max_by(|a, b| a.1.same_cmp(&b.1)).unwrap();
     // A collective deal of yours, cleared by NIL Go.
     let b = budget(&w, j);
     let (_, old_c) = deal_of(&w, id).unwrap();
@@ -204,7 +205,7 @@ fn inherited_signees_old_desks_and_screens_keep_their_money() {
     let k = (0..w.people.len())
         .filter(|&i| w.people[i].stage == Stage::HighSchool && w.people[i].class_of == class)
         .filter(|&i| usual_of(&w, i) > 500.0)
-        .min_by(|&a, &b| usual_of(&w, a).total_cmp(&usual_of(&w, b)))
+        .min_by(|&a, &b| usual_of(&w, a).same_cmp(&usual_of(&w, b)))
         .unwrap();
     assert!(usual_of(&w, k) > 500.0, "a senior worth the old staff's money: {}", usual_of(&w, k));
     let signee = w.people[k].player.id;
@@ -221,7 +222,7 @@ fn inherited_signees_old_desks_and_screens_keep_their_money() {
     assert!(had.is_some_and(|x| x.1 + x.2 > 0.0), "the old staff's usual money: {had:?}");
     assert_eq!(w.front_office.college.nil_rev, NIL_REV, "a new desk is on the new rules");
     // The roster you inherit keeps the old staff's deals.
-    let (id, usual) = usual_deals(&w, j).into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
+    let (id, usual) = usual_deals(&w, j).into_iter().max_by(|a, b| a.1.same_cmp(&b.1)).unwrap();
     assert!(
         usual > 0.0 && (deal_of(&w, id).unwrap().0 - usual).abs() <= 250.0,
         "{:?} against {usual}",
@@ -342,7 +343,7 @@ fn deal_answers(house: bool) {
     let (mut w, j) = college(house);
     // His answers, not the pot: no budget limit.
     w.set_sandbox_switch(crate::world::sandbox::Switch::NilBudget, true);
-    let (id, usual) = usual_deals(&w, j).into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
+    let (id, usual) = usual_deals(&w, j).into_iter().max_by(|a, b| a.1.same_cmp(&b.1)).unwrap();
     assert!(usual > 25_000.0, "{usual}");
     let i = w.people.iter().position(|p| p.player.id == id).unwrap();
     let lean = w.people[i].cal.lean;
@@ -422,14 +423,14 @@ fn the_clear_top_offer_counts_once_more_by_its_ratio() {
     assert_eq!(rec::top_money(w, 80_000.0, 100_000.0), 0.0);
     // Double is double at $40K or at $400K.
     let (small, big) = (rec::top_money(w, 80_000.0, 40_000.0), rec::top_money(w, 800_000.0, 400_000.0));
-    assert!((small - big).abs() < 1e-12 && (small - w * 2f64.ln()).abs() < 1e-12, "{small} {big}");
+    assert!((small - big).abs() < 1e-12 && (small - w * 2f64.same_ln()).abs() < 1e-12, "{small} {big}");
     // No limit: ten times the next offer counts ln 10, more than three times.
-    assert!((rec::top_money(w, 1.0e6, 100_000.0) - w * 10f64.ln()).abs() < 1e-12);
+    assert!((rec::top_money(w, 1.0e6, 100_000.0) - w * 10f64.same_ln()).abs() < 1e-12);
     assert!(rec::top_money(w, 1.0e6, 100_000.0) > rec::top_money(w, 300_000.0, 100_000.0));
     assert!(rec::top_money(w, 1.0e8, 100_000.0) > rec::top_money(w, 1.0e7, 100_000.0));
     // A multiple of pocket money is no multiple: the next offer reads as $10,000 at least.
     assert_eq!(rec::top_money(w, 9_000.0, 500.0), 0.0);
-    assert!((rec::top_money(w, 20_000.0, 500.0) - w * 2f64.ln()).abs() < 1e-12);
+    assert!((rec::top_money(w, 20_000.0, 500.0) - w * 2f64.same_ln()).abs() < 1e-12);
     // The hungrier, the steeper; a kid who weighs money less feels a clear
     // multiple as the usual recruit does; a transfer's heavier weight carries over.
     assert!(rec::top_money_weight(0.26, 1.0) > 2.5 * w);
@@ -536,17 +537,17 @@ fn double_the_money_moves_a_recruit_more_than_the_dollars_alone() {
     // Matching the best money earns nothing extra; double earns ln 2 of his
     // lift on top of the dollars; six times ln 6, with no limit.
     assert!((same[0] - none[0] - dollars(best)).abs() < 1e-9);
-    assert!((double[0] - same[0] - (dollars(2.0 * best) - dollars(best)) - lift * 2f64.ln()).abs() < 1e-9);
-    assert!((six[0] - same[0] - (dollars(6.0 * best) - dollars(best)) - lift * 6f64.ln()).abs() < 1e-9);
+    assert!((double[0] - same[0] - (dollars(2.0 * best) - dollars(best)) - lift * 2f64.same_ln()).abs() < 1e-9);
+    assert!((six[0] - same[0] - (dollars(6.0 * best) - dollars(best)) - lift * 6f64.same_ln()).abs() < 1e-9);
     // The school that paid the most led the money until you topped it.
     let rich = if money[0] > money[1] { 1 } else { 2 };
-    assert!((none[rich] - double[rich] - lift * (best / next).ln()).abs() < 1e-9);
+    assert!((none[rich] - double[rich] - lift * (best / next).same_ln()).abs() < 1e-9);
     assert!((none[3 - rich] - double[3 - rich]).abs() < 1e-12, "the third school never led the money");
     // His reasons still add up to the appeal, with the lift under money.
     set_promise(&mut w, id, Some(2.0 * best), None).unwrap();
     let parts = rec::reason_parts(&w, i, j, None);
     assert!((parts.iter().map(|x| x.0).sum::<f64>() - rec::appeal(&w, i, j, None)).abs() < 1e-9);
-    assert!((parts[2].0 - dollars(2.0 * best) - lift * 2f64.ln()).abs() < 1e-9, "{}", parts[2].0);
+    assert!((parts[2].0 - dollars(2.0 * best) - lift * 2f64.same_ln()).abs() < 1e-9, "{}", parts[2].0);
     // Double the field may be enough for him to commit on the spot (the
     // satisfaction bar); his commitment's hold then adds to it.
     let now = rec::appeal(&w, i, j, None);
@@ -803,12 +804,12 @@ fn a_college_players_pay_reads_his_play_and_the_interior_line_costs_less() {
     // Stars fade: a two-star starter is 0.6 of a four-star at the same play
     // (the square root before gave 0.28); a freshman keeps the full read.
     let r = w(P::WR, 2, 0.0) / w(P::WR, 4, 0.0);
-    assert!((r - 0.08f64.powf(0.2)).abs() < 1e-9, "{r}");
+    assert!((r - 0.08f64.same_powf(0.2)).abs() < 1e-9, "{r}");
     let fresh = rec::nil_weight(None, P::WR, 2, 0.0) / rec::nil_weight(None, P::WR, 4, 0.0);
     assert!((fresh - 0.08).abs() < 1e-9, "{fresh}");
     // Ten points of play over the level's starters: 3% a point.
     let up = w(P::CB, 3, 10.0) / w(P::CB, 3, 0.0);
-    assert!((up - 0.3f64.exp()).abs() < 1e-9, "{up}");
+    assert!((up - 0.3f64.same_exp()).abs() < 1e-9, "{up}");
     // The interior line: guards and centers 0.58 of an offensive tackle,
     // defensive tackles 0.73 of an edge rusher.
     assert!((w(P::IOL, 3, 0.0) / w(P::OT, 3, 0.0) - 0.58).abs() < 1e-9);
@@ -931,12 +932,12 @@ fn a_mans_standing_in_the_share_is_his_own() {
     assert!((rec::share_standing(&w.people[i], 1, season, &bars) - star_bid_at(3.5)).abs() < 1e-12);
     // A starter: 3% a point over the median starter, with the market's floor.
     w.people[i].player.history.last_mut().unwrap().level = Level::FBS;
-    assert!((standing(&w) - (BID_PLAY * 10.0).exp()).abs() < 1e-12);
+    assert!((standing(&w) - (BID_PLAY * 10.0).same_exp()).abs() < 1e-12);
     w.people[i].last_performance = OptF64::some(20.0);
-    assert!((standing(&w) - (BID_PLAY * -15.0).exp()).abs() < 1e-12);
+    assert!((standing(&w) - (BID_PLAY * -15.0).same_exp()).abs() < 1e-12);
     // A backup going into his third year or later: two fifths of a
     // starter's standing at his play, half a point ahead of last season.
-    let bench = |edge: f64| 0.4 * (BID_PLAY * edge.max(-15.0)).exp();
+    let bench = |edge: f64| 0.4 * (BID_PLAY * edge.max(-15.0)).same_exp();
     w.people[i].last_role = Some(R::Backup);
     w.people[i].last_performance = OptF64::some(60.5);
     w.people[i].class_of = season - 2;
@@ -956,11 +957,11 @@ fn a_mans_standing_in_the_share_is_his_own() {
     assert!((standing(&w) - bench(-15.0)).abs() < 1e-9);
     w.people[i].last_performance = OptF64::some(80.0);
     assert!((standing(&w) - bench(24.5)).abs() < 1e-9);
-    assert!(standing(&w) < (BID_PLAY * 20.0).exp(), "under a starter who plays as he does");
+    assert!(standing(&w) < (BID_PLAY * 20.0).same_exp(), "under a starter who plays as he does");
     // A transfer is read in the place he landed.
     w.people[i].cal.nil_role = Some((R::Starter, 0.0));
     w.people[i].last_performance = OptF64::some(64.0);
-    assert!((standing(&w) - (BID_PLAY * 4.0).exp()).abs() < 1e-12);
+    assert!((standing(&w) - (BID_PLAY * 4.0).same_exp()).abs() < 1e-12);
     // A season he sat out reads his stars again.
     w.people[i].last_performance = OptF64::NONE;
     assert!((standing(&w) - star_bid(3)).abs() < 1e-12);
@@ -1319,7 +1320,7 @@ fn a_deal_holder_takes_his_place_and_his_share_by_standing() {
     };
     let open = split(&|_| rec::NilHeld::None);
     // The best-standing man the school pays, and the worst man of all.
-    let top = (0..roster.len()).max_by(|&a, &b| open[a].school.total_cmp(&open[b].school)).unwrap();
+    let top = (0..roster.len()).max_by(|&a, &b| open[a].school.same_cmp(&open[b].school)).unwrap();
     let out = (0..roster.len()).find(|&k| !open[k].paid).expect("a man outside the paid set");
     let share = open[top].school;
     assert!(share > 0.0);
@@ -1390,7 +1391,7 @@ fn a_recruits_stars_read_at_the_schools_level() {
 fn kept_medians_are_fresh() {
     use crate::player::{Level, PlayingTime as R};
     use crate::world::folk::Team;
-    let bits = |m: &rec::Medians| m.iter().flatten().map(|x| x.to_bits()).collect::<Vec<_>>();
+    let bits = |m: &rec::Medians| m.iter().flatten().map(|x| x.same_bits()).collect::<Vec<_>>();
     let mut w = seat("scholarship");
     let j = crate::world::front_office::program(&w).expect("a college seat");
     // Starters with a college season on file, so the medians have bars.
@@ -1461,7 +1462,7 @@ fn kept_medians_are_fresh() {
 #[test]
 fn screen_reads_are_fresh() {
     use crate::player::{Level, PlayingTime as R};
-    let bits = |m: &rec::Medians| m.iter().flatten().map(|x| x.to_bits()).collect::<Vec<_>>();
+    let bits = |m: &rec::Medians| m.iter().flatten().map(|x| x.same_bits()).collect::<Vec<_>>();
     let mut w = seat("scholarship");
     let j = crate::world::front_office::program(&w).expect("a college seat");
     // Moved by hand, noted as the world's writers note a move: a coach's
@@ -1575,7 +1576,7 @@ fn the_payday_keeps_who_got_nothing() {
     clear_deals(&mut w).unwrap();
     let year = w.today.year();
     let mut split = desk::splits_for(&w, j, year);
-    split.sort_by(|a, b| (b.1 + b.2).total_cmp(&(a.1 + a.2)));
+    split.sort_by(|a, b| (b.1 + b.2).same_cmp(&(a.1 + a.2)));
     // The best man is paid in full, the next three get nothing: one is
     // leaving through the portal, one walked on.
     let (paid, upset, leaving, walk_on) = (split[0], split[1], split[2], split[3]);

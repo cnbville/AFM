@@ -4,6 +4,7 @@
 //! under 500 miles, 500-1,000, 1,000+), against 2025 rosters.
 //! Usage: home_bands <world file> [first class]: with a class, only the
 //! players of that class and later (the ones a variant recruited).
+use afm_engine::same::Same;
 use afm_engine::world::data::Division;
 use afm_engine::world::geo;
 use std::collections::BTreeMap;
@@ -146,7 +147,7 @@ fn main() {
     for (s, real) in REAL_STAY {
         let (n, k) = stay.get(s).copied().unwrap_or((0, 0));
         let x = 100.0 * k as f64 / n.max(1) as f64;
-        err += (x - real).powi(2);
+        err += (x - real).same_powi(2);
         let share = real_signees.get(s).map_or(f64::NAN, |v| 100.0 * v / real_all.max(1.0));
         println!(
             "from {s}: {n:5} FBS players ({:4.1}% of FBS, real {share:4.1}%), {x:3.0}% stay (real {real:.0})",

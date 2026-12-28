@@ -21,6 +21,7 @@ use super::Holder;
 use super::people::{self, Who};
 use super::standing;
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::World;
 
@@ -132,7 +133,7 @@ pub(crate) fn spread_words(
             .filter(|(_, c)| big || w.ground.get(*c, ph).is_some())
             .map(|(h, c)| (talent.get(h).copied().unwrap_or(1.0), c))
             .collect();
-        cands.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        cands.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         for (_, c) in cands.into_iter().take(AREA_MAX) {
             if out.iter().any(|t| t.to == c && !t.close) {
                 continue;

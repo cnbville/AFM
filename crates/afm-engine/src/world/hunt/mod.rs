@@ -32,6 +32,7 @@ pub mod generational;
 use crate::calendar::date_text;
 use crate::calendar::{Date, Event, Kind as CalKind, Level, Loudness, Weekday};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::data::Division;
 use crate::world::scouting::readers::{self, Staff};
 use crate::world::scouting::{self as sc, Kind};
@@ -459,7 +460,7 @@ pub fn heat(w: &World, h: &Hunt) -> (f64, Vec<Signal>) {
                 v.push(Signal {
                     date: h.since,
                     what: format!("{} off-season weeks around him", h.contact),
-                    weight: 1.0 - 0.97f64.powi(h.contact as i32),
+                    weight: 1.0 - 0.97f64.same_powi(h.contact as i32),
                 });
             }
         }
@@ -471,7 +472,7 @@ pub fn heat(w: &World, h: &Hunt) -> (f64, Vec<Signal>) {
         v.push(Signal {
             date: h.since.add(91),
             what: format!("Word gets around ({quarters} season{})", if quarters == 1 { "" } else { "s" }),
-            weight: 1.0 - 0.95f64.powi(quarters),
+            weight: 1.0 - 0.95f64.same_powi(quarters),
         });
     }
     let hidden: f64 = v.iter().map(|s| 1.0 - s.weight.clamp(0.0, 1.0)).product();
@@ -748,7 +749,7 @@ fn door(w: &mut World, h: &Hunt) {
     let weeks = (8.0 - 0.3 * (ego - 10.0) + 0.3 * (loyal - 10.0)).round().clamp(4.0, 12.0) as u8;
     w.hunt.yours.as_mut().unwrap().cold = cold;
     if cold >= weeks {
-        names.sort_by(|a, b| b.0.total_cmp(&a.0));
+        names.sort_by(|a, b| b.0.same_cmp(&a.0));
         let top: Vec<&str> = names.iter().take(3).map(|x| w.program_name(x.1)).collect();
         let name = h.name.clone();
         close(w, End::Refused, format!("{name} told your staff to stop calling: his list is {}.", top.join(", ")));

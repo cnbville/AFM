@@ -11,6 +11,7 @@
 //!
 //! Everything a look leaves behind is a 12-byte `SeatLook` by player id.
 
+use crate::same::Same;
 use std::collections::BTreeMap;
 
 use super::readers::{self, COACH, PERSONNEL, Staff};
@@ -345,7 +346,7 @@ pub fn watch(w: &World, prog: usize) -> Vec<usize> {
             scored.push((s, i));
         }
     }
-    scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    scored.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let n = match p.division {
         crate::world::data::Division::FBS => 320,
         crate::world::data::Division::FCS => 200,
@@ -634,7 +635,7 @@ fn nfl_day(w: &mut World, t: usize, d: Date) {
             })
             .map(|(_, p)| (p.cal.draft_read.map_or(p.last_performance.get().unwrap_or(0.0), |r| r.score), p.player.id))
             .collect();
-        small.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        small.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         let areas: Vec<usize> = w.clubs.get(t).map_or(Vec::new(), |c| {
             c.scouts
                 .iter()
@@ -686,7 +687,7 @@ fn league_day(w: &mut World, fr: usize, d: Date) {
     let draft = cfl::coming_draft(w);
     let mut class: Vec<(f64, usize)> =
         cfl::class(w, draft, false).into_iter().map(|i| (cfl::consensus(w, i), i)).collect();
-    class.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    class.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let id_of = |w: &World, i: usize| w.people[i].player.id;
     let week = (d.0 / 7) as usize;
     let scouts = w.others.teams.get(fr).map_or(0, |c| c.scouts.len());
@@ -781,7 +782,7 @@ fn cross_check_week(w: &mut World, t: usize, k: u8, d: Date) {
         .filter(|(id, _)| !files.get(id).is_some_and(|f| f.iter().any(|l| l.who == k)))
         .map(|(id, g)| (g, id))
         .collect();
-    top.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    top.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let kind = if role == Role::Director { LookKind::Director } else { LookKind::CrossCheck };
     for (j, &(_, id)) in top.iter().take(3).enumerate() {
         club_look(w, t, id, k, kind, d.add(j as i32));
@@ -844,7 +845,7 @@ fn top_of_group(w: &World, g: u8, n: usize) -> Vec<u32> {
         .filter(|&(i, p)| crate::world::coach::Group::of(p.player.position) as u8 == g && window.listed(w, i))
         .filter_map(|(_, p)| p.cal.draft_read.map(|r| (r.score, p.player.id)))
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.truncate(n);
     v.into_iter().map(|x| x.1).collect()
 }
@@ -1212,7 +1213,7 @@ pub(crate) fn recruits_where(
             Look::Projection => (projection_score(w, prog, i, bar), i),
         })
         .collect();
-    scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    scored.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     scored.truncate(400);
     scored.into_iter().map(|x| x.1).collect()
 }

@@ -29,6 +29,7 @@ use super::super::nfl_year::NflTeamSeason;
 use super::super::program::ProgramSeason;
 use super::super::schedule::GameKind;
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::folk::Team;
 
 /// The heat's bend: the fit reads 1 - e^(-heat / 0.4), so heat past about
@@ -175,7 +176,7 @@ impl Read {
             3 => 1.0 / 3.0,
             _ => 0.0,
         };
-        let hot = 1.0 - (-self.read.max(0.0) / HEAT_SCALE).exp();
+        let hot = 1.0 - (-self.read.max(0.0) / HEAT_SCALE).same_exp();
         let mut z = INTERCEPT + shift + HEAT * hot + PROVE_IT * self.pressed * hot;
         z += (1.0 - self.fresh)
             * match self.season_no {
@@ -196,7 +197,7 @@ impl Read {
             None => 0.0,
         };
         z += weight * (PROGRESS * clamp(self.gain, -0.3, 0.3) / 0.3 + PROGRESS_SEEN * self.seen);
-        1.0 / (1.0 + (-z).exp())
+        1.0 / (1.0 + (-z).same_exp())
     }
 
     /// The read: the heat after what he had (wins over the roster's
@@ -229,7 +230,7 @@ fn heat_of(standing: bar::Standing, mark: f64) -> (f64, f64) {
 
 /// A title's weight in the legacy shield, `ago` seasons on.
 fn faded(ago: i32) -> f64 {
-    LEGACY_FADE.powi(ago.max(0)).max(LEGACY_FLOOR)
+    LEGACY_FADE.same_powi(ago.max(0)).max(LEGACY_FLOOR)
 }
 
 /// What coach `c`'s titles with `team` before season `year` are worth to him

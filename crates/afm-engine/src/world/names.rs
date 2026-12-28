@@ -3,6 +3,7 @@
 //! People are always generated. Programs use their real names in `Real` mode;
 //! `Fictional` swaps every name but keeps the same towns, sizes and strength.
 
+use crate::same::Same;
 use std::sync::LazyLock;
 
 use super::ethnicity::Ethnicity;
@@ -323,7 +324,7 @@ pub fn asian_origin_of(surname: &str) -> Option<&'static str> {
 pub fn asian_group_of(surname: &str) -> Option<Ethnicity> {
     let s = surname.split('-').next().unwrap_or(surname);
     let by = ASIAN_SURNAME_GROUPS.get(s)?;
-    let k = (0..3).max_by(|&a, &b| by[a].total_cmp(&by[b]))?;
+    let k = (0..3).max_by(|&a, &b| by[a].same_cmp(&by[b]))?;
     (by[k] > 0.0).then_some(Ethnicity::ASIAN[k])
 }
 

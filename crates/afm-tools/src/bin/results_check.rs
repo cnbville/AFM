@@ -26,6 +26,7 @@
 //! kept_games_fit (kept and kept_games with the season weighed by the
 //! fit's noise alone, as before minor bug 367).
 
+use afm_engine::same::Same;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -42,14 +43,14 @@ fn mean(v: &[f64]) -> f64 {
 
 fn sd(v: &[f64]) -> f64 {
     let m = mean(v);
-    (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len().max(1) as f64).sqrt()
+    (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / v.len().max(1) as f64).sqrt()
 }
 
 fn pct(v: &mut [f64], q: f64) -> f64 {
     if v.is_empty() {
         return f64::NAN;
     }
-    v.sort_by(f64::total_cmp);
+    v.sort_by(f64::same_cmp);
     v[((v.len() - 1) as f64 * q).round() as usize]
 }
 
@@ -160,7 +161,7 @@ fn main() {
             .filter(|(_, c)| c.division == Division::FBS)
             .map(|(i, c)| (i, c.prestige))
             .collect();
-        fbs.sort_by(|a, b| b.1.total_cmp(&a.1));
+        fbs.sort_by(|a, b| b.1.same_cmp(&a.1));
         let now_top: Vec<usize> = fbs.iter().take(10).map(|x| x.0).collect();
         top10.insert(season, if last_top.is_empty() { now_top.clone() } else { last_top.clone() });
         last_top = now_top;
@@ -181,7 +182,7 @@ fn main() {
                 k[3] += x.np as f64;
                 k[4] += (x.np * x.cp) as f64;
                 k[5] += ((x.n - x.np) * x.c) as f64;
-                k[6] += (x.applied as f64).powi(2);
+                k[6] += (x.applied as f64).same_powi(2);
                 k[7] += (x.v as f64).max(1.0);
                 let before = p.player.attributes.get(Read::from_index(x.read as usize).attr()) - x.applied as f64;
                 let band = (before / 10.0).floor().max(0.0) as usize;
@@ -189,7 +190,7 @@ fn main() {
                     by_band.entry((h.level as usize, p.player.position.index(), x.read as usize, band)).or_default();
                 b[0] += 1.0;
                 b[1] += x.applied as f64;
-                b[2] += (x.applied as f64).powi(2);
+                b[2] += (x.applied as f64).same_powi(2);
                 b[3] += (x.v as f64).max(1.0);
                 b[4] += x.n as f64;
             }
@@ -488,7 +489,7 @@ fn main() {
     );
     for l in [Level::FBS, Level::NFL] {
         let mut v: Vec<_> = by_read.iter().filter(|(k, x)| k.0 == l as usize && x[0] >= 200.0).collect();
-        v.sort_by(|a, b| (b.1[1] / b.1[0]).abs().total_cmp(&(a.1[1] / a.1[0]).abs()).then(a.0.cmp(b.0)));
+        v.sort_by(|a, b| (b.1[1] / b.1[0]).abs().same_cmp(&(a.1[1] / a.1[0]).abs()).then(a.0.cmp(b.0)));
         let dt = Position::DT.index();
         let shown: Vec<_> = v.iter().take(12).chain(v.iter().skip(12).filter(|x| x.0.1 == dt)).collect();
         for (k, x) in shown {
@@ -665,7 +666,7 @@ fn main() {
         let mut pooled: Vec<(usize, f64, f64, f64)> = Vec::new();
         for (k, x) in halves {
             let (lo, hi) = (x[1] / x[0], x[4] / x[3]);
-            let var = |n: f64, s: f64, ss: f64| ((ss / n - (s / n).powi(2)) * n / (n - 1.0).max(1.0)).max(0.0);
+            let var = |n: f64, s: f64, ss: f64| ((ss / n - (s / n).same_powi(2)) * n / (n - 1.0).max(1.0)).max(0.0);
             let se2 = var(x[0], x[1], x[2]) / x[0] + var(x[3], x[4], x[5]) / x[3];
             println!(
                 "| {} | {}-{} | {:.0} | {:+.3} | {:.0} | {:+.3} | {:+.3} | {:.3} |",
@@ -789,12 +790,12 @@ fn main() {
     println!("\n## Program spread (FBS prestige at the end)\n");
     let mut pr: Vec<f64> = w.programs.iter().filter(|c| c.division == Division::FBS).map(|c| c.prestige).collect();
     let (m, s) = (mean(&pr), sd(&pr));
-    pr.sort_by(|a, b| b.total_cmp(a));
+    pr.sort_by(|a, b| b.same_cmp(a));
     println!("{} FBS programs: mean {m:.3}, sd {s:.3}, top 10 mean {:.3}.", pr.len(), mean(&pr[..pr.len().min(10)]));
 
     println!("\n## The players results moved most in a season\n");
     let mut moved: Vec<&Seen> = rows.iter().filter(|x| x.r.results.get().is_some()).collect();
-    moved.sort_by(|x, y| y.r.results.get().unwrap_or(0.0).total_cmp(&x.r.results.get().unwrap_or(0.0)));
+    moved.sort_by(|x, y| y.r.results.get().unwrap_or(0.0).same_cmp(&x.r.results.get().unwrap_or(0.0)));
     let show = |x: &Seen| {
         let p = &w.people[x.who];
         let mut ev: Vec<&str> = Vec::new();

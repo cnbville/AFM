@@ -10,6 +10,7 @@
 //! high school classes and its colleges' worth of players for a year, its
 //! time and the memory it adds (a minute or two).
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap};
 use std::time::Instant;
 
@@ -181,6 +182,6 @@ fn cost() {
 
 fn median(v: impl Iterator<Item = f64>) -> f64 {
     let mut v: Vec<f64> = v.collect();
-    v.sort_by(f64::total_cmp);
+    v.sort_by(f64::same_cmp);
     v.get(v.len() / 2).copied().unwrap_or(0.0)
 }

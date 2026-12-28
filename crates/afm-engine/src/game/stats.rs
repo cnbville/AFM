@@ -3,6 +3,7 @@
 //! roll up into season and career totals.
 
 use super::sim::{FoulKind, Injury, Move};
+use crate::same::Same;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum PlayType {
@@ -1318,7 +1319,7 @@ pub fn xcomp_features(air: f64, sep: f64, pressured: bool) -> [f64; XCOMP_TERMS]
 /// pressure.
 pub fn expected_completion_at(level: crate::player::Level, air: f64, sep: f64, pressured: bool) -> f64 {
     let z: f64 = XCOMP[level as usize].iter().zip(xcomp_features(air, sep, pressured)).map(|(b, x)| b * x).sum();
-    1.0 / (1.0 + (-z).exp())
+    1.0 / (1.0 + (-z).same_exp())
 }
 
 /// A team's game (8.3, team and unit). A field a later file lacks reads as

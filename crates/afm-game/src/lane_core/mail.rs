@@ -22,6 +22,7 @@
 //! [`letter`] and add answers made with [`answer`].
 
 use afm_engine::calendar::date_text;
+use afm_engine::same::Same;
 use std::collections::{HashMap, HashSet};
 
 use afm_engine::calendar::{Date, Event, Kind, Level as CalLevel, Loudness, Weekday};
@@ -2102,7 +2103,7 @@ fn games_mail(pen: &mut Pen, from: Date, to: Date) {
             |id: u32| views::person_index(w, id).map_or(format!("#{id}"), |i| links::player(id, &w.people[i].name));
         let lines = &s.players[side];
         let best = |f: &dyn Fn(&afm_engine::game::stats::StatLine) -> f64| {
-            lines.iter().filter(|(_, l)| f(l) > 0.0).max_by(|a, b| f(a.1).total_cmp(&f(b.1))).map(|(&id, l)| (id, l))
+            lines.iter().filter(|(_, l)| f(l) > 0.0).max_by(|a, b| f(a.1).same_cmp(&f(b.1))).map(|(&id, l)| (id, l))
         };
         let mut leaders = Vec::new();
         let mut ids = Vec::new();
@@ -2608,7 +2609,7 @@ fn standouts(pen: &mut Pen, d: Date) {
     if rows.is_empty() {
         return;
     }
-    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    rows.sort_by(|a, b| b.0.same_cmp(&a.0));
     rows.truncate(12);
     let mut m = pen.memo(
         &format!("standouts|{}", d.0),

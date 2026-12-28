@@ -14,6 +14,7 @@ use afm_engine::attributes::Attr;
 use afm_engine::calendar::Date;
 use afm_engine::career::{CohortOptions, watch_cohort};
 use afm_engine::player::{Level, Player};
+use afm_engine::same::Same;
 use afm_engine::world::{Stage, World};
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -149,7 +150,7 @@ fn levels(w: &World, year: i32) {
         by.entry(level).or_default().push(p.player.overall());
     }
     for (level, mut v) in by {
-        v.sort_by(|a, b| b.total_cmp(a));
+        v.sort_by(|a, b| b.same_cmp(a));
         let mean = v.iter().sum::<f64>() / v.len() as f64;
         println!(
             "  {year} {level}: {} men, mean {mean:.2}, top tenth {:.2}, middle {:.2}",

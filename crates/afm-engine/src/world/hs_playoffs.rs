@@ -11,6 +11,7 @@
 //! power of two gives its top seeds byes, and a small bracket starts later
 //! so every final lands on the state's finals day.
 
+use crate::same::Same;
 use std::sync::LazyLock;
 
 use super::World;
@@ -389,7 +390,7 @@ pub(crate) fn reclassify(w: &mut World) {
         };
         let (mut privs, mut pubs): (Vec<usize>, Vec<usize>) =
             schools.iter().partition(|&&h| apart && w.high_schools[h].private);
-        let order = |v: &mut Vec<usize>| v.sort_by(|&a, &b| eff(b).total_cmp(&eff(a)).then(a.cmp(&b)));
+        let order = |v: &mut Vec<usize>| v.sort_by(|&a, &b| eff(b).same_cmp(&eff(a)).then(a.cmp(&b)));
         order(&mut pubs);
         order(&mut privs);
         let weights: Vec<f64> = if f.sizes.len() == n { f.sizes.clone() } else { vec![1.0; n] };
@@ -716,7 +717,7 @@ pub(crate) fn build(
         .collect();
     let rating: std::collections::HashMap<usize, f64> =
         schools.iter().map(|&h| (h, rate(f.rating, h, opps, results))).collect();
-    let by_rating = |v: &mut Vec<usize>| v.sort_by(|a, b| rating[b].total_cmp(&rating[a]).then(a.cmp(b)));
+    let by_rating = |v: &mut Vec<usize>| v.sort_by(|a, b| rating[b].same_cmp(&rating[a]).then(a.cmp(b)));
     // District champions and standings, by district record then rating.
     let dist = |h: usize| district.get(h).copied().unwrap_or(NONE);
     let mut standing: std::collections::HashMap<u32, Vec<usize>> = std::collections::HashMap::new();
@@ -728,7 +729,7 @@ pub(crate) fn build(
             let (ra, rb) = (&results[a], &results[b]);
             let da = ra.conf_wins as i64 - ra.conf_losses as i64;
             let db = rb.conf_wins as i64 - rb.conf_losses as i64;
-            db.cmp(&da).then(rating[&b].total_cmp(&rating[&a])).then(a.cmp(&b))
+            db.cmp(&da).then(rating[&b].same_cmp(&rating[&a])).then(a.cmp(&b))
         });
     }
     let place = |h: usize| -> usize {

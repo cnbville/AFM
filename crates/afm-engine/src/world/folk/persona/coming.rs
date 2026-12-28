@@ -30,6 +30,7 @@ use super::makeup;
 use super::memory::Treated;
 use super::own_pay;
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::folk::Team;
 use crate::world::folk::claims::{self, Kind as Pk};
@@ -238,7 +239,7 @@ pub fn comes(w: &World) -> Vec<Approach> {
                 .iter()
                 .filter(|&&j| j != prog)
                 .map(|&j| (j, crate::world::folk::case::pull(p, j)))
-                .max_by(|a, b| a.1.total_cmp(&b.1))
+                .max_by(|a, b| a.1.same_cmp(&b.1))
             else {
                 continue;
             };

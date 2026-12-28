@@ -52,6 +52,7 @@ use super::store::Open;
 use super::{DEALS, hits};
 use crate::calendar::date_text;
 use crate::calendar::{Date, Loudness};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::background::Decider;
 use crate::world::folk::claims::{self, Group, Stated, truth::STANDING};
@@ -188,7 +189,7 @@ pub fn items(w: &World, s: &Scene, wants: &[Want]) -> Option<Vec<(Item, String)>
     let mut pts = pitch::typed_points(w, s);
     pts.sort_by(|a, b| {
         let c = |k: &claims::Kind| k.group().map_or(0.0, |g| cares[g as usize]);
-        c(b).total_cmp(&c(a)).then(a.cmp(b))
+        c(b).same_cmp(&c(a)).then(a.cmp(b))
     });
     for k in pts.into_iter().take(MAX_POINTS) {
         let Some(g) = k.group() else { continue };
@@ -250,7 +251,7 @@ pub fn size(w: &World, s: &Scene, h: &super::super::ear::Hit, wants: &[Want], op
     if !on_case(&x, h.on) {
         return None;
     }
-    let fade = hits::AGAIN_IN_TALK.powi(open.times(h) as i32);
+    let fade = hits::AGAIN_IN_TALK.same_powi(open.times(h) as i32);
     let ear = 0.6 + 0.8 * makeup::trust(w, h.on) as f32;
     let floor = case::POINT_RANGE.0 * x.scale;
     let pt = target(w, s, &h.item, wants);
@@ -319,8 +320,8 @@ pub fn cap(w: &World, s: &Scene, hits: &mut [Sized]) {
     for h in hits.iter_mut().filter(|h| !on_point(&h.hit.item)) {
         h.mood = 0.0;
     }
-    let best = (0..hits.len()).filter(|&k| hits[k].mood > 0.0).max_by(|&a, &b| hits[a].mood.total_cmp(&hits[b].mood));
-    let worst = (0..hits.len()).filter(|&k| hits[k].mood < 0.0).min_by(|&a, &b| hits[a].mood.total_cmp(&hits[b].mood));
+    let best = (0..hits.len()).filter(|&k| hits[k].mood > 0.0).max_by(|&a, &b| hits[a].mood.same_cmp(&hits[b].mood));
+    let worst = (0..hits.len()).filter(|&k| hits[k].mood < 0.0).min_by(|&a, &b| hits[a].mood.same_cmp(&hits[b].mood));
     let keep = best.or(worst);
     for (k, h) in hits.iter_mut().enumerate() {
         if left == 0 || Some(k) != keep {

@@ -17,6 +17,7 @@ use super::Job::*;
 use super::*;
 use crate::calendar::Date;
 use crate::game::playbook::{Family, PASS_CONCEPTS, PassDepth, RUN_CONCEPTS};
+use crate::same::Same;
 use crate::world::division_level;
 use crate::world::tally::depth::{self, Dc, dslot};
 use crate::world::tally::expect::run_gap;
@@ -316,7 +317,7 @@ pub(crate) fn remember(w: &mut World) {
         });
         let weeks = (w.today.0 - Date::ymd(season, 11, 1).0).max(0) as f32 / 7.0;
         for (id, at, pos, c) in read {
-            had.entry(id).or_default().add(&beside(&c, &all[&(at, pos)], usual(at, pos)), FADES.powf(weeks));
+            had.entry(id).or_default().add(&beside(&c, &all[&(at, pos)], usual(at, pos)), FADES.same_powf(weeks));
         }
     }
     w.people.par_iter_mut().for_each(|p| {

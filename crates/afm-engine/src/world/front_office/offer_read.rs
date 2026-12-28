@@ -28,6 +28,7 @@
 //! Every size here is Claude's (proposed, not confirmed).
 
 use super::{college, portal};
+use crate::same::Same;
 use crate::world::recruiting as rec;
 use crate::world::season::key_normal;
 use crate::world::{Stage, World};
@@ -154,7 +155,7 @@ fn recruit(w: &World, i: usize, j: usize, money: Option<f64>, lift: f64) -> Opti
     let a = rec::appeals(w, i, &schools, money.map(|m| (j, m)));
     let k = schools.iter().position(|&x| x == j)?;
     let mine = a[k] + lift;
-    let next = schools.iter().zip(&a).filter(|(x, _)| **x != j).max_by(|x, y| x.1.total_cmp(y.1).then(y.0.cmp(x.0)));
+    let next = schools.iter().zip(&a).filter(|(x, _)| **x != j).max_by(|x, y| x.1.same_cmp(y.1).then(y.0.cmp(x.0)));
     let lead = match next {
         Some((_, best)) => mine - best,
         None => {
@@ -190,7 +191,7 @@ pub fn with_a_place(w: &World, i: usize, j: usize) -> Option<OfferRead> {
 fn transfer(w: &World, i: usize, j: usize, money: Option<f64>, lift: f64, place: bool) -> Option<OfferRead> {
     let race = rec::portal_race_at(w, i, j, money, place);
     let mine = race.iter().find(|r| r.0 == j)?.1 + lift;
-    let next = race.iter().filter(|r| r.0 != j).max_by(|x, y| x.1.total_cmp(&y.1).then(y.0.cmp(&x.0)));
+    let next = race.iter().filter(|r| r.0 != j).max_by(|x, y| x.1.same_cmp(&y.1).then(y.0.cmp(&x.0)));
     // Alone: your offer against waiting in the portal for another one,
     // what a school of your level usually offers a man like him there with
     // the visit he took counted on your side, as a recruit's wait is read.

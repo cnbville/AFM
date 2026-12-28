@@ -6,6 +6,7 @@
 //! feeling opens or closes him on his life while it lasts; a guarded man
 //! shows a third of it and an open one all of it.
 
+use afm_engine::same::Same;
 use std::sync::Arc;
 
 use afm_ai::Fake;
@@ -83,7 +84,7 @@ fn top_unmet(g: &Game, sid: u32, him: u32) -> (String, f32) {
             }
             _ => None,
         })
-        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .max_by(|a, b| a.1.same_cmp(&b.1))
         .expect("a want of his you haven't given him, on his card")
 }
 

@@ -33,6 +33,7 @@
 //! `Shares` each school's part of it. Every size here is the build's pick,
 //! proposed, not confirmed.
 
+use crate::same::Same;
 use rayon::prelude::*;
 
 use super::Kind;
@@ -170,7 +171,7 @@ fn share(d: Division) -> f64 {
 /// Below 1 he reads himself above it, and leans to the level above, except
 /// at the top. Above 1 he reaches up to it, less the further it is.
 pub fn aim(q: f64, top: bool) -> f64 {
-    if q <= 1.0 { if top { 1.0 } else { q.max(AIM_FLOOR) } } else { 1.0 / (1.0 + ((q - 1.0) / AIM_REACH).powi(2)) }
+    if q <= 1.0 { if top { 1.0 } else { q.max(AIM_FLOOR) } } else { 1.0 / (1.0 + ((q - 1.0) / AIM_REACH).same_powi(2)) }
 }
 
 /// How much a kid's film goes to a level he reads himself at: the levels
@@ -209,7 +210,7 @@ fn want(name: f64, miles: f64, d: Division) -> f64 {
 /// (the national stage) and its name, steeply, so the biggest names take
 /// most of it, nearer a little more.
 fn dream(stage: f64, name: f64, miles: f64) -> f64 {
-    stage.powi(3) * name.powi(6) * (0.4 + 0.6 * recruiting::closeness(miles))
+    stage.same_powi(3) * name.same_powi(6) * (0.4 + 0.6 * recruiting::closeness(miles))
 }
 
 /// Film came by mail before 2008, as online film from 2008 and by social
@@ -361,7 +362,7 @@ impl Shares {
 
 /// The chance of at least one contact when he expects this many.
 fn reached(contacts: f64) -> f64 {
-    1.0 - (-contacts).exp()
+    1.0 - (-contacts).same_exp()
 }
 
 /// What a kid of the class signing after season `season` has sent by day
@@ -498,7 +499,7 @@ pub fn weekly(w: &mut World, prog: usize, d: Date) -> Vec<Sender> {
             Some((key_uniform(key ^ 0x0DE5, id), Sender { i, channel }))
         })
         .collect();
-    out.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.i.cmp(&b.1.i)));
+    out.sort_by(|a, b| a.0.same_cmp(&b.0).then(a.1.i.cmp(&b.1.i)));
     out.into_iter().map(|x| x.1).collect()
 }
 
@@ -649,7 +650,7 @@ pub(crate) fn sort(w: &mut World, prog: usize, d: Date, senders: &[Sender]) -> V
             first(&b.0)
                 .cmp(&first(&a.0))
                 .then(b.0.claim.cmp(&a.0.claim))
-                .then(b.0.at.total_cmp(&a.0.at))
+                .then(b.0.at.same_cmp(&a.0.at))
                 .then(a.1.cmp(&b.1))
         });
         for (r, i, channel) in v.into_iter().take(FULL_TAPES) {
@@ -666,11 +667,7 @@ pub(crate) fn sort(w: &mut World, prog: usize, d: Date, senders: &[Sender]) -> V
     // The department's shortlist: its best by claim and read.
     picks.sort_by(|a, b| {
         let first = |r: &Read| (look == Look::Projection && r.projected) as u8;
-        first(&b.2)
-            .cmp(&first(&a.2))
-            .then(b.2.claim.cmp(&a.2.claim))
-            .then(b.2.at.total_cmp(&a.2.at))
-            .then(a.0.cmp(&b.0))
+        first(&b.2).cmp(&first(&a.2)).then(b.2.claim.cmp(&a.2.claim)).then(b.2.at.same_cmp(&a.2.at)).then(a.0.cmp(&b.0))
     });
     picks.truncate(FLAG_MAX);
     let time: Vec<(usize, usize, usize)> = free

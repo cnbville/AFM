@@ -3,6 +3,7 @@
 //! people know, and your seat sees the race in signs.
 
 use crate::calendar::{Date, Weekday};
+use crate::same::Same;
 use crate::world::ground::ai;
 use crate::world::ground::people::{self, Holder, Who};
 use crate::world::ground::race::{self, Topic};
@@ -302,7 +303,8 @@ fn men_level_on_ties_get_the_same_areas_on_every_run() {
     for h in &mut w.high_schools {
         h.ground_area = area;
     }
-    let ties: Vec<(usize, f64)> = (0..w.high_schools.len().min(40)).map(|h| (h, 0.2 * 0.9f64.powi(h as i32))).collect();
+    let ties: Vec<(usize, f64)> =
+        (0..w.high_schools.len().min(40)).map(|h| (h, 0.2 * 0.9f64.same_powi(h as i32))).collect();
     let mut plans: Vec<Vec<(u32, u32, Vec<u16>)>> = Vec::new();
     let mut as_walked = std::collections::BTreeSet::new();
     let mut summed = std::collections::BTreeSet::new();
@@ -311,8 +313,8 @@ fn men_level_on_ties_get_the_same_areas_on_every_run() {
             for m in crate::world::ground::week::road::men(&w, j) {
                 // A map of its own each time: a new order to walk it in.
                 w.coaches[m].ties = ties.iter().copied().collect();
-                as_walked.insert(w.coaches[m].ties.values().sum::<f64>().to_bits());
-                summed.insert(w.coaches[m].ties_at(|_| true).to_bits());
+                as_walked.insert(w.coaches[m].ties.values().sum::<f64>().same_bits());
+                summed.insert(w.coaches[m].ties_at(|_| true).same_bits());
             }
         }
         ai::plan(&mut w);

@@ -32,6 +32,7 @@
 //!
 //! Every size here is proposed, not confirmed.
 
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Employer, Group, Role, Stint};
 use crate::world::data::{HsWalkOns, hs_walk_ons};
@@ -482,7 +483,7 @@ pub(crate) fn wanted(w: &World, s: usize, offense: bool) -> Option<usize> {
         .enumerate()
         .filter(|(_, a)| a.coordinator.is_none_or(|o| o == offense) && side(a))
         .filter(|(_, a)| w.year - a.since >= 2 && a.age_on(w.today) <= 58 && a.teaching > bar && !ruled(a))
-        .max_by(|x, y| x.1.teaching.total_cmp(&y.1.teaching).then(y.0.cmp(&x.0)))?;
+        .max_by(|x, y| x.1.teaching.same_cmp(&y.1.teaching).then(y.0.cmp(&x.0)))?;
     let chance = if a.coordinator.is_some() {
         if them.prestige < mine.prestige + 0.1 {
             return None;
@@ -789,7 +790,7 @@ fn free_coaches(w: &World, h: usize, offense: bool) -> Vec<usize> {
             || key_uniform(salt, (c as u64) << 24 ^ (h as u64) << 4 ^ (w.year as u64) << 48) < APPLIES_FAR
     };
     v.retain(|&c| applies(c) && answer(w, h, c, r).is_ok());
-    v.sort_by(|&a, &b| super::staff::hs_standing(w, b).total_cmp(&super::staff::hs_standing(w, a)).then(a.cmp(&b)));
+    v.sort_by(|&a, &b| super::staff::hs_standing(w, b).same_cmp(&super::staff::hs_standing(w, a)).then(a.cmp(&b)));
     v.truncate(6);
     v
 }

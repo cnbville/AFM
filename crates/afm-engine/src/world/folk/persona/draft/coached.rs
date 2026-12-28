@@ -11,6 +11,7 @@
 
 use crate::calendar::Date;
 use crate::player::Trait;
+use crate::same::Same;
 use crate::world::scouting::own::Topic;
 use crate::world::season::key_uniform;
 use crate::world::{Stage, World};
@@ -71,7 +72,7 @@ pub fn peeled(w: &World, id: u32, date: Date, t: Topic) -> u8 {
 /// covers, less half for each follow-up.
 pub fn shade(w: &World, id: u32, date: Date, t: Topic) -> f64 {
     let Some(i) = crate::world::scouting::place(w, id) else { return 0.0 };
-    SHADE * prep(w, i) * scripted(t) * PEEL.powi(peeled(w, id, date, t) as i32)
+    SHADE * prep(w, i) * scripted(t) * PEEL.same_powi(peeled(w, id, date, t) as i32)
 }
 
 /// You stayed on a topic: one more layer of the script comes off.
@@ -89,7 +90,7 @@ pub fn press(w: &mut World, id: u32, t: Topic) {
 /// the topic and the day, so the same answer reads the same).
 pub fn rehearsed(w: &World, i: usize, t: Topic) -> Option<&'static str> {
     let p = &w.people[i];
-    let cover = scripted(t) * PEEL.powi(peeled(w, p.player.id, w.today, t) as i32);
+    let cover = scripted(t) * PEEL.same_powi(peeled(w, p.player.id, w.today, t) as i32);
     let prep = prep(w, i) * cover;
     if prep < 0.2 {
         return None;

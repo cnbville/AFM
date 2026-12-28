@@ -10,6 +10,7 @@
 use super::{ACT_OWNER, Bank, key, letter, memo, pay};
 use crate::calendar::Date;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::desk::{Answer, Head};
 use crate::world::stories::TeamKey;
@@ -87,7 +88,7 @@ pub fn qb_rank(w: &World, t: usize) -> Option<(u8, usize)> {
     let mine = starter_qb(w, t)?;
     let mut all: Vec<(f64, usize)> =
         (0..w.clubs.len()).filter_map(|c| starter_qb(w, c)).map(|i| (w.people[i].player.overall(), i)).collect();
-    all.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    all.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let k = all.iter().position(|x| x.1 == mine)?;
     Some(((k + 1) as u8, mine))
 }
@@ -117,7 +118,7 @@ pub struct Window {
 fn core_age(w: &World, t: usize) -> f64 {
     let mut v: Vec<(f64, u32)> =
         w.clubs[t].roster.iter().map(|&i| (w.people[i].player.overall(), w.people[i].age_on(w.today))).collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0));
     v.truncate(22);
     v.iter().map(|x| x.1 as f64).sum::<f64>() / v.len().max(1) as f64
 }

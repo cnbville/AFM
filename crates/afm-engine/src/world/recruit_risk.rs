@@ -29,6 +29,7 @@
 //! "Injuries and trouble on a staff's board". Every size here is proposed,
 //! not confirmed.
 
+use crate::same::Same;
 use rayon::prelude::*;
 
 use super::data::Division;
@@ -209,7 +210,7 @@ pub(crate) fn record(w: &World, p: &Person) -> Option<Record> {
         for (k, kind) in kinds.into_iter().enumerate() {
             let (weight, heard) = trouble_weight(kind, stars, college);
             if weight > 0.0 {
-                let weight = weight * FADE.powi(ago);
+                let weight = weight * FADE.same_powi(ago);
                 out.trouble.push(Mark { weight, heard, key: key | (2 * k as u64 + 1).min(15) });
                 name(weight, Why::Trouble(kind.to_string()), &mut out.why);
             }
@@ -257,7 +258,11 @@ pub(crate) fn stance(w: &World, j: usize) -> Stance {
     let doctors = clamp(super::departments::sideline(w, super::people::Who::Prog(j)) / 4.0, -1.0, 1.0);
     let hurt = LEAN * key_normal(key, 1) - 0.15 * desperate - 0.15 * level - 0.1 * doctors;
     let trouble = LEAN * key_normal(key, 2) + 0.5 * strict - 0.3 * desperate - 0.3 * level + 0.3 * name;
-    Stance { hurt: hurt.exp(), trouble: trouble.exp(), key: seed ^ (j as u64).wrapping_mul(0x2000_0003) ^ who << 20 }
+    Stance {
+        hurt: hurt.same_exp(),
+        trouble: trouble.same_exp(),
+        key: seed ^ (j as u64).wrapping_mul(0x2000_0003) ^ who << 20,
+    }
 }
 
 /// How much what this staff has heard of him worries it, in spreads of its
@@ -276,8 +281,8 @@ pub(crate) fn worry(s: Stance, id: u32, r: &Record, touch: bool) -> f64 {
     };
     let hurts = sum(&r.hurts) * if r.again { 2.0 } else { 1.0 };
     let trouble = sum(&r.trouble) * if r.trouble.len() >= 2 { 1.25 } else { 1.0 };
-    hurts * s.hurt * (READ * key_normal(s.key, id)).exp()
-        + trouble * s.trouble * (READ * key_normal(s.key ^ 0x7B, id)).exp()
+    hurts * s.hurt * (READ * key_normal(s.key, id)).same_exp()
+        + trouble * s.trouble * (READ * key_normal(s.key ^ 0x7B, id)).same_exp()
 }
 
 /// How much more a staff lives with for a better man: by his stars.
@@ -315,7 +320,7 @@ pub(crate) fn out_on_transfer(worry: f64, edge: f64) -> bool {
 /// What the worry leaves of a bid, with the games he will miss in the
 /// season the money is for.
 pub(crate) fn price(worry: f64, r: &Record) -> f64 {
-    (-PRICE * worry).exp() * (1.0 - MISSED * r.missed)
+    (-PRICE * worry).same_exp() * (1.0 - MISSED * r.missed)
 }
 
 /// What of program `j`'s bid is left for him: 1 for a clean record. A school

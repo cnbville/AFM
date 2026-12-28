@@ -7,6 +7,7 @@
 use super::legacy::seat;
 use crate::attributes::Attr;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::training::deals;
 use crate::world::pro::scouts;
 use crate::world::scouting::file::{self, Evidence, FileRead, Link, Reader, TraitRead, WORK};
@@ -167,7 +168,7 @@ fn a_staff_says_how_sure_it_is_and_is_right_about_it() {
             // A kind that runs true, so only the misread is left.
             let (_, _, f) = filed(&w, i, &vec![Kind::School; looks]);
             let t = f.traits[WORK];
-            sum += ((t.centre - 10.0) / t.sd).powi(2);
+            sum += ((t.centre - 10.0) / t.sd).same_powi(2);
         }
         let ratio = (sum / f64::from(n)).sqrt();
         assert!((0.85..1.15).contains(&ratio), "{looks} looks: misses of {ratio:.2} times what it says");
@@ -229,7 +230,7 @@ fn clubs_weigh_his_week_once_told_and_bad_teams_need_it_most() {
     let mut w = seat("nfl");
     let clubs = crate::world::franchise::active_teams_in(&w, w.year);
     let mut by: Vec<(f64, f64)> = clubs.iter().map(|&t| (w.nfl[t].strength(), scouts::needs_workers(&w, t))).collect();
-    by.sort_by(|a, b| a.0.total_cmp(&b.0));
+    by.sort_by(|a, b| a.0.same_cmp(&b.0));
     assert!(by.windows(2).all(|p| p[0].1 >= p[1].1), "the better the team, the less it needs them");
     assert!(by.iter().all(|x| (0.3..1.7).contains(&x.1)));
     w.today = w.today.add(1);
@@ -291,7 +292,7 @@ fn effort_reads_beside_men_as_good_as_he_is() {
     let share = bands.map(|n| n as f64 / men.len() as f64);
     assert!(share.iter().all(|s| (0.04..0.5).contains(s)), "{share:?}");
     let mut by = men.clone();
-    by.sort_by(|a, b| b.0.total_cmp(&a.0));
+    by.sort_by(|a, b| b.0.same_cmp(&a.0));
     let third = by.len() / 3;
     let (best, rest) = (mean(&by[..third]), mean(&by[2 * third..]));
     assert!(mean(&men).abs() < 0.1 && (best - rest).abs() < 0.3, "best {best:.2}, last {rest:.2}");

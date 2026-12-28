@@ -17,6 +17,7 @@ use super::{Person, Stage, World};
 use crate::calendar::Date;
 use crate::player::PlayingTime;
 use crate::positions::{POSITION_COUNT, Position};
+use crate::same::Same;
 use rayon::prelude::*;
 
 /// A median starter's share of a school's whole NIL budget by his spot
@@ -78,9 +79,9 @@ pub fn star_bid_at(x: f64) -> f64 {
     let x = x.clamp(1.0, 5.0);
     let lo = x.floor();
     let t = x - lo;
-    let a = star_bid(lo as u8).ln();
-    let b = star_bid((lo as u8 + 1).min(5)).ln();
-    (a + t * (b - a)).exp()
+    let a = star_bid(lo as u8).same_ln();
+    let b = star_bid((lo as u8 + 1).min(5)).same_ln();
+    (a + t * (b - a)).same_exp()
 }
 
 /// A recruit's stars as a school at money level `l` reads them (the
@@ -141,14 +142,14 @@ impl ShareBars {
         }
         for k in 0..POSITION_COUNT {
             let mut all: Vec<f32> = bars.play.iter().flat_map(|l| l[k].iter().copied()).collect();
-            all.sort_by(|a, b| a.total_cmp(b));
+            all.sort_by(|a, b| a.same_cmp(b));
             for l in bars.play.iter_mut() {
                 // A level with no starter at a spot reads the spot's
                 // starters at every level.
                 if l[k].is_empty() {
                     l[k] = all.clone();
                 }
-                l[k].sort_by(|a, b| a.total_cmp(b));
+                l[k].sort_by(|a, b| a.same_cmp(b));
             }
         }
         let mean = |l: usize| (stars[l].1 >= 50).then(|| stars[l].0 / stars[l].1 as f64);
@@ -184,7 +185,7 @@ impl ShareBars {
         if fbs.is_empty() || self.play[l][k].is_empty() {
             return 0.0;
         }
-        fbs.sort_by(|a, b| a.total_cmp(b));
+        fbs.sort_by(|a, b| a.same_cmp(b));
         self.play[l][k][self.play[l][k].len() / 2] as f64 - fbs[fbs.len() / 2] as f64
     }
 
@@ -209,7 +210,7 @@ pub fn share_bars(w: &World) -> std::borrow::Cow<'_, ShareBars> {
 /// season yet), else his role and his play over the level's starters at his
 /// spot (`edge`, points).
 pub fn bid_talent(role: Option<PlayingTime>, stars: u8, edge: f64) -> f64 {
-    let play = (BID_PLAY * edge.max(BID_FLOOR)).exp();
+    let play = (BID_PLAY * edge.max(BID_FLOOR)).same_exp();
     match role {
         None => star_bid(stars),
         Some(PlayingTime::Starter) => play,
@@ -344,7 +345,7 @@ impl NilBook {
         let mut book = NilBook { year, ..Default::default() };
         for l in 0..4 {
             let v = if by[l].len() >= 200 { &mut by[l] } else { &mut pots[l].clone() };
-            v.sort_by(|a, b| a.total_cmp(b));
+            v.sort_by(|a, b| a.same_cmp(b));
             book.n[l] = v.len() as u32;
             book.top[l] = if v.is_empty() { 0.0 } else { v[((v.len() - 1) as f64 * NIL_GO_Q).round() as usize] };
         }
@@ -675,7 +676,7 @@ impl Market {
             }
             for d in depth.iter_mut() {
                 for v in d.iter_mut() {
-                    v.sort_by(|a, b| b.total_cmp(a));
+                    v.sort_by(|a, b| b.same_cmp(a));
                 }
             }
         };
@@ -703,7 +704,7 @@ impl Market {
                 for &r in &rivals {
                     for (a, b) in depth[r].iter().zip(&all[r]) {
                         assert!(
-                            a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits()),
+                            a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.same_bits() == y.same_bits()),
                             "a screen's market depth differs from a fresh walk"
                         );
                     }
@@ -841,7 +842,7 @@ fn starters_level(w: &World) -> [[f64; POSITION_COUNT]; super::data::DIVISION_CO
     }
     let mut out = [[f64::NAN; POSITION_COUNT]; super::data::DIVISION_COUNT];
     for (at, mut v) in all.into_iter().enumerate() {
-        v.sort_by(|a, b| a.total_cmp(b));
+        v.sort_by(|a, b| a.same_cmp(b));
         if !v.is_empty() {
             out[at / POSITION_COUNT][at % POSITION_COUNT] = v[v.len() / 2];
         }
@@ -1194,7 +1195,7 @@ impl Unproven {
             .into_iter()
             .map(|mut v| {
                 (v.len() >= UNPROVEN_MIN).then(|| {
-                    v.sort_by(|a, b| a.total_cmp(b));
+                    v.sort_by(|a, b| a.same_cmp(b));
                     v[v.len() / 2] as f32
                 })
             })

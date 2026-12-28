@@ -17,6 +17,7 @@ use super::scene::{self, Kind, Pick, Scene, Who};
 use super::voice::{Facts, Pen, Speaker};
 use crate::calendar::{Date, Event, Kind as CalKind, Level, Loudness, Weekday};
 use crate::player::{PlayingTime, Trait};
+use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::coach::{Employer, Role};
 use crate::world::{Stage, World};
@@ -859,7 +860,7 @@ fn questions(w: &World, team: Team, panel: &[cast::Cast]) -> [usize; 3] {
         (0.8 + 0.8 * z(|c| c.meddling) + own(STAFF), STAFF),
         (0.8 + 0.5 * few + own(PLAYERS), PLAYERS),
     ];
-    other.sort_by(|a, b| b.0.total_cmp(&a.0));
+    other.sort_by(|a, b| b.0.same_cmp(&a.0));
     let you = if super::farewell::lost(w).is_some() {
         (1.2 + own(LAST), LAST)
     } else {
@@ -868,7 +869,7 @@ fn questions(w: &World, team: Team, panel: &[cast::Cast]) -> [usize; 3] {
         (0.8 + if weak { 0.3 } else { 0.0 } + own(PAST), PAST)
     };
     let mut asked = [other[0], other[1], you];
-    asked.sort_by(|a, b| b.0.total_cmp(&a.0));
+    asked.sort_by(|a, b| b.0.same_cmp(&a.0));
     asked.map(|x| x.1)
 }
 
@@ -1812,7 +1813,7 @@ fn meeting_leaders(w: &World, team: Team, caps: &[usize]) -> Vec<usize> {
         let s = |i: usize| {
             w.people[i].player.personality.traits.get(Trait::Leadership) + 0.3 * w.people[i].player.age as f64
         };
-        s(b).total_cmp(&s(a))
+        s(b).same_cmp(&s(a))
     });
     v.truncate(2);
     v

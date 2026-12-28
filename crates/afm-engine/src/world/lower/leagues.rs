@@ -23,6 +23,7 @@ use super::{
 };
 use crate::calendar::{Event, Kind, Level, Loudness};
 use crate::numbers::num;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::data::Division;
 use crate::world::finance::{college::MOVE_RULE, draw};
@@ -258,7 +259,7 @@ fn invite(w: &mut World, read: &Read, d: Division, name: &str, year: i32, room: 
             }
         }
     }
-    asked.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    asked.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut took = 0;
     for (_, p) in asked {
         if took >= room {
@@ -513,7 +514,7 @@ fn look(w: &mut World, read: &Read, d: Division, year: i32, gone: &[String]) {
             poor.push((now, p));
         }
     }
-    poor.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    poor.sort_by(|a, b| a.0.same_cmp(&b.0).then(a.1.cmp(&b.1)));
     for (_, p) in poor {
         let (now, own) = worth(w, read, p, next);
         let Some((name, f, n)) = place(w, read, p, d, next, 0.0, gone) else { continue };
@@ -607,7 +608,7 @@ fn found(w: &mut World, read: &Read, d: Division, year: i32, gone: &[String], ou
             pool.push((v, p));
         }
     }
-    pool.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    pool.sort_by(|a, b| a.0.same_cmp(&b.0).then(a.1.cmp(&b.1)));
     let (free, span) = super::reach(d);
     let mut best: Option<(f64, Vec<usize>)> = None;
     for &(_, seed) in pool.iter().take(20) {
@@ -617,7 +618,7 @@ fn found(w: &mut World, read: &Read, d: Division, year: i32, gone: &[String], ou
             .map(|&(v, q)| (if q == seed { 0.0 } else { read.miles(seed, q) }, v, q))
             .filter(|x| x.0 <= free + 0.5 * span)
             .collect();
-        near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
+        near.sort_by(|a, b| a.0.same_cmp(&b.0).then(a.2.cmp(&b.2)));
         let mut group: Vec<(f64, usize)> = Vec::new();
         let mut leaves: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
         for &(_, v, q) in &near {

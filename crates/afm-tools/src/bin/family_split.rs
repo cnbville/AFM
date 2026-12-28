@@ -14,6 +14,7 @@
 //! (defaults 0.05, 4, 811; stand-in games, about 15 minutes on 4 cores).
 
 use afm_engine::debug::{self, FamilyRead};
+use afm_engine::same::Same;
 use afm_engine::world::background::{Decider, Wants};
 use afm_engine::world::{Stage, World, WorldOptions, family_say};
 
@@ -38,7 +39,7 @@ fn wants(name: &str, v: &[Wants]) {
     let m = |f: fn(&Wants) -> f64| {
         let n = v.len().max(1) as f64;
         let a = v.iter().map(f).sum::<f64>() / n;
-        (a, (v.iter().map(|x| (f(x) - a).powi(2)).sum::<f64>() / n).sqrt())
+        (a, (v.iter().map(|x| (f(x) - a).same_powi(2)).sum::<f64>() / n).sqrt())
     };
     print!("{name:<22}");
     for (a, sd) in [

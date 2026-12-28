@@ -19,6 +19,7 @@
 // does (`afm-engine`'s own allow).
 #![allow(clippy::needless_range_loop)]
 
+use afm_engine::same::Same;
 use std::collections::HashMap;
 
 use afm_engine::calendar::{Date, Level as CalLevel};
@@ -727,7 +728,7 @@ impl Film {
                     return (p, None);
                 }
                 let next = legs[i].get(j + 1).map_or(f64::INFINITY, |l| l.0);
-                let d = (to.0 - p.0).hypot(to.1 - p.1);
+                let d = (to.0 - p.0).same_hypot(to.1 - p.1);
                 let dt = t.min(next) - t0;
                 let s = if dt < 1.0 { 0.5 * v * dt * dt } else { 0.5 * v + v * (dt - 1.0) };
                 let (q, done) = if s >= d || d < 0.05 {
@@ -736,7 +737,7 @@ impl Film {
                     ((p.0 + (to.0 - p.0) * s / d, p.1 + (to.1 - p.1) * s / d), false)
                 };
                 if t < next {
-                    return (q, (!done).then(|| (to.1 - p.1).atan2(to.0 - p.0)));
+                    return (q, (!done).then(|| (to.1 - p.1).same_atan2(to.0 - p.0)));
                 }
                 p = q;
             }
@@ -771,7 +772,7 @@ impl Film {
                 let u = tt / hang;
                 let z0 = if punt { 1.0 } else { 0.1 };
                 let z = if onside {
-                    0.15 + 1.4 * (u * PI * 3.0).sin().abs() * (1.0 - u)
+                    0.15 + 1.4 * (u * PI * 3.0).same_sin().abs() * (1.0 - u)
                 } else {
                     z0 + (1.3 - z0) * u + 0.5 * g * tt * (hang - tt)
                 };
@@ -784,9 +785,9 @@ impl Film {
                     (0..n).filter(|&i| mine(i)).min_by(|&a, &b| {
                         let d = |i: usize| {
                             let (p, _) = at(i, lands);
-                            (p.0 - land).hypot(p.1 - land_y)
+                            (p.0 - land).same_hypot(p.1 - land_y)
                         };
-                        d(a).total_cmp(&d(b))
+                        d(a).same_cmp(&d(b))
                     })
                 } else {
                     Some(returner)
@@ -799,7 +800,7 @@ impl Film {
                 let u = (tt / 1.0).min(1.0);
                 let x = land + roll * (1.0 - (1.0 - u) * (1.0 - u));
                 (
-                    (x.min(109.0), land_y, 0.15 + 0.8 * (1.0 - u) * (tt * 7.0).sin().abs()),
+                    (x.min(109.0), land_y, 0.15 + 0.8 * (1.0 - u) * (tt * 7.0).same_sin().abs()),
                     if u < 1.0 { BallMode::Loose } else { BallMode::Dead },
                     None,
                 )
@@ -813,7 +814,7 @@ impl Film {
             };
             for i in 0..n {
                 let ((x, y), moving) = at(i, t);
-                let looks = (ball.1 - y).atan2(ball.0 - x);
+                let looks = (ball.1 - y).same_atan2(ball.0 - x);
                 let set = t < kick_t.min(0.0) - 0.6 || (punt && t < 0.0);
                 let mut act = if moving.is_some() {
                     Act::Run as u8
@@ -994,7 +995,7 @@ impl Film {
                     let p = first.players[i];
                     (p.1 as f64 - los).abs() + (p.2 as f64 - snap_y).abs()
                 };
-                d(a).total_cmp(&d(b))
+                d(a).same_cmp(&d(b))
             });
         let mut out = Clip::new(ids.clone(), snapper);
         let steps = (PRE / 0.1).round() as usize;
@@ -1076,8 +1077,8 @@ impl Film {
         // unit back near its own line or, on a punt, at the line.
         let mut cover: Vec<usize> = (0..n).filter(|&i| self.side_of(ids[i]) != Some(returner)).collect();
         let mut ret: Vec<usize> = (0..n).filter(|&i| self.side_of(ids[i]) == Some(returner)).collect();
-        cover.sort_by(|&a, &b| first.players[a].2.total_cmp(&first.players[b].2));
-        ret.sort_by(|&a, &b| first.players[a].2.total_cmp(&first.players[b].2));
+        cover.sort_by(|&a, &b| first.players[a].2.same_cmp(&first.players[b].2));
+        ret.sort_by(|&a, &b| first.players[a].2.same_cmp(&first.players[b].2));
         let mut start = vec![(0.0f64, 0.0f64); n];
         let on = |i: usize| self.bodies.get(&ids[i]).map(|b| kick_job(r, ids[i], b.pos));
         let kicker = cover.iter().copied().find(|&i| matches!(on(i), Some(Position::K | Position::P)));
@@ -1156,8 +1157,11 @@ impl Film {
                 let (x, y) = (sx + (ex - sx) * u, sy + (ey - sy) * u);
                 let moving = go > 0.0 && go < 1.0;
                 let face = if self.side_of(ids[i]) == Some(returner) { 0.0 } else { std::f64::consts::PI };
-                let face =
-                    if moving && ((ex - sx).abs() + (ey - sy).abs()) > 1.0 { (ey - sy).atan2(ex - sx) } else { face };
+                let face = if moving && ((ex - sx).abs() + (ey - sy).abs()) > 1.0 {
+                    (ey - sy).same_atan2(ex - sx)
+                } else {
+                    face
+                };
                 f.p[i] = (
                     x,
                     y,
@@ -1470,8 +1474,8 @@ impl Film {
                         if f.p[i].3 == Act::Engaged as u8 {
                             let (x, y) = (f.p[i].0, f.p[i].1);
                             if let Some(b) = (0..n_off).filter(|&b| f.p[b].3 == Act::Block as u8).min_by(|&a, &b| {
-                                let d = |j: usize| (f.p[j].0 - x).hypot(f.p[j].1 - y);
-                                d(a).total_cmp(&d(b))
+                                let d = |j: usize| (f.p[j].0 - x).same_hypot(f.p[j].1 - y);
+                                d(a).same_cmp(&d(b))
                             }) {
                                 f.p[i].4 = b as u8;
                                 f.p[b].4 = i as u8;
@@ -2115,15 +2119,15 @@ impl Clip {
                 slow.iter_mut().for_each(|s| *s = 0);
                 continue;
             }
-            let cspeed = (b.p[c].0 - a.p[c].0).hypot(b.p[c].1 - a.p[c].1) / 0.1;
+            let cspeed = (b.p[c].0 - a.p[c].0).same_hypot(b.p[c].1 - a.p[c].1) / 0.1;
             for i in 0..n {
                 if film.side_of(self.ids[i]) != Some(me) {
                     continue;
                 }
                 let act = Act::from_u8(b.p[i].3);
                 let free = matches!(act, Act::Run | Act::Stand | Act::Cover | Act::Rush);
-                let d = (b.p[i].0 - b.p[c].0).hypot(b.p[i].1 - b.p[c].1);
-                let v = (b.p[i].0 - a.p[i].0).hypot(b.p[i].1 - a.p[i].1) / 0.1;
+                let d = (b.p[i].0 - b.p[c].0).same_hypot(b.p[i].1 - b.p[c].1);
+                let v = (b.p[i].0 - a.p[i].0).same_hypot(b.p[i].1 - a.p[i].1) / 0.1;
                 if free && (6.0..30.0).contains(&d) && v < 1.2 && cspeed > 4.0 {
                     slow[i] += 1;
                     if slow[i] == 15 && !out.contains(&self.ids[i]) {

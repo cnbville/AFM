@@ -37,6 +37,7 @@
 //! weights: the option was measured after them, and a kind's shared weight
 //! stays theirs.
 
+use afm_engine::same::Same;
 use std::path::Path;
 use std::time::Instant;
 
@@ -641,7 +642,7 @@ pub fn invert(m: &[f64], p: usize) -> Vec<f64> {
         inv[i * p + i] = 1.0;
     }
     for col in 0..p {
-        let piv = (col..p).max_by(|&x, &y| a[x * p + col].abs().total_cmp(&a[y * p + col].abs())).unwrap();
+        let piv = (col..p).max_by(|&x, &y| a[x * p + col].abs().same_cmp(&a[y * p + col].abs())).unwrap();
         if piv != col {
             for k in 0..p {
                 a.swap(col * p + k, piv * p + k);
@@ -683,11 +684,11 @@ pub fn pool(fits: &[(Vec<f64>, Vec<f64>)]) -> Vec<Vec<f64>> {
     let mut out = vec![vec![0.0; pairs]; k];
     for j in 0..pairs {
         let b: Vec<f64> = fits.iter().map(|f| f.0[j]).collect();
-        let v: Vec<f64> = fits.iter().map(|f| f.1[j].powi(2).max(1e-12)).collect();
+        let v: Vec<f64> = fits.iter().map(|f| f.1[j].same_powi(2).max(1e-12)).collect();
         let w: Vec<f64> = v.iter().map(|x| 1.0 / x).collect();
         let sw: f64 = w.iter().sum();
         let m = b.iter().zip(&w).map(|(b, w)| b * w).sum::<f64>() / sw;
-        let q: f64 = b.iter().zip(&w).map(|(b, w)| w * (b - m).powi(2)).sum();
+        let q: f64 = b.iter().zip(&w).map(|(b, w)| w * (b - m).same_powi(2)).sum();
         let df = (k - 1) as f64;
         let tau2 = if q > chi2_95(df) {
             let sw2: f64 = w.iter().map(|w| w * w).sum();
@@ -703,7 +704,7 @@ pub fn pool(fits: &[(Vec<f64>, Vec<f64>)]) -> Vec<Vec<f64>> {
             // `KEEP` of its noise (a soft threshold): a rating no system
             // pays reads nothing.
             let se = (1.0 / sws).sqrt();
-            let kept = ms.signum() * (ms.abs() - KEEP * se).max(0.0);
+            let kept = ms.same_signum() * (ms.abs() - KEEP * se).max(0.0);
             for row in out.iter_mut() {
                 row[j] = kept;
             }
@@ -722,5 +723,5 @@ pub fn pool(fits: &[(Vec<f64>, Vec<f64>)]) -> Vec<Vec<f64>> {
 pub(crate) fn chi2_95(df: f64) -> f64 {
     let z = 1.6449;
     let a = 2.0 / (9.0 * df);
-    df * (1.0 - a + z * a.sqrt()).powi(3)
+    df * (1.0 - a + z * a.sqrt()).same_powi(3)
 }

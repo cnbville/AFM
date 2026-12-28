@@ -25,6 +25,7 @@ pub mod leagues;
 pub mod levels;
 pub mod stops;
 
+use crate::same::Same;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::rng::clamp;
@@ -234,7 +235,7 @@ impl Read {
             name: w.programs.iter().map(|p| p.prestige_rel - mean[p.division as usize]).collect(),
             at: w.programs.iter().map(|p| geo::campus(p.state, &p.city)).collect(),
             form: w.programs.iter().map(form).collect(),
-            size: w.programs.iter().map(|p| (p.enrollment.max(200) as f64).ln()).collect(),
+            size: w.programs.iter().map(|p| (p.enrollment.max(200) as f64).same_ln()).collect(),
             black: w.programs.iter().map(black).collect(),
             public: w.programs.iter().map(stops::public).collect(),
             leagues,
@@ -773,10 +774,10 @@ fn students(w: &mut World, year: i32) {
             continue;
         }
         let young = crate::world::new_teams::school::young_change(prog.state);
-        let doublings = clamp((prog.enrollment as f64 / 2500.0).log2(), -3.0, 3.0);
+        let doublings = clamp((prog.enrollment as f64 / 2500.0).same_log2(), -3.0, 3.0);
         let own = OWN_LUCK * draw_normal(w, 0x57DE, p as u64, year);
         let step = young - CLIFF + BIG_PULL * doublings + own;
-        let now = (prog.enrollment as f64 * step.exp()).clamp(120.0, 80_000.0);
+        let now = (prog.enrollment as f64 * step.same_exp()).clamp(120.0, 80_000.0);
         w.programs[p].enrollment = now.round() as u32;
     }
 }

@@ -22,6 +22,7 @@ use afm_engine::debug;
 use afm_engine::player::{Player, ProspectOptions, generate_prospect};
 use afm_engine::positions::Position;
 use afm_engine::rng::Rng;
+use afm_engine::same::Same;
 
 const AT: [f64; 5] = [4.25, 4.30, 4.35, 4.40, 4.45];
 
@@ -81,7 +82,7 @@ fn line(name: &str, v: &[f64], per: f64) {
 fn ms(v: &[f64]) -> (f64, f64) {
     let n = v.len().max(1) as f64;
     let m = v.iter().sum::<f64>() / n;
-    (m, (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / n).sqrt())
+    (m, (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / n).sqrt())
 }
 
 fn main() {
@@ -208,12 +209,12 @@ fn main() {
         fa(4.36)
     );
     let mut best: Vec<&(Position, f64, f64)> = freaks.iter().collect();
-    best.sort_by(|a, b| a.2.total_cmp(&b.2));
+    best.sort_by(|a, b| a.2.same_cmp(&b.2));
     let mut b = String::from("fastest drafted (real best 4.21 Worthy 165 lb; 4.24 Oweh 257 for weight):");
     for x in best.iter().take(5) {
         b += &format!(" {:?} {:.0} lb {:.2};", x.0, x.1, x.2);
     }
-    best.sort_by(|a, b| adj(a).total_cmp(&adj(b)));
+    best.sort_by(|a, b| adj(a).same_cmp(&adj(b)));
     b += " for weight:";
     for x in best.iter().take(3) {
         b += &format!(" {:?} {:.0} lb {:.2};", x.0, x.1, x.2);
@@ -241,10 +242,10 @@ fn main() {
         line_fbs += &format!(" {pos:?} {m:.3}/{sd:.3}");
         if matches!(pos, Position::WR | Position::CB | Position::RB | Position::S) {
             let mut f: Vec<f64> = g.iter().map(|x| x.1).collect();
-            f.sort_by(f64::total_cmp);
+            f.sort_by(f64::same_cmp);
             let cut = f[f.len() / 10];
             let mut sk: Vec<f64> = g.iter().map(|x| x.2).collect();
-            sk.sort_by(f64::total_cmp);
+            sk.sort_by(f64::same_cmp);
             let mid = sk[sk.len() / 2];
             hits += g.iter().filter(|x| x.1 <= cut && x.2 < mid).count();
             n += g.len();

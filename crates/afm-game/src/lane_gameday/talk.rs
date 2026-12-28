@@ -10,6 +10,7 @@ use afm_engine::game::live::{Ask, Input, WordOffer};
 use afm_engine::game::stats::{self, PlayRecord};
 use afm_engine::game::talk::{self, Ctx, Landing, Mind, Moment, Move, Pick, Record, Subject, Tilt, Tone, Unit, Why};
 use afm_engine::player::Trait;
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::folk::{Team, gametalk};
 use serde_json::{Value, json};
@@ -205,7 +206,7 @@ fn unit_words(team: &GameTeam, ls: &[Landing], w: &[f64], unit: Unit) -> (String
             None => count.push((l.why, 1.0)),
         }
     }
-    count.sort_by(|a, b| b.1.total_cmp(&a.1));
+    count.sort_by(|a, b| b.1.same_cmp(&a.1));
     let Some(&(top, _)) = count.first() else { return ("No one dressed.".into(), false) };
     let worry = count.iter().filter(|c| c.0.worry() && c.0 != top).map(|c| c.1).sum::<f64>();
     let mut s = top.words().to_string();
@@ -314,7 +315,7 @@ fn room_json(
     // The men it moves most, with why.
     let mut moved: Vec<usize> = (0..ls.len()).filter(|&i| wt[i] >= 1.0).collect();
     let size = |i: usize| (ls[i].lift + 0.3 * ls[i].poise).abs() + if ls[i].why.worry() { 0.2 } else { 0.0 };
-    moved.sort_by(|&a, &b| size(b).total_cmp(&size(a)));
+    moved.sort_by(|&a, &b| size(b).same_cmp(&size(a)));
     let captains = talk::captains(team, cx.day);
     let key: Vec<Value> = moved
         .iter()

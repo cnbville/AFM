@@ -56,6 +56,7 @@ use afm_engine::debug::{
     draft_store, give_receiver, grade_rows, prices_from, try_prices,
 };
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::data::Division;
 use afm_engine::world::observed::red_flags;
 use afm_engine::world::scouting::file::injury_record;
@@ -204,7 +205,7 @@ fn main() {
                 .filter(|b| !b.grade.is_empty())
                 .map(|b| {
                     let mut v: Vec<f64> = b.grade.values().copied().collect();
-                    v.sort_by(|a, b| b.total_cmp(a));
+                    v.sort_by(|a, b| b.same_cmp(a));
                     v
                 })
                 .collect();
@@ -263,7 +264,7 @@ fn scores(w: &World) {
         .filter(|p| p.stage == Stage::Declared)
         .filter_map(|p| p.cal.draft_read.map(|r| r.score))
         .collect();
-    v.sort_by(|a, b| b.total_cmp(a));
+    v.sort_by(|a, b| b.same_cmp(a));
     if let Some(share) = draft_film_share(w) {
         println!("{:.1}% of the season's dropbacks are on film", 100.0 * share);
     }
@@ -350,7 +351,8 @@ fn level_gaps(w: &World, games: usize) -> Vec<(Division, f64)> {
             })
             .collect();
         let cut: Vec<f64> = margins.iter().map(|m| m.clamp(-28.0, 28.0)).collect();
-        let sd = (margins.iter().map(|m| m * m).sum::<f64>() / margins.len() as f64 - mean(&margins).powi(2)).sqrt();
+        let sd =
+            (margins.iter().map(|m| m * m).sum::<f64>() / margins.len() as f64 - mean(&margins).same_powi(2)).sqrt();
         println!(
             "  {:<5} {:+.1} ({:+.1} uncut, ±{:.1}), {} teams, the FCS wins {:.0}%",
             d.name(),
@@ -408,7 +410,7 @@ fn small_schools(w: &World, rows: &[GradeRow]) {
             d.is_some_and(|d| !matches!(d, Division::FBS | Division::FCS))
         })
         .collect();
-    best.sort_by(|a, b| b.overall.total_cmp(&a.overall));
+    best.sort_by(|a, b| b.overall.same_cmp(&a.overall));
     println!("the best men from below the FCS: overall, rank, grade (film, stats, level, playing, age, tests)");
     for r in best.iter().take(14) {
         let p = r.grade.parts;
@@ -572,14 +574,14 @@ fn receiver(path: &str, w: World, men: usize, drafts: u32) {
         .collect();
     // Among the men in the draft conversation (twice as many as go), the
     // ones closest to its middle in everything one season doesn't touch.
-    wr.sort_by(|a, b| b.grade.grade.total_cmp(&a.grade.grade).then(a.i.cmp(&b.i)));
+    wr.sort_by(|a, b| b.grade.grade.same_cmp(&a.grade.grade).then(a.i.cmp(&b.i)));
     wr.truncate(64);
     let rest = |r: &GradeRow| r.grade.parts.tests + r.grade.parts.level + r.grade.parts.age;
     let mut all: Vec<f64> = wr.iter().map(|r| rest(r)).collect();
-    all.sort_by(f64::total_cmp);
+    all.sort_by(f64::same_cmp);
     let Some(&middle) = all.get(all.len() / 2) else { return };
     let off = |r: &GradeRow| (rest(r) - middle).abs() + r.shared.abs();
-    wr.sort_by(|a, b| off(a).total_cmp(&off(b)).then(a.i.cmp(&b.i)));
+    wr.sort_by(|a, b| off(a).same_cmp(&off(b)).then(a.i.cmp(&b.i)));
     // His record is clean: the clubs' doctors and the red flags are theirs.
     let record = |r: &GradeRow| (injury_record(&w.people[r.i]), red_flags(&w.people[r.i]));
     if std::env::var("AFM_ANY_MAN").is_err() {
@@ -728,7 +730,7 @@ fn picks(w: &World, nights: &[Vec<ArmPick>]) {
                     (if k == 0 { x.overall() } else { afm_engine::debug::at_24(x) }, i)
                 })
                 .collect();
-            v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
             let mut here = [0.0; 3];
             for (_, i) in v.iter().take(all.round() as usize) {
                 here[small(*i)] += 1.0;
@@ -751,7 +753,7 @@ fn picks(w: &World, nights: &[Vec<ArmPick>]) {
         *below.entry(p.i).or_default() += 1.0 / n;
     }
     let mut below: Vec<(usize, f64)> = below.into_iter().collect();
-    below.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    below.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     println!("men from below the FCS: how often taken, overall (others' at his position in rounds 6 and 7)");
     for &(i, share) in below.iter().take(25) {
         let p = &w.people[i];
@@ -911,10 +913,12 @@ fn market(w: &mut World, out: &str, turns: u32, sets: u32, drafts: u32) {
             let n = (slots.len() + 3).min(y.len());
             let gap: Vec<f64> = (0..n)
                 .map(|k| {
-                    let real = slots.get(k).map_or(UNDRAFTED, |&x| x).ln();
+                    let real = slots.get(k).map_or(UNDRAFTED, |&x| x).same_ln();
                     let got: Vec<f64> = nights
                         .iter()
-                        .map(|d| d.iter().filter(|p| p.pos == pos).nth(k).map_or(UNDRAFTED, |p| f64::from(p.pick)).ln())
+                        .map(|d| {
+                            d.iter().filter(|p| p.pos == pos).nth(k).map_or(UNDRAFTED, |p| f64::from(p.pick)).same_ln()
+                        })
                         .collect();
                     real - mean(&got)
                 })
@@ -930,7 +934,7 @@ fn market(w: &mut World, out: &str, turns: u32, sets: u32, drafts: u32) {
             climbing(y);
         }
         let places: usize = SLOTS.iter().map(|x| x.1.len()).sum();
-        println!("the k-th man off by {:.0}% of his pick on average", 100.0 * (off / places as f64).exp() - 100.0);
+        println!("the k-th man off by {:.0}% of his pick on average", 100.0 * (off / places as f64).same_exp() - 100.0);
         kept.push(t.places.clone());
     }
     w.options.seed = own;
@@ -980,7 +984,7 @@ fn everybody(w: &World) -> u64 {
     for p in &w.people {
         (p.player.id, format!("{:?}", p.stage), p.college).hash(&mut h);
         for x in p.player.attributes.values().chain(afm_engine::debug::ceilings(&p.player).values()) {
-            x.to_bits().hash(&mut h);
+            x.same_bits().hash(&mut h);
         }
     }
     h.finish()
@@ -1120,7 +1124,7 @@ fn skills(out: &str, mornings: &[String]) {
         let of = |t: usize| spread(&class.iter().map(|r| r.truth[t]).collect::<Vec<_>>());
         let n = names.len();
         let mut miss: Vec<f64> = lines[..n - 2].iter().map(|l| l.miss).collect();
-        miss.sort_by(f64::total_cmp);
+        miss.sort_by(f64::same_cmp);
         println!(
             "{set:<13} {:<4} {:>5} {:>6}   now {:.1} missed by {:.1}   prime {:.1} missed by {:.1}   ratings {:.1}",
             format!("{:?}", men[0].pos),
@@ -1178,7 +1182,7 @@ fn line(men: &[&afm_engine::debug::SkillRow], t: usize, names: &[&str]) -> afm_e
         let best = (0..n)
             .filter(|k| !on.contains(k) && own[*k] > 1e-6 * all && a[*k][*k] > 0.1 * own[*k])
             .map(|k| (k, a[k][n] * a[k][n] / a[k][k]))
-            .max_by(|x, y| x.1.total_cmp(&y.1).then(y.0.cmp(&x.0)));
+            .max_by(|x, y| x.1.same_cmp(&y.1).then(y.0.cmp(&x.0)));
         let Some((k, _)) = best.filter(|b| b.1 >= LEAST_ADD * whole) else { break };
         // The sweep that takes fact `k` into the line.
         let d = a[k][k];

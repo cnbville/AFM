@@ -25,6 +25,7 @@ use super::{Team, player_link};
 use crate::calendar::date_text;
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::player::{PlayingTime, Trait};
+use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::people::Why;
 use crate::world::{Stage, World};
@@ -1787,7 +1788,7 @@ fn hard(why: u8, v: i8) -> bool {
 /// month, a hard event `k` times as fast with a clinician (`clinic_for`).
 fn left(why: u8, v: i8, days: i32, k: f32) -> f32 {
     let speed = if hard(why, v) { k } else { 1.0 };
-    v as f32 / 100.0 * 0.75f32.powf(days.max(0) as f32 / 30.0 * speed)
+    v as f32 / 100.0 * 0.75f32.same_powf(days.max(0) as f32 / 30.0 * speed)
 }
 
 /// What's left today of a person's dated reasons, summed (`residual`).
@@ -1842,7 +1843,7 @@ pub fn holds(w: &World, id: u32, from: Date) -> Option<&'static str> {
             Some((words, left(r, v, d.days_to(w.today), k)))
         })
         .filter(|x| x.1 <= -0.02)
-        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .min_by(|a, b| a.1.same_cmp(&b.1))
         .map(|x| x.0)
 }
 
@@ -5532,8 +5533,8 @@ const MOVED: f32 = 0.02;
 pub(crate) fn movers(w: &World, before: &[(usize, f32)]) -> (Option<usize>, Option<usize>) {
     let d = |&(i, t): &(usize, f32)| (i, w.people[i].trust - t);
     let ds: Vec<(usize, f32)> = before.iter().map(d).collect();
-    let best = ds.iter().filter(|x| x.1 > MOVED).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).map(|x| x.0);
-    let worst = ds.iter().filter(|x| x.1 < -MOVED).min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0))).map(|x| x.0);
+    let best = ds.iter().filter(|x| x.1 > MOVED).max_by(|a, b| a.1.same_cmp(&b.1).then(b.0.cmp(&a.0))).map(|x| x.0);
+    let worst = ds.iter().filter(|x| x.1 < -MOVED).min_by(|a, b| a.1.same_cmp(&b.1).then(a.0.cmp(&b.0))).map(|x| x.0);
     (best, worst)
 }
 
@@ -6344,7 +6345,7 @@ fn exit_meetings(w: &mut World, d: Date) {
         })
         .filter(|x| x.1 > 0.6)
         .collect();
-    open.sort_by(|a, b| b.1.total_cmp(&a.1));
+    open.sort_by(|a, b| b.1.same_cmp(&a.1));
     for (k, (i, _)) in open.into_iter().take(8).enumerate() {
         let mut s = Scene::new(Kind::OneOnOne, d.add(k as i32 / 3), format!("Exit meeting: {}", w.people[i].name));
         s.a = w.people[i].player.id as u64;
@@ -6437,7 +6438,7 @@ fn ai_talks(w: &mut World, d: Date) {
                 .filter(|(_, p)| p.mood < UNHAPPY && p.stage != Stage::Done)
                 .map(|(i, p)| (i, p.mood))
                 .collect();
-            worst.sort_by(|a, b| a.1.total_cmp(&b.1));
+            worst.sort_by(|a, b| a.1.same_cmp(&b.1));
             worst.truncate(TALKS_A_WEEK);
             // The same talk as yours (talk facts lane L4, rule 8): his topic,
             // the move he reads best and how it lands.

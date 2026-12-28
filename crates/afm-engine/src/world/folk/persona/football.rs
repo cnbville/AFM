@@ -19,6 +19,7 @@ use super::Them;
 use super::knows::{Known, Source, Topic};
 use super::makeup::{self, Makeup};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::tally::Level as L;
 use crate::world::tally::depth::{self, ALIGN_O, Dc, FG, orole};
@@ -181,7 +182,7 @@ pub fn saw(d: &depth::Depth, pos: Position) -> Vec<String> {
                     (g(d, Dc::WinFinesse), "finesse moves"),
                 ];
                 let wins = g(d, Dc::PrWins);
-                if let Some(best) = moves.iter().max_by(|a, b| a.0.total_cmp(&b.0)).filter(|x| x.0 >= 2.0) {
+                if let Some(best) = moves.iter().max_by(|a, b| a.0.same_cmp(&b.0)).filter(|x| x.0 >= 2.0) {
                     v.push(format!("wins {} of his rushes, most of them on {}", pct(per(wins, pr)), best.1));
                 }
                 v.push(format!("{:.1} seconds to pressure on average", per(g(d, Dc::Ttp), g(d, Dc::TtpN))));

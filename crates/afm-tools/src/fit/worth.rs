@@ -43,6 +43,7 @@
 //! `fit_check worth-cost <out>...` reads the levels' summaries and writes
 //! the cost of the full tables. Nothing here changes a game or the world.
 
+use afm_engine::same::Same;
 use std::path::Path;
 use std::time::Instant;
 
@@ -431,7 +432,7 @@ pub fn spreads(level: Level) -> Vec<Spread> {
         }
         let mut push = |input: Input, v: &dyn Fn(&afm_engine::game::roster::GamePlayer) -> f64| {
             let mean = men.iter().map(|p| v(p)).sum::<f64>() / n as f64;
-            let var = men.iter().map(|p| (v(p) - mean).powi(2)).sum::<f64>() / n as f64;
+            let var = men.iter().map(|p| (v(p) - mean).same_powi(2)).sum::<f64>() / n as f64;
             out.push(Spread { pos, input, mean, sd: var.sqrt(), men: n });
         };
         for a in Attr::ALL {
@@ -833,7 +834,7 @@ fn erfc(x: f64) -> f64 {
                             + t * (0.278_868_07
                                 + t * (-1.135_203_98
                                     + t * (1.488_515_87 + t * (-0.822_152_23 + t * 0.170_872_77)))))))))
-            .exp();
+            .same_exp();
     if x >= 0.0 { r } else { 2.0 - r }
 }
 
@@ -897,8 +898,8 @@ pub fn side_sums(
         let (a, b) = (row(2 * k), row(2 * k + 1));
         let c = if offense { 0 } else { 1 };
         let (ya, yb) = (a[c] as f64, b[c] as f64);
-        raw[0] += y_of(k).powi(2);
-        raw[1] += (s_of(k) - gmean[group_of(k)]).powi(2);
+        raw[0] += y_of(k).same_powi(2);
+        raw[1] += (s_of(k) - gmean[group_of(k)]).same_powi(2);
         raw[2] += ya;
         raw[3] += yb;
         raw[4] += ya * ya;
@@ -975,8 +976,9 @@ pub fn solve_side(s: &SideSums) -> SideRead {
     let even = &s.even;
     let nn = s.raw[7];
     let cov = s.raw[6] / nn - s.raw[2] / nn * s.raw[3] / nn;
-    let rho =
-        cov / ((s.raw[4] / nn - (s.raw[2] / nn).powi(2)).sqrt() * (s.raw[5] / nn - (s.raw[3] / nn).powi(2)).sqrt());
+    let rho = cov
+        / ((s.raw[4] / nn - (s.raw[2] / nn).same_powi(2)).sqrt()
+            * (s.raw[5] / nn - (s.raw[3] / nn).same_powi(2)).sqrt());
     // The straight fits: pooled, then each system.
     let mut pooled = Lin::new(p);
     for l in lin {
@@ -1109,7 +1111,7 @@ pub const MAN_TARGET: f64 = 0.1;
 pub const MOVE_TARGET: f64 = 0.02;
 
 pub fn games_for(games: f64, noise: f64, target: f64) -> f64 {
-    if target <= 0.0 { 0.0 } else { games * (noise / target).powi(2) }
+    if target <= 0.0 { 0.0 } else { games * (noise / target).same_powi(2) }
 }
 
 /// The cost of the full tables (lane VM1) from each level's pilot summary.
@@ -1166,7 +1168,7 @@ pub fn cost(dirs: &[std::path::PathBuf], out: &Path) -> Result<(), String> {
             let (ma, mb) = (p["moves"][0].as_f64().unwrap(), p["moves"][1].as_f64().unwrap());
             let effect = h * ma * mb;
             // One seed's four games read the pair with noise sd*sqrt(1-rho)/2.
-            let seeds = (3.0 * sd * (1.0 - rho).max(0.05).sqrt() / 2.0 / effect).powi(2);
+            let seeds = (3.0 * sd * (1.0 - rho).max(0.05).sqrt() / 2.0 / effect).same_powi(2);
             g += 4.0 * seeds.ceil();
         }
         o += &format!(

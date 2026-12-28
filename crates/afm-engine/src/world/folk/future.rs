@@ -24,6 +24,7 @@ use super::talks::{self, PromiseKind, PromiseTo};
 use crate::attributes::Attr;
 use crate::player::Trait;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::{Person, Stage, World};
 
 /// The four words, each its own pick code.
@@ -320,7 +321,7 @@ fn nowhere(w: &World, i: usize) -> bool {
     if v.is_empty() {
         return false;
     }
-    v.sort_by(|a, b| a.total_cmp(b));
+    v.sort_by(|a, b| a.same_cmp(b));
     p.player.overall() < v[v.len() / 4]
 }
 

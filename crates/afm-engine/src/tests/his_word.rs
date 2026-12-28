@@ -4,6 +4,7 @@
 //! said he'd bring his recruits pushes each one toward following him.
 
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Employer, Group, Role};
 use crate::world::folk::persona::his_word;
@@ -45,7 +46,7 @@ fn their_man(w: &mut World, seat: usize) -> (usize, usize, Vec<u32>) {
         .filter(|&p| p != seat && w.programs[p].division == crate::world::data::Division::FBS)
         .filter(|&p| w.programs[p].position_coaches.iter().flatten().count() >= 2)
         .collect();
-    fbs.sort_by(|&a, &b| w.programs[a].prestige.total_cmp(&w.programs[b].prestige));
+    fbs.sort_by(|&a, &b| w.programs[a].prestige.same_cmp(&w.programs[b].prestige));
     let a = fbs[fbs.len() / 2];
     let m = dept::default_area_coach(w, a, st).unwrap();
     w.programs[seat].prestige = w.programs[seat].prestige.max(w.programs[a].prestige);

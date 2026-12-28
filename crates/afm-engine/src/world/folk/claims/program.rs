@@ -20,6 +20,7 @@ use super::kinds::{Group, Kind, Whose};
 use super::sheet::{ALUM_OTHERS, Point, Ref, Tier};
 use super::{Reader, words};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::background::{Decider, FamilyStructure, Wants};
 use crate::world::coach::Group as Room;
 use crate::world::folk::{Team, facts};
@@ -249,7 +250,7 @@ pub(crate) fn rival_for(w: &World, i: usize, prog: usize, kind: Kind) -> Option<
     others(&c, prog)
         .into_iter()
         .filter_map(|o| fact(&c, o).map(|x| (x.0, o)))
-        .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))
+        .max_by(|a, b| a.0.same_cmp(&b.0).then(b.1.cmp(&a.1)))
         .map(|(v, o)| (o, v, v >= mine))
 }
 
@@ -356,7 +357,7 @@ fn qb_rivals(c: &Ctx, j: usize) -> Option<(f32, Point)> {
             rivals.push((ahead * shared, k));
         }
     }
-    rivals.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    rivals.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut pt = Point::new(Kind::QbRivals)
         .count("rivals", rivals.len() as i64)
         .state("path", if rivals.is_empty() { "open" } else { "blocked" });

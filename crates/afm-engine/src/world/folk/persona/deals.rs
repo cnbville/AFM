@@ -35,6 +35,7 @@ use super::terms::{Best, Counter, DealKind, Give, Offer, Valuing, Weighed};
 use super::wants::{Want, WantKind, Wanting};
 use crate::calendar::Date;
 use crate::player::{PlayingTime, Trait};
+use crate::same::Same;
 use crate::world::folk::claims::{Ear, Group};
 use crate::world::folk::promise::{self, Terms};
 use crate::world::folk::talks::{self, PromiseKind};
@@ -176,7 +177,7 @@ fn store_wants(w: &World, i: usize) -> Vec<Want> {
             (WantKind::Winning, wn.prestige),
         ]
     };
-    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1));
     v.into_iter().map(|(kind, x)| Want { kind, weight: x as f32, met: false }).collect()
 }
 
@@ -1157,7 +1158,7 @@ fn best_school(w: &World, i: usize, yours: usize) -> Option<(usize, f64)> {
         return None;
     }
     let a = crate::world::recruiting::appeals(w, i, &list, None);
-    list.into_iter().zip(a).max_by(|x, y| x.1.total_cmp(&y.1))
+    list.into_iter().zip(a).max_by(|x, y| x.1.same_cmp(&y.1))
 }
 
 /// Your own player's lean to leave if he took the deal (an engine number,
@@ -1315,7 +1316,7 @@ pub fn offered(w: &mut World, him: Them, offer: &Offer, weighed: &Weighed) {
 pub fn rival_now(w: &World, i: usize, j: usize) -> Option<(usize, f64)> {
     if offer_read::is_transfer(w, i) {
         let race = crate::world::recruiting::portal_race_at(w, i, j, None, false);
-        return race.iter().filter(|r| r.0 != j).map(|r| (r.0, r.1)).max_by(|x, y| x.1.total_cmp(&y.1));
+        return race.iter().filter(|r| r.0 != j).map(|r| (r.0, r.1)).max_by(|x, y| x.1.same_cmp(&y.1));
     }
     best_school(w, i, j)
 }

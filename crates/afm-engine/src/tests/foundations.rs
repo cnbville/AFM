@@ -5,6 +5,7 @@
 use crate::calendar::born::{self, age_on, class_of_birth, schoolboy};
 use crate::calendar::events::{Link, add_ref, segments};
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
+use crate::same::Same;
 use crate::world::{Stage, World, WorldOptions};
 
 fn tiny_world() -> World {
@@ -125,8 +126,8 @@ fn aura_is_its_own_trait_with_a_small_link_to_ego_and_leadership() {
         let (a, b): (Vec<f64>, Vec<f64>) = t.iter().map(|x| (x.0, f(x))).unzip();
         let (ma, mb) = (super::mean(&a), super::mean(&b));
         let cov: f64 = a.iter().zip(&b).map(|(x, y)| (x - ma) * (y - mb)).sum();
-        let va: f64 = a.iter().map(|x| (x - ma).powi(2)).sum();
-        let vb: f64 = b.iter().map(|y| (y - mb).powi(2)).sum();
+        let va: f64 = a.iter().map(|x| (x - ma).same_powi(2)).sum();
+        let vb: f64 = b.iter().map(|y| (y - mb).same_powi(2)).sum();
         cov / (va * vb).sqrt()
     };
     let mean_aura = super::mean(&t.iter().map(|x| x.0).collect::<Vec<_>>());

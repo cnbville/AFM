@@ -3,6 +3,7 @@
 //! club on the clock reads for itself.
 
 use super::front_office::nfl_world;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::pro::climb::{self, Asset, Swap, bid_to, gap, package};
 use crate::world::pro::scouts::Board;
@@ -74,7 +75,7 @@ fn night(w: &World) -> DraftRun {
     let mut boards = vec![Board::default(); w.clubs.len()];
     let mut pool = Vec::new();
     for (k, &i) in men.iter().take(300).enumerate() {
-        let grade = 90.0 - 6.0 * (1.0 + k as f64).ln();
+        let grade = 90.0 - 6.0 * (1.0 + k as f64).same_ln();
         pool.push((i, grade));
         for &t in &clubs {
             let own = crate::world::season::key_uniform(t as u64, k as u64) - 0.5;

@@ -7,6 +7,7 @@
 
 use crate::calendar::Date;
 use crate::calendar::date_text;
+use crate::same::Same;
 use crate::world::folk::Team;
 use crate::world::folk::scene::{self, Kind, Scene};
 use crate::world::seat::{Job, Start, You};
@@ -306,7 +307,7 @@ fn a_college_assistant_on_jan1_runs_no_head_coachs_arrival() {
         w.people
             .iter()
             .filter(|q| q.stage == Stage::College && q.college == Some(p))
-            .map(|q| (q.player.id, q.trust_in, q.trust.to_bits(), q.cal.lean_events.len()))
+            .map(|q| (q.player.id, q.trust_in, q.trust.same_bits(), q.cal.lean_events.len()))
             .collect()
     };
     let before = room(&w);

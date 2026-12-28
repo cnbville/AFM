@@ -14,6 +14,7 @@
 //! year-by-year SRS), the same way on both sides: FBS team seasons with 8 or
 //! more games, the last 25 seasons by default (`from=`, `to=` change it).
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap};
 
 use rusqlite::types::Value as S;
@@ -72,8 +73,8 @@ pub fn corr(pairs: &[(f64, f64)]) -> Option<f64> {
     let (mut sxy, mut sxx, mut syy) = (0.0, 0.0, 0.0);
     for (x, y) in pairs {
         sxy += (x - mx) * (y - my);
-        sxx += (x - mx).powi(2);
-        syy += (y - my).powi(2);
+        sxx += (x - mx).same_powi(2);
+        syy += (y - my).same_powi(2);
     }
     (sxx > 0.0 && syy > 0.0).then(|| sxy / (sxx * syy).sqrt())
 }
@@ -93,7 +94,7 @@ pub fn lag_corr(seasons: &[Season], value: impl Fn(&Season) -> Option<f64>, lag:
 fn rank_desc(values: &[(i64, f64)]) -> HashMap<i64, f64> {
     let mut v = values.to_vec();
     // order-ok: equal values share one rank below.
-    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1));
     let mut out = HashMap::new();
     let mut i = 0;
     while i < v.len() {
@@ -285,7 +286,7 @@ pub fn top_ten(seasons: &[Season]) -> Option<Top> {
     let a = mean(&years[..5]);
     let z = mean(&years[years.len() - 5..]);
     let mut av: Vec<(i64, f64)> = a.iter().map(|(&p, &v)| (p, v)).collect();
-    av.sort_by(|x, y| x.1.total_cmp(&y.1).then(x.0.cmp(&y.0)));
+    av.sort_by(|x, y| x.1.same_cmp(&y.1).then(x.0.cmp(&y.0)));
     let zr = {
         // Ranks ascending among programs with a last-five mean (1 = best).
         let negated: Vec<(i64, f64)> = z.iter().map(|(&p, &v)| (p, -v)).collect();
@@ -336,7 +337,7 @@ fn r2_of(cells: &[Cell], labels: &[(i64, Option<i64>)], total: f64) -> f64 {
         .zip(labels)
         .map(|(c, l)| {
             let e = m[l];
-            (c.value - e.0 / e.1).powi(2)
+            (c.value - e.0 / e.1).same_powi(2)
         })
         .sum();
     1.0 - sse / total
@@ -347,7 +348,7 @@ pub fn share(cells: &[Cell], shuffles: usize) -> Option<Share> {
         return None;
     }
     let mean = cells.iter().map(|c| c.value).sum::<f64>() / cells.len() as f64;
-    let total: f64 = cells.iter().map(|c| (c.value - mean).powi(2)).sum();
+    let total: f64 = cells.iter().map(|c| (c.value - mean).same_powi(2)).sum();
     if total <= 0.0 {
         return None;
     }
@@ -407,7 +408,7 @@ pub fn big_cells(hauls: &[(i64, i32, f64)], coaches: &HashMap<(i64, i32), Option
         *prog_total.entry(p).or_default() += v;
     }
     let mut order: Vec<(i64, f64)> = prog_total.into_iter().collect();
-    order.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    order.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     let big: std::collections::HashSet<i64> = order.iter().take(BIG).map(|x| x.0).collect();
     let mut out = Vec::new();
     for &(p, y, v) in hauls {

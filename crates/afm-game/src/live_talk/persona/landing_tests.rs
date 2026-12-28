@@ -9,6 +9,7 @@
 //! things, and his tell shows only past a bar (Cain's screenshot,
 //! 2026-11-18).
 
+use afm_engine::same::Same;
 use std::sync::Arc;
 
 use afm_ai::Fake;
@@ -166,7 +167,7 @@ fn best_point(g: &Game, sid: u32) -> (String, f32) {
             let p = pitch::typed_point(w, &s, afm_engine::world::folk::claims::Kind::from_key(key), None)?;
             Some((tag.clone(), pitch::typed_moves(w, &s, &p, p.lean)))
         })
-        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .max_by(|a, b| a.1.same_cmp(&b.1))
         .expect("a point of yours on his card")
 }
 

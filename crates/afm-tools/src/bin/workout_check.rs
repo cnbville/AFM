@@ -10,6 +10,7 @@
 //! it before the combine; `off` keeps every workout from the public, for how
 //! far its boards move without them)
 
+use afm_engine::same::Same;
 use std::collections::BTreeMap;
 
 use afm_engine::world::scouting::{board, med_news, public, workouts};
@@ -31,19 +32,19 @@ fn order(w: &World) -> Vec<(f64, u32)> {
         .filter(|&i| w.people[i].stage == Stage::Declared)
         .filter_map(|i| Some((reading.score(w, i)?, w.people[i].player.id)))
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v
 }
 
 fn median(mut v: Vec<f64>) -> f64 {
-    v.sort_by(f64::total_cmp);
+    v.sort_by(f64::same_cmp);
     v.get(v.len() / 2).copied().unwrap_or(0.0)
 }
 
 fn spread(v: &[f64]) -> (f64, f64) {
     let n = v.len().max(1) as f64;
     let m = v.iter().sum::<f64>() / n;
-    (m, (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / n).sqrt())
+    (m, (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / n).sqrt())
 }
 
 /// What a log place is worth on the public's scale: the slope of its scores
@@ -53,11 +54,11 @@ fn scale(w: &World) {
     println!("\n## The public's scores down the board (points to a log place; `workouts::POINTS`)");
     for (a, b) in [(1usize, 32usize), (10, 100), (32, 260), (1, 260)] {
         let row: Vec<(f64, f64)> =
-            v.iter().enumerate().take(b).skip(a - 1).map(|(k, x)| (((k + 1) as f64).ln(), x.0)).collect();
+            v.iter().enumerate().take(b).skip(a - 1).map(|(k, x)| (((k + 1) as f64).same_ln(), x.0)).collect();
         let n = row.len().max(1) as f64;
         let (mx, my) = (row.iter().map(|r| r.0).sum::<f64>() / n, row.iter().map(|r| r.1).sum::<f64>() / n);
         let up: f64 = row.iter().map(|r| (r.0 - mx) * (r.1 - my)).sum();
-        let down: f64 = row.iter().map(|r| (r.0 - mx).powi(2)).sum();
+        let down: f64 = row.iter().map(|r| (r.0 - mx).same_powi(2)).sum();
         println!("places {a:>3} to {b:<3}  {:.2}", -up / down.max(1e-9));
     }
 }
@@ -70,13 +71,13 @@ fn moves(w: &World, off: bool, title: &str, from: &Ranks, to: &Ranks) {
         let row: Vec<f64> = from
             .iter()
             .filter(|(id, r)| (a..=b).contains(&(**r + 1)) && (off || workouts::of(w, **id).is_some()))
-            .filter_map(|(id, r)| Some((((r + 1) as f64) / ((to.get(id)? + 1) as f64)).ln()))
+            .filter_map(|(id, r)| Some((((r + 1) as f64) / ((to.get(id)? + 1) as f64)).same_ln()))
             .collect();
         let over = |x: f64| 100.0 * row.iter().filter(|m| m.abs() >= x).count() as f64 / row.len().max(1) as f64;
         println!(
             "{a:>4} to {b:<4}  {:>7}  {:>10.0}%  {:>14.0}%  {:>13.0}%  {:>6.2}",
             row.len(),
-            100.0 * (median(row.iter().map(|m| m.abs()).collect()).exp() - 1.0),
+            100.0 * (median(row.iter().map(|m| m.abs()).collect()).same_exp() - 1.0),
             over(0.182),
             over(0.405),
             spread(&row).1
@@ -93,10 +94,10 @@ fn movers(w: &World, from: &Ranks, after: &Ranks, two: &Ranks, last: &Ranks) {
         .iter()
         .filter_map(|(id, r)| {
             let to = *after.get(id)?;
-            (*r < 40 || to < 40).then(|| (((r + 1) as f64 / (to + 1) as f64).ln(), *id))
+            (*r < 40 || to < 40).then(|| (((r + 1) as f64 / (to + 1) as f64).same_ln(), *id))
         })
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let n = v.len();
     for (k, (_, id)) in v.iter().enumerate() {
         if k >= 6 && k + 6 < n {

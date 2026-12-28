@@ -36,6 +36,7 @@ use super::gifts;
 use super::rooms::{self, Room};
 use crate::calendar::{Date, Level, Loudness};
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::finance::{self, Owner, Project, ProjectKind, dollars};
 use crate::world::folk::Team;
@@ -281,7 +282,7 @@ pub fn kind_for(tier: u8) -> (&'static str, f64) {
 pub fn rooms_for(p: &crate::world::program::Program, kind: &str, size: Size) -> u16 {
     let mask = rooms::project_rooms(p, kind);
     let mut have: Vec<Room> = Room::ALL.into_iter().filter(|r| mask & r.bit() != 0).collect();
-    have.sort_by(|a, b| b.weight().total_cmp(&a.weight()).then(a.cmp(b)));
+    have.sort_by(|a, b| b.weight().same_cmp(&a.weight()).then(a.cmp(b)));
     let total: f64 = have.iter().map(|r| r.weight()).sum();
     let mut out = 0u16;
     let mut kept = 0.0;
@@ -553,7 +554,7 @@ fn study(w: &mut World, k: usize, fever: f64, list: &[usize]) {
         })
         .filter(|x| x.0 >= LEAD_SHARE * goal)
         .collect();
-    by.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    by.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let lead: Vec<u32> = by.into_iter().take(LEADS).map(|x| x.1).collect();
     let shelve = advised.is_none() && !mine && !set;
     let dr = &mut w.capital.drives[k];
@@ -602,7 +603,7 @@ fn asks(w: &mut World, k: usize, d: Date, fever: f64, list: &[usize]) {
     let coach = w.programs[p].head_coach.map(|c| c as u32);
     // The quiet phase works the top half of the list.
     let mut caps: Vec<f64> = list.iter().map(|&j| w.capital.donors[j].capacity).collect();
-    caps.sort_by(f64::total_cmp);
+    caps.sort_by(f64::same_cmp);
     let median = caps.get(caps.len() / 2).copied().unwrap_or(0.0);
     let month = (d.year() as u64) << 4 ^ d.month() as u64;
     let mut gifts_now: Vec<(u32, f64, Option<u32>, Option<u8>)> = Vec::new();
@@ -878,7 +879,7 @@ pub(crate) fn break_ground(w: &mut World, k: usize, pushed: bool) {
         asked: w.seat_program(p) && x.set_by_you,
     });
     let over = super::draw(w, 38, x.id as u64) < OVERRUN;
-    let share = (0.05 + 0.25 * super::draw(w, 39, x.id as u64).powi(2)) as f32;
+    let share = (0.05 + 0.25 * super::draw(w, 39, x.id as u64).same_powi(2)) as f32;
     {
         let dr = &mut w.capital.drives[k];
         dr.ground = Some(year);
@@ -973,7 +974,7 @@ fn building(w: &mut World, k: usize, d: Date, fever: f64) {
 /// left and what goes. The screen shows it before you choose (CS4).
 pub fn cut_preview(x: &Drive, share: f32) -> (u16, Vec<Room>) {
     let mut have: Vec<Room> = Room::ALL.into_iter().filter(|r| x.rooms & r.bit() != 0).collect();
-    have.sort_by(|a, b| a.weight().total_cmp(&b.weight()).then(b.cmp(a)));
+    have.sort_by(|a, b| a.weight().same_cmp(&b.weight()).then(b.cmp(a)));
     let total: f64 = have.iter().map(|r| r.weight()).sum();
     let mut rooms = x.rooms;
     let mut cut = 0.0;

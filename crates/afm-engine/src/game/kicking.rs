@@ -11,6 +11,7 @@ use super::sim::*;
 use crate::attributes::Attr;
 use crate::player::Level;
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 use crate::tendencies::{Instruction, MID as MID_T, Tend};
 
 /// The kicking team and the return team for a kick.
@@ -224,7 +225,7 @@ pub fn plain_reach(power: f64) -> f64 {
 /// Sizes proposed, not confirmed.
 pub fn fg_spread(distance: f64, acc: f64, reach: f64, cond: &Conditions) -> f64 {
     let effort = distance / reach.max(1.0);
-    let strain = 1.0 + KICK_STRAIN * (effort - KICK_EASY).max(0.0).powi(2);
+    let strain = 1.0 + KICK_STRAIN * (effort - KICK_EASY).max(0.0).same_powi(2);
     (2.6 + 0.018 * (distance - 35.0).max(0.0)) * fg_aim(acc) * strain * (1.0 + 0.012 * cond.wind)
 }
 
@@ -243,7 +244,7 @@ fn fg_aim(acc: f64) -> f64 {
     }
     2.681 - 0.02066 * AIM_PRO
         + AIM_BELOW * (AIM_PRO - acc)
-        + AIM_RAW / (1.0 + ((acc - AIM_RAW_AT.0) / AIM_RAW_AT.1).exp())
+        + AIM_RAW / (1.0 + ((acc - AIM_RAW_AT.0) / AIM_RAW_AT.1).same_exp())
 }
 const AIM_PRO: f64 = 78.0;
 const AIM_BELOW: f64 = 0.0085;
@@ -257,7 +258,7 @@ const AIM_RAW_AT: (f64, f64) = (48.5, 4.0);
 /// be read from the middle.
 pub fn posts_half(distance: f64, off: f64) -> f64 {
     let p = field().posts;
-    0.5 * (((off + p) / distance).atan() - ((off - p) / distance).atan()).to_degrees()
+    0.5 * (((off + p) / distance).same_atan() - ((off - p) / distance).same_atan()).to_degrees()
 }
 
 /// How much a full swing widens a place kick (`fg_spread`), and the share
@@ -294,7 +295,7 @@ fn leg(kicker: &GamePlayer, power: Attr, base: f64, per: f64, cond: &Conditions,
 fn kickoff_leg(kicker: &GamePlayer, cond: &Conditions, along: f64) -> f64 {
     let kp = kicker.a(Attr::KickPower);
     let (d, m, w) = LEG_SHORT;
-    leg(kicker, Attr::KickPower, KICKOFF_LEG.0 - d / (1.0 + ((kp - m) / w).exp()), KICKOFF_LEG.1, cond, along)
+    leg(kicker, Attr::KickPower, KICKOFF_LEG.0 - d / (1.0 + ((kp - m) / w).same_exp()), KICKOFF_LEG.1, cond, along)
 }
 
 /// A kickoff's carry: the base and yards a point of Kick Power, and what a
@@ -346,7 +347,7 @@ fn cover_run(p: &GamePlayer, t: f64, running: bool) -> (f64, f64) {
         return (v * t, v);
     }
     let tau = p.sprint_tau().max(0.05);
-    let e = (-t / tau).exp();
+    let e = (-t / tau).same_exp();
     (v * (t - tau + tau * e), v * (1.0 - e))
 }
 
@@ -364,7 +365,7 @@ fn cover_run(p: &GamePlayer, t: f64, running: bool) -> (f64, f64) {
 /// Proposed, not confirmed.
 pub fn season_form(id: u32, year: i32) -> f64 {
     let z = crate::world::season::key_normal(0x4B1C_F0E3 ^ ((year as u64) << 20), id as u64);
-    (KICK_FORM_SD * z - KICK_FORM_SD * KICK_FORM_SD / 2.0).exp()
+    (KICK_FORM_SD * z - KICK_FORM_SD * KICK_FORM_SD / 2.0).same_exp()
 }
 
 /// The spread of a kicker's season form, in the log of his miss spread
@@ -498,7 +499,7 @@ fn sprint_time(p: &GamePlayer, l: f64) -> f64 {
     let (v, tau) = (p.top_speed().max(1.0), p.sprint_tau().max(0.05));
     let mut t = l / v + tau;
     for _ in 0..5 {
-        let e = (-t / tau).exp();
+        let e = (-t / tau).same_exp();
         let f = v * (t - tau + tau * e) - l;
         t = (t - f / (v * (1.0 - e)).max(0.1)).max(0.05);
     }
@@ -608,7 +609,7 @@ fn place_block(
         - LAUNCH_FG_YARD * (distance - 35.0)
         + rng.normal(0.0, 3.0)
         - if bad { 5.0 } else { 0.0 };
-    let tan = theta.max(5.0).to_radians().tan();
+    let tan = theta.max(5.0).to_radians().same_tan();
     let height = |s: f64| 0.25 + s.max(0.0) * tan;
     let power = |p: &GamePlayer| 0.4 * p.a(Attr::Strength) + 0.35 * p.a(Attr::PowerRush) + 0.25 * p.a(Attr::LowerBody);
     let anchor =
@@ -621,14 +622,14 @@ fn place_block(
     // The wall from the middle out by weight: the guards, the tackles, the
     // ends, and the two lightest outside as the wings.
     let mut wall: Vec<usize> = line.protect[1..].to_vec();
-    wall.sort_by(|&a, &b| ps[b].weight.total_cmp(&ps[a].weight));
+    wall.sort_by(|&a, &b| ps[b].weight.same_cmp(&ps[a].weight));
     // The rush: its two heaviest over the snapper's shoulders, its two
     // fastest of the rest off the edges, the others in the gaps between.
     let mut order: Vec<usize> = (0..n).collect();
-    order.sort_by(|&a, &b| rs[line.rushers[b]].weight.total_cmp(&rs[line.rushers[a]].weight));
+    order.sort_by(|&a, &b| rs[line.rushers[b]].weight.same_cmp(&rs[line.rushers[a]].weight));
     let inside: Vec<usize> = order.iter().take(2).copied().collect();
     let mut rest: Vec<usize> = order[inside.len()..].to_vec();
-    rest.sort_by(|&a, &b| rs[line.rushers[b]].top_speed().total_cmp(&rs[line.rushers[a]].top_speed()));
+    rest.sort_by(|&a, &b| rs[line.rushers[b]].top_speed().same_cmp(&rs[line.rushers[a]].top_speed()));
     let mut depth = vec![0.4; n];
     let mut lane = vec![0.0; n];
     let wide = 4.6;
@@ -645,7 +646,7 @@ fn place_block(
         let guard = wall.get(g).map_or(snap, |&i| &ps[i]);
         let hold_up = 0.5 * (anchor(snap) + anchor(guard));
         let edge = lvl.power - lvl.hold + bend((power(r) - own.power) - (hold_up - own.hold));
-        let push = 0.5 * (op - 0.2).max(0.0) * (edge / 15.0).exp() * rng.normal(0.0, 0.35).exp();
+        let push = 0.5 * (op - 0.2).max(0.0) * (edge / 15.0).same_exp() * rng.normal(0.0, 0.35).same_exp();
         let push = push.min(hold - 1.0);
         let across = if g == 0 { -0.5 } else { 0.5 };
         depth[j] = push;
@@ -658,7 +659,7 @@ fn place_block(
     // Off the edges: the wings are the two lightest of the wall.
     let wings: Vec<usize> = wall.iter().rev().take(2).copied().collect();
     let run_in = |r: &GamePlayer, w: f64| {
-        let l = ((hold - 1.0).powi(2) + w * w).sqrt() - (0.9 + r.arm / 36.0);
+        let l = ((hold - 1.0).same_powi(2) + w * w).sqrt() - (0.9 + r.arm / 36.0);
         0.25 - 0.002 * (r.a(Attr::Acceleration) - 60.0) + sprint_time(r, l.max(0.5))
     };
     let edges = rest.len().min(2);
@@ -673,15 +674,15 @@ fn place_block(
         let wing = wings.get(e).map_or(snap, |&i| &ps[i]);
         let rush = 0.4 * r.a(Attr::Speed) + 0.3 * r.a(Attr::Acceleration) + 0.3 * r.a(Attr::FinesseRush);
         let stop = 0.5 * wing.a(Attr::PassBlocking) + 0.3 * wing.a(Attr::Agility) + 0.2 * wing.a(Attr::Speed);
-        let two_on_one = if line.all_out && lane[j].signum() == over_side { 25.0 } else { 1.0 };
+        let two_on_one = if line.all_out && lane[j].same_signum() == over_side { 25.0 } else { 1.0 };
         let beat = lvl.rush - lvl.stop + bend((rush - own.rush) - (stop - own.stop));
-        if !rng.chance(0.0015 * two_on_one * (beat / 10.0).exp()) {
+        if !rng.chance(0.0015 * two_on_one * (beat / 10.0).same_exp()) {
             continue;
         }
         let t = run_in(r, wide);
         depth[j] = (hold - 1.0) * (op / t).min(1.0);
         if t < op + 0.04 && best.is_none_or(|b| b.0 < 1.0) {
-            best = Some((1.0, j, 1.0, lane[j].signum() * 0.6, 1));
+            best = Some((1.0, j, 1.0, lane[j].same_signum() * 0.6, 1));
         }
         late.push((j, t - op));
     }
@@ -744,7 +745,7 @@ fn punt_block(
     let (ps, rs) = (line.kick, line.rush);
     let mut men: Vec<usize> = line.protect.to_vec();
     let snap = men.remove(0);
-    men.sort_by(|&a, &b| ps[b].weight.total_cmp(&ps[a].weight));
+    men.sort_by(|&a, &b| ps[b].weight.same_cmp(&ps[a].weight));
     let shield: Vec<usize> = men.split_off(men.len().min(4));
     let front: Vec<usize> = std::iter::once(snap).chain(men).collect();
     let mut depth = vec![0.4; n];
@@ -768,7 +769,7 @@ fn punt_block(
         let power = r.a(Attr::FinesseRush).max(r.a(Attr::PowerRush));
         let rush = 0.35 * r.a(Attr::Speed) + 0.35 * power + 0.3 * r.a(Attr::Acceleration);
         let stop = 0.5 * man.a(Attr::PassBlocking) + 0.3 * man.a(Attr::Agility) + 0.2 * man.a(Attr::Strength);
-        if !rng.chance(PUNT_BEAT * ((rush - stop) / 10.0).exp()) {
+        if !rng.chance(PUNT_BEAT * ((rush - stop) / 10.0).same_exp()) {
             continue;
         }
         // Beaten: the man may grab him, a hold behind the line.
@@ -827,7 +828,7 @@ fn punt_block(
     for &j in &on_snapper {
         fouls.extend(snapper_hit(&rs[line.rushers[j]], line, rng));
     }
-    best.map(|(_, by)| Block { by, how: 3, at: 0.7, across: lane[by].signum() * 0.4, depth, lane })
+    best.map(|(_, by)| Block { by, how: 3, at: 0.7, across: lane[by].same_signum() * 0.4, depth, lane })
 }
 
 /// A blocked kick played out (engine gaps item 12, on item 4's loose ball):
@@ -903,7 +904,7 @@ pub fn blocked_live(
     sim.progress = set.ball.x;
     sim.fumble_rule = FumbleSnap { defense_ends: set.try_ends, ..FumbleSnap::plain(rules) };
     sim.loose = Some(Loose {
-        vel: v2(ang.cos(), ang.sin()).scale(speed),
+        vel: v2(ang.same_cos(), ang.same_sin()).scale(speed),
         at: set.ball,
         side: 0,
         by: 0,
@@ -1348,7 +1349,7 @@ pub fn kickoff(
         // good judgment makes it a sharper call.
         let expected = land_x + 22.0 + 0.1 * (rp.a(Attr::Speed) - 70.0) + 0.9 * (risk - MID_T);
         let width = clamp(5.5 - 0.04 * judgment, 1.5, 4.5);
-        let own = !rng.chance(1.0 / (1.0 + ((tb_value - expected) / width).exp()));
+        let own = !rng.chance(1.0 / (1.0 + ((tb_value - expected) / width).same_exp()));
         own || ordered.is_some_and(|d| -land_x > d)
     };
     let mut res_deep = None;
@@ -1510,11 +1511,11 @@ fn fair_catch_call(
         })
         .fold(f64::INFINITY, f64::min);
     let room = (cover - land_x).max(0.0);
-    let ret = KO_RET_MAX * (1.0 - (-room / KO_RET_ROOM).exp());
+    let ret = KO_RET_MAX * (1.0 - (-room / KO_RET_ROOM).same_exp());
     let hit = KO_HIT * (KO_HIT_ROOM - room).max(0.0);
     let expected = land_x + ret + 0.1 * (speed - 70.0) + 0.9 * (risk - MID_T) - hit;
     let width = clamp(5.5 - 0.04 * judgment, 1.5, 4.5);
-    Some((spot, 1.0 / (1.0 + ((expected - spot) / width).exp())))
+    Some((spot, 1.0 / (1.0 + ((expected - spot) / width).same_exp())))
 }
 
 /// The staff's kickoff (engine gaps item 19's follow-on), where the book
@@ -1583,7 +1584,7 @@ pub fn kick_call(
     if reach > -2.0 {
         gives -= reach + 2.0;
     }
-    if !rng.chance(1.0 / (1.0 + (gives / HANG_WIDTH).exp())) {
+    if !rng.chance(1.0 / (1.0 + (gives / HANG_WIDTH).same_exp())) {
         return 1;
     }
     4
@@ -1854,7 +1855,7 @@ pub fn punt(
         }
         men0.push((k.snapper, v2(los - 0.3, mid)));
         let mut rest: Vec<usize> = protect[1..].to_vec();
-        rest.sort_by(|&a, &b| k.kick[b].weight.total_cmp(&k.kick[a].weight));
+        rest.sort_by(|&a, &b| k.kick[b].weight.same_cmp(&k.kick[a].weight));
         let spots = [(-0.5, -1.2), (-0.5, 1.2), (-0.5, -2.4), (-0.5, 2.4), (-3.0, -1.8), (-3.0, 1.8), (-6.0, 0.5)];
         for (n, &i) in rest.iter().enumerate() {
             let (dx, dy) = spots[n.min(spots.len() - 1)];
@@ -1899,7 +1900,7 @@ pub fn punt(
     // His usual punt in the air. A weak leg loses more (`PUNT_WEAK`): the
     // typical high school punter's goes 5 yards shorter.
     let usual = leg(punter, Attr::PuntPower, 17.0 + (0.215 - per) * typ, per, cond, along) + PUNT_MORE
-        - PUNT_WEAK / (1.0 + ((punter.a(Attr::PuntPower) - 40.0) / 3.0).exp());
+        - PUNT_WEAK / (1.0 + ((punter.a(Attr::PuntPower) - 40.0) / 3.0).same_exp());
     // Below the NFL the whole unit may go at the snap, so many staffs roll
     // the punter out and he kicks on the move, low and rolling
     // (`ROLL_PUNT`): his own habit by his id, more with a weak leg.
@@ -1974,7 +1975,7 @@ pub fn punt(
         let (gp, jp) = (&k.kick[gi], &k.ret[ji]);
         let gun = 0.5 * gp.a(Attr::Speed) + 0.3 * gp.a(Attr::Release) + 0.2 * gp.a(Attr::Strength);
         let jam = 0.4 * jp.a(Attr::Press) + 0.3 * jp.a(Attr::Strength) + 0.3 * jp.a(Attr::Speed);
-        if !rng.chance(JAM_BEAT * ((gun - jam) / 10.0).exp()) {
+        if !rng.chance(JAM_BEAT * ((gun - jam) / 10.0).same_exp()) {
             continue;
         }
         let officials = (crew, rules.level);
@@ -2038,7 +2039,7 @@ pub fn punt(
                 (mid() + 2.5 * (n as f64 - 5.0), 0.0, op + hang - FRONT_LATE - rng.range(0.0, 0.7))
             };
             let (ran, _) = cover_run(p, t.max(0.0), false);
-            (from + back - land_x).hypot(y0 - land_y) - ran
+            (from + back - land_x).same_hypot(y0 - land_y) - ran
         })
         .collect();
     let mut cover_gap = clamp(gaps[1..].iter().copied().fold(f64::INFINITY, f64::min) + held, -6.0, 15.0);
@@ -2086,9 +2087,9 @@ pub fn punt(
     let spot = v2((from - usual).max(10.0), mid() + 0.6 * (side * out));
     let react = clamp(0.7 - 0.005 * (returner.a(Attr::BallTracking) - 50.0), 0.35, 1.0);
     let run = sprint_time(returner, spot.dist(v2(land_x, land_y)));
-    let pace = returner.top_speed() * (1.0 - (-run / returner.sprint_tau().max(0.05)).exp());
+    let pace = returner.top_speed() * (1.0 - (-run / returner.sprint_tau().max(0.05)).same_exp());
     let slack = hang - react - run - pace / 14.0;
-    let set = 1.0 / (1.0 + (-(slack - SETTLE + 0.4 * lean) / 0.25).exp());
+    let set = 1.0 / (1.0 + (-(slack - SETTLE + 0.4 * lean) / 0.25).same_exp());
     let deep_ball = land_x < 10.0;
     let field = if deep_ball {
         // The nearer his 10, the more he takes it.
@@ -2136,7 +2137,7 @@ pub fn punt(
             && end > 10.0
             && !res.out_of_bounds
             && !rules.code.punt_live
-            && rng.chance(1.0 / (1.0 + (-(room - BOUNCE_ROOM + 3.0 * lean)).exp()))
+            && rng.chance(1.0 / (1.0 + (-(room - BOUNCE_ROOM + 3.0 * lean)).same_exp()))
         {
             // Nobody may fair catch a ball that has hit the ground.
             let muffed = muff(returner, punter, cond, rng).then_some(false);
@@ -2190,7 +2191,7 @@ pub fn punt(
     // back and muffs more doing it.
     let fc = if safe { 0.99 } else { clamp(0.95 - 0.004 * (judgment - 50.0) - 0.3 * lean, 0.45, 0.99) };
     let reach = if safe { 7.0 } else { FC_GAP - 1.5 * lean };
-    let fc = fc / (1.0 + ((cover_gap - reach) / FC_READ).exp());
+    let fc = fc / (1.0 + ((cover_gap - reach) / FC_READ).same_exp());
     let catch = v2(land_x, land_y.clamp(2.0, width() - 2.0));
     if !no_fc && rng.chance(fc) {
         res.returner = Some(returner.id);
@@ -2609,7 +2610,7 @@ fn run_return(
             let g = agents[n].pos;
             let lag = rng.range(-HOLD_UP_SPOT.0, HOLD_UP_SPOT.1)
                 + HOLD_UP_SPEED * (k.kick[k.kick_on[n]].a(Attr::Speed) - p.a(Attr::Speed));
-            let inside = 0.5 * (catch.y - g.y).signum();
+            let inside = 0.5 * (catch.y - g.y).same_signum();
             v2(g.x + lag, (g.y + inside + rng.range(-0.7, 0.7)).clamp(0.5, width() - 0.5))
         } else {
             // The wall forms between him and the coverage.
@@ -2663,7 +2664,7 @@ fn run_return(
         // at real from a stand (`KO_GATHER`).
         if n == 0 && kickoff && gap.is_none() && k.style != 2 && !rules.nfl_kickoff && catch.x > 0.5 {
             let t = sprint_time(p, catch.x);
-            let v = p.top_speed() * (1.0 - (-t / p.sprint_tau().max(0.05)).exp());
+            let v = p.top_speed() * (1.0 - (-t / p.sprint_tau().max(0.05)).same_exp());
             a.vel = v2(v.min(KR_CATCH_PACE * p.top_speed()), 0.0);
         }
         agents.push(a);
@@ -2690,7 +2691,7 @@ fn run_return(
         let ang = sim.rng.range(-std::f64::consts::PI, std::f64::consts::PI);
         let pop = sim.rng.range(MUFF_POP.0, MUFF_POP.1);
         let carry = sim.rng.range(0.0, MUFF_CARRY);
-        let vel = v2(-carry, 0.0) + v2(ang.cos(), ang.sin()).scale(pop);
+        let vel = v2(-carry, 0.0) + v2(ang.same_cos(), ang.same_sin()).scale(pop);
         sim.muff(0, vel, MUFF_FIND);
     }
     // Each cover man's lane: he stays in it until he is near the returner,
@@ -2734,8 +2735,8 @@ fn run_return(
         let mut blockers: Vec<usize> = (1..sim.agents.len()).filter(|&i| sim.agents[i].side == 0).collect();
         let mut cover: Vec<usize> =
             (0..sim.agents.len()).filter(|&i| sim.agents[i].side == 1 && sim.agents[i].label == "ST").collect();
-        blockers.sort_by(|&a, &b| sim.agents[a].pos.y.total_cmp(&sim.agents[b].pos.y));
-        cover.sort_by(|&a, &b| sim.agents[a].pos.y.total_cmp(&sim.agents[b].pos.y));
+        blockers.sort_by(|&a, &b| sim.agents[a].pos.y.same_cmp(&sim.agents[b].pos.y));
+        cover.sort_by(|&a, &b| sim.agents[a].pos.y.same_cmp(&sim.agents[b].pos.y));
         if cover.len() >= 8 {
             let n = cover.len();
             for k in [2, n - 3] {
@@ -2747,16 +2748,16 @@ fn run_return(
         if walled {
             // The spare blockers double the men nearest the lane.
             let mut order = cover.clone();
-            order.sort_by(|&a, &b| (lanes[a] - lane_y).abs().total_cmp(&(lanes[b] - lane_y).abs()));
+            order.sort_by(|&a, &b| (lanes[a] - lane_y).abs().same_cmp(&(lanes[b] - lane_y).abs()));
             let mut slots: Vec<usize> = cover.clone();
             slots.extend(order.iter().take(nb.saturating_sub(nc)));
-            slots.sort_by(|&a, &b| lanes[a].total_cmp(&lanes[b]));
+            slots.sort_by(|&a, &b| lanes[a].same_cmp(&lanes[b]));
             for (&b, &c) in blockers.iter().zip(&slots) {
                 man[b] = Some(c);
                 // He drops with his man and fits from in front, on the
                 // side of the lane.
                 let (cp, me) = (sim.agents[c].pos, sim.agents[b].pos);
-                let to = (lane_y - cp.y).signum() * 1.0;
+                let to = (lane_y - cp.y).same_signum() * 1.0;
                 let y = cp.y + to;
                 if (me.y - y).abs() < 12.0 {
                     sim.agents[b].pos = v2((cp.x - WALL_FRONT_MAN).max(sim.agents[0].pos.x + 3.0), y);

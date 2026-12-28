@@ -29,6 +29,7 @@
 //!
 //! Sizes are proposed, not confirmed.
 
+use crate::same::Same;
 use crate::text::upper_first;
 use std::collections::{BTreeMap, HashSet};
 
@@ -1153,7 +1154,7 @@ pub(crate) fn cut_order(calls: &[Call]) -> Vec<&Call> {
         (Move::Keep, Job::Starter) => 3,
     };
     let mut v: Vec<&Call> = calls.iter().collect();
-    v.sort_by(|a, b| turn(a).cmp(&turn(b)).then((a.last - a.bar).total_cmp(&(b.last - b.bar))).then(a.id.cmp(&b.id)));
+    v.sort_by(|a, b| turn(a).cmp(&turn(b)).then((a.last - a.bar).same_cmp(&(b.last - b.bar))).then(a.id.cmp(&b.id)));
     v
 }
 
@@ -1303,7 +1304,7 @@ pub(crate) fn within_flow(w: &World, cands: &[(usize, f64)], era: f64, eligible:
     }
     let mut out = Vec::new();
     for (c, mut v) in by.into_iter().enumerate() {
-        v.sort_by(|a, b| a.1.total_cmp(&b.1));
+        v.sort_by(|a, b| a.1.same_cmp(&b.1));
         let cap = (TOLD_SHARE * flow[c] / TOLD_GO).round() as usize;
         out.extend(v.into_iter().take(cap).map(|x| x.0));
     }

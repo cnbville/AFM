@@ -11,6 +11,7 @@
 use afm_engine::attributes::Attr;
 use afm_engine::player::Level;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::training::across::by_standing;
 use afm_tools::league::test_league;
 use afm_tools::usual_man::lessons;
@@ -52,7 +53,7 @@ fn a_star_learns_as_much_as_anybody() {
         for (k, t) in teams.iter().enumerate() {
             men.extend(by_standing(level, t, &teams[(k + 5) % 32], 0.15));
         }
-        men.sort_by(|a, b| b[0].total_cmp(&a[0]));
+        men.sort_by(|a, b| b[0].same_cmp(&a[0]));
         let (stars, rest) = men.split_at(men.len() / 10);
         let mean = |v: &[[f64; 3]], k: usize| v.iter().map(|x| x[k]).sum::<f64>() / v.len() as f64;
         for (k, at) in [(1, "practice"), (2, "games")] {

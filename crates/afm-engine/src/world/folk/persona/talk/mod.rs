@@ -63,6 +63,7 @@ use super::room::{Room, Seat};
 use super::terms::{Give, Offer, Request, Valuing, Weighed};
 use super::wants::{Acting, Boil, Want, WantKind, Wanting, Willing};
 use crate::player::Trait;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::folk::claims::{self, Stated, Truth};
 use crate::world::folk::scene::{Heard, Kind as SceneKind, PromiseRead, Scene};
@@ -2601,7 +2602,7 @@ pub fn room_words(what: &str, takes: &[(f64, Option<String>)]) -> String {
             None => reasons.push((why.as_str(), 1, *b)),
         }
     }
-    let top = reasons.iter().max_by(|a, b| a.1.cmp(&b.1).then(b.2.total_cmp(&a.2)));
+    let top = reasons.iter().max_by(|a, b| a.1.cmp(&b.1).then(b.2.same_cmp(&a.2)));
     let why = match top {
         Some((why, 1, _)) => format!("; one of them says {why}"),
         Some((why, 2, _)) => format!("; one of them says {why}, and one more feels the same"),

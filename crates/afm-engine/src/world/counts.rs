@@ -27,6 +27,7 @@
 //!
 //! How it works: `docs/reference/how-it-works/counts.md`.
 
+use crate::same::Same;
 use rayon::prelude::*;
 use std::collections::HashSet;
 
@@ -291,7 +292,7 @@ pub(crate) fn designate(w: &mut World) {
             .chain(signees[j].iter().copied().filter(|&i| w.people[i].cal.signed.is_some_and(|s| s.walk_on)))
             .map(|i| (w.people[i].player.overall(), w.people[i].player.id, i))
             .collect();
-        pool.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        pool.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         named.extend(pool.into_iter().take(over).map(|x| x.2));
     }
     for i in named {

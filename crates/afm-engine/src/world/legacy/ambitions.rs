@@ -13,6 +13,7 @@
 use super::{Bank, Played, World, Yr};
 use crate::calendar::date_text;
 use crate::calendar::{Date, Level};
+use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::coach::{Employer, Role};
 use crate::world::stories::TeamKey;
@@ -938,7 +939,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
     out.retain(|o| {
         !held.contains(&(o.kind, o.subject)) || matches!(o.kind, Kind::WinItAll | Kind::Title | Kind::Years)
     });
-    out.sort_by(|a, b| b.fit.total_cmp(&a.fit));
+    out.sort_by(|a, b| b.fit.same_cmp(&a.fit));
     out.truncate(8);
     out
 }

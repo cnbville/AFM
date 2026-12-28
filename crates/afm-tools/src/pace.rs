@@ -7,6 +7,7 @@ use afm_engine::game::flow::{GameSetup, play_game};
 use afm_engine::game::stats::PlayType;
 use afm_engine::player::Level;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use rayon::prelude::*;
 use std::collections::{BTreeMap, HashMap};
 
@@ -60,7 +61,7 @@ fn quantile(v: &mut [f64], q: f64) -> f64 {
     if v.is_empty() {
         return f64::NAN;
     }
-    v.sort_by(f64::total_cmp);
+    v.sort_by(f64::same_cmp);
     v[((v.len() - 1) as f64 * q).round() as usize]
 }
 
@@ -95,7 +96,7 @@ pub fn read(level: Level, games: usize, seed: u32) -> Read {
                 let speed = |f: usize, id: u32| {
                     let (a, b) = (at(f.saturating_sub(1), id)?, at(f + 1, id)?);
                     let dt = frames[f + 1].t - frames[f.saturating_sub(1)].t;
-                    (dt > 0.05).then(|| (b.0 - a.0).hypot(b.1 - a.1) / dt)
+                    (dt > 0.05).then(|| (b.0 - a.0).same_hypot(b.1 - a.1) / dt)
                 };
                 let top = |id: u32, from: usize, to: usize| {
                     (from..to.min(frames.len().saturating_sub(1))).filter_map(|f| speed(f, id)).fold(0.0, f64::max)
@@ -135,10 +136,10 @@ pub fn read(level: Level, games: usize, seed: u32) -> Read {
                     // who he is.
                     let near = |f: usize| {
                         let me = at(f, id)?;
-                        let room = |d: &u32| at(f, *d).map(|q| ((q.0 - me.0).hypot(q.1 - me.1), *d));
+                        let room = |d: &u32| at(f, *d).map(|q| ((q.0 - me.0).same_hypot(q.1 - me.1), *d));
                         let all: Vec<(f64, u32)> = p.on_field[1].iter().filter_map(room).collect();
                         let n = all.iter().filter(|q| q.0 < 5.0).count() as f64;
-                        all.into_iter().min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| (q.0, q.1, n))
+                        all.into_iter().min_by(|a, b| a.0.same_cmp(&b.0)).map(|q| (q.0, q.1, n))
                     };
                     if let Some(f) = there
                         && let (Some(a), Some(c)) = (near(out - 1), near(f))

@@ -25,6 +25,7 @@ use super::sim::{Foul, FoulKind, MAX_AGENTS, Sim, TRY_GAP, ramp};
 use crate::attributes::Attr;
 use crate::player::Level;
 use crate::rng::clamp;
+use crate::same::Same;
 
 /// The part of the option a defender has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -331,7 +332,7 @@ fn first_key(sim: &Sim, off_n: usize, roles: &[Option<ORole>], rc: RunConcept, d
     let out = |d: usize| (sim.agents[d].pos.y - edge) * dir;
     (off_n..sim.agents.len())
         .filter(|&d| sim.agents[d].pos.x < sim.los + 2.5 && out(d) > -0.5 && out(d) < 5.0)
-        .min_by(|&a, &b| out(a).total_cmp(&out(b)))
+        .min_by(|&a, &b| out(a).same_cmp(&out(b)))
 }
 
 /// The second man read: the next man out from the first, near the line.
@@ -343,7 +344,7 @@ fn second_key(sim: &Sim, off_n: usize, first: Option<usize>, dir: f64, by: f64) 
             let p = sim.agents[d].pos;
             Some(d) != first && (p.y - from) * dir > 0.5 && (p.y - by).abs() < 11.0 && p.x < sim.los + 9.0
         })
-        .min_by(|&a, &b| cost(a).total_cmp(&cost(b)))
+        .min_by(|&a, &b| cost(a).same_cmp(&cost(b)))
 }
 
 /// Sets the play up at the snap: who is read, who has which part on
@@ -372,7 +373,7 @@ pub(super) fn set_up(
     let behind = (off_n..sim.agents.len())
         .filter(|&d| Some(d) != first && Some(d) != second)
         .filter(|&d| sim.agents[d].label == "LB" && (2.5..7.0).contains(&(sim.agents[d].pos.x - los)))
-        .min_by(|&a, &b| near(a).total_cmp(&near(b)));
+        .min_by(|&a, &b| near(a).same_cmp(&near(b)));
     if let Some(k) = behind {
         duty[k] = Some(if takes_dive { Duty::Keeper } else { Duty::Dive });
     }
@@ -388,7 +389,7 @@ pub(super) fn set_up(
             .filter(|&d| (sim.agents[d].pos.y - by) * dir > 2.0 && sim.agents[d].pos.x < los + 12.0)
             .min_by(|&a, &b| {
                 let f = |d: usize| (sim.agents[d].pos.x - los) + 0.5 * (sim.agents[d].pos.y - from).abs();
-                f(a).total_cmp(&f(b))
+                f(a).same_cmp(&f(b))
             });
         if let Some(f) = force.filter(|_| !wide) {
             duty[f] = Some(Duty::Pitch);

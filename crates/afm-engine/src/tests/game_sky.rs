@@ -9,6 +9,7 @@ use crate::game::stats::Finish;
 use crate::game::synthetic::synthetic_team;
 use crate::game::{GameResult, GameSetup, GameTeam, OffScheme, play_game};
 use crate::player::Level;
+use crate::same::Same;
 
 fn teams(level: Level, seed: u32, strong: f64, weak: f64) -> (GameTeam, GameTeam) {
     (
@@ -33,7 +34,7 @@ fn rain(at: f64) -> Turn {
 /// whole records aren't compared).
 fn same(what: &str, a: &GameResult, b: &GameResult) {
     let key = |r: &GameResult| -> Vec<(u32, String, u64, u64)> {
-        r.stats.plays.iter().map(|p| (p.n, p.why.clone(), p.yards.to_bits(), p.clock.to_bits())).collect()
+        r.stats.plays.iter().map(|p| (p.n, p.why.clone(), p.yards.same_bits(), p.clock.same_bits())).collect()
     };
     let (x, y) = (key(a), key(b));
     let first = x.iter().zip(&y).find(|(p, q)| p != q);

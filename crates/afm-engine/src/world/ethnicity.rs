@@ -22,6 +22,7 @@
 use super::geo;
 use crate::positions::Position;
 use crate::rng::Rng;
+use crate::same::Same;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
@@ -331,7 +332,7 @@ const SNAPPER_TOP: f64 = 2.6;
 
 /// Whether a boy has a snapper's knack when he is made (see `SNAPPER_KNACK`).
 pub fn snapper_knack(long_snapping_ceiling: f64, talent: f64, talent_z: f64) -> bool {
-    !regular_talent(talent_z) && long_snapping_ceiling / talent.max(1.0) * (0.1 * talent_z).exp() >= SNAPPER_KNACK
+    !regular_talent(talent_z) && long_snapping_ceiling / talent.max(1.0) * (0.1 * talent_z).same_exp() >= SNAPPER_KNACK
 }
 
 /// Whether a boy is talented enough to be recruited as a regular
@@ -478,7 +479,7 @@ fn position_odds(pos: Position, e: Ethnicity, talent_z: f64) -> f64 {
     } else {
         (&ODDS_MID, &ODDS_HIGH, ramp(talent_z, (ODDS_AT[1], ODDS_AT[2])))
     };
-    from[row][col].powf(1.0 - r) * to[row][col].powf(r)
+    from[row][col].same_powf(1.0 - r) * to[row][col].same_powf(r)
 }
 
 fn shares(state: usize) -> [f64; ETHNICITY_COUNT] {
@@ -509,7 +510,7 @@ pub fn player_ethnicity(state: usize, talent_z: f64, position: Option<Position>,
                 Ethnicity::Hispanic => hispanic,
                 _ => 0.0,
             };
-            (e, s[k] * participation(e) * ((level_lean(e) + home) * up).exp() * odds)
+            (e, s[k] * participation(e) * ((level_lean(e) + home) * up).same_exp() * odds)
         })
         .collect();
     rng.weighted(&entries)
@@ -756,7 +757,7 @@ mod tests {
                     Ethnicity::Hispanic => hispanic,
                     _ => 0.0,
                 };
-                let w = |k: usize, e: Ethnicity| s[k] * participation(e) * ((level_lean(e) + home(e)) * up).exp();
+                let w = |k: usize, e: Ethnicity| s[k] * participation(e) * ((level_lean(e) + home(e)) * up).same_exp();
                 let old: Vec<(usize, f64)> = vec![
                     (0, w(0, Ethnicity::White)),
                     (1, w(1, Ethnicity::Black)),

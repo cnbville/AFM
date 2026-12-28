@@ -12,6 +12,7 @@
 
 use super::high_school::MIN_ENROLLMENT;
 use crate::rng::Rng;
+use crate::same::Same;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -120,12 +121,12 @@ pub(super) fn fit(code: &str, schools: &[Rough]) -> Vec<u32> {
     for private in [false, true] {
         let mut order: Vec<usize> =
             (0..schools.len()).filter(|&i| !schools[i].real && schools[i].private == private).collect();
-        order.sort_by(|&a, &b| schools[a].size.total_cmp(&schools[b].size).then(a.cmp(&b)));
+        order.sort_by(|&a, &b| schools[a].size.same_cmp(&schools[b].size).then(a.cmp(&b)));
         let n = order.len() as f64;
         for (rank, &i) in order.iter().enumerate() {
             let share = (rank as f64 + 0.5) / n;
             if private {
-                let size = PRIVATE.0 * (PRIVATE.1 * super::finance::probit(share)).exp();
+                let size = PRIVATE.0 * (PRIVATE.1 * super::finance::probit(share)).same_exp();
                 out[i] = (size.round() as u32).max(MIN_ENROLLMENT);
             } else if let Some(r) = real {
                 out[i] = r.at(share);

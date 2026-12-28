@@ -5,6 +5,7 @@ use crate::attributes::{ATTRIBUTE_COUNT, Attr, Attributes, OLD_ATTRIBUTE_COUNT};
 use crate::player::{ProspectOptions, generate_prospect};
 use crate::positions::Position;
 use crate::rng::Rng;
+use crate::same::Same;
 
 fn athlete(id: u32) -> crate::player::Player {
     let mut rng = Rng::new(id ^ 0x51);
@@ -48,7 +49,7 @@ fn the_halves_move_together_mostly_but_men_differ() {
     assert!(n > 300.0, "{n} linemen");
     let (mu, ml) = (u.iter().sum::<f64>() / n, l.iter().sum::<f64>() / n);
     let cov = u.iter().zip(&l).map(|(a, b)| (a - mu) * (b - ml)).sum::<f64>() / n;
-    let sd = |v: &[f64], m: f64| (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / n).sqrt();
+    let sd = |v: &[f64], m: f64| (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / n).sqrt();
     let r = cov / (sd(&u, mu) * sd(&l, ml));
     assert!((mu - ml).abs() < 1.5, "upper {mu:.1} lower {ml:.1}");
     assert!(r > 0.6 && r < 0.97, "tie {r:.2}");

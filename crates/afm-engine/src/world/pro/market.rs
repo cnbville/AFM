@@ -14,6 +14,7 @@ use crate::calendar::{Date, Event, Kind, Level as CalLevel, Loudness};
 use crate::league::depth_slots;
 use crate::positions::{POSITION_COUNT, Position};
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 use crate::world::folk::roster_call::LevelMarks;
 use crate::world::front_office::{self as fo, Duty};
 use crate::world::news::count;
@@ -269,12 +270,12 @@ pub(crate) fn rank_totals(w: &mut World) {
     }
     w.market.totals.clear();
     for list in by_pos.iter_mut() {
-        list.sort_by(|a, b| b.1.total_cmp(&a.1));
+        list.sort_by(|a, b| b.1.same_cmp(&a.1));
         let n = list.len().max(1) as f64;
         for (k, &(id, _)) in list.iter().enumerate() {
             // Top of the position 90, the median 66, the bottom about 45.
             let pct = 1.0 - k as f64 / n;
-            w.market.totals.insert(id, 45.0 + 45.0 * pct.powf(1.4));
+            w.market.totals.insert(id, 45.0 + 45.0 * pct.same_powf(1.4));
         }
     }
 }
@@ -329,7 +330,7 @@ pub(crate) fn market_grade(w: &World, pos: Position, read: f64) -> f64 {
         // Below every place a team pays for: under the market's floor.
         return (66.0 - 4.0 * (s - 2.0)).max(50.0);
     }
-    let ladder = 66.0 + 24.0 * ladder_share(pos, s).powf(1.0 / 1.6);
+    let ladder = 66.0 + 24.0 * ladder_share(pos, s).same_powf(1.0 / 1.6);
     top_grade(list, read).map_or(ladder, |t| ladder.max(t))
 }
 
@@ -423,7 +424,7 @@ pub(crate) fn set_ladders(w: &mut World) {
         }
     }
     for l in lists.iter_mut().chain(depth.iter_mut()) {
-        l.sort_by(|a, b| b.total_cmp(a));
+        l.sort_by(|a, b| b.same_cmp(a));
     }
     w.market.ladder = lists;
     w.market.depth = depth;
@@ -482,10 +483,10 @@ pub(crate) fn set_shares(w: &mut World) {
         let base = w.market.years.iter().filter(|y| y.year >= money::REAL_TO).find_map(|y| heat(y, k));
         let now = w.market.years.iter().find(|y| y.year == year - 1).and_then(|y| heat(y, k));
         let moved = match (base, now) {
-            (Some(b), Some(n)) if b > 0.0 => (n / b).powf(HEAT_MOVE),
+            (Some(b), Some(n)) if b > 0.0 => (n / b).same_powf(HEAT_MOVE),
             _ => 1.0,
         };
-        raw[k] = prev[k] * moved * (last[k] / prev[k]).powf(HEAT_PULL);
+        raw[k] = prev[k] * moved * (last[k] / prev[k]).same_powf(HEAT_PULL);
     }
     let weigh = |v: &[f64; POSITION_COUNT]| -> f64 {
         Position::ALL.iter().map(|&p| depth_slots(p).starters.max(1) as f64 * v[p.index()]).sum()
@@ -1064,7 +1065,7 @@ pub(crate) fn agent_read(w: &World, i: usize, t: usize, ideal: &Ideal, cap_year:
     let best = (0..w.nfl.len())
         .filter(|&o| o != t)
         .filter_map(|o| make_offer(w, o, i, ideal, 30, 0.0, cap_year).map(|x| x.apy))
-        .max_by(f64::total_cmp);
+        .max_by(f64::same_cmp);
     best.map_or(money::minimum(w.year, credited), |b| b * (1.0 - SURE_THING))
 }
 
@@ -1520,7 +1521,7 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
     super::late::settle_due(w, d);
     let mut pool: Vec<(usize, f64)> =
         (0..w.people.len()).filter(|&i| on_market(w, i, tampering)).map(|i| (i, consensus(w, i))).collect();
-    pool.sort_by(|a, b| b.1.total_cmp(&a.1));
+    pool.sort_by(|a, b| b.1.same_cmp(&a.1));
     let teams: Vec<usize> = (0..w.clubs.len()).filter(|&t| super::super::franchise::active_in(w, t, year)).collect();
     // Until its draft a club keeps places for its picks and its undrafted
     // class (`DRAFT_ROOM`): real clubs go into the draft with about 70 men.
@@ -1562,7 +1563,7 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
             offers.push(x);
         }
         let held = w.market.pending.iter().position(|p| p.person == i);
-        let Some(&(best, s)) = offers.iter().max_by(|a, b| a.1.total_cmp(&b.1)) else {
+        let Some(&(best, s)) = offers.iter().max_by(|a, b| a.1.same_cmp(&b.1)) else {
             if held.is_none() {
                 decay(w, i, d, None);
             }
@@ -1762,7 +1763,7 @@ fn decay(w: &mut World, i: usize, d: Date, best: Option<f64>) {
     id.apy = match best {
         Some(b) => (id.apy * 0.97).max(b * 1.02).min(id.apy),
         // In the last week the market runs every day: the same fall a week.
-        None if late => id.apy * if d > w.dates.cutdown.date { 0.95f64.powf(2.0 / 7.0) } else { 0.95 },
+        None if late => id.apy * if d > w.dates.cutdown.date { 0.95f64.same_powf(2.0 / 7.0) } else { 0.95 },
         None => id.apy * 0.99,
     }
     .max(min);
@@ -2154,7 +2155,7 @@ pub(crate) fn top_cap_hits(w: &World) -> Vec<Vec<f64>> {
         }
     }
     for l in v.iter_mut() {
-        l.sort_by(|a, b| b.total_cmp(a));
+        l.sort_by(|a, b| b.same_cmp(a));
         l.truncate(10);
     }
     v
@@ -2953,7 +2954,7 @@ fn restructurable(
             (k.team == t && !leaving && spreads && !shut && (core || any)).then_some((i, y.base))
         })
         .collect();
-    core.sort_by(|a, b| b.1.total_cmp(&a.1));
+    core.sort_by(|a, b| b.1.same_cmp(&a.1));
     core
 }
 
@@ -3225,7 +3226,7 @@ fn casualties(
             worth_it.then_some((i, save, room, surplus, thin))
         })
         .collect();
-    cuts.sort_by(|a, b| (a.3 - a.2).total_cmp(&(b.3 - b.2)));
+    cuts.sort_by(|a, b| (a.3 - a.2).same_cmp(&(b.3 - b.2)));
     cuts.into_iter().map(|c| (c.0, c.1, c.4)).collect()
 }
 
@@ -3294,7 +3295,7 @@ pub(crate) fn plan_cuts(
         .collect();
     // The calls come as a map: the order is the cap casualties' own, with
     // the man's place in the world breaking ties, so a seed plays the same.
-    out.sort_by(|a, b| (a.3 - a.2).total_cmp(&(b.3 - b.2)).then(a.0.cmp(&b.0)));
+    out.sort_by(|a, b| (a.3 - a.2).same_cmp(&(b.3 - b.2)).then(a.0.cmp(&b.0)));
     out.into_iter().map(|x| (x.0, x.1)).collect()
 }
 
@@ -3471,7 +3472,7 @@ pub(crate) fn futures(w: &mut World, d: Date, teams: &[usize]) {
             .map(|i| (i, grade(w, t, i)))
             .filter(|x| x.1 >= 60.0)
             .collect();
-        street.sort_by(|a, b| b.1.total_cmp(&a.1));
+        street.sort_by(|a, b| b.1.same_cmp(&a.1));
         for (i, _) in street.into_iter().take(12usize.saturating_sub(signed).min(4)) {
             if super::camp_jobs::future_room(w, t, i, year + 1)
                 && w.people[i].pro.as_ref().is_some_and(|c| c.status == Status::FreeAgent)
@@ -3551,7 +3552,7 @@ pub(crate) fn claims(w: &mut World, d: Date) {
     let order = waiver_order(w, d);
     let limit = super::roster_limit(w, d);
     let mut list: Vec<(usize, f64)> = list.into_iter().map(|i| (i, consensus(w, i))).collect();
-    list.sort_by(|a, b| b.1.total_cmp(&a.1));
+    list.sort_by(|a, b| b.1.same_cmp(&a.1));
     for (i, _) in list {
         w.people[i].pro.as_mut().unwrap().on_waivers = false;
         let from = w.people[i].pro.as_ref().unwrap().former;
@@ -3744,7 +3745,7 @@ pub(crate) fn wanted(w: &World, i: usize, but: usize) -> Option<usize> {
     (0..w.clubs.len())
         .filter(|&t| t != but && crate::world::franchise::active_in(w, t, year))
         .filter(|&t| club_takes(w, t, i, limit, d, pay).is_some())
-        .max_by(|&a, &b| grade(w, a, i).total_cmp(&grade(w, b, i)).then(b.cmp(&a)))
+        .max_by(|&a, &b| grade(w, a, i).same_cmp(&grade(w, b, i)).then(b.cmp(&a)))
 }
 
 /// Whether club `t` would put player `i` on its 53 at `cost` on this year's
@@ -3782,7 +3783,7 @@ fn club_takes(w: &World, t: usize, i: usize, limit: usize, d: Date, cost: f64) -
     // A man let go is owed his guarantee and a veteran his termination pay
     // for nothing: the club weighs it with how he plays.
     let keeps = |j: usize| grade(w, t, j) + release::costs(w, j, d);
-    let worst = |v: &[usize]| v.iter().copied().min_by(|&a, &b| keeps(a).total_cmp(&keeps(b)).then(a.cmp(&b)));
+    let worst = |v: &[usize]| v.iter().copied().min_by(|&a, &b| keeps(a).same_cmp(&keeps(b)).then(a.cmp(&b)));
     let drop = {
         // His own squad's best at the spot, whom the club could sign up.
         let squad = at(pos, Status::PracticeSquad).iter().map(|&j| grade(w, t, j) + playbook).fold(f64::MIN, f64::max);
@@ -3869,7 +3870,7 @@ pub(crate) fn waiver_order(w: &World, d: Date) -> Vec<usize> {
         v.sort_by(|&a, &b| {
             let pa = s.wins[a] as f64 + 0.5 * s.ties[a] as f64;
             let pb = s.wins[b] as f64 + 0.5 * s.ties[b] as f64;
-            pa.total_cmp(&pb)
+            pa.same_cmp(&pb)
         });
     }
     v

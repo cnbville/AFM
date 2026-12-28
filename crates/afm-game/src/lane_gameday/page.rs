@@ -3,6 +3,7 @@
 //! drive chart, every snap with your call beside your staff's, the charts
 //! and the officials; and the live game's halftime and final screens.
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap};
 
 use afm_engine::game::GameResult;
@@ -385,7 +386,7 @@ pub(crate) fn key_plays(
                 })
         })
         .collect();
-    v.sort_by(|a, b| b.2.abs().total_cmp(&a.2.abs()));
+    v.sort_by(|a, b| b.2.abs().same_cmp(&a.2.abs()));
     v.truncate(n);
     v.sort_by_key(|x| x.0.n);
     v.into_iter().map(|(r, wp, d)| play_line(r, names, sides, wp, d)).collect()
@@ -568,7 +569,7 @@ fn stars(s: &GameStats, names: &Names, sides: &[String; 2]) -> Vec<Value> {
             }
         }
     }
-    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0));
     v.into_iter().take(6).map(|x| x.1).collect()
 }
 

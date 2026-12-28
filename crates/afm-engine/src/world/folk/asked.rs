@@ -29,6 +29,7 @@ use super::boss::{self, Ask, AskKind, Goal, GoalKind};
 use super::cast::{Cast, Want};
 use super::facts;
 use crate::calendar::Level;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::bar::Rung;
 
@@ -327,7 +328,7 @@ pub fn money(w: &World, team: Team, k: AskKind, case: &Case) -> Answer {
     let nos: Vec<&Ask> =
         w.folk.asks.iter().filter(|a| a.kind == k && !a.granted && by_boss(a) && within(w, a)).collect();
     if let Some(last) = nos.last() {
-        p *= LATELY_NO.powi(nos.len() as i32);
+        p *= LATELY_NO.same_powi(nos.len() as i32);
         drags.push(Why::AskedNo(days(w, last)));
     }
     weigh_bar(w, team, &b, case, &mut p, &mut drags);

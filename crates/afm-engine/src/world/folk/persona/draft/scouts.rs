@@ -18,6 +18,7 @@
 use super::super::Them;
 use super::super::knows::Topic;
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::scouting::readers::{self, Staff};
 use crate::world::scouting::{Kind, file, lines};
@@ -204,7 +205,7 @@ pub fn own_centre(
     if seen.is_empty() {
         return None;
     }
-    seen.sort_by(|a, b| b.0.total_cmp(&a.0));
+    seen.sort_by(|a, b| b.0.same_cmp(&a.0));
     let centre = f.now.0 + if den > 0.0 { num / den } else { 0.0 };
     Some((centre, seen[0].1, seen[seen.len() - 1].1))
 }

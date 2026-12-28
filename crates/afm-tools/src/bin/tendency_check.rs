@@ -17,6 +17,7 @@
 //! `centers14` print how far the drawn numbers sit from the middle.
 
 extern crate afm_tools;
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap};
 use std::time::Instant;
 
@@ -304,7 +305,7 @@ fn pct(v: &mut [f64], q: f64) -> f64 {
     if v.is_empty() {
         return f64::NAN;
     }
-    v.sort_by(|a, b| a.total_cmp(b));
+    v.sort_by(|a, b| a.same_cmp(b));
     let k = ((v.len() - 1) as f64 * q / 100.0).round() as usize;
     v[k]
 }

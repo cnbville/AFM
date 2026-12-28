@@ -1,5 +1,6 @@
 //! Players, their hidden traits and season history, and prospect generation.
 
+use crate::same::Same;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use crate::athlete::Will;
@@ -221,7 +222,7 @@ pub(crate) fn keyed_normal(a: u64, b: u64) -> f64 {
     };
     let u1 = next().max(1e-12);
     let u2 = next();
-    (-2.0 * u1.ln()).sqrt() * (std::f64::consts::TAU * u2).cos()
+    (-2.0 * u1.same_ln()).sqrt() * (std::f64::consts::TAU * u2).same_cos()
 }
 
 /// Practice squad players train all year without playing; an unsigned free
@@ -934,7 +935,8 @@ pub fn generate_prospect(rng: &mut Rng, opts: ProspectOptions) -> Player {
     };
     let mut personality = personality;
     // Keyed on his own part of the draw, as it always was.
-    let key = (id as u64) << 20 ^ as_trait(own_work).to_bits() ^ attributes.get(Attr::Speed).to_bits().rotate_left(17);
+    let key =
+        (id as u64) << 20 ^ as_trait(own_work).same_bits() ^ attributes.get(Attr::Speed).same_bits().rotate_left(17);
     personality.traits = Traits::draw(key, &personality);
     let tend = crate::tendencies::Tendencies::at_14(id, &ceilings, body.weight, body.height, &personality);
     let mut p = Player {

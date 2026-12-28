@@ -33,6 +33,7 @@
 //! (`data/real-world/infractions.json`, `commission`). Every size is
 //! proposed, not confirmed.
 
+use crate::same::Same;
 use std::collections::{HashMap, HashSet};
 
 use super::acts::{self, coach_lean, donor_lean};
@@ -209,7 +210,7 @@ pub(crate) fn day(w: &mut World) {
         return;
     }
     ruled(w, &due);
-    new.sort_by(|a, b| a.program.cmp(&b.program).then(b.unpaid.total_cmp(&a.unpaid)).then(a.player.cmp(&b.player)));
+    new.sort_by(|a, b| a.program.cmp(&b.program).then(b.unpaid.same_cmp(&a.unpaid)).then(a.player.cmp(&b.player)));
     let mut desk = Desk::read(w);
     for men in new.chunk_by(|a, b| a.program == b.program) {
         let j = men[0].program;
@@ -418,7 +419,7 @@ fn donor(w: &World, d: &Desk, j: usize) -> Option<(u32, f64)> {
         .filter(|x| x.alive() && x.home as usize == j && !d.cut.contains(&x.id))
         .map(|x| (key_uniform(s, x.id as u64) / (COVERS * donor_lean(x) * push), x))
         .filter(|x| x.0 < 1.0)
-        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.id.cmp(&b.1.id)))
+        .min_by(|a, b| a.0.same_cmp(&b.0).then(a.1.id.cmp(&b.1.id)))
         .map(|(_, x)| left(x.id, acts::pot_of(x, year)))
 }
 
@@ -440,7 +441,7 @@ fn cover(w: &mut World, x: &Refused, donor: u32) {
 /// Whether he takes it to the arbiter himself.
 fn asks(w: &World, x: &Refused) -> bool {
     let m = makeup::makeup(w, Them::Player(x.player));
-    let lean = (ASKS_GREED * Makeup::z(m.greed) + ASKS_AMBITION * Makeup::z(m.ambition)).exp();
+    let lean = (ASKS_GREED * Makeup::z(m.greed) + ASKS_AMBITION * Makeup::z(m.ambition)).same_exp();
     let money = (x.unpaid / ASKS_AT).sqrt().clamp(0.1, 3.0);
     let key = (x.player as u64) << 16 ^ w.today.year() as u64;
     key_uniform(seed(w, 0x3), key) < ASKS * lean * money
@@ -483,7 +484,7 @@ pub(super) fn appeal(w: &mut World, men: &[Refused], backed: bool) {
 /// The chance the arbiter lets a refused deal stand, by how far past his
 /// range it was written.
 pub fn stands_chance(x: &Refused) -> f64 {
-    WINS * (-WINS_FALL * (x.asked / x.cleared.max(LEAST) - 1.0).max(0.0)).exp()
+    WINS * (-WINS_FALL * (x.asked / x.cleared.max(LEAST) - 1.0).max(0.0)).same_exp()
 }
 
 /// The arbiter's rulings: a deal that stands is paid, one that doesn't can
@@ -525,7 +526,7 @@ fn ruled(w: &mut World, due: &[Appeal]) {
         super::heard::arbitrated(w, j, &names(w, &won), &names(w, &lost));
     }
     let mut desk = Desk::read(w);
-    again.sort_by(|a: &Refused, b| a.program.cmp(&b.program).then(b.unpaid.total_cmp(&a.unpaid)));
+    again.sort_by(|a: &Refused, b| a.program.cmp(&b.program).then(b.unpaid.same_cmp(&a.unpaid)));
     for v in again.chunk_by(|a, b| a.program == b.program) {
         let Some((id, mut left)) = donor(w, &desk, v[0].program) else { continue };
         for x in v.iter().filter(|x| x.unpaid >= DONOR_LEAST) {

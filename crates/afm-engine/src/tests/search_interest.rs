@@ -4,6 +4,7 @@
 //! isn't called unless his seat is hot; a man the job is a step up for, or
 //! one out of work, is.
 
+use crate::same::Same;
 use std::collections::HashSet;
 
 use crate::world::coach::{Employer, Role, Stint};
@@ -20,7 +21,7 @@ fn tiny() -> World {
 fn by_prestige(w: &World, d: Division) -> Vec<usize> {
     let mut v: Vec<usize> =
         (0..w.programs.len()).filter(|&p| w.programs[p].division == d && w.programs[p].head_coach.is_some()).collect();
-    v.sort_by(|&a, &b| w.programs[a].prestige.total_cmp(&w.programs[b].prestige));
+    v.sort_by(|&a, &b| w.programs[a].prestige.same_cmp(&w.programs[b].prestige));
     v
 }
 

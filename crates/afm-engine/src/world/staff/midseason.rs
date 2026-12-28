@@ -26,6 +26,7 @@
 //!
 //! Every size here is proposed, not confirmed.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use super::{World, college_news, hire, hot_seat, leave, nfl_slot, set_nfl_coaching, slot, story};
@@ -157,7 +158,7 @@ pub(super) fn college_assistants(w: &mut World, gone: &[usize]) {
         let teach = |a: usize, g: Group| w.coaches[a].ability().teaching[g as usize];
         let avg = rooms.iter().map(|&(g, a)| teach(a, g)).sum::<f64>() / rooms.len() as f64;
         for (g, a) in rooms {
-            let weak = clamp((-0.15 * (teach(a, g) - avg)).exp(), 0.5, 2.0);
+            let weak = clamp((-0.15 * (teach(a, g) - avg)).same_exp(), 0.5, 2.0);
             picks.push((p, Role::PositionCoach(g), a, COLLEGE_POSITION * era * level * sev * weak * seat));
         }
     }
@@ -206,7 +207,7 @@ pub(super) fn hs_week(w: &mut World) {
         let n = f64::from(own.games().max(1));
         let his = -own.surplus() / n + 0.5 * (0.4 - own.won() / n).max(0.0);
         let sev = |bad: f64| (bad / 0.15).min(2.5);
-        let stakes = school.prestige.clamp(0.0, 1.0).powi(2);
+        let stakes = school.prestige.clamp(0.0, 1.0).same_powi(2);
         // In his third season or later.
         let nth = w.coaches[hc].job.map_or(1, |j| j.season_no(year));
         if his >= 0.15
@@ -269,7 +270,7 @@ pub(super) fn hs_leaves(w: &mut World, s: usize, hc: usize, why: &'static str) -
         .into_iter()
         .flatten()
         .filter(|&c| !market::is_you(w, c))
-        .max_by(|&a, &b| w.coaches[a].reputation.total_cmp(&w.coaches[b].reputation));
+        .max_by(|&a, &b| w.coaches[a].reputation.same_cmp(&w.coaches[b].reputation));
     let mine = market::is_you(w, hc).then(|| crate::world::legacy::tree::best_assistant(w)).flatten();
     let i = i.or_else(|| crate::world::legacy::tree::assistant_to_coach(w, mine?, "named interim head coach"))?;
     let seen = crate::world::coach::seen_at(crate::world::coach::CoachTier::HighSchool);
@@ -517,7 +518,7 @@ pub(super) fn name_interim(w: &mut World, t: usize, record: (u32, u32)) -> Strin
         .into_iter()
         .flatten()
         .filter(|&c| !market::is_you(w, c) && !crate::world::folk::you::away(w, c))
-        .max_by(|&a, &b| w.coaches[a].reputation.total_cmp(&w.coaches[b].reputation));
+        .max_by(|&a, &b| w.coaches[a].reputation.same_cmp(&w.coaches[b].reputation));
     let Some(i) = pick else { return String::new() };
     let role = w.coaches[i].job.map(|j| j.role);
     let now = crate::world::folk::hiring::pay_now(w, i);

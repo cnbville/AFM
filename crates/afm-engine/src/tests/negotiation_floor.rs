@@ -4,6 +4,7 @@
 //! his home, scaled by how much money matters to him; one trust reads your
 //! talks and the club's record with him together.
 
+use crate::same::Same;
 use crate::world::front_office::nfl;
 use crate::world::nfl_year::NflTeamSeason;
 use crate::world::pro::market::{self, Offer};
@@ -194,8 +195,8 @@ fn resign_floor_measure() {
             discounts.push(market::discount(&w, i, t, true).total);
         }
     }
-    shares.sort_by(f64::total_cmp);
-    discounts.sort_by(f64::total_cmp);
+    shares.sort_by(f64::same_cmp);
+    discounts.sort_by(f64::same_cmp);
     let q = |v: &[f64], x: f64| v[((v.len() - 1) as f64 * x) as usize];
     println!(
         "veterans {n}: re-sign yes old {old_yes} new {new_yes} (lost {lost}, gained {gained}); offer/market p10 {:.2} p50 {:.2} p90 {:.2}; discount p50 {:.3} p90 {:.3} max {:.3}",

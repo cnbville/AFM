@@ -16,6 +16,7 @@
 //! friend on a team pulls (`people::ties_q`). Sizes are Claude's picks
 //! (proposed, not confirmed): up to 6 close friends, formed each fall camp.
 
+use crate::same::Same;
 use rayon::prelude::*;
 use std::collections::HashMap;
 
@@ -348,7 +349,7 @@ fn draw(w: &mut World) {
                         let t = &w.people[i].player.personality.traits;
                         t.get(Trait::Leadership) + 0.6 * t.get(Trait::Professionalism)
                     };
-                    s(a).total_cmp(&s(b))
+                    s(a).same_cmp(&s(b))
                 });
             let young =
                 group.iter().copied().filter(|&i| w.people[i].player.age <= 21).min_by_key(|&i| w.people[i].player.age);

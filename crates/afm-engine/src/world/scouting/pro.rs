@@ -16,6 +16,7 @@
 //! After the undrafted rush, the players nobody signed get rookie minicamp
 //! tryouts on a trial basis, and a few earn a contract that weekend.
 
+use crate::same::Same;
 use std::collections::{BTreeMap, HashMap};
 
 use super::readers::{COACH, PERSONNEL, PRO_SCOUT};
@@ -456,7 +457,7 @@ fn observed_camps(
                 spare.push((t, i));
             }
         }
-        list[t].sort_by(|&i, &j| grade(t, j).total_cmp(&grade(t, i)).then(i.cmp(&j)));
+        list[t].sort_by(|&i, &j| grade(t, j).same_cmp(&grade(t, i)).then(i.cmp(&j)));
     }
     let mut invites = vec![Vec::new(); n];
     let mut booked = HashSet::new();
@@ -467,7 +468,7 @@ fn observed_camps(
             order.push((rank, t, i));
         }
     }
-    order.sort_by(|&(r, t, i), &(s, u, j)| r.cmp(&s).then(grade(u, j).total_cmp(&grade(t, i))).then(t.cmp(&u)));
+    order.sort_by(|&(r, t, i), &(s, u, j)| r.cmp(&s).then(grade(u, j).same_cmp(&grade(t, i))).then(t.cmp(&u)));
     for (_, t, i) in order {
         if booked.insert((weekend(t), i)) {
             invites[t].push(i);
@@ -492,7 +493,7 @@ fn observed_camps(
             }
         }
     }
-    refill.sort_by(|&(a, g, t, i), &(b, h, u, j)| b.cmp(&a).then(g.total_cmp(&h)).then(t.cmp(&u)).then(i.cmp(&j)));
+    refill.sort_by(|&(a, g, t, i), &(b, h, u, j)| b.cmp(&a).then(g.same_cmp(&h)).then(t.cmp(&u)).then(i.cmp(&j)));
     let mut used = HashSet::new();
     for (_, _, t, i) in refill {
         if used.contains(&t) || reached.contains(&i) {
@@ -511,7 +512,7 @@ fn observed_camps(
             }
         }
     }
-    next.sort_by(|&(r, t, i), &(s, u, j)| r.cmp(&s).then(grade(u, j).total_cmp(&grade(t, i))).then(t.cmp(&u)));
+    next.sort_by(|&(r, t, i), &(s, u, j)| r.cmp(&s).then(grade(u, j).same_cmp(&grade(t, i))).then(t.cmp(&u)));
     for (_, t, i) in next {
         if invites[t].len() < 12 && booked.insert((weekend(t), i)) {
             invites[t].push(i);
@@ -522,7 +523,7 @@ fn observed_camps(
     let mut offers = Vec::new();
     let draw = |t: usize, i: usize| key_uniform(0x3C17 ^ (t as u64) << 24 ^ year as u64, id(i) as u64);
     for (t, q) in invites.iter_mut().enumerate() {
-        q.sort_by(|&i, &j| grade(t, j).total_cmp(&grade(t, i)).then(i.cmp(&j)));
+        q.sort_by(|&i, &j| grade(t, j).same_cmp(&grade(t, i)).then(i.cmp(&j)));
         let m = q.len();
         for (k, &i) in q.iter().enumerate() {
             let chance = 0.13 + 0.05 * if m > 1 { (m - 1 - k) as f64 / (m - 1) as f64 } else { 0.5 };
@@ -534,11 +535,7 @@ fn observed_camps(
     }
     let count = |a: &[CampPlan], t: usize| a[t].jobs[Position::QB.index()].players;
     spare.sort_by(|&(t, i), &(u, j)| {
-        count(&after, t)
-            .cmp(&count(&after, u))
-            .then(grade(u, j).total_cmp(&grade(t, i)))
-            .then(i.cmp(&j))
-            .then(t.cmp(&u))
+        count(&after, t).cmp(&count(&after, u)).then(grade(u, j).same_cmp(&grade(t, i))).then(i.cmp(&j)).then(t.cmp(&u))
     });
     let mut opened = HashSet::new();
     for (t, i) in spare {
@@ -552,9 +549,8 @@ fn observed_camps(
             offers.push((count(&after, t) + 1, 0.155 - d, t, i));
         }
     }
-    offers.sort_by(|&(a, g, t, i), &(b, h, u, j)| {
-        a.cmp(&b).then(h.total_cmp(&g)).then(t.cmp(&u)).then(id(i).cmp(&id(j)))
-    });
+    offers
+        .sort_by(|&(a, g, t, i), &(b, h, u, j)| a.cmp(&b).then(h.same_cmp(&g)).then(t.cmp(&u)).then(id(i).cmp(&id(j))));
     let mut won: HashMap<usize, usize> = HashMap::new();
     for (extra, _, t, i) in offers {
         let p = pos(i);
@@ -617,7 +613,7 @@ pub(crate) fn minicamp_tryouts(w: &mut World, unsigned: &[usize], boards: &[Boar
             .filter_map(|&i| boards[t].grade.get(&i).map(|&g| (g, i)))
             .filter(|x| x.0 >= 46.0)
             .collect();
-        list.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        list.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         // About a dozen tryout players a club (real: rookie minicamps carry
         // 10-30 on a trial basis).
         for (_, i) in list.into_iter().take(12) {

@@ -33,6 +33,7 @@
 //! and rewards (lane PB3: `folk::bar_goals`, `staff::hot_seat::heat`,
 //! `capital::gifts`). Sizes proposed, not confirmed.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use super::World;
@@ -271,7 +272,7 @@ pub fn ahead(w: &World, level: Level, season: i32) -> [Option<f64>; RUNG_COUNT] 
     if level == Level::College(Division::FBS) && last.teams > 0 {
         let field = w.changes.rules(season).cfp_teams;
         if field > 0 && field != last.counts[Rung::Playoffs.index()] {
-            let worth = |n: u32| Some(-(f64::from(n.min(last.teams)) / f64::from(last.teams)).log2());
+            let worth = |n: u32| Some(-(f64::from(n.min(last.teams)) / f64::from(last.teams)).same_log2());
             out[Rung::Playoffs.index()] = worth(field);
             for k in 0..ROUNDS {
                 out[Rung::Round(k).index()] = worth(field.min(2 << k));
@@ -331,7 +332,7 @@ fn near(pairs: impl Iterator<Item = (f64, f64)> + Clone, x: f64, mut width: f64)
     for last in [false, false, false, true] {
         let (mut sum, mut weights) = (0.0, 0.0);
         for (a, b) in pairs.clone() {
-            let k = (-0.5 * ((a - x) / width).powi(2)).exp();
+            let k = (-0.5 * ((a - x) / width).same_powi(2)).same_exp();
             sum += k * b;
             weights += k;
         }
@@ -491,7 +492,7 @@ impl Bars {
                 (now.counts[i], now.teams)
             };
             if k > 0 && n > 0 {
-                *slot = Some(-(f64::from(k) / f64::from(n)).log2());
+                *slot = Some(-(f64::from(k) / f64::from(n)).same_log2());
             }
         }
         out
@@ -705,8 +706,9 @@ fn book_level(w: &mut World, level: Level, which: Which, year: i32, rows: Vec<Ro
         let (mut sum, mut weights) = (0.0, 0.0);
         for (j, q) in rows.iter().enumerate() {
             let Some(avg) = recent[j].filter(|_| j != i) else { continue };
-            let near = ((r.name - q.name) / NAME_SPREAD).powi(2) + ((r.money - q.money) / money_spread).powi(2);
-            let weight = (-0.5 * near).exp() * if q.group == r.group { 1.0 } else { OTHER_CONFERENCE };
+            let near =
+                ((r.name - q.name) / NAME_SPREAD).same_powi(2) + ((r.money - q.money) / money_spread).same_powi(2);
+            let weight = (-0.5 * near).same_exp() * if q.group == r.group { 1.0 } else { OTHER_CONFERENCE };
             sum += weight * avg;
             weights += weight;
         }
@@ -783,7 +785,7 @@ pub(crate) fn book_college(w: &mut World, year: i32) {
                 games: s.wins + s.vacated + s.losses,
                 group: group_key(conf),
                 name: p.tradition,
-                money: super::staff::budget_today(w, id).max(1.0).ln(),
+                money: super::staff::budget_today(w, id).max(1.0).same_ln(),
             });
         }
         book_level(w, Level::College(d), Which::College, year, rows, MONEY_SPREAD);

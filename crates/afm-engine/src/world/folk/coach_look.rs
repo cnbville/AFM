@@ -23,6 +23,7 @@ use super::persona::office::refs;
 use super::{Team, coach_link, network, talks};
 use crate::calendar::Date;
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::World;
 use crate::world::coach::{Employer, GROUP_COUNT, Group, Role};
@@ -330,7 +331,7 @@ fn ceiling_read(w: &World, x: &Ctx, c: usize) -> (f64, f64, f64) {
     let a = co.ability();
     let best = {
         let mut t = a.teaching;
-        t.sort_by(|x, y| y.total_cmp(x));
+        t.sort_by(|x, y| y.same_cmp(x));
         (t[0] + t[1] + a.scheme) / 3.0
     };
     (mid, half, best)
@@ -514,7 +515,7 @@ pub fn sources(w: &World, c: usize) -> Vec<(String, Source, f32)> {
         .filter_map(|x| x.coach_id().map(|k| (k, x.warmth)))
         .filter(|&(k, _)| k != c && Some(k) != boss && worked_with(w, k, c))
         .collect();
-    if let Some(&(k, warm)) = mates.iter().max_by(|a, b| a.1.total_cmp(&b.1)) {
+    if let Some(&(k, warm)) = mates.iter().max_by(|a, b| a.1.same_cmp(&b.1)) {
         v.push((format!("An old staff-mate, {}", w.coaches[k].name), Source::Coach(k), warm));
     }
     v

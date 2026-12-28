@@ -5,6 +5,7 @@
 //! undrafted rush, the pre-draft season, pro scouting, recruit and portal
 //! scouting at a college, and the high school coach's side.
 
+use afm_engine::same::Same;
 use std::collections::{HashMap, HashSet};
 
 use afm_engine::attributes::{Attr, Category};
@@ -525,7 +526,7 @@ pub fn scout_file(w: &World, id: u32) -> Reply {
             .filter(|a| f.attrs[a.index()].seen && file::matters_here(pos, **a))
             .map(|&a| (f.attrs[a.index()].centre, a))
             .collect();
-        strong.sort_by(|a, b| b.0.total_cmp(&a.0));
+        strong.sort_by(|a, b| b.0.same_cmp(&a.0));
         let best: Vec<&str> = strong.iter().take(3).map(|x| lines::attr_phrase(x.1, true)).collect();
         let worst: Vec<&str> = strong.iter().rev().take(2).map(|x| lines::attr_phrase(x.1, false)).collect();
         json!({
@@ -2111,7 +2112,7 @@ fn last_shot(_w: &World, l: &live::LiveDraft, i: usize) -> Option<usize> {
                 tops.push((gj, j));
             }
         }
-        tops.sort_by(|a, b| b.0.total_cmp(&a.0));
+        tops.sort_by(|a, b| b.0.same_cmp(&a.0));
         if tops.iter().take(3).any(|x| x.1 == i) || tops.get(2).is_some_and(|x| g >= x.0) {
             return Some(k + 1);
         }
@@ -2335,7 +2336,7 @@ pub fn pro_scouting(w: &World, args: &Value) -> Reply {
             None => (false, p.pro.as_ref().map_or(0.0, |c| c.earnings), i),
         })
         .collect();
-    street.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.total_cmp(&a.1)));
+    street.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.same_cmp(&a.1)));
     let street: Vec<Value> = street
         .into_iter()
         .map(|x| x.2)

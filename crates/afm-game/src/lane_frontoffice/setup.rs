@@ -6,6 +6,7 @@
 //! that wait for your answer.
 
 use afm_engine::calendar::{Date, Level};
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::coach::{Employer, Group, Role};
 use afm_engine::world::front_office::market::{self, Interest, Placement};
@@ -306,7 +307,7 @@ fn known_row(w: &World, k: &market::Known) -> Value {
 pub(crate) fn known_json(w: &World, n: usize) -> Value {
     let Some(c) = &w.career else { return json!([]) };
     let mut all: Vec<&market::Known> = c.known.iter().collect();
-    all.sort_by(|a, b| b.strength.total_cmp(&a.strength).then(b.to.cmp(&a.to)).then(a.coach.cmp(&b.coach)));
+    all.sort_by(|a, b| b.strength.same_cmp(&a.strength).then(b.to.cmp(&a.to)).then(a.coach.cmp(&b.coach)));
     json!(all.into_iter().take(n).map(|k| known_row(w, k)).collect::<Vec<_>>())
 }
 
@@ -605,7 +606,7 @@ pub(crate) fn market_view(w: &World) -> Value {
             )
         })
         .collect();
-    open.sort_by(|a, b| b.0.total_cmp(&a.0));
+    open.sort_by(|a, b| b.0.same_cmp(&a.0));
     let offers: Vec<Value> = m
         .offers
         .iter()

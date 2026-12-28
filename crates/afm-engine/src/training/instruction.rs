@@ -25,6 +25,7 @@ use crate::open_learning::{InjuryWindow, Reassignment, ReleasedPractice, Strengt
 use crate::player::{Level, Player};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::roots::Past;
+use crate::same::Same;
 use std::sync::LazyLock;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -310,7 +311,7 @@ pub fn drills(pos: Position, ratings: &Attributes, uses: &Uses) -> impl Iterator
     let skills = &DRILLS[pos.index()];
     let mut share = [0.0; ATTRIBUTE_COUNT];
     for (to, &(a, counts)) in share.iter_mut().zip(skills) {
-        *to = counts * uses.of(a).powi(ROLE) * (-ratings.get(a) / BEHIND).exp();
+        *to = counts * uses.of(a).same_powi(ROLE) * (-ratings.get(a) / BEHIND).same_exp();
     }
     let all: f64 = share[..skills.len()].iter().sum();
     skills.iter().zip(share).map(move |(&(a, _), x)| (a, if all > 0.0 { x / all } else { 0.0 }))

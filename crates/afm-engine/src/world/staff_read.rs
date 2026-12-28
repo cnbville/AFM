@@ -33,6 +33,7 @@ use super::{Stage, World};
 use crate::calendar::Date;
 use crate::player::PlayingTime;
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::text::upper_first;
 
 /// A department on the staff page.
@@ -1122,7 +1123,7 @@ fn marks_of(mut v: Vec<f64>) -> Option<JobMarks> {
     if v.len() < 3 {
         return None;
     }
-    v.sort_by(|a, b| a.total_cmp(b));
+    v.sort_by(|a, b| a.same_cmp(b));
     let at = |q: f64| v[((v.len() - 1) as f64 * q).round() as usize];
     Some(JobMarks { q25: at(0.25), q50: at(0.5), q75: at(0.75), q90: at(0.9), n: v.len() })
 }
