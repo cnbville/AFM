@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1440", date: "28 Dec", title: "Find out who he really is",
+    notes: [
+      "Two players with the same grade can be very different men, and now your staff can tell you. Open a player's scouting file and read the two new lines on his Character tab.",
+      "Away from the ball: how hard he goes when the play isn't for him. Film shows it.",
+      "In the week: how he works from Monday to Friday. Film never shows it, so send a scout to his school, call his position coach or interview him.",
+      "When nobody knows yet, the line says who would, with the button to ask.",
+      "New calls: a prospect's position coach, and the coaches a pro or a transfer had before.",
+      "Other NFL teams weigh it on their draft boards too, and weak teams want hard workers most.",
+    ],
+  },
+  {
     v: "0.2.1439", date: "28 Dec", title: "Receivers run routes at a real pace",
     notes: [
       "Deep routes now take as long to develop as they do on Sundays, so protection, timing and a quick release matter more.",

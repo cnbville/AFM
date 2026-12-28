@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1440 (28 Dec, shipped): find out who he really is (PR #1707)
+**TLDR:** Two players with the same grade can be very different men, and now your staff can tell you. Open a player's scouting file and read the two new lines on his Character tab.
+- Away from the ball: how hard he goes when the play isn't for him. Film shows it. (PR #1707)
+- In the week: how he works from Monday to Friday. Film never shows it, so send a scout to his school, call his position coach or interview him. (PR #1707)
+- When nobody knows yet, the line says who would, with the button to ask. (PR #1707)
+- New calls: a prospect's position coach, and the coaches a pro or a transfer had before. (PR #1707)
+- Other NFL teams weigh it on their draft boards too, and weak teams want hard workers most. (PR #1707)
+- Look at: a prospect's scouting file, Character tab. (PR #1707)
+
 ## 0.2.1439 (28 Dec, shipped): receivers run routes at a real pace (PR #1706)
 **TLDR:** Deep routes now take as long to develop as they do on Sundays, so protection, timing and a quick release matter more.
 - A receiver is about 14 yards downfield after three seconds on a go route. He used to be at 20. (PR #1706)
