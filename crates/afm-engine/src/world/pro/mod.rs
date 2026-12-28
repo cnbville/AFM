@@ -715,7 +715,7 @@ const QB_SHOWN_SNAPS: f64 = 1000.0;
 /// third after two (`QB_SHOWN_SNAPS`). A season in the building shows some of
 /// him by itself, as it does of an undrafted man (`SHOWN_YEAR`). Sizes
 /// proposed, not confirmed.
-fn trust(w: &World, i: usize) -> f64 {
+pub(crate) fn trust(w: &World, i: usize) -> f64 {
     let Some(c) = w.people[i].pro.as_ref() else { return 0.0 };
     let snaps: u32 = c.seasons.iter().map(|s| s.snaps[0]).sum();
     let years = c.seasons.iter().filter(|s| s.year < w.year).count() as f64;

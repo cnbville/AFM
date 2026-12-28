@@ -107,17 +107,23 @@ fn a_club_believes_in_the_quarterback_it_drafted_until_he_plays() {
         last = now;
     }
     assert!(last - plain < 0.3 * (first - plain), "a last-rounder is little more than what he is: {last}, {plain}");
-    // A season as the starter proves half of him, a second a third more, and
-    // a year on the bench only a little.
+    // A season as the starter proves half of him, two seasons two
+    // thirds, and a year on the bench only a little.
     w.people[him].pro.as_mut().unwrap().draft = Some((w.year, 1, 1, t));
-    let left = |w: &World| (held(w) - plain) / (first - plain);
+    let left = |w: &World| (pro::trust(w, him) * 100.0).round();
+    assert_eq!(left(&w), 100.0);
     play(&mut w, him, 1000);
-    assert!((left(&w) - 0.5).abs() < 0.02, "a season: {:.2}", left(&w));
-    w.people[him].pro.as_mut().unwrap().seasons[0].snaps[0] = 2000;
-    assert!((left(&w) - 1.0 / 3.0).abs() < 0.02, "two: {:.2}", left(&w));
-    let c = &mut w.people[him].pro.as_mut().unwrap().seasons[0];
-    (c.snaps[0], c.year) = (0, c.year - 1);
-    assert!((left(&w) - 0.8).abs() < 0.02, "a year on the bench: {:.2}", left(&w));
+    assert_eq!(left(&w), 50.0);
+    assert!(held(&w) < first && held(&w) > plain);
+    let season = |w: &mut World, snaps: u32, ago: i32| {
+        let year = w.year - ago;
+        let s = &mut w.people[him].pro.as_mut().unwrap().seasons[0];
+        (s.snaps[0], s.year) = (snaps, year);
+    };
+    season(&mut w, 2000, 0);
+    assert_eq!(left(&w), 33.0);
+    season(&mut w, 0, 1);
+    assert_eq!(left(&w), 80.0);
 }
 
 /// A club that used a first-round pick on a quarterback goes by that plan for
