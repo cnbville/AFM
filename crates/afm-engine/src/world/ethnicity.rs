@@ -515,14 +515,6 @@ fn shares(state: usize) -> [f64; ETHNICITY_COUNT] {
     [(1.0 - b - h - a - pi).max(0.02), b, h, pi, a * e, a * se, a * so]
 }
 
-/// SCRATCH: every draw: id -> (state, z, natural position, knack, fits).
-#[allow(clippy::type_complexity)]
-pub static SCRATCH: std::sync::Mutex<Vec<(u32, u8, f32, u8, bool, [f32; 14])>> = std::sync::Mutex::new(Vec::new());
-pub fn scratch(p: &crate::player::Player, state: usize, z: f64, pos: Position, knack: bool) {
-    let f = crate::athlete::fits(p, crate::athlete::Eye { insight: 1.0, noise: 0.0, staff: 0 });
-    SCRATCH.lock().unwrap().push((p.id, state as u8, z as f32, pos.index() as u8, knack, f.map(|x| x as f32)));
-}
-
 /// A high school player's ethnicity. `talent_z` is his talent draw; the lean
 /// only reflects who reaches each level, and nothing about him is changed by
 /// it. `plays` says where he may end up, from ratings that are already built

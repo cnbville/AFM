@@ -1041,7 +1041,6 @@ pub(crate) fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed:
         crate::roots::recall(&mut player, w.states[state].culture, family.bloodline, Default::default(), 0.0);
     }
     let ethnicity = super::ethnicity::player_ethnicity(state, z, super::ethnicity::Plays::At(pos), &mut rng);
-    super::ethnicity::scratch(&player, state, z, pos, false);
     let year = w.year;
     // His college: an FBS program by its prestige, a few from below; one
     // that had a team in his last college season (not a college still
