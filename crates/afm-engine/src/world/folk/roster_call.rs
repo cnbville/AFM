@@ -595,7 +595,10 @@ pub fn calls_by(
         .into_iter()
         .filter(|&i| {
             let p = &w.people[i];
-            p.cal.portal.is_none() && p.cut_here().is_none() && p.cal.declare_plan != Some(true)
+            p.cal.portal.is_none()
+                && p.cut_here().is_none()
+                && (p.cal.declare_plan != Some(true)
+                    || (p.stage == Stage::Pro && crate::career::knob("FIX", 1.0) > 0.0))
         })
         .collect();
     let next = next_season(w);

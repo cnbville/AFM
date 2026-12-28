@@ -21,17 +21,16 @@ fn main() {
         }
     }
 }
-const BEFORE: &str = "SPOT=0 SOON=99 OLD=31 SET=0";
-const ARMS: [(&str, &str); 9] = [
+const BEFORE: &str = "FIX=0 SPOT=0 SOON=99 OLD=31 SET=0";
+const ARMS: [(&str, &str); 8] = [
     ("before", BEFORE),
-    ("after", ""),
-    ("no-spot", "SPOT=0"),
-    ("no-soon", "SOON=99"),
-    ("no-old", "OLD=31"),
-    ("no-set", "SET=0"),
-    ("gate1/4", "A=1"),
-    ("gate1/3", "A=1 B=3"),
-    ("gate0", "A=1 MIN=0"),
+    ("fix", "SPOT=0 SOON=99 OLD=31 SET=0"),
+    ("fix+old", "SPOT=0 SOON=99 SET=0"),
+    ("fix+old+set", "SPOT=0 SOON=99"),
+    ("all", ""),
+    ("all1/4", "A=1"),
+    ("all1/3", "A=1 B=3"),
+    ("all0", "A=1 MIN=0"),
 ];
 fn morning(w: &mut afm_engine::world::World, n: u32) {
     let seeds: Vec<u32> = (0..n).map(|k| 7919 + 104_729 * k).collect();
@@ -41,6 +40,8 @@ fn morning(w: &mut afm_engine::world::World, n: u32) {
     order.sort_by(|a, b| b.0.total_cmp(&a.0));
     let year = w.year;
     let own: Vec<bool> = (0..w.clubs.len()).map(|t| w.clubs[t].roster.iter().any(|&i| w.people[i].player.position == Position::QB && w.people[i].pro.as_ref().and_then(|c| c.draft).is_some_and(|(y, r, _, c)| c == t && r == 1 && year - y <= 2))).collect();
+    let pros: Vec<&afm_engine::world::Person> = w.clubs.iter().flat_map(|c| c.roster.iter()).map(|&i| &w.people[i]).collect();
+    println!("STALE {year} pros {} declared {} portal {}", pros.len(), pros.iter().filter(|p| p.cal.declare_plan == Some(true)).count(), pros.iter().filter(|p| p.cal.portal.is_some()).count());
     for (name, set) in ARMS {
         afm_engine::career::set_knobs(set);
         let (_, nights) = afm_engine::debug::draft_replays(w, &seeds);
