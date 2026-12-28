@@ -107,14 +107,32 @@ fn a_club_believes_in_the_quarterback_it_drafted_until_he_plays() {
         last = now;
     }
     assert!(last - plain < 0.3 * (first - plain), "a last-rounder is little more than what he is: {last}, {plain}");
-    // Half of what proves him clears half of it, all of it all.
+    // A season as the starter proves half of him, a second a third more, and
+    // a year on the bench only a little.
     w.people[him].pro.as_mut().unwrap().draft = Some((w.year, 1, 1, t));
-    play(&mut w, him, 400);
-    assert!(held(&w) < first && held(&w) > plain);
-    w.people[him].pro.as_mut().unwrap().seasons[0].snaps[0] = 900;
-    let shown = held(&w);
-    w.people[him].pro.as_mut().unwrap().draft = None;
-    assert!((shown - held(&w)).abs() < 1e-9);
+    let left = |w: &World| (held(w) - plain) / (first - plain);
+    play(&mut w, him, 1000);
+    assert!((left(&w) - 0.5).abs() < 0.02, "a season: {:.2}", left(&w));
+    w.people[him].pro.as_mut().unwrap().seasons[0].snaps[0] = 2000;
+    assert!((left(&w) - 1.0 / 3.0).abs() < 0.02, "two: {:.2}", left(&w));
+    let c = &mut w.people[him].pro.as_mut().unwrap().seasons[0];
+    (c.snaps[0], c.year) = (0, c.year - 1);
+    assert!((left(&w) - 0.8).abs() < 0.02, "a year on the bench: {:.2}", left(&w));
+}
+
+/// A club that used a first-round pick on a quarterback goes by that plan for
+/// the next two drafts, and drafts like everyone else from the third.
+#[test]
+fn a_club_keeps_to_the_quarterback_it_took_in_round_one() {
+    let (mut w, t, _, him) = room(20.0, 20);
+    let mut plan = |ago: i32, round: u32, club: usize| {
+        let year = w.year - i32::from(w.today <= w.dates.draft[2].date) + 1 - ago;
+        w.people[him].pro.as_mut().unwrap().draft = Some((year, round, 20, club));
+        crate::world::recruiting::franchise_qb(&w, t)
+    };
+    assert_eq!([1, 2, 3].map(|ago| plan(ago, 1, t)), [true, true, false]);
+    assert!(!plan(1, 2, t), "a second-rounder is no such plan");
+    assert!(!plan(1, 1, t + 1), "nor is another club's man");
 }
 
 #[test]

@@ -705,20 +705,58 @@ fn usual_quarterback(w: &World) -> f64 {
     all.get(all.len() / 2).copied().unwrap_or(0.0)
 }
 
+/// The snaps that prove half of what a quarterback is. Over real careers a
+/// season of `n` dropbacks says as much about the next as `n / (n + 600)`
+/// (nflverse 2006-2025), and 600 dropbacks are about 1,000 snaps.
+const QB_SHOWN_SNAPS: f64 = 1000.0;
+
+/// The share of what a club drafted a quarterback to be that it still goes
+/// by, 0-1: all of it before he plays, half after a season as its starter, a
+/// third after two (`QB_SHOWN_SNAPS`). A season in the building shows some of
+/// him by itself, as it does of an undrafted man (`SHOWN_YEAR`). Sizes
+/// proposed, not confirmed.
+fn trust(w: &World, i: usize) -> f64 {
+    let Some(c) = w.people[i].pro.as_ref() else { return 0.0 };
+    let snaps: u32 = c.seasons.iter().map(|s| s.snaps[0]).sum();
+    let years = c.seasons.iter().filter(|s| s.year < w.year).count() as f64;
+    1.0 / (1.0 + f64::from(snaps) / QB_SHOWN_SNAPS + SHOWN_YEAR * years)
+}
+
 /// What club `t` holds a quarterback it drafted for, when it rates him `now`:
-/// as much of what it drafted him to be (`drafted_to_be`) as he has yet to
-/// prove right or wrong (`trades::unproven`: all of it in his first season,
-/// half in his second and a quarter in his third, less as he plays), and
-/// what he is for the rest. Real clubs start a first-round rookie who plays
-/// like a backup, 62 snaps in 100, because the job is what they drafted him
-/// for and playing is how they find out.
+/// as much of what it drafted him to be (`drafted_to_be`) as it still goes by
+/// (`trust`), and what he is for the rest. Real clubs start a first-round
+/// rookie who plays like a backup, 62 snaps in 100, and 72 in 100 a year
+/// later, because the job is what they drafted him for and playing is how
+/// they find out.
 fn belief(w: &World, t: usize, i: usize, now: f64) -> f64 {
     let Some((_, _, pick, club)) = w.people[i].pro.as_ref().and_then(|c| c.draft) else { return now };
-    let share = if club == t { trades::unproven(w, i) } else { 0.0 };
-    if share <= 0.0 {
+    if club != t {
         return now;
     }
-    now + share * (usual_quarterback(w) + drafted_to_be(f64::from(pick)) - now)
+    now + trust(w, i) * (usual_quarterback(w) + drafted_to_be(f64::from(pick)) - now)
+}
+
+/// The drafts a club goes by its plan at quarterback for, once it has used a
+/// first-round pick on one.
+const QB_PLAN_DRAFTS: i32 = 2;
+
+/// Whether club `t` has its quarterback of the future already: a man it took
+/// in the first round of one of the last two drafts. Real clubs with one
+/// took another in rounds 1-3 in 2 of 83 drafts the year after and 4 of 77
+/// the next, against 16 in 100 for any club; from the third they draft like
+/// everyone else, and so do clubs that took theirs in rounds two or three
+/// (nflverse, 1996-2025). An open career's draft has its own rule.
+pub(crate) fn plans_on_quarterback(w: &World, t: usize) -> bool {
+    let next = if w.today <= w.dates.draft[2].date { w.year } else { w.year + 1 };
+    !w.open_development()
+        && w.clubs.get(t).is_some_and(|c| {
+            c.roster.iter().map(|&i| &w.people[i]).filter(|p| p.player.position == Position::QB).any(|p| {
+                let drafted = p.pro.as_ref().and_then(|c| c.draft);
+                drafted.is_some_and(|(y, round, _, club)| {
+                    club == t && round == 1 && (1..=QB_PLAN_DRAFTS).contains(&(next - y))
+                })
+            })
+        })
 }
 
 /// Orders a team's active players at each position by its view of them:
