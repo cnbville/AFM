@@ -5255,6 +5255,9 @@ pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSe
     if !cs.on_engine {
         return None;
     }
+    for g in cs.games.iter().filter(|g| g.involves(p)) {
+        eprintln!("DIAG game {} {}-{} played {}", g.date, g.home, g.away, g.played.is_some());
+    }
     let k = cs.games.iter().position(|g| g.date == w.today && g.involves(p) && g.played.is_none())?;
     // The day's stakes first: they make the crowd.
     let mut game = first_night(&cs.games[k]).into_owned();
@@ -5263,6 +5266,13 @@ pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSe
         (game.tags, game.loud, game.huge_for, game.why) = (tags, loud, huge_for, why);
     }
     let g = &game;
+    eprintln!(
+        "DIAG rosters {} {} teams {:?} {:?}",
+        w.programs[g.home].roster.len(),
+        w.programs[g.away].roster.len(),
+        cs.teams.get(g.home).map(|t| t.as_ref().map(|t| t.players.len())),
+        cs.teams.get(g.away).map(|t| t.as_ref().map(|t| t.players.len()))
+    );
     if w.programs[g.home].roster.len() < 22 || w.programs[g.away].roster.len() < 22 {
         return None;
     }
@@ -5286,6 +5296,7 @@ pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSe
     };
     let mut home = strip(cs.teams.get(g.home)?.as_ref()?, g.home);
     let mut away = strip(cs.teams.get(g.away)?.as_ref()?, g.away);
+    eprintln!("DIAG dressed {} {}", home.players.len(), away.players.len());
     if home.players.len() < 30 || away.players.len() < 30 {
         return None;
     }
