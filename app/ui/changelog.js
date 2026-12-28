@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1450", date: "28 Dec", title: "Room to run after the catch",
+    notes: [
+      "Receivers get to run after the catch now. A defender has to reach your man before he can bring him down, so short passes turn into real gains.",
+      "A defender a step or two away no longer drops a receiver the moment he catches the ball.",
+      "Passes gain about what they do in real football, at every level.",
+      "Your quick receivers get the most out of it, and so do defenders who close fast and tackle well.",
+      "Coaches call plays and pick coverages with the new passing game in mind. You will see more man coverage in the NFL.",
+    ],
+  },
+  {
     v: "0.2.1449", date: "28 Dec", title: "Keep the press conference after a late game",
     notes: [
       "Late games out West now keep their postgame press conference in front of you before the day ends.",

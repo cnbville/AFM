@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1450 (28 Dec, shipped): room to run after the catch (PR #1716)
+**TLDR:** Receivers get to run after the catch now. A defender has to reach your man before he can bring him down, so short passes turn into real gains.
+- A defender a step or two away no longer drops a receiver the moment he catches the ball. (PR #1716)
+- Passes gain about what they do in real football, at every level. (PR #1716)
+- Your quick receivers get the most out of it, and so do defenders who close fast and tackle well. (PR #1716)
+- Coaches call plays and pick coverages with the new passing game in mind. You will see more man coverage in the NFL. (PR #1716)
+- Look at: yards after the catch on your slot receiver's page after a game or two. (PR #1716)
+- Docs and tooling merged too, no game change: Stop the Mac builds failing on a broken pipe (PR #1720).
+
 ## 0.2.1449 (28 Dec, shipped): keep the press conference after a late game (PR #1719)
 **TLDR:** Late games out West now keep their postgame press conference in front of you before the day ends.
 - The final screen lists the press conference after a late kickoff in Pacific or Mountain time. (PR #1719)

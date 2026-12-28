@@ -8984,6 +8984,20 @@
   "title": "One mistake no longer ruins a draft",
   "tldr": "College players with a suspension on their record now fall about as far in the draft as real ones do, not off the board."
  },
+ "1716": {
+  "auto": false,
+  "bullets": [
+   "A defender a step or two away no longer drops a receiver the moment he catches the ball.",
+   "Passes gain about what they do in real football, at every level.",
+   "Your quick receivers get the most out of it, and so do defenders who close fast and tackle well.",
+   "Coaches call plays and pick coverages with the new passing game in mind. You will see more man coverage in the NFL."
+  ],
+  "h": "f74d20901410",
+  "look": "yards after the catch on your slot receiver's page after a game or two.",
+  "players": true,
+  "title": "Room to run after the catch",
+  "tldr": "Receivers get to run after the catch now. A defender has to reach your man before he can bring him down, so short passes turn into real gains."
+ },
  "1717": {
   "auto": false,
   "bullets": [
@@ -9011,6 +9025,15 @@
   "players": true,
   "title": "Keep the press conference after a late game",
   "tldr": "Late games out West now keep their postgame press conference in front of you before the day ends."
+ },
+ "1720": {
+  "auto": false,
+  "bullets": [],
+  "h": "646cc748b355",
+  "look": "",
+  "players": false,
+  "title": "Stop the Mac builds failing on a broken pipe",
+  "tldr": ""
  },
  "318": {
   "auto": true,
