@@ -588,17 +588,12 @@ pub fn weight_room_pace(hs: bool, work_ethic: f64, physical: f64) -> f64 {
 
 /// Whether an attribute is past its decline onset this year, by the
 /// ageing step's rule.
-pub(crate) fn declines(
-    position: crate::positions::Position,
-    longevity: f64,
-    key: Attr,
-    age: f64,
-    open: bool,
-) -> bool {
+pub(crate) fn declines(position: crate::positions::Position, longevity: f64, key: Attr, age: f64, open: bool) -> bool {
     age + 1.0 - decline_onset(position, longevity, key, open) > 0.0
 }
 
-/// Years past its decline age after which the body loses the same each year.
+/// Years past its decline age after which the body loses the same each year,
+/// and a quarterback's craft with it (`real_qb_years`).
 /// Real legs do: baseball's sprint speed falls about half a percent a year
 /// from the late twenties to the middle thirties, 0.13 to 0.16 feet a second
 /// and 0.21 at 33 (`data/real-world/nfl_ageing.json`), about 2 points of
@@ -613,30 +608,52 @@ fn decline_onset(position: crate::positions::Position, longevity: f64, key: Attr
     let at = position.profile();
     let offset = if key.fades_with_body() {
         at.body_aging_offset
-    } else if position == Position::QB && !open {
-        knob("QF", QB_CRAFT_AGES)
+    } else if real_qb_years(position, open) {
+        QB_CRAFT_AGES
     } else {
         at.aging_offset
     };
     key.profile().decline_age + longevity + offset
 }
 
-pub fn knob(name: &str, d: f64) -> f64 {
-    static K: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, f64>>> = std::sync::OnceLock::new();
-    let m = K.get_or_init(Default::default);
-    *m.lock().unwrap().entry(name.into()).or_insert_with(|| std::env::var(name).ok().and_then(|x| x.parse().ok()).unwrap_or(d))
+/// Whether he is a quarterback of a standard career, whose years are read
+/// against real quarterbacks' (`pro_lesson`, `QB_CRAFT_AGES`). An open
+/// career learns by its own rules (`open_learning`) and keeps its ages.
+fn real_qb_years(position: Position, open: bool) -> bool {
+    position == Position::QB && !open
 }
 
-pub const QB_CRAFT_AGES: f64 = -2.0;
+/// Years added to the decline age of what a quarterback has learned: his
+/// throws and reads start to go at about 33. Real quarterbacks play as well
+/// at 33 as at 24, are worth 0.05 expected points a dropback less at 34 and
+/// 35 and 0.11 less at 39, the same men on both sides
+/// (`data/real-world/qb_careers.json`), about 3 and 6 points of overall.
+/// Until 2026-12-28 it was 3 years later instead (`aging_offset`), so
+/// nothing went before 37 and men of 31 and older took half the snaps (real
+/// a third). Proposed, not confirmed.
+const QB_CRAFT_AGES: f64 = -2.0;
 
-/// PRO_LESSON
-pub(crate) fn pro_lesson(p: &Player, position: Position, level: Level, booked: bool) -> f64 {
-    if level != Level::NFL || position != Position::QB || p.learning.is_some() {
+/// How much of a year's growth a quarterback's first NFL season is worth
+/// beside a usual one, and what each season after it keeps of the one
+/// before. The pro game is new to him once: real quarterbacks gain 0.05
+/// expected points a dropback from their first season to their second,
+/// about 3 points of overall, and nothing after it
+/// (`data/real-world/qb_careers.json`). Until 2026-12-28 every season taught
+/// as much as the first until he was 30, so a first-round pick was behind
+/// the usual starter until his fifth. Proposed, not confirmed.
+const PRO_LESSON: f64 = 2.6;
+const PRO_LESSON_KEPT: f64 = 0.58;
+
+/// How much a season teaches a man of his craft and his reads, beside a
+/// usual year: a quarterback's by the NFL seasons behind him
+/// (`PRO_LESSON`), everyone else's 1. `opened` is whether this season is in
+/// his record already.
+pub(crate) fn pro_lesson(p: &Player, position: Position, level: Level, opened: bool) -> f64 {
+    if level != Level::NFL || !real_qb_years(position, p.learning.is_some()) {
         return 1.0;
     }
-    let rows = p.history.iter().filter(|h| h.level == Level::NFL).count();
-    let before = if booked { rows.saturating_sub(1) } else { rows };
-    knob("QL", 2.6) * knob("QD", 0.58).powi(before as i32)
+    let seasons = p.history.iter().filter(|h| h.level == Level::NFL).count();
+    PRO_LESSON * PRO_LESSON_KEPT.powi(seasons.saturating_sub(usize::from(opened)) as i32)
 }
 
 /// Where age has a man on a rating, for the screens' reasons.
@@ -1553,6 +1570,8 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     // Reading defenses, poise and route timing keep deepening with real snaps
     // well after the body has stopped growing: veterans earn new ceiling and
     // most of it shows up on the field straight away.
+    // A quarterback has seen most of it after his first pro seasons
+    // (`pro_lesson`).
     let pro_lesson = pro_lesson(player, position, ctx.level, false);
     if (21.0..=31.0).contains(&age) && ctx.trouble.is_none() {
         let snaps_share = match (ctx.snaps, pt) {
@@ -1797,8 +1816,11 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             Some(f) if f.has(key) && !physical => 1.0 - f.lift_on(key, focus_take) / 3.0,
             _ => 1.0,
         };
-        let levels = key.fades_with_body() || position == Position::QB && !open && knob("QF", QB_CRAFT_AGES) < 3.0;
-        let years = if levels { years_past.min(BODY_LEVELS) } else { years_past };
+        let years = if key.fades_with_body() || real_qb_years(position, open) {
+            years_past.min(BODY_LEVELS)
+        } else {
+            years_past
+        };
         let loss = profile.decline_rate
             * years
             * decline_resistance
