@@ -46,7 +46,7 @@ on:
       check:
         description: "What to read"
         type: choice
-        options: [demand, production, growth, risers, undrafted, playing, ageing, entry, quarterbacks, rows]
+        options: [demand, production, growth, risers, undrafted, playing, ageing, entry, quarterbacks]
         default: demand
       drafts:
         description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth, ageing)"
@@ -73,7 +73,7 @@ jobs:
   # go to the job's log and summary in about two minutes. `playing` reads who
   # plays in the NFL by age and draft slot (tools/gen2/playing_time.py).
   risers:
-    if: contains(fromJSON('["risers", "undrafted", "playing", "rows"]'), inputs.check)
+    if: contains(fromJSON('["risers", "undrafted", "playing"]'), inputs.check)
     runs-on: ubuntu-latest
     permissions: { contents: read, actions: read }
     steps:
@@ -97,15 +97,7 @@ jobs:
             [ ! -f "$dir/draft-check.men.csv" ] || gzip "$dir/draft-check.men.csv"
             if [ -d "$dir/draft-check.pros" ] && [ "$CHECK" != risers ]; then arms+=("$name=$dir/draft-check.pros"); else arms+=("$name=$dir/draft-check.men.csv.gz"); fi
           done
-          if [ "$CHECK" = rows ]; then
-            for a in "${arms[@]}"; do
-              d=${a#*=}
-              { ls -la "$d"; head -1 "$d/careers.csv"; head -1 "$d/pros.csv"; } || true
-              awk -F, 'NR==1||$10>=2024' "$d/careers.csv" | cut -d, -f1,3-8,10-20,22 | xz -9e | base64 -w 3000 | sed "s/^/ROWS ${a%%=*} careers /"
-              awk -F, 'NR==1||substr($1,6,2)=="09"' "$d/pros.csv" | cut -d, -f1-17,19-23 | xz -9e | base64 -w 3000 | sed "s/^/ROWS ${a%%=*} pros /"
-            done
-            echo "in the log" > risers.txt
-          elif [ "$CHECK" = undrafted ]; then
+          if [ "$CHECK" = undrafted ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/undrafted.py 2026 2032 5 2027 "${arms[@]}" | tee risers.txt
           elif [ "$CHECK" = playing ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/playing_time.py $SEASONS "${arms[@]}" | tee risers.txt
@@ -114,7 +106,7 @@ jobs:
           fi
           { echo '```'; cat risers.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
   run:
-    if: ${{ !contains(fromJSON('["risers", "undrafted", "playing", "rows"]'), inputs.check) }}
+    if: ${{ !contains(fromJSON('["risers", "undrafted", "playing"]'), inputs.check) }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
