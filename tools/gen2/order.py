@@ -28,7 +28,8 @@ def seasons(folder):
     side = m.groupby("season")[["off", "de"]].sum() / 11 / 32
     m["share"] = np.maximum(m.off / m.season.map(side.off), m.de / m.season.map(side.de)).fillna(0)
     m["pos"] = m.pos.map(real.GROUP).fillna("ST")
-    return m[["id", "season", "entry", "pick", "pos", "share"]]
+    m["age"] = m.entry - m.born
+    return m[["id", "season", "entry", "pick", "pos", "share", "age"]]
 
 
 if __name__ == "__main__":

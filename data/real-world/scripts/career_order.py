@@ -34,7 +34,8 @@ ROUNDS = [("picks 1-32", 1, 32), ("33-64", 33, 64), ("65-105", 65, 105), ("106-1
 
 def figures(m, classes, first, last):
     """`m` has a row a man and season: id, season, entry, pick (0 undrafted),
-    pos (a `GROUP`, ST for specialists), share (of his side's snaps over the
+    pos (a `GROUP`, ST for specialists), age (his draft's year less his
+    birth year), share (of his side's snaps over the
     season). `classes` are the drafts followed, `first` and `last` the
     seasons of the league-wide counts."""
     f, league = {}, m[m.season.between(first, last)]
@@ -71,7 +72,30 @@ def figures(m, classes, first, last):
         by = man.entry + b - 1 <= end
         if by.sum() > 100:
             f[f"year {a}'s snaps tell year {b}'s"] = np.corrcoef(w[a][by], w[b][by])[0, 1]
+    f |= youth(man, w, end)
     return {k: round(float(v), 2) for k, v in f.items()}
+
+
+def youth(man, w, end):
+    """What a year of youth is worth beyond the pick: his snaps of years 2 to
+    4 on the logarithm of his pick and on his age by birth year. A year
+    younger counts like a pick so many in 100 earlier."""
+    f = {}
+    d = man[(man.entry + 3 <= end) & man.age.between(20, 26)]
+    snaps = w[[2, 3, 4]].reindex(d.index).mean(axis=1)
+    for name, who in [("", d.pos != "ST")] + [(f", {p}", d.pos == p) for p in ("RB", "WR", "S", "OT")] + [
+        (", picks 1-64", d["pick"] <= 64)]:  # fmt: skip
+        g, y = d[who], snaps[who]
+        inside = lambda v: v - v.groupby([g.pos, g.entry]).transform("mean")  # noqa: E731, B023
+        x = np.column_stack([-inside(np.log(g["pick"])), -inside(g.age)])
+        b, *_ = np.linalg.lstsq(x, inside(y), rcond=None)
+        e = inside(y) - x @ b
+        se = np.sqrt(np.linalg.inv(x.T @ x)[1, 1] * (e**2).mean())
+        f[f"a year younger: more of a side's snaps, in 100{name}"] = 100 * b[1]
+        f[f"  give or take{name}"] = 100 * se
+        early = 22 if len(g) else 0
+        f[f"picks of {early} or younger, in 100{name}"] = 100 * (g.age <= early).mean()
+    return f
 
 
 def league(folder):
@@ -89,12 +113,15 @@ def league(folder):
     p = p.set_index("pfr_id")
     s["pick"] = s.id.map(d["pick"]).fillna(s.id.map(p.draft_pick)).fillna(0)
     s["entry"] = s.id.map(d.season).fillna(s.id.map(p.rookie_season)).fillna(s.groupby("id").season.transform("min"))
+    born = pd.to_datetime(p.birth_date, errors="coerce").dt.year
+    s["age"] = s.entry - s.id.map(born)
     never = d[d.season.between(2013, 2025) & ~d.index.isin(s.id)]
     never = pd.DataFrame({
         "id": never.index, "season": never.season.values, "entry": never.season.values, "pick": never["pick"].values,
         "pos": never.position.map(GROUP).fillna("ST").values, "share": 0.0,
+        "age": never.season.values - never.index.map(born).values,
     })  # fmt: skip
-    return pd.concat([s[["id", "season", "entry", "pick", "pos", "share"]], never])
+    return pd.concat([s[["id", "season", "entry", "pick", "pos", "share", "age"]], never])
 
 
 if __name__ == "__main__":
