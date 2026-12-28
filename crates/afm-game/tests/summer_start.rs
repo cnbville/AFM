@@ -8,6 +8,7 @@ mod common;
 
 use afm_engine::calendar::Date;
 use afm_engine::world::World;
+use afm_engine::world::folk::scene::{Kind, Scene};
 use common::ok;
 use serde_json::{Value, json};
 
@@ -206,8 +207,16 @@ fn the_first_summer_morning() {
         let w = g.world.as_ref().unwrap();
         assert!(w.today > camp && w.today < camp.add(7), "{}", w.today);
         assert!(afm_engine::world::staff::interim::is_interim(w, me));
-        let left = w.folk.scenes.iter().filter(|s| !s.done && s.date < camp && s.stops).count();
-        assert_eq!(left, 0, "the welcome's meetings are held or handed over");
+        // A man arrested in July waits on your ruling; that is no welcome.
+        let ruling = |s: &Scene| s.kind == Kind::Discipline;
+        let left: Vec<String> = w
+            .folk
+            .scenes
+            .iter()
+            .filter(|s| !s.done && s.date < camp && s.stops && !ruling(s))
+            .map(|s| format!("{} {:?} {}", s.date, s.kind, s.title))
+            .collect();
+        assert!(left.is_empty(), "the welcome's meetings are held or handed over: {left:?}");
     }
     let lock = ok(&mut g, "ground_winter", json!({}));
     assert_eq!(lock["phase"], "locked", "{lock:#}");
