@@ -12,6 +12,7 @@ use crate::training::attend::Miss;
 use crate::world::folk::Team;
 use crate::world::folk::building::{self, Cause, Eye};
 use crate::world::folk::life::{Event, Happening};
+use crate::world::folk::rules::RuleKind;
 
 /// `n` new second-year men at college `j`, at a 3.0 level.
 fn men(w: &mut World, j: usize, n: usize) -> Vec<usize> {
@@ -75,14 +76,23 @@ fn spread(v: &[f64]) -> f64 {
 
 /// The same men on the same luck, with and without the record: the class as
 /// a whole has the same grades, and the men who skipped have the worse ones.
+/// The program is the typical one: its class rule is between firm and strict
+/// (`heed::TYPICAL_CLASS`), so the term runs once under each.
 #[test]
 fn his_usual_attendance_is_paid_for_once() {
     let (mut w, j, monday) = fall();
     let team = men(&mut w, j, 3000);
     let old = finals(&mut w, &team);
-    term(&mut w, monday);
-    let rec: Vec<Going> = team.iter().map(|&i| w.people[i].cal.going.expect("a record")).collect();
-    let new = finals(&mut w, &team);
+    let (mut rec, mut new): (Vec<Going>, Vec<f64>) = Default::default();
+    for strict in [2, 3] {
+        for &i in &team {
+            w.people[i].cal.going = None;
+        }
+        w.folk.rules.set_rule(RuleKind::Class, strict);
+        term(&mut w, monday);
+        rec.extend(team.iter().map(|&i| w.people[i].cal.going.expect("a record")));
+        new.extend(finals(&mut w, &team));
+    }
     let share = mean(&rec.iter().map(|g| g.share()).collect::<Vec<_>>());
     let many = rec.iter().filter(|g| g.share() >= 0.15).count() as f64 / rec.len() as f64;
     let low = |v: &[f64]| v.iter().filter(|x| **x < 2.0).count() as f64 / v.len() as f64;
@@ -307,7 +317,6 @@ fn skips(w: &mut World, who: &[usize], monday: Date, set: impl Fn(&mut World)) -
 /// team and on another alike; it is read against the typical program's.
 #[test]
 fn a_strict_rule_gets_them_to_class() {
-    use crate::world::folk::rules::RuleKind;
     let (mut w, me, monday) = fall();
     let mine = men(&mut w, me, 1500);
     let own: Vec<f64> = [0u8, 1, 2, 3]
@@ -420,7 +429,7 @@ fn a_warning_stays_with_the_school_that_gave_it() {
 /// ruling on another rule doesn't. His page says how he has gone since.
 #[test]
 fn your_ruling_reaches_his_attendance() {
-    use crate::world::folk::rules::{self, RuleKind};
+    use crate::world::folk::rules;
     use crate::world::folk::scene;
     let (mut w, me, monday) = fall();
     let i = men(&mut w, me, 1)[0];
