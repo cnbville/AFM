@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1459 (29 Dec, shipped): college teams look like the places they recruit from (PR #1723)
+**TLDR:** College teams now look like the places they recruit from. A school in the Delta, one in Iowa and one in Utah no longer end up with the same locker room.
+- A player's background now fits his own hometown, not just his state. (PR #1723)
+- Walk-ons mostly come from the school's own state and nearby, as they do in real life. (PR #1723)
+- Scholarship recruiting works as before. (PR #1723)
+- Look at: the hometowns of the walk-ons on your roster. (PR #1723)
+
 ## 0.2.1458 (29 Dec, shipped): passes get there in time (PR #1728)
 **TLDR:** Passing looks and feels right at every level: more throws are caught, short ones above all, and tight coverage finally makes a catch hard.
 - Quarterbacks complete about three more passes in every 100, right around real life in high school, college and the pros. (PR #1728)

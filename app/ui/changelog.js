@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1459", date: "29 Dec", title: "College teams look like the places they recruit from",
+    notes: [
+      "College teams now look like the places they recruit from. A school in the Delta, one in Iowa and one in Utah no longer end up with the same locker room.",
+      "A player's background now fits his own hometown, not just his state.",
+      "Walk-ons mostly come from the school's own state and nearby, as they do in real life.",
+      "Scholarship recruiting works as before.",
+    ],
+  },
+  {
     v: "0.2.1458", date: "29 Dec", title: "Passes get there in time",
     notes: [
       "Passing looks and feels right at every level: more throws are caught, short ones above all, and tight coverage finally makes a catch hard.",

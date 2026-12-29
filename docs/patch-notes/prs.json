@@ -9079,6 +9079,19 @@
   "title": "A lift you see him skip is a lift his training doesn't have",
   "tldr": "Attendance is real now. When you see a player skip a lift, his training really misses it, and so does a skip nobody noticed."
  },
+ "1723": {
+  "auto": false,
+  "bullets": [
+   "A player's background now fits his own hometown, not just his state.",
+   "Walk-ons mostly come from the school's own state and nearby, as they do in real life.",
+   "Scholarship recruiting works as before."
+  ],
+  "h": "86138e004855",
+  "look": "the hometowns of the walk-ons on your roster.",
+  "players": true,
+  "title": "College teams look like the places they recruit from",
+  "tldr": "College teams now look like the places they recruit from. A school in the Delta, one in Iowa and one in Utah no longer end up with the same locker room."
+ },
  "1724": {
   "auto": false,
   "bullets": [
