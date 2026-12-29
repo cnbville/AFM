@@ -4039,6 +4039,16 @@ fn one_on_one_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
         (Move::Warn, _) => {
             w.folk.rules.warned.push((id, w.today));
             w.folk.rules.warned.retain(|x| x.1.days_to(w.today) < 120);
+            // About school, or to a man who has been skipping it: class is
+            // what he hears (`classes::heed`).
+            let school = matches!(topic, Topic::Point(PointKind::Grades | PointKind::FailedTerm));
+            let cut = topic == Topic::Subject(Subject::Behavior)
+                && crate::world::classes::lately_cut(&w.people[i], w.today) > 0;
+            if (school || cut)
+                && let Some(you) = w.career.as_ref().map(|c| c.coach)
+            {
+                crate::world::classes::heed::told(w, id, 0, you);
+            }
         }
         // A challenge he rises to puts him in the film room; one that breaks
         // him keeps him out of it (open careers).
