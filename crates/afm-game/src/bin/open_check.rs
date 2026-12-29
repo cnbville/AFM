@@ -66,7 +66,7 @@ use afm_engine::training::jobs;
 use afm_engine::world::data::Division;
 use afm_engine::world::pro::{ProCareer, Status};
 use afm_engine::world::sandbox::Switch;
-use afm_engine::world::{Person, Stage, World};
+use afm_engine::world::{Person, Stage, World, early_entry};
 use afm_game::Game;
 use serde_json::json;
 
@@ -730,6 +730,12 @@ fn main() {
     let mut class = pros_to
         .as_ref()
         .map(|dir| std::io::BufWriter::new(std::fs::File::create(dir.join("draft.csv")).expect("the classes' csv")));
+    let mut choices = pros_to
+        .as_ref()
+        .map(|dir| std::io::BufWriter::new(std::fs::File::create(dir.join("entry.csv")).expect("the choices' csv")));
+    if let Some(f) = &mut choices {
+        writeln!(f, "{}", early_entry::COLUMNS).unwrap();
+    }
     let mut classes = 0;
     let keep = out(6).map(std::path::PathBuf::from);
     if let Some(dir) = &keep {
@@ -791,6 +797,14 @@ fn main() {
             {
                 draft_class(w, f, classes == 0);
                 classes += 1;
+            }
+            if (w.today.month(), w.today.day()) == (1, 10)
+                && let Some(f) = &mut choices
+            {
+                for row in early_entry::rows(w) {
+                    writeln!(f, "{row}").unwrap();
+                }
+                f.flush().unwrap();
             }
             if matches!((w.today.month(), w.today.day()), (5, 1) | (7, 15) | (9, 1))
                 && let Some(f) = &mut signed

@@ -312,6 +312,95 @@ fn dump(p: &Person, f: &Facts, draft_year: i32) {
     );
 }
 
+/// Everyone on December's board with a draftable read or near one, a row
+/// each: what he is told, what he weighs and what he leans to
+/// (`open_check`, trial tooling only).
+pub fn rows(w: &World) -> Vec<String> {
+    use super::{background, folk, recruiting};
+    let draft_year = w.dates.declare_deadline.year();
+    let slots = recruiting::read_slots(w) as f64;
+    let mut men: Vec<(usize, super::DraftRead)> = (0..w.people.len())
+        .filter(|&i| {
+            matches!(w.people[i].stage, super::Stage::College | super::Stage::Declared)
+                && draft_year - w.people[i].class_of >= 3
+        })
+        .filter_map(|i| w.people[i].cal.draft_read.map(|r| (i, r)))
+        .collect();
+    men.sort_by(|a, b| b.1.score.same_cmp(&a.1.score).then(a.0.cmp(&b.0)));
+    men.into_iter()
+        .enumerate()
+        .take(700)
+        .map(|(k, (i, r))| {
+            let p = &w.people[i];
+            let q = &p.player;
+            let (t, m) = (&q.personality.traits, &q.personality);
+            let place = 1.0 + 7.0 * k as f64 / slots;
+            let f = facts(w, p, place, draft_year);
+            let c = p.college.map(|c| &w.programs[c]);
+            let last = c.and_then(|c| c.seasons.last());
+            let close = p
+                .college
+                .and_then(|c| w.programs[c].head_coach)
+                .and_then(|h| folk::bonds::bond(w, q.id, h))
+                .map_or(0.0, |b| b.close);
+            let wants = &p.family.own_wants;
+            let numbers = [
+                r.grade,
+                q.overall(),
+                f.degree,
+                f.need,
+                f.nil,
+                background::hardship(&p.bg),
+                p.bg.gpa,
+                p.bg.stability,
+                p.mood as f64,
+                p.trust as f64,
+                close as f64,
+                wants.money,
+                wants.academics,
+                wants.development,
+                wants.prestige,
+                m.work_ethic,
+                m.coachability,
+                m.competitiveness,
+                m.love_of_game,
+            ];
+            let numbers: Vec<String> = numbers.iter().map(|v| format!("{v:.2}")).collect();
+            format!(
+                "{draft_year},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+                q.id,
+                q.position,
+                draft_year - p.class_of,
+                c.map_or("none", |c| c.division.name()),
+                u8::from(!recruiting::exhausted(p, &w.programs, draft_year)),
+                k + 1,
+                p.cal.advisory.unwrap_or(0),
+                p.cal.declare_plan.map_or(-1, i32::from),
+                p.cal.declare_why.unwrap_or(0),
+                last.map_or(0, |s| s.wins),
+                last.map_or(0, |s| s.losses),
+                p.roads.injury_seasons,
+                p.college_snaps,
+                u8::from(f.new_coach),
+                t.ambition,
+                t.loyalty,
+                t.greed,
+                t.temper,
+                t.ego,
+                t.professionalism,
+                t.adaptability,
+                numbers.join(",")
+            )
+        })
+        .collect()
+}
+
+/// The columns of [`rows`].
+pub const COLUMNS: &str = "year,id,pos,out,division,left,rank,advisory,plan,why,wins,losses,hurt,snaps,new_coach,\
+    ambition,loyalty,greed,temper,ego,professionalism,adaptability,grade,overall,degree,need,nil,hardship,gpa,\
+    stability,mood,trust,close,w_money,w_academics,w_development,w_prestige,work_ethic,coachability,\
+    competitiveness,love";
+
 #[cfg(test)]
 mod tests {
     use super::*;
