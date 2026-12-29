@@ -1922,7 +1922,7 @@ pub fn franchise_qb(w: &World, t: usize) -> bool {
             let Some(pro) = p.pro.as_ref() else { return false };
             let honored = pro.seasons.iter().any(|s| s.year >= year - 2 && (s.pro_bowl || s.all_pro > 0));
             p.player.position == Position::QB
-                && p.player.age <= 30
+                && f64::from(p.player.age) <= crate::career::knob("FR", 30.0)
                 && pro.status == super::pro::Status::Roster
                 && (honored || super::pro::market::consensus(w, i) >= crate::career::FRANCHISE_QB)
         })

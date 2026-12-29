@@ -1509,7 +1509,7 @@ pub fn need_planned(team: &Team, pos: Position, line: f64, planned: usize) -> f6
         // A team with a young franchise quarterback doesn't spend a high pick on another.
         if let Some(best) = team.depth[Position::QB.index()].iter().max_by(|a, b| a.rating.same_cmp(&b.rating))
             && best.rating >= FRANCHISE_QB
-            && best.age <= 30
+            && f64::from(best.age) <= knob("FR", 30.0)
         {
             return FRANCHISE_NEED;
         }
