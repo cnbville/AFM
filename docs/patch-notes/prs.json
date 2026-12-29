@@ -9133,6 +9133,21 @@
   "title": "Gen 2 fine-tuning: 40 worlds against real careers (tools and report, no size changes)",
   "tldr": ""
  },
+ "1728": {
+  "auto": false,
+  "bullets": [
+   "Quarterbacks complete about three more passes in every 100, right around real life in high school, college and the pros.",
+   "The ball leaves the hand and arrives as fast as it does on Sundays, so defenders have less time to close on an open receiver.",
+   "Flat routes are caught at the line again, so the quick game works as an easy completion.",
+   "A receiver with a man on him drops or loses far more balls, so separation and good route runners matter more.",
+   "Receivers tuck the ball before they run, and laying out for one costs them their feet unless they have great body control."
+  ],
+  "h": "95e05a37af4a",
+  "look": "your quarterback's completion percentage and short passing after a few games.",
+  "players": true,
+  "title": "Passes get there in time",
+  "tldr": "Passing looks and feels right at every level: more throws are caught, short ones above all, and tight coverage finally makes a catch hard."
+ },
  "318": {
   "auto": true,
   "bullets": [],

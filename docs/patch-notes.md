@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1458 (29 Dec, shipped): passes get there in time (PR #1728)
+**TLDR:** Passing looks and feels right at every level: more throws are caught, short ones above all, and tight coverage finally makes a catch hard.
+- Quarterbacks complete about three more passes in every 100, right around real life in high school, college and the pros. (PR #1728)
+- The ball leaves the hand and arrives as fast as it does on Sundays, so defenders have less time to close on an open receiver. (PR #1728)
+- Flat routes are caught at the line again, so the quick game works as an easy completion. (PR #1728)
+- A receiver with a man on him drops or loses far more balls, so separation and good route runners matter more. (PR #1728)
+- Receivers tuck the ball before they run, and laying out for one costs them their feet unless they have great body control. (PR #1728)
+- Look at: your quarterback's completion percentage and short passing after a few games. (PR #1728)
+
 ## 0.2.1457 (29 Dec, shipped): a class rule or a warning gets a player back to class (PR #1725)
 **TLDR:** You can now get a player back to class: a strict class rule, a warning or a punishment really changes how often he goes.
 - A stricter class rule keeps your players in class more, and a loose one lets them drift. (PR #1725)

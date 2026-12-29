@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1458", date: "29 Dec", title: "Passes get there in time",
+    notes: [
+      "Passing looks and feels right at every level: more throws are caught, short ones above all, and tight coverage finally makes a catch hard.",
+      "Quarterbacks complete about three more passes in every 100, right around real life in high school, college and the pros.",
+      "The ball leaves the hand and arrives as fast as it does on Sundays, so defenders have less time to close on an open receiver.",
+      "Flat routes are caught at the line again, so the quick game works as an easy completion.",
+      "A receiver with a man on him drops or loses far more balls, so separation and good route runners matter more.",
+      "Receivers tuck the ball before they run, and laying out for one costs them their feet unless they have great body control.",
+    ],
+  },
+  {
     v: "0.2.1457", date: "29 Dec", title: "A class rule or a warning gets a player back to class",
     notes: [
       "You can now get a player back to class: a strict class rule, a warning or a punishment really changes how often he goes.",
