@@ -9035,6 +9035,21 @@
   "title": "Stop the Mac builds failing on a broken pipe",
   "tldr": ""
  },
+ "1721": {
+  "auto": false,
+  "bullets": [
+   "Squats and leg work raise leg strength for everybody, from tackles to kickers.",
+   "Quarterbacks, receivers, corners, safeties, kickers and punters now get stronger through the lifting they do, week by week, instead of all at once in August.",
+   "A strength focus now works at every position and gets its time in the weight room, winter and summer included.",
+   "Skipped lifts and a lighter weight room now cost strength at every position. Extra lifting pays.",
+   "The average player gets as strong as before."
+  ],
+  "h": "4ea6c83ff315",
+  "look": "Training, then a player's Development tab with a strength focus.",
+  "players": true,
+  "title": "Lifting builds real strength",
+  "tldr": "The weight room now builds real strength at every position, legs included. How hard your players lift decides who gets stronger."
+ },
  "318": {
   "auto": true,
   "bullets": [],

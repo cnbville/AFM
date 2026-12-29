@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1451", date: "29 Dec", title: "Lifting builds real strength",
+    notes: [
+      "The weight room now builds real strength at every position, legs included. How hard your players lift decides who gets stronger.",
+      "Squats and leg work raise leg strength for everybody, from tackles to kickers.",
+      "Quarterbacks, receivers, corners, safeties, kickers and punters now get stronger through the lifting they do, week by week, instead of all at once in August.",
+      "A strength focus now works at every position and gets its time in the weight room, winter and summer included.",
+      "Skipped lifts and a lighter weight room now cost strength at every position. Extra lifting pays.",
+      "The average player gets as strong as before.",
+    ],
+  },
+  {
     v: "0.2.1450", date: "28 Dec", title: "Room to run after the catch",
     notes: [
       "Receivers get to run after the catch now. A defender has to reach your man before he can bring him down, so short passes turn into real gains.",

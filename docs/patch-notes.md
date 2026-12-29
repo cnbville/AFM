@@ -8,6 +8,16 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1451 (29 Dec, shipped): lifting builds real strength (PR #1721)
+**TLDR:** The weight room now builds real strength at every position, legs included. How hard your players lift decides who gets stronger.
+- Squats and leg work raise leg strength for everybody, from tackles to kickers. (PR #1721)
+- Quarterbacks, receivers, corners, safeties, kickers and punters now get stronger through the lifting they do, week by week, instead of all at once in August. (PR #1721)
+- A strength focus now works at every position and gets its time in the weight room, winter and summer included. (PR #1721)
+- Skipped lifts and a lighter weight room now cost strength at every position. Extra lifting pays. (PR #1721)
+- The average player gets as strong as before. (PR #1721)
+- Value tables measured again: FBS, FCS, NFL, HS on engine e168caf [skip ci]
+- Look at: Training, then a player's Development tab with a strength focus. (PR #1721)
+
 ## 0.2.1450 (28 Dec, shipped): room to run after the catch (PR #1716)
 **TLDR:** Receivers get to run after the catch now. A defender has to reach your man before he can bring him down, so short passes turn into real gains.
 - A defender a step or two away no longer drops a receiver the moment he catches the ball. (PR #1716)
