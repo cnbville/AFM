@@ -166,6 +166,10 @@ pub struct PlayRecord {
     /// `Notes::broke_down`).
     #[serde(skip)]
     pub broke_down: Vec<u32>,
+    /// The receiver had to reach past his frame for the ball he caught;
+    /// never written (`film::tape`, `Notes::reached`).
+    #[serde(skip)]
+    pub reached: bool,
     /// Who chased the ball carrier on an angle the play read (his Pursuit),
     /// on plays that keep frames only; never written (`film::tape`,
     /// `Notes::chased`).
@@ -493,6 +497,7 @@ impl PlayRecord {
             tracked: Vec::new(),
             weighed: Vec::new(),
             broke_down: Vec::new(),
+            reached: false,
             chased: Vec::new(),
             doubled: Vec::new(),
             motor: Vec::new(),
@@ -1272,20 +1277,22 @@ pub fn fg_band(d: f64) -> usize {
 /// +0.2 to +0.6), and 2026-12-27 with receivers at a real pace (the old
 /// weights read CPOE -0.9 to +0.8), and 2026-12-28 with the
 /// moments after a catch (the old weights read CPOE -0.9 to +0.3), and
-/// 2026-12-29 with throws into the end zone and to covered men.
+/// 2026-12-29 with throws into the end zone and to covered men, and the same
+/// day with balls that get there in time (the old weights read CPOE +1.6 to
+/// +2.3).
 // Fitted weights: a refit can land one near a named constant.
 #[allow(clippy::approx_constant)]
 pub const XCOMP: [[f64; XCOMP_TERMS]; 5] = [
-    // High school: 25,925 throws, 56.7% complete.
-    [1.5142, -0.3760, -0.7221, -1.2143, -1.6380, -2.1040, -2.6225, -4.3828, -0.6945, -0.8990, -0.6717, -0.4339],
-    // FBS: 33,894 throws, 60.9%.
-    [1.5463, -0.5133, -0.5413, -1.0083, -1.4227, -1.8869, -2.3138, -2.7444, -0.5506, -0.7265, -0.6542, -0.3990],
-    // FCS: 35,409 throws, 58.7%.
-    [1.5700, -0.4786, -0.7014, -1.1225, -1.5797, -1.9943, -2.6098, -2.8729, -0.5538, -0.7402, -0.6233, -0.3964],
-    // Small colleges: 34,302 throws, 58.4%.
-    [1.5526, -0.4421, -0.6808, -1.0940, -1.5546, -2.0285, -2.6270, -2.5446, -0.6285, -0.7478, -0.6237, -0.4254],
-    // NFL: 37,396 throws, 65.0%.
-    [1.7882, -0.4568, -0.6596, -1.2137, -1.4955, -1.8757, -2.3898, -2.3848, -0.5263, -0.7342, -0.6562, -0.3023],
+    // High school: 25,453 throws, 59.9% complete.
+    [1.5794, -0.1509, -0.5434, -0.9350, -1.5368, -1.7175, -2.1685, -3.4193, -1.5643, -1.4446, -0.9031, -0.4432],
+    // FBS: 33,600 throws, 63.2%.
+    [1.6577, -0.2807, -0.4792, -0.8871, -1.3076, -1.6414, -2.3941, -2.4574, -1.0174, -1.1025, -0.8888, -0.5527],
+    // FCS: 34,559 throws, 62.2%.
+    [1.6158, -0.1537, -0.4848, -0.8419, -1.4027, -1.6976, -2.3323, -2.2220, -1.1445, -1.1777, -0.8714, -0.5139],
+    // Small colleges: 33,643 throws, 61.3%.
+    [1.6146, -0.1904, -0.4571, -0.9362, -1.3098, -1.7045, -2.2304, -2.4726, -1.2681, -1.2215, -0.9042, -0.5424],
+    // NFL: 36,832 throws, 68.7%.
+    [1.7568, -0.1414, -0.4420, -0.9417, -1.2869, -1.5904, -2.1904, -2.0579, -0.9310, -0.9427, -0.7486, -0.3706],
 ];
 
 /// How many terms the expected-completion model reads.

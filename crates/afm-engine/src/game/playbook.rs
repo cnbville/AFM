@@ -503,7 +503,14 @@ impl Route {
             Route::Comeback(_) => (&[(0.0, 0.0), (-3.0, 3.0)], true),
             Route::Post(_) => (&[(0.0, 0.0), (16.0, -16.0)], false),
             Route::Corner(_) => (&[(0.0, 0.0), (14.0, 11.0)], false),
-            Route::Flat => (&[(1.5, 3.0), (3.0, 9.0), (4.0, 12.5), (14.0, 13.5)], false),
+            // Flat along the line, then he sits down in it: a real receiver
+            // is a yard deep and five out after two seconds and seven out half a
+            // second later, and catches it at the line (0.0 air yards over
+            // 1,047 throws, 3% past 5; NFL tracking 2022,
+            // `data/real-world/ball_flight.json`). It drifted to 4 yards and
+            // turned up the sideline, so it was caught 7 yards downfield (the
+            // completions lane, 2026-12-29).
+            Route::Flat => (&[(1.0, 9.0)], true),
             Route::Wheel => (&[(1.0, 4.0), (4.0, 8.0), (40.0, 9.0)], false),
             Route::Drag => (&[(2.5, 0.0), (3.5, -30.0)], false),
             Route::Sit(_) => (&[(0.0, 0.0)], true),
@@ -531,8 +538,8 @@ impl Route {
 
     /// How far past the line the route takes him, its deepest waypoint: a
     /// go or a seam 45 yards, a fade or a wheel 40, a post 16 past its stem
-    /// and a corner 14, a dig, curl or sit its stem, a flat 14 where it
-    /// turns up the sideline. The staff reads it to line its fastest
+    /// and a corner 14, a dig, curl or sit its stem, a flat a yard.
+    /// The staff reads it to line its fastest
     /// receiver up where the call's deepest route runs (`DEEP_REACH`).
     pub fn reach(self) -> f64 {
         let d = self.depth();

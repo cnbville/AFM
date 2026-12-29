@@ -2526,9 +2526,16 @@ const HS_SCREENS: f64 = 0.75;
 /// from the 40 to the 21 (`data/real-world/fbs_depth.json`). The sheet had
 /// it the wrong way round, 0.6 on first down and 1.1 on second and long.
 /// Sizes proposed, not confirmed.
-const SHOT_FIRST: f64 = 0.95;
-const SHOT_SECOND_LONG: f64 = 0.85;
-const SHOT_THIRD_LONG: f64 = 1.1;
+///
+/// Half again as many since the completions lane (2026-12-29): the ball is in
+/// the air a quarter second less, so the same routes are caught two to three
+/// yards shorter and throws of 20 yards and more fell to 8% of the NFL's (real
+/// 11.5%). `SHOT_SHORT` on short yardage, `SHOT_ELSE` on every other down.
+const SHOT_FIRST: f64 = 1.43;
+const SHOT_SECOND_LONG: f64 = 1.28;
+const SHOT_THIRD_LONG: f64 = 1.65;
+const SHOT_SHORT: f64 = 0.6;
+const SHOT_ELSE: f64 = 0.9;
 const SHOT_FIELD: f64 = 1.4;
 /// College staffs' lean to the shot on first down over the NFL's: they throw
 /// deep there a third more often, and about as often as the pros on third
@@ -2629,9 +2636,9 @@ fn concept_weights(
                     } else if long {
                         if sit.down == 2 { SHOT_SECOND_LONG } else { SHOT_THIRD_LONG }
                     } else if short {
-                        0.4
+                        SHOT_SHORT
                     } else {
-                        0.6
+                        SHOT_ELSE
                     };
                     if sit.yardline_100 > 20.0 && sit.yardline_100 <= 40.0 {
                         w *= SHOT_FIELD;
@@ -3023,56 +3030,60 @@ fn coverage_values(mem: &Memory, sharp: f64, shaken: f64) -> [f64; COVERAGE_COUN
 /// (Cover 1 17.5% of dropbacks, real 29.8%; Cover 6 13.1%, real 5.8%). Each
 /// coverage by real's share over the game's: Cover 1 and robber × 1.7,
 /// Cover 3 and its match × 0.82, Cover 4 × 0.76, Cover 6 × 0.45, Cover 2 and
-/// Tampa 2 × 1.16, 2-man × 1.13. Proposed, not confirmed.
+/// Tampa 2 × 1.16, 2-man × 1.13. And on 2026-12-29 with the completions
+/// lane's table, which reads 250 casts in place of one picture and rates man
+/// coverage better: Cover 1 and robber × 0.865, Cover 0 × 0.57, Cover 2 and
+/// Tampa 2 × 1.35, Cover 3 and its match × 1.18, Cover 4 × 0.94, Cover 6 ×
+/// 1.32, 2-man × 0.78. Proposed, not confirmed.
 pub fn shell_mix(shell: Shell) -> [(Coverage, f64); COVERAGE_COUNT] {
     match shell {
         Shell::Cover3 => [
-            (Coverage::Cover3, 31.2),
-            (Coverage::Cover3Match, 18.9),
-            (Coverage::Cover1, 25.5),
-            (Coverage::Cover1Robber, 8.5),
-            (Coverage::Cover4, 7.6),
-            (Coverage::Cover2, 8.1),
-            (Coverage::Cover6, 3.6),
-            (Coverage::Cover2Man, 3.4),
-            (Coverage::Cover0, 4.0),
-            (Coverage::Tampa2, 4.6),
+            (Coverage::Cover3, 36.8),
+            (Coverage::Cover3Match, 22.3),
+            (Coverage::Cover1, 22.1),
+            (Coverage::Cover1Robber, 7.4),
+            (Coverage::Cover4, 7.1),
+            (Coverage::Cover2, 10.9),
+            (Coverage::Cover6, 4.8),
+            (Coverage::Cover2Man, 2.7),
+            (Coverage::Cover0, 2.3),
+            (Coverage::Tampa2, 6.2),
         ],
         Shell::Quarters => [
-            (Coverage::Cover3, 11.5),
-            (Coverage::Cover3Match, 9.8),
-            (Coverage::Cover1, 17.0),
-            (Coverage::Cover1Robber, 6.8),
-            (Coverage::Cover4, 22.8),
-            (Coverage::Cover2, 10.4),
-            (Coverage::Cover6, 8.1),
-            (Coverage::Cover2Man, 4.5),
-            (Coverage::Cover0, 3.0),
-            (Coverage::Tampa2, 3.5),
+            (Coverage::Cover3, 13.6),
+            (Coverage::Cover3Match, 11.6),
+            (Coverage::Cover1, 14.7),
+            (Coverage::Cover1Robber, 5.9),
+            (Coverage::Cover4, 21.4),
+            (Coverage::Cover2, 14.0),
+            (Coverage::Cover6, 10.7),
+            (Coverage::Cover2Man, 3.5),
+            (Coverage::Cover0, 1.7),
+            (Coverage::Tampa2, 4.7),
         ],
         Shell::ManPressure => [
-            (Coverage::Cover3, 16.4),
-            (Coverage::Cover3Match, 9.8),
-            (Coverage::Cover1, 44.2),
-            (Coverage::Cover1Robber, 20.4),
-            (Coverage::Cover4, 6.1),
-            (Coverage::Cover2, 4.6),
-            (Coverage::Cover6, 2.2),
-            (Coverage::Cover2Man, 7.9),
-            (Coverage::Cover0, 9.0),
-            (Coverage::Tampa2, 2.3),
+            (Coverage::Cover3, 19.4),
+            (Coverage::Cover3Match, 11.6),
+            (Coverage::Cover1, 38.2),
+            (Coverage::Cover1Robber, 17.6),
+            (Coverage::Cover4, 5.7),
+            (Coverage::Cover2, 6.2),
+            (Coverage::Cover6, 2.9),
+            (Coverage::Cover2Man, 6.2),
+            (Coverage::Cover0, 5.1),
+            (Coverage::Tampa2, 3.1),
         ],
         Shell::Cover2 => [
-            (Coverage::Cover3, 16.4),
-            (Coverage::Cover3Match, 7.4),
-            (Coverage::Cover1, 15.3),
-            (Coverage::Cover1Robber, 5.1),
-            (Coverage::Cover4, 7.6),
-            (Coverage::Cover2, 24.4),
-            (Coverage::Cover6, 4.5),
-            (Coverage::Cover2Man, 4.5),
-            (Coverage::Cover0, 2.0),
-            (Coverage::Tampa2, 11.6),
+            (Coverage::Cover3, 19.4),
+            (Coverage::Cover3Match, 8.7),
+            (Coverage::Cover1, 13.2),
+            (Coverage::Cover1Robber, 4.4),
+            (Coverage::Cover4, 7.1),
+            (Coverage::Cover2, 32.9),
+            (Coverage::Cover6, 5.9),
+            (Coverage::Cover2Man, 3.5),
+            (Coverage::Cover0, 1.1),
+            (Coverage::Tampa2, 15.7),
         ],
     }
 }

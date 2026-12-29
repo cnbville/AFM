@@ -1837,6 +1837,12 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if r.complete {
                 v.extend([Elusiveness, BallCarrierVision, LowerBody, Balance]);
             }
+            // A ball outside his frame: his jump and his body control say how
+            // far he had to go for it and whether he kept his feet
+            // (`scrimmage::after_reaching`).
+            if r.reached {
+                v.extend([BodyControl, Jumping]);
+            }
             // His fight for the ball he won in a crowd: the engine reads his
             // Competitiveness only once he has it and is in a tackler's
             // arms (`fight_tick`), not at the contest itself, so the tape
