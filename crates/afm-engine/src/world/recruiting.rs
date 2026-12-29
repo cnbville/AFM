@@ -4159,6 +4159,9 @@ fn walk_on_cost(p: &Person, prog: &Program, season: i32) -> f64 {
 /// his chance falls with the miles and with what his family has, drawn once
 /// for each school. A school that gives no athletic aid recruits its whole
 /// team this way and an academy pays for everyone, so neither asks.
+/// A boy the staff has offered before, or who gave it his word, is no
+/// stranger: its coaches know him and he meant to go that far, so with its
+/// scholarships gone it asks him wherever he lives.
 ///
 /// Until 2026-12-29 staffs offered their walk-on places down the same
 /// national boards as their scholarships, and a boy with no offer took any:
@@ -4168,7 +4171,12 @@ fn walk_on_cost(p: &Person, prog: &Program, season: i32) -> f64 {
 /// about 55% to 60% and 9% (2025 rosters beside the signees of 2021-25,
 /// `national_reach.json`). Sizes proposed, not confirmed.
 fn walks_on_at(p: &Person, prog: &Program, miles: f64, season: i32) -> bool {
-    if prog.state == p.home_state
+    let c = &p.cal;
+    let known = c.offers.contains(&prog.id)
+        || c.early_offers.iter().any(|o| o.0 == prog.id)
+        || c.commit.is_some_and(|x| x.0 == prog.id);
+    if known
+        || prog.state == p.home_state
         || !matches!(prog.division, Division::FBS | Division::FCS)
         || super::ncaa::aid(prog, season) != super::ncaa::Aid::Athletic
     {
@@ -4176,12 +4184,6 @@ fn walks_on_at(p: &Person, prog: &Program, miles: f64, season: i32) -> bool {
     }
     let pays = (0.4 + 1.2 * p.bg.money).min(1.0);
     key_uniform(WALK_AWAY_KEY ^ prog.id as u64, p.player.id as u64) < pays / (1.0 + miles / WALK_AWAY)
-}
-
-/// Whether program `j` has offered him before today, or has his word.
-fn offered_by(p: &Person, j: usize) -> bool {
-    let c = &p.cal;
-    c.offers.contains(&j) || c.early_offers.iter().any(|o| o.0 == j) || c.commit.is_some_and(|x| x.0 == j)
 }
 
 /// The miles from home at which half the boys who could pay for it would
@@ -8511,17 +8513,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         .collect();
     let campuses: Vec<(f64, f64)> = programs.iter().map(|x| geo::campus(x.state, &x.city)).collect();
     let near = |j: usize, k: usize| closeness(geo::miles_between(homes[k], campuses[j]));
-    // A boy the staff has offered already is no stranger: its coaches know
-    // him and he means to go that far, so with no scholarship left there it
-    // asks him to walk on wherever he lives.
     let walks_on = |j: usize, k: usize| {
-        let p = &w.people[pool[k].person];
-        let mode = std::env::var("AFM_WALK").unwrap_or_default();
-        if mode == "all" {
-            return true;
-        }
-        mode != "gate" && offered_by(p, j)
-            || walks_on_at(p, &programs[j], geo::miles_between(homes[k], campuses[j]), year + 1)
+        walks_on_at(&w.people[pool[k].person], &programs[j], geo::miles_between(homes[k], campuses[j]), year + 1)
     };
     // --- Relationships built over the year (dynasty item 11.18) -------------------------
     // Staffs recruit the top of each position board all year: the position
@@ -17048,6 +17041,12 @@ mod tests {
         }
         assert!(share(iowa, 400.0, true) > share(iowa, 400.0, false) + 0.1);
         assert_eq!(share(navy, 1800.0, false), 1.0, "an academy pays every man's way");
+        // A boy it offered once is asked wherever he lives.
+        let far = w.people.iter().position(|p| p.home_state != iowa.state && !walks_on_at(p, iowa, 1800.0, w.year));
+        let (far, iowa_id) = (far.expect("a boy who won't come that far"), iowa.id);
+        w.people[far].cal.offers = vec![iowa_id];
+        let iowa = &w.programs[iowa_id];
+        assert!(walks_on_at(&w.people[far], iowa, 1800.0, w.year));
         let home = w.people.iter().filter(|p| p.home_state == iowa.state);
         assert!(home.clone().count() > 0 && home.clone().all(|p| walks_on_at(p, iowa, 200.0, w.year)));
     }
