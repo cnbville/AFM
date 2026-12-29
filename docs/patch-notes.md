@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1454 (29 Dec, shipped): draft fewer first-round quarterbacks (PR #1718)
+**TLDR:** NFL clubs with a star quarterback stop drafting another one in the first round, so first-round picks go to clubs that need one.
+- Coaches now see every player on their club, those who left college early too. A quarter of the league was missing from their advice. (PR #1718)
+- At your NFL club your staff's roster advice now covers those players as well. (PR #1718)
+- A good quarterback of 31 to 34 no longer makes his club look for a new one. From 35 it does. (PR #1718)
+- Clubs that are set at quarterback now draft a backup in the late rounds, as real clubs do. (PR #1718)
+- Look at: the first round of an NFL draft, and your staff's roster calls at an NFL club. (PR #1718)
+
 ## 0.2.1453 (29 Dec, shipped): skipped classes cost a college player his grades (PR #1724)
 **TLDR:** Skipping class now has real consequences in college: a player who cuts class gets worse grades that term, on your team and on everyone else's.
 - Every college player has a class attendance record for the term, shown on his page. (PR #1724)

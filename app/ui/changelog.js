@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1454", date: "29 Dec", title: "Draft fewer first-round quarterbacks",
+    notes: [
+      "NFL clubs with a star quarterback stop drafting another one in the first round, so first-round picks go to clubs that need one.",
+      "Coaches now see every player on their club, those who left college early too. A quarter of the league was missing from their advice.",
+      "At your NFL club your staff's roster advice now covers those players as well.",
+      "A good quarterback of 31 to 34 no longer makes his club look for a new one. From 35 it does.",
+      "Clubs that are set at quarterback now draft a backup in the late rounds, as real clubs do.",
+    ],
+  },
+  {
     v: "0.2.1453", date: "29 Dec", title: "Skipped classes cost a college player his grades",
     notes: [
       "Skipping class now has real consequences in college: a player who cuts class gets worse grades that term, on your team and on everyone else's.",

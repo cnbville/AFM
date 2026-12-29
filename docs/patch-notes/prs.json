@@ -9013,6 +9013,20 @@
   "title": "Let young tackles take over jobs in standard careers",
   "tldr": "Young offensive linemen now take over jobs in standard careers, instead of waiting behind men of 33 who never slowed down."
  },
+ "1718": {
+  "auto": false,
+  "bullets": [
+   "Coaches now see every player on their club, those who left college early too. A quarter of the league was missing from their advice.",
+   "At your NFL club your staff's roster advice now covers those players as well.",
+   "A good quarterback of 31 to 34 no longer makes his club look for a new one. From 35 it does.",
+   "Clubs that are set at quarterback now draft a backup in the late rounds, as real clubs do."
+  ],
+  "h": "c38fcaf85fd7",
+  "look": "the first round of an NFL draft, and your staff's roster calls at an NFL club.",
+  "players": true,
+  "title": "Draft fewer first-round quarterbacks",
+  "tldr": "NFL clubs with a star quarterback stop drafting another one in the first round, so first-round picks go to clubs that need one."
+ },
  "1719": {
   "auto": false,
   "bullets": [
