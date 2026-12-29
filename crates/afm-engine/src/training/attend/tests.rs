@@ -286,6 +286,7 @@ fn you_only_see_a_lift_he_really_skipped() {
                 match miss {
                     Miss::Late => assert!(m.sign.contains("late to the lift"), "{}", m.sign),
                     Miss::Loose => assert!(m.sign.contains("the motions"), "{}", m.sign),
+                    Miss::School(_) => panic!("class isn't training's: {}", m.sign),
                     Miss::Away { lift, room } => {
                         assert!(if m.sign.contains("meeting") { room } else { lift }, "{miss:?}: {}", m.sign)
                     }

@@ -32,6 +32,7 @@ use crate::same::Same;
 pub use clock::{Back, Holiday, portal_windows_for};
 pub mod big_days;
 pub mod class_rank;
+pub mod classes;
 pub mod coach;
 mod coach_form;
 pub(crate) mod college;
@@ -728,6 +729,9 @@ pub struct CalMore {
     /// His college transcript: the last term's grades and his hours toward
     /// a degree (`grades`), from his first college term.
     pub term: Option<grades::Term>,
+    /// His term in class: the days he skipped (`classes`), from the first
+    /// Monday of his first college term.
+    pub going: Option<classes::Going>,
 }
 crate::world::stored::blank!(CalMore);
 

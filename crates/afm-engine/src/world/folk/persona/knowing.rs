@@ -787,6 +787,11 @@ fn grades(w: &World, him: Them, i: usize, about: Option<Them>, m: &Makeup, s: &S
     };
     let mut v = from_sheet(w, him, i, Topic::Grades, about, m, s);
     v.push(k(Topic::Grades, about, from, eye(m, s), band.into()));
+    let term = crate::world::grades::term_on(w.today);
+    let cut = term.and_then(|(season, kind)| crate::world::classes::in_term(&w.people[i], season, kind));
+    if let Some(g) = cut.filter(|g| g.days >= 10 && g.share() >= crate::world::grades::CUTS_A_LOT) {
+        v.push(k(Topic::Grades, about, from, eye(m, s), format!("{} this term", g.words())));
+    }
     v
 }
 

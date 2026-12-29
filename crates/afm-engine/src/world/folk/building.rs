@@ -38,7 +38,9 @@
 //!   late to one or went through the motions in it, and who wasn't in his
 //!   meeting, is your staff's own attendance record of the week
 //!   (`training::attend`), the one his growth and his readiness are read
-//!   from. No such sign is ever drawn for a man who was there.
+//!   from. No such sign is ever drawn for a man who was there. Class and
+//!   study hall in college are the same: the academic adviser has them from
+//!   the record his term's grades are read from (`world::classes`).
 //!
 //! Only a read: nothing here changes the world, and a stop's moments are
 //! drawn from keyed rolls on the day, the stop and the man, so the same
@@ -54,6 +56,7 @@ use crate::calendar::{Date, Level, Zone};
 use crate::player::Trait;
 use crate::same::Same;
 use crate::training::attend::Miss;
+use crate::world::classes::{self, Cut};
 use crate::world::grades::TermKind;
 use crate::world::people::{Staffer, Who as Dept};
 use crate::world::{Stage, World};
@@ -78,6 +81,9 @@ pub const STALE: f64 = 0.25;
 /// your staff always looks for you.
 pub const SKIPPED: f64 = 0.25;
 pub const AGAIN: f64 = 0.5;
+/// The same for a class or a study hall, for each day he skipped one this
+/// week and last.
+pub const CLASS_CUT: f64 = 0.1;
 /// Grades that worry an academic adviser (a 2.3, the spec's example), and
 /// the dean's list.
 pub const BEHIND: f64 = 2.3;
@@ -262,8 +268,8 @@ impl Cause {
                 Reason::Praise | Reason::PromiseKept => Sort::News,
                 _ => Sort::Personal,
             },
-            Cause::Grades | Cause::DeansList => Sort::School,
             Cause::Hurt | Cause::Back => Sort::Body,
+            Cause::Grades | Cause::DeansList | Cause::Skipped(Miss::School(_)) => Sort::School,
             Cause::FirstStart | Cause::Scholarship | Cause::Skipped(_) => Sort::Football,
             Cause::Birthday | Cause::DropBy => Sort::News,
         }
@@ -297,6 +303,7 @@ impl Cause {
             Cause::FriendGone => 7,
             Cause::Birthday => 8,
             Cause::DropBy => 9,
+            Cause::Skipped(Miss::School(_)) => 11,
             Cause::Skipped(_) => 10,
         }
     }
@@ -830,9 +837,15 @@ pub(crate) fn sayings(c: Cause, eye: Eye) -> &'static [Said] {
                 ),
             ],
             Eye::Adviser => &[
-                ("skipped class and his tutor", "you skipped class and your tutor"),
-                ("hasn't been to class since Monday", "you hadn't been to class since that Monday"),
-                ("missed his study hall", "you missed your study hall"),
+                (
+                    "sat through his advising meeting without a word",
+                    "you sat through your advising meeting without a word",
+                ),
+                ("put off his advising meeting again", "you put off your advising meeting again"),
+                (
+                    "is staring at the same page in the study room",
+                    "you kept staring at the same page in the study room",
+                ),
             ],
             Eye::Trainer => &[
                 (
@@ -878,7 +891,7 @@ pub(crate) fn sayings(c: Cause, eye: Eye) -> &'static [Said] {
             _ => match eye {
                 Eye::Adviser | Eye::Teacher => &[
                     ("is behind in two classes", "you were behind in two classes"),
-                    ("missed class and a tutor session", "you missed class and a tutor session"),
+                    ("hasn't caught up on his work", "you hadn't caught up on your work"),
                 ],
                 Eye::Coach => &[("is on the study hall report again", "you were on the study hall report again")],
                 Eye::Family => &[("is struggling in class, his family says", "you were struggling in class")],
@@ -973,6 +986,10 @@ fn skipping(m: Miss, eye: Eye) -> &'static [Said] {
         }
         Miss::Away { lift: true, .. } => &[("wasn't at the lift", "you weren't at the lift")],
         Miss::Away { .. } => &[("wasn't in his position meeting", "you weren't in your position meeting")],
+        Miss::School(Cut::Week) => &[("hasn't been to class all week", "you hadn't been to class all week")],
+        Miss::School(Cut::Both) => &[("skipped class and his study hall", "you skipped class and your study hall")],
+        Miss::School(Cut::Class) => &[("skipped class", "you skipped class")],
+        Miss::School(Cut::Hall) => &[("missed his study hall", "you missed your study hall")],
         Miss::Late => &[("was late to the lift", "you were late to the lift")],
         Miss::Loose => {
             &[("went through the motions in the weight room", "you went through the motions in the weight room")]
@@ -982,10 +999,13 @@ fn skipping(m: Miss, eye: Eye) -> &'static [Said] {
 
 /// How a session he skipped looks from here to this eye, or None when he
 /// wouldn't know: the strength coach has the weight room's list wherever he
-/// is, his position coach the meeting's, and you see who isn't at a lift you
-/// are at.
+/// is, his position coach the meeting's, you see who isn't at a lift you
+/// are at, and the academic adviser has who wasn't in class.
 fn skipped_at(m: Miss, eye: Eye, here: Place) -> Option<Miss> {
     let lifts = matches!(here, Place::WeightRoom | Place::MorningLifts | Place::AfterSchoolLift | Place::EarlyFilm);
+    if let Miss::School(_) = m {
+        return (eye == Eye::Adviser).then_some(m);
+    }
     let lift = !matches!(m, Miss::Away { lift: false, .. });
     match (eye, m) {
         (Eye::Strength, _) if lift => Some(m),
@@ -1027,6 +1047,7 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
     let me = w.career.as_ref().map(|c| c.coach);
     let ids: BTreeSet<u32> = roster.iter().map(|&i| w.people[i].player.id).collect();
     let mine = Mine::of(w, &ids);
+    let advised = places.iter().any(|p| p.eyes().contains(&Eye::Adviser));
     let mut moments: Vec<(f64, Moment)> = Vec::new();
     for &i in &roster {
         let id = w.people[i].player.id;
@@ -1040,11 +1061,13 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
         if drop_by(w, i, today, close) {
             fs.push((Cause::DropBy, today));
         }
-        // A lift or a meeting he skipped today, by your staff's record, and
+        // A lift, a meeting or a class he skipped today, by the record, and
         // the freshest thing in his life that may be behind it.
         let mut all: Vec<(Cause, Date, Option<Miss>)> = fs.into_iter().map(|(c, since)| (c, since, None)).collect();
-        if let Some(m) = w.training.missed_on(id, today) {
-            let behind = (0..all.len()).filter(|&x| all[x].0.sort() == Sort::Personal).max_by_key(|&x| (all[x].1, x));
+        let class = classes::cut_on(&w.people[i], today).filter(|_| advised).map(Miss::School);
+        for m in w.training.missed_on(id, today).into_iter().chain(class) {
+            let free = |x: &usize| all[*x].0.sort() == Sort::Personal && all[*x].2.is_none();
+            let behind = (0..all.len()).filter(free).max_by_key(|&x| (all[x].1, x));
             match behind {
                 Some(x) => all[x].2 = Some(m),
                 None => all.push((Cause::Skipped(m), today, Some(m))),
@@ -1054,6 +1077,8 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
             let k = (today.0 as u64) << 40 ^ (id as u64) << 12 ^ c.code();
             // Does it come up today, and where?
             let comes = match (c, miss) {
+                // One class is every student's; a run of them is a call.
+                (Cause::Skipped(Miss::School(_)), _) => CLASS_CUT * f64::from(classes::lately_cut(&w.people[i], today)),
                 (Cause::Skipped(_), _) if w.training.skips_before(id, today) => AGAIN,
                 (Cause::Skipped(_), _) => SKIPPED,
                 (_, Some(_)) => 1.0,

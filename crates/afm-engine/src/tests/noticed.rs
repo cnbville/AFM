@@ -11,6 +11,7 @@ use crate::calendar::{Date, Weekday};
 use crate::player::Trait;
 use crate::training::attend::Miss;
 use crate::training::rules::Tier;
+use crate::world::classes::Cut;
 use crate::world::folk::building::{self, Cause, Eye};
 use crate::world::folk::life::{Event, Happening};
 use crate::world::folk::noticed::{self, Noticed};
@@ -116,6 +117,8 @@ fn every_sign_has_his_own_side_of_it() {
     causes.extend(moods.map(Cause::Mood));
     let away = [(true, true), (true, false), (false, true)].map(|(lift, room)| Miss::Away { lift, room });
     causes.extend(away.into_iter().chain([Miss::Late, Miss::Loose]).map(Cause::Skipped));
+    let cuts = [Cut::Week, Cut::Both, Cut::Class, Cut::Hall];
+    causes.extend(cuts.map(|c| Cause::Skipped(Miss::School(c))));
     let eyes = [
         Eye::You,
         Eye::Strength,

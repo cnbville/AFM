@@ -1,0 +1,280 @@
+//! Going to class: one attendance record a college man a term, rolled every
+//! Monday for the week ahead (`week`) and read by everything that asks. His
+//! term's grades take what he missed (`grades::draw`), the academic adviser
+//! tells you of a class only when he really skipped it (`folk::building`),
+//! your class checkers and every other coach's report only men the record
+//! has missing (`folk::rules`), and a study hall he isn't at gives him
+//! nothing. Before, each of those had its own idea of who skipped, and no
+//! skipped class reached his grades.
+//!
+//! - **How often** (`Chance`): football players miss 1.2 (FBS), 1.3 (FCS),
+//!   1.4 (Division II) and 0.9 (Division III) classes a week in season for
+//!   any reason, travel included, and 8% to 13% of them more than three
+//!   (NCAA GOALS study, 2025). About half of that is his own doing: 6% of
+//!   his days of class at a usual makeup (`USUAL`), more in some men's terms
+//!   and less in others' (`SPREAD`), when he is low, in trouble or something
+//!   is wrong at home. In a term he has stopped going (`grades::lost`) he
+//!   skips most of them.
+//! - **What it costs** (`COST`): a term with every class missed would stand
+//!   1.5 grade points under his level. Ten points of attendance move an exam
+//!   by 0.17 of a standard deviation (Dobkin, Gil and Marion 2010), about
+//!   0.15 of a grade point; attendance and grades go together at 0.44, and
+//!   only weakly with who he is (Crede, Roch and Kieszczynka 2010).
+//! - **Not charged twice**: how often a man like him usually misses is
+//!   already in the level his terms are drawn around, so only what he misses
+//!   past that counts; and how a term swings (`grades::TERM_SWING`) already
+//!   held the terms he went to class more or less than usual, so that part
+//!   comes out of the swing (`Class`). The average term, and how far terms
+//!   spread, stay where they were. What home, his mood or trouble add is a
+//!   real cost on top. A term he stopped going to class has its own price
+//!   (`grades::LOST`), charged alone.
+//!
+//! Every college team's men follow the same rule. High schools keep no
+//! record. The sizes are Claude's, proposed, not confirmed.
+
+#[cfg(test)]
+mod tests;
+
+use rayon::prelude::*;
+
+use super::grades::{self, TERM_SWING, TermKind};
+use super::season::{key_normal, key_uniform};
+use super::{Person, Stage, World};
+use crate::calendar::Date;
+use crate::player::Trait;
+use crate::rng::clamp;
+use crate::same::Same;
+use crate::training::rules::Tier;
+
+/// The share of his days of class a man of a usual makeup skips.
+pub const USUAL: f64 = 0.06;
+/// How far one man's terms differ (a standard deviation, on a log scale).
+const SPREAD: f64 = 0.9;
+/// What trouble at home adds to a day's chance, a point for a point of what
+/// it takes from his own hours (`hours::homes`: 0.3 the week a parent dies,
+/// fading over three months). First-year men who lose someone close average
+/// 2.41 that term against 2.74 (Servaty-Seib and Hamilton 2006).
+const HOME: f64 = 1.0;
+/// Most he skips while he hasn't stopped going, and what he skips once he has.
+const MOST: f64 = 0.6;
+const STOPPED: f64 = 0.7;
+/// What missing every class takes off a term, in grade points.
+const COST: f64 = 1.5;
+/// The least a term swings for everything else.
+const LEAST_SWING: f64 = 0.1;
+/// What one study hall is worth to a man who has to be there, in grade
+/// points on his academic level.
+pub const HALL: f64 = 0.003;
+/// Days of class in a week.
+const WEEK: u8 = 5;
+
+/// His term in class so far: a bit a day, Monday first.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Going {
+    /// The term, by its fall's year.
+    pub season: i16,
+    pub kind: TermKind,
+    /// The week rolled last.
+    pub monday: Date,
+    /// The days he skipped class that week, and the week before.
+    pub class: [u8; 2],
+    /// The days he wasn't at the study hall he had to be at.
+    pub hall: [u8; 2],
+    /// Days of class on the record, and how many he skipped.
+    pub days: u8,
+    pub missed: u8,
+    /// Days skipped past what is usual for him.
+    pub over: f32,
+}
+
+impl Going {
+    /// The days he skipped (class, study hall) in the week that starts on
+    /// `monday`.
+    pub fn in_week(&self, monday: Date) -> (u8, u8) {
+        match monday.days_to(self.monday) {
+            0 => (self.class[0], self.hall[0]),
+            7 => (self.class[1], self.hall[1]),
+            _ => (0, 0),
+        }
+    }
+
+    /// The share of his days of class he skipped.
+    pub fn share(&self) -> f64 {
+        f64::from(self.missed) / f64::from(self.days.max(1))
+    }
+
+    /// In words, for his page and the academic staff's report.
+    pub fn words(&self) -> String {
+        format!("skipped {} of {} days of class", self.missed, self.days)
+    }
+}
+
+/// His record for a term, when there is one.
+pub fn in_term(p: &Person, season: i32, kind: TermKind) -> Option<Going> {
+    p.cal.going.filter(|g| i32::from(g.season) == season && g.kind == kind && g.days > 0)
+}
+
+/// The daily chance he skips.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Chance {
+    /// A man of his makeup's, over his terms.
+    usual: f64,
+    /// This week.
+    now: f64,
+}
+
+/// What his makeup does to how often he skips, and to a term he stops
+/// going altogether: 1 at a usual work ethic and professionalism.
+pub(super) fn makeup(p: &Person) -> f64 {
+    let t = &p.player.personality;
+    let work = clamp(1.0 - 0.08 * (t.work_ethic - 10.0), 0.4, 1.8);
+    work * clamp(1.0 - 0.05 * (t.traits.get(Trait::Professionalism) - 10.0), 0.6, 1.5)
+}
+
+/// What a low mood and trouble do to it.
+pub(super) fn lately(p: &Person) -> f64 {
+    let trouble = if p.cal.trouble || p.on_notice { 2.0 } else { 1.0 };
+    (1.0 + (-f64::from(p.mood)).max(0.0)) * trouble
+}
+
+fn chance(p: &Person, home: f64, held: bool, term: u64) -> Chance {
+    let usual = USUAL * makeup(p) * if held { grades::HELD_LOST } else { 1.0 };
+    let z = key_normal(term ^ (0xC1A6 << 8), u64::from(p.player.id));
+    let this = (SPREAD * z - SPREAD * SPREAD / 2.0).same_exp();
+    Chance { usual, now: clamp(usual * this * lately(p) - HOME * home.min(0.0), 0.0, MOST) }
+}
+
+/// Monday: every college man's days of class for the week ahead.
+pub(crate) fn week(w: &mut World, monday: Date) {
+    let on: Vec<u8> = (0..WEEK).filter(|&k| grades::term_on(monday.add(k.into())).is_some()).collect();
+    let Some((season, kind)) = on.first().and_then(|&k| grades::term_on(monday.add(k.into()))) else { return };
+    let seed = grades::term_seed(w, season, kind);
+    let week = (monday.0 as u64 & 0xFFFF) << 8;
+    let homes = crate::training::hours::homes(w, monday);
+    let sup = grades::supports(w);
+    let held = grades::held_ids(w);
+    let programs = &w.programs;
+    w.people.par_iter_mut().for_each(|p| {
+        let (Stage::College, Some(c)) = (p.stage, p.college) else { return };
+        let id = p.player.id;
+        let held = held.binary_search(&id).is_ok();
+        let mut ch = chance(p, homes.get(&id).copied().unwrap_or(0.0), held, seed);
+        if grades::lost(p, grades::support_for(&sup, c, p), held, seed) {
+            ch.now = STOPPED;
+        }
+        let year = super::eligibility::school_year(p, season);
+        let first = p.cal.term.is_none() && year <= 1;
+        let owes = crate::training::seat::study_flag(
+            Tier::College,
+            Some(programs[c].division),
+            season,
+            grades::gpa(p),
+            year,
+            first,
+        );
+        let mut g = in_term(p, season, kind).unwrap_or(Going { season: season as i16, kind, ..Going::default() });
+        // A man who changed schools keeps his week: one record, wherever he is.
+        if g.monday == monday && g.days > 0 {
+            return;
+        }
+        let last = if g.monday.days_to(monday) == 7 { (g.class[0], g.hall[0]) } else { (0, 0) };
+        let (mut class, mut hall) = (0u8, 0u8);
+        for &k in &on {
+            let key = seed ^ week << 16 ^ u64::from(k);
+            if key_uniform(key ^ 0xC1A7_00, u64::from(id)) < ch.now {
+                class |= 1 << k;
+            }
+            if owes && key_uniform(key ^ 0xC1A8_00, u64::from(id)) < ch.now {
+                hall |= 1 << k;
+            }
+        }
+        let n = on.len() as f64;
+        g.monday = monday;
+        g.class = [class, last.0];
+        g.hall = [hall, last.1];
+        g.days = g.days.saturating_add(on.len() as u8);
+        g.missed = g.missed.saturating_add(class.count_ones() as u8);
+        g.over += (f64::from(class.count_ones()) - n * ch.usual) as f32;
+        p.cal.going = Some(g);
+        if owes {
+            let over = f64::from(hall.count_ones()) - n * ch.usual;
+            p.bg.gpa = clamp(p.bg.gpa - HALL * over, 0.0, 4.0);
+        }
+    });
+}
+
+/// What going to class did to a term: grade points off his level, and how
+/// far the term still swings for everything else.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Class {
+    pub(super) cost: f64,
+    pub(super) swing: f64,
+}
+
+impl Class {
+    /// Nothing on the record: a summer term, a high school's last courses, a
+    /// save from before it.
+    pub(super) const NONE: Class = Class { cost: 0.0, swing: TERM_SWING };
+
+    /// His record in a term of `days` days of class. The days not on it
+    /// (the rest of a term in progress) stand at his usual.
+    pub(super) fn of(p: &Person, season: i32, kind: TermKind, days: f64) -> Class {
+        let Some(g) = in_term(p, season, kind) else { return Class::NONE };
+        let days = days.max(1.0);
+        let part = f64::from(g.days) / days;
+        // How much of a term's swing his own ups and downs in class are.
+        let u = USUAL * makeup(p);
+        let spread = (SPREAD * SPREAD).same_exp() - 1.0;
+        let moves = COST * COST * (u * u * spread * part * part + u * (1.0 - u) * part / days);
+        let swing = (TERM_SWING * TERM_SWING - moves).max(LEAST_SWING * LEAST_SWING).sqrt();
+        Class { cost: COST * f64::from(g.over) / days, swing }
+    }
+}
+
+/// How a day of his fell short in school.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cut {
+    /// No class since Monday, midweek or later.
+    Week,
+    /// Class and study hall.
+    Both,
+    Class,
+    Hall,
+}
+
+/// What he skipped on day `d`.
+pub fn cut_on(p: &Person, d: Date) -> Option<Cut> {
+    let g = p.cal.going.filter(|_| p.stage == Stage::College)?;
+    let k = g.monday.days_to(d);
+    if !(0..i32::from(WEEK)).contains(&k) {
+        return None;
+    }
+    let (bit, so_far) = (1u8 << k, (2u8 << k) - 1);
+    match (g.class[0] & bit != 0, g.hall[0] & bit != 0) {
+        (true, _) if k >= 2 && g.class[0] & so_far == so_far => Some(Cut::Week),
+        (true, true) => Some(Cut::Both),
+        (true, false) => Some(Cut::Class),
+        (false, true) => Some(Cut::Hall),
+        _ => None,
+    }
+}
+
+/// Days he skipped class or study hall this week, up to day `d`, and last.
+pub fn lately_cut(p: &Person, d: Date) -> u32 {
+    let Some(g) = p.cal.going else { return 0 };
+    let k = g.monday.days_to(d);
+    if !(0..7).contains(&k) {
+        return 0;
+    }
+    ((g.class[0] | g.hall[0]) & ((2u16 << k) - 1) as u8).count_ones() + (g.class[1] | g.hall[1]).count_ones()
+}
+
+/// How often he skipped class, and study hall, in the week that starts on
+/// `monday`, against a usual man's week: 1 on average, 0 for a man who was
+/// there. None outside a term.
+pub fn against_usual(p: &Person, monday: Date) -> (f64, f64) {
+    let (class, hall) = p.cal.going.map_or((0, 0), |g| g.in_week(monday));
+    let usual = USUAL * f64::from(WEEK);
+    (f64::from(class.count_ones()) / usual, f64::from(hall.count_ones()) / usual)
+}
