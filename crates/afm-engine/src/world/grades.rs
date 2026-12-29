@@ -222,10 +222,13 @@ pub(super) fn term_seed(w: &World, season: i32, kind: TermKind) -> u64 {
 
 /// The chance he stops going to class this term: `LOST` for the typical
 /// player at a typical school, more with a poor work ethic or
-/// professionalism, a low mood or trouble, less with strong support.
+/// professionalism, a low mood or trouble, less with strong support, and
+/// what his coaches' class rule and their last word on it did to how he goes
+/// this week (`classes::Going::pull`).
 fn lost_chance(p: &Person, support: f64, held: bool) -> f64 {
     let held = if held { HELD_LOST } else { 1.0 };
-    LOST * classes::makeup(p) * classes::lately(p) * held * (1.3 - support) / 0.8
+    let pull = p.cal.going.map_or(0.0, |g| f64::from(g.pull)).same_exp();
+    LOST * classes::makeup(p) * classes::lately(p) * held * pull * (1.3 - support) / 0.8
 }
 
 /// Whether this is a term he stops going to class, as he stands today. The

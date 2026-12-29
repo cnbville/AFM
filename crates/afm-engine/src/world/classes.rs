@@ -29,9 +29,13 @@
 //!   real cost on top. A term he stopped going to class has its own price
 //!   (`grades::LOST`), charged alone.
 //!
+//! - **What gets him back** (`heed`): his head coach's class rule, and a
+//!   warning or a punishment for skipping, as far as he listens to him.
+//!
 //! Every college team's men follow the same rule. High schools keep no
 //! record. The sizes are Claude's, proposed, not confirmed.
 
+pub mod heed;
 #[cfg(test)]
 mod tests;
 
@@ -86,6 +90,11 @@ pub struct Going {
     pub missed: u8,
     /// Days skipped past what is usual for him.
     pub over: f32,
+    /// What his coaches did to how often he skips this week, on a log
+    /// scale: their class rule and what he was last told (`heed`).
+    pub pull: f32,
+    /// The last time he was told off or punished for skipping.
+    pub told: Option<heed::Told>,
 }
 
 impl Going {
@@ -106,7 +115,17 @@ impl Going {
 
     /// In words, for his page and the academic staff's report.
     pub fn words(&self) -> String {
-        format!("skipped {} of {} days of class", self.missed, self.days)
+        format!("skipped {} of {} days of class{}", self.missed, self.days, self.since())
+    }
+
+    /// How he has gone since he was last told off or punished this term.
+    fn since(&self) -> String {
+        let Some(t) = self.told.filter(|t| t.days > 0 && t.days < self.days && t.missed <= self.missed) else {
+            return String::new();
+        };
+        let how = if t.hard == 0 { "warned" } else { "punished" };
+        let on = crate::calendar::short_text(t.on);
+        format!(", {} of {} since he was {how} on {on}", self.missed - t.missed, self.days - t.days)
     }
 }
 
@@ -138,11 +157,13 @@ pub(super) fn lately(p: &Person) -> f64 {
     (1.0 + (-f64::from(p.mood)).max(0.0)) * trouble
 }
 
-fn chance(p: &Person, home: f64, held: bool, term: u64) -> Chance {
+/// `pull` is what his coaches do to it (`heed::pull`), on a log scale; what
+/// home adds is past their reach.
+fn chance(p: &Person, home: f64, held: bool, pull: f64, term: u64) -> Chance {
     let usual = USUAL * makeup(p) * if held { grades::HELD_LOST } else { 1.0 };
     let z = key_normal(term ^ (0xC1A6 << 8), u64::from(p.player.id));
     let this = (SPREAD * z - SPREAD * SPREAD / 2.0).same_exp();
-    Chance { usual, now: clamp(usual * this * lately(p) - HOME * home.min(0.0), 0.0, MOST) }
+    Chance { usual, now: clamp(usual * this * lately(p) * pull.same_exp() - HOME * home.min(0.0), 0.0, MOST) }
 }
 
 /// Monday: every college man's days of class for the week ahead.
@@ -154,15 +175,15 @@ pub(crate) fn week(w: &mut World, monday: Date) {
     let homes = crate::training::hours::homes(w, monday);
     let sup = grades::supports(w);
     let held = grades::held_ids(w);
+    let firm = heed::Firm::all(w);
+    let world: &World = w;
+    let pulls: Vec<(f64, f64)> = world.people.par_iter().map(|p| heed::pull(world, &firm, p, monday)).collect();
     let programs = &w.programs;
-    w.people.par_iter_mut().for_each(|p| {
+    w.people.par_iter_mut().zip(pulls).for_each(|(p, pull)| {
         let (Stage::College, Some(c)) = (p.stage, p.college) else { return };
         let id = p.player.id;
         let held = held.binary_search(&id).is_ok();
-        let mut ch = chance(p, homes.get(&id).copied().unwrap_or(0.0), held, seed);
-        if grades::lost(p, grades::support_for(&sup, c, p), held, seed) {
-            ch.now = STOPPED;
-        }
+        let home = homes.get(&id).copied().unwrap_or(0.0);
         let year = super::eligibility::school_year(p, season);
         let first = p.cal.term.is_none() && year <= 1;
         let owes = crate::training::seat::study_flag(
@@ -173,10 +194,19 @@ pub(crate) fn week(w: &mut World, monday: Date) {
             year,
             first,
         );
-        let mut g = in_term(p, season, kind).unwrap_or(Going { season: season as i16, kind, ..Going::default() });
+        // What he was told goes with him into the next term.
+        let told = p.cal.going.and_then(|g| g.told).map(|t| heed::Told { days: 0, missed: 0, ..t });
+        let new = Going { season: season as i16, kind, told, ..Going::default() };
+        let mut g = in_term(p, season, kind).unwrap_or(new);
         // A man who changed schools keeps his week: one record, wherever he is.
         if g.monday == monday && g.days > 0 {
             return;
+        }
+        g.pull = pull.0 as f32;
+        p.cal.going = Some(g);
+        let (mut ch, mut at_hall) = (chance(p, home, held, pull.0, seed), chance(p, home, held, pull.1, seed));
+        if grades::lost(p, grades::support_for(&sup, c, p), held, seed) {
+            (ch.now, at_hall.now) = (STOPPED, STOPPED);
         }
         let last = if g.monday.days_to(monday) == 7 { (g.class[0], g.hall[0]) } else { (0, 0) };
         let (mut class, mut hall) = (0u8, 0u8);
@@ -185,7 +215,7 @@ pub(crate) fn week(w: &mut World, monday: Date) {
             if key_uniform(key ^ 0x00C1_A700, u64::from(id)) < ch.now {
                 class |= 1 << k;
             }
-            if owes && key_uniform(key ^ 0x00C1_A800, u64::from(id)) < ch.now {
+            if owes && key_uniform(key ^ 0x00C1_A800, u64::from(id)) < at_hall.now {
                 hall |= 1 << k;
             }
         }
@@ -202,6 +232,26 @@ pub(crate) fn week(w: &mut World, monday: Date) {
             p.bg.gpa = clamp(p.bg.gpa - HALL * over, 0.0, 4.0);
         }
     });
+}
+
+/// The share of their days of class a program's men have skipped this term,
+/// and the men at its level, for the Rules tab. None out of term.
+pub fn skipped(w: &World, college: usize) -> Option<(f64, f64)> {
+    let (season, kind) = grades::term_on(w.today)?;
+    let division = w.programs.get(college)?.division;
+    let (mut own, mut all) = ([0u32; 2], [0u32; 2]);
+    for p in w.people.iter().filter(|p| p.stage == Stage::College) {
+        let Some(c) = p.college.filter(|&c| w.programs.get(c).is_some_and(|x| x.division == division)) else {
+            continue;
+        };
+        let Some(g) = in_term(p, season, kind) else { continue };
+        for n in [Some(&mut all), (c == college).then_some(&mut own)].into_iter().flatten() {
+            n[0] += u32::from(g.missed);
+            n[1] += u32::from(g.days);
+        }
+    }
+    let share = |n: [u32; 2]| f64::from(n[0]) / f64::from(n[1]);
+    (own[1] > 0).then(|| (share(own), share(all)))
 }
 
 /// What going to class did to a term: grade points off his level, and how

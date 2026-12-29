@@ -6,6 +6,7 @@
 
 use super::*;
 use crate::calendar::Weekday;
+use crate::player::PlayingTime;
 use crate::tests::legacy::seat;
 use crate::training::attend::Miss;
 use crate::world::folk::Team;
@@ -289,4 +290,155 @@ fn the_class_report_reads_the_record() {
     assert!([RuleKind::Class, RuleKind::StudyHall, RuleKind::Curfew].iter().all(|k| of(&high, *k) >= 33));
     // Only class in the book, and he was there: nothing broken.
     assert_eq!(which(&w.people[i], Level::College, &book[..2], d.add(70), 0.5), None);
+}
+
+/// Skipped days of a team over a fall term on the same luck, after `set`.
+fn skips(w: &mut World, who: &[usize], monday: Date, set: impl Fn(&mut World)) -> f64 {
+    for &i in who {
+        w.people[i].cal.going = None;
+    }
+    set(w);
+    term(w, monday);
+    let n: u32 = who.iter().map(|&i| u32::from(w.people[i].cal.going.unwrap().missed)).sum();
+    f64::from(n) / who.len() as f64
+}
+
+/// A strict class rule keeps men in class and none lets them drift, on your
+/// team and on another alike; it is read against the typical program's.
+#[test]
+fn a_strict_rule_gets_them_to_class() {
+    use crate::world::folk::rules::RuleKind;
+    let (mut w, me, monday) = fall();
+    let mine = men(&mut w, me, 1500);
+    let own: Vec<f64> = [0u8, 1, 2, 3]
+        .map(|s| {
+            skips(&mut w, &mine, monday, |w| {
+                w.folk.rules.set_rule(RuleKind::Class, s);
+            })
+        })
+        .to_vec();
+    println!("days skipped a term with your class rule off, lenient, firm, strict: {own:.2?}");
+    assert!(own.windows(2).all(|x| x[1] < x[0]), "{own:?}");
+    assert!((0.35..0.7).contains(&(own[3] / own[0])), "{own:?}");
+    // Another program under a loose coach and under a strict one.
+    let other = (0..w.programs.len())
+        .find(|&x| x != me && w.programs[x].division == w.programs[me].division && w.programs[x].head_coach.is_some())
+        .expect("another college with a head coach");
+    let theirs = men(&mut w, other, 1500);
+    let c = w.programs[other].head_coach.unwrap();
+    let ai = [4.0, 17.0].map(|d| {
+        skips(&mut w, &theirs, monday, |w| {
+            w.coaches[c].ability.discipline = d;
+        })
+    });
+    println!("under a loose and a strict coach elsewhere: {ai:.2?}");
+    assert!((0.35..0.7).contains(&(ai[1] / ai[0])), "{ai:?}");
+}
+
+/// The same warning brings a man who listens to his coach back to class and
+/// hardly moves one who doesn't; sitting moves a starter most of all; it
+/// wears off, and the second talk with nothing behind it is worth less.
+#[test]
+fn a_warning_works_on_the_man_who_listens() {
+    let (mut w, me, monday) = fall();
+    let you = heed::ruler(&w).expect("your coach");
+    let team = men(&mut w, me, 1);
+    let i = team[0];
+    let id = w.people[i].player.id;
+    let mut left = |coachable: f64, trust: f32, role: PlayingTime, answers: &[(i32, u8)], day: i32| {
+        w.today = monday;
+        let p = &mut w.people[i];
+        p.cal.going = None;
+        p.player.personality.coachability = coachable;
+        (p.trust, p.trust_in, p.last_role) = (trust, you as u32, Some(role));
+        let firm = heed::Firm::all(&w);
+        let at = |w: &World, d: i32| heed::pull(w, &firm, &w.people[i], monday.add(d)).0;
+        let before = at(&w, day);
+        for &(d, hard) in answers {
+            w.today = monday.add(d);
+            heed::told(&mut w, id, hard, you);
+        }
+        (at(&w, day) - before).same_exp()
+    };
+    use PlayingTime::{Backup, Starter};
+    let talk = left(10.0, 0.55, Backup, &[(0, 0)], 0);
+    let (hears, deaf) = (left(16.0, 0.85, Backup, &[(0, 0)], 0), left(4.0, 0.2, Backup, &[(0, 0)], 0));
+    println!("skipped days left after a talk: usual {talk:.2}, listens {hears:.2}, has stopped listening {deaf:.2}");
+    assert!(hears < talk - 0.1 && talk < deaf - 0.1 && deaf < 1.0);
+    assert!((0.5..0.72).contains(&talk), "{talk}");
+    let (star, bench) = (left(4.0, 0.2, Starter, &[(0, 3)], 0), left(4.0, 0.2, Backup, &[(0, 3)], 0));
+    println!("after sitting a game, stopped listening: starter {star:.2}, backup {bench:.2}");
+    assert!(star < bench - 0.1 && bench < deaf);
+    let (later, gone) = (left(10.0, 0.55, Backup, &[(0, 0)], 30), left(10.0, 0.55, Backup, &[(0, 0)], 61));
+    assert!(talk < later && later < 1.0 && (gone - 1.0).abs() < 1e-9, "{later} {gone}");
+    let again = left(10.0, 0.55, Backup, &[(0, 0), (30, 0)], 30);
+    let twice = left(10.0, 0.55, Backup, &[(0, 0), (0, 0)], 0);
+    assert!(again > talk + 0.05 && (twice - talk).abs() < 1e-9, "{again} {twice}");
+    // A talk doesn't take the edge off a benching.
+    let sat = left(10.0, 0.55, Starter, &[(0, 3)], 7);
+    assert_eq!(sat, left(10.0, 0.55, Starter, &[(0, 3), (7, 0)], 7));
+}
+
+/// It is nothing to him once he, or the coach who said it, is elsewhere,
+/// and it goes with him into the spring and through a save.
+#[test]
+fn a_warning_stays_with_the_school_that_gave_it() {
+    let (mut w, me, monday) = fall();
+    let you = heed::ruler(&w).unwrap();
+    let i = men(&mut w, me, 1)[0];
+    let id = w.people[i].player.id;
+    w.today = monday.add(98);
+    week(&mut w, monday.add(98));
+    heed::told(&mut w, id, 1, you);
+    let firm = heed::Firm::all(&w);
+    let spring = (0..60)
+        .map(|k| w.today.add(k))
+        .find(|&d| d.weekday() == Weekday::Mon && grades::term_on(d).is_some_and(|t| t.1 == TermKind::Spring));
+    let spring = spring.expect("a spring term");
+    let plain = heed::pull(&w, &firm, &w.people[i], w.today.add(300)).0;
+    assert!(heed::pull(&w, &firm, &w.people[i], spring).0 < plain);
+    week(&mut w, spring);
+    let g = w.people[i].cal.going.unwrap();
+    assert_eq!((g.kind, g.told.map(|t| (t.hard, t.days))), (TermKind::Spring, Some((1, 0))));
+    let back: Person = rmp_serde::from_slice(&rmp_serde::to_vec_named(&w.people[i]).unwrap()).unwrap();
+    assert_eq!(back.cal.going, Some(g));
+    // A save from before it: no word, no pull.
+    let mut v = serde_json::to_value(g).unwrap();
+    v.as_object_mut().unwrap().retain(|k, _| k != "told" && k != "pull");
+    let old: Going = serde_json::from_value(v).unwrap();
+    assert_eq!((old.told, old.pull, old.days), (None, 0.0, g.days));
+    let other = (0..w.programs.len()).find(|&x| x != me).unwrap();
+    w.people[i].college = Some(other);
+    let (now, never) = (heed::pull(&w, &firm, &w.people[i], spring).0, {
+        w.people[i].cal.going.as_mut().unwrap().told = None;
+        heed::pull(&w, &firm, &w.people[i], spring).0
+    });
+    assert_eq!(now, never);
+}
+
+/// Your ruling on a skipped class, and the talk's warning, reach him; a
+/// ruling on another rule doesn't. His page says how he has gone since.
+#[test]
+fn your_ruling_reaches_his_attendance() {
+    use crate::world::folk::rules::{self, RuleKind};
+    use crate::world::folk::scene;
+    let (mut w, me, monday) = fall();
+    let i = men(&mut w, me, 1)[0];
+    let id = w.people[i].player.id;
+    week(&mut w, monday.add(7));
+    w.today = monday.add(7);
+    let mut rule = |kind: RuleKind| {
+        w.people[i].cal.going.as_mut().unwrap().told = None;
+        rules::file_case(&mut w, Team::College(me), i, kind, monday.add(7));
+        let sid = w.folk.cases.last().unwrap().scene;
+        scene::open(&mut w, sid).unwrap();
+        scene::answer(&mut w, sid, 502).unwrap();
+        w.people[i].cal.going.unwrap().told
+    };
+    assert_eq!(rule(RuleKind::Curfew), None);
+    let t = rule(RuleKind::Class).expect("the ruling is on his record");
+    assert_eq!((t.on, t.hard, t.by as usize), (monday.add(7), 1, heed::ruler(&w).unwrap()));
+    assert_eq!(w.people[i].player.id, id);
+    let g = Going { days: 30, missed: 6, told: Some(heed::Told { days: 20, missed: 5, ..t }), ..Going::default() };
+    assert!(g.words().starts_with("skipped 6 of 30 days of class, 1 of 10 since he was punished on "), "{}", g.words());
 }

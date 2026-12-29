@@ -1238,6 +1238,19 @@ fn room(w: &World) -> Value {
         "rooms": afm_engine::world::coach::Group::ALL.iter().enumerate().filter(|(_, g)| w.runs_room(**g)).map(|(k, _)| k).collect::<Vec<_>>() })
 }
 
+/// How your men are going to class this term, beside their level: what your
+/// class rule and your rulings are doing (college).
+fn class_line(w: &World, team: Team) -> Option<String> {
+    let Team::College(c) = team else { return None };
+    let (own, all) = afm_engine::world::classes::skipped(w, c)?;
+    let level = w.programs[c].division.name();
+    Some(format!(
+        "Your men have skipped {:.1}% of their days of class this term. Across {level} it's {:.1}%.",
+        100.0 * own,
+        100.0 * all
+    ))
+}
+
 /// Your rulebook, the council, rituals and the rulings so far.
 fn rules(w: &World) -> Value {
     let Some(team) = Team::seat(w) else { return json!({ "none": true }) };
@@ -1246,7 +1259,10 @@ fn rules(w: &World) -> Value {
     let kinds: Vec<Value> = RuleKind::ALL
         .iter()
         .filter(|k| k.at(level))
-        .map(|k| json!({ "key": k.key(), "name": k.name(), "about": k.about(), "strict": book.strict(*k) }))
+        .map(|k| {
+            let now = class_line(w, team).filter(|_| *k == RuleKind::Class);
+            json!({ "key": k.key(), "name": k.name(), "about": k.about(), "strict": book.strict(*k), "now": now })
+        })
         .collect();
     let council: Vec<Value> = book
         .council
