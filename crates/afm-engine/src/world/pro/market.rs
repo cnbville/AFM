@@ -294,23 +294,6 @@ fn honors(w: &World, i: usize) -> f64 {
 
 /// The league's consensus read of a player, on the rating scale: his tape
 /// and his numbers half and half, his name a little.
-/// Scratch: last season's regular passers.
-pub fn qtr(w: &World, i: usize) -> bool {
-    let p = &w.people[i];
-    p.player.position == Position::QB && p.pro.as_ref().is_some_and(|c| c.seasons.iter().rev().take(2).any(|s| s.year >= w.year - 1 && s.stats.dropbacks >= 250))
-}
-fn qline(w: &World, t: usize, i: usize, what: &str) -> String {
-    let p = &w.people[i];
-    let pos = p.player.position;
-    let c = p.pro.as_ref().unwrap();
-    let (view, walk) = worth(w, t, i);
-    let y = w.year;
-    let m = |x: f64| x / money::price_cap(y) * 100.0;
-    let left = c.contract.as_ref().map_or(-1, |k| k.last_year() - y);
-    let kind = c.contract.as_ref().map(|k| (k.kind, k.signed));
-    format!("T {} {what} {} t{t} age{} ovr{:.1} cons{:.1} view{view:.1} grade{:.1}/{:.1} walk{:.1} ahead{} left{left} {kind:?} acc{} tags{} space{:.1}/{:.1} need{:.1} mode{:?}", w.today, p.player.id, p.player.age, p.player.overall(), consensus(w, i),
-        market_grade(w, pos, view), market_grade(w, pos, consensus(w, i)), m(walk), ahead(w, t, i, view), c.accrued, c.tags, m(space(w, t, y)), m(space(w, t, y + 1)), crate::career::need(&w.nfl[t], pos), w.clubs[t].office.mode)
-}
 pub fn consensus(w: &World, i: usize) -> f64 {
     // A kicker's kicks count with his rating (realism audit item 18).
     let ovr = super::kicks::seen(w, i);
@@ -765,13 +748,14 @@ fn worth_clean(w: &World, t: usize, i: usize, word: f64, one_year: bool) -> (f64
     let better = ahead(w, t, i, view);
     let need = crate::career::need(&w.nfl[t], pos);
     if better < slots.starters {
+        // Its own man is read by what it would be left with without him, and
+        // it pays the going rate for the part of a starting job only he
+        // fills: anyone as good on the market costs that.
         let hole = hole_without(w, t, i, view);
-        let own = hole.is_some() && crate::career::knob("HOLE", 1.0) > 0.0;
-        let need = if own { hole.unwrap().0 } else { need };
-        apy *= 1.0 + 0.05 * need.clamp(0.0, 3.0);
-        if own {
+        apy *= 1.0 + 0.05 * hole.map_or(need, |h| h.0).clamp(0.0, 3.0);
+        if let Some((_, share)) = hole {
             let going = market_price(w, pos, market_grade(w, pos, cons), credited, age);
-            apy += (going - apy).max(0.0) * hole.unwrap().1 * crate::career::knob("HOLE", 1.0);
+            apy += (going - apy).max(0.0) * share;
         }
     } else if pos == Position::QB && better == 1 {
         // The backup quarterback plays when the starter is hurt: a fifth of
@@ -1297,12 +1281,11 @@ fn offer_with(
         }
     };
     let mut bill = committed + first_hit(w, i, &offer, cap_year);
-    let low = crate::career::knob("LOW", 1.0);
     if !fits(bill)
         && years >= 2
         && better < slots.starters
         && money::capped(cap_year)
-        && (low > 1.0 || low > 0.0 && hole_without(w, t, i, view).is_some())
+        && hole_without(w, t, i, view).is_some()
     {
         let lean = Offer { low: true, front: false, ..offer };
         let k = money::build(t, money::Kind::Veteran, cap_year, &terms_for(w, i, &lean, cap_year));
@@ -1312,7 +1295,9 @@ fn offer_with(
         }
     }
     let fits = fits(bill);
-    if !any_room && !fits && !(better < slots.starters && super::late::stretches(w, t, cap_year) && super::late::reach(w, t) >= bill)
+    if !any_room
+        && !fits
+        && !(better < slots.starters && super::late::stretches(w, t, cap_year) && super::late::reach(w, t) >= bill)
     {
         return None;
     }
@@ -1666,11 +1651,6 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
         if let Some(x) = fo::nfl::seat_offer(w, i, &ideal, former) {
             offers.push(x);
         }
-        if qtr(w, i) && (days == 2 || days == 42) {
-            let m = |x: f64| x / money::price_cap(year) * 100.0;
-            let walks: Vec<String> = teams.iter().map(|&t| { let (v, k, _) = bid(w, t, i, &ideal, year); format!("{t}:{:.0}/{}{}", m(k), ahead(w, t, i, v), if space(w, t, year) < ideal.apy * 0.72 { "x" } else { "" }) }).collect();
-            println!("T {} mkt {} age{} ovr{:.1} cons{:.1} ideal{:.1}x{} offers[{}] walks[{}]", w.today, w.people[i].player.id, w.people[i].player.age, w.people[i].player.overall(), consensus(w, i), m(ideal.apy), ideal.years, offers.iter().map(|(o, s)| format!("{}:{:.1}@{s:.2}{}", o.team, m(o.apy), if o.start { "s" } else { "" })).collect::<Vec<_>>().join(" "), walks.join(" "));
-        }
         let held = w.market.pending.iter().position(|p| p.person == i);
         let Some(&(best, s)) = offers.iter().max_by(|a, b| a.1.same_cmp(&b.1)) else {
             if held.is_none() {
@@ -1988,7 +1968,6 @@ pub(crate) fn resign_talks(w: &mut World, d: Date, deadline: bool) {
         }
         // The season just played accrued at the Super Bowl.
         let accrued = c.accrued;
-        if qtr(w, i) { println!("{}", qline(w, t, i, "resign")); }
         // Restricted and exclusive-rights players get tenders, not talks.
         if year >= 1993 && accrued < money::ufa_seasons(year) {
             continue;
@@ -2001,32 +1980,30 @@ pub(crate) fn resign_talks(w: &mut World, d: Date, deadline: bool) {
             continue;
         }
         let mut id = ideal(w, i, d);
-        let mut offer = make_offer(w, t, i, &id, 30, 0.0, year);
-        if offer.is_none() && year >= 1993 && crate::career::knob("ROOM", 1.0) > 0.0 && hole_without(w, t, i, view).is_some_and(|h| h.1 >= KEEP_HOLE) {
-            if let Some(o) = offer_with(w, t, i, &id, 30, 0.0, year, true) {
-                let mut id = id;
-                id.best = Some(agent_read(w, i, t, &id, year));
-                let g = goals(w, i);
-                let bar = if deadline { 0.82 } else { 0.85 } + 0.12 * g.money * (1.0 - g.loyalty);
-                if score(w, i, &o, &id, Some(t)) >= bar {
-                    let bill = first_hit(w, i, &o, year);
-                    let m = marks.get_or_insert_with(|| LevelMarks::nfl(w));
-                    let left = make_room(w, t, d, true, bill, true, true, Some(m));
-                    if qtr(w, i) { println!("T {} resign-room {} bill{:.1} short{:.1} space{:.1} low{}", w.today, w.people[i].player.id, bill / money::price_cap(year) * 100.0, left / money::price_cap(year) * 100.0, space(w, t, year) / money::price_cap(year) * 100.0, o.low); }
-                    offer = make_offer(w, t, i, &id, 30, 0.0, year);
-                    println!("T {} clear {} {:?} t{t} bill{:.1} space{:.1} {}", w.today, w.people[i].player.id, w.people[i].player.position, bill / money::price_cap(year) * 100.0, space(w, t, year) / money::price_cap(year) * 100.0, offer.is_some());
-                }
-            }
-        }
-        let Some(o) = offer else { if qtr(w, i) { println!("T {} resign-nooffer {} ideal{:.1}", w.today, w.people[i].player.id, id.apy / money::price_cap(year) * 100.0); } continue };
-        id.best = Some(agent_read(w, i, t, &id, year));
-        let s = score(w, i, &o, &id, Some(t));
         // A money-minded player with no tie to the team wants to see what
         // the market pays (proposed, not confirmed size).
         let g = goals(w, i);
         let test = 0.12 * g.money * (1.0 - g.loyalty);
         let bar = if deadline { 0.82 } else { 0.85 } + test;
-        if qtr(w, i) { println!("T {} resign-score {} offer{:.1}x{} ideal{:.1}x{} best{:.1} low{:.1} s{s:.2} raw{:.2} bar{bar:.2}", w.today, w.people[i].player.id, o.apy / money::price_cap(year) * 100.0, o.years, id.apy / money::price_cap(year) * 100.0, id.years, id.best.unwrap_or(0.0) / money::price_cap(year) * 100.0, lowest(w, i, t, &id, true) / money::price_cap(year) * 100.0, raw_score(w, i, &o, &id, Some(t)).0); }
+        let mut offer = make_offer(w, t, i, &id, 30, 0.0, year);
+        if offer.is_none()
+            && year >= 1993
+            && hole_without(w, t, i, view).is_some_and(|h| h.1 >= KEEP_HOLE)
+            && let Some(o) = offer_with(w, t, i, &id, 30, 0.0, year, true)
+        {
+            // Only the room is short: a club makes it for its own starter if
+            // he would take the offer.
+            let heard = Ideal { best: Some(agent_read(w, i, t, &id, year)), ..id };
+            if score(w, i, &o, &heard, Some(t)) >= bar {
+                let bill = first_hit(w, i, &o, year);
+                let m = marks.get_or_insert_with(|| LevelMarks::nfl(w));
+                make_room(w, t, d, true, bill, true, true, Some(m));
+                offer = make_offer(w, t, i, &id, 30, 0.0, year);
+            }
+        }
+        let Some(o) = offer else { continue };
+        id.best = Some(agent_read(w, i, t, &id, year));
+        let s = score(w, i, &o, &id, Some(t));
         if s >= bar || year < 1993 {
             sign_offer(w, i, &o, d, money::Kind::Veteran, "before free agency");
             w.market.year_mut(year).resigned += 1;
@@ -2123,7 +2100,6 @@ pub(crate) fn tags_and_tenders(w: &mut World, d: Date) {
                 && view >= 78.0
                 && walk * 1.2 >= transition
                 && key_uniform(0x7A65, (year as u64) << 20 ^ i as u64) < 0.15;
-            if qtr(w, i) { println!("{} franchise{:.1} trans{:.1} open{f_open} want{want_f}/{want_t}", qline(w, t, i, "tag"), franchise / money::price_cap(year) * 100.0, transition / money::price_cap(year) * 100.0); }
             if !want_f && !want_t {
                 continue;
             }
@@ -2144,7 +2120,6 @@ pub(crate) fn tags_and_tenders(w: &mut World, d: Date) {
             } else if want_t && room > transition {
                 (money::Kind::Transition, transition)
             } else {
-                if qtr(w, i) { println!("T {} tag-noroom {} room{:.1}", w.today, w.people[i].player.id, room / money::price_cap(year) * 100.0); }
                 continue;
             };
             used.entry(t).or_default()[(kind != money::Kind::Franchise) as usize] = true;
@@ -2646,7 +2621,6 @@ pub(crate) fn extendable(w: &World, i: usize, d: Date, asked: bool) -> bool {
 pub(crate) fn extend_talk(w: &mut World, d: Date, deadline: bool, t: usize, i: usize) -> bool {
     let year = w.year;
     let (view, walk) = worth(w, t, i);
-    if qtr(w, i) { println!("{}", qline(w, t, i, "ext")); }
     if market_grade(w, w.people[i].player.position, view) < 76.0 {
         return false;
     }
@@ -2660,7 +2634,7 @@ pub(crate) fn extend_talk(w: &mut World, d: Date, deadline: bool, t: usize, i: u
     let freed = k.cap_hit(start);
     let keep = if start > year { money::price_cap(start) * 0.08 } else { 0.0 };
     id.apy *= 1.0 - 0.04 * left as f64;
-    let Some(mut o) = make_offer(w, t, i, &id, 40, keep - freed, start) else { if qtr(w, i) { println!("T {} ext-nooffer {} ideal{:.1} keep-freed{:.1} start{start}", w.today, w.people[i].player.id, id.apy / money::price_cap(year) * 100.0, (keep - freed) / money::price_cap(year) * 100.0); } return false };
+    let Some(mut o) = make_offer(w, t, i, &id, 40, keep - freed, start) else { return false };
     // An extension adds at least two years, except for a player past
     // 32 (trial 9 finding 7: 995 of 4,384 extensions added one year;
     // real one-year extensions are rare and for older veterans).
@@ -2682,7 +2656,6 @@ pub(crate) fn extend_talk(w: &mut World, d: Date, deadline: bool, t: usize, i: u
     id.best = Some(agent_read(w, i, t, &id, start));
     let s = score(w, i, &o, &id, Some(t));
     let bar = if deadline { 0.82 } else { 0.87 };
-    if qtr(w, i) { println!("T {} ext-score {} offer{:.1}x{} ideal{:.1}x{} best{:.1} low{:.1} s{s:.2} raw{:.2} bar{bar:.2}", w.today, w.people[i].player.id, o.apy / money::price_cap(year) * 100.0, o.years, id.apy / money::price_cap(year) * 100.0, id.years, id.best.unwrap_or(0.0) / money::price_cap(year) * 100.0, lowest(w, i, t, &id, true) / money::price_cap(year) * 100.0, raw_score(w, i, &o, &id, Some(t)).0); }
     if s < bar {
         return false;
     }
@@ -3383,12 +3356,13 @@ fn casualties(
             // (`room_made`); on opening day every contract counts.
             let room = room_made(save, k.cap_hit(year), next);
             let (_, walk) = worth_heard(w, t, i, word.get(&i).copied().unwrap_or(0.0));
-            let costs = if crate::career::knob("SAVE", 1.0) > 0.0 { save } else { k.cap_hit(year) };
-            let surplus = walk - costs;
+            // What he costs is what his release would save: his dead money
+            // is spent either way.
+            let surplus = walk - save;
             // Before the league year only players worth little more than
             // their hit go (real: about 100-150 cap casualties a year);
             // on opening day a team must get under whatever it costs.
-            let thin = thin(surplus, costs);
+            let thin = thin(surplus, save);
             // On opening day any saving counts: the hard cap is absolute.
             let worth_it =
                 if before_league_year { room > money::minimum(year, 4) && (thin || over) } else { room > 0.0 };
@@ -3399,11 +3373,11 @@ fn casualties(
     cuts.into_iter().map(|c| (c.0, c.1, c.4)).collect()
 }
 
-/// A man worth little more than his hit to the club (his walk-away price
-/// under 1.2 times it): before the league year only such a man is cut for
+/// A man worth little more to the club than his release would save (his
+/// walk-away price under 1.2 times it): before the league year only such a man is cut for
 /// room unless the club is over the cap, or let go for the plans.
-fn thin(surplus: f64, hit: f64) -> bool {
-    surplus < 0.2 * hit
+fn thin(surplus: f64, save: f64) -> bool {
+    surplus < 0.2 * save
 }
 
 /// Why the club's cap moves let a man go.
@@ -3458,8 +3432,8 @@ pub(crate) fn plan_cuts(
             let hit = k.cap_hit(year);
             let room = room_made(save, hit, next);
             let (_, walk) = worth_heard(w, t, i, said);
-            let surplus = walk - if crate::career::knob("SAVE", 1.0) > 0.0 { save } else { hit };
-            (room > money::minimum(year, 4) && thin(surplus, walk - surplus)).then_some((i, save, room, surplus))
+            let surplus = walk - save;
+            (room > money::minimum(year, 4) && thin(surplus, save)).then_some((i, save, room, surplus))
         })
         .collect();
     // The calls come as a map: the order is the cap casualties' own, with
@@ -3499,7 +3473,6 @@ fn let_go(
 ) -> f64 {
     let year = w.year;
     let before = space(w, t, year);
-    if qtr(w, i) { println!("{} hit{:.1} save{:.1} {why:?}", qline(w, t, i, "cut"), w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap().cap_hit(year) / money::price_cap(year) * 100.0, save / money::price_cap(year) * 100.0); }
     let now = if_cut(w, i, d, false).unwrap_or_default().now;
     let designate = !split && year >= 2006 && *june1 < 2 && now > save * 0.5;
     let saved = if designate { if_cut(w, i, d, true).unwrap_or_default().saves } else { save };
@@ -3566,7 +3539,7 @@ pub(crate) fn no_taker(w: &mut World, t: usize, i: usize, d: Date) -> bool {
     let hit = k.cap_hit(year);
     let save = if_cut(w, i, d, split).map_or(0.0, |x| x.saves);
     let room = room_made(save, hit, super::next_in(w, t, year));
-    if room <= money::minimum(year, 4) || !thin(worth(w, t, i).1 - hit, hit) {
+    if room <= money::minimum(year, 4) || !thin(worth(w, t, i).1 - save, save) {
         return false;
     }
     let_go(w, t, i, d, save, split, &mut 0, Cut::Asked, false, &mut Vec::new());
