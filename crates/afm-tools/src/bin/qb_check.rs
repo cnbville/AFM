@@ -1,9 +1,12 @@
 //! Quarterbacks and tackles through their pro careers, a row a man a season:
 //!   qb_check <world file> <seasons to play on> <out.csv> [world file to write]
 //! The rows hold the seasons already in the file too, so 0 seasons reads a
-//! world's history in a minute.
+//! world's history in a minute. Each opening day played on prints the league's
+//! starters and backups by position, and the end the points of each season, so
+//! two runs show what a change did to the whole league.
 use afm_engine::attributes::Attr;
 use afm_engine::calendar::Date;
+use afm_engine::league::depth_slots;
 use afm_engine::player::{Level, Player};
 use afm_engine::positions::Position;
 use afm_engine::world::World;
@@ -41,6 +44,24 @@ fn opened(w: &World, o: &mut Opened) {
     }
 }
 
+/// The clubs' starters at each position on opening day, and the men behind
+/// them, by overall: what a change to one position does to the rest.
+fn lines(w: &World) {
+    let mut s = format!("Starters {}:", w.year);
+    for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
+        let n = depth_slots(pos).starters;
+        let (mut first, mut rest) = (Vec::new(), Vec::new());
+        for c in &w.clubs {
+            for (k, &i) in c.depth[pos.index()].iter().enumerate() {
+                if k < n { &mut first } else { &mut rest }.push(w.people[i].player.overall());
+            }
+        }
+        let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
+        s += &format!(" {pos} {:.2}/{:.2}", mean(&first), mean(&rest));
+    }
+    println!("{s}");
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let mut w = afm_engine::save::read_world(Path::new(&a[1])).expect("read the world");
@@ -55,8 +76,16 @@ fn main() {
             w.advance_day();
             if (w.today.month(), w.today.day()) == (9, 5) {
                 opened(&w, &mut o);
+                lines(&w);
                 eprintln!("{}", w.today);
             }
+        }
+    }
+    for year in first..w.today.year() {
+        let x: Vec<_> = w.nfl_units.iter().filter(|x| x.0 == year).collect();
+        let (games, points) = x.iter().fold((0, 0), |a, x| (a.0 + x.2 as u32, a.1 + x.3 as u32));
+        if games > 0 {
+            println!("Points a team game {year}: {:.2}", points as f64 / games as f64);
         }
     }
     let mut f = BufWriter::new(File::create(&a[3]).expect("the csv"));
