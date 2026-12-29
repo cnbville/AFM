@@ -60,7 +60,8 @@ fn what_a_club_has_agreed_to_is_spent_before_it_is_signed() {
     pro::release_with(&mut w, i, d, "a test", false, false, pro::DeadWhy::Released);
     room(&mut w, t, 0.12);
     let (league, own) = (pro::cap_room(&w, t, w.year), pro::space(&w, t, w.year));
-    let offer = market::Offer { team: t, apy: 20.0e6, years: 1, gtd: 0.5, start: false, help: 0.0, front: false };
+    let offer =
+        market::Offer { team: t, apy: 20.0e6, years: 1, gtd: 0.5, start: false, help: 0.0, front: false, low: false };
     w.market.pending.push(market::Pending { person: i, offer, score: 0.9, until: d, verbal: false });
     assert_eq!(pro::cap_room(&w, t, w.year), league, "the league counts it when it is signed");
     let after = pro::space(&w, t, w.year);

@@ -45,43 +45,6 @@ pub fn tier_of(l: Level) -> u8 {
     }
 }
 
-/// TRIAL: each position's own middle year in the NFL, by age.
-pub static PROS: std::sync::RwLock<Vec<((u32, usize), [f64; 5])>> = std::sync::RwLock::new(Vec::new());
-pub fn read_pros(w: &World) {
-    let mut by: HashMap<(u32, usize), Vec<f64>> = HashMap::new();
-    for p in w.people.iter() {
-        for h in &p.player.history {
-            if h.level == Level::NFL && h.age <= 42 {
-                for age in h.age.saturating_sub(1)..=h.age + 1 {
-                    by.entry((age, p.player.position.index())).or_default().push(h.overall - h.overall_start);
-                }
-            }
-        }
-    }
-    let mut v: Vec<_> = by
-        .into_iter()
-        .filter(|(_, v)| v.len() >= 20)
-        .map(|(k, mut v)| (k, [0.1, 0.25, 0.5, 0.75, 0.9].map(|x| quantile(&mut v, x))))
-        .collect();
-    v.sort_by_key(|x| x.0);
-    *PROS.write().unwrap() = v;
-}
-pub fn carry_at(table: &Table, start: f64, age: u32, pos: crate::positions::Position, tiers: &[u8], band: usize) -> Vec<f64> {
-    if crate::career::knob("SPOT", 0.0) == 0.0 {
-        return carry(table, start, age, tiers, band);
-    }
-    let pros = PROS.read().unwrap();
-    let mut v = vec![start];
-    let mut x = start;
-    for (k, &tier) in tiers.iter().enumerate() {
-        let a = age + k as u32;
-        let own = pros.iter().find(|r| tier == 2 && r.0 == (a, pos.index())).map(|r| r.1);
-        x = (x + own.unwrap_or_else(|| at(table, a, tier))[band]).clamp(1.0, 99.0);
-        v.push(x);
-    }
-    v
-}
-
 /// The table read fresh from the world's records.
 pub fn table(w: &World) -> Table {
     let mut by: HashMap<(u32, u8), Vec<f64>> = HashMap::new();
