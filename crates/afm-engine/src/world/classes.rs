@@ -182,10 +182,10 @@ pub(crate) fn week(w: &mut World, monday: Date) {
         let (mut class, mut hall) = (0u8, 0u8);
         for &k in &on {
             let key = seed ^ week << 16 ^ u64::from(k);
-            if key_uniform(key ^ 0xC1A7_00, u64::from(id)) < ch.now {
+            if key_uniform(key ^ 0x00C1_A700, u64::from(id)) < ch.now {
                 class |= 1 << k;
             }
-            if owes && key_uniform(key ^ 0xC1A8_00, u64::from(id)) < ch.now {
+            if owes && key_uniform(key ^ 0x00C1_A800, u64::from(id)) < ch.now {
                 hall |= 1 << k;
             }
         }
