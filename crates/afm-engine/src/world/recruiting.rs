@@ -4423,49 +4423,66 @@ pub(crate) fn early_weight(stars: u8) -> f64 {
     1.0 + 0.08 * (stars as f64 - 2.0).max(0.0)
 }
 
-/// How close a school feels (fix list 2.1): the first few hundred miles, a
-/// drive for his parents on game day, count most; past about 800 miles it
-/// barely matters. 1 at home, 0.5 at 300 miles, 0.12 at 800 (proposed, not
-/// confirmed; it was a straight line out to 1,500 miles).
+/// How close a school feels (fix list 2.1; recruit weights lane RW4): half
+/// of it is the drive his parents make on game day, most of it gone past a
+/// few hundred miles, and half is how far away he will be living at all,
+/// which every mile takes something from until about a flight across the
+/// country ([`ACROSS`]). 1 at home, 0.68 at 300 miles, 0.38 at 800, 0.31 at
+/// 1,000, 0.18 at 1,500, 0.01 past 2,200.
+///
+/// The drive alone was the whole curve until 2026-12-29 (0.12 at 800, 0.08
+/// at 1,000, 0.02 at 2,000), so a boy from Florida read Oregon as he read
+/// Oklahoma and nothing past 1,000 miles cost a school anything. Real
+/// interest keeps falling: against a school 500 to 700 miles off, the odds
+/// that a boy signs are 0.53 times as good at 950 to 1,300 miles, 0.33 at
+/// 1,300 to 1,800 and 0.29 past that, each school's size taken out (12,210
+/// FBS signees 2021-25; 0.66, 0.48 and 0.41 for 8,103 transfers 2022-25,
+/// `data/real-world/distance_pull.json`). Proposed, not confirmed.
 pub(crate) fn closeness(miles: f64) -> f64 {
-    static T: std::sync::OnceLock<Vec<(f64, f64)>> = std::sync::OnceLock::new();
-    let t = T.get_or_init(|| {
-        std::env::var("AFM_CLOSE").map_or(vec![], |v| {
-            v.split(',').map(|p| { let (a, b) = p.split_once(':').unwrap(); (a.parse().unwrap(), b.parse().unwrap()) }).collect()
-        })
-    });
-    if t.is_empty() {
-        return 1.0 / (1.0 + (miles / 300.0).same_powi(2));
-    }
-    let k = t.iter().position(|x| x.0 >= miles).unwrap_or(t.len());
-    if k == 0 { return t[0].1; }
-    if k == t.len() { return t[k - 1].1; }
-    let (a, b) = (t[k - 1], t[k]);
-    a.1 + (b.1 - a.1) * (miles - a.0) / (b.0 - a.0)
+    0.5 / (1.0 + (miles / DRIVE).same_powi(2)) + 0.5 * (1.0 - miles / ACROSS).max(0.0)
 }
 
-fn old_near(w: &World, p: &Person, j: usize) -> f64 {
-    if knob(6) == 0.0 { return 0.0; }
-    let Some(c) = p.college else { return 0.0 };
-    let c = &w.programs[c];
-    knob(6) * closeness(campus_miles(geo::campus(c.state, &c.city), &w.programs[j]))
+/// The miles that halve the drive's part of [`closeness`].
+const DRIVE: f64 = 300.0;
+/// The miles past which a school is as far away as any ([`closeness`]).
+const ACROSS: f64 = 2200.0;
+
+/// How much of its time a staff gives a boy on its board, 1 the typical
+/// signee's: more the closer he lives (the coach who can drive to his
+/// Friday game sees him ten times for every flight; `close` is
+/// [`closeness`]), and a little more in the school's own state, whose high
+/// school coaches it can't afford to lose. It sizes the bond its coaches
+/// build with him (`fortunes::HC_BOND`), and the coordinator's map reads
+/// the same ([`NEAR_BOND`]).
+///
+/// Until 2026-12-29 (lane RW4) it was 1.4 inside the state line and 0.85
+/// outside it, whatever the miles (fix list 2.5). When lane P3 made the
+/// bond four times as big, that step at the border grew with it to 0.3
+/// appeal points, twice all the miles from home together, and nothing about
+/// the boy faded it: five-stars signed in their own state 52% of the time
+/// (real 40%). Sized so the typical signee's time is what it was. Proposed,
+/// not confirmed.
+fn staff_time(close: f64, own_state: bool) -> f64 {
+    STAFF_ANYWHERE + STAFF_NEAR * close + if own_state { STAFF_OWN_STATE } else { 0.0 }
 }
 
-/// SCRATCH: within `miles` of his town (or his state's center, as main).
+const STAFF_ANYWHERE: f64 = 0.6;
+const STAFF_NEAR: f64 = 0.65;
+const STAFF_OWN_STATE: f64 = 0.2;
+
+/// What living next door to a school is worth to it over living across the
+/// country, and what its own state adds, in the bond its staff builds
+/// ([`staff_time`] at a typical staff's bond, 0.6 appeal points): the
+/// coordinator's map (`ground::staff::pull`) weighs it beside the boy's own
+/// want to be near home. Proposed, not confirmed.
+pub(crate) const NEAR_BOND: (f64, f64) = (0.6 * STAFF_NEAR, 0.6 * STAFF_OWN_STATE);
+
+/// Whether he lives within `miles` of a school, from his own town to its
+/// campus. Reading it state center to state center (until 2026-12-29, lane
+/// RW4) had a boy in El Paso next door to Houston and one in Jacksonville
+/// far from Georgia Southern.
 fn lives_near(schools: &[super::high_school::HighSchool], p: &Person, prog: &Program, miles: f64) -> bool {
-    if knob(10) == 0.0 { geo::miles(p.home_state, prog.state) <= miles } else { home_miles(schools, p, prog) <= miles }
-}
-
-/// SCRATCH knobs: distance size, stay-home, childhood, fade floor, fade offers, transfers' home.
-pub(crate) fn knob(k: usize) -> f64 {
-    static T: std::sync::OnceLock<[f64; 14]> = std::sync::OnceLock::new();
-    T.get_or_init(|| {
-        let mut x = [1.0, 1.0, 1.0, 0.3, 4.0, 1.0, 0.0, 0.85, 0.0, 0.55, 0.0, 0.0, 1.0, 1.0];
-        if let Ok(v) = std::env::var("AFM_KNOBS") {
-            for (i, p) in v.split(',').enumerate() { x[i] = p.parse().unwrap(); }
-        }
-        x
-    })[k]
+    home_miles(schools, p, prog) <= miles
 }
 
 /// Miles from his home, his high school's town, to a program's campus
@@ -4598,7 +4615,7 @@ const HOME_FADE_OFFERS: f64 = 4.0;
 /// How much home pulls him, from the floor to 1 ([`HOME_FADE_FLOOR`]): his
 /// offers (the early ones and the last stage's) from power-conference
 /// programs outside his home state.
-pub(crate) fn home_weight(programs: &[Program], p: &Person, year: i32) -> f64 {
+pub(crate) fn home_weight(programs: &[Program], p: &Person, year: i32) -> Home {
     let mut seen: Vec<usize> = Vec::with_capacity(32);
     for j in p.cal.early_offers.iter().map(|o| o.0).chain(p.cal.offers.iter().copied()) {
         if !seen.contains(&j) {
@@ -4607,14 +4624,34 @@ pub(crate) fn home_weight(programs: &[Program], p: &Person, year: i32) -> f64 {
     }
     let away =
         seen.iter().filter(|&&j| programs[j].state != p.home_state && programs[j].power_conference(year)).count();
-    home_fade(away as f64)
+    let fade = home_fade(away as f64);
+    Home { miles: fade, ties: fade }
 }
+
+/// How much home pulls a player choosing a school, against a recruit nobody
+/// courts from far away (1): the miles, and his ties there (his pull to
+/// stay in his state and the team he grew up with).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Home {
+    pub miles: f64,
+    pub ties: f64,
+}
+
+/// Home for a transfer (recruit weights lane RW4). A staff that lands him
+/// in two weeks has no year of short drives to build on, so the miles are
+/// his alone to weigh, and he weighs them twice as hard as a recruit does;
+/// the ties of the boy he was count for less, since he has lived away from
+/// them. Before (1 and 1) he read the state line above all: of two schools
+/// as far from home the one in his state was 3.6 times as likely (real
+/// 2.3), while one past 1,800 miles lost a fifth against one at 600 (real
+/// three fifths). Proposed, not confirmed.
+pub(crate) const TRANSFER_HOME: Home = Home { miles: 2.0, ties: 0.6 };
 
 /// How much home pulls a recruit who holds this many offers from power
 /// programs outside his home state ([`home_weight`]'s curve; national
 /// recruiting NR1 reads a typical kid's by his stars).
 pub(crate) fn home_fade(away: f64) -> f64 {
-    knob(3) + (1.0 - knob(3)) * (-away / knob(4)).same_exp()
+    HOME_FADE_FLOOR + (1.0 - HOME_FADE_FLOOR) * (-away / HOME_FADE_OFFERS).same_exp()
 }
 
 /// What a program's level and name are worth to a recruit with these
@@ -4653,7 +4690,7 @@ fn utility(
     nil_offer: f64,
     eval_rank: f64,
     room: f64,
-    home: f64,
+    home: Home,
 ) -> f64 {
     let fits = super::systems::fits(&p.player, p.player.position, norms);
     utility_fit(&fits, schools, p, wants, prog, year, nil_offer, eval_rank, room, home)
@@ -4671,7 +4708,7 @@ fn academics(p: &Person, prog: &Program) -> f64 {
 /// room read lane RR2: in place of the school-wide playing-time grade, which
 /// stays on the school's grades screen), `eval_rank` how high the staff has
 /// him (1 the top of its board). `home` is how much home still pulls him
-/// ([`home_weight`]; 1 for a transfer).
+/// ([`home_weight`]; [`TRANSFER_HOME`] for a transfer).
 #[allow(clippy::too_many_arguments)]
 fn utility_fit(
     fits: &super::systems::PerSystem,
@@ -4683,7 +4720,7 @@ fn utility_fit(
     nil_offer: f64,
     eval_rank: f64,
     room: f64,
-    home: f64,
+    home: Home,
 ) -> f64 {
     let close = closeness(home_miles(schools, p, prog));
     utility_near(close, fits, p, wants, prog, year, nil_offer, eval_rank, room, home)
@@ -4702,7 +4739,7 @@ fn utility_near(
     nil_offer: f64,
     eval_rank: f64,
     room: f64,
-    home: f64,
+    home: Home,
 ) -> f64 {
     let g = |c: GradeCat| prog.grades[c as usize] / 100.0;
     let news = p.bg.news;
@@ -4745,7 +4782,7 @@ fn utility_near(
         + super::capital::rooms::campus_life_want(p) * (g(GradeCat::CampusLife) - 0.77)
         + wants.prestige * prestige
         + money_w * money * 1.5
-        + home * close_w * close * knob(0) * if p.stage == Stage::College && !p.juco { knob(12) } else { 1.0 }
+        + home.miles * close_w * close
         + wants.playing_time * playing
         + wants.academics * academics
         + (wants.development + path_w) * development
@@ -4776,12 +4813,12 @@ fn utility_near(
     // (fix list 2.2, 2.3; the lean is proposed, not confirmed), both fading
     // as the country courts him (minor bug 89) and both as big as home is
     // to whoever decides (lane RW3, [`home_ties`]).
-    let ties = home * home_ties(close_w) * if p.stage == Stage::College && !p.juco { knob(13) } else { 1.0 };
+    let ties = home.ties * home_ties(close_w);
     if prog.state == p.home_state {
-        u += ties * p.stay_home * knob(1);
+        u += ties * p.stay_home;
     }
     if p.childhood_team.map(usize::from) == Some(prog.id) {
-        u += ties * CHILDHOOD_LEAN * knob(2);
+        u += ties * CHILDHOOD_LEAN;
     }
     if p.family.older_brother_at == Some(prog.id) {
         u += brother_pull(&p.family);
@@ -6633,7 +6670,7 @@ struct Offers<'a> {
     view: &'a RosterView,
     i: usize,
     fits: &'a super::systems::PerSystem,
-    home: f64,
+    home: Home,
     field: &'a TopTwo,
     year: i32,
     list: &'a [Stood],
@@ -8555,7 +8592,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         })
         .collect();
     // How much home still pulls each recruit (minor bug 89).
-    let home_w: Vec<f64> = pool.iter().map(|r| home_weight(programs, &w.people[r.person], year)).collect();
+    let home_w: Vec<Home> = pool.iter().map(|r| home_weight(programs, &w.people[r.person], year)).collect();
     // Where each recruit lives and where each campus is, looked up once:
     // how close the two are is read for every row of every board.
     let homes: Vec<(f64, f64)> = pool
@@ -8886,9 +8923,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                             + prog.head_coach.map_or(0.0, |c| super::folk::persona::manner::recruit_fit(w, c, p));
                         let pc_skill =
                             prog.position_coaches[group as usize].map_or(9.0, |c| w.coaches[c].ability().recruiting);
-                        // Most of a staff's recruiting time goes to its own state
-                        // (fix list 2.5; 1.4 against 0.85 is proposed, not confirmed).
-                        let effort = knob(7) + knob(8) * near(j, k) + if p.home_state == prog.state { knob(9) } else { 0.0 };
+                        // Most of a staff's recruiting time goes to the kids
+                        // it can drive to, its own state's first (fix list
+                        // 2.5, lane RW4).
+                        let effort = staff_time(near(j, k), p.home_state == prog.state);
                         // A hunter's head coach is on him (SK67): calls,
                         // home visits, his games; his other own targets
                         // get a little less of him.
@@ -13063,9 +13101,8 @@ fn suitors(
                     nil,
                     0.6,
                     room,
-                    knob(5),
+                    TRANSFER_HOME,
                 ) + fit
-                        + old_near(wr, p, j)
                         + o.bond
                         + bond
                         + old
@@ -13185,7 +13222,7 @@ fn suitors(
             // rate, and what any of them built recruiting him out of high
             // school, so a coach who lost him gets him back more often.
             let (calls, old) = super::fortunes::transfer_bond(wr, i, j);
-            let u = utility(norms, &wr.high_schools, p, &p.family.own_wants, &wr.programs[j], wr.year, nil, 0.6, room, knob(5))
+            let u = utility(norms, &wr.high_schools, p, &p.family.own_wants, &wr.programs[j], wr.year, nil, 0.6, room, TRANSFER_HOME)
                 + fit
                 + bond
                 + calls
@@ -13213,7 +13250,7 @@ fn bid_for(w: &World, i: usize, out: &mut [Suitor], money: &TransferMoney, norms
     let go_free = nil_go_free(w);
     let terms = |j: usize, role: PlayingTime, nil: f64| -> f64 {
         // The room's part is the same at any money, so it cancels.
-        utility(norms, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, nil, 0.6, 0.0, knob(5))
+        utility(norms, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, nil, 0.6, 0.0, TRANSFER_HOME)
             + money.extra(nil)
             + super::folk::dialogue::staff_call(w, i, j, role, nil)
     };
@@ -13374,7 +13411,7 @@ impl Purse {
 pub(crate) fn place_appeal(w: &World, fits: &super::systems::PerSystem, i: usize, j: usize) -> f64 {
     let p = &w.people[i];
     let room = super::spot_room::open(w, i, j);
-    utility_fit(fits, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, 0.0, 0.6, room, knob(5))
+    utility_fit(fits, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, 0.0, 0.6, room, TRANSFER_HOME)
 }
 
 /// [`TRANSFER_MONEY`] for one entrant: his seasons left, his play read
@@ -13703,8 +13740,18 @@ fn portal_ranked_hosts(
         let (was, role) = (r.2, r.3);
         let at = |x: f64| {
             // The room's part is the same at any money, so it cancels.
-            utility(shop.norms, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, x, 0.6, 0.0, knob(5))
-                + money.extra(x)
+            utility(
+                shop.norms,
+                &w.high_schools,
+                p,
+                &p.family.own_wants,
+                &w.programs[j],
+                w.year,
+                x,
+                0.6,
+                0.0,
+                TRANSFER_HOME,
+            ) + money.extra(x)
                 + super::folk::dialogue::staff_call(w, i, j, role, x)
         };
         r.1 += at(nil) - at(was);
@@ -16223,7 +16270,7 @@ fn six_parts(
     wants: &super::background::Wants,
     nil: f64,
     room: f64,
-    home: f64,
+    home: Home,
 ) -> [(f64, f64); 6] {
     let g = |c: GradeCat| prog.grades[c as usize] / 100.0;
     let close = closeness(home_miles(&w.high_schools, p, prog));
@@ -16258,7 +16305,7 @@ fn six_parts(
         name += FIVE_STAR_PULL * brand.same_powi(3) * lv;
     }
     [
-        (home * close_w * close * knob(0), close),
+        (home.miles * close_w * close, close),
         ((wants.playing_time + path_w) * playing, playing),
         (money_w * money * 1.5, money.min(1.0)),
         ((wants.development + path_w) * development - service, development.clamp(0.0, 1.0)),
@@ -16325,7 +16372,7 @@ pub(crate) fn portal_reasons(w: &World, i: usize) -> Vec<PortalReasons> {
         .iter()
         .map(|&(j, total, nil, role, _, fit, _)| {
             let room = super::spot_room::open(w, i, j);
-            let mut six = six_parts(w, p, &w.programs[j], &p.family.own_wants, nil, room, knob(5));
+            let mut six = six_parts(w, p, &w.programs[j], &p.family.own_wants, nil, room, TRANSFER_HOME);
             six[1].0 += fit;
             six[2].0 += money.extra(nil) + top_money(top_w, nil, field.other(j));
             let rest = total - six.iter().map(|x| x.0).sum::<f64>();
@@ -16363,7 +16410,7 @@ pub(crate) fn reason_weights(w: &World, i: usize) -> [f64; 6] {
     let news = p.bg.news;
     let (money_w, path_w) = money_weights(p, &wants, news);
     [
-        home_weight(&w.programs, p, w.year) * (wants.close_to_home + news.home_pull()),
+        home_weight(&w.programs, p, w.year).miles * (wants.close_to_home + news.home_pull()),
         wants.playing_time + path_w,
         money_w,
         wants.development + path_w,
@@ -17103,6 +17150,27 @@ mod tests {
         assert!(home.clone().count() > 0 && home.clone().all(|p| walks_on_at(p, iowa, 200.0, w.year)));
     }
 
+    /// Lane RW4: every mile past 1,000 still takes something from a school,
+    /// to about 2,200, and a staff's time follows the miles, not the state
+    /// line: a boy across the border counts for more than one across his
+    /// own big state.
+    #[test]
+    fn miles_count_across_the_whole_country() {
+        for m in 0..22 {
+            let (a, b) = (f64::from(m) * 100.0, f64::from(m + 1) * 100.0);
+            assert!(closeness(a) > closeness(b) + 0.02, "{a} to {b} miles");
+        }
+        assert!((closeness(0.0) - 1.0).abs() < 1e-12 && closeness(4_800.0) >= 0.0);
+        // From 1,000 miles to 2,000 costs more than 300 to 500 does.
+        let (far, near) = (closeness(1_000.0) - closeness(2_000.0), closeness(300.0) - closeness(500.0));
+        assert!((1.0..2.0).contains(&(far / near)), "{far:.3} against {near:.3}");
+        // Texarkana to Shreveport against El Paso to Houston.
+        assert!(staff_time(closeness(70.0), false) > staff_time(closeness(670.0), true));
+        // As far away, the state line adds less than the first 500 miles take.
+        let line = staff_time(0.5, true) - staff_time(0.5, false);
+        assert!(line > 0.0 && line < staff_time(closeness(0.0), false) - staff_time(closeness(500.0), false));
+    }
+
     /// Minor bug 255: a recruit reads a school's distance from his own town
     /// to its campus. A Jacksonville kid has Georgia Southern, about 150
     /// miles off, nearer than Miami, about 330, where reading every school
@@ -17123,7 +17191,7 @@ mod tests {
         assert!((90.0..160.0).contains(&gs), "Georgia Southern {gs:.0} miles");
         assert!((280.0..380.0).contains(&miami), "Miami {miami:.0} miles");
         assert!(uf < gs, "Florida {uf:.0} miles");
-        assert!(closeness(gs) > closeness(miami) + 0.3);
+        assert!(closeness(gs) > closeness(miami) + 0.2);
         // A school or town the tables lack reads his state's center.
         let center = home_place(&[], 0, fl);
         assert_eq!(center, (geo::STATE_CENTERS[fl].1, geo::STATE_CENTERS[fl].2));
@@ -17182,7 +17250,7 @@ mod tests {
                 view: &view,
                 i,
                 fits: &fits,
-                home: 1.0,
+                home: Home { miles: 1.0, ties: 1.0 },
                 field: &field,
                 year,
                 list: offers,
@@ -17244,7 +17312,18 @@ mod tests {
         let ties = |w: &mut World, want: f64| {
             let wants = super::super::background::Wants { close_to_home: want, ..base };
             let u = |w: &World| {
-                utility_fit(&fits, &w.high_schools, &w.people[i], &wants, &w.programs[j], w.year, 0.0, 0.5, 0.5, 1.0)
+                utility_fit(
+                    &fits,
+                    &w.high_schools,
+                    &w.people[i],
+                    &wants,
+                    &w.programs[j],
+                    w.year,
+                    0.0,
+                    0.5,
+                    0.5,
+                    Home { miles: 1.0, ties: 1.0 },
+                )
             };
             w.people[i].stay_home = 0.3;
             w.people[i].childhood_team = Some(u16::try_from(j).unwrap());
