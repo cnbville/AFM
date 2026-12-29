@@ -10,7 +10,7 @@ fn main() {
     let drafts: usize = a[2].parse().unwrap();
     let mut w = if a[1] == "new" {
         let w = World::new(WorldOptions { seed: 1009, scale: 0.02, history_years: 6, engine_from: Some(2100), ..Default::default() });
-        if let Some(p) = a.get(3) { afm_engine::save::write_world(&w, Path::new(p)).expect("write"); }
+        if let Some(p) = a.get(3) { afm_engine::save::write_world(&w, Path::new(p), "zz", "", None).expect("write"); }
         w
     } else {
         afm_engine::save::read_world(Path::new(&a[1])).expect("read")
