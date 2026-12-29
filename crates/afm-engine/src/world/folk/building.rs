@@ -34,6 +34,12 @@
 //!   people noticed at a stop you stood at is kept on him for every talk
 //!   with him (`noticed`).
 //!
+//! - **A lift he skipped is one he didn't have**: who missed a lift, was
+//!   late to one or went through the motions in it, and who wasn't in his
+//!   meeting, is your staff's own attendance record of the week
+//!   (`training::attend`), the one his growth and his readiness are read
+//!   from. No such sign is ever drawn for a man who was there.
+//!
 //! Only a read: nothing here changes the world, and a stop's moments are
 //! drawn from keyed rolls on the day, the stop and the man, so the same
 //! stop always shows the same moments. A cause comes up at most once a
@@ -47,6 +53,7 @@ use super::{Team, bonds, roll};
 use crate::calendar::{Date, Level, Zone};
 use crate::player::Trait;
 use crate::same::Same;
+use crate::training::attend::Miss;
 use crate::world::grades::TermKind;
 use crate::world::people::{Staffer, Who as Dept};
 use crate::world::{Stage, World};
@@ -66,6 +73,11 @@ pub const TEXTS: f64 = 0.25;
 /// The chance a cause comes up today: in its first week, then after.
 pub const FRESH: f64 = 0.5;
 pub const STALE: f64 = 0.25;
+/// The chance a session a man missed with nothing behind it comes up to
+/// you, and when it isn't his first in four weeks. With something behind it
+/// your staff always looks for you.
+pub const SKIPPED: f64 = 0.25;
+pub const AGAIN: f64 = 0.5;
 /// Grades that worry an academic adviser (a 2.3, the spec's example), and
 /// the dean's list.
 pub const BEHIND: f64 = 2.3;
@@ -221,6 +233,9 @@ pub enum Cause {
     /// He came by your office (or your classroom) with something ordinary
     /// (lane CD2, item 7): by his openness and his bond with you.
     DropBy,
+    /// He skipped a lift or a meeting, or gave a lift half of what he has,
+    /// with nothing your people know of behind it (`attend`).
+    Skipped(Miss),
 }
 
 /// What kind of thing a cause is, for who can see it and how it shows.
@@ -249,7 +264,7 @@ impl Cause {
             },
             Cause::Grades | Cause::DeansList => Sort::School,
             Cause::Hurt | Cause::Back => Sort::Body,
-            Cause::FirstStart | Cause::Scholarship => Sort::Football,
+            Cause::FirstStart | Cause::Scholarship | Cause::Skipped(_) => Sort::Football,
             Cause::Birthday | Cause::DropBy => Sort::News,
         }
     }
@@ -264,7 +279,7 @@ impl Cause {
             | Cause::Scholarship
             | Cause::Birthday
             | Cause::DropBy => true,
-            Cause::Grades | Cause::Hurt | Cause::FriendGone => false,
+            Cause::Grades | Cause::Hurt | Cause::FriendGone | Cause::Skipped(_) => false,
         }
     }
 
@@ -282,6 +297,7 @@ impl Cause {
             Cause::FriendGone => 7,
             Cause::Birthday => 8,
             Cause::DropBy => 9,
+            Cause::Skipped(_) => 10,
         }
     }
 
@@ -801,12 +817,17 @@ pub(crate) type Said = (&'static str, &'static str);
 
 /// Every way a sign can be said for this cause, seen by this eye.
 pub(crate) fn sayings(c: Cause, eye: Eye) -> &'static [Said] {
+    if let Cause::Skipped(m) = c {
+        return skipping(m, eye);
+    }
     match c.sort() {
         Sort::Personal => match eye {
             Eye::Strength => &[
-                ("missed the 6 AM lift", "you missed the 6 AM lift"),
-                ("went through the motions in the weight room", "you went through the motions in the weight room"),
-                ("was late to the lift, which isn't like him", "you were late to the lift"),
+                ("is keeping to himself between sets", "you were keeping to yourself between sets"),
+                (
+                    "hasn't said a word in the weight room all week",
+                    "you hadn't said a word in the weight room all week",
+                ),
             ],
             Eye::Adviser => &[
                 ("skipped class and his tutor", "you skipped class and your tutor"),
@@ -944,6 +965,36 @@ pub(crate) fn sayings(c: Cause, eye: Eye) -> &'static [Said] {
     }
 }
 
+/// What a session he skipped looks like to this eye.
+fn skipping(m: Miss, eye: Eye) -> &'static [Said] {
+    match m {
+        Miss::Away { lift: true, .. } if eye == Eye::Strength => {
+            &[("missed the 6 AM lift", "you missed the 6 AM lift")]
+        }
+        Miss::Away { lift: true, .. } => &[("wasn't at the lift", "you weren't at the lift")],
+        Miss::Away { .. } => &[("wasn't in his position meeting", "you weren't in your position meeting")],
+        Miss::Late => &[("was late to the lift", "you were late to the lift")],
+        Miss::Loose => {
+            &[("went through the motions in the weight room", "you went through the motions in the weight room")]
+        }
+    }
+}
+
+/// How a session he skipped looks from here to this eye, or None when he
+/// wouldn't know: the strength coach has the weight room's list wherever he
+/// is, his position coach the meeting's, and you see who isn't at a lift you
+/// are at.
+fn skipped_at(m: Miss, eye: Eye, here: Place) -> Option<Miss> {
+    let lifts = matches!(here, Place::WeightRoom | Place::MorningLifts | Place::AfterSchoolLift | Place::EarlyFilm);
+    let lift = !matches!(m, Miss::Away { lift: false, .. });
+    match (eye, m) {
+        (Eye::Strength, _) if lift => Some(m),
+        (Eye::You | Eye::Coach, _) if lift && lifts => Some(m),
+        (Eye::Coach, Miss::Away { room: true, .. }) => Some(Miss::Away { lift: false, room: true }),
+        _ => None,
+    }
+}
+
 /// The sign one roll picks.
 fn sign(c: Cause, eye: Eye, k: u64) -> Said {
     let all = sayings(c, eye);
@@ -958,6 +1009,7 @@ fn today_chance(c: Cause, since: Date, today: Date) -> f64 {
         // already (`drop_by`).
         Cause::Birthday | Cause::DropBy => 1.0,
         Cause::Grades | Cause::Hurt => STALE * 0.5,
+        Cause::Skipped(_) => SKIPPED,
         _ if since.days_to(today) <= 7 => FRESH,
         _ => STALE,
     }
@@ -988,18 +1040,39 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
         if drop_by(w, i, today, close) {
             fs.push((Cause::DropBy, today));
         }
-        for (c, since) in fs {
+        // A lift or a meeting he skipped today, by your staff's record, and
+        // the freshest thing in his life that may be behind it.
+        let mut all: Vec<(Cause, Date, Option<Miss>)> = fs.into_iter().map(|(c, since)| (c, since, None)).collect();
+        if let Some(m) = w.training.missed_on(id, today) {
+            let behind = (0..all.len()).filter(|&x| all[x].0.sort() == Sort::Personal).max_by_key(|&x| (all[x].1, x));
+            match behind {
+                Some(x) => all[x].2 = Some(m),
+                None => all.push((Cause::Skipped(m), today, Some(m))),
+            }
+        }
+        for (c, since, miss) in all {
             let k = (today.0 as u64) << 40 ^ (id as u64) << 12 ^ c.code();
             // Does it come up today, and where?
-            if roll(w, 0xB01D_0001, k) >= today_chance(c, since, today) {
+            let comes = match (c, miss) {
+                (Cause::Skipped(_), _) if w.training.skips_before(id, today) => AGAIN,
+                (Cause::Skipped(_), _) => SKIPPED,
+                (_, Some(_)) => 1.0,
+                _ => today_chance(c, since, today),
+            };
+            if roll(w, 0xB01D_0001, k) >= comes {
                 continue;
             }
             // A drop-by comes to your door himself: wherever you have one
             // today.
             let door = c == Cause::DropBy;
-            let sees = |e: Eye| c.seen_by(e) && (e != Eye::Himself || trusts_you);
+            let sees = |e: Eye, at: Place| match miss {
+                Some(m) => skipped_at(m, e, at).is_some(),
+                None => c.seen_by(e) && (e != Eye::Himself || trusts_you),
+            };
             let can: Vec<usize> = (0..6)
-                .filter(|&x| if door { places[x].door().is_some() } else { places[x].eyes().iter().any(|&e| sees(e)) })
+                .filter(|&x| {
+                    if door { places[x].door().is_some() } else { places[x].eyes().iter().any(|&e| sees(e, places[x])) }
+                })
                 .collect();
             if can.is_empty() {
                 continue;
@@ -1031,7 +1104,7 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
                 continue;
             }
             // Who notices it there, and does the sign reach you?
-            let eyes: Vec<Eye> = here.eyes().iter().copied().filter(|&e| sees(e)).collect();
+            let eyes: Vec<Eye> = here.eyes().iter().copied().filter(|&e| sees(e, here)).collect();
             let e = eyes[(roll(w, 0xB01D_0003, k) * eyes.len() as f64) as usize % eyes.len()];
             let (by, chance) = if e == Eye::Himself {
                 // He tells you himself, rarely: more the closer he is.
@@ -1047,7 +1120,8 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
                 let years = today.parts().0 - w.people[i].born.parts().0;
                 (format!("{name} turns {years} today."), format!("you turned {years}"))
             } else {
-                let (his, yours) = sign(c, e, (roll(w, 0xB01D_0006, k) * 1e6) as u64);
+                let shown = miss.and_then(|m| skipped_at(m, e, here)).map_or(c, Cause::Skipped);
+                let (his, yours) = sign(shown, e, (roll(w, 0xB01D_0006, k) * 1e6) as u64);
                 (format!("{name} {his}."), yours.to_string())
             };
             let m = Moment {
@@ -1065,9 +1139,14 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
                 checked,
                 yours: hard(c) && trusts_you && !checked && talked.is_none_or(|t| t < since),
             };
-            // Hard first, then the freshest.
-            let weight =
-                if m.hard { 2.0 } else { 1.0 } - since.days_to(today) as f64 / 365.0 + roll(w, 0xB01D_0005, k) * 0.01;
+            // Hard first, then the freshest; a session skipped for no reason
+            // your people know of after what is going on in a man's life.
+            let first = match c {
+                _ if m.hard => 2.0,
+                Cause::Skipped(_) => 0.5,
+                _ => 1.0,
+            };
+            let weight = first - since.days_to(today) as f64 / 365.0 + roll(w, 0xB01D_0005, k) * 0.01;
             moments.push((weight, m));
         }
     }

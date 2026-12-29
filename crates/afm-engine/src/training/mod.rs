@@ -18,6 +18,7 @@
 //! his season row gets the rating he really ended on.
 
 pub mod across;
+pub mod attend;
 pub mod days;
 pub mod deals;
 pub mod hours;
