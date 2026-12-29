@@ -248,7 +248,10 @@ fn the_tallies_only_watch_and_add_up() {
         let t: tally::trends::Season = file::decode(r).expect("a trends row");
         trended[t.level as usize] += 1;
         if let Some((n, h, wt)) = t.sizes.iter().map(|x| x.0).next().and_then(|p| t.size_of(&[p])) {
-            assert!(n > 0.0 && (60.0..84.0).contains(&h) && (140.0..400.0).contains(&wt), "{n} {h} {wt}");
+            // Inches and pounds. A high school's only man at a spot can be a
+            // boy of 14 who is still growing: one in twenty real ones stands
+            // under five feet.
+            assert!(n > 0.0 && (54.0..84.0).contains(&h) && (140.0..400.0).contains(&wt), "{n} {h} {wt}");
             sized += 1;
         }
         if t.level == Level::Hs as u8 {

@@ -81,4 +81,4 @@ Read in the same worlds, before the change:
 | Defensive tackle | 26.8 | 26.7 | 13.3 | 12.2 |
 | Edge | 26.8 | 26.2 | 13.7 | 7.8 |
 
-None of them has the extra year and a half. Receivers, tight ends and safeties share the other half of the cause, learning too long, at a third of the size. Edge rushers are wrong the other way: men of 31 or older play half of what real ones do. Not touched here.
+None of them has the extra year and a half. Receivers, tight ends and safeties share the other half of the cause, learning too long, at a third of the size. Edge rushers are wrong the other way: men of 31 or older play half of what real ones do. Not touched here. Taken up on 2026-12-29 in `old-veterans.md`.

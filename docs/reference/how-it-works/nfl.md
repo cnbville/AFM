@@ -1,5 +1,7 @@
 # The living NFL: how it works today
 
+Who walks away at the Super Bowl (`pro::walks_away`) over main 9e58360 on 2026-12-29, before it merged.
+
 Who starts at quarterback in a standard career (`pro::belief`) over main 1af96f6 on 2026-12-28, before it merged.
 
 When a rookie deal may be reopened (`pro/reopen.rs`) over main 5207113c on 2026-12-25, before it merged.
@@ -392,11 +394,13 @@ A pro who wants out (`world/pro/asks.rs`, `ProCareer::ask` and `wants_out`; buil
 - **At the Super Bowl** (`world/pro/mod.rs`, `season_end`): typical age = `career::retire_age` (QB 35, RB 29, WR/EDGE/LB/CB/S 30, TE/DT 31, OT/IOL 32, K/P/LS 37) + 0.8 x longevity + 0.2 x (love - 10) - 0.3 x (wear - 6, if positive).
   - Chance = (0.008 + 0.5 / (1 + e^(-(age - typical)/1.3))) x standing, plus 0.08 for each year past typical + 4, all x the hold.
   - The hold (minor bug 147): e^(-60 x next year's pay / next year's cap x worn), worn = clamp(1 - (age - typical)/4, 0, 1). A man owed a big next year rarely walks away; four years past his usual end the hold is gone.
-  - Standing: 0.35 if overall ≥ 85, 0.6 if ≥ 78, else 1. It rises toward 1 once he is 2+ years past typical.
+  - Standing, a standard career (2026-12-29, sizes proposed, not confirmed): by his place at his position among everyone on a club, as a share of the league's starting jobs there (0.5 is the middle starter, 1 the last; `places`, `walks_away`). 0.35 in the best quarter of the starters (`STAR`), up to 0.6 at the last starter, 1 for a man half the league's jobs further down (`LOST_JOB`, 1.5). A man with a starting job also has a usual age of 32 at least (`STARTER_WALKS`), sliding back to his position's own as he loses it. So a good edge rusher goes on as long as a good tackle: real regulars leave alike at every position (10 of 100 at 29 or 30, 14 at 31 or 32, 28 later).
+  - Standing, quarterbacks and every man in an Open career: 0.35 if overall ≥ 85, 0.6 if ≥ 78, else 1. It was everyone's until 2026-12-29. The typical starting edge rusher rates 78 and the typical starting tackle 84, so good edge rushers left like men without a job (`docs/trials/old-veterans.md`).
+  - Standing rises toward 1 once he is 2+ years past typical.
   - A star's announced farewell season always ends the career (`stories::careers`).
   - Unsigned free agents are not rolled here.
 - **Unsigned, weekly in season**: chance = 0.03 + 0.05 x (1 - call) + 0.01 a year past 28 + 0.02 x rich - 0.004 x (love - 10) - 0.01 x (1 - family money), clamped 0.005-0.4. Sharpness falls 0.02 + 0.002 x (10 - work ethic) a week, floor 0.4 (`world/pro/mod.rs`, `unsigned_week`).
-- **What it reads**: age, position, longevity, love of the game, wear, overall, next year's pay (rostered), earnings (unsigned only). What it does not read: mood, team.
+- **What it reads**: age, position, longevity, love of the game, wear, overall (standard careers: his place at his position), next year's pay (rostered), earnings (unsigned only). What it does not read: mood, team.
 - A retiring player under contract leaves his proration as dead money. His Hall of Fame case is filed (`world/pro/mod.rs`, `retire`).
 
 ## Other leagues

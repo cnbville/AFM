@@ -330,11 +330,13 @@ impl Train {
     pub(crate) fn ctx(&self, p: &Player, focus: Option<Focus>, project: Option<Attr>) -> GrowthCtx {
         let y = &self.year;
         let personality = &p.personality;
+        let pro_lesson = crate::development::pro_lesson(p, self.position(), self.level(), true);
         GrowthCtx {
             project,
             aptitude: crate::development::aptitude_lean(personality.traits.aptitude),
             level: self.level(),
-            pro_lesson: crate::development::pro_lesson(p, self.position(), self.level(), true),
+            pro_lesson,
+            feet_lesson: crate::development::feet_lesson(self.position(), pro_lesson),
             cost_mask: project.map_or(0, |a| crate::progression::cost_mask(self.position(), a)),
             coaching_boost: 0.5 + y.coach as f64 / 250.0,
             physical_boost: 0.5 + if y.pcoach == 0 { y.coach } else { y.pcoach } as f64 / 250.0,

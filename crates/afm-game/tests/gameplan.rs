@@ -187,8 +187,10 @@ fn the_game_plan_from_the_identity_to_game_day() {
     let dir = std::env::temp_dir().join(format!("afm-gameplan-{}", std::process::id()));
     let mut g = Game::new(dir.clone());
     common::build_world(&mut g, json!({ "seed": 13, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
-    // The best job whose two coordinators are in place: a head coach hired
-    // in late January can still be searching for his in February.
+    // The best job whose two coordinators are in place and coached last
+    // season there: a head coach hired in late January can still be searching
+    // for his in February, and the men he brought in this winter leave the
+    // day you start (`staff::held_for_you`), so their seats would be empty.
     let jobs = ok(&mut g, "jobs", json!({ "level": "college" }));
     let job = jobs["jobs"]
         .as_array()
@@ -197,11 +199,15 @@ fn the_game_plan_from_the_identity_to_game_day() {
         .map(|j| j["ref"].clone())
         .find(|r| {
             let staff = ok(&mut g, "staff", r.clone());
-            ["Offensive coordinator", "Defensive coordinator"]
-                .iter()
-                .all(|role| staff["rows"].as_array().unwrap().iter().any(|x| x["role"] == *role))
+            ["Offensive coordinator", "Defensive coordinator"].iter().all(|role| {
+                staff["rows"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|x| x["role"] == *role && x["since"].as_i64().is_some_and(|y| y < 2026))
+            })
         })
-        .expect("a college job with both coordinators");
+        .expect("a college job with both coordinators from last season");
     ok(
         &mut g,
         "start_career",
