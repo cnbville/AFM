@@ -1,5 +1,6 @@
 // SCRATCH: where each class's four-stars start, and how far walk-ons come. js4 <seed> <last season>
-use afm_engine::world::{Division, World, WorldOptions};
+use afm_engine::world::data::Division;
+use afm_engine::world::{World, WorldOptions};
 use std::collections::BTreeMap;
 fn main() {
     let a: Vec<String> = std::env::args().collect();
