@@ -137,6 +137,7 @@ jobs:
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/young.py $SEASONS "${arms[@]}" | tee -a risers.txt
           elif [ "$CHECK" = misses ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/filled.py 2027 "${SEASONS#* }" "${pros[@]}" | tee risers.txt
+            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/holds.py $SEASONS "${pros[@]}" | tee -a risers.txt
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/misses.py $SEASONS "${arms[@]}" | tee -a risers.txt
           elif [ "$CHECK" = playing ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/playing_time.py $SEASONS "${arms[@]}" | tee risers.txt
