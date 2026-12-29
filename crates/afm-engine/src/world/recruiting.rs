@@ -4451,11 +4451,16 @@ fn old_near(w: &World, p: &Person, j: usize) -> f64 {
     knob(6) * closeness(campus_miles(geo::campus(c.state, &c.city), &w.programs[j]))
 }
 
+/// SCRATCH: within `miles` of his town (or his state's center, as main).
+fn lives_near(schools: &[super::high_school::HighSchool], p: &Person, prog: &Program, miles: f64) -> bool {
+    if knob(10) == 0.0 { geo::miles(p.home_state, prog.state) <= miles } else { home_miles(schools, p, prog) <= miles }
+}
+
 /// SCRATCH knobs: distance size, stay-home, childhood, fade floor, fade offers, transfers' home.
 pub(crate) fn knob(k: usize) -> f64 {
-    static T: std::sync::OnceLock<[f64; 7]> = std::sync::OnceLock::new();
+    static T: std::sync::OnceLock<[f64; 11]> = std::sync::OnceLock::new();
     T.get_or_init(|| {
-        let mut x = [1.0, 1.0, 1.0, 0.3, 4.0, 1.0, 0.0];
+        let mut x = [1.0, 1.0, 1.0, 0.3, 4.0, 1.0, 0.0, 0.85, 0.0, 0.55, 0.0];
         if let Ok(v) = std::env::var("AFM_KNOBS") {
             for (i, p) in v.split(',').enumerate() { x[i] = p.parse().unwrap(); }
         }
@@ -6108,7 +6113,7 @@ fn plan_visits(w: &World, i: usize, c: &VisitDay) -> Option<VisitPlan> {
             if !periods[j].unofficial_visits() {
                 continue;
             }
-            if geo::miles(p.home_state, w.programs[j].state) <= 250.0 && key_uniform(seed ^ 2 ^ j as u64, id) < 0.25 {
+            if lives_near(&w.high_schools, p, &w.programs[j], 250.0) && key_uniform(seed ^ 2 ^ j as u64, id) < 0.25 {
                 new.push((j, Visit::Unofficial));
                 break;
             }
@@ -6117,7 +6122,7 @@ fn plan_visits(w: &World, i: usize, c: &VisitDay) -> Option<VisitPlan> {
     if drop_day && senior {
         for &j in p.cal.offers.iter().filter(|&&j| Some(j) != vj && periods[j].off_campus()) {
             let committed = p.cal.commit.is_some_and(|c| c.0 == j);
-            let near = geo::miles(p.home_state, w.programs[j].state) <= 250.0;
+            let near = lives_near(&w.high_schools, p, &w.programs[j], 250.0);
             if (near || committed) && key_uniform(seed ^ 3 ^ j as u64, id) < if committed { 0.4 } else { 0.2 } {
                 new.push((j, Visit::DropIn));
             }
@@ -6129,7 +6134,7 @@ fn plan_visits(w: &World, i: usize, c: &VisitDay) -> Option<VisitPlan> {
                 continue;
             }
             let committed = p.cal.commit.is_some_and(|c| c.0 == j);
-            let near = geo::miles(p.home_state, w.programs[j].state) <= 400.0;
+            let near = lives_near(&w.high_schools, p, &w.programs[j], 400.0);
             let chance = if committed {
                 0.08
             } else if near && p.stars >= 3 {
@@ -8869,7 +8874,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                         // more and for less (T5.3).
                         let contact = p.cal.visits.iter().filter(|v| v.0 == j).count().min(5) as f64;
                         let visited =
-                            official.contains(&j) || contact > 0.0 || geo::miles(p.home_state, prog.state) <= 250.0;
+                            official.contains(&j) || contact > 0.0 || lives_near(&w.high_schools, p, prog, 250.0);
                         let group = super::coach::Group::of(p.player.position);
                         // C8: a famous name pulls recruits too.
                         let hc_skill = prog.head_coach.map_or(9.0, |c| super::fortunes::head_skill(w, c))
@@ -8883,7 +8888,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                             prog.position_coaches[group as usize].map_or(9.0, |c| w.coaches[c].ability().recruiting);
                         // Most of a staff's recruiting time goes to its own state
                         // (fix list 2.5; 1.4 against 0.85 is proposed, not confirmed).
-                        let effort = if p.home_state == prog.state { 1.4 } else { 0.85 };
+                        let effort = knob(7) + knob(8) * near(j, k) + if p.home_state == prog.state { knob(9) } else { 0.0 };
                         // A hunter's head coach is on him (SK67): calls,
                         // home visits, his games; his other own targets
                         // get a little less of him.
