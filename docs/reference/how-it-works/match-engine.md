@@ -1,5 +1,7 @@
 # Match engine: how it works today
 
+The moments after a catch (`game/sim.rs`, `CATCH_GRAB`, `FRESH_CATCH_MOVE`) checked over main 7b8ce4f on 2026-12-28, before it merged.
+
 How fast receivers, the men who cover them and pursuers run (`game/scrimmage.rs`, `ROUTE_PACE`, `RELEASE`, `run_pace`, `FIELD_PACE`, `BREAK_PACE`, `DEEP_DROP`, `SNAP_SEEN`; `game/sim.rs`, `Agent::steer_at`, `PURSUE_PACE`; the route speed lane) checked over main 70a1f4c3 on 2026-12-27, before it merged.
 
 How staffs seat the Mike, the Will and the Sam (`spots.rs`, `job_worth`; `game/flow.rs`, `Side::new`) checked over main 188d9cb3 on 2026-12-27, before it merged.
@@ -578,7 +580,8 @@ What it reads: Ball Carrier Vision, his speed and cut, the Patience, Bounce and 
 
 - YAC = the spot minus where he caught it; yards before contact = first contact minus the line, as the charting keeps it: the first hit that held or, sooner, a missed dive at his legs from the side or behind (the tackler more than about 73 degrees off his path, `head_on` under 0.3), which got a hand on him; a head-on miss is his move and nobody touched him (`game/sim.rs`, `Notes::touched`, `first_hit`; `game/scrimmage.rs`, `run_snap`; realism audit item 3, 2026-11-26: PFR's yards before contact, charted by SIS, run to the first touch). Only the book reads it. The replay's spot for a fumble it rules down by contact reads the first hit that held (`SnapResult::before_hit`, `Notes::first_contact`; `game/flow.rs`, `officiate`).
 - After the catch he keeps his speed from the route and runs with the same path choice and tackling checks as any carrier (`run_snap`; `game/sim.rs`, `run_carrier`, `tackles`). There is no separate YAC roll.
-- Hit within 0.5 s of the catch (`FRESH_CATCH`) he hasn't turned upfield or got his feet under him: his move to make a tackler miss is 20 points short (`FRESH_CATCH_MOVE`) and once wrapped up he goes down 2.5 times as readily (`FRESH_CATCH_DOWN`; `game/sim.rs`, `tackles`, `fight_tick`; 2026-12-24, proposed, not confirmed: the catches that gain nothing after the catch went from 20% to about 26%, real NFL 25%).
+- Within 0.5 s of the catch (`FRESH_CATCH`) a defender has to get to him: he reaches 1.1 yards + 0.25 s of his closing speed, plus the same few inches for Tackling, arms and Dynamic Links as in any tackle (`CATCH_GRAB`; `game/sim.rs`, `tackles`; 2026-12-28, proposed, not confirmed). He can't lunge or dive from 1.6 to 2.4 yards as at a runner he has lined up. Real tacklers first touch a receiver at 0.86 yards (NFL tracking 2022, `data/real-world/after_catch.json`). Hit that soon he hasn't turned upfield: his move to make a tackler miss is 20 points short (`FRESH_CATCH_MOVE`). Measured with `catch_check`.
+- A catch in the end zone has no yards after it (`game/scrimmage.rs`, `run_snap`).
 
 ## Defense bodies (safeties A-E, corners C1-C5, linebackers L1-L4)
 

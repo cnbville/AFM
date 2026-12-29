@@ -20,12 +20,21 @@ fn ok(g: &mut Game, cmd: &str, args: Value) -> Value {
 }
 
 /// A day at a time to the morning of your next game (each day's first
-/// stop names what the day holds).
+/// stop names what the day holds). This world is so small that a small
+/// college on your schedule can have too few men to dress 30, and such a
+/// game is played off the engine: the day plays it and the next one is
+/// yours.
 fn to_game_morning(g: &mut Game) {
     for _ in 0..400 {
         let r = ok(g, "day", json!({}));
         if r["morning"] == json!(true) && r["why"][0]["text"].as_str().is_some_and(|t| t.starts_with("Game day")) {
-            return;
+            let w = g.world.as_ref().unwrap();
+            if w.seat_setup_today().is_some() {
+                return;
+            }
+            let opp = plans::next_game(w).expect("today's game").opp;
+            let men = w.programs[opp].roster.len();
+            assert!(men < 40, "no game to play against {} and its {men} men", w.program_name(opp));
         }
     }
     panic!("never reached a game morning");

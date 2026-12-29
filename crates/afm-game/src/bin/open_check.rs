@@ -10,7 +10,8 @@
 //! an open career's forecast) and how that moved on the year: people keep a
 //! fair picture of a man as long as it holds on average. It counts each
 //! level's stars too: the men at or above the mark its best 1% reach on the
-//! first day, which is the same day in both arms. The open arm also prints the
+//! first day, which is the same day in both arms. On January 1 and July 31 it
+//! prints how strong each position is at each level. The open arm also prints the
 //! hours men put in on their own, what they are worth to what they learn and
 //! what moves them (`training::hours`).
 //!
@@ -432,6 +433,40 @@ fn spots(now: &Men, before: &Men) {
     }
 }
 
+/// How strong the men of each position are at each level, upper body and legs,
+/// each with how far apart they stand: on January 1, and on the last day of
+/// July, when the football year's lifting is done.
+fn lifts(w: &World) {
+    let mut men: BTreeMap<(Position, &str), Vec<[f64; 2]>> = BTreeMap::new();
+    for p in &w.people {
+        if let Some(level) = level(w, p) {
+            let at = |a| p.player.attributes.get(a);
+            let strong = [at(Attr::Strength), at(Attr::LowerBody)];
+            men.entry((p.player.position, level)).or_default().push(strong);
+            men.entry((p.player.position, "all")).or_default().push(strong);
+        }
+    }
+    let levels: BTreeSet<&str> = men.keys().map(|k| k.1).collect();
+    println!("strength on {}: upper body (spread), legs (spread)", w.today);
+    println!("      {}", levels.iter().map(|l| format!("{l:<24}")).collect::<Vec<_>>().join(" "));
+    for pos in Position::ALL {
+        let cells: Vec<String> = levels
+            .iter()
+            .map(|l| {
+                let there = men.get(&(pos, *l)).map_or(&[][..], |v| v.as_slice());
+                let n = there.len().max(1) as f64;
+                let read = [0, 1].map(|k| {
+                    let mean = there.iter().map(|x| x[k]).sum::<f64>() / n;
+                    let apart = (there.iter().map(|x| (x[k] - mean).same_powi(2)).sum::<f64>() / n).sqrt();
+                    format!("{mean:>5.2} ({apart:>4.1})")
+                });
+                format!("{} {}", read[0], read[1])
+            })
+            .collect();
+        println!("{:<5} {}", format!("{pos}"), cells.join("  "));
+    }
+}
+
 /// A man as his work of the year left him: his level and spot, and every
 /// skill his spot's work trains, how good he is at it and how many times as
 /// often as the usual man of his level he used it a snap. No uses for a man
@@ -748,6 +783,9 @@ fn main() {
             }
         }
         if !first && w.today.year() == year {
+            if (w.today.month(), w.today.day()) == (7, 31) {
+                lifts(w);
+            }
             if (w.today.month(), w.today.day()) == (4, 20)
                 && let Some(f) = &mut class
             {
@@ -841,6 +879,7 @@ fn main() {
             .collect();
         println!("stars: {}", stars.join(", "));
         spots(&now, &before);
+        lifts(w);
         if engine {
             let work = workers(w);
             playstyles(&w.today.to_string(), &work, &worked, skills.as_mut());

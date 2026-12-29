@@ -9,7 +9,7 @@
 //!   fit_check run <fbs|nfl|hs|fcs> [games] [seed] [out] [arms]
 //!   fit_check read <run folder>
 //!   fit_check repeat <label=folder> <label=folder> ...
-//!   fit_check values <fbs|nfl|hs|fcs> [games] [seed] [out]
+//!   fit_check values <fbs|nfl|hs|fcs> [games] [seed] [out] [men]
 //!   fit_check backers play <fbs|nfl|hs|fcs> <games> <seed> <out>
 //!   fit_check backers table <data file> <folders...>
 //!   fit_check option <fbs|nfl|hs|fcs> [games] [seed] [out]
@@ -50,7 +50,9 @@
 //! job, for the world's fit scores (`afm_tools::fit::values`): defaults
 //! 100,000 games on seed 151 at FBS (161 at the NFL) into
 //! `fit-out/values-<level>-<seed>`; copy its `fit_values.csv` to
-//! `crates/afm-engine/data/`. `option` prices the triple option alone the
+//! `crates/afm-engine/data/`. With men named (`FB`, or several with commas)
+//! only they move, for a man on the field too seldom to read in a run that
+//! moves everybody: his rows go in the table in place of that run's. `option` prices the triple option alone the
 //! same way and writes its rows, `option_values.csv`, for the end of that
 //! table (the common offenses keep theirs). `world` (lane SF11) builds a small world on
 //! the stand-in games (defaults scale 0.25, 6 years, seed 301) and prints how
@@ -111,7 +113,7 @@ fn usage() -> ! {
     eprintln!(
         "usage:\n  fit_check list [fbs|nfl|hs|fcs] [arms]\n  fit_check run <fbs|nfl|hs|fcs> [games] [seed] [out] [arms]\n  \
          fit_check read <run folder>\n  fit_check repeat <label=folder> <label=folder> ...\n  \
-         fit_check values <fbs|nfl|hs|fcs> [games] [seed] [out]\n  \
+         fit_check values <fbs|nfl|hs|fcs> [games] [seed] [out] [men]\n  \
          fit_check backers play <fbs|nfl|hs|fcs> <games> <seed> <out>\n  \
          fit_check backers table <data file> <folders...>\n  \
          fit_check option <fbs|nfl|hs|fcs> [games] [seed] [out]\n  \
@@ -224,7 +226,9 @@ fn main() {
             let seed: u32 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(if nfl { 161 } else { 151 });
             let out: PathBuf =
                 args.get(5).map(PathBuf::from).unwrap_or_else(|| format!("fit-out/values-{}-{seed}", args[2]).into());
-            if let Err(e) = fit::values::run(level, games, seed, &out) {
+            let men: Vec<String> =
+                args.get(6).map(|m| m.split(',').map(|r| r.trim().to_string()).collect()).unwrap_or_default();
+            if let Err(e) = fit::values::run(level, games, seed, &out, &men) {
                 eprintln!("{e}");
                 std::process::exit(1);
             }

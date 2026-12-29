@@ -25,7 +25,7 @@ use std::collections::HashMap;
 use rayon::prelude::*;
 
 use crate::attributes::Attr;
-use crate::development::{SeasonContext, develop_season};
+use crate::development::{SeasonContext, develop_season, later_years};
 use crate::player::{Level, PlayingTime};
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
@@ -62,23 +62,25 @@ type Row = (f64, f64, [f64; 6]);
 #[derive(Clone, Debug, Default)]
 pub struct PhysFit {
     pub cells: HashMap<(u32, u8), Cell>,
+    /// An open career's, where bodies keep the profile's ages.
+    open: bool,
 }
 
 /// The age a pro's body reads as: a position ages its bodies up to a year
-/// and a half early or late (`PositionProfile::body_aging_offset`), so a
-/// tackle of 30 is fitted with the men whose bodies are as old as his.
-pub fn body_age(age: u32, tier: u8, pos: Position) -> u32 {
+/// and a half early or late (`development::later_years`), so a tight end of
+/// 30 is fitted with the men whose bodies are as old as his.
+fn body_age(age: u32, tier: u8, pos: Position, open: bool) -> u32 {
     if tier < 2 {
         return age;
     }
-    (age as f64 - pos.profile().body_aging_offset).round().max(14.0) as u32
+    (age as f64 - later_years(pos, open).1).round().max(14.0) as u32
 }
 
 impl PhysFit {
     /// The fit for a year that starts at this age, level and position (the
     /// nearest age kept; None: no fit at that level).
     pub fn cell(&self, age: u32, tier: u8, pos: Position) -> Option<&Cell> {
-        let a = body_age(age, tier, pos);
+        let a = body_age(age, tier, pos, self.open);
         for d in 0..8 {
             for k in [a + d, a.saturating_sub(d)] {
                 if let Some(c) = self.cells.get(&(k, tier)) {
@@ -106,6 +108,7 @@ fn level_of(w: &World, p: &crate::world::Person) -> Option<(Level, u8)> {
 
 /// The fit from one year of development on copies of today's players.
 pub fn physical_fit(w: &World) -> PhysFit {
+    let open = w.open_development();
     let seed = w.options.seed as u64 ^ ((w.year as u64) << 20) ^ 0x9475_1CA1;
     let mut count = [0usize; 3];
     for p in &w.people {
@@ -139,7 +142,7 @@ pub fn physical_fit(w: &World) -> PhysFit {
             develop_season(&mut q, &ctx, &mut rng);
             crate::training::close_year(&mut q, None);
             let after = PHYSICAL.map(|a| q.attributes.get(a));
-            let key = (body_age(p.player.age, tier, p.player.position), tier);
+            let key = (body_age(p.player.age, tier, p.player.position, open), tier);
             (key, (gap, q.overall() - o0, std::array::from_fn(|k| after[k] - before[k])))
         })
         .collect();
@@ -167,5 +170,5 @@ pub fn physical_fit(w: &World) -> PhysFit {
             (k, Cell { step, overall, resid })
         })
         .collect();
-    PhysFit { cells }
+    PhysFit { cells, open }
 }

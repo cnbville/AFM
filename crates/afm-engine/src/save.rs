@@ -477,6 +477,10 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     crate::world::led::after_load(&mut w);
     // A file from before a high schooler's other sports were one decision.
     crate::training::sports::after_load(&mut w);
+    // A file from when a spot that doesn't count strength had its year of
+    // lifting paid on 1 August: the part still ahead is his to earn, in the
+    // game and in a tool that plays the world on.
+    crate::training::after_load(&mut w);
     // A file from before the House designation was stored keeps its rule.
     crate::world::counts::designations_after_load(&mut w);
     // A file from before the measured fit (lane SF11): each job's norms.

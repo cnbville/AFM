@@ -22,7 +22,10 @@
 //! at random about the typical man's, and every call plays one snap; a
 //! call's weights are its yards (the same unit) on each point of a rating,
 //! from one regression over the draws, pooled with the calls of its kind
-//! and kept only past the noise (`shrink`).
+//! and kept only past the noise (`shrink`). `call_values roster <draws>
+//! <start of a name>` measures only the calls whose names start so (`run:`
+//! for the runs), for more draws than the whole table can have: give it a
+//! whole kind, since a kind's calls are pooled.
 
 use afm_engine::attributes::Attr;
 use afm_engine::game::calling::{cover0_pressure, shell_mix};
@@ -156,7 +159,7 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("roster") {
         let draws = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(20_000);
-        roster(draws);
+        roster(draws, args.get(3).map(String::as_str));
         return;
     }
     let n: u64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(400);
@@ -663,7 +666,7 @@ fn moved(
     (t, dev)
 }
 
-fn roster(draws: usize) {
+fn roster(draws: usize, only: Option<&str>) {
     let t = teams(11);
     let cells = roster_fit::all_cells();
     let fake_ok = |c: &Cell| !matches!(*c, Cell::Pass(i, true) if !takes_fake(&PASS_CONCEPTS[i]));
@@ -697,7 +700,15 @@ fn roster(draws: usize) {
     let mut out = vec!["cell,slot,feature,weight".to_string()];
     for off in [true, false] {
         let pairs = pairs(off);
-        let list = if off { &off_cells } else { &def_cells };
+        let list: Vec<Cell> = if off { &off_cells } else { &def_cells }
+            .iter()
+            .copied()
+            .filter(|c| only.is_none_or(|p| c.name().starts_with(p)))
+            .collect();
+        if list.is_empty() {
+            continue;
+        }
+        let list = &list;
         let rows: Vec<(Vec<f64>, Vec<f64>)> = (0..draws)
             .into_par_iter()
             .map(|d| {

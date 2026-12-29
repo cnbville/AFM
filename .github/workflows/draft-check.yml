@@ -22,6 +22,13 @@ name: Draft check (world)
 #   (draft-check.pros) and the undrafted who break out to the log, beside the
 #   real NFL's (tools/gen2/undrafted.py). `rules` on playstyle plays the open career twice,
 #   once as it is and once with everybody at a spot learning the same.
+#   `luck` plays the same world on with other luck.
+# - careers: every read of finished growth runs at once, one beside the other
+#   and beside real careers (tools/gen2/careers.py, order.py, playing_time.py,
+#   undrafted.py, risers.py), 4 minutes for 8 runs.
+# - young: who puts his name in for a draft by years out of high school, who
+#   goes of the best a draft could take, and what a year of youth is worth on
+#   draft day (tools/gen2/young.py), of finished growth runs.
 # - ageing: how pros age over whole careers (age_check world,
 #   docs/reference/how-it-works/development.md, "Ageing and decline"). The
 #   world is played on once under each rule with college and NFL games on the
@@ -40,7 +47,7 @@ name: Draft check (world)
 #   (tools/gen2/order.py), playing time, the undrafted and late risers.
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
-run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }} ${{ inputs.tune }}"
+run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }}"
 on:
   workflow_dispatch:
     inputs:
@@ -68,9 +75,6 @@ on:
       luck:
         description: "Other luck on the same world (growth): any number"
         default: "99"
-      tune:
-        description: "Sizes to try (growth): NAME=VALUE NAME=VALUE"
-        default: ""
       runs:
         description: "Finished growth runs to read, named (risers, undrafted, playing): a=123 b=456:open"
         default: ""
@@ -173,7 +177,6 @@ jobs:
           GAMES: ${{ inputs.games }}
           SEASONS: ${{ inputs.seasons }}
           AFM_LUCK: ${{ inputs.luck }}
-          AFM_TUNE: ${{ inputs.tune }}
         run: |
           f=$(realpath "$(ls out/*.afmworld | head -1)")
           if [ "$CHECK" = production ]; then

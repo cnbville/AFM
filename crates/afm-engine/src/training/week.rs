@@ -7,6 +7,7 @@
 
 use super::plan::{Kind, Slot, Template, Week, Who, extras, fit, fit_block, neutral, styled, week_from};
 use super::rules::{BLOCKS, Block, Book, Counts, Frame, Tier, block_limits, book, weekly_base};
+use super::seat::Place;
 use super::work::{ROLES, Role, ratio, week_load, week_work};
 use super::{FAMILIES, cover, owe, settle};
 use crate::calendar::{Date, Weekday, YearDates};
@@ -59,6 +60,9 @@ pub struct TeamWeek {
     /// The part of each role's snaps against the scout team, or on it
     /// (`across::scout_share`).
     pub(super) scout: [f64; ROLES],
+    /// Where each role's work is in the week: a day a man misses isn't in
+    /// his training (`attend`).
+    pub(super) shape: [super::attend::Shape; ROLES],
 }
 
 /// The year's frames: each college division, the NFL, each state.
@@ -299,14 +303,14 @@ fn work_out_for(
         let camp = block == Block::Camp;
         let hurt = super::seat::own_week(&wk, &super::seat::Plan::default(), true, false);
         team.open = Some(Box::new(Role::ALL.map(|role| {
-            let minutes = |film| super::seat::focus_minutes(&wk, &nk, &wk, role, camp, film, None);
+            let minutes = |place| super::seat::focus_minutes(&wk, &nk, &wk, role, camp, place, None);
             OpenRole {
                 instruction: super::instruction::Instruction::from_week(
                     &wk,
                     &nk,
                     role,
                     camp,
-                    (minutes(false), minutes(true)),
+                    (minutes(Place::Field), minutes(Place::Film)),
                 ),
                 recovery: super::instruction::recovery_slot(&wk, &hurt, &nk, &bk, role, camp),
                 out_ratio: ratio(&week_work(&hurt, role, camp, 1.0), &week_work(&nk, role, camp, 1.0)),
@@ -319,7 +323,7 @@ fn work_out_for(
 
 /// The games a staff plans an earlier week of the block around: one a
 /// week in season, on the level's usual day.
-pub(crate) fn usual_games(tier: Tier, block: Block, monday: Date) -> Vec<Date> {
+pub fn usual_games(tier: Tier, block: Block, monday: Date) -> Vec<Date> {
     if block != Block::Season {
         return Vec::new();
     }
@@ -415,6 +419,7 @@ pub fn team_week(f: &Frame, block: Block, bk: &[Book; 7], wk: &Week, nk: &Week) 
         limber,
         field_days,
         scout,
+        shape: Role::ALL.map(|role| super::attend::Shape::of(wk, role, camp, 1.0)),
     }
 }
 
@@ -669,11 +674,10 @@ pub(crate) fn monday(w: &mut World, d: Date) {
     };
     // Where each man stands at his spot and what goes on at home move his
     // own hours (open careers).
-    let ((spots, rooms), homes, firm) = if open {
-        (super::hours::spots(w, usual), super::hours::homes(w, d), super::lived::Firm::read(w))
-    } else {
-        Default::default()
-    };
+    let ((spots, rooms), firm) =
+        if open { (super::hours::spots(w, usual), super::lived::Firm::read(w)) } else { Default::default() };
+    // Home keeps a man from sessions in every career (`attend`).
+    let homes = super::hours::homes(w, d);
     let felt = rooms.felt;
     if let Some(career) = w.career.as_mut().filter(|_| open) {
         career.rooms = Some(rooms);
@@ -755,8 +759,24 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             }
             // Not at a voluntary week, he doesn't take the team week's load
             // (update 3, F10).
+            // Who was there: one record of his week for his prep, his growth
+            // and his load (`attend`).
+            let tier = match p.stage {
+                Stage::HighSchool | Stage::PrepSchool => Tier::High,
+                Stage::Pro => Tier::Pro,
+                _ => Tier::College,
+            };
+            let home = homes.get(&p.player.id).copied().unwrap_or(0.0);
+            let (went, usually) = match tw {
+                Some(tw) if !tw.prep.none => {
+                    let c = super::attend::chance(p, tier, block, home, year, d);
+                    let s = &tw.shape[role as usize];
+                    (super::attend::roll(p.player.id, c.now, s.on, s.lifts, pkey), c.usual)
+                }
+                _ => Default::default(),
+            };
             let load = match tw {
-                Some(tw) if !tw.own && !out && !absent => tw.load[role as usize],
+                Some(tw) if !tw.own && !out && !absent => tw.load[role as usize] * tw.shape[role as usize].load(went),
                 _ => 150.0,
             };
             // A high schooler's other sport (topic 10).
@@ -787,11 +807,6 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             // rusting or winning back his reading and technique.
             match tw {
                 Some(tw) if !tw.prep.none => {
-                    let tier = match p.stage {
-                        Stage::HighSchool | Stage::PrepSchool => Tier::High,
-                        Stage::College => Tier::College,
-                        _ => Tier::Pro,
-                    };
                     let years = book_years[i] as f64;
                     use super::prep::Status;
                     let status = if out {
@@ -814,7 +829,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                         tier,
                         frame.season,
                         years,
-                        pkey,
+                        went,
                     );
                     super::prep::record(&mut p.player, pr.word, pr.mental);
                 }
@@ -859,14 +874,17 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                 1.0
             };
             let mut s = super::work::share(&b, &r, attend);
+            // The sessions he wasn't at (`attend`).
+            if let Some(tw) = tw
+                && !tw.own
+                && !absent
+                && !out
+            {
+                tw.shape[role as usize].charge(&mut s, went, usually);
+            }
             // A run of poor prep slows the season's growth (TR40).
             super::prep::slow(&p.player.train, &mut s);
             if let Some((pair, instruction, makeup)) = assignment {
-                let tier = match p.stage {
-                    Stage::HighSchool | Stage::PrepSchool => Tier::High,
-                    Stage::Pro => Tier::Pro,
-                    _ => Tier::College,
-                };
                 let days = super::instruction::Days {
                     passed: b,
                     worked: match p.stage {
@@ -883,7 +901,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                             felt: super::hours::level(p, programs).map_or(0.0, |l| felt[l as usize].into()),
                             fire: super::hours::level(p, programs).and_then(|l| Some(fire?[l as usize].into())),
                             spot: spots[i],
-                            home: homes.get(&p.player.id).copied().unwrap_or(0.0),
+                            home,
                             sport: sport.is_some(),
                             ..Default::default()
                         },

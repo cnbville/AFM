@@ -8,6 +8,76 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1453 (29 Dec, shipped): skipped classes cost a college player his grades (PR #1724)
+**TLDR:** Skipping class now has real consequences in college: a player who cuts class gets worse grades that term, on your team and on everyone else's.
+- Every college player has a class attendance record for the term, shown on his page. (PR #1724)
+- Days he skips past what is normal for him pull his term's grades down, and a bad enough term can cost him eligibility. (PR #1724)
+- Players with trouble at home, a low mood or a poor work ethic skip more, so checking in on them matters more. (PR #1724)
+- When your academic adviser says a player skipped class or study hall, he really did. (PR #1724)
+- Class and study hall rule breaks now only happen to players who skipped. (PR #1724)
+- Look at: a player's grades on his page during a term, and the "Going to class" line. (PR #1724)
+
+## 0.2.1452 (29 Dec, shipped): a lift you see him skip is a lift his training doesn't have (PR #1722)
+**TLDR:** Attendance is real now. When you see a player skip a lift, his training really misses it, and so does a skip nobody noticed.
+- Every player has one attendance record a week, and his strength, his readiness and what your staff sees all come from it. (PR #1722)
+- He can also be late to a lift or go through the motions, which costs part of it. (PR #1722)
+- Trouble at home makes a player miss more and costs him real strength, so checking in on him matters. (PR #1722)
+- Your strength staff's summer notes now name players who really missed sessions. (PR #1722)
+- Every other team plays by the same rule, and the league as a whole stays as strong as before. (PR #1722)
+- Look at: the stop card on a lifting day, and Training. (PR #1722)
+
+## 0.2.1451 (29 Dec, shipped): lifting builds real strength (PR #1721)
+**TLDR:** The weight room now builds real strength at every position, legs included. How hard your players lift decides who gets stronger.
+- Squats and leg work raise leg strength for everybody, from tackles to kickers. (PR #1721)
+- Quarterbacks, receivers, corners, safeties, kickers and punters now get stronger through the lifting they do, week by week, instead of all at once in August. (PR #1721)
+- A strength focus now works at every position and gets its time in the weight room, winter and summer included. (PR #1721)
+- Skipped lifts and a lighter weight room now cost strength at every position. Extra lifting pays. (PR #1721)
+- The average player gets as strong as before. (PR #1721)
+- Value tables measured again: FBS, FCS, NFL, HS on engine e168caf [skip ci]
+- Look at: Training, then a player's Development tab with a strength focus. (PR #1721)
+
+## 0.2.1450 (28 Dec, shipped): room to run after the catch (PR #1716)
+**TLDR:** Receivers get to run after the catch now. A defender has to reach your man before he can bring him down, so short passes turn into real gains.
+- A defender a step or two away no longer drops a receiver the moment he catches the ball. (PR #1716)
+- Passes gain about what they do in real football, at every level. (PR #1716)
+- Your quick receivers get the most out of it, and so do defenders who close fast and tackle well. (PR #1716)
+- Coaches call plays and pick coverages with the new passing game in mind. You will see more man coverage in the NFL. (PR #1716)
+- Look at: yards after the catch on your slot receiver's page after a game or two. (PR #1716)
+- Docs and tooling merged too, no game change: Stop the Mac builds failing on a broken pipe (PR #1720).
+
+## 0.2.1449 (28 Dec, shipped): keep the press conference after a late game (PR #1719)
+**TLDR:** Late games out West now keep their postgame press conference in front of you before the day ends.
+- The final screen lists the press conference after a late kickoff in Pacific or Mountain time. (PR #1719)
+- "Finish the day" warns you before it would skip it. (PR #1719)
+- In Mountain time, a coordinator's morning-after meeting waits for you. (PR #1719)
+- Look at: the final screen after a 7:30 PM game out West. (PR #1719)
+
+## 0.2.1448 (28 Dec, shipped): draw race from every spot a player may end up at, and make snapping a craft (PR #1714)
+**TLDR:** Rosters look more like real ones: who plays quarterback, tight end and defensive back now matches real college football more closely.
+- A player's name and face now go with every position he could end up at, not only the one his body suited at 14. (PR #1714)
+- Long snappers are boys who have worked at snapping for years, and the snapping camps find them among those. (PR #1714)
+- Nothing about how good a player is, or how anyone rates him, depends on it. (PR #1714)
+- A team's news page no longer shows another school's news: Western Michigan's stories stay off Michigan's page. (PR #1714)
+- Look at: any college roster in a new world. (PR #1714)
+
+## 0.2.1447 (28 Dec, shipped): let young tackles take over jobs in standard careers (PR #1717)
+**TLDR:** Young offensive linemen now take over jobs in standard careers, instead of waiting behind men of 33 who never slowed down.
+- Tackles, guards and centers learn the pro game in their first few seasons and are at their best at about 25 to 28. (PR #1717)
+- They start to slow down around 30, as the men they block do, not at 32 or 33. (PR #1717)
+- Fewer linemen of 31 or older start, so a tackle you draft has a real road to the job. (PR #1717)
+- An old lineman who loses his job rarely wins it back. (PR #1717)
+- Open development careers are unchanged. (PR #1717)
+- Look at: the age of your starting tackles, and whether the next one is on your roster. (PR #1717)
+
+## 0.2.1446 (28 Dec, shipped): one mistake no longer ruins a draft (PR #1715)
+**TLDR:** College players with a suspension on their record now fall about as far in the draft as real ones do, not off the board.
+- A one-game suspension costs a mid-round prospect about 25 picks. It used to cost him close to a hundred. (PR #1715)
+- What he did, how many games he sat and how long ago it was all count. A dismissal still costs the most. (PR #1715)
+- Clubs differ: a bold general manager takes the risk a careful one passes on. (PR #1715)
+- A player's draft card tells you how many places the trouble on his record costs him. (PR #1715)
+- Your saves keep working; the next draft in your career already uses it. (PR #1715)
+- Look at: the draft card on the page of a prospect who was suspended in college. (PR #1715)
+
 ## 0.2.1445 (28 Dec, shipped): let first-round quarterbacks play in standard careers (PR #1709)
 **TLDR:** First-round quarterbacks now get their chance: they start early, take a clear step in their second season, and old starters finally slow down.
 - A quarterback drafted high usually plays right away, unless a star is in front of him. (PR #1709)

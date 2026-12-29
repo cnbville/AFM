@@ -7,9 +7,10 @@
 //! state's child population, how often each group plays high school football,
 //! and the real shares in FBS (NCAA 2023: 48.9% Black). Because those shares
 //! differ by level, the draw leans on how far the player will go; his ratings
-//! never depend on it. It also reads the position his body fits when he is
-//! made (A20, A25): real rosters stack groups by position (FBS running
-//! backs 77% Black, kickers 88% white), and his ratings are built first.
+//! never depend on it. It also reads every spot he may end up at, by how he rates
+//! at each when he is made (A20, A25): real rosters stack groups by position
+//! (FBS running backs 74% Black, kickers 84% white), and his ratings are
+//! built first.
 //!
 //! Asian Americans are three groups (faces item F4, so a face matches its
 //! name): East Asian (Chinese, Korean, Japanese), Southeast Asian
@@ -20,7 +21,7 @@
 //! seed's White, Black, Hispanic and Polynesian players stay who they were.
 
 use super::geo;
-use crate::positions::Position;
+use crate::positions::{POSITION_COUNT, Position};
 use crate::rng::Rng;
 use crate::same::Same;
 
@@ -316,132 +317,98 @@ const STATE_LEAN: [(&str, f64, f64, f64); 51] = [
     ("WY", 0.06, -0.57, -0.04),
 ];
 
-/// A boy with a long snapper's knack draws with the snapper's odds (A25):
-/// nobody's body is built as a snapper; the camps find the best snappers
-/// among the other positions as seniors (`recruiting.rs`, from his long
-/// snapping, among boys no one recruits at another spot), and real
-/// snappers are 94% white. His knack is his long snapping ceiling over his
-/// talent, a little more for more talent; a boy talented enough to be
-/// recruited as a regular (`SNAPPER_TOP`) is left out. At this mark it takes
-/// in 92% of the boys the camps later make snappers, and about 4% of all
-/// boys.
+/// A long snapper's knack: how far his long snapping ceiling stands over his
+/// talent, a little more for more talent. Nobody's body is built as a
+/// snapper, so the knack is what marks him; about 4% of boys have it.
 pub const SNAPPER_KNACK: f64 = 1.25;
-/// The talent draw from which a boy is recruited as a regular, not as a
-/// snapper (95% of the world's snappers are below it).
-const SNAPPER_TOP: f64 = 2.6;
+/// The snapping rating a boy's talent has to be beaten by, at a talent draw
+/// of 0 and for each point of it, before snapping is as good a road as his
+/// own position (even chances), and the points from never to always. Of the
+/// boys with the knack in FBS, FCS and the NFL these keep 9 in 10 who snapped
+/// and 1 in 3 of those who played elsewhere (four full worlds).
+const SNAPPER_BAR: (f64, f64) = (26.0, 18.0);
+const SNAPPER_WIDTH: f64 = 14.0;
 
 /// Whether a boy has a snapper's knack when he is made (see `SNAPPER_KNACK`).
 pub fn snapper_knack(long_snapping_ceiling: f64, talent: f64, talent_z: f64) -> bool {
-    !regular_talent(talent_z) && long_snapping_ceiling / talent.max(1.0) * (0.1 * talent_z).same_exp() >= SNAPPER_KNACK
+    long_snapping_ceiling / talent.max(1.0) * (0.1 * talent_z).same_exp() >= SNAPPER_KNACK
 }
 
-/// Whether a boy is talented enough to be recruited as a regular
-/// (`SNAPPER_TOP`): he draws his own position's odds, so the camps never
-/// make him a snapper either. Before, the camps made an unrated boy his
-/// school's snapper whatever his talent, and the most gifted snappers are
-/// the ones the NFL keeps: the test world's NFL long snappers read 4 of 33
-/// Black (real none), all four linebackers, edge rushers or safeties as
-/// boys. After, 0 of 29; FBS snappers 0.4% Black and FCS 1.8% (real 3 and
-/// 6; 1.5 and 4.1 before).
-pub fn regular_talent(talent_z: f64) -> bool {
-    talent_z >= SNAPPER_TOP
+/// Whether a boy with the knack takes up snapping as his craft, the way real
+/// snappers work at it for years with their own coaches and camps: likelier
+/// the better his snapping is headed (`snapping`, his long snapper's rating
+/// in `athlete::rates_at`), rarer the better he is, since a college wants
+/// him at his own spot. `roll` is his own keyed number, 0 to 1. A boy who
+/// does draws with the snapper's odds, and the camps find their snappers
+/// among these boys only (`recruiting::camp_rankings`), so the odds and the
+/// spot go together. Before, every boy with the knack carried the snapper's
+/// odds (real ones are 94% white) and four in five college players with it
+/// played another position. Nothing here reads his ethnicity.
+pub fn takes_up_snapping(snapping: f64, talent_z: f64, roll: f64) -> bool {
+    let over = snapping - SNAPPER_BAR.0 - SNAPPER_BAR.1 * talent_z;
+    roll < 0.5 + over / SNAPPER_WIDTH
 }
 
-/// How much likelier a group is at a position than its share of the boys
-/// drawn there (A20). Columns: white, Black, Hispanic, Asian or Pacific
-/// Islander. Rows: QB, RB, WR, TE, OL, DL, LB, DB, K, P, LS. Measured on
-/// 2025 rosters with race estimated from names (`afm/race-check/report.md`:
-/// the FBS table), then fitted on the world's final rosters (A25, A24) so
-/// every position at FBS, FCS and the NFL lands on its real mix at once,
-/// with the overall FBS and NFL mixes held (`ODDS_AT`). Real stacking grows
-/// with the level at receiver, linebacker and the line (receivers 52% Black
-/// at FCS, 64% at FBS, 77% in the NFL, against 45%, 49% and 54% overall),
-/// so one table can't fit every level. The high table's Black column sits
-/// lower than the middle one at the skill spots, which keeps the NFL near
-/// 53.5% Black while FBS is at 48.9%. Boys who stay in high school read the
-/// low table (A21). The Asian or Pacific Islander column is the measured
-/// one at every level. The linebackers' Black column is the fit × 0.87:
-/// once FBS stopped losing talent to the portal (minor bug 131) FBS
-/// linebackers read 50-53% Black (real 48%), the NFL's 65% (real 60%) and
-/// FCS's 45% (real 42%), on the test world and a 12-year world alike.
-/// The tight ends' is the fit × 0.88 for the same reason: the test
-/// world's FBS tight ends read 21.5% Black and 74.7% white (real 18 and
-/// 80), its NFL tight ends 26.4% Black (real 23), and a 12-year world's
-/// FBS tight ends 18.8% Black, up from 15.1%. Refitted with the states'
-/// own leans (`STATE_LEAN`, minor bugs 245 and 166): the white and Black
-/// columns moved at most about 0.15 in log odds a step (two steps), and
-/// FCS spots were fitted at the same time as FBS and the NFL. Refitted
-/// again for minor bug 345, after the defense bodies lane (PR #264) moved
-/// who plays where: the test world's FBS defensive backs read 25.3% white
-/// and 70.5% Black (real 20 and 78) and its FBS tight ends 74.2% white
-/// (real 80), because a quarter of FBS defensive backs were born at
-/// another spot (linebackers 47% white, snapper-knack boys 96%). Each
-/// counted player's draw weights were reweighted on the test world's
-/// rosters (seed 7, 26,544 players), the white and Black cells of the
-/// running back, receiver, tight end, defensive line, linebacker and back rows
-/// scaled once across all three tables (at most 0.35 in log odds, the
-/// backs' Black ×1.42), and every position at every level came within
-/// 0.65 of its margin (before 1.49). Refitted once more (2026-11-09)
-/// after main's real-past starts, facilities and passing reads moved the
-/// test world: its FBS defensive linemen read 56.8% Black (real 62) and
-/// its NFL linebackers 45.5% white and 49.8% Black (real 36 and 60), with
-/// FBS linebackers at 46.5% Black (real 48): the world's NFL takes
-/// linebackers from college about as they are, where the real NFL's are
-/// far more Black than FBS's. The same reweighting (26,395 players) scaled
-/// the DL, LB and DB rows' Black cells ×1.37, ×1.42 and ×1.42 and white
-/// ×1.05, ×1.13 and ×1.15, and the backs' and tight ends' white ×0.99.
-/// Refitted again on 2026-12-09 (engine gaps item 28), after the test
-/// world failed on every nightly from 2026-11-20: on the test world at
-/// main d8be953 (28,189 players) FBS quarterbacks read 68.2% white and
-/// 27.4% Black (real 73 and 21) and FBS defensive backs 24.6% and 72.1%
-/// (real 20 and 78). The same reweighting scaled the quarterbacks' white
-/// cells ×1.28 and the backs' white ×0.66 and Black ×1.82, predicting
-/// 71.9/24.4 and 21.1/76.2 with every position at every level within
-/// 0.77 of its margin (before 1.27).
-/// Refitted again on 2026-12-25 with the states' leans (`STATE_LEAN`), on
-/// the test world of that morning (27,654 players): FBS linebackers read
-/// 41.0% white and 54.4% Black (real 48 and 48) and FBS tight ends 74.4%
-/// and 23.1% (real 80 and 18), predicted 47 and 49, and 78 and 19 after,
-/// every position at every level within its margin.
+/// How much likelier a group is among the men who end up at a position than
+/// its share of the boys drawn there (A20). Columns: white, Black, Hispanic,
+/// Asian or Pacific Islander. Rows: QB, RB, WR, TE, OL, DL, LB, DB, K, P,
+/// LS. From 2025 rosters with race estimated from names
+/// (`afm/race-check/report.md`), so that every position at FBS, FCS and the
+/// NFL lands on its real mix at once with the overall FBS and NFL mixes held.
+/// Real stacking grows with the level at receiver, linebacker and the line
+/// (receivers 52% Black at FCS, 64% at FBS, 77% in the NFL), so one table
+/// can't fit every level. The high table's Black column sits lower than the
+/// middle one at the skill spots, which keeps the NFL near 53.5% Black while
+/// FBS is at 48.9%. Boys who stay in high school read the low table (A21).
+///
+/// Until 2026-12-28 a row was read for the one spot a boy's body fit best at
+/// 14, though coaches place him by his ratings at every spot: 9% of FBS
+/// quarterbacks, 15% of its tight ends and 24% of its defensive backs carried
+/// another spot's odds, so FBS quarterbacks read 27% Black (real 21) and the
+/// tables had to be fitted again whenever a lane moved who plays where. A row
+/// now means the men who end up there (`spot_chances`), which changed what
+/// the white and Black columns stand for, so those were set once more, on two
+/// full worlds together (188,000 FBS, FCS and NFL players on seeds 7, 859,
+/// 863, 877 and 887), so that no one world's luck is in them.
 /// Sizes proposed, not confirmed.
 const ODDS_LOW: [[f64; 4]; 11] = [
-    [2.17, 0.171, 0.740, 0.740],
-    [0.545, 2.00, 0.377, 0.580],
-    [1.04, 0.685, 0.488, 0.530],
-    [3.24, 0.116, 0.136, 0.630],
-    [1.69, 0.322, 1.76, 1.53],
-    [0.493, 0.678, 0.324, 1.84],
-    [1.67, 0.480, 0.343, 1.11],
-    [0.174, 4.12, 0.308, 0.580],
-    [6.51, 0.00866, 9.04, 1.42],
-    [2.19, 0.00858, 0.333, 0.110],
-    [5.94, 0.00804, 0.682, 0.580],
+    [1.39, 0.0993, 0.74, 0.74],
+    [0.812, 1.51, 0.377, 0.58],
+    [1.32, 0.507, 0.488, 0.53],
+    [3.61, 0.121, 0.136, 0.63],
+    [1.63, 0.237, 1.76, 1.53],
+    [0.558, 0.486, 0.324, 1.84],
+    [1.61, 0.413, 0.343, 1.11],
+    [0.273, 3.11, 0.308, 0.58],
+    [5.89, 0.00802, 9.04, 1.42],
+    [2.95, 0.00828, 0.333, 0.11],
+    [2.84, 0.00905, 0.682, 0.58],
 ];
 const ODDS_MID: [[f64; 4]; 11] = [
-    [3.10, 0.123, 0.684, 0.740],
-    [0.357, 2.74, 0.408, 0.580],
-    [0.546, 1.16, 0.491, 0.530],
-    [3.81, 0.0897, 0.135, 0.630],
-    [1.73, 0.288, 1.61, 1.53],
-    [0.293, 0.841, 0.330, 1.84],
-    [1.32, 0.562, 0.330, 1.11],
-    [0.147, 4.95, 0.288, 0.580],
-    [6.08, 0.00869, 9.92, 1.42],
-    [2.16, 0.00855, 0.395, 0.110],
-    [5.78, 0.00811, 0.698, 0.580],
+    [3.97, 0.0473, 0.684, 0.74],
+    [0.483, 2.18, 0.408, 0.58],
+    [0.529, 0.894, 0.491, 0.53],
+    [6.77, 0.0714, 0.135, 0.63],
+    [2.02, 0.14, 1.61, 1.53],
+    [0.315, 0.477, 0.33, 1.84],
+    [2.87, 0.301, 0.33, 1.11],
+    [0.28, 1.68, 0.288, 0.58],
+    [5.87, 0.00775, 9.92, 1.42],
+    [2.93, 0.0081, 0.395, 0.11],
+    [3.92, 0.00885, 0.698, 0.58],
 ];
 const ODDS_HIGH: [[f64; 4]; 11] = [
-    [3.33, 0.118, 0.638, 0.740],
-    [0.555, 1.54, 0.438, 0.580],
-    [0.486, 1.11, 0.499, 0.530],
-    [3.89, 0.0776, 0.133, 0.630],
-    [2.75, 0.165, 1.60, 1.53],
-    [0.287, 0.530, 0.342, 1.84],
-    [1.45, 0.457, 0.324, 1.11],
-    [0.195, 3.38, 0.279, 0.580],
-    [7.40, 0.00842, 8.96, 1.42],
-    [2.23, 0.00828, 0.465, 0.110],
-    [5.70, 0.00804, 0.716, 0.580],
+    [2.08, 0.0907, 0.638, 0.74],
+    [0.831, 1.13, 0.438, 0.58],
+    [0.521, 0.916, 0.499, 0.53],
+    [3.68, 0.0942, 0.133, 0.63],
+    [2.21, 0.114, 1.6, 1.53],
+    [0.224, 0.383, 0.342, 1.84],
+    [1.25, 0.434, 0.324, 1.11],
+    [0.336, 1.81, 0.279, 0.58],
+    [8.42, 0.00758, 8.96, 1.42],
+    [3.32, 0.00732, 0.465, 0.11],
+    [3.63, 0.00828, 0.716, 0.58],
 ];
 
 /// Where a talent draw sits on a ramp, 0 to 1.
@@ -449,12 +416,10 @@ fn ramp(z: f64, (from, to): (f64, f64)) -> f64 {
     ((z - from) / (to - from)).clamp(0.0, 1.0)
 }
 
-/// A group's odds at a position for a boy of this talent. Polynesian
-/// players read the Asian and Pacific Islander column (more linemen); the
-/// three Asian American groups are too few on rosters to measure and get
-/// none (A22).
-fn position_odds(pos: Position, e: Ethnicity, talent_z: f64) -> f64 {
-    let row = match pos {
+/// A position's row in the odds tables: QB, RB, WR, TE, OL, DL, LB, DB, K,
+/// P, LS.
+fn row_of(pos: Position) -> usize {
+    match pos {
         Position::QB => 0,
         Position::RB => 1,
         Position::WR => 2,
@@ -466,7 +431,67 @@ fn position_odds(pos: Position, e: Ethnicity, talent_z: f64) -> f64 {
         Position::K => 8,
         Position::P => 9,
         Position::LS => 10,
-    };
+    }
+}
+const ROWS: usize = 11;
+
+/// What is known of where he plays when his ethnicity is drawn.
+#[derive(Clone, Copy, Debug)]
+pub enum Plays<'a> {
+    /// Nothing: the plain draw of his state and talent.
+    Anywhere,
+    /// A grown man at his spot, a boy set on one craft (`takes_up_snapping`),
+    /// or an athlete from another sport, whose tools say where he'll play.
+    At(Position),
+    /// A boy who hasn't played yet, by how he rates at every spot
+    /// (`athlete::rates_at`).
+    Rated(&'a [f64; POSITION_COUNT]),
+}
+
+/// How sharply a boy's ratings settle where he ends up, in log odds a rating
+/// point, and what each spot is worth to his coaches past his rating there,
+/// in points (`SPOT_ROOM`: college rosters carry more linebackers, backs and
+/// tight ends than boys suit those spots best). Read off where 58,000 FBS,
+/// FCS and NFL players of two full worlds ended up (seeds 859 and 863): the
+/// same sizes hold at every level, and once they are known the spot his body
+/// fit best at 14 says nothing more.
+const SPOT_SHARP: f64 = 1.06;
+const SPOT_ROOM: [f64; 8] = [0.0, -0.5, -0.1, 1.3, 0.6, 0.8, 1.7, 1.2];
+
+/// How likely a boy is to end up at each spot as a grown player, by row, from
+/// how he rates at every spot.
+fn spot_chances(rates: &[f64; POSITION_COUNT]) -> [f64; ROWS] {
+    let mut best = [f64::MIN; ROWS];
+    for p in Position::ALL {
+        let r = row_of(p);
+        best[r] = best[r].max(rates[p.index()]);
+    }
+    let score = |r: usize| best[r] + SPOT_ROOM[r];
+    let top = (0..SPOT_ROOM.len()).map(score).fold(f64::MIN, f64::max);
+    let mut out = [0.0; ROWS];
+    for (r, x) in out.iter_mut().enumerate().take(SPOT_ROOM.len()) {
+        *x = (SPOT_SHARP * (score(r) - top)).same_exp();
+    }
+    let all: f64 = out.iter().sum();
+    out.map(|x| x / all)
+}
+
+/// A group's odds for a boy of this talent by where he plays, or by every
+/// spot he may end up at. Polynesian players read the Asian and Pacific
+/// Islander column (more linemen); the three Asian American groups are too
+/// few on rosters to measure and get none (A22).
+fn place_odds(plays: Plays, e: Ethnicity, talent_z: f64) -> f64 {
+    match plays {
+        Plays::Anywhere => 1.0,
+        Plays::At(p) => position_odds(row_of(p), e, talent_z),
+        Plays::Rated(rates) => {
+            spot_chances(rates).iter().enumerate().map(|(r, c)| c * position_odds(r, e, talent_z)).sum()
+        }
+    }
+}
+
+/// A group's odds at a position's row for a boy of this talent.
+fn position_odds(row: usize, e: Ethnicity, talent_z: f64) -> f64 {
     let col = match e {
         Ethnicity::White => 0,
         Ethnicity::Black => 1,
@@ -492,11 +517,9 @@ fn shares(state: usize) -> [f64; ETHNICITY_COUNT] {
 
 /// A high school player's ethnicity. `talent_z` is his talent draw; the lean
 /// only reflects who reaches each level, and nothing about him is changed by
-/// it. `position` is the one his body fits as he is made (`athlete::create`,
-/// A25), or None for an athlete from another sport. A later move keeps his
-/// ethnicity: a kid built like a back who ends up a linebacker carries back
-/// odds, which is how most real anomalies happen.
-pub fn player_ethnicity(state: usize, talent_z: f64, position: Option<Position>, rng: &mut Rng) -> Ethnicity {
+/// it. `plays` says where he may end up, from ratings that are already built
+/// (A25). A later move keeps his ethnicity.
+pub fn player_ethnicity(state: usize, talent_z: f64, plays: Plays, rng: &mut Rng) -> Ethnicity {
     let s = shares(state);
     let up = ramp(talent_z, LEAN_RAMP);
     let (black, hispanic) = state_lean(state, talent_z);
@@ -504,7 +527,7 @@ pub fn player_ethnicity(state: usize, talent_z: f64, position: Option<Position>,
         .iter()
         .enumerate()
         .map(|(k, &e)| {
-            let odds = position.map_or(1.0, |p| position_odds(p, e, talent_z));
+            let odds = place_odds(plays, e, talent_z);
             let home = match e {
                 Ethnicity::Black => black,
                 Ethnicity::Hispanic => hispanic,
@@ -680,22 +703,58 @@ mod tests {
     #[test]
     fn the_draw_follows_each_positions_odds() {
         let ga = geo::STATE_CENTERS.iter().position(|c| c.0 == "GA").expect("Georgia");
-        let black = |pos: Option<Position>| {
+        let black = |plays: Plays| {
             let mut rng = Rng::new(11);
             let n = 20_000;
-            (0..n).filter(|_| player_ethnicity(ga, 0.0, pos, &mut rng) == Ethnicity::Black).count() as f64 / n as f64
+            (0..n).filter(|_| player_ethnicity(ga, 0.0, plays, &mut rng) == Ethnicity::Black).count() as f64 / n as f64
         };
-        let any = black(None);
+        let any = black(Plays::Anywhere);
         let (rb, cb, qb, te, k) = (
-            black(Some(Position::RB)),
-            black(Some(Position::CB)),
-            black(Some(Position::QB)),
-            black(Some(Position::TE)),
-            black(Some(Position::K)),
+            black(Plays::At(Position::RB)),
+            black(Plays::At(Position::CB)),
+            black(Plays::At(Position::QB)),
+            black(Plays::At(Position::TE)),
+            black(Plays::At(Position::K)),
         );
         assert!(rb > any + 0.15 && cb > any + 0.15, "backs {rb:.2}, corners {cb:.2}, all {any:.2}");
         assert!(qb < any - 0.15 && te < any - 0.15, "quarterbacks {qb:.2}, tight ends {te:.2}, all {any:.2}");
         assert!(k < 0.05, "kickers {k:.2}");
+    }
+
+    /// A boy who rates about the same at two spots draws with both spots'
+    /// odds, one far better at a spot with that spot's own, whatever spot
+    /// his body fits a hair better today (2026-12-28).
+    #[test]
+    fn the_draw_reads_every_spot_he_may_end_up_at() {
+        let rates = |best: &[(Position, f64)]| {
+            let mut r = [40.0; POSITION_COUNT];
+            for &(p, x) in best {
+                r[p.index()] = x;
+            }
+            r
+        };
+        let black = |r: &[f64; POSITION_COUNT]| place_odds(Plays::Rated(r), Ethnicity::Black, 1.9);
+        let at = |p: Position| place_odds(Plays::At(p), Ethnicity::Black, 1.9);
+        let passer = black(&rates(&[(Position::QB, 60.0)]));
+        assert!((passer / at(Position::QB) - 1.0).abs() < 0.01, "a plain passer {passer:.3}");
+        let (a, b) = (
+            black(&rates(&[(Position::QB, 60.0), (Position::S, 58.9)])),
+            black(&rates(&[(Position::QB, 60.0), (Position::S, 58.7)])),
+        );
+        assert!(a > at(Position::QB) && a < at(Position::S), "between a passer and a safety: {a:.3}");
+        assert!(b < a && b > 0.8 * a, "a hair's difference moves him a hair: {a:.3}, {b:.3}");
+        let all: f64 = spot_chances(&rates(&[(Position::LB, 55.0), (Position::EDGE, 54.0)])).iter().sum();
+        assert!((all - 1.0).abs() < 1e-9);
+    }
+
+    /// The better a boy with a snapper's knack is, the rarer he makes
+    /// snapping his craft, down to never.
+    #[test]
+    fn the_best_boys_leave_snapping_to_others() {
+        let share = |ls: f64, z: f64| (0..1000).filter(|k| takes_up_snapping(ls, z, *k as f64 / 1000.0)).count();
+        assert_eq!((share(60.0, 1.0), share(56.0, 2.5)), (1000, 0));
+        assert!(share(58.0, 1.9) < share(62.0, 1.9) && share(62.0, 1.9) < share(62.0, 1.7));
+        assert!(snapper_knack(60.0, 45.0, 1.0) && !snapper_knack(50.0, 45.0, 1.0));
     }
 
     /// Minor bug 242: a high school coach comes from his state's own
@@ -749,7 +808,7 @@ mod tests {
                 let z = (seed % 7) as f64 * 0.5;
                 let mut a = Rng::new(seed ^ ((state as u32) << 20));
                 let mut b = a.clone();
-                let new = player_ethnicity(state, z, None, &mut a);
+                let new = player_ethnicity(state, z, Plays::Anywhere, &mut a);
                 let up = ramp(z, LEAN_RAMP);
                 let (black, hispanic) = state_lean(state, z);
                 let home = |e: Ethnicity| match e {

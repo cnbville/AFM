@@ -66,6 +66,59 @@ def by_round(q):
     return [round(float(q["round"].between(a, b).sum()) / n, 1) for a, b in [(1, 1), (2, 3), (4, 7)]]
 
 
+# How the draft file writes the clubs the player stats name otherwise.
+CLUBS = {"GNB": "GB", "KAN": "KC", "LAR": "LA", "LVR": "LV", "OAK": "LV", "NOR": "NO", "NWE": "NE", "SDG": "LAC", "SD": "LAC",
+         "SFO": "SF", "STL": "LA", "TAM": "TB"}
+
+
+def who_drafts(clubs):
+    """How often a club took a quarterback in round one, by how good and how
+    old the man it had was: [clubs that did, of]. `clubs` has a club's spring
+    a row: `rank` (its passer among the clubs', 1 the best), `age` (at the
+    season to come), `own` (it took its own in round one of the last two
+    drafts) and `took` (0-1; a world's replayed drafts give shares)."""
+    out = {}
+    free = clubs[~clubs.own]
+    for a, b in [(1, 8), (9, 16), (17, 24), (25, 32)]:
+        for x, y in [(20, 30), (31, 34), (35, 50)]:
+            g = free[free["rank"].between(a, b) & free.age.between(x, y)]
+            out[f"{a}-{b}, aged {x}-{y}"] = [round(float(g.took.sum()), 1), len(g)]
+    g = clubs[clubs.own]
+    out["its own first-rounder of the last two drafts"] = [round(float(g.took.sum()), 1), len(g)]
+    return out
+
+
+def springs(q, picks):
+    """Each club's spring for `who_drafts`: the man with the most dropbacks of
+    its season, by his points over the league's of the last three seasons
+    (the older ones count 0.7 and 0.5), drawn to the league's middle by 300
+    dropbacks."""
+    seasons = q.groupby(["season", "player_id"]).agg(n=("dropbacks", "sum"), epa=("epa", "sum"), age=("age", "first"))
+    seasons = seasons.reset_index()
+    league = seasons.groupby("season")[["n", "epa"]].sum()
+    seasons["over"] = seasons.epa - seasons.n * seasons.season.map(league.epa / league.n)
+    held = {(y, i): (n, o) for y, i, n, o in zip(seasons.season, seasons.player_id, seasons.n, seasons.over)}
+
+    def shown(y, i):
+        rows = [(w, held.get((y - k, i))) for k, w in enumerate((1.0, 0.7, 0.5))]
+        rows = [(w * r[0], w * r[1]) for w, r in rows if r]
+        return sum(r[1] for r in rows) / (sum(r[0] for r in rows) + 300)
+
+    main = q.sort_values("dropbacks").groupby(["season", "recent_team"]).tail(1)
+    first = set(zip(picks.season[picks["round"] == 1], picks.team[picks["round"] == 1]))
+    out = pd.DataFrame(
+        {
+            "season": main.season,
+            "rank": [shown(y, i) for y, i in zip(main.season, main.player_id)],
+            "age": main.age + 1,
+            "own": [(y, t) in first or (y - 1, t) in first for y, t in zip(main.season, main.recent_team)],
+            "took": [int((y + 1, t) in first) for y, t in zip(main.season, main.recent_team)],
+        }
+    )
+    out["rank"] = out.groupby("season")["rank"].rank(ascending=False, method="first")
+    return out
+
+
 def rounded(d, n):
     return {k: [round(x, n) for x in v] for k, v in d.items()}
 
@@ -93,13 +146,16 @@ def main():
         t = g.groupby("year").apply(lambda v: np.average(v.over, weights=v.dropbacks), include_groups=False)
         slots[f"{a}-{b}"] = [round(x, 3) for x in t]
     picks = pd.read_csv(f"{where}/draft_picks.csv")
-    picks = picks[(picks.position == "QB") & picks.season.between(1996, 2025)]
+    picks = picks[picks.position == "QB"]
+    who = who_drafts(springs(q, picks.assign(team=picks.team.replace(CLUBS))))
+    picks = picks[picks.season.between(1996, 2025)]
     json.dump(
         {
             "source": "nflverse player stats and players, 2006-2025, regular season; written by scripts/qb_careers.py",
             "unit": "expected points a dropback less the league's that season; the career curves are [size, standard error]",
             "quarterbacks a draft in round 1, rounds 2-3 and 4-7, 2006-2025": by_round(picks[picks.season >= 2006]),
             "clubs with a first-round quarterback that took another in rounds 1-3 one, two and three drafts later, 1996-2025": drafted_again(picks),
+            "clubs that took a quarterback in round one by the rank and age of the man they had, drafts of 2007-2026": who,
             "same man by NFL year against year 4": rounded(same_man(played, "year", 1, 15, 4, "over", "dropbacks"), 3),
             "same man by age against 27": rounded(same_man(played, "age", 21, 40, 27, "over", "dropbacks"), 3),
             "by draft slot, NFL years 1 to 8": slots,

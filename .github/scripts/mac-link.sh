@@ -8,7 +8,12 @@ pack=$1
 mkdir -p "$(dirname "$2")"
 made=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
 at=$(mktemp -d)
-zstd -q -d -c "$pack" | tar -C "$at" -x
+# Unpacked in two steps, never `zstd | tar`: tar stops at the archive's end
+# mark, and when zstd still has padding to write it fails with "Broken pipe",
+# which failed whole builds now and then.
+zstd -q -d "$pack" -o "$at/pack.tar"
+tar -C "$at" -xf "$at/pack.tar"
+rm "$at/pack.tar"
 cd "$at"
 args=()
 while IFS= read -r w; do args+=("$w"); done <args

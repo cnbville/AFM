@@ -19,6 +19,7 @@
 //! (2026-10-24, "4. yes"); the weights inside them are proposed, not
 //! confirmed.
 
+use super::attend::Went;
 use super::plan::{Kind, Period, Week, Who};
 use super::rules::Tier;
 use super::work::{Role, prep_weight, reps};
@@ -240,13 +241,6 @@ fn engaged(p: &Player) -> f64 {
     )
 }
 
-/// The chance he misses a session day (late, sick, academics, a family
-/// matter), by work ethic and professionalism.
-fn miss_chance(p: &Player) -> f64 {
-    let t = &p.personality.traits;
-    clamp(0.012 + 0.008 * (10.0 - p.personality.work_ethic).max(0.0) - 0.012 * t.z(Trait::Professionalism), 0.0, 0.14)
-}
-
 /// One player's prep for one week, with the reasons a screen shows.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Prep {
@@ -262,8 +256,9 @@ pub struct Prep {
     pub work: f64,
     /// The share of the install he took in.
     pub took: f64,
-    /// Session days missed.
+    /// Session days missed (`attend`), and how his week went.
     pub missed: u8,
+    pub went: Went,
     pub days: u8,
     /// The mental share of what he lacked (rust splits by it).
     pub mental: f64,
@@ -286,6 +281,7 @@ impl Prep {
             work: 0.0,
             took: 1.0,
             missed: 0,
+            went: Went::default(),
             days: 0,
             mental: 0.5,
             game: false,
@@ -338,8 +334,8 @@ pub fn word_of(score: f64) -> u8 {
 /// `against`). `years` is his years in this system: his football years on
 /// this team in its playbook (`playbook::years`: a year he practised and
 /// sat counting, a transfer starting again, the years before a new
-/// playbook at what carried over); `key` the week's key
-/// (the same in the view and the Monday pass).
+/// playbook at what carried over); `went` the days he missed (`attend`, the
+/// same in the view and the Monday pass).
 #[allow(clippy::too_many_arguments)]
 pub fn read(
     p: &Player,
@@ -351,15 +347,13 @@ pub fn read(
     tier: Tier,
     season: i32,
     years: f64,
-    key: u64,
+    went: Went,
 ) -> Prep {
     // A player at another sport is there by agreement: his staff reads his
     // week against the share he agreed to (lifting on his off days, the
     // film at home), so the sport itself never makes him poorly prepared.
     let (field, room) = if status == Status::Away { (1.0, 1.0) } else { status.there() };
-    // Session days missed (keyed by the week and the player).
-    let chance = miss_chance(p);
-    let missed = (0..days).filter(|&k| key_uniform(key ^ 0x9E9 ^ (k as u64) << 40, p.id as u64) < chance).count() as u8;
+    let missed = went.days_missed();
     let kept = if days == 0 { 1.0 } else { 1.0 - missed as f64 / days as f64 };
     let r = r.map(|x| x as f64);
     let own = own_study(p, tier, season);
@@ -399,6 +393,7 @@ pub fn read(
         work: r[5],
         took,
         missed,
+        went,
         days,
         mental,
         game,
@@ -584,6 +579,18 @@ pub fn unrust(p: &mut Player) {
         shift(p, &tech, tc);
     }
     p.train.rust = [0, 0];
+}
+
+/// A save from when legs were technique: the rust they carry goes to the
+/// technique it is won back on.
+pub(crate) fn legs_after_load(p: &mut Player) {
+    let (_, lost) = rust(&p.train);
+    let [_, second] = technique(p.position);
+    let weight = |a| crate::positions::weight(p.position, a);
+    if lost > 0.0 && weight(Attr::LowerBody) > weight(second) {
+        shift(p, &[Attr::LowerBody], lost);
+        shift(p, &[second], -lost);
+    }
 }
 
 /// The staff's read of his word (TR30): exact with a game plan test that

@@ -64,7 +64,8 @@ pub(crate) mod file {
         pub(crate) stars: u8,
         pub(crate) camp_stars: u8,
         #[serde(default)]
-        pub(crate) regular_talent: bool,
+        #[serde(rename = "regular_talent")]
+        pub(crate) never_snaps: bool,
         pub(crate) visibility: f64,
         pub(crate) college_seasons: u32,
         pub(crate) redshirt_used: bool,
@@ -187,6 +188,8 @@ pub(crate) mod file {
         pub(crate) cases: Vec<crate::world::folk::case::Case>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub(crate) term: Option<crate::world::grades::Term>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub(crate) going: Option<crate::world::classes::Going>,
     }
 }
 
@@ -214,7 +217,8 @@ pub(crate) mod view {
         pub(crate) brand: &'a f32,
         pub(crate) stars: &'a u8,
         pub(crate) camp_stars: &'a u8,
-        pub(crate) regular_talent: &'a bool,
+        #[serde(rename = "regular_talent")]
+        pub(crate) never_snaps: &'a bool,
         pub(crate) visibility: &'a f64,
         pub(crate) college_seasons: &'a u32,
         pub(crate) redshirt_used: &'a bool,
@@ -318,6 +322,8 @@ pub(crate) mod view {
         pub(crate) cases: &'a Vec<crate::world::folk::case::Case>,
         #[serde(skip_serializing_if = "super::none")]
         pub(crate) term: &'a Option<crate::world::grades::Term>,
+        #[serde(skip_serializing_if = "super::none")]
+        pub(crate) going: &'a Option<crate::world::classes::Going>,
     }
 }
 
@@ -341,7 +347,7 @@ impl From<file::Person> for Person {
             brand,
             stars,
             camp_stars,
-            regular_talent,
+            never_snaps,
             visibility,
             college_seasons,
             redshirt_used,
@@ -408,7 +414,7 @@ impl From<file::Person> for Person {
             brand,
             stars,
             camp_stars,
-            regular_talent,
+            never_snaps,
             visibility,
             sit_out,
             hs_transfers,
@@ -476,7 +482,7 @@ impl Person {
             brand,
             stars,
             camp_stars,
-            regular_talent,
+            never_snaps,
             visibility,
             sit_out,
             hs_transfers,
@@ -539,7 +545,7 @@ impl Person {
             brand,
             stars,
             camp_stars,
-            regular_talent,
+            never_snaps,
             visibility,
             college_seasons,
             redshirt_used,
@@ -648,6 +654,7 @@ impl From<file::PersonCal> for PersonCal {
             home_talks,
             cases,
             term,
+            going,
         } = f;
         PersonCal {
             count_pending,
@@ -700,6 +707,7 @@ impl From<file::PersonCal> for PersonCal {
                 home_talks,
                 cases,
                 term,
+                going,
             }),
         }
     }
@@ -761,6 +769,7 @@ impl PersonCal {
             home_talks,
             cases,
             term,
+            going,
         } = &**more;
         view::PersonCal {
             count_pending,
@@ -812,6 +821,7 @@ impl PersonCal {
             home_talks,
             cases,
             term,
+            going,
         }
     }
 }

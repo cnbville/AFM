@@ -414,7 +414,9 @@ fn brother_of(w: &mut World, i: usize) -> u32 {
 #[test]
 fn a_brothers_offer_is_on_his_path_before_money() {
     let (mut w, mine) = world();
-    let found = candidates(&mut w, mine, Some(Decider::Himself));
+    let mut found = candidates(&mut w, mine, Some(Decider::Himself));
+    // A senior who wants money for his yes before one who'd lead for none.
+    found.sort_by_key(|x| x.1.lead <= 0.0);
     // Each senior with a brother: the brother's offer is on his path, or
     // the figure he'd name anyway already covers it (then he doesn't ask).
     let mut on_path = None;
@@ -459,10 +461,11 @@ fn a_brothers_offer_is_on_his_path_before_money() {
     let c = v["confirm"].as_array().and_then(|c| c.first()).cloned().expect("a yes to what he named");
     ok(&mut g, c["cmd"].as_str().unwrap(), c["args"].clone());
     let w = g.world.as_ref().unwrap();
-    // The money he had just said he'd take is in it, never forgotten.
+    // The money he had just said he'd take is in it, never forgotten (an
+    // offer of nothing a year holds no money).
     let held = recruit::standing_offer(w, &recruit::with(w, &scene_of(&g, sid)).expect("his talk"));
     let paid = held.gives.iter().find_map(|x| if let Give::Money(m) = x { Some(*m) } else { None });
-    assert!(paid.is_some_and(|m| m >= n.lead), "your yes keeps the {} he'd take: {held:?}", n.lead);
+    assert!(paid.unwrap_or(0.0) >= n.lead, "your yes keeps the {} he'd take: {held:?}", n.lead);
     let k = afm_engine::world::folk::person(w, b).unwrap();
     assert!(w.people[k].cal.offers.contains(&mine), "your confirm offered his brother: {c}");
 }

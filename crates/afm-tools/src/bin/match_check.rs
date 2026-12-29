@@ -1990,6 +1990,11 @@ fn main() {
                     }
                 }
             }
+            // A play a flag wiped out never happened in the book: the team
+            // lines these are divided by leave it out too.
+            if p.nullified {
+                continue;
+            }
             match p.kind {
                 PlayType::Pass => {
                     if p.complete {

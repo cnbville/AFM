@@ -1580,9 +1580,13 @@ impl DraftRun {
     /// the round answers it (`career::need_in_round`). A specialist's one
     /// job counts whole.
     pub fn need_at_pick(&self, w: &World, t: usize, pos: Position, round: u32) -> f64 {
-        let starter = self.need_planned(w, t, pos, self.made_at(w, t, pos));
+        let made = self.made_at(w, t, pos);
+        let mut starter = self.need_planned(w, t, pos, made);
         if pos.is_specialist() {
             return starter;
+        }
+        if pos == Position::QB && starter <= crate::career::FRANCHISE_NEED {
+            starter = crate::career::franchise_need_in_round(round, made);
         }
         crate::career::need_in_round(starter, self.depth_need(w, t, pos), round)
     }
@@ -1932,8 +1936,18 @@ pub(crate) fn draft_value(w: &World, run: &DraftRun, t: usize, i: usize, pick: u
 ///   answers it only by as much as he is better than the man the club would
 ///   sign for nothing (`DraftRun::over_free_man`), on the need's own step.
 fn club_need(w: &World, run: &DraftRun, t: usize, pos: Position, g: f64, round: u32, pick: u32) -> f64 {
-    let called = called_need(w, run, t, pos);
-    let starter = run.need_planned(w, t, pos, run.made_at(w, t, pos));
+    let mut called = called_need(w, run, t, pos);
+    let made = run.made_at(w, t, pos);
+    let mut starter = run.need_planned(w, t, pos, made);
+    // A club with its franchise quarterback has no job there for its coaches
+    // to call: a call added on top read as a club without one.
+    if pos == Position::QB && starter <= crate::career::FRANCHISE_NEED {
+        starter = crate::career::franchise_need_in_round(round, made);
+        if starter <= crate::career::FRANCHISE_NEED {
+            return starter;
+        }
+        called = called.filter(|c| !c.starter);
+    }
     if pos.is_specialist() {
         let need = starter + called.map_or(0.0, |c| c.need);
         let Some(b) = run.boards.get(t) else { return need };
@@ -5181,7 +5195,7 @@ fn camp_rankings(
     film_scale: (f64, f64),
     find_snappers: bool,
 ) {
-    // Each high school's snapper: the best snapper not at QB, K or P, as on game day.
+    // Each high school's snapper: the best of the boys who work at it, not at QB, K or P.
     // The class that just signed is still on the rosters until June: skip it.
     let class = seniors.iter().map(|&k| w.people[pool[k].person].class_of).max().unwrap_or(i32::MIN);
     let mut snapper: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
@@ -5192,6 +5206,7 @@ fn camp_rankings(
             .iter()
             .copied()
             .filter(|&i| w.people[i].class_of >= class)
+            .filter(|&i| !w.people[i].never_snaps)
             .filter(|&i| !matches!(w.people[i].player.position, Position::QB | Position::K | Position::P))
             .max_by(|&a, &b| {
                 let f = |i: usize| {
@@ -5218,7 +5233,6 @@ fn camp_rankings(
             p.player.position
         } else if snapper.get(&p.hs) == Some(&i)
             && p.stars == 0
-            && !p.regular_talent
             && p.player.body.weight <= crate::athlete::LS_MAX_WEIGHT
         {
             // A 300-pound center who snaps on Fridays projects as a

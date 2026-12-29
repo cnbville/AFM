@@ -9,7 +9,9 @@
 use super::legacy::seat;
 use crate::calendar::{Date, Weekday};
 use crate::player::Trait;
+use crate::training::attend::Miss;
 use crate::training::rules::Tier;
+use crate::world::classes::Cut;
 use crate::world::folk::building::{self, Cause, Eye};
 use crate::world::folk::life::{Event, Happening};
 use crate::world::folk::noticed::{self, Noticed};
@@ -113,6 +115,10 @@ fn every_sign_has_his_own_side_of_it() {
     ];
     causes.extend(events.map(Cause::Life));
     causes.extend(moods.map(Cause::Mood));
+    let away = [(true, true), (true, false), (false, true)].map(|(lift, room)| Miss::Away { lift, room });
+    causes.extend(away.into_iter().chain([Miss::Late, Miss::Loose]).map(Cause::Skipped));
+    let cuts = [Cut::Week, Cut::Both, Cut::Class, Cut::Hall];
+    causes.extend(cuts.map(|c| Cause::Skipped(Miss::School(c))));
     let eyes = [
         Eye::You,
         Eye::Strength,
@@ -262,21 +268,25 @@ fn a_staff_note_on_skipped_sessions_is_his_to_know() {
     use crate::training::offseason::{sign, skipped};
     let (mut w, i) = mine("college");
     let p = w.people[i].player.clone();
-    for (tier, want) in [(Tier::College, 1), (Tier::High, 1), (Tier::Pro, 2)] {
+    for (tier, want) in [(Tier::College, 1), (Tier::High, 2), (Tier::Pro, 2)] {
+        // The staff's own record in a summer they run, none on his own time.
+        let own = tier == Tier::Pro;
+        let record = |k: usize| (!own).then_some(([4, 9][k % 2], 16));
+        let there = (!own).then_some((0, 16));
         let mut seen = std::collections::BTreeSet::new();
-        for k in 0..100 {
-            let s = sign(tier, &p, "Lee Hall", 0.5, 0.0, k as f64 / 100.0).unwrap();
+        for k in 0..100usize {
+            let s = sign(tier, &p, "Lee Hall", 0.5, 0.0, k as f64 / 100.0, record(k)).unwrap();
             if matches!(s.dept, "strength" | "facility")
                 && let Some(x) = skipped(&s.text)
             {
                 seen.insert(x);
             }
-            let good = sign(tier, &p, "Lee Hall", 1.3, 0.0, k as f64 / 100.0).unwrap();
+            let good = sign(tier, &p, "Lee Hall", 1.3, 0.0, k as f64 / 100.0, there).unwrap();
             assert_eq!(skipped(&good.text), None, "{}", good.text);
         }
         assert_eq!(seen.len(), want, "{tier:?}: {seen:?}");
     }
-    let s = sign(Tier::College, &p, "Lee Hall", 0.5, 0.0, 0.5).unwrap();
+    let s = sign(Tier::College, &p, "Lee Hall", 0.5, 0.0, 0.5, Some((2, 16))).unwrap();
     let note = crate::training::seat::Note { date: w.today, id: p.id, dept: s.dept.into(), text: s.text };
     w.training.notes.push(note);
     let card = standing::words(&w, Them::Player(p.id)).join(". ");

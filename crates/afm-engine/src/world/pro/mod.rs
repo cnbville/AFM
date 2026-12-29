@@ -621,8 +621,8 @@ fn unproven(pro: &ProCareer, year: i32) -> f64 {
     let round = pro.draft.map_or(0, |x| x.1 as usize).min(8);
     let snaps: u32 = pro.seasons.iter().map(|s| s.snaps[0] + s.snaps[1]).sum();
     let years = pro.seasons.iter().filter(|s| s.year < year).count() as f64;
-    let shown = f64::from(snaps) / crate::tune::get("SHOWN", SHOWN_SNAPS) + SHOWN_YEAR * years;
-    crate::tune::get("UNPROVEN", UNPROVEN) * PASSED_ON[round] * (1.0 - shown).max(0.0)
+    let shown = f64::from(snaps) / SHOWN_SNAPS + SHOWN_YEAR * years;
+    UNPROVEN * PASSED_ON[round] * (1.0 - shown).max(0.0)
 }
 
 /// How good team `t` holds player `i` for when it names its starters: its
@@ -1132,7 +1132,7 @@ pub(crate) fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed:
     if w.open_development() {
         crate::roots::recall(&mut player, w.states[state].culture, family.bloodline, Default::default(), 0.0);
     }
-    let ethnicity = super::ethnicity::player_ethnicity(state, z, Some(pos), &mut rng);
+    let ethnicity = super::ethnicity::player_ethnicity(state, z, super::ethnicity::Plays::At(pos), &mut rng);
     let year = w.year;
     // His college: an FBS program by its prestige, a few from below; one
     // that had a team in his last college season (not a college still
@@ -1163,7 +1163,7 @@ pub(crate) fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed:
         brand: 0.0,
         stars: 0,
         camp_stars: 0,
-        regular_talent: super::ethnicity::regular_talent(z),
+        never_snaps: pos != Position::LS,
         visibility: 0.0,
         sit_out: 0.0,
         hs_transfers: 0,

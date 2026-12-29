@@ -304,10 +304,27 @@ pub(crate) fn on_to_morning_after(w: &mut World) {
     if super::scouting::live::holds(w) {
         return;
     }
-    let m = w.seat_zone().stops(w.today)[1];
+    let m = w.seat_zone().stops(w.today)[MORNING_AFTER];
     if w.played <= m {
+        w.calendar.morning_after = true;
         run_to(w, w.today, m);
+        w.calendar.morning_after = false;
     }
+}
+
+/// The section of your clock the morning after stands at: 8 AM.
+const MORNING_AFTER: usize = 1;
+
+/// Where "Finish the day" stands, played from today: tomorrow's first stop,
+/// and after a day with your game the morning after (`on_to_morning_after`).
+/// What it skips is named as far as this (`decisions::tonight`): out West
+/// the office hour that takes a late game's press conference falls between
+/// the two.
+pub(crate) fn finish_day_stands(w: &World) -> crate::calendar::Moment {
+    let next = w.today.add(1);
+    let game = w.seat_kept_on(w.today).is_some() || w.seat_kickoff(w.today).is_some();
+    let section = if game { MORNING_AFTER } else { 0 };
+    crate::calendar::zone::moment(next, w.seat_zone().stops(next)[section])
 }
 
 /// Plays today's steps in clock order through day minute `last`
@@ -590,6 +607,7 @@ fn league_men(w: &mut World, d: Date) {
 fn plan(w: &mut World, d: Date) {
     if d.weekday() == Weekday::Mon {
         timed("training", || crate::training::week::monday(w, d));
+        timed("classes", || super::classes::week(w, d));
         // Men who left football keep only what their record reads (memory
         // diet item 6) until the year's cleanup drops them.
         w.leavers_compact();

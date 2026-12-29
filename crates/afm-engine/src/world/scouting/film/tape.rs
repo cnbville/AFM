@@ -1021,12 +1021,14 @@ fn role_of(r: &PlayRecord, me: u32, off: bool, pos: Position, held: Held) -> Rol
             } else if matches!(pos, Position::OT | Position::IOL) {
                 Role::PassPro
             } else if in_blocks_b {
-                // A receiver's block on a pass play is a block in space on a
-                // screen or after the catch, a run block; a back's or a tight
-                // end's is pass protection unless the record says otherwise.
+                // A man who took on a rusher was in protection, also when he
+                // blocked again after the catch. Without one, a receiver's
+                // block on a pass play is a block in space on a screen or
+                // after the catch, a run block; a back's or a tight end's is
+                // pass protection unless the record says otherwise.
                 let pass_block = r.block_rep(me, true).is_some();
                 let run_block = r.block_rep(me, false).is_some();
-                if run_block || (pos == Position::WR && !pass_block) { Role::RunBlock } else { Role::PassPro }
+                if !pass_block && (run_block || pos == Position::WR) { Role::RunBlock } else { Role::PassPro }
             } else {
                 Role::Route
             }

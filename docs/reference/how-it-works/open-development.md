@@ -1,6 +1,6 @@
 # Open development (Gen 2): how it works today
 
-Written with the lane that built it, over main at 27a0c32ab on 2026-12-25. The focus menu and the projection card over main 5207113c the same day, before it merged. "What he does is what he becomes" with its own lane, over main at 7f4fe1f6 on 2026-12-26, and the first day's log read beside the men at his spot over main at b933cf16 the same day. Whom he faces in practice, Physicality from his own hits, drills that go stale and learning without coachability: the lane after it, the same day. What a contract does to his hours over main 0aea3442, the same day. What sets a pro apart (`STAKES`) over main 706e1f95 on 2026-12-27. What the men beside him do to them over main 0b875bb3 on 2026-12-27. Lifting while hurt at every position over main 67fefd27 the same day.
+Written with the lane that built it, over main at 27a0c32ab on 2026-12-25. The focus menu and the projection card over main 5207113c the same day, before it merged. "What he does is what he becomes" with its own lane, over main at 7f4fe1f6 on 2026-12-26, and the first day's log read beside the men at his spot over main at b933cf16 the same day. Whom he faces in practice, Physicality from his own hits, drills that go stale and learning without coachability: the lane after it, the same day. What a contract does to his hours over main 0aea3442, the same day. What sets a pro apart (`STAKES`) over main 706e1f95 on 2026-12-27. What the men beside him do to them over main 0b875bb3 on 2026-12-27. Lifting while hurt at every position over main 67fefd27 the same day. The body's year through the calendar at every position over main d55be9d on 2026-12-28.
 
 Cain's Gen 2 player development. A choice at the start of a career, off by default. Cain's growth decisions of 2026-12-24 (what a year teaches, why two players grow apart), the design and its evidence: `docs/design/gen-2-decisions.md` and `docs/design/gen-2/`. Everything a standard career does is on [development.md](development.md), [progression.md](progression.md) and [training.md](training.md).
 
@@ -130,20 +130,8 @@ Cain's Gen 2 player development. A choice at the start of a career, off by defau
 - The extra film takes the minutes of the football drill he misses. In a week when his own drill was a mental skill, or a body rating, there is none; the practice he misses still frees the lift (`training/instruction.rs`, `Makeup::missed`).
 - A leg injury allows upper-body work, a shoulder or hand injury lower-body work. A back injury allows film. A concussion, a neck injury or an unknown injury allows neither (`training/instruction.rs`, `RecoverySlot::plan`).
 - His injury decides what he can lift, never his position: a quarterback, a receiver, a corner, a safety, a kicker or a punter lifts like anybody else (`training/instruction.rs`, `RecoverySlot::plan`). A body too old to gain strength gets film only.
-- The lift moves only the one strength rating and stays inside its ceiling. Where his job uses strength it adds to the part of the year that lands that week. At those six positions the year's strength lands at once when the year opens, so the lift moves the rating by itself, at the same pace (`training/instruction.rs`, `Makeup::additional`; `training/mod.rs`, `land_adjusted`, `alone`).
-- What it is worth: eight weeks out add 0.01 to 0.04 points to the strength he can train, and nothing to any other rating. The lift is work done, not a jump on his card. The minutes and the areas are proposed, not confirmed. Measured on 64 men a position (512 edges), the same man with and without the plan, eight weeks from the last week of August:
-
-| Position | Leg hurt: upper body | Shoulder hurt: legs |
-| --- | --- | --- |
-| QB | +0.016 | +0.017 |
-| WR | +0.016 | +0.017 |
-| CB | +0.015 | +0.015 |
-| S | +0.018 | +0.018 |
-| K | +0.012 | +0.012 |
-| P | +0.013 | +0.013 |
-| The other eight | +0.027 to +0.037 | +0.025 to +0.035 |
-
-- A lift closes a part of the room left under his ceiling. At the six the year's strength is already in, so less room is left.
+- The lift moves only the one strength rating and stays inside its ceiling. It adds to the part of the year's strength that lands that week, at every position (`training/instruction.rs`, `Makeup::additional`; `training/mod.rs`, `land_adjusted`).
+- What it is worth: eight weeks out add 0.01 to 0.04 points to the strength he can train, and nothing to any other rating. The lift is work done, not a jump on his card. The minutes and the areas are proposed, not confirmed. Measured on 2026-12-27 on 64 men a position (512 edges), the same man with and without the plan, eight weeks from the last week of August: at the eight positions whose rating counts strength, +0.027 to +0.037 upper body for a leg injury and +0.025 to +0.035 legs for a shoulder injury. A quarterback, a receiver, a corner, a safety, a kicker and a punter read about half of that then, because their year's strength was already in on 1 August; since 2026-12-28 it lands week by week as everybody's does (not measured again).
 - Real rehab works the same way: a leg injury leaves pressing and pulling, and a labrum repair allows leg press, calf press and leg curls inside the first six weeks (Slabaugh's shoulder protocol; Illinois's strength coach on men back from surgery, both read as search extracts on 2026-12-27). No source ties it to a position.
 
 ## Where a boy starts

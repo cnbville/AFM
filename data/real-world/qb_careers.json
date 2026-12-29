@@ -20,6 +20,60 @@
    74
   ]
  ],
+ "clubs that took a quarterback in round one by the rank and age of the man they had, drafts of 2007-2026": {
+  "1-8, aged 20-30": [
+   0.0,
+   71
+  ],
+  "1-8, aged 31-34": [
+   0.0,
+   35
+  ],
+  "1-8, aged 35-50": [
+   3.0,
+   41
+  ],
+  "9-16, aged 20-30": [
+   0.0,
+   70
+  ],
+  "9-16, aged 31-34": [
+   1.0,
+   49
+  ],
+  "9-16, aged 35-50": [
+   8.0,
+   20
+  ],
+  "17-24, aged 20-30": [
+   7.0,
+   76
+  ],
+  "17-24, aged 31-34": [
+   5.0,
+   25
+  ],
+  "17-24, aged 35-50": [
+   4.0,
+   25
+  ],
+  "25-32, aged 20-30": [
+   22.0,
+   80
+  ],
+  "25-32, aged 31-34": [
+   5.0,
+   16
+  ],
+  "25-32, aged 35-50": [
+   3.0,
+   10
+  ],
+  "its own first-rounder of the last two drafts": [
+   2.0,
+   122
+  ]
+ },
  "same man by NFL year against year 4": {
   "1": [
    -0.04,

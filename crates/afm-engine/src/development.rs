@@ -275,19 +275,28 @@ pub struct Focus {
     pub attr: Attr,
     pub minutes: f64,
     /// A second focus point's rating (individual practice topic 5.1: one
-    /// or two points at a time). The two share his minutes.
+    /// or two points at a time). Each gets half of its minutes.
     pub second: Option<Attr>,
+    /// The week's minutes the second point is worked in: the first's, or
+    /// the weight room's when one of the two is a body rating.
+    pub second_minutes: f64,
 }
 
 impl Focus {
     pub fn new(attr: Attr, minutes: f64) -> Focus {
-        Focus { attr, minutes, second: None }
+        Focus { attr, minutes, second: None, second_minutes: minutes }
     }
 
     /// Two points of emphasis, each on its rating; the same rating twice is
     /// one focus with all the minutes.
     pub fn two(attr: Attr, second: Option<Attr>, minutes: f64) -> Focus {
-        Focus { attr, minutes, second: second.filter(|&b| b != attr) }
+        Focus { attr, minutes, second: second.filter(|&b| b != attr), second_minutes: minutes }
+    }
+
+    /// The same with each point's own minutes a week: legs are worked in the
+    /// weight room and a route on the field.
+    pub fn each(attr: Attr, second: Option<Attr>, minutes: impl Fn(Attr) -> f64) -> Focus {
+        Focus { second_minutes: second.map_or(0.0, &minutes), ..Focus::two(attr, second, minutes(attr)) }
     }
 
     /// Whether a rating is one of his focus ratings.
@@ -302,12 +311,11 @@ impl Focus {
 
     /// The minutes on one of its ratings: two points split his time.
     pub fn minutes_on(self, a: Attr) -> f64 {
-        if !self.has(a) {
-            0.0
-        } else if self.second.is_some() {
-            self.minutes / 2.0
-        } else {
-            self.minutes
+        match self.second {
+            None if self.attr == a => self.minutes,
+            Some(_) if self.attr == a => self.minutes / 2.0,
+            Some(b) if b == a => self.second_minutes / 2.0,
+            _ => 0.0,
         }
     }
 
@@ -416,7 +424,7 @@ pub(crate) struct GrowthCtx {
     pub aptitude: f64,
     /// The level the year opened at.
     pub level: Level,
-    /// How much a quarterback's year in the NFL teaches him (`pro_lesson`).
+    /// How much this year in the NFL teaches him (`pro_lesson`).
     pub pro_lesson: f64,
 }
 
@@ -606,20 +614,20 @@ pub const BODY_LEVELS: f64 = 2.5;
 /// earlier by how his body is made (`longevity`), and by his position, whose
 /// bodies and whose craft each have their own years.
 fn decline_onset(position: crate::positions::Position, longevity: f64, key: Attr, open: bool) -> f64 {
+    let (craft, body) = later_years(position, open);
+    key.profile().decline_age + longevity + if key.fades_with_body() { body } else { craft }
+}
+
+/// Years a position's craft and its bodies start to go after the usual age:
+/// the profile's, or in a standard career a quarterback's craft and an
+/// offensive lineman's both by real careers (`QB_CRAFT_AGES`, `LINE_AGES`).
+pub(crate) fn later_years(position: Position, open: bool) -> (f64, f64) {
     let at = position.profile();
-    let line = matches!(position, Position::OT | Position::IOL) && open;
-    let offset = if line {
-        crate::tune::get("LINE", at.aging_offset)
-    } else if open && position == Position::QB && !key.fades_with_body() {
-        crate::tune::get("QB", at.aging_offset)
-    } else if key.fades_with_body() {
-        at.body_aging_offset
-    } else if real_qb_years(position, open) {
-        QB_CRAFT_AGES
-    } else {
-        at.aging_offset
-    };
-    key.profile().decline_age + longevity + offset
+    match position {
+        Position::QB if !open => (QB_CRAFT_AGES, at.body_aging_offset),
+        Position::OT | Position::IOL if !open => (LINE_AGES, LINE_AGES),
+        _ => (at.aging_offset, at.body_aging_offset),
+    }
 }
 
 /// Whether he is a quarterback of a standard career, whose years are read
@@ -639,23 +647,36 @@ fn real_qb_years(position: Position, open: bool) -> bool {
 /// a third). Proposed, not confirmed.
 const QB_CRAFT_AGES: f64 = -2.0;
 
-/// How much of a year's growth a quarterback's first NFL season is worth
-/// beside a usual one, and what each season after it keeps of the one
-/// before. The pro game is new to him once: real quarterbacks gain 0.05
-/// expected points a dropback from their first season to their second,
-/// about 3 points of overall, and nothing after it
-/// (`data/real-world/qb_careers.json`). Until 2026-12-28 every season taught
-/// as much as the first until he was 30, so a first-round pick was behind
-/// the usual starter until his fifth. Proposed, not confirmed.
+/// Years added to the decline age of an offensive lineman, his craft and his
+/// body: a tight end's and a defensive tackle's half year. Real tackles and
+/// guards don't last longer than the men across from them: the usual snap at
+/// tackle is played at 26.9, at edge and defensive tackle at 26.8, and men of
+/// 31 and older take 15 of 100 snaps at tackle, 14 at guard and center, 14 at
+/// edge and 13 at defensive tackle (`data/real-world/playing_time.json`).
+/// Until 2026-12-28 it was the profile's year and a half, so nothing went
+/// before 32 and men of 31 and older took 26 and 22. Proposed, not confirmed.
+const LINE_AGES: f64 = 0.5;
+
+/// How much of a year's growth a quarterback's or an offensive lineman's
+/// first NFL season is worth beside a usual one, and what each season after
+/// it keeps of the one before. The pro game is new to him once: real
+/// quarterbacks gain 0.05 expected points a dropback from their first season
+/// to their second, about 3 points of overall, and nothing after it
+/// (`data/real-world/qb_careers.json`), and tackles of 23 to 26 play 45 of
+/// 100 snaps, a third in the game before (`playing_time.json`). Until 2026-12-28 every season taught as much as
+/// the first until he was 30, so a first-round quarterback was behind the
+/// usual starter until his fifth and a tackle was at his best at 30.
+/// Proposed, not confirmed.
 const PRO_LESSON: f64 = 2.6;
 const PRO_LESSON_KEPT: f64 = 0.58;
 
 /// How much a season teaches a man of his craft and his reads, beside a
-/// usual year: a quarterback's by the NFL seasons behind him
-/// (`PRO_LESSON`), everyone else's 1. `opened` is whether this season is in
+/// usual year: a quarterback's and an offensive lineman's in a standard
+/// career by the NFL seasons behind him (`PRO_LESSON`), everyone else's 1. `opened` is whether this season is in
 /// his record already.
 pub(crate) fn pro_lesson(p: &Player, position: Position, level: Level, opened: bool) -> f64 {
-    if level != Level::NFL || !real_qb_years(position, p.learning.is_some()) {
+    let learns_early = matches!(position, Position::QB | Position::OT | Position::IOL) && p.learning.is_none();
+    if level != Level::NFL || !learns_early {
         return 1.0;
     }
     let seasons = p.history.iter().filter(|h| h.level == Level::NFL).count();
@@ -794,6 +815,14 @@ pub(crate) fn grow_share(
         ceilings.set(key, attr);
     }
     attr - before
+}
+
+/// `grow_share` run back: the gap to the ceiling he had before the last
+/// `share` of a year landed, with `done` landed before that.
+pub(crate) fn gap_before(gap: f64, rate: f64, share: f64, done: f64) -> f64 {
+    let left = (share * (1.0 - rate).same_ln()).same_exp();
+    let step = FINISHING_STEP * rate;
+    (gap.max(0.0) + step * share + step * done.clamp(0.0, 1.0) * (1.0 - left)) / left
 }
 
 /// Potential is reported in bands of this many points (one half-star).
@@ -1576,8 +1605,8 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     // Reading defenses, poise and route timing keep deepening with real snaps
     // well after the body has stopped growing: veterans earn new ceiling and
     // most of it shows up on the field straight away.
-    // A quarterback has seen most of it after his first pro seasons
-    // (`pro_lesson`).
+    // A quarterback or an offensive lineman has seen most of it after his
+    // first pro seasons (`pro_lesson`).
     let pro_lesson = pro_lesson(player, position, ctx.level, false);
     if (21.0..=31.0).contains(&age) && ctx.trouble.is_none() {
         let snaps_share = match (ctx.snaps, pt) {
