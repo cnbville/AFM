@@ -41,9 +41,10 @@ use crate::world::{Person, Stage, World};
 /// log scale.
 const RULE: f64 = 0.46;
 /// How strict the typical college program is on class and on study hall
-/// (0 off to 3 strict), over the players it holds for.
-pub const TYPICAL_CLASS: f64 = 1.8;
-pub const TYPICAL_HALL: f64 = 0.8;
+/// (0 off to 3 strict), over the men on every college roster (seed 641,
+/// `grades_check`).
+pub const TYPICAL_CLASS: f64 = 2.5;
+pub const TYPICAL_HALL: f64 = 2.2;
 /// How a usual man listens, and what moves it.
 const LISTENS: f64 = 0.5;
 const COACHABLE: f64 = 0.12;
@@ -52,9 +53,9 @@ const TEMPER: f64 = 0.04;
 const TRUST: f64 = 0.5;
 const CLOSE: f64 = 0.4;
 /// A college man's trust in his head coach and his closeness to him, on
-/// average.
-pub const TYPICAL_TRUST: f64 = 0.55;
-pub const TYPICAL_CLOSE: f64 = 0.1;
+/// average, measured the same way.
+pub const TYPICAL_TRUST: f64 = 0.58;
+pub const TYPICAL_CLOSE: f64 = 0.13;
 /// What an answer is worth the day it lands to a man who listens to every
 /// word, by how hard it was (`rules::Response::severity`): a talk, running,
 /// the start, a game, more. A warning leaves a usual man with 0.6 of his
