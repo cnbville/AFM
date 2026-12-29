@@ -119,5 +119,6 @@ pub mod pace;
 pub mod raw;
 pub mod schedule;
 pub mod stats;
+pub mod throws;
 pub mod usual_man;
 pub mod world_report;

@@ -2727,6 +2727,21 @@ const FRESH_CATCH_MOVE: f64 = 20.0;
 /// it, the engine's 3.7). Proposed, not confirmed.
 const CATCH_GRAB: (f64, f64) = (1.1, 0.25);
 
+/// A man who has just caught the ball tucks it, turns and finds his feet
+/// before he runs (the completions lane, 2026-12-29): his push is `TUCK_PUSH`
+/// of a runner's as he has it and all of it `TUCK_TIME` seconds later. Real
+/// receivers run at 4.5 to 5 yards a second for the whole first second after a
+/// catch, however open they are (`data/real-world/ball_flight.json`); here they
+/// were at 7 by the end of it. Proposed, not confirmed.
+const TUCK_TIME: f64 = 1.0;
+const TUCK_PUSH: f64 = 0.4;
+/// Taken down in the first `UPFIELD_TIME` seconds after a catch he isn't
+/// going forward yet, so he doesn't fall forward: from nothing as he catches it
+/// to a runner's whole fall. A receiver hit at the catch fell on for 2 to 4
+/// yards: with a man within 0.75 yards he gained 3.1 after the catch, real
+/// 1.5. Proposed, not confirmed.
+const UPFIELD_TIME: f64 = 0.6;
+
 /// The loose ball (engine gaps item 4), fitted on the NFL's real fumbles
 /// (nflverse 2021-25: the defense recovers 45%, advances 28% of its
 /// recoveries and 14% 10 yards or more, scores 0.032 a team game). It pops
@@ -2779,7 +2794,7 @@ const LOOSE_RIP: f64 = 0.15;
 /// Down on it in the NFL: an opponent within 1.5 yards as he gets it, or
 /// one within a yard (a touch) before he is up again (0.6 s).
 const LOOSE_TOUCH: f64 = 1.5;
-const LOOSE_GETUP: f64 = 0.6;
+pub const LOOSE_GETUP: f64 = 0.6;
 const LOOSE_TOUCH_DOWN: f64 = 1.0;
 
 /// Rating points of get-off a pass rusher gains on a down the defense is
@@ -5157,7 +5172,15 @@ impl<'a> Sim<'a> {
         // (`CARRY_PACE`).
         let pace =
             if pressing { speed.min(self.agents[c].vmax * CARRY_PACE) } else { self.agents[c].vmax * CARRY_PACE };
-        self.steer(c, dir.scale(pace));
+        let going = self.since_catch(TUCK_TIME);
+        if going < 1.0 {
+            let a = &mut self.agents[c];
+            let v = a.vel.len();
+            let push = TUCK_PUSH + (1.0 - TUCK_PUSH) * going;
+            a.steer_at(dir.scale(pace), v + (a.vmax - v).max(0.0) * push);
+        } else {
+            self.steer(c, dir.scale(pace));
+        }
         let x = self.agents[c].pos.x;
         if (x - self.progress) * goal > 0.0 {
             self.progress = x;
@@ -5333,6 +5356,13 @@ impl<'a> Sim<'a> {
         let dir = (target - me).norm();
         let dir = if dir.len() < 0.5 { (cp - me).norm() } else { dir };
         self.steer(i, dir.scale(vm));
+    }
+
+    /// How far a man who has just caught the ball is on his way to running
+    /// with it, `over` seconds of it: 0 as he catches it, 1 from then on, and
+    /// for every other carrier.
+    fn since_catch(&self, over: f64) -> f64 {
+        clamp((self.t - self.caught) / over, 0.0, 1.0)
     }
 
     /// Tackling (topic 2.2). A free defender in reach tries to tackle: he can
@@ -6215,7 +6245,9 @@ impl<'a> Sim<'a> {
             mv = mv + self.agents[i].vel.scale(self.agents[i].mass);
             mass += self.agents[i].mass;
         }
-        let fall = mv.scale(0.3 / mass);
+        // Hit as he catches it he goes down where he is (`UPFIELD_TIME`).
+        let up = self.since_catch(UPFIELD_TIME);
+        let fall = mv.scale(0.3 * up / mass);
         let fall = if fall.len() > 1.5 { fall.norm().scale(1.5) } else { fall };
         self.pile_credit(c, fall);
         // The pile where he goes down (engine gaps item 1).
@@ -6229,7 +6261,7 @@ impl<'a> Sim<'a> {
         // Driven back, the spot is where he got.
         let fwd = fall.x * self.goal;
         if fwd > 0.0 {
-            let body = 1.05 * (fwd / 0.6).min(1.0);
+            let body = 1.05 * up * (fwd / 0.6).min(1.0);
             let spot = x + (fwd + body) * self.goal;
             if (spot - self.progress) * self.goal > 0.0 {
                 self.progress = spot;

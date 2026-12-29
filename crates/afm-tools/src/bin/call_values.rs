@@ -16,6 +16,13 @@
 //! tight end 17 points of Catching under the typical starter's, so a change
 //! to how receivers play moved single cells far).
 //!
+//! Every snap is played by one of 250 casts, each watched man moved at random
+//! about the typical one, and from doubles, trips and a bunch (the completions
+//! lane, 2026-12-29). One cast in one set gave every snap of a cell the same
+//! picture, so a tenth of a second on one break decided the whole cell. Beside
+//! 254 calls against looks as the league's own games play them the table reads r
+//! 0.61 now, 0.48 with one cast.
+//!
 //! `call_values roster [draws] > crates/afm-engine/data/roster_values.csv`
 //! measures what each call gains from a team's own men (lane SF10,
 //! `roster_fit`): on every draw each watched man's ratings and weight move
@@ -155,6 +162,41 @@ fn run_call(rc: RunConcept, pers: Option<Personnel>) -> OffCall {
     OffCall::new(f, PlayKind::Run(rc), dir, false)
 }
 
+/// Two typical teams with every watched man moved at random about the typical
+/// man, as the roster table moves them (`moved`).
+struct Cast {
+    off: GameTeam,
+    def: GameTeam,
+    def34: GameTeam,
+}
+
+/// How many casts and which sets a cell's snaps go round. With one cast in one
+/// set every snap of a cell was the same picture, and whether the hook
+/// defender got to the curl by a tenth of a second or not decided the whole
+/// cell: 16% picks on one concept where the league's own games have 5%, and
+/// cells twice as far apart as they are in games.
+const CASTS: usize = 250;
+const SETS: [Set; 4] = [Set::Doubles, Set::Trips, Set::Doubles, Set::Bunch];
+
+fn casts(t: &Teams) -> Vec<Cast> {
+    let pairs = |off: bool| -> Vec<(Slot, u8)> {
+        let of = Slot::ALL.iter().filter(|s| s.offense() == off);
+        of.flat_map(|&s| watched(s).into_iter().map(move |f| (s, f))).collect()
+    };
+    let (o, d) = (pairs(true), pairs(false));
+    (0..CASTS)
+        .into_par_iter()
+        .map(|k| {
+            let mut r = Draw(0xCA57_0000 ^ (k as u64 + 1).wrapping_mul(0x2545_F491_4F6C_DD1D));
+            let (off, _) = moved(&t.off, &t.off_people, &t.at, &o, &mut r);
+            let (def, _) = moved(&t.def, &t.def_people, &t.at, &d, &mut r);
+            let mut def34 = def.clone();
+            def34.staff.front = Front::ThreeFour;
+            Cast { off, def, def34 }
+        })
+        .collect()
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("roster") {
@@ -164,7 +206,7 @@ fn main() {
     }
     let n: u64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(400);
     let t = teams(11);
-    let (a, b, b34) = (&t.off, &t.def, &t.def34);
+    let (a, b) = (&t.off, &t.def);
     // Each coverage with four rushers and with a linebacker blitz, and
     // Cover 0 with its own rush: each cell's snaps walk its mix
     // (`cover0_pressure`, lane EG6), so the column is Cover 0 as it is
@@ -191,6 +233,7 @@ fn main() {
             .filter(|(_, p)| takes_fake(p))
             .map(|(i, p)| (format!("play-action {}", p.name), PlayKind::Pass(i), true)),
     );
+    let casts = casts(&t);
     // AFM_CELL=concept:Coverage prints what happens on one cell (debug).
     if let Ok(cell) = std::env::var("AFM_CELL") {
         let (pn, cn) = cell.split_once(':').unwrap();
@@ -248,11 +291,13 @@ fn main() {
             let cells: Vec<String> = looks
                 .iter()
                 .map(|&(coverage, pressure)| {
-                    let mut v = 0.0;
+                    let (mut v, mut call) = (0.0, call);
                     for s in 0..n {
                         let pressure = if coverage == Coverage::Cover0 { cover0_at(s) } else { pressure };
                         let dcall = DefCall::new(DefPersonnel::Nickel, coverage, pressure);
-                        v += value(&trace_snap_opt(a, b, LEVEL, call, dcall, 35.0, 1 + s, false));
+                        let c = &casts[s as usize % casts.len()];
+                        call.formation.set = SETS[(s / casts.len() as u64) as usize % SETS.len()];
+                        v += value(&trace_snap_opt(&c.off, &c.def, LEVEL, call, dcall, 35.0, 1 + s, false));
                     }
                     format!("{:.2}", v / n as f64)
                 })
@@ -270,10 +315,11 @@ fn main() {
                     .map(|&front| {
                         let mut dcall = DefCall::new(DefPersonnel::Base, Coverage::Cover3, Pressure::Four);
                         dcall.front = front;
-                        let d = if matches!(front, FrontLook::Odd | FrontLook::Tite) { b34 } else { b };
                         let mut v = 0.0;
                         for s in 0..n {
-                            v += value(&trace_snap_opt(a, d, LEVEL, call, dcall, 35.0, 1 + s, false));
+                            let c = &casts[s as usize % casts.len()];
+                            let d = if matches!(front, FrontLook::Odd | FrontLook::Tite) { &c.def34 } else { &c.def };
+                            v += value(&trace_snap_opt(&c.off, d, LEVEL, call, dcall, 35.0, 1 + s, false));
                         }
                         format!("{:.2}", v / n as f64)
                     })
