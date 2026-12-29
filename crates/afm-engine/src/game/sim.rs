@@ -1618,6 +1618,10 @@ pub struct Notes {
     /// (`scrimmage::after_reaching`): the tape shows his body control from it.
     #[serde(skip)]
     pub reached: bool,
+    /// The passer felt a rusher near enough to move for
+    /// (`scrimmage::pocket_move`): the tape shows his pocket presence from it.
+    #[serde(skip)]
+    pub felt_rush: bool,
     /// Every man whose angle to the ball carrier the chase read
     /// (`Sim::pursue_cap`: his Play Recognition and Pursuit), on plays that
     /// keep frames only (film tapes): the tape shows his pursuit from it.

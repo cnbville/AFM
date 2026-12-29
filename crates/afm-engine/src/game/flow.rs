@@ -10224,6 +10224,7 @@ impl<'a> Game<'a> {
         r.missed_tackles = res.notes.missed.clone();
         r.broke_down = res.notes.broke_down.clone();
         r.reached = res.notes.reached;
+        r.felt_rush = res.notes.felt_rush;
         r.chased = res.notes.chased.clone();
         r.doubled = res.notes.doubled.clone();
         r.motor = res.notes.motor.clone();

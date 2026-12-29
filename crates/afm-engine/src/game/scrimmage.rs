@@ -8778,6 +8778,7 @@ fn pocket_move(
     if here >= horizon {
         return None;
     }
+    sim.notes.felt_rush = true;
     // The first man to him, and where he comes from.
     let first = rushers.iter().min_by(|a, b| rush_eta(a, me).same_cmp(&rush_eta(b, me)))?;
     let rel = first.pos - me;

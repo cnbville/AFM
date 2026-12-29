@@ -1770,8 +1770,14 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         }
         Role::Passer => {
             let mut v = Vec::new();
+            // How soon he feels the rush decides when he moves for it
+            // (`scrimmage::pocket_move`), before a man is near enough to
+            // count as pressure too.
+            if r.pressured || r.felt_rush {
+                v.push(PocketPresence);
+            }
             if r.pressured {
-                v.extend([PocketPresence, Composure]);
+                v.push(Composure);
             }
             if c.moving {
                 v.extend([ThrowOnMove, Agility]);

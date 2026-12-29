@@ -32,7 +32,11 @@
 //! and kept only past the noise (`shrink`). `call_values roster <draws>
 //! <start of a name>` measures only the calls whose names start so (`run:`
 //! for the runs), for more draws than the whole table can have: give it a
-//! whole kind, since a kind's calls are pooled.
+//! whole kind, since a kind's calls are pooled. The coverages are
+//! measured so (`call_values roster 400000 look:`, half an hour, its rows
+//! put in place of the whole table's): at 100,000 draws what man corners
+//! are worth in Cover 1 read anywhere from 0.40 to 0.57 yards for 15 points
+//! each (0.52 at 400,000; the rush's timing lane, 2026-12-29).
 
 use afm_engine::attributes::Attr;
 use afm_engine::game::calling::{cover0_pressure, shell_mix};
