@@ -589,12 +589,18 @@ pub fn calls_by(
     level_marks: Option<&LevelMarks>,
 ) -> Vec<Call> {
     let Some((pool, gtier)) = pool(w, team) else { return Vec::new() };
+    // A college man on his way out is in nobody's plans. His plan for the
+    // draft stays on his record once he is a pro, so it speaks only for a man
+    // still in college: read on everyone, a club's coaches saw none of its men
+    // who had left college early (a quarter of the NFL, its stars first), and
+    // called the backup of a star the starter they wanted a man over.
     let roster: Vec<usize> = team
         .roster(w)
         .into_iter()
         .filter(|&i| {
             let p = &w.people[i];
-            p.cal.portal.is_none() && p.cut_here().is_none() && p.cal.declare_plan != Some(true)
+            let leaving = p.stage == Stage::College && p.cal.declare_plan == Some(true);
+            p.cal.portal.is_none() && p.cut_here().is_none() && !leaving
         })
         .collect();
     let next = next_season(w);

@@ -1509,7 +1509,7 @@ pub fn need_planned(team: &Team, pos: Position, line: f64, planned: usize) -> f6
         return backup_snaps(pos).first().map_or(NEED_FLOOR, |plays| NEED_FLOOR * BACKUP_SNAPS / plays);
     }
     let (rating, age) = held[unplanned - 1];
-    clamp((line - rating) / NEED_STEP, NEED_FLOOR, NEED_CAP) + if age >= 31 { 1.0 } else { 0.0 }
+    clamp((line - rating) / NEED_STEP, NEED_FLOOR, NEED_CAP) + if age >= old_at(pos) { 1.0 } else { 0.0 }
 }
 
 /// How much of a club's need for a starter a pick of each round answers over
@@ -1594,8 +1594,28 @@ pub fn need_in_round(starter: f64, depth: f64, round: u32) -> f64 {
 pub const FRANCHISE_QB: f64 = 82.0;
 pub const FRANCHISE_NEED: f64 = -8.0;
 
+/// What a club with its franchise quarterback reads at the position in a
+/// round, with `made` quarterbacks drafted tonight. It spends no early pick
+/// on another. It still wants a backup: the clubs with the league's better
+/// half of passers took a quarterback in rounds 4-7 as often as the rest,
+/// 0.21 a draft against 0.19 (2007-2026), so late his job is only not open,
+/// like any other good starter's. One a night is enough.
+pub fn franchise_need_in_round(round: u32, made: usize) -> f64 {
+    if drafts_starters(round) || made > 0 || round > 0 { FRANCHISE_NEED } else { NEED_FLOOR }
+}
+
 /// The rating points short of the line that make a point of need.
 pub const NEED_STEP: f64 = 2.5;
+
+/// The age from which a starter's job reads a point of need for his years
+/// alone. A quarterback holds his level to about 34 and fades from there
+/// (data/real-world/qb_careers.json), and clubs draft that way: with a
+/// passer in the league's better half aged 31 to 34 they took one in round
+/// one in 1 draft of 84, with one of 35 or more in 11 of 61 (2007-2026).
+/// Sizes proposed, not confirmed.
+fn old_at(pos: Position) -> u32 {
+    if pos == Position::QB { 35 } else { 31 }
+}
 
 /// The least a need reads from the depth chart: no starting job to fill.
 pub const NEED_FLOOR: f64 = -1.5;
