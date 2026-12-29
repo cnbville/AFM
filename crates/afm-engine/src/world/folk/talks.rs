@@ -4076,7 +4076,8 @@ fn one_on_one_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
             }
         }
         (Move::Hand, Topic::Point(PointKind::Grades | PointKind::FailedTerm)) => {
-            s.outcome.push(format!("{name} gets a tutor."));
+            let set_up = crate::training::word::tutored(w, id);
+            s.outcome.push(set_up.unwrap_or_else(|| format!("{name} gets a tutor.")));
         }
         (Move::Hand, Topic::Subject(Subject::Life)) | (Move::Hand, Topic::Point(_)) if subject == Subject::Life => {
             s.outcome.push(format!("{name} gets time away; his position coach covers his work."));

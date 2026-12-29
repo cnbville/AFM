@@ -248,6 +248,22 @@ fn his_word_on_his_own_work_is_kept() {
     assert_eq!(w.training.words[0].id, him);
 }
 
+/// The same for school: one line gives his word on class and on a tutor.
+#[test]
+fn his_word_on_class_is_kept() {
+    let (mut g, f, him) = game("class-word");
+    let id = talk(&mut g, him);
+    let mut rec = record("Yes sir. I'll be in class.", Value::Null, Value::Null, ("same", "none"));
+    rec["work_word"] = json!("going to class and seeing my tutor");
+    push(&f, &rec);
+    let v = say(&mut g, id, "Your grades are slipping. I need you in class, and I need you with that tutor.");
+    let heard = v["heard"].as_str().unwrap_or_default();
+    assert!(heard.contains("to go to class") && heard.contains("to see a tutor"), "{v}");
+    let w = g.world.as_ref().unwrap();
+    use afm_engine::training::word::On;
+    assert_eq!(w.training.words.iter().map(|x| x.on).collect::<Vec<_>>(), [On::Class, On::Tutor]);
+}
+
 /// "More snaps" for that work, with no number, is on the ledger as ten
 /// points over the share he plays now and hangs on his work, also when the
 /// ear names no promise in your words.

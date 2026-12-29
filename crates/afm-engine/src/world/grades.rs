@@ -810,7 +810,7 @@ pub(super) fn held_ids(w: &World) -> Vec<u32> {
 
 /// One program's academic support for one of its students (`supports`
 /// for a single program, as the grade check reads it).
-fn support_at(w: &World, c: usize, p: &Person) -> f64 {
+pub(crate) fn support_at(w: &World, c: usize, p: &Person) -> f64 {
     use super::departments::{self as dp, Area};
     use super::people::Who;
     let Some(prog) = w.programs.get(c) else { return 0.5 };
@@ -1020,6 +1020,9 @@ pub fn sheet(w: &World, p: &Person) -> Vec<SheetLine> {
     if let Some(g) = term_on(w.today).and_then(|(season, kind)| classes::in_term(p, season, kind)) {
         let ok = if g.share() >= CUTS_A_LOT { Some(false) } else { Some(true) };
         add("Going to class", format!("{} this term", crate::text::upper_first(&g.words())), ok);
+    }
+    for (words, ok) in crate::training::word::at_school(w, p.player.id) {
+        add("His word to you", words, ok);
     }
     if p.cal.graduated {
         add("Degree", "He has his degree: only the term's hours count now".into(), Some(true));

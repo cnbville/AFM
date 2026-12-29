@@ -29,8 +29,9 @@
 //!   real cost on top. A term he stopped going to class has its own price
 //!   (`grades::LOST`), charged alone.
 //!
-//! - **What gets him back** (`heed`): his head coach's class rule, and a
-//!   warning or a punishment for skipping, as far as he listens to him.
+//! - **What gets him back** (`heed`): his head coach's class rule, a warning
+//!   or a punishment for skipping, as far as he listens to him, and his own
+//!   word that he'll go (`training::word`), as far as he keeps it.
 //!
 //! Every college team's men follow the same rule. High schools keep no
 //! record. The sizes are Claude's, proposed, not confirmed.
@@ -95,6 +96,11 @@ pub struct Going {
     pub pull: f32,
     /// The last time he was told off or punished for skipping.
     pub told: Option<heed::Told>,
+    /// He has to be at study hall this term.
+    pub owes: bool,
+    /// Grade points a tutor and study hall of his own have put on this term
+    /// so far (`training::word`).
+    pub help: f32,
 }
 
 impl Going {
@@ -123,7 +129,7 @@ impl Going {
         let Some(t) = self.told.filter(|t| t.days > 0 && t.days < self.days && t.missed <= self.missed) else {
             return String::new();
         };
-        let how = if t.hard == 0 { "warned" } else { "punished" };
+        let how = if t.hard == 0 { "talked to" } else { "punished" };
         let on = crate::calendar::short_text(t.on);
         format!(", {} of {} since he was {how} on {on}", self.missed - t.missed, self.days - t.days)
     }
@@ -203,6 +209,7 @@ pub(crate) fn week(w: &mut World, monday: Date) {
             return;
         }
         g.pull = pull.0 as f32;
+        g.owes = owes;
         p.cal.going = Some(g);
         let (mut ch, mut at_hall) = (chance(p, home, held, pull.0, seed), chance(p, home, held, pull.1, seed));
         if grades::lost(p, grades::support_for(&sup, c, p), held, seed) {
@@ -254,7 +261,8 @@ pub fn skipped(w: &World, college: usize) -> Option<(f64, f64)> {
     (own[1] > 0).then(|| (share(own), share(all)))
 }
 
-/// What going to class did to a term: grade points off his level, and how
+/// What going to class, and help with it, did to a term: grade points off
+/// his level (under 0 on top of it), and how
 /// far the term still swings for everything else.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Class {
@@ -278,7 +286,7 @@ impl Class {
         let spread = (SPREAD * SPREAD).same_exp() - 1.0;
         let moves = COST * COST * (u * u * spread * part * part + u * (1.0 - u) * part / days);
         let swing = (TERM_SWING * TERM_SWING - moves).max(LEAST_SWING * LEAST_SWING).sqrt();
-        Class { cost: COST * f64::from(g.over) / days, swing }
+        Class { cost: COST * f64::from(g.over) / days - f64::from(g.help), swing }
     }
 }
 

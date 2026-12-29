@@ -1398,9 +1398,8 @@ pub fn agree(w: &mut World, deals: &Deals, him: Them, offer: &Offer) -> Agreemen
     let across = if let Them::Player(id) = him { crate::world::folk::person(w, id) } else { None };
     // What he gets for work of his own hangs on that work: his word is the
     // condition (`training::word`).
-    let his_work = across.is_some_and(|i| {
-        offer.on_work || offer.back.iter().any(|r| crate::training::word::on(&w.people[i].player, r).is_some())
-    });
+    let his_work = across
+        .is_some_and(|i| offer.on_work || offer.back.iter().any(|r| !crate::training::word::all(w, i, r).is_empty()));
     let hangs = |w: &mut World, k: usize| {
         if his_work && let Some(p) = w.folk.promises.get_mut(k) {
             (p.terms.cond, p.terms.fair) = (crate::world::folk::promise::Cond::Work, 1);
@@ -1425,7 +1424,14 @@ pub fn agree(w: &mut World, deals: &Deals, him: Them, offer: &Offer) -> Agreemen
                 }
                 out.done.push(format!("{name} joins your leadership council."));
             }
-            (Give::Tutor, _, Some(_)) => out.done.push(format!("{name} gets a tutor.")),
+            // Real sessions, from the day he's yours (`training::word`).
+            (Give::Tutor, _, Some(_)) => {
+                let set_up = match him {
+                    Them::Player(id) => crate::training::word::tutored(w, id),
+                    _ => None,
+                };
+                out.done.push(set_up.unwrap_or_else(|| format!("You told {name} he'll have a tutor.")));
+            }
             (Give::Jersey(n), _, Some(_)) => out.done.push(format!("{name} wears number {n}.")),
             _ => out.left.push(g.clone()),
         }

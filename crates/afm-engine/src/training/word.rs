@@ -26,6 +26,14 @@
 //!   every later talk (`to_him`), and what you told him you'd do for it
 //!   (`Cond::Work`) comes due or falls away with it.
 //!
+//! - **School is his word too** (2026-12-29; before, a yes to going to class
+//!   or to a tutor ran nothing): going to class, a tutor and study hall, for
+//!   as many weeks of class (`On::Class`, `On::Tutor`, `On::Hall`). Class is
+//!   where he is: his word keeps him from skipping (`schoolward`), and the
+//!   sheet is his real attendance record (`classes::Going`), never a second
+//!   roll. A tutor is help with the work: the sessions he goes to lift this
+//!   term's grades (`pays`), not how often he is in class.
+//!
 //! Every size here is proposed, not confirmed.
 
 use super::seat::SeatTraining;
@@ -40,12 +48,15 @@ use crate::positions::weight;
 use crate::rng::clamp;
 use crate::same::Same;
 use crate::text::lower;
-use crate::world::World;
+use crate::world::classes;
 use crate::world::folk::persona::asks::Effort;
 use crate::world::folk::persona::terms::Request;
 use crate::world::folk::promise::Cond;
 use crate::world::folk::talks::{Promise, PromiseKind, PromiseTo};
 use crate::world::folk::{self, Team};
+use crate::world::grades;
+use crate::world::season::{key_normal, key_uniform};
+use crate::world::{Person, Stage, World};
 
 /// Sessions a week he owes, and the minutes each is worth.
 pub const SESSIONS: u8 = 3;
@@ -81,6 +92,36 @@ const WEEK: f64 = 0.5;
 /// How far this word takes with him or doesn't, whoever he is.
 const TAKES: f64 = 1.0;
 
+// School.
+
+/// Times a week he sees a tutor: about an hour each.
+const TUTOR_WEEK: u8 = 2;
+/// What a whole term of a tutor twice a week lifts a usual student's grades,
+/// in grade points. Tutoring lifts results by 0.29 of a standard deviation
+/// over 89 trials (Nickow, Oreopoulos and Quan 2024) and by about a grade
+/// step at a university (Hardt, Nagler and Rincke 2023); a term's grades
+/// spread by about 0.6 of a point, and a little of the help is in every
+/// man's level already.
+const TUTOR: f64 = 0.15;
+/// The weeks of class in a term.
+const TERM: f64 = 15.0;
+/// A night of study hall he didn't have to be at, beside one he owes
+/// (`classes::HALL`): he would have done half of that work anyway.
+const OWN_HALL: f64 = 0.5;
+/// How much more a tutor does for a man a grade point under a 3.0: weak
+/// students gain the most (Rickard and Mills 2018).
+const NEEDS_IT: f64 = 0.4;
+/// What his word to go to class does to how often he skips while he lives up
+/// to it, on `classes::heed`'s log scale. A usual man's first weeks come to
+/// 0.65, half his skipped days: meaning to do a thing moves what people do
+/// by 0.36 of a standard deviation (Webb and Sheeran 2006, 47 experiments),
+/// and a promise nobody means moves nothing (Weijers and others 2022, 973
+/// students asked to commit to every class).
+const TO_CLASS: f64 = 0.8;
+/// The share of his days of class he may still skip and have kept his word,
+/// and half kept it. A usual man skips 6 in 100 with no word given.
+const MISSES: [f64; 2] = [0.05, 0.1];
+
 /// What his word is on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum On {
@@ -91,6 +132,12 @@ pub enum On {
     Extra,
     /// A weight to make, in pounds.
     Weight(u16),
+    /// Going to class.
+    Class,
+    /// Seeing a tutor.
+    Tutor,
+    /// Study hall.
+    Hall,
 }
 
 /// How it ended.
@@ -99,7 +146,8 @@ pub enum End {
     Kept,
     Partly,
     Broken,
-    /// Hurt nearly all the way through: nothing to hold him to.
+    /// Hurt nearly all the way through, or too little school left: nothing to
+    /// hold him to.
     Closed,
 }
 
@@ -151,18 +199,50 @@ impl Word {
         self.weeks.iter().fold((0, 0), |a, x| (a.0 + u32::from(x.done), a.1 + u32::from(x.due)))
     }
 
-    fn share(&self) -> Option<f64> {
-        let (done, due) = self.total();
-        (due > 0).then(|| f64::from(done) / f64::from(due))
+    /// How well `done` of `due` keeps this word. Class has a bar of its own,
+    /// since every man goes most days: hardly a day missed, or for a man who
+    /// skipped a lot before, half as many as then.
+    fn grade(&self, done: u32, due: u32) -> End {
+        if self.on == On::Class {
+            let missed = due.saturating_sub(done);
+            let may = |x: f64| missed <= (x * f64::from(due)).ceil() as u32;
+            let halved = self.then.is_some_and(|t| missed * 200 <= u32::from(t) * due);
+            return match () {
+                _ if may(MISSES[0]) => End::Kept,
+                _ if may(MISSES[1]) || halved => End::Partly,
+                _ => End::Broken,
+            };
+        }
+        match f64::from(done) / f64::from(due.max(1)) {
+            s if s >= KEPT => End::Kept,
+            s if s >= PARTLY => End::Partly,
+            _ => End::Broken,
+        }
     }
 
     pub fn pace(&self) -> Pace {
-        match self.share() {
-            None => Pace::New,
-            Some(s) if s >= KEPT => Pace::Keeping,
-            Some(s) if s >= PARTLY => Pace::Slipping,
-            Some(_) => Pace::NotDoing,
+        let (done, due) = self.total();
+        match self.grade(done, due) {
+            _ if due == 0 => Pace::New,
+            End::Kept => Pace::Keeping,
+            End::Partly => Pace::Slipping,
+            _ => Pace::NotDoing,
         }
+    }
+
+    /// His number today beside `then`: his test, or the days of class he has
+    /// skipped since he said it.
+    pub fn now(&self, w: &World, i: usize) -> Option<u16> {
+        if self.on == On::Class {
+            let (done, due) = self.total();
+            return (due > 0).then(|| percent(due - done, due));
+        }
+        number(w, i, self.on)
+    }
+
+    /// Why nothing holds him to a word that closed.
+    pub fn closed_why(&self) -> &'static str {
+        if self.on.school() { "there was too little school left in it" } else { "he was hurt too long" }
     }
 
     fn week_of(&self, d: Date) -> Option<&Week> {
@@ -170,7 +250,21 @@ impl Word {
     }
 }
 
+fn percent(n: u32, of: u32) -> u16 {
+    (100.0 * f64::from(n) / f64::from(of.max(1))).round() as u16
+}
+
 impl On {
+    /// Schoolwork, which grows no player.
+    pub fn school(self) -> bool {
+        matches!(self, On::Class | On::Tutor | On::Hall)
+    }
+
+    /// The sessions he owes in a full week, where he does them on his own.
+    fn weekly(self) -> u8 {
+        if self == On::Tutor { TUTOR_WEEK } else { SESSIONS }
+    }
+
     /// What he said he'd do, after "to" ("lift for his upper body on his
     /// own"), with `his` "your" on his own card.
     pub fn what(self, his: &str) -> String {
@@ -184,6 +278,9 @@ impl On {
             On::Film => format!("watch more film on {his} own"),
             On::Extra => format!("put in more work on {his} own"),
             On::Weight(lbs) => format!("get to {lbs} pounds"),
+            On::Class => "go to class".into(),
+            On::Tutor => format!("see a tutor for {his} classes"),
+            On::Hall => format!("put in {his} study hall hours"),
         }
     }
 
@@ -198,6 +295,9 @@ impl On {
             On::Film => "film sessions".into(),
             On::Extra => "extra sessions".into(),
             On::Weight(_) => "meal and lifting plans".into(),
+            On::Class => "days of class".into(),
+            On::Tutor => "tutoring sessions".into(),
+            On::Hall => "study halls".into(),
         }
     }
 
@@ -206,6 +306,7 @@ impl On {
         match self {
             On::Skill(a) if !learning::teachable(a) => "strength",
             On::Weight(_) => "strength",
+            On::Class | On::Tutor | On::Hall => "academic staff",
             _ => "position",
         }
     }
@@ -220,6 +321,7 @@ impl On {
             On::Skill(Agility) => Some("Shuttle"),
             On::Skill(Jumping) => Some("Vertical"),
             On::Weight(_) => Some("Weight"),
+            On::Class => Some("Class skipped"),
             _ => None,
         }
     }
@@ -229,6 +331,7 @@ impl On {
         match self.test() {
             Some("40" | "Shuttle") => format!("{}.{:02}", n / 100, n % 100),
             Some("Vertical") => format!("{} in", f64::from(n) / 2.0),
+            Some("Class skipped") => format!("{n}%"),
             _ => format!("{n} lb"),
         }
     }
@@ -293,6 +396,66 @@ const MEANS: [(&str, On); 48] = {
     ]
 };
 
+/// Words for his schoolwork.
+const SCHOOL: [(&str, On); 27] = [
+    ("class", On::Class),
+    ("lecture", On::Class),
+    ("tutor", On::Tutor),
+    ("academic support", On::Tutor),
+    ("academic center", On::Tutor),
+    ("academic staff", On::Tutor),
+    ("help with my class", On::Tutor),
+    ("help with your class", On::Tutor),
+    ("help with his class", On::Tutor),
+    ("help with my school", On::Tutor),
+    ("help with your school", On::Tutor),
+    ("study hall", On::Hall),
+    ("study for class", On::Hall),
+    ("study for my class", On::Hall),
+    ("study for your class", On::Hall),
+    ("studying for class", On::Hall),
+    ("studying for my class", On::Hall),
+    ("studying for your class", On::Hall),
+    ("my exam", On::Hall),
+    ("your exam", On::Hall),
+    ("for exams", On::Hall),
+    ("midterm", On::Hall),
+    ("for finals", On::Hall),
+    ("my finals", On::Hall),
+    ("schoolwork", On::Hall),
+    ("homework", On::Hall),
+    ("hit the books", On::Hall),
+];
+
+/// Words that say he is to go and do it, for an ask the ear had no name for.
+const GO: [&str; 22] = [
+    "go to",
+    "going to",
+    "get to",
+    "be at",
+    "be in",
+    "stay in",
+    "show up",
+    "attend",
+    "make it to",
+    "make every",
+    "stop skipping",
+    "stop cutting",
+    "stop missing",
+    "quit skipping",
+    "not skip",
+    "not miss",
+    "never miss",
+    "see a",
+    "see the",
+    "see your",
+    "get a",
+    "with a tutor",
+];
+
+/// Words for other men: looking after their schoolwork is not his own.
+const OTHERS: [&str; 9] = ["guys", "teammates", "everyone", "the room", "freshmen", "young", "them", "lead", "others"];
+
 /// Words that say a man is to work on himself, for an ask the ear had no
 /// name for ("lead the room in the weight room" is not one).
 const WORK: [&str; 26] = [
@@ -326,9 +489,9 @@ const WORK: [&str; 26] = [
 
 /// What the words name for him to work on: the first thing they name.
 fn named(p: &Player, words: &str) -> Option<On> {
-    // Lowered only to match words.
-    let low = words.to_lowercase();
-    let said = format!(" {} ", low.replace(['-', '_', ',', '.', '\''], " "));
+    let said = plain(words);
+    // Study hall and studying for an exam are no film.
+    let school = !schoolwork(words).is_empty();
     let find = |x: &str| said.find(&format!(" {x}"));
     let his = |a: Attr| !learning::teachable(a) || learning::drilled(a) && weight(p.position, a) > 0.0;
     let by_name = Attr::ALL.iter().filter(|&&a| his(a)).filter_map(|&a| {
@@ -337,7 +500,8 @@ fn named(p: &Player, words: &str) -> Option<On> {
     });
     let by_means = MEANS
         .iter()
-        .filter(|(_, on)| !matches!(on, On::Skill(a) if !his(*a)))
+        .chain(&SCHOOL)
+        .filter(|(x, on)| !matches!(on, On::Skill(a) if !his(*a)) && !(school && *x == "study"))
         .filter_map(|&(x, on)| find(x).map(|at| (at, std::cmp::Reverse(x.len()), on)));
     let on = by_name.chain(by_means).min_by_key(|x| (x.0, x.1)).map(|x| x.2)?;
     // Reading the game is film work.
@@ -347,15 +511,72 @@ fn named(p: &Player, words: &str) -> Option<On> {
     })
 }
 
+/// Your words, ready to be searched word by word.
+fn plain(words: &str) -> String {
+    // Lowered only to match words.
+    format!(" {} ", words.to_lowercase().replace(['-', '_', ',', '.', '\''], " "))
+}
+
+/// The schoolwork the words name, each kind once, in the order they name it.
+fn schoolwork(words: &str) -> Vec<On> {
+    let said = plain(words);
+    let mut at: Vec<(usize, On)> = Vec::new();
+    for (x, on) in SCHOOL {
+        let Some(k) = said.find(&format!(" {x}")) else { continue };
+        // "A tutor for my chem class", "help with my classes": the class is
+        // what the help is for.
+        let what_for = said[..k].split_whitespace().rev().take(3).any(|x| matches!(x, "for" | "with"));
+        if !(on == On::Class && what_for) {
+            at.push((k, on));
+        }
+    }
+    at.sort_by_key(|x| x.0);
+    let mut out: Vec<On> = Vec::new();
+    for (_, on) in at {
+        if !out.contains(&on) {
+            out.push(on);
+        }
+    }
+    out
+}
+
+/// Everything an ask has this man work on by himself, the first thing it
+/// names first: one line can be class and a tutor. A high school keeps no
+/// record of who is in class, and a pro has none to go to.
+pub fn all(w: &World, i: usize, ask: &Request) -> Vec<On> {
+    let p = &w.people[i];
+    let held = |on: On| match p.stage {
+        Stage::College => true,
+        Stage::HighSchool => on != On::Class,
+        _ => !on.school(),
+    };
+    let mut out: Vec<On> = on(&p.player, ask).into_iter().collect();
+    if let Request::OwnWork(s) | Request::Other(s) = ask
+        && !out.is_empty()
+    {
+        let more = schoolwork(s).into_iter().filter(|x| !out.contains(x)).collect::<Vec<_>>();
+        out.extend(more);
+    }
+    out.retain(|&on| held(on));
+    out
+}
+
 /// What an ask has him work on by himself; None for an ask that is no work
 /// of his own.
 pub fn on(p: &Player, ask: &Request) -> Option<On> {
     match ask {
+        Request::Class => Some(On::Class),
         Request::OwnWork(s) => Some(named(p, s).unwrap_or(On::Extra)),
         Request::Weight(lbs) if *lbs > 0.0 => Some(On::Weight(lbs.round() as u16)),
         Request::Other(s) => {
             // Lowered only to match words.
             let low = s.to_lowercase();
+            let any = |v: &[&str]| v.iter().any(|x| low.contains(x));
+            if let Some(&school) = schoolwork(s).first()
+                && any(&GO)
+            {
+                return (!any(&OTHERS)).then_some(school);
+            }
             WORK.iter().any(|x| low.contains(x)).then(|| named(p, s)).flatten()
         }
         _ => None,
@@ -396,19 +617,42 @@ pub fn give(w: &mut World, id: u32, on: On, how: Effort) -> Option<String> {
             format!("He gave you his word again to {}. {read}", on.what("his"))
         });
     }
+    let how_long = match on {
+        On::Class => format!("every day of it, for {} weeks of class", DAYS / 7),
+        On::Hall if owes_hall(w, i) => format!("every night he's due there, for {} weeks of class", DAYS / 7),
+        On::Tutor | On::Hall => format!("{} times a week, for {} weeks of class", on.weekly(), DAYS / 7),
+        _ => format!("{SESSIONS} times a week until {}", date_text(today.add(DAYS))),
+    };
     let until = today.add(DAYS);
     let x = Word { id, day: today, on, meant, again: today, until, then, weeks: Vec::new(), warned: false, end: None };
     w.training.words.push(x);
     Some(format!(
-        "He gave you his word to {}, {SESSIONS} times a week until {}. {read} Your staff keeps count on his Development tab.",
-        on.what("his"),
-        date_text(until)
+        "He gave you his word to {}, {how_long}. {read} Your staff keeps count on his Development tab.",
+        on.what("his")
     ))
+}
+
+/// You set him up with a tutor: he goes or he doesn't, as with anything he
+/// told you he'd do. None for a man who isn't yours, or isn't in school.
+pub fn tutored(w: &mut World, id: u32) -> Option<String> {
+    let i = w.person_at(id)?;
+    let ask = Request::OwnWork("see a tutor".into());
+    let on = all(w, i, &ask).into_iter().next()?;
+    let how = crate::world::folk::persona::asks::effort(w, crate::world::folk::persona::Them::Player(id), &ask);
+    let said = give(w, id, on, how)?;
+    Some(format!("{} gets a tutor. {said}", w.people[i].name))
 }
 
 /// His test number today, by the strength staff's own stopwatch and plates:
 /// the same day's noise each time, so what moves is him.
 pub fn number(w: &World, i: usize, on: On) -> Option<u16> {
+    if on == On::Class {
+        // The days of class he has skipped this term, once there are two
+        // weeks of them.
+        let (season, kind) = grades::term_on(w.today)?;
+        let g = classes::in_term(&w.people[i], season, kind).filter(|g| g.days >= 10)?;
+        return Some(percent(g.missed.into(), g.days.into()));
+    }
     let p = &w.people[i].player;
     let row = super::seat::test_row(p, w.options.seed as u64 ^ 0x3EED);
     Some(match on.test()? {
@@ -439,7 +683,7 @@ fn able(on: On, kind: Option<InjuryKind>) -> bool {
     }
     let arm = matches!(kind, Some(Shoulder | Hand | Ribs | Back | Fracture));
     match on {
-        On::Film => true,
+        On::Film | On::Class | On::Tutor | On::Hall => true,
         On::Skill(Attr::Strength) => !arm,
         On::Weight(_) => true,
         On::Skill(_) | On::Extra => matches!(kind, Some(Bruise)),
@@ -476,6 +720,95 @@ pub fn odds(p: &Player, mood: f64, meant: f64, stake: bool, weeks: f64, others: 
     1.0 / (1.0 + (-x).same_exp())
 }
 
+/// How far he lives up to this word in the week from `d`, 0 to 1: the odds
+/// he does one session. How a word takes with him is the same every week
+/// until he says it again.
+fn lives_up(w: &World, p: &Person, x: &Word, d: Date) -> f64 {
+    let since = f64::from(x.again.days_to(d).max(0)) / 7.0;
+    let others = w.training.words.iter().filter(|y| y.id == x.id && y.end.is_none()).count().saturating_sub(1);
+    let said = w.options.seed as u64 ^ (x.again.0 as u64) << 20 ^ 0x5A1D;
+    let luck = TAKES * key_normal(said, x.id as u64);
+    odds(&p.player, f64::from(p.mood), f64::from(x.meant), !stakes(w, x.id).is_empty(), since, others, luck)
+}
+
+/// What his word to you does to how often he skips class, and study hall, in
+/// the week from `d`, on a log scale (`classes::heed`).
+pub(crate) fn schoolward(w: &World, p: &Person, d: Date) -> (f64, f64) {
+    let on = |on: On| {
+        let x = w.training.words.iter().find(|x| x.id == p.player.id && x.on == on && x.end.is_none());
+        x.map_or(0.0, |x| -TO_CLASS * lives_up(w, p, x, d))
+    };
+    (on(On::Class), on(On::Hall))
+}
+
+/// He has to be at study hall this term.
+fn owes_hall(w: &World, i: usize) -> bool {
+    w.people[i].cal.going.is_some_and(|g| g.owes && g.monday.days_to(w.today) < 7)
+}
+
+/// A week of school behind Monday `d`.
+enum School {
+    /// Between terms.
+    Out,
+    /// Rolled before he gave his word.
+    Before,
+    /// On his attendance record: the days he was there, and the days.
+    There(u8, u8),
+    /// Sessions of his own: a tutor, a study hall he doesn't owe.
+    Own,
+}
+
+fn school_week(w: &World, i: usize, x: &Word, d: Date) -> School {
+    let p = &w.people[i];
+    let from = d.add(-7);
+    let level =
+        if p.stage == Stage::HighSchool { crate::calendar::Level::HighSchool } else { crate::calendar::Level::College };
+    let days = (0..5).filter(|&k| folk::grades_rule::school_on(level, from.add(k)).is_some()).count() as u8;
+    if days == 0 {
+        return School::Out;
+    }
+    let g = p.cal.going.filter(|g| p.stage == Stage::College && g.monday == from);
+    match x.on {
+        On::Class | On::Hall if g.is_some_and(|g| x.on == On::Class || g.owes) => {
+            let skipped = g.map_or(0, |g| if x.on == On::Class { g.class[0] } else { g.hall[0] });
+            if from <= x.day { School::Before } else { School::There(days - skipped.count_ones() as u8, days) }
+        }
+        // No record of the week (he came from another level).
+        On::Class => School::Before,
+        _ => School::Own,
+    }
+}
+
+/// What the sessions of his own he did last week do for his grades: this
+/// term's at college, his level in high school, which keeps no term. More
+/// for a man who is behind and at a school with a good academic staff. A
+/// man held out of practice for his grades already has his tutoring
+/// (`grades_rule`).
+fn pays(w: &mut World, i: usize, on: On, done: u8, d: Date) {
+    let p = &w.people[i];
+    if done == 0 || folk::grades_rule::held(w, p.player.id) {
+        return;
+    }
+    let each = match on {
+        On::Tutor => TUTOR / (TERM * f64::from(TUTOR_WEEK)),
+        On::Hall => OWN_HALL * classes::HALL,
+        _ => return,
+    };
+    let need = clamp(1.0 + NEEDS_IT * (3.0 - p.bg.gpa), 0.5, 1.5);
+    let college = p.college.filter(|_| p.stage == Stage::College);
+    let school = college.map_or(1.0, |c| 0.5 + grades::support_at(w, c, p));
+    let lift = each * f64::from(done) * need * school;
+    let term = grades::term_on(d.add(-7)).or_else(|| grades::term_on(d.add(-3)));
+    let p = &mut w.people[i];
+    match (college, term, p.cal.going.as_mut()) {
+        (Some(_), Some((season, kind)), Some(g)) if i32::from(g.season) == season && g.kind == kind => {
+            g.help += lift as f32;
+        }
+        (None, ..) => p.bg.gpa = clamp(p.bg.gpa + lift, 0.0, 4.0),
+        _ => {}
+    }
+}
+
 /// Each Monday, before the week's growth: the sheet for the week behind,
 /// and the words that are due.
 pub(crate) fn monday(w: &mut World, d: Date) {
@@ -500,29 +833,41 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             2 => 1,
             3 | 4 => 2,
             _ => SESSIONS,
-        };
+        }
+        .min(x.on.weekly());
         if owed == 0 {
             continue;
         }
-        let (id, on, meant, again) = (x.id, x.on, f64::from(x.meant), x.again);
-        let since = f64::from(again.days_to(d)) / 7.0;
-        let others = w.training.words.iter().filter(|y| y.id == id && y.end.is_none()).count() - 1;
+        let (id, on) = (x.id, x.on);
+        let mut there = None;
+        if on.school() {
+            match school_week(w, i, x, d) {
+                School::Before => continue,
+                // A week without class doesn't count, and runs his word on.
+                School::Out => {
+                    let x = &mut w.training.words[k];
+                    if x.day.days_to(x.until) < LONGEST {
+                        x.until = x.until.add(7);
+                    }
+                    if d >= x.until {
+                        close(w, k, i, d);
+                    }
+                    continue;
+                }
+                School::There(done, due) => there = Some((done, due)),
+                School::Own => {}
+            }
+        }
         let free = hurt(w, id, i, d).is_none_or(|kind| able(on, kind));
         let key = w.options.seed as u64 ^ (d.0 as u64) << 20 ^ 0x3EED ^ (k as u64) << 52;
-        let (mut done, due) = (0, if free { owed } else { 0 });
-        if free {
-            let p = &w.people[i];
-            // How this one takes with him, the same every week until he
-            // says it again.
-            let said = w.options.seed as u64 ^ (again.0 as u64) << 20 ^ 0x5A1D;
-            let luck = TAKES * crate::world::season::key_normal(said, id as u64);
-            let odds = odds(&p.player, f64::from(p.mood), meant, !stakes(w, id).is_empty(), since, others, luck);
-            let week = WEEK * crate::world::season::key_normal(key, id as u64);
+        let (mut done, due) = there.unwrap_or((0, if free { owed } else { 0 }));
+        if free && there.is_none() {
+            let odds = lives_up(w, &w.people[i], x, d);
+            let week = WEEK * key_normal(key, id as u64);
             let x = (odds / (1.0 - odds)).same_ln() + week;
             let odds = 1.0 / (1.0 + (-x).same_exp());
-            done = (0..owed)
-                .filter(|&s| crate::world::season::key_uniform(key ^ (u64::from(s) + 1) << 44, id as u64) < odds)
-                .count() as u8;
+            done = (0..owed).filter(|&s| key_uniform(key ^ (u64::from(s) + 1) << 44, id as u64) < odds).count() as u8;
+            pays(w, i, on, done, d);
         }
         let x = &mut w.training.words[k];
         x.weeks.push(Week { monday: d, done, due });
@@ -532,8 +877,8 @@ pub(crate) fn monday(w: &mut World, d: Date) {
         let over = d >= x.until;
         let slips = !x.warned && x.weeks.iter().filter(|y| y.due > 0).count() >= 3 && {
             let last: Vec<&Week> = x.weeks.iter().rev().filter(|y| y.due > 0).take(3).collect();
-            let sum = |f: fn(&Week) -> u8| last.iter().map(|y| f64::from(f(y))).sum::<f64>();
-            sum(|y| y.done) < PARTLY * sum(|y| y.due)
+            let sum = |f: fn(&Week) -> u8| last.iter().map(|y| u32::from(f(y))).sum::<u32>();
+            x.grade(sum(|y| y.done), sum(|y| y.due)) == End::Broken
         };
         if over {
             close(w, k, i, d);
@@ -589,21 +934,21 @@ fn close(w: &mut World, k: usize, i: usize, d: Date) {
     let who = folk::player_link(w, i);
     let x = &w.training.words[k];
     let (id, on, then) = (x.id, x.on, x.then);
-    let now = number(w, i, on);
+    let now = x.now(w, i);
     let (done, due) = x.total();
-    let share = match (on, then, now) {
+    let end = match (on, then, now) {
+        _ if due < LEAST => End::Closed,
         (On::Weight(to), Some(a), Some(b)) => {
             let (to, a, b) = (f64::from(to), f64::from(a), f64::from(b));
-            if (to - b).abs() <= 3.0 { 1.0 } else { clamp((b - a) / (to - a), 0.0, 1.0) }
+            match if (to - b).abs() <= 3.0 { 1.0 } else { clamp((b - a) / (to - a), 0.0, 1.0) } {
+                s if s >= KEPT => End::Kept,
+                s if s >= PARTLY => End::Partly,
+                _ => End::Broken,
+            }
         }
-        _ => x.share().unwrap_or(0.0),
+        _ => x.grade(done, due),
     };
-    let end = match share {
-        _ if due < LEAST => End::Closed,
-        s if s >= KEPT => End::Kept,
-        s if s >= PARTLY => End::Partly,
-        _ => End::Broken,
-    };
+    let why = x.closed_why();
     let yours = stakes(w, id);
     w.training.words[k].end = Some((end, d, now));
     let sheet = format!("{done} of {due} {}", on.sessions());
@@ -611,7 +956,7 @@ fn close(w: &mut World, k: usize, i: usize, d: Date) {
         End::Kept => format!("{who} kept his word to {}: {sheet}.", on.what("his")),
         End::Partly => format!("{who} only half kept his word to {}: {sheet}.", on.what("his")),
         End::Broken => format!("{who} didn't keep his word to {}: {sheet}.", on.what("his")),
-        End::Closed => format!("{who} was hurt too long to be held to his word to {}.", on.what("his")),
+        End::Closed => format!("Nothing to hold {who} to on his word to {}: {why}.", on.what("his")),
     };
     if let (Some(test), Some(a), Some(b)) = (on.test(), then, now) {
         text.push_str(&format!(" {test}: {} then, {} now.", on.number_words(a), on.number_words(b)));
@@ -662,7 +1007,7 @@ pub(crate) fn lifts(
             On::Skill(a) => [Some((a, 1.0)), None],
             On::Film => [Some((Attr::PlayRecognition, 0.5)), Some((Attr::FootballIq, 0.5))],
             On::Extra => [Some((furthest_behind(p), 0.7)), Some((Attr::PlayRecognition, 0.3))],
-            On::Weight(_) => [None, None],
+            On::Weight(_) | On::Class | On::Tutor | On::Hall => [None, None],
         };
         for (a, part) in on.into_iter().flatten().filter(|x| super::deferred(p, x.0)) {
             let left = (60.0 - focus.map_or(0.0, |f| f.minutes_on(a))).max(0.0);
@@ -730,7 +1075,8 @@ pub(crate) fn did(t: &SeatTraining, id: u32, d: Date) -> Vec<(super::plan::Kind,
         On::Skill(Attr::Strength | Attr::LowerBody) | On::Weight(_) => Kind::WeightRoom,
         _ => Kind::Individual,
     };
-    t.words.iter().filter(|x| x.id == id).filter_map(|x| x.week_of(d).map(|y| (kind(x.on), y.done))).collect()
+    let mine = t.words.iter().filter(|x| x.id == id && !x.on.school());
+    mine.filter_map(|x| x.week_of(d).map(|y| (kind(x.on), y.done))).collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -744,7 +1090,7 @@ fn stands(x: &Word) -> String {
         (Some(End::Kept), _) => format!("kept ({sheet})"),
         (Some(End::Partly), _) => format!("only half kept ({sheet})"),
         (Some(End::Broken), _) => format!("not kept ({sheet})"),
-        (Some(End::Closed), _) => "nothing to hold him to: he was hurt too long".into(),
+        (Some(End::Closed), _) => format!("nothing to hold him to: {}", x.closed_why()),
         (None, Pace::New) => "it has just started".into(),
         (None, Pace::Keeping) => format!("he's doing it so far ({sheet})"),
         (None, Pace::Slipping) => format!("he's letting it slip ({sheet})"),
@@ -764,6 +1110,7 @@ pub fn to_him(w: &World, id: u32) -> Vec<String> {
                 (Some(End::Kept), _) => format!("and you kept it ({sheet})"),
                 (Some(End::Partly), _) => format!("and you only half did it ({sheet}); he knows"),
                 (Some(End::Broken), _) => format!("and you didn't do it ({sheet}); he knows"),
+                (Some(End::Closed), _) if x.on.school() => format!("but {}", x.closed_why()),
                 (Some(End::Closed), _) => "but you were hurt too long to do it".into(),
                 (None, Pace::New) => "and you've just started".into(),
                 (None, Pace::Keeping) => format!("and you're doing it ({sheet} so far)"),
@@ -802,6 +1149,22 @@ pub(crate) fn on_the_table(w: &World, id: u32) -> Option<(String, bool)> {
         (false, false) => "and you aren't keeping it",
     };
     Some((format!("you gave the coach your word to {} {how}: {sheet}", x.on.what("your")), kept))
+}
+
+/// How his latest word on each kind of schoolwork stands, for his School tab:
+/// what it was, how it stands, and whether that is good (None for neither).
+pub fn at_school(w: &World, id: u32) -> Vec<(String, Option<bool>)> {
+    let last = |on: On| w.training.words.iter().rev().find(|x| x.id == id && x.on == on);
+    let mine = [On::Class, On::Tutor, On::Hall].into_iter().filter_map(last);
+    mine.map(|x| {
+        let ok = match (x.end.map(|e| e.0), x.pace()) {
+            (Some(End::Kept), _) | (None, Pace::Keeping) => Some(true),
+            (Some(End::Closed), _) | (None, Pace::New) => None,
+            _ => Some(false),
+        };
+        (format!("On {} he said he'd {}: {}", date_text(x.day), x.on.what("his"), stands(x)), ok)
+    })
+    .collect()
 }
 
 /// His words to you for your screens: the day, what and how it stands, and

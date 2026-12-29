@@ -9,9 +9,11 @@ use crate::calendar::Weekday;
 use crate::player::PlayingTime;
 use crate::tests::legacy::seat;
 use crate::training::attend::Miss;
+use crate::training::word;
 use crate::world::folk::Team;
 use crate::world::folk::building::{self, Cause, Eye};
 use crate::world::folk::life::{Event, Happening};
+use crate::world::folk::persona::asks::Effort;
 use crate::world::folk::rules::RuleKind;
 
 /// `n` new second-year men at college `j`, at a 3.0 level.
@@ -450,4 +452,216 @@ fn your_ruling_reaches_his_attendance() {
     assert_eq!(w.people[i].player.id, id);
     let g = Going { days: 30, missed: 6, told: Some(heed::Told { days: 20, missed: 5, ..t }), ..Going::default() };
     assert!(g.words().starts_with("skipped 6 of 30 days of class, 1 of 10 since he was punished on "), "{}", g.words());
+}
+
+/// Their word on `on` to you, all of them, on the day before the term's
+/// second Monday, and the fall term with your staff's sheet on it: days
+/// skipped, term GPA and how each word ended (kept, half kept, not).
+fn sworn(w: &mut World, who: &[usize], monday: Date, on: &[word::On], how: Effort) -> (f64, f64, Vec<[usize; 3]>) {
+    for &i in who {
+        w.people[i].cal.going = None;
+    }
+    w.training.words.clear();
+    week(w, monday);
+    w.today = monday.add(4);
+    let ids: Vec<u32> = who.iter().map(|&i| w.people[i].player.id).collect();
+    for &on in on {
+        for &id in &ids {
+            word::give(w, id, on, how).expect("your man");
+        }
+    }
+    let mut d = monday.add(7);
+    loop {
+        w.today = d;
+        word::monday(w, d);
+        if grades::term_on(d).is_none() {
+            break;
+        }
+        week(w, d);
+        d = d.add(7);
+    }
+    let skipped = mean(&who.iter().map(|&i| w.people[i].cal.going.unwrap().share()).collect::<Vec<_>>());
+    let ended = on
+        .iter()
+        .map(|&on| {
+            let mut n = [0; 3];
+            for x in w.training.words.iter().filter(|x| x.on == on) {
+                match (x.end.map(|e| e.0), x.pace()) {
+                    (Some(word::End::Kept), _) | (None, word::Pace::Keeping) => n[0] += 1,
+                    (Some(word::End::Partly), _) | (None, word::Pace::Slipping) => n[1] += 1,
+                    _ => n[2] += 1,
+                }
+            }
+            n
+        })
+        .collect();
+    let gpa = mean(&finals(w, who));
+    (skipped, gpa, ended)
+}
+
+fn makeup_of(w: &mut World, who: &[usize], x: f64) {
+    for &i in who {
+        let q = &mut w.people[i].player.personality;
+        for t in Trait::ALL {
+            q.traits.set(t, 10.0);
+        }
+        q.traits.set(Trait::Professionalism, x);
+        (q.work_ethic, q.coachability) = (x, 10.0);
+    }
+}
+
+/// The gap of 2026-12-29: he agreed to go to class and nothing changed. His
+/// word gets him there as far as he is a man who keeps it, and his grades
+/// follow only through the days he went. The men you'd ask are the ones who
+/// skip a lot, so they are read alone too.
+#[test]
+fn his_word_gets_him_to_class() {
+    let (mut w, j, monday) = fall();
+    let team = men(&mut w, j, 600);
+    let mut fell = Vec::new();
+    for (x, how) in [(15.0, Effort::Owns), (10.0, Effort::Does), (5.0, Effort::Motions)] {
+        makeup_of(&mut w, &team, x);
+        let (a, ga, _) = sworn(&mut w, &team, monday, &[], how);
+        let share = |w: &World| team.iter().map(|&i| w.people[i].cal.going.unwrap().share()).collect::<Vec<_>>();
+        let plain = share(&w);
+        let (b, gb, ended) = sworn(&mut w, &team, monday, &[word::On::Class], how);
+        let gave = share(&w);
+        let cutters: Vec<usize> = (0..team.len()).filter(|&k| plain[k] >= 0.12 && plain[k] < 0.5).collect();
+        let of = |v: &[f64]| mean(&cutters.iter().map(|&k| v[k]).collect::<Vec<_>>());
+        let kept = cutters
+            .iter()
+            .filter(|&&k| {
+                let id = w.people[team[k]].player.id;
+                w.training.words.iter().any(|x| x.id == id && matches!(x.end, Some((word::End::Kept, ..))))
+            })
+            .count();
+        println!(
+            "work ethic {x}: skips {:.1}% to {:.1}%, GPA {ga:.3} to {gb:.3}, {:?}; {} who skip a lot {:.1}% to {:.1}%, {kept} kept it",
+            100.0 * a,
+            100.0 * b,
+            ended[0],
+            cutters.len(),
+            100.0 * of(&plain),
+            100.0 * of(&gave)
+        );
+        assert!(b < a && gb >= ga, "{x}: {a} {b} {ga} {gb}");
+        assert!(gb - ga < 0.12, "only the days he went pay him");
+        fell.push((1.0 - b / a, kept as f64 / cutters.len() as f64));
+    }
+    assert!((0.25..0.5).contains(&fell[1].0), "a usual man skips about a third less over the term: {fell:?}");
+    assert!(fell[0].0 > fell[1].0 && fell[1].0 > fell[2].0 + 0.1, "the man keeps it, not the word: {fell:?}");
+    assert!(fell[1].1 > fell[2].1 && fell[2].1 < 0.2, "{fell:?}");
+}
+
+/// A warning and his own word are one thing said twice: the stronger counts.
+#[test]
+fn his_word_and_a_warning_are_not_paid_twice() {
+    let (mut w, j, monday) = fall();
+    let i = men(&mut w, j, 1)[0];
+    makeup_of(&mut w, &[i], 10.0);
+    let id = w.people[i].player.id;
+    let me = w.career.as_ref().map(|c| c.coach).unwrap();
+    let firm = heed::Firm::all(&w);
+    week(&mut w, monday);
+    let pull = |w: &World| heed::pull(w, &firm, &w.people[i], monday.add(7));
+    let plain = pull(&w);
+    heed::told(&mut w, id, 0, me);
+    let warned = pull(&w);
+    w.people[i].cal.going.as_mut().unwrap().told = None;
+    word::give(&mut w, id, word::On::Class, Effort::Owns).unwrap();
+    let gave = pull(&w);
+    heed::told(&mut w, id, 0, me);
+    let both = pull(&w);
+    assert!(warned.0 < plain.0 && gave.0 < plain.0);
+    assert!((both.0 - warned.0.min(gave.0)).abs() < 1e-9, "{plain:?} {warned:?} {gave:?} {both:?}");
+    // His word is on class: study hall only hears the warning.
+    assert_eq!((gave.1, both.1), (plain.1, warned.1));
+}
+
+/// A tutor helps with the work: this term's grades, more for a man who is
+/// behind, and never how often he is in class.
+#[test]
+fn a_tutor_lifts_the_term_and_not_the_days() {
+    let (mut w, j, monday) = fall();
+    let team = men(&mut w, j, 600);
+    let mut lifts = Vec::new();
+    for level in [3.4, 2.4] {
+        makeup_of(&mut w, &team, 10.0);
+        team.iter().for_each(|&i| w.people[i].bg.gpa = level);
+        let (a, ga, _) = sworn(&mut w, &team, monday, &[], Effort::Does);
+        team.iter().for_each(|&i| w.people[i].bg.gpa = level);
+        let (b, gb, ended) = sworn(&mut w, &team, monday, &[word::On::Tutor], Effort::Does);
+        println!("level {level}: GPA {ga:.3} to {gb:.3}, {:?}", ended[0]);
+        assert_eq!(a, b, "his days of class are his own");
+        assert!(ended[0].iter().all(|&n| n > 10), "some keep it and some don't: {ended:?}");
+        lifts.push(gb - ga);
+    }
+    assert!(lifts[0] > 0.03 && lifts[1] > lifts[0] && lifts[1] < 0.2, "{lifts:?}");
+    // The help is the term's: his level and the next term start without it.
+    assert_eq!(w.people[team[0]].bg.gpa, 2.4);
+    // A man held out of practice for grades has his tutoring already.
+    let i = team[0];
+    let id = w.people[i].player.id;
+    w.folk.rules.held.push((id, monday));
+    sworn(&mut w, &team[..1], monday, &[word::On::Tutor], Effort::Owns);
+    assert_eq!(w.people[i].cal.going.unwrap().help, 0.0);
+}
+
+/// Study hall: on his record where he owes it, his own nights where he
+/// doesn't.
+#[test]
+fn study_hall_is_his_record_or_his_own_time() {
+    let (mut w, j, monday) = fall();
+    let i = men(&mut w, j, 1)[0];
+    makeup_of(&mut w, &[i], 10.0);
+    // Under the line: he owes it.
+    w.people[i].bg.gpa = 1.6;
+    let id = w.people[i].player.id;
+    week(&mut w, monday);
+    assert!(w.people[i].cal.going.unwrap().owes);
+    w.today = monday.add(2);
+    let said = word::give(&mut w, id, word::On::Hall, Effort::Does).unwrap();
+    assert!(said.contains("every night he's due there"), "{said}");
+    week(&mut w, monday.add(7));
+    let g = w.people[i].cal.going.as_mut().unwrap();
+    (g.hall[0], g.help) = (0b00101, 0.0);
+    word::monday(&mut w, monday.add(14));
+    let x = &w.training.words[0];
+    assert_eq!(x.weeks.len(), 1, "the week he said it was rolled before: {x:?}");
+    assert_eq!((x.weeks[0].done, x.weeks[0].due), (3, 5));
+    assert_eq!(w.people[i].cal.going.unwrap().help, 0.0, "a night he owes is already in his level");
+    // A 3.0 man owes none: his own nights, a little each.
+    w.training.words.clear();
+    w.people[i].cal.going.as_mut().unwrap().owes = false;
+    let said = word::give(&mut w, id, word::On::Hall, Effort::Owns).unwrap();
+    assert!(said.contains("3 times a week"), "{said}");
+}
+
+/// His word waits through a break, and one with no school left in it holds
+/// nobody.
+#[test]
+fn a_break_is_no_broken_word() {
+    let (mut w, j, _) = fall();
+    let i = men(&mut w, j, 1)[0];
+    let id = w.people[i].player.id;
+    let last = Date::nth_weekday(w.year, 12, Weekday::Mon, 2);
+    w.today = last.add(1);
+    word::give(&mut w, id, word::On::Class, Effort::Does).unwrap();
+    let until = w.training.words[0].until;
+    for k in 1..4 {
+        word::monday(&mut w, last.add(7 * k));
+    }
+    let x = &w.training.words[0];
+    assert!(x.weeks.is_empty() && x.end.is_none(), "{x:?}");
+    assert_eq!(x.until, until.add(21));
+}
+
+/// A save from before his word on class reads as it did.
+#[test]
+fn an_older_record_loads() {
+    let g = Going { season: 2025, days: 30, missed: 4, help: 0.1, owes: true, ..Going::default() };
+    let mut v = serde_json::to_value(g).unwrap();
+    v.as_object_mut().unwrap().retain(|k, _| k != "help" && k != "owes");
+    let old: Going = serde_json::from_value(v).unwrap();
+    assert_eq!(old, Going { help: 0.0, owes: false, ..g });
 }
