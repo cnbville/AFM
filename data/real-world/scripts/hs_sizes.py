@@ -204,4 +204,5 @@ def main():
     print(len(teams), "teams;", len(found), "public schools matched;", len(out), "written")
 
 
-main()
+if __name__ == "__main__":
+    main()
