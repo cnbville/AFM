@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1453", date: "29 Dec", title: "Skipped classes cost a college player his grades",
+    notes: [
+      "Skipping class now has real consequences in college: a player who cuts class gets worse grades that term, on your team and on everyone else's.",
+      "Every college player has a class attendance record for the term, shown on his page.",
+      "Days he skips past what is normal for him pull his term's grades down, and a bad enough term can cost him eligibility.",
+      "Players with trouble at home, a low mood or a poor work ethic skip more, so checking in on them matters more.",
+      "When your academic adviser says a player skipped class or study hall, he really did.",
+      "Class and study hall rule breaks now only happen to players who skipped.",
+    ],
+  },
+  {
     v: "0.2.1452", date: "29 Dec", title: "A lift you see him skip is a lift his training doesn't have",
     notes: [
       "Attendance is real now. When you see a player skip a lift, his training really misses it, and so does a skip nobody noticed.",

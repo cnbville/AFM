@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1453 (29 Dec, shipped): skipped classes cost a college player his grades (PR #1724)
+**TLDR:** Skipping class now has real consequences in college: a player who cuts class gets worse grades that term, on your team and on everyone else's.
+- Every college player has a class attendance record for the term, shown on his page. (PR #1724)
+- Days he skips past what is normal for him pull his term's grades down, and a bad enough term can cost him eligibility. (PR #1724)
+- Players with trouble at home, a low mood or a poor work ethic skip more, so checking in on them matters more. (PR #1724)
+- When your academic adviser says a player skipped class or study hall, he really did. (PR #1724)
+- Class and study hall rule breaks now only happen to players who skipped. (PR #1724)
+- Look at: a player's grades on his page during a term, and the "Going to class" line. (PR #1724)
+
 ## 0.2.1452 (29 Dec, shipped): a lift you see him skip is a lift his training doesn't have (PR #1722)
 **TLDR:** Attendance is real now. When you see a player skip a lift, his training really misses it, and so does a skip nobody noticed.
 - Every player has one attendance record a week, and his strength, his readiness and what your staff sees all come from it. (PR #1722)
