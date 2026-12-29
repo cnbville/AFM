@@ -56,7 +56,15 @@ fn main() {
                 } else if team.is_none() { x[4] += 1; }
             }
         }
-        if draft { morning(&mut w); done += 1; }
+        if draft {
+            afm_engine::world::growth::read_pros(&w);
+            let base = a.get(3).cloned().unwrap_or_default();
+            for (name, k) in [("SPOT", "SPOT=1"), ("CONS", "CONS=1"), ("BOTH", "SPOT=1 CONS=1"), ("SHOWN", "SPOT=1 SHOWN=1")] {
+                afm_engine::career::set_knobs(&format!("{base} {k}"));
+                arm(&mut w, name);
+            }
+            afm_engine::career::set_knobs(&base);
+            morning(&mut w); done += 1; }
         if w.today == w.dates.nfl_kickoff && done > 0 {
             let y = w.market.year_mut(w.year).clone();
             println!("YEAR {} resigned {} ext {} rookie_ext {} tags {} trans {} cuts {} plan {} june1 {} restr {}", w.year, y.resigned, y.extensions, y.rookie_extensions, y.tags, y.transition, y.cap_cuts, y.plan_cuts, y.june1, y.restructures);
@@ -117,4 +125,22 @@ fn morning(w: &mut World) {
         }
     }
     let _ = Status::Roster;
+}
+
+fn arm(w: &mut World, name: &str) {
+    let year = w.year;
+    let seeds: Vec<u32> = (0..8).map(|k| 7919 + 104_729 * k).collect();
+    let (_, nights) = afm_engine::debug::draft_replays(w, &seeds);
+    let run = w.draft_run.take().unwrap();
+    for pos in Position::ALL {
+        let mut n = [0.0f64; 7];
+        for p in nights.iter().flatten().filter(|p| p.pos == pos) { n[p.round.clamp(1, 7) as usize - 1] += 1.0 / 8.0; }
+        println!("ARX {name} {year} {pos} {}", n.map(|x| format!("{x:.2}")).join(" "));
+    }
+    let q = Position::QB;
+    for t in 0..w.nfl.len() {
+        let took = nights.iter().flatten().filter(|x| x.club == t && x.pos == q && x.round == 1).count() as f64 / 8.0;
+        let call = run.called.iter().filter(|c| c.club == t && c.pos == q && c.starter).map(|c| c.need).fold(0.0, f64::max);
+        println!("ARR {name} {year} {t} chart {:.2} took {took:.2} call {call:.1}", run.need_planned(w, t, q, 0));
+    }
 }

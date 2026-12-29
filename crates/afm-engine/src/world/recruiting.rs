@@ -1583,6 +1583,9 @@ impl DraftRun {
             }
         }
         let line = self.lines.get(pos.index()).copied().unwrap_or(crate::career::STARTER_LINE);
+        if crate::career::knob("CONS", 0.0) > 0.0 {
+            return crate::career::need_planned(&as_shown(w, t, Some(pos)), pos, line, planned);
+        }
         crate::career::need_planned(&w.nfl[t], pos, line, planned)
     }
     /// Club `t`'s need at `pos` at a pick in `round`, from its depth chart:
@@ -1786,7 +1789,13 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
     clubs.sort_unstable();
     clubs.dedup();
     let called = clubs.into_iter().flat_map(|t| super::pro::coaches_needs(w, t, Some(&marks))).collect();
-    let lines = demand.map_or(Vec::new(), |_| crate::league::starter_lines(&w.nfl).to_vec());
+    let lines = demand.map_or(Vec::new(), |_| {
+        if crate::career::knob("CONS", 0.0) > 0.0 {
+            let c: Vec<_> = (0..w.nfl.len()).map(|t| as_shown(w, t, None)).collect();
+            return crate::league::starter_lines(&c).to_vec();
+        }
+        crate::league::starter_lines(&w.nfl).to_vec()
+    });
     let franchise = (0..w.nfl.len()).map(|t| franchise_qb(w, t)).collect();
     let depth_lines = crate::league::depth_lines(&w.nfl);
     let specialists = declared_ids.into_iter().filter(|&i| w.people[i].player.position.is_specialist()).collect();
@@ -1818,6 +1827,23 @@ pub(crate) fn called_need<'a>(w: &World, run: &'a DraftRun, t: usize, pos: Posit
     open.peek()?;
     let made = run.picked.iter().filter(|x| x.2 == t && w.people[x.0].player.position == pos).count();
     open.nth(made)
+}
+
+/// TRIAL: a club's chart as the league reads its men.
+pub fn as_shown(w: &World, t: usize, only: Option<Position>) -> crate::league::Team {
+    let mut c = w.nfl[t].clone();
+    for (k, v) in c.depth.iter_mut().enumerate() {
+        if only.is_some_and(|p| p.index() != k) {
+            continue;
+        }
+        for m in v.iter_mut() {
+            if let Some(i) = m.id {
+                let i = i as usize;
+                m.rating += crate::career::knob("CONS", 0.0) * (super::pro::market::consensus(w, i) - w.people[i].player.overall());
+            }
+        }
+    }
+    c
 }
 
 /// TRIAL: a quarterback's play over the league's in points of overall, and
