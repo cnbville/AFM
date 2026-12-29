@@ -14,6 +14,8 @@
 //! 2024 (NFL announcements; CBS Sports, April 2025). Every size here is
 //! proposed, not confirmed.
 
+pub(crate) mod open;
+
 use super::background::hardship;
 use super::{Person, World};
 use crate::player::Trait;
@@ -69,6 +71,19 @@ pub(crate) enum Why {
     /// service or his schooling's cost, and only a graduate is
     /// commissioned and can play on the reserve route.
     Service,
+    // From here on only in Open development careers (`open`).
+    /// Sure he will go higher than they tell him.
+    Sure,
+    /// Wanting the league's money now.
+    Money,
+    /// A degree he cares for and hasn't finished.
+    School,
+    /// The season his team just had.
+    Season,
+    /// A season lost to an injury: it can end any day.
+    Hurt,
+    /// What his head coach told him (`scouting::own::stay_or_go`).
+    Word,
 }
 
 impl Why {
@@ -77,9 +92,12 @@ impl Why {
     }
     pub(crate) fn from_code(c: u8) -> Option<Why> {
         use Why::*;
-        [Slot, Age, Degree, Family, Coach, Position, Drive, Nil, Young, Loyal, Service]
-            .get(c.checked_sub(1)? as usize)
-            .copied()
+        [
+            Slot, Age, Degree, Family, Coach, Position, Drive, Nil, Young, Loyal, Service, Sure, Money, School, Season,
+            Hurt, Word,
+        ]
+        .get(c.checked_sub(1)? as usize)
+        .copied()
     }
     /// The reason as the end of a sentence about him.
     pub(crate) fn text(self) -> &'static str {
@@ -95,6 +113,12 @@ impl Why {
             Why::Young => "how much better another year could make him",
             Why::Loyal => "his ties to the program",
             Why::Service => "what he owes the academy",
+            Why::Sure => "how sure he is he'll go higher than they say",
+            Why::Money => "the money waiting for him in the league",
+            Why::School => "the degree he wants to finish",
+            Why::Season => "the season his team just had",
+            Why::Hurt => "the season an injury took from him",
+            Why::Word => "what his head coach told him",
         }
     }
 }
@@ -104,6 +128,34 @@ impl Why {
 pub(crate) struct Lean {
     pub chance: f64,
     pub why: Why,
+    /// In an Open development career, what weighs most on each side: going,
+    /// staying.
+    sides: Option<(Why, Why)>,
+}
+
+impl Lean {
+    /// What weighed most in the choice he made.
+    pub(crate) fn why_he(&self, goes: bool) -> Why {
+        self.sides.map_or(self.why, |(go, stay)| if goes { go } else { stay })
+    }
+}
+
+/// What weighed most in the choice he made, in words, for the man himself
+/// (`you`) or about him; none before he has weighed it.
+pub(crate) fn reason(w: &World, i: usize, you: bool) -> Option<String> {
+    let p = &w.people[i];
+    let why = Why::from_code(p.cal.declare_why?)?;
+    if w.open_development() {
+        return Some(open::words(why, p.cal.declare_plan?, you));
+    }
+    Some(why.text().to_string())
+}
+
+/// Whether he chose to go, and the key of what weighed most, for the lines
+/// that say so.
+pub(crate) fn key(w: &World, i: usize) -> Option<(bool, String)> {
+    let cal = &w.people[i].cal;
+    Some((cal.declare_plan?, format!("{:?}", Why::from_code(cal.declare_why?)?).to_lowercase()))
 }
 
 /// What going is worth to him, the way an agent puts it: the era's rookie
@@ -134,12 +186,6 @@ fn by_round(round: f64) -> f64 {
     let k = (r.floor() as usize).clamp(1, 7);
     let f = r - k as f64;
     BY_ROUND[k - 1] + (BY_ROUND[k] - BY_ROUND[k - 1]) * f
-}
-
-/// How often a man with a year left goes from where he reads (1.0 the top
-/// pick, 8.0 just past the last), all else even.
-pub(crate) fn goes(round: f64) -> f64 {
-    1.0 / (1.0 + (-by_round(round)).same_exp())
 }
 
 /// What he weighs, before the weights: kept apart so a trial can dump
@@ -259,15 +305,24 @@ fn parts(f: &Facts) -> Vec<(f64, Why)> {
 /// `round` is where he hears he will go: the December read, then the
 /// advisory committee's grade or his agent's word.
 pub(crate) fn lean(w: &World, p: &Person, round: f64, draft_year: i32) -> Lean {
+    #[cfg(feature = "debug")]
+    dump(p, &facts(w, p, round, draft_year), draft_year);
+    choice(w, p, round, draft_year)
+}
+
+fn choice(w: &World, p: &Person, round: f64, draft_year: i32) -> Lean {
     // No academy underclassman leaves early: past his second year a cadet
     // who leaves owes enlisted service or his schooling's cost, and only a
     // graduate is commissioned and may take the reserve route.
     if p.college.is_some_and(|c| super::ncaa::service_academy(&w.programs[c])) {
-        return Lean { chance: 0.0, why: Why::Service };
+        return Lean { chance: 0.0, why: Why::Service, sides: None };
     }
     let f = facts(w, p, round, draft_year);
-    #[cfg(feature = "debug")]
-    dump(p, &f, draft_year);
+    if w.open_development() {
+        let x = open::weigh(&f, &open::man(w, p));
+        let why = if x.chance >= 0.5 { x.go } else { x.stay };
+        return Lean { chance: x.chance, why, sides: Some((x.go, x.stay)) };
+    }
     weigh(&f)
 }
 
@@ -282,7 +337,7 @@ fn weigh(f: &Facts) -> Lean {
         .filter(|x| if going { x.0 > 0.0 } else { x.0 < 0.0 })
         .max_by(|a, b| a.0.abs().same_cmp(&b.0.abs()))
         .map_or(Why::Slot, |x| x.1);
-    Lean { chance, why }
+    Lean { chance, why, sides: None }
 }
 
 /// Trial tooling: `AFM_ENTRY_DUMP=file` appends every lean's facts, one
@@ -327,14 +382,15 @@ pub fn rows(w: &World) -> Vec<String> {
         .filter_map(|i| w.people[i].cal.draft_read.map(|r| (i, r)))
         .collect();
     men.sort_by(|a, b| b.1.score.same_cmp(&a.1.score).then(a.0.cmp(&b.0)));
+    let places = open::places(w, men.iter().map(|m| m.0), draft_year, slots);
     men.into_iter()
+        .zip(places)
         .enumerate()
         .take(700)
-        .map(|(k, (i, r))| {
+        .map(|(k, ((i, r), (place, _)))| {
             let p = &w.people[i];
             let q = &p.player;
             let (t, m) = (&q.personality.traits, &q.personality);
-            let place = 1.0 + 7.0 * k as f64 / slots;
             let f = facts(w, p, place, draft_year);
             let c = p.college.map(|c| &w.programs[c]);
             let last = c.and_then(|c| c.seasons.last());

@@ -12,6 +12,7 @@ use super::prices::{Graded, Prices, best};
 use crate::game::roster::{OffScheme, Shell};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::same::Same;
+use crate::world::early_entry;
 use crate::world::red_flags;
 use crate::world::season::key_normal;
 use crate::world::systems::Installed;
@@ -248,8 +249,11 @@ pub(crate) struct Row {
     pub read: DraftRead,
     /// What the grade is made of.
     pub parts: DraftParts,
-    /// From 1.
-    pub rank: usize,
+    /// Where he would go among the men who will be in the draft, on its scale
+    /// (1.0 the top pick, 8.0 just past the last), and the chance he is in it
+    /// (`early_entry::open::places`).
+    pub place: f64,
+    there: f64,
 }
 
 /// The public's read of `people` for the draft of `draft_year`, best first.
@@ -276,19 +280,21 @@ fn public(w: &World, class: &Class, people: &[usize], draft_year: i32) -> Vec<Ro
         })
         .collect();
     rows.sort_by(|a, b| b.1.score.same_cmp(&a.1.score).then(a.0.cmp(&b.0)));
+    let places = early_entry::open::places(w, rows.iter().map(|r| r.0), draft_year, slots as f64);
     rows.into_iter()
-        .enumerate()
-        .map(|(k, (i, read, parts))| {
-            let round = if k < slots { crate::career::draft_round(k as u32 + 1, slots as u32) } else { 8 };
-            Row { i, read: DraftRead { round, ..read }, parts, rank: k + 1 }
+        .zip(places)
+        .map(|((i, read, parts), (place, there))| {
+            let ahead = ((place - 1.0) / 7.0 * slots as f64).round() as usize;
+            let round = if ahead < slots { crate::career::draft_round(ahead as u32 + 1, slots as u32) } else { 8 };
+            Row { i, read: DraftRead { round, ..read }, parts, place, there }
         })
         .collect()
 }
 
 /// The public reads everyone who could be in the draft of `draft_year`: what
 /// the class looks like sets the prices (`Prices`), and the prices put its
-/// men in order. A man who hasn't said counts in the class by how often men
-/// read like him go.
+/// men in order. A man who hasn't said counts in the class by the chance he
+/// goes, and the round he hears counts only the men who will be there.
 pub(crate) fn read(w: &mut World, people: &[usize], draft_year: i32) -> Vec<Row> {
     let mut class = Class::of(w, people, draft_year);
     let sure = |w: &World, i: usize| {
@@ -296,7 +302,6 @@ pub(crate) fn read(w: &mut World, people: &[usize], draft_year: i32) -> Vec<Row>
             || crate::world::recruiting::exhausted(&w.people[i], &w.programs, draft_year)
     };
     let known = people.iter().all(|&i| sure(w, i));
-    let slots = crate::world::recruiting::read_slots(w) as f64;
     let mut there: HashMap<usize, f64> = people.iter().map(|&i| (i, if sure(w, i) { 1.0 } else { 0.2 })).collect();
     let mut turns = if known { 1 } else { 4 };
     loop {
@@ -316,10 +321,8 @@ pub(crate) fn read(w: &mut World, people: &[usize], draft_year: i32) -> Vec<Row>
         if turns == 0 {
             return rows;
         }
-        for Row { i, rank, .. } in rows {
-            if !sure(w, i) {
-                there.insert(i, crate::world::early_entry::goes(1.0 + 7.0 * (rank as f64 - 1.0) / slots));
-            }
+        for x in rows {
+            there.insert(x.i, x.there);
         }
     }
 }
