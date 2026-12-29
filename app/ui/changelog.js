@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1460", date: "29 Dec", title: "NFL veterans play as long as real ones at edge, and learn early at most positions",
+    notes: [
+      "Good veterans in the NFL now play on as long as real ones, so a star edge rusher of 32 stays a problem for your tackles.",
+      "A veteran decides whether to go on by where he stands at his position, so starters keep playing and men without a job hang it up.",
+      "Edge rushers of 31 and older play about half more than before, close to real ones.",
+      "Running backs, receivers, tight ends, linebackers, corners and safeties learn the pro game in their first two or three seasons, so your rookies pay off sooner.",
+      "Older players at those spots no longer keep learning like rookies.",
+    ],
+  },
+  {
     v: "0.2.1459", date: "29 Dec", title: "College teams look like the places they recruit from",
     notes: [
       "College teams now look like the places they recruit from. A school in the Delta, one in Iowa and one in Utah no longer end up with the same locker room.",
