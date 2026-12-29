@@ -16,53 +16,58 @@ They also faded with the receivers and corners, half a year before the tight end
 
 Standard careers only. Open development careers play exactly as before.
 
-1. **Who goes on** (`world/pro/mod.rs`, `places`, `walks_away`). A man goes by his place at his position in the league, not by his rating. With a starting job his usual last season is at 32 at least, whatever his position; without one it is his position's own age, as before. Quarterbacks keep the old rule.
-2. **What a pro season teaches** (`development.rs`, `pro_lesson`). Receivers, tight ends, linebackers, corners and safeties learn as quarterbacks and linemen do: the first NFL season teaches 2.6 times the usual growth, each later one 0.58 of the one before.
-3. **When an edge rusher fades** (`LINE_AGES`). With the men across from him, half a year later than before.
+1. **Who goes on** (`world/pro/mod.rs`, `places`, `walks_away`). A man goes by his place at his position in the league, not by his rating. With a starting job his usual last season is at 32 at least, whatever his position; without one it is his position's own age, as before. Quarterbacks keep the old rule, because another thread is at work on them.
+2. **What a pro season teaches** (`development.rs`, `pro_lesson`). Backs, receivers, tight ends, linebackers, corners and safeties learn as quarterbacks and linemen do: the first NFL season teaches 2.6 times the usual growth, each later one 0.58 of the one before.
+3. **Elusiveness grows with the body** (`feet_lesson`), so that lesson doesn't touch it: it is feet and hips and already faded with the body. Quarterbacks keep it as it was.
+4. **When an edge rusher fades** (`LINE_AGES`). With the men across from him, half a year later than before.
 
 There is no rule on age or snaps.
 
+**Why backs too.** The first version left them out, and then `peaks_at_realistic_ages_by_position` failed: everyone else's best season had moved to 26.0 and a back's stayed at 25.7. Real backs peak first. The same man's yards a carry fall every year from 24 (`nfl_ageing.json`), so a back gains nothing from a season at 26 either. With the lesson his best season is at 25.1, a year before the others again.
+
 ## After
 
-Seeds 421, 431 and 451 played on from 1 January 2026, before and after, averaged. One difference from the code that was merged: in the "after" worlds quarterbacks went on by the new rule as well. They were put back on the old one afterwards, because another thread is at work on them, and no world has been played since. The other positions' code is the same.
+Seeds 421, 431 and 451 played on from 1 January 2026, before and after, averaged.
 
 | Snaps in 100 by men of 31 or older | Real | Before | After | After, each world |
 | --- | --- | --- | --- | --- |
-| Edge rusher | 13.4 | 10.0 | 13.3 | 12.3, 11.4, 16.2 |
-| Tight end | 13.4 | 15.9 | 15.1 | 14.8, 14.7, 15.9 |
-| Safety | 10.7 | 14.4 | 14.2 | 16.6, 12.9, 13.2 |
-| Receiver | 8.5 | 9.6 | 10.0 | 9.4, 10.4, 10.2 |
-| Defensive tackle | 13.5 | 11.0 | 12.0 | 12.6, 13.2, 10.3 |
-| Linebacker | 10.4 | 10.4 | 10.6 | 10.9, 8.8, 12.2 |
-| Corner | 7.5 | 6.7 | 6.7 | 6.3, 6.9, 7.0 |
-| Back | 5.5 | 3.3 | 4.9 | 2.7, 6.5, 5.6 |
-| Tackle | 15.2 | 20.9 | 19.2 | 17.7, 23.1, 16.8 |
-| Guard and center | 13.6 | 15.8 | 16.7 | 14.1, 18.2, 17.8 |
+| Edge rusher | 13.4 | 10.0 | 15.1 | 12.1, 14.0, 19.1 |
+| Tight end | 13.4 | 15.9 | 13.5 | 15.1, 11.4, 14.0 |
+| Safety | 10.7 | 14.4 | 14.4 | 17.7, 11.3, 14.3 |
+| Receiver | 8.5 | 9.6 | 9.7 | 9.3, 10.3, 9.6 |
+| Defensive tackle | 13.5 | 11.0 | 12.7 | 13.5, 13.3, 11.3 |
+| Linebacker | 10.4 | 10.4 | 12.2 | 12.6, 9.6, 14.4 |
+| Corner | 7.5 | 6.7 | 6.4 | 6.4, 6.4, 6.5 |
+| Back | 5.5 | 3.3 | 3.7 | 2.1, 6.2, 2.7 |
+| Tackle | 15.2 | 20.9 | 20.7 | 17.7, 24.2, 20.3 |
+| Guard and center | 13.6 | 15.8 | 16.4 | 15.7, 17.4, 16.0 |
 
-At 29 and 30 receivers take 14.9 snaps in 100 (17.1 before, real 11.0), tight ends 16.4 (17.6, real 14.2) and safeties 16.1 (16.3, real 13.4).
+At 29 and 30 receivers take 14.9 snaps in 100 (17.1 before, real 11.0), tight ends 16.7 (17.6, real 14.2) and safeties 15.7 (16.3, real 13.4).
 
-So edge rushers are where real ones are, and tight ends, receivers and safeties hardly moved. Two mistakes were hiding each other there: they learned too long, and their good men left too early. Each fix alone shows it.
+The first version, without backs, played the same three worlds. Its code for the four positions differs only in elusiveness: edge 13.3, tight end 15.1, safety 14.2, receiver 10.0. Over all six worlds that is edge 14.2, tight end 14.3, safety 14.3 and receiver 9.9.
 
-| Snaps in 100 by men of 31 or older, two worlds | Real | Before | Retirement only | Learning only (receivers, tight ends, safeties) | Both |
+So edge rushers are where real ones are and tight ends came closer. Receivers and safeties of 31 or older didn't move. Two mistakes were hiding each other there: they learned too long, and their good men left too early. Each fix alone shows it.
+
+| Snaps in 100 by men of 31 or older, two worlds, first version | Real | Before | Retirement only | Learning only (receivers, tight ends, safeties) | Both |
 | --- | --- | --- | --- | --- | --- |
-| Tight end | 13.4 | 15.1 | 20.2 | 10.6 | 14.8 |
-| Safety | 10.7 | 15.1 | 20.2 | 10.8 | 14.8 |
-| Receiver | 8.5 | 10.5 | 13.3 | 7.9 | 9.9 |
-| Edge rusher | 13.4 | 9.1 | 11.9 | 8.3 | 11.9 |
+| Tight end | 13.4 | 15.1 | 20.2 | 10.6 | 13.3 |
+| Safety | 10.7 | 15.1 | 20.2 | 10.8 | 14.5 |
+| Receiver | 8.5 | 10.5 | 13.3 | 7.9 | 10.4 |
+| Edge rusher | 13.4 | 9.1 | 11.9 | 8.3 | 12.3 |
 
 Learning alone lands them nearly right, but only because good men of 31 or 32 still left twice as often as real ones.
 
-| Of 100 men with 60% of a job, never play again, all positions but backs and quarterbacks | 27, 28 | 29, 30 | 31, 32 | 33 or older |
+| Of 100 men with 60% of a job, never play again, all positions but backs and quarterbacks (first version) | 27, 28 | 29, 30 | 31, 32 | 33 or older |
 | --- | --- | --- | --- | --- |
 | Real | 4 | 10 | 14 | 28 |
 | Before | 9 | 12 | 26 | 41 |
 | After | 6 | 13 | 20 | 37 |
 
-**Levels hold.** The best men at each position rate within 0.7 points of before (tackles 83.6, 83.5 before; edge rushers 78.6, 78.0). On the engine the same clubs score 24.0 points a team game (24.6, real 22.5), run for 121 yards (120, real 118) and give up 2.4 sacks (2.4, real 2.4). Men of 31 or older win 23 of 100 Pro Bowls (22 before), and as many stars stand out.
+**Levels hold.** The usual NFL man rates within a point of before at every position (75.2 for all, 74.7 before; the most at safety, 73.0 and 72.1, and at back, 73.8 and 73.0). A season has 21 stars (22 before). On the engine the same clubs score 24.4 points a team game (24.6, real 22.5), run for 123 yards (123, real 118) and give up 2.3 sacks (2.4, real 2.4). In the first version's worlds men of 31 or older won 23 of 100 Pro Bowls (22 before).
 
 **Open careers.** 100,000 boys grown to the end of their careers under the Open rules come out the same to the last digit.
 
-**The arm not taken.** The learning rule at every position, edge rushers, defensive tackles and backs too: edge rushers of 31 or older fell to 7.8 of 100, defensive tackles to 11.1 and backs to 3.6. So those three keep the old way.
+**The arm not taken.** The learning rule for edge rushers and defensive tackles too: edge rushers of 31 or older fell to 7.8 of 100 and defensive tackles to 11.1. So those two keep the old way.
 
 ## What is left
 

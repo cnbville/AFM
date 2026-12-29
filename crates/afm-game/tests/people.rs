@@ -144,7 +144,17 @@ fn takeover(level: &str, seed: u64) {
     // An arrest the clock passed while you were away is the one meeting
     // the staff leaves open (hands-on J19): it holds the man out and the
     // ruling waits for you, first of your open decisions.
-    ok(&mut g, "holiday", json!({ "days": 30 }));
+    // (A huge moment of yours or a decision coming due brings you back
+    // early, so you go again until the month is over.)
+    let end = g.world.as_ref().unwrap().today.add(30);
+    for _ in 0..10 {
+        let left = g.world.as_ref().unwrap().today.days_to(end);
+        if left <= 0 {
+            break;
+        }
+        let back = ok(&mut g, "holiday", json!({ "days": left }));
+        println!("{level}: back with {} days to go: {}", g.world.as_ref().unwrap().today.days_to(end), back["why"]);
+    }
     let held: Vec<u64> = {
         use afm_engine::world::{decisions, folk::arrests};
         let w = g.world.as_ref().unwrap();
