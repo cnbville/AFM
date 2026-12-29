@@ -620,13 +620,13 @@ fn decline_onset(position: crate::positions::Position, longevity: f64, key: Attr
 
 /// Years a position's craft and its bodies start to go after the usual age:
 /// the profile's, or in a standard career a quarterback's craft and an
-/// offensive lineman's both by real careers (`QB_CRAFT_AGES`, `LINE_AGES`).
+/// offensive lineman's and an edge rusher's both by real careers
+/// (`QB_CRAFT_AGES`, `LINE_AGES`).
 pub(crate) fn later_years(position: Position, open: bool) -> (f64, f64) {
     let at = position.profile();
     match position {
         Position::QB if !open => (QB_CRAFT_AGES, at.body_aging_offset),
-        Position::OT | Position::IOL if !open => (LINE_AGES, LINE_AGES),
-        Position::EDGE if !open && std::env::var_os("K_EDGE").is_some() => (LINE_AGES, LINE_AGES),
+        Position::OT | Position::IOL | Position::EDGE if !open => (LINE_AGES, LINE_AGES),
         _ => (at.aging_offset, at.body_aging_offset),
     }
 }
@@ -648,43 +648,57 @@ fn real_qb_years(position: Position, open: bool) -> bool {
 /// a third). Proposed, not confirmed.
 const QB_CRAFT_AGES: f64 = -2.0;
 
-/// Years added to the decline age of an offensive lineman, his craft and his
-/// body: a tight end's and a defensive tackle's half year. Real tackles and
-/// guards don't last longer than the men across from them: the usual snap at
+/// Years added to the decline age of an offensive lineman and an edge rusher,
+/// his craft and his body: a tight end's and a defensive tackle's half year.
+/// Real big men last alike: the usual snap at
 /// tackle is played at 26.9, at edge and defensive tackle at 26.8, and men of
 /// 31 and older take 15 of 100 snaps at tackle, 14 at guard and center, 14 at
 /// edge and 13 at defensive tackle (`data/real-world/playing_time.json`).
 /// Until 2026-12-28 it was the profile's year and a half, so nothing went
-/// before 32 and men of 31 and older took 26 and 22. Proposed, not confirmed.
+/// before 32 and men of 31 and older took 26 and 22; until 2026-12-29 an edge
+/// rusher had none and men of 31 and older took 11
+/// (`docs/trials/old-veterans.md`). Proposed, not confirmed.
 const LINE_AGES: f64 = 0.5;
 
-/// How much of a year's growth a quarterback's or an offensive lineman's
-/// first NFL season is worth beside a usual one, and what each season after
+/// How much of a year's growth a man's first NFL season is worth beside a
+/// usual one, at the positions that learn the pro game early (`learns_early`), and what each season after
 /// it keeps of the one before. The pro game is new to him once: real
 /// quarterbacks gain 0.05 expected points a dropback from their first season
 /// to their second, about 3 points of overall, and nothing after it
 /// (`data/real-world/qb_careers.json`), and tackles of 23 to 26 play 45 of
-/// 100 snaps, a third in the game before (`playing_time.json`). Until 2026-12-28 every season taught as much as
-/// the first until he was 30, so a first-round quarterback was behind the
+/// 100 snaps, a third in the game before (`playing_time.json`). Real
+/// receivers and tight ends gain in their first one to three seasons too and
+/// lose a little every season after. Until 2026-12-28 every season taught as
+/// much as the first until he was 30, so a first-round quarterback was behind the
 /// usual starter until his fifth and a tackle was at his best at 30.
 /// Proposed, not confirmed.
 const PRO_LESSON: f64 = 2.6;
 const PRO_LESSON_KEPT: f64 = 0.58;
 
 /// How much a season teaches a man of his craft and his reads, beside a
-/// usual year: a quarterback's and an offensive lineman's in a standard
-/// career by the NFL seasons behind him (`PRO_LESSON`), everyone else's 1. `opened` is whether this season is in
-/// his record already.
+/// usual year: in a standard career by the NFL seasons behind him
+/// (`PRO_LESSON`) at the positions that learn the pro game early, 1 at the
+/// others and in an open career. `opened` is whether this season is in his
+/// record already.
 pub(crate) fn pro_lesson(p: &Player, position: Position, level: Level, opened: bool) -> f64 {
-    static K: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| std::env::var("K_LES").unwrap_or_default());
-    let learns_early = (matches!(position, Position::QB | Position::OT | Position::IOL)
-        || K.split(',').any(|x| x == position.name()))
-        && p.learning.is_none();
-    if level != Level::NFL || !learns_early {
+    if level != Level::NFL || p.learning.is_some() || !learns_early(position) {
         return 1.0;
     }
     let seasons = p.history.iter().filter(|h| h.level == Level::NFL).count();
     PRO_LESSON * PRO_LESSON_KEPT.same_powi(seasons.saturating_sub(usize::from(opened)) as i32)
+}
+
+/// Whether a position learns the pro game in its first seasons. Not backs,
+/// whose craft starts to go early instead (`aging_offset`), and not edge
+/// rushers and defensive tackles: with it their men of 31 and older took 8 and
+/// 11 of 100 snaps, real ones 13 and 14 (`docs/trials/old-veterans.md`).
+fn learns_early(position: Position) -> bool {
+    match position {
+        Position::QB | Position::OT | Position::IOL => true,
+        // Since 2026-12-29.
+        Position::WR | Position::TE | Position::LB | Position::CB | Position::S => true,
+        Position::RB | Position::EDGE | Position::DT | Position::K | Position::P | Position::LS => false,
+    }
 }
 
 /// Where age has a man on a rating, for the screens' reasons.
@@ -1609,8 +1623,8 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     // Reading defenses, poise and route timing keep deepening with real snaps
     // well after the body has stopped growing: veterans earn new ceiling and
     // most of it shows up on the field straight away.
-    // A quarterback or an offensive lineman has seen most of it after his
-    // first pro seasons (`pro_lesson`).
+    // At most positions a man has seen most of it after his first pro
+    // seasons (`pro_lesson`).
     let pro_lesson = pro_lesson(player, position, ctx.level, false);
     if (21.0..=31.0).contains(&age) && ctx.trouble.is_none() {
         let snaps_share = match (ctx.snaps, pt) {

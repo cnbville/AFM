@@ -405,6 +405,7 @@ mod unproven;
 mod update3;
 mod usage;
 mod usage_terms;
+mod veterans;
 mod views;
 mod waivers;
 mod wants_ball;
