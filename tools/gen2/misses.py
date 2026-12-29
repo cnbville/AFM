@@ -60,6 +60,36 @@ def never(x):
     return 100 * (x == 0).mean()
 
 
+def evidence(near, facts, one):
+    """The best the card's own facts could do at each position."""
+    out = {}
+    for pos in SPOTS:
+        x = near[near.pos == pos].copy()
+        c = [f for f in dict.fromkeys(facts) if x[f].notna().mean() > 0.5 and x[f].nunique() > 3
+             and f not in ("film", "stats", "playing", "awards", "tests", "grade", "overall", "prime", "body", "skills")]
+        a = x[c].fillna(x[c].median())
+        a = ((a - a.mean()) / (a.std() + 1e-9)).to_numpy()
+        fold = x.world.str[-3:] + x.year.astype(str)
+        guess = np.zeros(len(x))
+        for k in fold.unique():
+            t = (fold != k).to_numpy()
+            m = a[t].T @ a[t] + 30 * np.eye(len(c))
+            mean = x.overall[t].mean()
+            guess[~t] = mean + a[~t] @ np.linalg.solve(m, a[t].T @ (x.overall[t] - mean))
+        x["guess"] = guess
+        take = one[one.pos == pos].groupby(["world", "year"]).size().rename("take").reset_index()
+        x = x.merge(take, on=["world", "year"], how="left")
+        g = x.groupby(["world", "year"])
+        r = {}
+        for k in ("grade", "guess", "overall"):
+            top = x[g[k].rank(ascending=False, method="first") <= x["take"]]
+            r[f"agree, {k}"] = np.mean([v[k].corr(v.overall) for _, v in g])
+            r[f"never, {k}"] = never(top.started)
+            r[f"overall, {k}"] = top.overall.mean()
+        out[pos] = r
+    return pd.DataFrame(out).T
+
+
 def main(first, last, arms):
     cs, ps, fs, ms = (pd.concat(x, ignore_index=True) for x in zip(*(load(*a.split("=", 1)) for a in arms)))
     key = ["world", "id"]
@@ -185,6 +215,8 @@ def main(first, last, arms):
         r["what it misses"] = ", ".join(f"{k} {v:+.2f}" for k, v in sorted(cor.items(), key=lambda z: -abs(z[1]))[:8] if v == v)
         rows[pos] = r
     show("The grade beside the overall, men near the draft", pd.DataFrame(rows).T.infer_objects(), 2)
+    show("How far the same facts could order them (weights from the overall, their class left out; a yardstick, never a teacher)",
+         evidence(near, facts, one), 2)
 
     # Who is ready early.
     col = ms[(ms.level != "NFL") & ms.year.between(first - 3, last)].copy()
