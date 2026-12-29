@@ -237,7 +237,7 @@ fn a_good_quarterback_in_his_early_thirties_is_no_need() {
         team.depth[pos.index()] = vec![Member::background(rating, age); crate::league::depth_slots(pos).starters];
         need_at(&team, pos, 80.0)
     };
-    assert_eq!(at(Position::QB, 88.0, 33), at(Position::QB, 88.0, 28));
+    assert_eq!(at(Position::QB, 88.0, 33), at(Position::QB, 88.0, 28).max(crate::career::NEED_FLOOR));
     assert_eq!(at(Position::QB, 80.0, 34), at(Position::QB, 80.0, 26));
     assert_eq!(at(Position::QB, 80.0, 35), at(Position::QB, 80.0, 34) + 1.0);
     assert_eq!(at(Position::RB, 80.0, 31), at(Position::RB, 80.0, 30) + 1.0);

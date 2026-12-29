@@ -167,11 +167,9 @@ fn has_franchise(need: f64) -> bool {
 pub fn worth(pos: Position, g: f64, round: u32, pick: u32, need: f64, style: f64) -> Worth {
     // A quarterback's premium is about need: a team happy with its starter
     // doesn't spend a first-round pick on another.
-    // At the very top a team without a quarterback takes the best one, as
-    // far as its need says it is without one: one with a starter above the
-    // league's middle isn't.
-    let top_qb = clamp(need, 0.0, 1.0) * clamp(1.0 - (pick as f64 - 1.0) / 8.0, 0.0, 1.0);
-    let qb_gate = if pos == Position::QB { clamp((need + 2.0) / 4.0, 0.2, 1.0).max(top_qb) } else { 1.0 };
+    // At the very top any team without a franchise QB takes the best one.
+    let top_qb = if has_franchise(need) { 0.0 } else { clamp(1.0 - (pick as f64 - 1.0) / 8.0, 0.0, 1.0) * if crate::career::knob("TOP", 0.0) > 0.0 { clamp(need, 0.0, 1.0) } else { 1.0 } };
+    let qb_gate = if pos == Position::QB { clamp((need + crate::career::knob("A", 2.0)) / crate::career::knob("B", 4.0), 0.2, 1.0).max(top_qb) } else { 1.0 };
     let position = position_value(pos, g) * round_weight(round) * qb_gate;
     // At the very top, a great player at a lesser position is worth less than
     // his grade says: a generational WR or safety rarely goes first.
@@ -196,7 +194,7 @@ const QB_SCARCITY: f64 = 1.0;
 /// best quarterback on the board (`best`, the next man's grade `next`),
 /// only until the draft's first quarterback is taken (then the chance is
 /// gone: the next is not the class's one), only in the first two rounds and
-/// only for a club whose own starter is not a franchise quarterback
+/// only for a club whose own starter is not a young franchise quarterback
 /// (`career::need`'s -8). The other positions have a market, so a club that
 /// misses one signs a veteran instead.
 pub fn franchise_chance(best: f64, next: f64, round: u32, need: f64) -> f64 {
