@@ -688,16 +688,15 @@ pub(crate) fn pro_lesson(p: &Player, position: Position, level: Level, opened: b
     PRO_LESSON * PRO_LESSON_KEPT.same_powi(seasons.saturating_sub(usize::from(opened)) as i32)
 }
 
-/// Whether a position learns the pro game in its first seasons. Not backs,
-/// whose craft starts to go early instead (`aging_offset`), and not edge
+/// Whether a position learns the pro game in its first seasons. Not edge
 /// rushers and defensive tackles: with it their men of 31 and older took 8 and
 /// 11 of 100 snaps, real ones 13 and 14 (`docs/trials/old-veterans.md`).
 fn learns_early(position: Position) -> bool {
     match position {
         Position::QB | Position::OT | Position::IOL => true,
         // Since 2026-12-29.
-        Position::WR | Position::TE | Position::LB | Position::CB | Position::S => true,
-        Position::RB | Position::EDGE | Position::DT | Position::K | Position::P | Position::LS => false,
+        Position::RB | Position::WR | Position::TE | Position::LB | Position::CB | Position::S => true,
+        Position::EDGE | Position::DT | Position::K | Position::P | Position::LS => false,
     }
 }
 

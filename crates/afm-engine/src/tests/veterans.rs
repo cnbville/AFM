@@ -53,7 +53,7 @@ fn a_man_without_a_job_goes_at_his_positions_age() {
 
 #[test]
 fn most_positions_learn_the_pro_game_in_their_first_seasons() {
-    for position in [Position::WR, Position::TE, Position::LB, Position::CB, Position::S] {
+    for position in [Position::RB, Position::WR, Position::TE, Position::LB, Position::CB, Position::S] {
         let by = years(position);
         for (y, v) in by.iter().enumerate() {
             println!("{position:?} {}: {v:.2}", 22 + y);
@@ -62,6 +62,11 @@ fn most_positions_learn_the_pro_game_in_their_first_seasons() {
         assert!(gain(22, 24) > 2.0 * gain(24, 26), "{position:?}: the first two seasons teach most");
         let best = 22 + (0..by.len()).max_by(|&a, &b| by[a].same_cmp(&by[b])).unwrap();
         assert!((24..=28).contains(&best), "{position:?}: best at {best}");
+        // A back's best year comes first, and his body goes hardest.
+        if position == Position::RB {
+            assert!(best <= 26, "a back is at his best at {best}");
+            continue;
+        }
         assert!(gain(best, 30) > -4.0, "{position:?}: still in the league at 30: {:.2}", gain(best, 30));
     }
 }
@@ -73,10 +78,7 @@ fn an_open_career_learns_by_its_own_rules() {
         let who = ProspectOptions { id: Some(1), position: Some(position), ..Default::default() };
         let mut p = generate_prospect(&mut rng, who);
         let first = pro_lesson(&p, position, Level::NFL, false);
-        let early = !matches!(
-            position,
-            Position::RB | Position::EDGE | Position::DT | Position::K | Position::P | Position::LS
-        );
+        let early = !matches!(position, Position::EDGE | Position::DT | Position::K | Position::P | Position::LS);
         assert_eq!(first > 1.0, early, "{position:?}: {first}");
         assert_eq!(pro_lesson(&p, position, Level::FBS, false), 1.0);
         p.learning = Some(Default::default());
