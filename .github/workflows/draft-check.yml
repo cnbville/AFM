@@ -47,7 +47,7 @@ name: Draft check (world)
 #   (tools/gen2/order.py), playing time, the undrafted and late risers.
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
-run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }} ${{ inputs.knobs }}"
+run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }}"
 on:
   workflow_dispatch:
     inputs:
@@ -77,9 +77,6 @@ on:
         default: "99"
       runs:
         description: "Finished growth runs to read, named (risers, undrafted, playing): a=123 b=456:open"
-        default: ""
-      knobs:
-        description: "TEMPORARY arm switches"
         default: ""
       seasons:
         description: "First and last season to read (playing)"
@@ -115,14 +112,6 @@ jobs:
             whole+=("$name=$dir") pros+=("$name=$dir/draft-check.pros") men+=("$name=$dir/draft-check.men.csv.gz")
             if [ "$CHECK" = young ]; then arms+=("$name=$dir"); elif [ -d "$dir/draft-check.pros" ] && [ "$CHECK" != risers ]; then arms+=("$name=$dir/draft-check.pros"); else arms+=("$name=$dir/draft-check.men.csv.gz"); fi
           done
-          if [ "$CHECK" = playing ]; then
-            for a in "${arms[@]}"; do
-              n=${a%%=*} d=${a#*=}
-              for k in careers pros; do
-                python3 -c "import sys,lzma,base64;b=base64.b64encode(lzma.compress(open(sys.argv[1],'rb').read(),preset=6)).decode();[print('ROWS',sys.argv[2],sys.argv[3],b[i:i+4000]) for i in range(0,len(b),4000)]" "$d/$k.csv" "$n" "$k"
-              done
-            done
-          fi
           if [ "$CHECK" = undrafted ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/undrafted.py 2026 2032 5 2027 "${arms[@]}" | tee risers.txt
           elif [ "$CHECK" = careers ]; then
@@ -189,7 +178,6 @@ jobs:
           SEASONS: ${{ inputs.seasons }}
           AFM_LUCK: ${{ inputs.luck }}
         run: |
-          for k in ${{ inputs.knobs }}; do export "${k?}"; done
           f=$(realpath "$(ls out/*.afmworld | head -1)")
           if [ "$CHECK" = production ]; then
             target/release/production_check "$f" "$DRAFTS" draft-check.csv 2>&1 | tee draft-check.txt
