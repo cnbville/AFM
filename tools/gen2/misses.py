@@ -169,7 +169,7 @@ def main(first, last, arms):
     near = class_[(class_.by_grade <= 2 * class_.pos.map(PICKS)) | (class_.by_overall <= 2 * class_.pos.map(PICKS))].copy()
     body = ms[["world", "id", "year", "body", "skills"]]
     near = near.merge(body, on=["world", "id", "year"], how="left")
-    facts = [c for c in near.columns[near.columns.get_loc("tests") + 1 :] if near[c].dtype != object
+    facts = [c for c in near.columns[near.columns.get_loc("tests") + 1 :] if pd.api.types.is_numeric_dtype(near[c])
              and c not in ("started", "best", "pick", "entry", "by_overall", "by_grade", "bar", "usual", "over_bar", "top", "topgrade", "und")]
     facts = ["film", "stats", "playing", "awards", "age", "tests", "stars", *facts]
     for pos in SPOTS:
