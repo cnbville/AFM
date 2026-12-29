@@ -66,6 +66,7 @@ const TRAINERS: [&str; 8] = [
 pub fn skipped(note: &str) -> Option<&'static str> {
     [
         ("has missed summer sessions", "you had missed summer sessions, and your numbers were down"),
+        ("has missed some summer weight sessions", "you had missed some of the summer weight sessions"),
         ("has barely been to summer weights", "you had barely been to summer weights"),
         ("hasn't answered the strength coach's check-ins", "you hadn't answered the strength coach's check-ins"),
         ("hasn't been in the building this week", "you hadn't been in the building that week"),
@@ -75,11 +76,29 @@ pub fn skipped(note: &str) -> Option<&'static str> {
     .map(|x| x.1)
 }
 
+/// The part of the summer's lifts missed that a college staff calls missing
+/// sessions, and that a high school's calls missing some and barely coming.
+const MISSES: f64 = 0.1;
+const SOME: f64 = 0.2;
+const HARDLY: f64 = 0.45;
+
 /// A sign of how his time off is going, or None this week. `effort` is
 /// the truth; `noise` a fixed draw for the week in -1..1; `pick` a
-/// uniform for the source.
-pub fn sign(tier: Tier, p: &Player, name: &str, effort: f64, noise: f64, pick: f64) -> Option<Sign> {
+/// uniform for the source; `lifts` the lifts he missed and all there were in
+/// the staff's own record of the summer (`attend`, None on the players' own
+/// time and before a first week is on it): who came is read from there, so a
+/// man said to have missed sessions didn't have their work.
+pub fn sign(
+    tier: Tier,
+    p: &Player,
+    name: &str,
+    effort: f64,
+    noise: f64,
+    pick: f64,
+    lifts: Option<(u32, u32)>,
+) -> Option<Sign> {
     let link = format!("[[p:{}|{name}]]", p.id);
+    let missed = lifts.map(|(missed, all)| f64::from(missed) / f64::from(all.max(1)));
     match tier {
         Tier::Pro => {
             if pick < 0.3 {
@@ -149,9 +168,9 @@ pub fn sign(tier: Tier, p: &Player, name: &str, effort: f64, noise: f64, pick: f
             let lbs = clamp((read - 0.85) * 60.0, -10.0, 30.0).round() as i32;
             Some(Sign {
                 dept: "strength",
-                text: if read > 1.05 {
+                text: if missed.map_or(read > 1.05, |m| m == 0.0 && read > 1.05) {
                     format!("{link}: squat up {} pounds this summer, at every session.", lbs.max(5))
-                } else if read > 0.85 {
+                } else if missed.map_or(read > 0.85, |m| m < MISSES) {
                     format!("{link}: making his summer sessions, numbers steady.")
                 } else {
                     format!("{link} has missed summer sessions; his numbers are down.")
@@ -162,10 +181,12 @@ pub fn sign(tier: Tier, p: &Player, name: &str, effort: f64, noise: f64, pick: f
             let read = effort + 0.15 * noise;
             Some(Sign {
                 dept: "strength",
-                text: if read > 1.08 {
+                text: if missed.map_or(read > 1.08, |m| m == 0.0 && read > 1.0) {
                     format!("{link} is at every summer weight session and went to two 7-on-7 tournaments.")
-                } else if read > 0.9 {
+                } else if missed.map_or(read > 0.9, |m| m < SOME) {
                     format!("{link} is coming to summer weights most mornings.")
+                } else if missed.is_some_and(|m| m < HARDLY) {
+                    format!("{link} has missed some summer weight sessions.")
                 } else {
                     format!("{link} has barely been to summer weights; people in town say he's working a summer job.")
                 },
