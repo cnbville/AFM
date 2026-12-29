@@ -334,8 +334,11 @@ pub fn telling(told: Route, ran: Route) -> f64 {
     }
 }
 
-/// Seconds sooner a man told to expect a route, and sure of it, reads it.
-const SOONER: f64 = 0.6;
+/// Seconds sooner a man told to expect a route, and sure of it, reads it
+/// (0.6 until the rush's timing lane, 2026-12-29: a passer with a real
+/// one's time finds the next man more often, which took half of what
+/// sitting on a play was worth; proposed, not confirmed).
+const SOONER: f64 = 0.8;
 
 /// Seconds sooner (below nothing, later) the defense reads the man at `role`
 /// on the route he `ran`, from the plays it was told to expect.

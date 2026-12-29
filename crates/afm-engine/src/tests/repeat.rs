@@ -143,7 +143,7 @@ fn sitting_on_a_play_wins_when_right_and_costs_when_wrong() {
     let gain = |ran: &str, told: Option<&str>| {
         let log = told.map_or(Vec::new(), |t| today(t, 14, 0.8, 0, 1, 0).opp_pass_log);
         let call = OffCall::new(gun(), PlayKind::Pass(concept(ran)), 1.0, false);
-        let (covers, n) = ([Coverage::Cover1, Coverage::Cover3, Coverage::Cover4], 2_000);
+        let (covers, n) = ([Coverage::Cover1, Coverage::Cover3, Coverage::Cover4], 4_000);
         let mut sum = 0.0;
         for cov in covers {
             for seed in 0..n {

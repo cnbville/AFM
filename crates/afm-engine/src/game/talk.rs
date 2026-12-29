@@ -558,8 +558,10 @@ pub const FLINCH: f64 = 3.0;
 /// Points of `Tend::Hold` a sack takes off a passer on his next dropback (a
 /// battered passer, Gen 2 D07). Real NFL passers 2006 to 2025: the ball
 /// 0.056 s sooner and the throws 0.6 yards shorter, most of it his
-/// caller's (`calling::after_hit`). Proposed, not confirmed.
-pub const SACK_RATTLE: f64 = 1.0;
+/// caller's (`calling::after_hit`; 1.0 until the rush's timing
+/// lane, 2026-12-29: with a real passer's time on every other dropback the
+/// same point took twice the deep throws). Proposed, not confirmed.
+pub const SACK_RATTLE: f64 = 0.65;
 /// A hit as he threw counts this much of a sack, for him and for his
 /// caller: about half in the real plays. Proposed, not confirmed.
 pub const HIT_FELT: f64 = 0.5;
