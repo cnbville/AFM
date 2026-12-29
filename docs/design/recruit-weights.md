@@ -84,6 +84,40 @@ Real from 247Sports' classes in `data/real-world/college_recruiting_classes.csv`
 - **Your coordinator's map** reads the typical kid's lean as he carries it (`ground/staff/pull.rs`).
 - **Screens.** The ties still sit in "the rest" of the reasons; RW6 puts them on the screen.
 
+## RW4 built (2026-12-29)
+
+`recruiting::closeness`, `drive`, `staff_time`, `TRANSFER_HOME`, `lives_near`, `miles_to_campus`; `ground::staff::pull::near_pull`; how it works in `docs/reference/how-it-works/recruiting.md`, "How far does distance matter?". Measured with `distance_check` and `tools/national/distance.py` against `data/real-world/distance_pull.json`. The agreed weights stand: RW3's stay-home lean and childhood team keep their sizes for recruits. Every size below is proposed, not confirmed.
+
+**The root causes**
+
+1. **The miles ran out.** Closeness was the drive alone, 1 / (1 + (miles/300)²): 0.08 at 1,000 miles and 0.02 at 2,000, so the last 1,500 miles cost a school nothing. Now half of it is the drive and half falls with every mile to 2,200.
+2. **The state line paid whatever the miles.** A staff gave a kid 1.4 of its time inside its state and 0.85 outside. Lane P3 made the coaches' bond four times as big (2026-11-26) and the step grew with it to 0.30 of appeal, twice the whole pull of the miles, and unlike the rest of home it never faded for a star with offers everywhere. Now the time follows the miles, 0.6 + 0.65 × closeness, and the school's own state adds 0.2.
+3. **The maps left it out.** A staff's map read an area across the country as nearly as winnable as one 600 miles off; it now reads the time its men would have for a kid there.
+4. **Transfers** carried a recruit's miles and all of his ties. Real ones fall off with every mile and care less about the state: miles × 2, ties × 0.6.
+5. **The middle of his state** stood in for his town in the visits, the flip to a school near home, junior days and four screens. All read his town now.
+
+**Before, now and real**, two full-size worlds each played a whole class and window on both codes (academies left out). The pulls are log odds with each school's size taken out; the miles are against a school 500 to 700 miles away.
+
+| | seed 421 before | now | seed 661 before | now | real |
+|---|---|---|---|---|---|
+| Signees: his own state's pull | 1.31 | 1.11 | 1.37 | 1.15 | 1.00 |
+| 950 to 1,300 / 1,300 to 1,800 / over 1,800 miles | -.60 -.57 -.62 | -.46 -.75 -1.04 | -.47 -.85 -.68 | -.54 -1.04 -.97 | -.64 -1.11 -1.24 |
+| Signees in their own state | 34.1% | 31.9% | 36.7% | 35.1% | 34.3% |
+| Signees from over 1,000 miles | 14.6% | 14.3% | 14.1% | 12.6% | 12.2% |
+| 4 and 5 stars: his own state's pull | 2.11 | 1.27 | 2.78 | 1.48 | 1.26 |
+| 4-stars in their own state | 45.4% | 37.7% | 52.3% | 41.1% | 39% |
+| 5-stars in their own state | 52% | 46% | 76% | 71% | 40% |
+| Transfers: his own state's pull | 1.29 | 0.84 | 1.34 | 0.86 | 0.82 |
+| 950 to 1,300 / 1,300 to 1,800 / over 1,800 miles | -.20 -.18 -.21 | -.32 -.64 -.72 | -.06 -.09 -.20 | -.38 -.61 -.83 | -.41 -.74 -.89 |
+| Transfers from over 1,000 miles | 25.7% | 23.4% | 26.0% | 20.9% | 21.5% |
+| Signees / transfers | 2,561 / 2,382 | 2,549 / 2,435 | 3,654 / 2,338 | 3,653 / 2,454 | |
+| Schools with a 5-star | 21 | 23 | 22 | 20 | 15 to 17 |
+| Blue chips at the top 10 / 25 schools | .39 / .68 | .38 / .67 | .45 / .76 | .41 / .74 | |
+
+- 5-stars are 34 to 50 kids a class, so one class moves by 7 to 8 points on luck alone. Seed 661's class had half its recruiting year behind it on the old code when the measure began.
+- **The 45% in-state read** that sent this lane out came from worlds with three years of history, whose first classes sign 57% to 64% in their own state before any staff has worked away from home. A settled world already sat at 34% to 37%. What was wrong was the shape: too much for the state line and the stars, too little for the miles.
+- **Not touched, read beside it:** too few signees from within 50 miles of campus (7% to 8%, real 12%); the state line a little weak at Power 4 schools (0.80 to 0.99, real 1.16) and strong at the Group of 5 (1.33 to 1.41, real 0.88), whose signees mostly hold one FBS offer; fewer Californians than real (6.8% of signees, real 9.5%).
+
 ## RW5 built (2026-12-19)
 
 `claims/program.rs` (`position_coach`, `coordinator`, `seat_record`, the new point `Kind::Coordinator`), `world/room_read.rs` (`drafted`, `file_read`, `picks_read`); how it works in `docs/reference/how-it-works/recruiting.md`, "The file's coach grade". The root cause: the file graded the position coach on a flat count of every pick he ever coached at the spot plus a little a season, so a first-rounder and a seventh-rounder counted the same and a 20-year man piled up points; the coordinator had no line. Built under Cain's night proxy. What the build picked (proposed, not confirmed):
