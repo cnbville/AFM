@@ -59,7 +59,7 @@ fn main() {
         if draft {
             afm_engine::world::growth::read_pros(&w);
             let base = a.get(3).cloned().unwrap_or_default();
-            for (name, k) in [("SPOT", "SPOT=1"), ("CONS", "CONS=1"), ("BOTH", "SPOT=1 CONS=1"), ("SHOWN", "SPOT=1 SHOWN=1")] {
+            for (name, k) in [("SHOWN", "SPOT=1 SHOWN=1")] {
                 afm_engine::career::set_knobs(&format!("{base} {k}"));
                 arm(&mut w, name);
             }

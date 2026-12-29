@@ -2011,7 +2011,8 @@ pub(crate) fn resign_talks(w: &mut World, d: Date, deadline: bool) {
                 if score(w, i, &o, &id, Some(t)) >= bar {
                     let bill = first_hit(w, i, &o, year);
                     let m = marks.get_or_insert_with(|| LevelMarks::nfl(w));
-                    clear_room(w, t, d, true, bill, true, Some(m));
+                    let left = make_room(w, t, d, true, bill, true, true, Some(m));
+                    if qtr(w, i) { println!("T {} resign-room {} bill{:.1} short{:.1} space{:.1} low{}", w.today, w.people[i].player.id, bill / money::price_cap(year) * 100.0, left / money::price_cap(year) * 100.0, space(w, t, year) / money::price_cap(year) * 100.0, o.low); }
                     offer = make_offer(w, t, i, &id, 30, 0.0, year);
                     println!("T {} clear {} {:?} t{t} bill{:.1} space{:.1} {}", w.today, w.people[i].player.id, w.people[i].player.position, bill / money::price_cap(year) * 100.0, space(w, t, year) / money::price_cap(year) * 100.0, offer.is_some());
                 }
@@ -2133,7 +2134,9 @@ pub(crate) fn tags_and_tenders(w: &mut World, d: Date) {
             let first = if want_f { franchise } else { transition };
             if space(w, t, year) <= first {
                 let m = marks.get_or_insert_with(|| LevelMarks::nfl(w));
-                clear_room(w, t, d, true, first, true, Some(m));
+                let view = worth(w, t, i).0;
+                let must = hole_without(w, t, i, view).is_some_and(|h| h.1 >= KEEP_HOLE);
+                make_room(w, t, d, true, first, true, must, Some(m));
             }
             let room = space(w, t, year);
             let (kind, price) = if want_f && room > franchise {
@@ -3054,13 +3057,13 @@ fn spring_room(mode: Mode) -> f64 {
 /// opened short, the same men were restructured again, and a club ended
 /// with half its cap or more in dead money: one in a test world had to
 /// get under on opening day 2021 and couldn't.
-pub(crate) fn next_books_limit(w: &World, t: usize) -> f64 {
+pub(crate) fn next_books_limit(w: &World, t: usize, habit: f64) -> f64 {
     let next = w.year + 1;
     let cap = money::price_cap(next);
     let o = &w.clubs[t].office;
     let open = super::open_places(w, t, next) as f64 * money::minimum(next, 0);
     let needs = cap * spring_room(o.mode) + super::season_reserve(w, next) + open;
-    cap - needs * (1.0 - o.gm.restructures.clamp(0.0, 1.0))
+    cap - needs * (1.0 - habit.clamp(0.0, 1.0))
 }
 
 /// The men whose salary a club would turn into a bonus, the biggest base
@@ -3133,7 +3136,7 @@ pub(crate) fn borrowable(w: &World, t: usize) -> f64 {
     }
     let habit = w.clubs[t].office.gm.restructures;
     let voids = spring_voids(year, habit);
-    let mut left = next_books_limit(w, t) - payroll(w, t, year + 1);
+    let mut left = next_books_limit(w, t, w.clubs[t].office.gm.restructures) - payroll(w, t, year + 1);
     let mut room = 0.0;
     for (i, _) in restructurable(w, t, true, &Default::default(), voids) {
         if let Some((saved, pushed)) = carries(w, t, i, money::minimum(year, 4), voids, habit, left) {
@@ -3180,6 +3183,22 @@ pub(crate) fn clear_room(
     before_league_year: bool,
     extra: f64,
     cuts: bool,
+    marks: Option<&LevelMarks>,
+) -> f64 {
+    make_room(w, t, d, before_league_year, extra, cuts, false, marks)
+}
+
+/// [`clear_room`], for a man the club can't replace when `must`: it then
+/// borrows from later years whatever is still missing, past its GM's habit.
+#[allow(clippy::too_many_arguments)]
+fn make_room(
+    w: &mut World,
+    t: usize,
+    d: Date,
+    before_league_year: bool,
+    extra: f64,
+    cuts: bool,
+    must: bool,
     marks: Option<&LevelMarks>,
 ) -> f64 {
     let year = w.year;
@@ -3232,62 +3251,74 @@ pub(crate) fn clear_room(
     // Restructures, biggest base salaries of the core first. Before the
     // league year nobody the coaches would release: a club doesn't push
     // money into later years for a man it means to let go.
-    let core = restructurable(w, t, before_league_year, &word, voids);
     let mut done = 0;
     let mut kept = Vec::new();
     // Next year's books: its contracts, the void years that land then and
     // its dead money.
     let next = year + 1;
-    let (mut books_next, most_next) =
-        if before_league_year { (payroll(w, t, next), next_books_limit(w, t)) } else { (0.0, 0.0) };
-    for (i, _) in core {
-        if short <= 0.0 && !(cuts && habit > 0.7 && done < 2) {
+    let mut books_next = if before_league_year { payroll(w, t, next) } else { 0.0 };
+    // First as far as its GM's habit goes. A club still over the cap, or
+    // short of the room for a man it can't replace, then borrows all its
+    // later books can carry before it lets go of anyone worth his deal.
+    for pressed in [false, true] {
+        let over = short > target + extra;
+        if pressed && !(before_league_year && cuts && (must && short > 0.0 || over)) {
             break;
         }
-        let keep = money::minimum(year, 4);
-        // Before the league year a club converts only what its later books
-        // can carry: no later year's hit past `money::CAP_HIT_MAX` of that
-        // year's cap (trial 9 finding 6: restructures stacked hits to 37%),
-        // and no more pushed into next year than its books can take beside
-        // what that spring will need (`next_books_limit`). A club already
-        // past that cuts instead (real:
-        // a team in cap trouble eats dead money now rather than push more
-        // forward). Without it a club restructured into void years every
-        // February until they landed at once: $206M of dead money, 74% of
-        // the cap, in a test world. On opening day it must get under
-        // whatever it costs.
-        if before_league_year {
-            let Some((_, pushed)) = carries(w, t, i, keep, voids, habit, most_next - books_next) else { continue };
-            books_next += pushed;
-        }
-        let saved = {
-            let k = w.people[i].pro.as_mut().unwrap().contract.as_mut().unwrap();
-            money::restructure(k, year, keep, voids)
-        };
-        if saved > 0.0 {
-            short -= saved;
-            done += 1;
-            kept.push(i);
-            w.market.year_mut(year).restructures += 1;
-            let p = &mut w.people[i];
-            let age = p.row_age();
-            p.note(format!(
-                "Restructured at {age}: {} of salary turned into bonus to clear cap room.",
-                crate::numbers::money(saved)
-            ));
-            if mine {
-                told.push((i, format!("restructured {} ({} of room)", p.name, crate::numbers::money(saved))));
+        let habit = if pressed { 1.0 } else { habit };
+        let voids = if pressed { spring_voids(year, habit) } else { voids };
+        let enough = if pressed && !must { target + extra } else { 0.0 };
+        let most_next = if before_league_year { next_books_limit(w, t, habit) } else { 0.0 };
+        let core = restructurable(w, t, before_league_year, &word, voids);
+        for (i, _) in core {
+            if short <= enough && !(!pressed && cuts && habit > 0.7 && done < 2) {
+                break;
             }
-            let nm = p.name.clone();
-            fo::report::club(
-                w,
-                t,
-                Duty::Cap,
-                Some(i),
-                format!("Restructured {nm}'s deal"),
-                "to keep room for the draft class and the market".to_string(),
-                fo::report::Door::to("fo_cap", "Take cap moves back"),
-            );
+            let keep = money::minimum(year, 4);
+            // Before the league year a club converts only what its later books
+            // can carry: no later year's hit past `money::CAP_HIT_MAX` of that
+            // year's cap (trial 9 finding 6: restructures stacked hits to 37%),
+            // and no more pushed into next year than its books can take beside
+            // what that spring will need (`next_books_limit`). A club already
+            // past that cuts instead (real:
+            // a team in cap trouble eats dead money now rather than push more
+            // forward). Without it a club restructured into void years every
+            // February until they landed at once: $206M of dead money, 74% of
+            // the cap, in a test world. On opening day it must get under
+            // whatever it costs.
+            if before_league_year {
+                let Some((_, pushed)) = carries(w, t, i, keep, voids, habit, most_next - books_next) else { continue };
+                books_next += pushed;
+            }
+            let saved = {
+                let k = w.people[i].pro.as_mut().unwrap().contract.as_mut().unwrap();
+                money::restructure(k, year, keep, voids)
+            };
+            if saved > 0.0 {
+                short -= saved;
+                done += 1;
+                kept.push(i);
+                w.market.year_mut(year).restructures += 1;
+                let p = &mut w.people[i];
+                let age = p.row_age();
+                p.note(format!(
+                    "Restructured at {age}: {} of salary turned into bonus to clear cap room.",
+                    crate::numbers::money(saved)
+                ));
+                if mine {
+                    told.push((i, format!("restructured {} ({} of room)", p.name, crate::numbers::money(saved))));
+                }
+                let nm = p.name.clone();
+                fo::report::club(
+                    w,
+                    t,
+                    Duty::Cap,
+                    Some(i),
+                    format!("Restructured {nm}'s deal"),
+                    "to keep room for the draft class and the market".to_string(),
+                    fo::report::Door::to("fo_cap", "Take cap moves back"),
+                );
+            }
         }
     }
     if short <= 0.0 || !cuts {
