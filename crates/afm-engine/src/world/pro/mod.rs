@@ -3680,7 +3680,10 @@ fn season_end(w: &mut World, d: Date) {
             h.playing_time = PlayingTime::Starter;
         }
     }
-    for i in pros {
+    // Where every man on a club stands at his position in the league, for the
+    // men who weigh going on (`walks_away`).
+    let places = (!w.open_development() && std::env::var_os("K_RET").is_some()).then(|| places(w, &pros));
+    for (n, i) in pros.into_iter().enumerate() {
         let p = &w.people[i];
         let c = p.pro.as_ref().unwrap();
         let age = p.player.age as f64;
@@ -3690,15 +3693,13 @@ fn season_end(w: &mut World, d: Date) {
         if c.status == Status::FreeAgent {
             continue;
         }
-        let typical =
-            retire_age(pos) + p.player.longevity * 0.8 + (love - 10.0) * 0.2 - (p.player.wear - 6.0).max(0.0) * 0.3;
-        let mut standing = if ovr >= 85.0 {
-            0.35
-        } else if ovr >= 78.0 {
-            0.6
-        } else {
-            1.0
+        let (usual, mut standing) = match &places {
+            Some(at) => walks_away(pos, at[n]),
+            None if ovr >= 85.0 => (retire_age(pos), 0.35),
+            None if ovr >= 78.0 => (retire_age(pos), 0.6),
+            None => (retire_age(pos), 1.0),
         };
+        let typical = usual + p.player.longevity * 0.8 + (love - 10.0) * 0.2 - (p.player.wear - 6.0).max(0.0) * 0.3;
         if age > typical + 2.0 {
             standing += (1.0 - standing) * ((age - typical - 2.0) / 3.0).min(1.0);
         }
@@ -3724,6 +3725,49 @@ fn season_end(w: &mut World, d: Date) {
         }
     }
 }
+
+/// Each man's place at his position among everyone on a club, best first, as
+/// a share of the league's starting jobs there: 0.5 is the middle starter, 1
+/// the last one.
+fn places(w: &World, pros: &[usize]) -> Vec<f64> {
+    let on_a_club = |i: usize| w.people[i].pro.as_ref().is_some_and(|c| c.status != Status::FreeAgent);
+    let mut ratings: Vec<Vec<f64>> = vec![Vec::new(); POSITION_COUNT];
+    for &i in pros.iter().filter(|&&i| on_a_club(i)) {
+        let p = &w.people[i].player;
+        ratings[p.position.index()].push(p.overall());
+    }
+    for list in &mut ratings {
+        list.sort_by(|a, b| b.same_cmp(a));
+    }
+    let teams = super::franchise::active_teams_in(w, w.year).len().max(1);
+    pros.iter()
+        .map(|&i| {
+            let p = &w.people[i].player;
+            let better = ratings[p.position.index()].partition_point(|&r| r > p.overall());
+            (better as f64 + 0.5) / (teams * depth_slots(p.position).starters.max(1)) as f64
+        })
+        .collect()
+}
+
+/// The usual age a man of a standard career walks away at, and how much of
+/// the usual chance he keeps, by his `place` at his position (`places`).
+fn walks_away(pos: Position, place: f64) -> (f64, f64) {
+    let own = retire_age(pos);
+    let starts = clamp((LOST_JOB - place) / (LOST_JOB - 1.0), 0.0, 1.0);
+    let usual = own + (own.max(STARTER_WALKS) - own) * starts;
+    let stays = if place <= STAR {
+        0.35
+    } else if place <= 1.0 {
+        0.35 + 0.25 * (place - STAR) / (1.0 - STAR)
+    } else {
+        1.0 - 0.4 * starts
+    };
+    (usual, stays)
+}
+
+const STARTER_WALKS: f64 = 32.0;
+const STAR: f64 = 0.25;
+const LOST_JOB: f64 = 1.5;
 
 /// The usual age a player walks away at each position (the class model's).
 fn retire_age(pos: Position) -> f64 {

@@ -675,7 +675,10 @@ const PRO_LESSON_KEPT: f64 = 0.58;
 /// career by the NFL seasons behind him (`PRO_LESSON`), everyone else's 1. `opened` is whether this season is in
 /// his record already.
 pub(crate) fn pro_lesson(p: &Player, position: Position, level: Level, opened: bool) -> f64 {
-    let learns_early = matches!(position, Position::QB | Position::OT | Position::IOL) && p.learning.is_none();
+    static K: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| std::env::var("K_LES").unwrap_or_default());
+    let learns_early = (matches!(position, Position::QB | Position::OT | Position::IOL)
+        || K.split(',').any(|x| x == position.name()))
+        && p.learning.is_none();
     if level != Level::NFL || !learns_early {
         return 1.0;
     }
