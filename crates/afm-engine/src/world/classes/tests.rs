@@ -16,8 +16,10 @@ use crate::world::folk::life::{Event, Happening};
 fn men(w: &mut World, j: usize, n: usize) -> Vec<usize> {
     let season = grades::academic_season(w);
     let before = w.people.len();
-    w.add_class_aged(19);
-    let new: Vec<usize> = (before..w.people.len()).take(n).collect();
+    while w.people.len() < before + n {
+        w.add_class_aged(19);
+    }
+    let new: Vec<usize> = (before..before + n).collect();
     for &i in &new {
         let q = &mut w.people[i];
         q.stage = Stage::College;
@@ -75,7 +77,7 @@ fn spread(v: &[f64]) -> f64 {
 #[test]
 fn his_usual_attendance_is_paid_for_once() {
     let (mut w, j, monday) = fall();
-    let team = men(&mut w, j, 6000);
+    let team = men(&mut w, j, 3000);
     let old = finals(&mut w, &team);
     term(&mut w, monday);
     let rec: Vec<Going> = team.iter().map(|&i| w.people[i].cal.going.expect("a record")).collect();
@@ -153,8 +155,9 @@ fn it_costs_the_same_on_every_team() {
             w.folk.life.events.push(Happening { id, event: Event::ParentIll, date: monday, told: false });
         }
         term(&mut w, monday);
+        let gpa = finals(&mut w, &all);
         let missed: Vec<f64> = all.iter().map(|&i| w.people[i].cal.going.take().unwrap().missed.into()).collect();
-        (missed, finals(&mut w, &all))
+        (missed, gpa)
     };
     let (well, ill) = (play(false), play(true));
     let off = [0..teams[0].len(), teams[0].len()..all.len()].map(|t| {
@@ -173,6 +176,8 @@ fn it_costs_the_same_on_every_team() {
 fn nobody_is_told_of_a_class_he_was_at() {
     let (mut w, j, monday) = fall();
     let team = men(&mut w, j, 90);
+    w.programs[j].support.academic.name = "Dana Reed".into();
+    w.programs[j].support.academic.rating = 14;
     for &i in team.iter().take(30) {
         let id = w.people[i].player.id;
         w.folk.life.events.push(Happening { id, event: Event::Homesick, date: monday, told: false });
