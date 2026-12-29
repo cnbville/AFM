@@ -626,6 +626,7 @@ pub(crate) fn later_years(position: Position, open: bool) -> (f64, f64) {
     match position {
         Position::QB if !open => (QB_CRAFT_AGES, at.body_aging_offset),
         Position::OT | Position::IOL if !open => (LINE_AGES, LINE_AGES),
+        Position::EDGE if !open && std::env::var_os("K_EDGE").is_some() => (LINE_AGES, LINE_AGES),
         _ => (at.aging_offset, at.body_aging_offset),
     }
 }
