@@ -4458,9 +4458,9 @@ fn lives_near(schools: &[super::high_school::HighSchool], p: &Person, prog: &Pro
 
 /// SCRATCH knobs: distance size, stay-home, childhood, fade floor, fade offers, transfers' home.
 pub(crate) fn knob(k: usize) -> f64 {
-    static T: std::sync::OnceLock<[f64; 11]> = std::sync::OnceLock::new();
+    static T: std::sync::OnceLock<[f64; 14]> = std::sync::OnceLock::new();
     T.get_or_init(|| {
-        let mut x = [1.0, 1.0, 1.0, 0.3, 4.0, 1.0, 0.0, 0.85, 0.0, 0.55, 0.0];
+        let mut x = [1.0, 1.0, 1.0, 0.3, 4.0, 1.0, 0.0, 0.85, 0.0, 0.55, 0.0, 0.0, 1.0, 1.0];
         if let Ok(v) = std::env::var("AFM_KNOBS") {
             for (i, p) in v.split(',').enumerate() { x[i] = p.parse().unwrap(); }
         }
@@ -4745,7 +4745,7 @@ fn utility_near(
         + super::capital::rooms::campus_life_want(p) * (g(GradeCat::CampusLife) - 0.77)
         + wants.prestige * prestige
         + money_w * money * 1.5
-        + home * close_w * close * knob(0)
+        + home * close_w * close * knob(0) * if p.stage == Stage::College && !p.juco { knob(12) } else { 1.0 }
         + wants.playing_time * playing
         + wants.academics * academics
         + (wants.development + path_w) * development
@@ -4776,7 +4776,7 @@ fn utility_near(
     // (fix list 2.2, 2.3; the lean is proposed, not confirmed), both fading
     // as the country courts him (minor bug 89) and both as big as home is
     // to whoever decides (lane RW3, [`home_ties`]).
-    let ties = home * home_ties(close_w);
+    let ties = home * home_ties(close_w) * if p.stage == Stage::College && !p.juco { knob(13) } else { 1.0 };
     if prog.state == p.home_state {
         u += ties * p.stay_home * knob(1);
     }

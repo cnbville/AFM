@@ -223,7 +223,7 @@ impl Everyone {
         let class = ai::class_of(p.division);
         let miles = recruiting::campus_miles(at, p);
         let home = if state == p.state { 1.0 } else { 0.0 };
-        let near = self.close * (recruiting::closeness(miles) - recruiting::closeness(TYPICAL_MILES))
+        let near = (self.close * recruiting::knob(0) + recruiting::knob(11)) * (recruiting::closeness(miles) - recruiting::closeness(TYPICAL_MILES))
             + self.stay * (home - IN_STATE);
         let foot = FOOT_PULL * p.footprint[state.min(50)];
         let sum: f64 = (0..6)
@@ -311,7 +311,7 @@ pub fn read(w: &World, prog: usize) -> Read {
         .map(|(h, s)| {
             let miles = recruiting::campus_miles(recruiting::home_place(&w.high_schools, h, s.state), p);
             let home = if s.state == p.state { 1.0 } else { 0.0 };
-            let near = close * (recruiting::closeness(miles) - close_ref) + stay * (home - IN_STATE);
+            let near = (close * recruiting::knob(0) + recruiting::knob(11)) * (recruiting::closeness(miles) - close_ref) + stay * (home - IN_STATE);
             let pipe = p.hs_pipeline.get(&h).map_or(0.0, |x| x.0);
             (near, PIPELINE * pipe + FOOT_PULL * p.footprint[s.state.min(50)])
         })
