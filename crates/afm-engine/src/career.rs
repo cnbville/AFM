@@ -1423,6 +1423,19 @@ pub(crate) fn draft_order(teams: &[Team], rng: &mut Rng) -> Vec<usize> {
     v.into_iter().map(|(t, _)| t).collect()
 }
 
+/// TRIAL: sizes set while the program runs ("SPOT=1 SHOWN=0.5").
+static KNOBS: std::sync::RwLock<Vec<(String, f64)>> = std::sync::RwLock::new(Vec::new());
+pub fn set_knobs(text: &str) {
+    *KNOBS.write().unwrap() = text
+        .split_whitespace()
+        .filter_map(|x| x.split_once('='))
+        .filter_map(|(k, v)| Some((k.to_string(), v.parse().ok()?)))
+        .collect();
+}
+pub fn knob(name: &str, usual: f64) -> f64 {
+    KNOBS.read().unwrap().iter().find(|x| x.0 == name).map_or(usual, |x| x.1)
+}
+
 /// The weakest starter a club is content with, at any position.
 pub const STARTER_LINE: f64 = 78.0;
 

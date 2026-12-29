@@ -1695,3 +1695,7 @@ pub fn plant_trouble(w: &mut crate::world::World, i: usize, what: &str, games: u
     }
     true
 }
+
+pub fn production(w: &crate::world::World, i: usize) -> Option<(f64, f64)> {
+    crate::world::pro::market::production(w, i)
+}

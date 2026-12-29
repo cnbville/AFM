@@ -126,7 +126,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tool
         env:
-          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || inputs.check == 'entry' && '-p afm-tools --bin entry_check' || inputs.check == 'quarterbacks' && '-p afm-tools --bin qb_check --bin match_check' || '--bin draft_need_check' }}
+          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || inputs.check == 'entry' && '-p afm-tools --bin entry_check' || inputs.check == 'quarterbacks' && '-p afm-tools --bin zz_rooms' || '--bin draft_need_check' }}
           # Same results, a faster build.
           CARGO_PROFILE_RELEASE_LTO: "off"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
@@ -156,6 +156,7 @@ jobs:
           elif [ "$CHECK" = quarterbacks ]; then
             after="$(dirname "$f")/after.afmworld"
             python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q pandas numpy
+            target/release/zz_rooms "$f" "$DRAFTS" 2>&1 | tee draft-check.txt; exit 0
             target/release/qb_check "$f" "$DRAFTS" draft-check.csv "$after" 2>&1 | tee draft-check.txt
             rm "$f"
             "$RUNNER_TEMP/py/bin/python" -I tools/nfl/quarterbacks.py draft-check.csv $SEASONS 2>&1 | tee -a draft-check.txt

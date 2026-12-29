@@ -680,8 +680,8 @@ pub fn calls_by(
                 Job::Depth => backup,
             };
             let tiers = vec![gtier; years as usize];
-            let last = *growth::carry(table, now, p.player.age, &tiers, growth::MID).last().unwrap_or(&now);
-            let good = *growth::carry(table, now, p.player.age, &tiers, growth::GOOD).last().unwrap_or(&now);
+            let last = *growth::carry_at(table, now, p.player.age, pos, &tiers, growth::MID).last().unwrap_or(&now);
+            let good = *growth::carry_at(table, now, p.player.age, pos, &tiers, growth::GOOD).last().unwrap_or(&now);
             // The market at his job: the men a window at or above the mark
             // the program could land. Without a market read yet (an old
             // save before its first window, the NFL, high school) it is

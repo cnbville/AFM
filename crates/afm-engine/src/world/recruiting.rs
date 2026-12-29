@@ -1572,6 +1572,16 @@ impl DraftRun {
         if pos == Position::QB && self.franchise.get(t).copied().unwrap_or_else(|| franchise_qb(w, t)) {
             return crate::career::FRANCHISE_NEED;
         }
+        if pos == Position::QB && planned == 0 && crate::career::knob("SHOWN", 0.0) > 0.0 {
+            // TRIAL: the passer as his club has seen him play.
+            let all: Vec<Option<(f64, u32)>> = (0..w.nfl.len()).map(|c| shown_passer(w, c)).collect();
+            let mut v: Vec<f64> = all.iter().flatten().map(|x| x.0).collect();
+            v.sort_by(f64::same_cmp);
+            if let (Some(line), Some(&Some((r, age)))) = (v.get(v.len() / 2), all.get(t)) {
+                return clamp((line - r) / crate::career::NEED_STEP, crate::career::NEED_FLOOR, crate::career::NEED_CAP)
+                    + if age >= 35 { 1.0 } else { 0.0 };
+            }
+        }
         let line = self.lines.get(pos.index()).copied().unwrap_or(crate::career::STARTER_LINE);
         crate::career::need_planned(&w.nfl[t], pos, line, planned)
     }
@@ -1810,6 +1820,61 @@ pub(crate) fn called_need<'a>(w: &World, run: &'a DraftRun, t: usize, pos: Posit
     open.nth(made)
 }
 
+/// TRIAL: a quarterback's play over the league's in points of overall, and
+/// the share of a read it earns by his dropbacks.
+pub fn qb_play(w: &World, i: usize) -> Option<(f64, f64)> {
+    let c = w.people[i].pro.as_ref()?;
+    let (mut n, mut e) = (0.0, 0.0);
+    for s in &c.seasons {
+        let k = match w.year - s.year {
+            0 | 1 => 1.0,
+            2 => 0.7,
+            3 => 0.5,
+            _ => continue,
+        };
+        let (d, x) = league_epa(w, s.year);
+        if d > 0.0 {
+            n += k * f64::from(s.stats.dropbacks);
+            e += k * (s.stats.pass_epa - f64::from(s.stats.dropbacks) * x / d);
+        }
+    }
+    (n > 0.0).then(|| (e / n / 0.0173, n / (n + 600.0)))
+}
+fn league_epa(w: &World, year: i32) -> (f64, f64) {
+    type Kept = Vec<((u64, i32), (f64, f64))>;
+    static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Vec::new());
+    let mut g = KEPT.lock().unwrap();
+    if let Some(x) = g.iter().find(|x| x.0 == (w.people.stamp().0, year)) {
+        return x.1;
+    }
+    let mut out = (0.0, 0.0);
+    for p in w.people.iter().filter(|p| p.player.position == Position::QB) {
+        for s in p.pro.iter().flat_map(|c| c.seasons.iter()).filter(|s| s.year == year) {
+            out.0 += f64::from(s.stats.dropbacks);
+            out.1 += s.stats.pass_epa;
+        }
+    }
+    g.push(((w.people.stamp().0, year), out));
+    out
+}
+/// TRIAL: the club's best man at quarterback, as rated and as he has played.
+pub fn shown_passer(w: &World, t: usize) -> Option<(f64, u32)> {
+    let usual = {
+        let mut v: Vec<f64> = w.nfl.iter().filter_map(|c| c.weakest_starter(Position::QB)).map(|x| x.0).collect();
+        v.sort_by(f64::same_cmp);
+        *v.get(v.len() / 2)?
+    };
+    let k = crate::career::knob("SHOWN", 0.0);
+    w.nfl[t].depth[Position::QB.index()]
+        .iter()
+        .map(|m| {
+            let play = m.id.and_then(|i| qb_play(w, i as usize));
+            let r = play.map_or(m.rating, |(p, s)| m.rating + k * s * (usual + p - m.rating));
+            (r, m.age)
+        })
+        .max_by(|a, b| a.0.same_cmp(&b.0))
+}
+
 /// Whether club `t` has a young franchise quarterback as the league reads
 /// him, 30 or younger: 82 or better on his tape, his numbers and his name
 /// (`market::consensus`, the depth chart's mark in `career::need_planned`),
@@ -1937,6 +2002,9 @@ pub(crate) fn draft_value(w: &World, run: &DraftRun, t: usize, i: usize, pick: u
 ///   sign for nothing (`DraftRun::over_free_man`), on the need's own step.
 fn club_need(w: &World, run: &DraftRun, t: usize, pos: Position, g: f64, round: u32, pick: u32) -> f64 {
     let mut called = called_need(w, run, t, pos);
+    if pos == Position::QB && crate::career::knob("NOCALL", 0.0) > 0.0 {
+        called = None;
+    }
     let made = run.made_at(w, t, pos);
     let mut starter = run.need_planned(w, t, pos, made);
     // A club with its franchise quarterback has no job there for its coaches

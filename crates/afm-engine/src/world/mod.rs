@@ -109,7 +109,7 @@ pub mod prizes;
 pub mod room_read;
 pub mod spot_room;
 pub use nfl_year::NflTeamSeason;
-pub use recruiting::{DraftRun, NilKept};
+pub use recruiting::{DraftRun, NilKept, qb_play};
 pub use season::{key_normal, key_uniform, level_from_read, level_pool, season_group};
 
 /// Last season's draft order once the season has ended (for the coming draft).
