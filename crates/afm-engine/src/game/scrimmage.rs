@@ -2961,7 +2961,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 }
                 None => {
                     let touch = sim.agents[qb].a(Attr::Touch);
-                    let high = pass.as_ref().map_or((0.0, false), |ps| (ps.ball_h, ps.jump_ball));
+                    let high = pass.as_ref().map_or(0.0, |ps| ps.ball_h);
                     catch_point(&mut sim, tgt, to, from, release, touch, s, &trail, high)
                 }
             };
@@ -3948,10 +3948,11 @@ fn align_defense(s: &Snap, agents: &[Agent], roles: &[Option<ORole>], travel: bo
         })
         .map(|p: V2| {
             // Near the goal line the defense tightens: corners and
-            // linebackers come up, safeties sit at the back of the end zone.
+            // linebackers come up, and safeties line up around the goal line,
+            // halfway to the end line at most (`DEEP_LINEUP`).
             let room = end_line() - los;
             let depth = p.x - los;
-            let cap = if depth < 9.0 { 1.0 + 0.25 * room } else { 0.75 * room };
+            let cap = if depth < 9.0 { 1.0 + 0.25 * room } else { DEEP_LINEUP * room };
             v2(los + depth.min(cap), p.y)
         })
         .collect()
@@ -4023,6 +4024,19 @@ fn route_job_to(a: &Agent, route: Route, los: f64, by: f64, hurry: bool, out: Op
             for p in &mut pts {
                 p.x = los + (p.x - los) * f;
             }
+        }
+    }
+    // With the end line in the way a go or fade by a man split wide is the
+    // end zone fade: straight up his man, then out to the corner of it, not
+    // on to the back line (end zone throws lane).
+    if matches!(route, Route::Fade | Route::Go)
+        && (a.pos.y - mid()).abs() > FADE_SPLIT
+        && los + route.reach() > end_line() - 1.0
+    {
+        let spot = fade_spot(a.pos.y);
+        let stem = v2(los + FADE_STEM * (spot.x - los), a.pos.y + out);
+        if stem.x < spot.x {
+            pts = vec![stem, spot];
         }
     }
     // Near the goal line a route ends inside the back of the end zone: a
@@ -4158,7 +4172,11 @@ fn assign_defense(
     let zone = |spot: V2, deep: bool, width: f64| {
         let back = end_line() - 2.0;
         let room = back - los;
-        let x = if deep { spot.x.min(back) } else { spot.x.min(los + 0.55 * room) };
+        let x = if deep {
+            spot.x.min(back).min(los + DEEP_LINEUP * (end_line() - los))
+        } else {
+            spot.x.min(los + 0.55 * room)
+        };
         Job::Zone { spot: v2(x, spot.y), deep, width, matched: false }
     };
     let side_y = |side: f64, from_sideline: f64| if side > 0.0 { width() - from_sideline } else { from_sideline };
@@ -6513,7 +6531,16 @@ fn route_step(a: &Agent, pts: &[V2], next: usize, settle: bool, rr_typ: impl FnO
 /// back of the end zone, so he stops there and holds, as a route that
 /// settles does (goal-line passing lane).
 fn walled(pts: &[V2]) -> bool {
-    pts.last().is_some_and(|p| p.x >= end_line() - 1.0)
+    pts.last().is_some_and(|p| {
+        let f = fade_spot(p.y);
+        p.x >= end_line() - 1.0 || p.x == f.x && p.y == f.y
+    })
+}
+
+/// Where a fade ends with the end line in its way (`FADE_ROOM`, `FADE_SIDE`),
+/// on the side of the field `y` is on.
+fn fade_spot(y: f64) -> V2 {
+    v2(end_line() - FADE_ROOM, if y > mid() { width() - FADE_SIDE } else { FADE_SIDE })
 }
 
 /// The way he works to a ball near a line (goal-line passing lane): no
@@ -7481,6 +7508,77 @@ const END_LINE_UNDER: f64 = 1.5;
 const END_LINE_INSIDE: f64 = 2.0;
 const END_LINE_SIT: f64 = 0.4;
 
+/// A throw to a covered man (end zone throws lane, 2026-12-28): the passer has
+/// to put it where only his man gets it, a smaller spot than an open man's
+/// chest, so his miss grows by `TIGHT_MISS` with a defender `TIGHT_FULL` yards
+/// from the receiver as he throws, and not at all from `TIGHT_FROM`. The spot
+/// is as small at any range, so past `TIGHT_FLIGHT` yards of flight it adds no
+/// more yards than there: a long throw misses by more anyway. An accurate
+/// passer misses less there as anywhere. It read nothing of the coverage: a
+/// short ball came down two and a quarter yards or more from the receiver 8 to 10% of the
+/// time whoever was on him, real ones 32% with a man within 0.75 yards, 23% to
+/// 1.5, 21% to 2.5 and 14 to 16% beyond, while its long ones already missed
+/// nearly as real ones do, 47% against 57% with a man within 0.75 yards (NFL
+/// tracking 2022, `data/real-world/end_zone.json`). Proposed, not confirmed.
+const TIGHT_MISS: f64 = 1.1;
+const TIGHT_FLIGHT: f64 = 15.0;
+const TIGHT_FROM: f64 = 3.0;
+const TIGHT_FULL: f64 = 0.75;
+
+/// A ball off target to a covered man and to an open one (end zone throws
+/// lane, 2026-12-29). With nobody near, a receiver turns, slows and gathers it,
+/// so he reaches `LUNGE_FREE` farther a yard of room and loses only
+/// `STRETCH_FREE` of the catch at full stretch. With a man on him he has to go
+/// through him for it, and it costs `STRETCH_COVERED`. Real throws two to three
+/// yards off are caught 75% of the time with nobody within 2.5 yards and 27%
+/// with a man inside 1.5 (NFL tracking 2022, `data/real-world/end_zone.json`);
+/// the engine caught 49% and 37%.
+/// Proposed, not confirmed.
+const LUNGE_FREE: f64 = 0.9;
+const STRETCH_FREE: f64 = 0.1;
+const STRETCH_COVERED: f64 = 1.0;
+
+/// The end line covers what is behind the deep men (end zone throws lane,
+/// 2026-12-28). They lined up three quarters of the way to it and backed up to
+/// it: from the 6 to the 10 the deepest stood 5.4 yards into the end zone at the
+/// snap and 7.9 at the throw, with nobody behind him and nobody in front of the
+/// receivers. Real ones hold the goal line there, 0.6 and 2.6 yards deep
+/// (NFL tracking 2022, `data/real-world/end_zone.json`), and a ball over them
+/// runs out of room. `DEEP_LINEUP`: how far to the end line a deep man lines up
+/// and drops to a landmark at most. `DEEP_ROOF`: the yards off the end line a
+/// man gets back to while a lob is in the air, so he needn't stand past it. A
+/// man who goes past him there he takes `DEEP_UNDER` yards underneath and
+/// `DEEP_CARRY` of the way over to his side. Proposed, not confirmed.
+const DEEP_LINEUP: f64 = 0.5;
+const DEEP_ROOF: f64 = 7.5;
+const DEEP_UNDER: f64 = 1.2;
+const DEEP_CARRY: f64 = 0.8;
+
+/// The end zone fade (end zone throws lane, 2026-12-28): it ends `FADE_ROOM`
+/// yards short of the end line and `FADE_SIDE` in from the sideline, after a
+/// stem of `FADE_STEM` of the way there, for a man split `FADE_SPLIT` yards or
+/// more from the middle. Real ones come down 3.7 yards deep in the end zone and
+/// 2.1 from the sideline; the engine's ran to the back line, 7.5 deep and 5 from
+/// the sideline. Proposed, not confirmed.
+const FADE_ROOM: f64 = 5.0;
+const FADE_SIDE: f64 = 2.7;
+const FADE_STEM: f64 = 0.45;
+const FADE_SPLIT: f64 = 12.0;
+
+/// The ball over a man in front (end zone throws lane, 2026-12-28): with a
+/// defender between him and his receiver the passer puts it up, `OVER_TOP`
+/// inches under the highest the receiver can reach, and misses by
+/// `OVER_MISS` inches a yard of the throw's own miss, so some sail over both.
+/// FTN's charting calls 49% of real end zone throws catchable and 81% of the
+/// rest (NFL 2022-25). A man counts in full (× `OVER_FULL`) from `OVER_FRONT`
+/// yards in front and not at all from `OVER_NEAR` yards off the receiver.
+/// Proposed, not confirmed.
+const OVER_TOP: f64 = 8.0;
+const OVER_MISS: f64 = 5.5;
+const OVER_FULL: f64 = 1.2;
+const OVER_FRONT: f64 = 0.7;
+const OVER_NEAR: f64 = 4.5;
+
 /// Tighter windows near the goal (lane EG6, item 8): the yards of window
 /// the passer gives up for a catch point in the end zone, and at the goal
 /// line for any throw (from nothing at the 20). Real passers throw a
@@ -7822,15 +7920,31 @@ const BREAKUP_COVER: f64 = 0.012;
 /// his timing (`timed`) and the receiver's own skill on it.
 /// `TOUCH` was 2.4 until defenders stood where real ones do (the free
 /// receivers lane, 2026-12-27): with a man near every throw it broke up 13% of
-/// the NFL's; 12.2% now.
+/// the NFL's; 12.2% now. 2.1 until a man's side of the receiver counted
+/// (`side_of`) and a throw to a covered man missed more (`TIGHT_MISS`; the end
+/// zone throws lane, 2026-12-28): a covered man's incompletions were nearly all
+/// breakups, 13% of throws in the field against a real 9%, where real ones are
+/// mostly balls that land where nobody gets them.
 const BACK_HANDS: f64 = 0.58;
-const TOUCH: f64 = 2.1;
+const TOUCH: f64 = 0.9;
 /// How much more of them he touches with the receiver off him: nobody keeps
 /// him from the ball.
 const TOUCH_ALONE: f64 = 1.9;
 /// What the man in the window takes off a catch on target by getting a hand
 /// in, at the receiver's body and with no fight from him.
 const HAND_IN: f64 = 0.32;
+/// A man's side of the receiver at the catch (`side_of`, `by_ball`; end zone
+/// throws lane, 2026-12-28). Real tracking (NFL 2022, `data/real-world/
+/// end_zone.json`): with a defender within a yard and a half, throws are caught
+/// 27% of the time when he is in front of the receiver, 40% level with him and
+/// 53% behind him; the engine read only how near the ball he was, so it caught
+/// 54, 54 and 65%. Near the goal line it matters most: the end line keeps
+/// defenders in front (64% of them there, 36% in the field), so end zone throws
+/// from the 6 to the 20 were caught 44% of the time (real 36). Proposed, not
+/// confirmed.
+const IN_FRONT: f64 = 2.4;
+const BEHIND: f64 = 0.5;
+const BALL_IN: f64 = 0.8;
 /// A receiver fights for the ball with a defender within `FIGHT_NEAR` yards of
 /// him, and is no part of it past `FIGHT_FAR` (`fought_for`).
 const FIGHT_NEAR: f64 = 0.5;
@@ -10205,6 +10319,17 @@ fn throw(
     sd *= 1.15 - 0.015 * consistency;
     // Chemistry (X5): ball placement where his man expects it.
     sd *= 1.0 - 0.12 * (sim.player(r).chem - super::roster::TYPICAL_CHEM) as f64;
+    // A covered man leaves him a small spot to hit (`TIGHT_MISS`).
+    if !matches!(ps.concept.drop, Drop::Screen | Drop::Bubble) {
+        let near = sim
+            .agents
+            .iter()
+            .filter(|a| a.side == 1 && a.up(t) && !matches!(a.job, Job::Rush { .. }))
+            .map(|a| a.pos.dist(sim.agents[r].pos))
+            .fold(f64::INFINITY, f64::min);
+        let tight = clamp((TIGHT_FROM - near) / (TIGHT_FROM - TIGHT_FULL), 0.0, 1.0);
+        sd *= 1.0 + TIGHT_MISS * tight * (TIGHT_FLIGHT / dist.max(1.0)).min(1.0);
+    }
     let along = (target - q).norm();
     let across = along.perp();
     // Depth is judged less well once the ball needs air under it: the miss
@@ -10292,6 +10417,15 @@ fn throw(
     } else {
         0.72 * rec_h
     };
+    if !ps.jump_ball && ps.batted.is_none() && !matches!(ps.concept.drop, Drop::Screen | Drop::Bubble) {
+        // A man between him and his receiver: he throws it over him, up where
+        // only the receiver gets it (`OVER_TOP`; end zone throws lane).
+        let over = man_in_front(sim, q, r);
+        if over > 0.0 {
+            let up = high_reach(sim, r, true) - OVER_TOP + (2.0 + OVER_MISS * sd).min(12.0) * gauss(sim.rng);
+            ps.ball_h += over * (up - ps.ball_h);
+        }
+    }
     sim.ball = Ball::Air { from: q, to, release: t, arrive, target: Some(r), height };
     // The defense reacts to the throw (topic 2.1): those watching the
     // quarterback see it at once; a man with his back turned reacts when the
@@ -12592,7 +12726,16 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                         (spot.y + (rp.y - spot.y) * 0.65, 0.65 * rv.y)
                     };
                     let (lo, hi) = (spot.y - width / 2.0, spot.y + width / 2.0);
-                    target = v2((rp.x + cushion).max(floor_x), ty.clamp(lo, hi));
+                    let over = (rp.x + cushion).max(floor_x);
+                    // The end line covers what is behind him (`DEEP_ROOF`): he
+                    // stays in front of the ground he can run back to while a
+                    // lob hangs, and takes a man who goes past him from
+                    // underneath, on his side of the field.
+                    let roof = (end_line() - DEEP_ROOF).max(rp.x - DEEP_UNDER);
+                    let x = over.min(roof);
+                    let past = DEEP_CARRY * clamp((over - x) / 2.0, 0.0, 1.0);
+                    let ty = ty + (rp.y - ty) * past;
+                    target = v2(x, ty.clamp(lo, hi));
                     // He matches the speed of the spot he keeps, down the
                     // field and across it, and lets the gap to it set how
                     // much faster or slower he goes, so he never stops on it
@@ -12828,6 +12971,44 @@ fn hand_fight(sim: &mut Sim, i: usize, target: usize, s: &Snap, pass: &Option<Pa
     }
 }
 
+/// How much of a man the passer has to throw over to reach his receiver, 0 to
+/// 1: a man in coverage near the receiver and on the ball's line, in full once
+/// he stands `OVER_FRONT` yards on the passer's side of him, half of it level
+/// with him and none behind him.
+fn man_in_front(sim: &Sim, q: V2, r: usize) -> f64 {
+    let at = sim.agents[r].pos;
+    let line = (at - q).norm();
+    let over = sim
+        .agents
+        .iter()
+        .filter(|a| a.side == 1 && a.up(sim.t) && !matches!(a.job, Job::Rush { .. }))
+        .map(|a| {
+            let rel = at - a.pos;
+            let (short, wide) = (rel.dot(line), rel.dot(line.perp()).abs());
+            clamp(0.5 + 0.5 * short / OVER_FRONT, 0.0, 1.0)
+                * clamp((OVER_NEAR - rel.len()) / (OVER_NEAR - 2.0), 0.0, 1.0)
+                * clamp(2.0 - wide, 0.0, 1.0)
+        })
+        .fold(0.0, f64::max);
+    (OVER_FULL * over).min(1.0)
+}
+
+/// Yards from a man to the ball over the last `BALL_IN` yards of its flight:
+/// one standing in front of the receiver has it pass him before it gets there.
+fn by_ball(p: V2, from: V2, to: V2) -> f64 {
+    let dir = (to - from).norm();
+    p.dist(to - dir.scale(clamp((to - p).dot(dir), 0.0, BALL_IN)))
+}
+
+/// What a man's side of the receiver is worth at the catch, × his play on the
+/// ball: 1 level with him, up to `IN_FRONT` more a yard in front of him, where
+/// the ball gets to him first, and `BEHIND` less a yard behind him, where the
+/// receiver's body is in the way.
+fn side_of(sim: &Sim, d: usize, r: usize, from: V2, to: V2) -> f64 {
+    let ahead = clamp((sim.agents[r].pos - sim.agents[d].pos).dot((to - from).norm()), -1.0, 1.0);
+    1.0 + ahead * if ahead > 0.0 { IN_FRONT } else { BEHIND }
+}
+
 enum Catch {
     Complete(f64),
     Incomplete { drop: bool, pbu: Option<u32>, sep: f64 },
@@ -12972,9 +13153,8 @@ fn catch_point(
     touch: f64,
     s: &Snap,
     trail: &Trails,
-    high: (f64, bool),
+    ball_h: f64,
 ) -> Catch {
-    let (ball_h, jump_ball) = high;
     // Through the lane: the ball passes defenders on its way. One who has
     // read the throw gets a hand to it when its flight comes within his
     // reach (undercut routes, tipped balls): standing for a flat ball, on
@@ -13075,7 +13255,7 @@ fn catch_point(
         if a.side != 1 || !a.up(sim.t) {
             continue;
         }
-        let x = a.pos.dist(to);
+        let x = by_ball(a.pos, from, to);
         if x < dd {
             (dd2, d2nd) = (dd, dbest);
             dd = x;
@@ -13108,10 +13288,10 @@ fn catch_point(
     }
     // An open man can stop, come back or lay out for a loose ball; a
     // covered one can't, or the defender gets there first.
-    let reach = 1.3 + 0.4 * (dd - 1.5).clamp(0.0, 4.0);
+    let reach = 1.3 + LUNGE_FREE * (dd - 1.5).clamp(0.0, 4.0);
     // Past the end line is out of bounds too (it used to be caught there,
     // and red zone passes went for touchdowns half again as often as real).
-    let over_him = jump_ball && ball_h > rec_reach + 2.0;
+    let over_him = ball_h > rec_reach + 2.0;
     // A man out of bounds can't make the catch (goal-line passing lane):
     // it is a ball he can't get, and the defenders keep their play on it.
     let out = ra.pos.x > end_line() || ra.pos.y < 0.0 || ra.pos.y > width();
@@ -13217,7 +13397,13 @@ fn catch_point(
                 0.0
             };
             let p_pbu = clamp(
-                TOUCH * free * timing * (1.0 - dd / tip) * (hands - CONTEST_PBU * fight_edge) * size_on_def,
+                TOUCH
+                    * side_of(sim, d, r, from, to)
+                    * free
+                    * timing
+                    * (1.0 - dd / tip)
+                    * (hands - CONTEST_PBU * fight_edge)
+                    * size_on_def,
                 0.0,
                 0.9,
             );
@@ -13225,7 +13411,7 @@ fn catch_point(
                 if let Some(k) = pi_contact(sim, d, r, to, air, true, from, release) {
                     pi_flag(sim, k, d, r, to);
                 }
-                let hold = holds(sim, d, eyes, dd / d_reach, fight);
+                let hold = holds(sim, d, eyes, da.pos.dist(to) / d_reach, fight);
                 if sim.rng.chance(hold) {
                     return Catch::Intercepted(d, sep);
                 }
@@ -13281,7 +13467,10 @@ fn catch_point(
         // points on a ball away from his frame.
         let bc = ra.a(Attr::BodyControl) + sim.player(r).links.edge(&[Link::Length]);
         let adjust = clamp(1.0 - 0.005 * (bc - 60.0), 0.75, 1.25);
-        p *= 1.0 - 0.6 * adjust * clamp((reach - 0.9) / 1.6, 0.0, 1.0);
+        // With nobody on him he gathers it (`STRETCH_FREE`).
+        let free = clamp((dd - 1.0) / 2.5, 0.0, 1.0);
+        let stretch = STRETCH_COVERED + (STRETCH_FREE - STRETCH_COVERED) * free;
+        p *= 1.0 - stretch * adjust * clamp((reach - 0.9) / 1.6, 0.0, 1.0);
     }
     // Catching in a crowd is its own skill: contested catches, with the
     // strength and jump to win the ball. What the defender in the window
@@ -13298,7 +13487,8 @@ fn catch_point(
             + 18.0 * va_all;
         let plays =
             dbest.map_or(1.0, |d| if ball_in_eyes(sim, d, from, release) { 1.0 } else { fought_for(sim, d, r) });
-        let contest = HAND_IN * plays * (1.0 - dd / 1.4) * (1.25 - fight / 100.0);
+        let side = dbest.map_or(1.0, |d| side_of(sim, d, r, from, to));
+        let contest = HAND_IN * side * plays * (1.0 - dd / 1.4) * (1.25 - fight / 100.0);
         take = contest.max(0.0);
         p *= 1.0 - contest.min(0.0);
         // Over the middle with a hitter arriving, one who avoids contact
@@ -13346,7 +13536,7 @@ fn catch_point(
         }
         if broken && let Some(d) = dbest {
             let eyes = eyes_on(sim, d, from, release, sim.t);
-            let stretch = dd / ball_reach(sim, d, false);
+            let stretch = sim.agents[d].pos.dist(to) / ball_reach(sim, d, false);
             let hold = holds(sim, d, eyes, stretch, fought_for(sim, d, r));
             if sim.rng.chance(hold) {
                 return Catch::Intercepted(d, sep);
