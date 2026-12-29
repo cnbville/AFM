@@ -170,6 +170,7 @@ pub mod systems;
 pub mod tally;
 pub mod tape;
 pub mod times;
+pub mod town_mix;
 pub(crate) mod transfer_habit;
 pub mod trends;
 pub mod under_limit;
@@ -2593,6 +2594,7 @@ impl World {
         self.next_person += kids.len() as u32;
         let seed_world = self.options.seed;
         let schools = &self.high_schools;
+        let towns = town_mix::all(schools, &self.states);
         let start = self.people.len();
         // Grow by exactly the class (section 8, memory): doubling a list of
         // 850,000 people reserved room for two million. The class is built
@@ -2600,7 +2602,7 @@ impl World {
         // (final build: 0.45 GB less at the peak of the summer).
         self.people.reserve_exact(kids.len());
         self.people.par_extend(kids.par_iter().enumerate().map(|(k, &(s, hs, seed))| {
-            new_kid(seed_world, s, &schools[hs], hs, seed, first_id + k as u32, age, year, None)
+            new_kid(seed_world, s, &schools[hs], &towns[s], hs, seed, first_id + k as u32, age, year, None)
         }));
         self.learn_openly(start);
         // The family weighs football at 14 (HS2): a few leave the school
@@ -2696,7 +2698,9 @@ impl World {
         let season = if developed { self.year + 1 } else { self.year };
         let age = (season + 18 - class_of).clamp(14, 18) as u32;
         let seed = (key ^ (key >> 32)) as u32 ^ 0x5A7E;
-        let mut p = new_kid(self.options.seed, s, &self.high_schools[hs], hs, seed, id, age, season, Some(z));
+        // His name and his group are known already.
+        let towns = town_mix::StateMix::default();
+        let mut p = new_kid(self.options.seed, s, &self.high_schools[hs], &towns, hs, seed, id, age, season, Some(z));
         p.name = name.to_string();
         p.ethnicity = ethnicity;
         p.class_of = class_of;
@@ -3179,6 +3183,7 @@ fn new_kid(
     seed_world: u32,
     s: usize,
     school: &HighSchool,
+    towns: &town_mix::StateMix,
     hs: usize,
     seed: u32,
     id: u32,
@@ -3230,7 +3235,7 @@ fn new_kid(
     } else {
         ethnicity::Plays::Rated(&rates)
     };
-    let ethnicity = ethnicity::player_ethnicity(s, z, plays, &mut rng);
+    let ethnicity = ethnicity::player_ethnicity(s, z, plays, towns.home(hs), &mut rng);
     // Grades drift through high school: effort pushes them up.
     let gpa_trend =
         rng.normal(0.0, 0.07) + 0.012 * (player.personality.work_ethic - 10.0) + 0.04 * (bg.home_stability - 0.5);

@@ -4,7 +4,7 @@
 //! diversity report.
 //!
 //! Players get an ethnicity that matches who really plays at each level: the
-//! state's child population, how often each group plays high school football,
+//! state's child population, who goes to school in his own town (`town_mix`), how often each group plays high school football,
 //! and the real shares in FBS (NCAA 2023: 48.9% Black). Because those shares
 //! differ by level, the draw leans on how far the player will go; his ratings
 //! never depend on it. It also reads every spot he may end up at, by how he rates
@@ -518,24 +518,37 @@ fn shares(state: usize) -> [f64; ETHNICITY_COUNT] {
 /// A high school player's ethnicity. `talent_z` is his talent draw; the lean
 /// only reflects who reaches each level, and nothing about him is changed by
 /// it. `plays` says where he may end up, from ratings that are already built
-/// (A25). A later move keeps his ethnicity.
-pub fn player_ethnicity(state: usize, talent_z: f64, plays: Plays, rng: &mut Rng) -> Ethnicity {
+/// (A25). `home` is his high school, whose own boys tell his town from the
+/// rest of his state (`town_mix`); None where he has none. A later move keeps
+/// his ethnicity.
+pub fn player_ethnicity(
+    state: usize,
+    talent_z: f64,
+    plays: Plays,
+    home: Option<super::town_mix::Home>,
+    rng: &mut Rng,
+) -> Ethnicity {
     let s = shares(state);
     let up = ramp(talent_z, LEAN_RAMP);
     let (black, hispanic) = state_lean(state, talent_z);
-    let entries: Vec<(Ethnicity, f64)> = Ethnicity::ALL
-        .iter()
-        .enumerate()
-        .map(|(k, &e)| {
-            let odds = place_odds(plays, e, talent_z);
-            let home = match e {
-                Ethnicity::Black => black,
-                Ethnicity::Hispanic => hispanic,
-                _ => 0.0,
-            };
-            (e, s[k] * participation(e) * ((level_lean(e) + home) * up).same_exp() * odds)
-        })
-        .collect();
+    let mut w: [f64; ETHNICITY_COUNT] = std::array::from_fn(|k| {
+        let e = Ethnicity::ALL[k];
+        let odds = place_odds(plays, e, talent_z);
+        let home = match e {
+            Ethnicity::Black => black,
+            Ethnicity::Hispanic => hispanic,
+            _ => 0.0,
+        };
+        s[k] * participation(e) * ((level_lean(e) + home) * up).same_exp() * odds
+    });
+    if let Some(home) = home {
+        // The three Asian groups go to school together.
+        let lean = home.lean([w[0], w[1], w[2], w[3], w[4] + w[5] + w[6]]);
+        for (k, x) in w.iter_mut().enumerate() {
+            *x *= lean[k.min(super::town_mix::GROUPS - 1)];
+        }
+    }
+    let entries: [(Ethnicity, f64); ETHNICITY_COUNT] = std::array::from_fn(|k| (Ethnicity::ALL[k], w[k]));
     rng.weighted(&entries)
 }
 
@@ -706,7 +719,8 @@ mod tests {
         let black = |plays: Plays| {
             let mut rng = Rng::new(11);
             let n = 20_000;
-            (0..n).filter(|_| player_ethnicity(ga, 0.0, plays, &mut rng) == Ethnicity::Black).count() as f64 / n as f64
+            (0..n).filter(|_| player_ethnicity(ga, 0.0, plays, None, &mut rng) == Ethnicity::Black).count() as f64
+                / n as f64
         };
         let any = black(Plays::Anywhere);
         let (rb, cb, qb, te, k) = (
@@ -808,7 +822,7 @@ mod tests {
                 let z = (seed % 7) as f64 * 0.5;
                 let mut a = Rng::new(seed ^ ((state as u32) << 20));
                 let mut b = a.clone();
-                let new = player_ethnicity(state, z, Plays::Anywhere, &mut a);
+                let new = player_ethnicity(state, z, Plays::Anywhere, None, &mut a);
                 let up = ramp(z, LEAN_RAMP);
                 let (black, hispanic) = state_lean(state, z);
                 let home = |e: Ethnicity| match e {

@@ -4152,6 +4152,38 @@ fn walk_on_cost(p: &Person, prog: &Program, season: i32) -> f64 {
     }
 }
 
+/// Whether a boy would walk on at a Division I school this many miles from
+/// home. No staff sends coaches across the country for a walk-on: he comes
+/// from its own state, or he set his heart on the school and his family can
+/// pay a stranger's tuition. Anyone walks on in his own state; past the line
+/// his chance falls with the miles and with what his family has, drawn once
+/// for each school. A school that gives no athletic aid recruits its whole
+/// team this way and an academy pays for everyone, so neither asks.
+///
+/// Until 2026-12-29 staffs offered their walk-on places down the same
+/// national boards as their scholarships, and a boy with no offer took any:
+/// walk-ons came from as far as scholarship men (41% from the school's own
+/// state, 18% from past 1,000 miles; Iowa had more from Georgia than from
+/// Illinois). Real rosters, once the signed recruits are taken out, have
+/// about 55% to 60% and 9% (2025 rosters beside the signees of 2021-25,
+/// `national_reach.json`). Sizes proposed, not confirmed.
+fn walks_on_at(p: &Person, prog: &Program, miles: f64, season: i32) -> bool {
+    if prog.state == p.home_state
+        || !matches!(prog.division, Division::FBS | Division::FCS)
+        || super::ncaa::aid(prog, season) != super::ncaa::Aid::Athletic
+    {
+        return true;
+    }
+    let pays = (0.4 + 1.2 * p.bg.money).min(1.0);
+    key_uniform(WALK_AWAY_KEY ^ prog.id as u64, p.player.id as u64) < pays / (1.0 + miles / WALK_AWAY)
+}
+
+/// The miles from home at which half the boys who could pay for it would
+/// still walk on ([`walks_on_at`]).
+const WALK_AWAY: f64 = 500.0;
+/// The key of [`walks_on_at`]'s draw.
+const WALK_AWAY_KEY: u64 = 0x3A17_0A3A_0000;
+
 /// What a recruit gives up by taking a walk-on place over a scholarship
 /// offer he has, besides the money (trial 7 finding 4): a promised place on
 /// the team, the last turn at reps, and a staff with nothing invested in
@@ -8473,6 +8505,9 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         .collect();
     let campuses: Vec<(f64, f64)> = programs.iter().map(|x| geo::campus(x.state, &x.city)).collect();
     let near = |j: usize, k: usize| closeness(geo::miles_between(homes[k], campuses[j]));
+    let walks_on = |j: usize, k: usize| {
+        walks_on_at(&w.people[pool[k].person], &programs[j], geo::miles_between(homes[k], campuses[j]), year + 1)
+    };
     // --- Relationships built over the year (dynasty item 11.18) -------------------------
     // Staffs recruit the top of each position board all year: the position
     // coach calls and visits every target, the head coach gives his own time
@@ -9180,6 +9215,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 if special && special_taken[j] >= programs[j].special_admits {
                     continue;
                 }
+                // Nobody asks a boy to walk on who wouldn't come that far.
+                if walk_on && !walks_on(j, k) {
+                    continue;
+                }
                 if r >= fixed[j][i].len() {
                     if let Some(depth) = depth.take() {
                         // As far down each board as the last evening's
@@ -9588,7 +9627,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     taken[j] < plan.slots + over && taken_at[j][i][0] < over_cap(j, i)
                 };
                 let walk_on = !scholarship;
-                if walk_on && !plan.late_walk_on(i, [taken[j], taken_walk_on[j]], taken_at[j][i]) {
+                if walk_on && (!walks_on(j, k) || !plan.late_walk_on(i, [taken[j], taken_walk_on[j]], taken_at[j][i])) {
                     continue;
                 }
                 let standing = if walk_on { 0.0 } else { 1.0 - share };
@@ -16967,6 +17006,35 @@ mod tests {
         assert!(w.portal_intents.is_empty(), "both decided");
         let e = w.people[b].cal.portal.expect("he entered after his talk");
         assert!(!e.on_hold() && e.entered <= w.today, "he is in the portal on his day, not on hold");
+    }
+
+    /// A walk-on comes from the school's own state, or he can pay to go as
+    /// far as he does.
+    #[test]
+    fn walk_ons_come_from_home() {
+        let mut w = World::empty(super::super::WorldOptions { scale: 0.004, history_years: 0, ..Default::default() });
+        w.add_class_aged(17);
+        let at = |n: &str| w.programs.iter().find(|p| p.real_name == n).expect(n);
+        let (iowa, navy) = (at("Iowa"), at("Navy"));
+        let share = |prog: &Program, miles: f64, rich: bool| {
+            let far: Vec<bool> = w
+                .people
+                .iter()
+                .filter(|p| p.home_state != prog.state && (p.bg.money > 0.5) == rich)
+                .map(|p| walks_on_at(p, prog, miles, w.year))
+                .collect();
+            assert!(far.len() > 100);
+            far.iter().filter(|&&x| x).count() as f64 / far.len() as f64
+        };
+        for rich in [false, true] {
+            let by_miles = [100.0, 400.0, 900.0, 1800.0].map(|m| share(iowa, m, rich));
+            assert!(by_miles.windows(2).all(|x| x[0] > x[1]), "{by_miles:?}");
+            assert!(by_miles[3] < 0.3, "{by_miles:?}");
+        }
+        assert!(share(iowa, 400.0, true) > share(iowa, 400.0, false) + 0.1);
+        assert_eq!(share(navy, 1800.0, false), 1.0, "an academy pays every man's way");
+        let home = w.people.iter().filter(|p| p.home_state == iowa.state);
+        assert!(home.clone().count() > 0 && home.clone().all(|p| walks_on_at(p, iowa, 200.0, w.year)));
     }
 
     /// Minor bug 255: a recruit reads a school's distance from his own town
