@@ -93,7 +93,7 @@ def main(first, last, arms):
         "best men's overall": ideal.groupby("pos").overall.mean(),
         "over the bar": one.groupby("pos").over_bar.mean(),
         "best men's over it": ideal.groupby("pos").over_bar.mean(),
-    }).reindex(SPOTS)
+    }).reindex(SPOTS).astype(float)
     t.loc["all"] = [len(one), never(one.started), 7.3, never(graded.started), never(ideal.started), one.overall.mean(),
                     ideal.overall.mean(), one.over_bar.mean(), ideal.over_bar.mean()]
     show(f"Picks 1-32 of {drafts[0]} to {drafts[1]}, never a starter in five years, in 100", t)
@@ -103,9 +103,10 @@ def main(first, last, arms):
     y = y.loc[y.index.repeat(5)].assign(k=np.tile(range(5), len(y)))
     y["year"] = y.entry + y.k
     y = y.merge(ps.drop(columns="entry"), on=["world", "id", "year"], how="left")
-    y["gap"] = y.overall - y.bar
+    y["gap"], y["ahead"] = y.overall - y.bar, y.ahead.ne(False)
+    y["on"], y["games"] = y.on.eq(True), y.games.fillna(0)
     y["why"] = np.select(
-        [y.share >= 0.5, y.overall.isna(), ~y.on.fillna(False).astype(bool), y.games.fillna(0) < 9, y.gap < 0, y.ahead],
+        [y.share >= 0.5, y.overall.isna(), ~y.on, y.games < 9, y.gap < 0, y.ahead],
         ["starts", "out of football", "no club or squad", "hurt or sat most games", "under the bar", "over it, better men ahead"],
         "over it, best at his club, sat",
     )
@@ -121,6 +122,10 @@ def main(first, last, arms):
     w["year 3 less bar"] = x[x.k == 2].groupby("drafted_at").gap.mean()
     w["year 5 less bar"] = x[x.k == 4].groupby("drafted_at").gap.mean()
     show("The same for those who never started, by position", w.reindex(SPOTS))
+
+    y["on_draft_day"] = np.where(y.over_bar < 0, "under the bar then", "over it then")
+    w = pd.crosstab([y.on_draft_day, y.k + 1], y.why, normalize="index") * 100
+    show("Every first-rounder, by where he stood on draft day", w)
 
     late = y[(y.k > 0) & (y.why == "over it, better men ahead")]
     ahead = late.merge(ps[ps.on], on=["world", "year", "team", "pos"], suffixes=("", "_o"))
@@ -218,7 +223,7 @@ def main(first, last, arms):
     })
     nxt = x[["world", "id", "year", "overall", "on"]].assign(year=x.year - 1)
     z = x[x.on & (x.overall >= x.bar - 3) & (x.year < last)].merge(nxt, on=["world", "id", "year"], how="left", suffixes=("", "_n"))
-    z["left"] = ~z.on_n.fillna(False).astype(bool)
+    z["left"] = ~z.on_n.eq(True)
     z["change"] = z.overall_n - z.overall
     for lo, hi in ((27, 28), (29, 30), (31, 32), (33, 40)):
         a = z[z.age.between(lo, hi)]

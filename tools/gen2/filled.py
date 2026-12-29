@@ -43,8 +43,22 @@ def figures(m, first, last):
     for p, g in [("all", j), *j.groupby("pos")]:
         f[f"starters with the same club next season, in 100, {p}"] = 100 * g.stay.mean()
         f[f"starters who start there again, in 100, {p}"] = 100 * g.again.mean()
+    for p, g in [("all", j), *j.groupby("pos")]:
+        other = ~g.stay & g.team_n.notna()
+        f[f"starters with another club next season, in 100, {p}"] = 100 * other.mean()
+        f[f"starters who start for another, in 100, {p}"] = 100 * (other & (g.share_n >= 0.5)).mean()
+        f[f"starters with no club next season, in 100, {p}"] = 100 * g.team_n.isna().mean()
     for k, lo, hi in AGES:
         g = j[j.age.between(lo, hi)]
+        f[f"starters with no club next season, in 100, aged {k}"] = 100 * g.team_n.isna().mean()
+    # By the year of his career: the fourth and fifth end a rookie's deal.
+    for k in range(1, 9):
+        g = j[j.season - j.entry + 1 == k]
+        f[f"starters with the same club next season, in 100, year {k} to {k + 1}"] = 100 * g.stay.mean()
+    f["starters a club"] = len(j) / (last - first + 1) / 32
+    for k, lo, hi in AGES:
+        g = j[j.age.between(lo, hi)]
+        f[f"share of starters aged {k}, in 100"] = 100 * len(g) / len(j)
         f[f"starters with the same club next season, in 100, aged {k}"] = 100 * g.stay.mean()
     back = j[j.stay].groupby(["team", "season", "pos"]).agg(back=("id", "size"), old=("age", "max"))
     rook = m[(m.season == m.entry) & m.entry.between(first, last) & (m["pick"] > 0)].copy()
