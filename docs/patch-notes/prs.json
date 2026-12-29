@@ -9094,6 +9094,21 @@
   "title": "Skipped classes cost a college player his grades",
   "tldr": "Skipping class now has real consequences in college: a player who cuts class gets worse grades that term, on your team and on everyone else's."
  },
+ "1725": {
+  "auto": false,
+  "bullets": [
+   "A stricter class rule keeps your players in class more, and a loose one lets them drift.",
+   "A warning works best on a coachable player who trusts you, and hardly at all on one who has stopped listening.",
+   "Words wear off: talk to him again and again with nothing behind it and he stops hearing it.",
+   "Sitting a starter gets his attention even when he doesn't care what you say.",
+   "Every other college team works the same way."
+  ],
+  "h": "778899abb4d3",
+  "look": "the class rule under Team rules, which now shows how many days your players have skipped, and the \"Going to class\" line on a player's page after you warn him.",
+  "players": true,
+  "title": "A class rule or a warning gets a player back to class",
+  "tldr": "You can now get a player back to class: a strict class rule, a warning or a punishment really changes how often he goes."
+ },
  "1726": {
   "auto": false,
   "bullets": [
@@ -9108,6 +9123,15 @@
   "players": true,
   "title": "Tougher throws into the end zone",
   "tldr": "Throws into the end zone are now a real fight: defenders hold the goal line, and your receivers have to win the ball."
+ },
+ "1727": {
+  "auto": false,
+  "bullets": [],
+  "h": "7a404fa3616e",
+  "look": "",
+  "players": false,
+  "title": "Gen 2 fine-tuning: 40 worlds against real careers (tools and report, no size changes)",
+  "tldr": ""
  },
  "318": {
   "auto": true,

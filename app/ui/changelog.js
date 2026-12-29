@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1457", date: "29 Dec", title: "A class rule or a warning gets a player back to class",
+    notes: [
+      "You can now get a player back to class: a strict class rule, a warning or a punishment really changes how often he goes.",
+      "A stricter class rule keeps your players in class more, and a loose one lets them drift.",
+      "A warning works best on a coachable player who trusts you, and hardly at all on one who has stopped listening.",
+      "Words wear off: talk to him again and again with nothing behind it and he stops hearing it.",
+      "Sitting a starter gets his attention even when he doesn't care what you say.",
+      "Every other college team works the same way.",
+    ],
+  },
+  {
     v: "0.2.1455", date: "29 Dec", title: "Tougher throws into the end zone",
     notes: [
       "Throws into the end zone are now a real fight: defenders hold the goal line, and your receivers have to win the ball.",
