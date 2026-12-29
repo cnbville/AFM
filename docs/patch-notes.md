@@ -8,16 +8,17 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
-## 0.2.1457 (29 Dec, shipped): gen 2 fine-tuning: 40 worlds against real careers (tools and report, no size changes) (PR #1727), a class rule or a warning gets a player back to class (PR #1725)
-**TLDR:** 2 changes ship together. Gen 2 fine-tuning: 40 worlds against real careers (tools and report, no size changes) You can now get a player back to class: a strict class rule, a warning or a punishment really changes how often he goes.
-- Gen 2 fine-tuning: 40 worlds against real careers (tools and report, no size changes) (PR #1727): no summary in the PR
-- A class rule or a warning gets a player back to class (PR #1725): You can now get a player back to class: a strict class rule, a warning or a punishment really changes how often he goes.
+## 0.2.1457 (29 Dec, shipped): a class rule or a warning gets a player back to class (PR #1725)
+**TLDR:** You can now get a player back to class: a strict class rule, a warning or a punishment really changes how often he goes.
 - A stricter class rule keeps your players in class more, and a loose one lets them drift. (PR #1725)
 - A warning works best on a coachable player who trusts you, and hardly at all on one who has stopped listening. (PR #1725)
 - Words wear off: talk to him again and again with nothing behind it and he stops hearing it. (PR #1725)
 - Sitting a starter gets his attention even when he doesn't care what you say. (PR #1725)
 - Every other college team works the same way. (PR #1725)
 - Look at: the class rule under Team rules, which now shows how many days your players have skipped, and the "Going to class" line on a player's page after you warn him. (PR #1725)
+
+## 0.2.1456 (29 Dec, shipped): gen 2 fine-tuning: 40 worlds against real careers (tools and report, no size changes) (PR #1727)
+**TLDR:** Gen 2 fine-tuning: 40 worlds against real careers (tools and report, no size changes)
 
 ## 0.2.1455 (29 Dec, shipped): tougher throws into the end zone (PR #1726)
 **TLDR:** Throws into the end zone are now a real fight: defenders hold the goal line, and your receivers have to win the ball.
