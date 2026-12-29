@@ -118,7 +118,13 @@ fn takeover(level: &str, seed: u64) {
     assert!(b["boss"]["link"].is_string(), "{b}");
     let staff = ok(&mut g, "people_staff", json!({}));
     if level != "hs" {
-        assert!(!staff["rows"].as_array().unwrap().is_empty(), "{level}: {staff}");
+        // Each coordinator's job has its man or is on the list of openings,
+        // never both. (A new coach can find both open.)
+        for job in ["oc", "dc"] {
+            let on = |list: &str, key: &str| staff[list].as_array().unwrap().iter().any(|r| r[key] == job);
+            assert!(on("rows", "roleKey") != on("openings", "key"), "{level}, {job}: {staff}");
+        }
+        assert!(level != "nfl" || !staff["support"].as_array().unwrap().is_empty(), "{level}: {staff}");
         let c = ok(&mut g, "people_candidates", json!({ "role": "oc" }));
         assert!(c["rows"].is_array(), "{c}");
     }
