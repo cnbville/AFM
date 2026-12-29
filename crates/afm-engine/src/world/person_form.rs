@@ -188,6 +188,8 @@ pub(crate) mod file {
         pub(crate) cases: Vec<crate::world::folk::case::Case>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub(crate) term: Option<crate::world::grades::Term>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub(crate) going: Option<crate::world::classes::Going>,
     }
 }
 
@@ -320,6 +322,8 @@ pub(crate) mod view {
         pub(crate) cases: &'a Vec<crate::world::folk::case::Case>,
         #[serde(skip_serializing_if = "super::none")]
         pub(crate) term: &'a Option<crate::world::grades::Term>,
+        #[serde(skip_serializing_if = "super::none")]
+        pub(crate) going: &'a Option<crate::world::classes::Going>,
     }
 }
 
@@ -650,6 +654,7 @@ impl From<file::PersonCal> for PersonCal {
             home_talks,
             cases,
             term,
+            going,
         } = f;
         PersonCal {
             count_pending,
@@ -702,6 +707,7 @@ impl From<file::PersonCal> for PersonCal {
                 home_talks,
                 cases,
                 term,
+                going,
             }),
         }
     }
@@ -763,6 +769,7 @@ impl PersonCal {
             home_talks,
             cases,
             term,
+            going,
         } = &**more;
         view::PersonCal {
             count_pending,
@@ -814,6 +821,7 @@ impl PersonCal {
             home_talks,
             cases,
             term,
+            going,
         }
     }
 }

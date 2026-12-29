@@ -225,6 +225,8 @@ pub enum Miss {
     },
     Late,
     Loose,
+    /// Class or study hall (`world::classes`).
+    School(crate::world::classes::Cut),
 }
 
 /// One of your men's week on the record, when it wasn't a full one.

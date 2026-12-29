@@ -1902,7 +1902,7 @@ fn team_effects(w: &mut World, st: &SeatTeam, pw: &PlannedWeek) {
         p.mood = (p.mood + room).clamp(-1.0, 1.0);
         // The same men the practice screen lists, by his transcript.
         if hall != 0.0 && study_flag(st.tier, division, season, crate::world::grades::gpa(p), years[k].0, years[k].1) {
-            p.bg.gpa = clamp(p.bg.gpa + 0.003 * hall, 0.0, 4.0);
+            p.bg.gpa = clamp(p.bg.gpa + crate::world::classes::HALL * hall, 0.0, 4.0);
         }
     }
 }
