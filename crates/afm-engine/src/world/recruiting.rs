@@ -4178,6 +4178,12 @@ fn walks_on_at(p: &Person, prog: &Program, miles: f64, season: i32) -> bool {
     key_uniform(WALK_AWAY_KEY ^ prog.id as u64, p.player.id as u64) < pays / (1.0 + miles / WALK_AWAY)
 }
 
+/// Whether program `j` has offered him before today, or has his word.
+fn offered_by(p: &Person, j: usize) -> bool {
+    let c = &p.cal;
+    c.offers.contains(&j) || c.early_offers.iter().any(|o| o.0 == j) || c.commit.is_some_and(|x| x.0 == j)
+}
+
 /// The miles from home at which half the boys who could pay for it would
 /// still walk on ([`walks_on_at`]).
 const WALK_AWAY: f64 = 500.0;
@@ -8505,8 +8511,17 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         .collect();
     let campuses: Vec<(f64, f64)> = programs.iter().map(|x| geo::campus(x.state, &x.city)).collect();
     let near = |j: usize, k: usize| closeness(geo::miles_between(homes[k], campuses[j]));
+    // A boy the staff has offered already is no stranger: its coaches know
+    // him and he means to go that far, so with no scholarship left there it
+    // asks him to walk on wherever he lives.
     let walks_on = |j: usize, k: usize| {
-        walks_on_at(&w.people[pool[k].person], &programs[j], geo::miles_between(homes[k], campuses[j]), year + 1)
+        let p = &w.people[pool[k].person];
+        let mode = std::env::var("AFM_WALK").unwrap_or_default();
+        if mode == "all" {
+            return true;
+        }
+        mode != "gate" && offered_by(p, j)
+            || walks_on_at(p, &programs[j], geo::miles_between(homes[k], campuses[j]), year + 1)
     };
     // --- Relationships built over the year (dynasty item 11.18) -------------------------
     // Staffs recruit the top of each position board all year: the position

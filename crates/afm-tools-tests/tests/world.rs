@@ -311,13 +311,15 @@ fn people_live() {
         assert!(c.support.strength.rating > 0 && c.support.medical.rating > 0, "the {} lack staff", w.nfl[t].name);
         // Six voted; one who has left since is off the list, and one lost
         // for the season keeps his place beside the man who stepped in, so
-        // a club can list more, but never more than six who weren't.
+        // a club can list more, but never more than six who weren't. A
+        // place opens only with two games left or more, so a man lost for
+        // the season missed at least two of the 17.
         let fit = c.captains.iter().filter(|&&i| {
             let q = &w.people[i];
-            let hurt = q.pro.as_ref().is_some_and(|c| {
-                c.ir_out || c.out_days > 0 || c.seasons.iter().any(|s| s.year == w.year - 1 && s.ir_weeks > 0)
+            let missed = q.pro.as_ref().is_some_and(|c| {
+                c.out_days > 0 || c.seasons.iter().any(|s| s.year == w.year - 1 && (s.ir_weeks > 0 || s.games <= 15))
             });
-            !hurt && !w.folk.ai_out.contains_key(&q.player.id)
+            !missed && !w.folk.ai_out.contains_key(&q.player.id)
         });
         let (fit, all) = (fit.count(), c.captains.len());
         assert!(all >= 1 && fit <= 6, "the {} have {all} captains, {fit} of them fit", w.nfl[t].name);
