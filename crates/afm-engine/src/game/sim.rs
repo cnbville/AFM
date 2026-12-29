@@ -1613,6 +1613,10 @@ pub struct Notes {
     /// only (film tapes): the tape shows his tackling from it.
     #[serde(skip)]
     pub broke_down: Vec<u32>,
+    /// The catch took him past his frame, so it cost him his feet
+    /// (`scrimmage::after_reaching`): the tape shows his body control from it.
+    #[serde(skip)]
+    pub reached: bool,
     /// Every man whose angle to the ball carrier the chase read
     /// (`Sim::pursue_cap`: his Play Recognition and Pursuit), on plays that
     /// keep frames only (film tapes): the tape shows his pursuit from it.

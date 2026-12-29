@@ -166,6 +166,10 @@ pub struct PlayRecord {
     /// `Notes::broke_down`).
     #[serde(skip)]
     pub broke_down: Vec<u32>,
+    /// The receiver had to reach past his frame for the ball he caught;
+    /// never written (`film::tape`, `Notes::reached`).
+    #[serde(skip)]
+    pub reached: bool,
     /// Who chased the ball carrier on an angle the play read (his Pursuit),
     /// on plays that keep frames only; never written (`film::tape`,
     /// `Notes::chased`).
@@ -493,6 +497,7 @@ impl PlayRecord {
             tracked: Vec::new(),
             weighed: Vec::new(),
             broke_down: Vec::new(),
+            reached: false,
             chased: Vec::new(),
             doubled: Vec::new(),
             motor: Vec::new(),

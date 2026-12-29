@@ -106,12 +106,14 @@ fn the_calls_lean_away_from_what_it_beats() {
             .count();
         hit as f64 / calls as f64
     };
-    // Speed outs eat man and little else (the call table: 9.8 yards a call
-    // against Cover 1, 1.7 to 3.8 against the zones).
+    // Levels eats man and gains less against most zones (the call table:
+    // 5.8 yards a call against Cover 1, 3.6 to 4.6 against Cover 3 and 4;
+    // speed outs until the completions lane, 2026-12-29, when the call table
+    // was measured again and man turned out their hardest look).
     let man = |c: Coverage| c == Coverage::Cover1;
-    let stopped = today("speed outs", 8, -0.3, 1, 2, 4);
+    let stopped = today("levels", 8, -0.3, 1, 2, 4);
     let mut hurt = stopped.clone();
-    hurt.opp_pass_log.iter_mut().filter(|s| s.concept as usize == concept("speed outs")).for_each(|s| s.epa = 0.9);
+    hurt.opp_pass_log.iter_mut().filter(|s| s.concept as usize == concept("levels")).for_each(|s| s.epa = 0.9);
     let (a, b) = (share(&stopped, &man), share(&hurt, &man));
     println!("Cover 1: stopped {a:.3}, hurt {b:.3}");
     assert!(b < a - 0.01, "stopped {a:.3}, hurt {b:.3}");

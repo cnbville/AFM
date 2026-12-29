@@ -86,7 +86,7 @@ fn a_safety_from_depth_lets_the_runner_come_through_the_line() {
 #[test]
 fn rushers_leave_their_blocks_for_a_thrown_ball() {
     let (a, b) = teams(11);
-    let stats = practice_snaps(&a, &b, Level::NFL, &vec![first_down(false); 400], 5);
+    let stats = practice_snaps(&a, &b, Level::NFL, &vec![first_down(false); 600], 5);
     let (mut blocks, mut late) = (0, 0);
     for r in stats.plays.iter().filter(|r| r.complete && r.duration > r.time_to_throw + 3.0) {
         for block in r.blocks.iter().filter(|b| b.2) {

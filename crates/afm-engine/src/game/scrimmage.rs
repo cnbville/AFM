@@ -13248,6 +13248,7 @@ fn after_reaching(sim: &mut Sim, r: usize, far: f64) {
     if far <= 0.0 {
         return;
     }
+    sim.notes.reached = true;
     let (level, pos) = (sim.level, sim.player(r).position);
     let over = |a: Attr| sim.agents[r].a(a) - super::synthetic::typical_starter(level, pos, a);
     let feet = (1.0 - 0.005 * (over(Attr::BodyControl) + over(Attr::Balance))).max(0.2);

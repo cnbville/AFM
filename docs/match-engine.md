@@ -8233,7 +8233,7 @@ The question: too few passes were completed at every level (NFL 61.0%, real 64.9
 **What came out once the ball flew right.** Each was hidden by the slow ball, and each is about how a man moves, reads or catches:
 
 - **A receiver was a runner the moment he caught it.** He was at 7 yards a second within a second; real ones run 4.5 to 5 for that whole second, however open. And one hit at the catch fell forward 2 to 4 yards like a runner. Now he tucks it and finds his feet first (`TUCK_TIME`, `TUCK_PUSH`, `UPFIELD_TIME`).
-- **He caught every ball in stride, even one he laid out for.** Now reaching costs him his feet, less with Body Control and Balance (`after_reaching`, `LAID_OUT`, `BROKE_STRIDE`).
+- **He caught every ball in stride, even one he laid out for.** Now reaching costs him his feet, less with Body Control and Balance (`after_reaching`, `LAID_OUT`, `BROKE_STRIDE`). The film shows his body control and his jump on those catches (`PlayRecord::reached`).
 - **Go routes, fades, posts and corners were thrown before they got anywhere,** half of the corners before 2.4 seconds with the receiver 5 yards deep (real 3.2 seconds, 11 yards). The passer now wants more room until the route is there, a little sooner the better his Anticipation (`unripe`).
 - **The back's checkdown turned behind the line.** Real ones are caught just past it (`OUTLET_DEEP`).
 
