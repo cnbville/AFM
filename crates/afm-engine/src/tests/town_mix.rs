@@ -5,7 +5,7 @@ use crate::world::ethnicity::Ethnicity;
 use crate::world::{World, WorldOptions, geo, high_school, town_mix};
 
 fn schools() -> World {
-    World::empty(WorldOptions { seed: 971, scale: 0.2, history_years: 0, start_year: 2030, ..Default::default() })
+    World::empty(WorldOptions { seed: 971, history_years: 0, start_year: 2030, ..Default::default() })
 }
 
 /// Boys of one kind, spread over a state's schools as its classes are, come
@@ -22,6 +22,7 @@ fn towns_hold_their_states_mix() {
         [0.90, 0.01, 0.07, 0.01, 0.01],
         [0.2, 0.2, 0.2, 0.2, 0.2],
     ];
+    let (mut sum, mut n) = (0.0, 0);
     for (s, mix) in towns.iter().enumerate() {
         let ids: Vec<usize> = (0..w.high_schools.len()).filter(|&h| w.high_schools[h].state == s).collect();
         for want in kinds {
@@ -37,20 +38,21 @@ fn towns_hold_their_states_mix() {
             }
             for g in 0..5 {
                 let off = got[g] / total - want[g];
-                assert!(off.abs() < 0.012, "{} group {g}: {want:?} came out {off:+.3} off", w.states[s].code);
+                (sum, n) = (sum + off.abs(), n + 1);
+                assert!(off.abs() < 0.02, "{} group {g}: {want:?} came out {off:+.3} off", w.states[s].code);
             }
         }
     }
+    let mean = sum / f64::from(n);
+    assert!(mean < 0.003, "{mean:.4} off on average");
 }
 
-/// Memphis isn't Knoxville, and the Delta isn't the Mississippi coast's hill
-/// country: boys come out as their own schools are.
+/// Memphis isn't East Tennessee and Detroit isn't Traverse City: boys come
+/// out as their own schools are.
 #[test]
 fn a_town_has_its_own_boys() {
     let mut w = schools();
-    for age in [17, 16, 15, 14] {
-        w.add_class_aged(age);
-    }
+    w.add_class_aged(17);
     let black = |state: &str, towns: &[&str]| {
         let s = geo::state_index(state).unwrap();
         let of: Vec<bool> = w

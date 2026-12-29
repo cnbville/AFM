@@ -4,9 +4,9 @@
 //!
 //! Until 2026-12-29 only his state set it, so a Memphis boy was drawn like
 //! one from the hills of East Tennessee and every school that recruits a
-//! state got the same players from it. In real life half the boys of a
-//! Southern state sit in schools that are nearly all Black or nearly all
-//! white. On the 2025 FBS and FCS rosters a player's own town says a great
+//! state got the same players from it. In real life the towns of one state are
+//! far apart: a tenth of Mississippi's have schools that are 11% Black or
+//! less, a tenth 98% or more. On the 2025 FBS and FCS rosters a player's own town says a great
 //! deal more about him than his state (some 700 points of log likelihood at
 //! each level).
 //!
@@ -35,11 +35,13 @@ const TOWN_PULL: f64 = 0.72;
 /// none in the town.
 const LEAST: f64 = 0.004;
 /// A state's schools are read in groups of like schools: by their Black
-/// boys, then by their Hispanic boys.
-const BINS: (usize, usize) = (8, 4);
-/// Rounds of balancing a boy's lean against his state's schools; after these
-/// the state's mix is held to a few hundredths of a point.
-const ROUNDS: usize = 12;
+/// boys, then by their white boys. Balanced on these 64 groups in place of
+/// the 1,400 schools of the largest state, a state's mix is held to a
+/// quarter of a point on average, 1.7 points at the most.
+const BINS: (usize, usize) = (8, 8);
+/// Rounds of balancing a boy's lean against his state's schools (8 and 25
+/// give the same).
+const ROUNDS: usize = 8;
 
 #[derive(Default)]
 struct StateRows {
@@ -140,7 +142,7 @@ impl StateMix {
         order.sort_by(by(1));
         let mut bins = Vec::new();
         for part in order.chunks_mut(read.len().div_ceil(BINS.0)) {
-            part.sort_by(by(2));
+            part.sort_by(by(0));
             for like in part.chunks(part.len().div_ceil(BINS.1)) {
                 let weight: f64 = like.iter().map(|&i| read[i].2).sum();
                 let lean =
