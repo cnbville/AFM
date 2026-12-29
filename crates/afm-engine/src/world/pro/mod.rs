@@ -3763,8 +3763,8 @@ pub(crate) fn places_of(men: &[(Position, Option<f64>)], teams: usize) -> Vec<f6
 
 /// The usual age a man of a standard career walks away at, and how much of
 /// the usual chance is his, by his `place` at his position (`places`). A man
-/// with a starting job goes on at every position alike: of 100 real regulars 9
-/// never play again at 29 or 30, 15 at 31 or 32 and 27 later, edge rushers 11,
+/// with a starting job goes on at every position alike: of 100 real regulars 10
+/// never play again at 29 or 30, 14 at 31 or 32 and 28 later, edge rushers 11,
 /// 16 and 28 (nflverse, 2013 to 2025). A man without one goes at his
 /// position's own age.
 ///
