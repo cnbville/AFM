@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1455 (29 Dec, shipped): tougher throws into the end zone (PR #1726)
+**TLDR:** Throws into the end zone are now a real fight: defenders hold the goal line, and your receivers have to win the ball.
+- Safeties near the goal line stay in front of your receivers and let the end line cover what is behind them. (PR #1726)
+- Fades drop by the sideline, where only your man can get them, and passers lift the ball over a defender who stands in the way. Tall receivers and good jumpers win more of those. (PR #1726)
+- A defender between the passer and the receiver now matters more than one trailing him, all over the field. (PR #1726)
+- Throws to a covered man miss more often, and an open man gathers in more balls that are off target. (PR #1726)
+- Fewer trips inside the 20 end in a touchdown, at every level. (PR #1726)
+- Look at: a drive that gets inside the 10 in the 2D view, and which receivers win the fades. (PR #1726)
+
 ## 0.2.1454 (29 Dec, shipped): draft fewer first-round quarterbacks (PR #1718)
 **TLDR:** NFL clubs with a star quarterback stop drafting another one in the first round, so first-round picks go to clubs that need one.
 - Coaches now see every player on their club, those who left college early too. A quarter of the league was missing from their advice. (PR #1718)

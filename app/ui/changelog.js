@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1455", date: "29 Dec", title: "Tougher throws into the end zone",
+    notes: [
+      "Throws into the end zone are now a real fight: defenders hold the goal line, and your receivers have to win the ball.",
+      "Safeties near the goal line stay in front of your receivers and let the end line cover what is behind them.",
+      "Fades drop by the sideline, where only your man can get them, and passers lift the ball over a defender who stands in the way. Tall receivers and good jumpers win more of those.",
+      "A defender between the passer and the receiver now matters more than one trailing him, all over the field.",
+      "Throws to a covered man miss more often, and an open man gathers in more balls that are off target.",
+      "Fewer trips inside the 20 end in a touchdown, at every level.",
+    ],
+  },
+  {
     v: "0.2.1454", date: "29 Dec", title: "Draft fewer first-round quarterbacks",
     notes: [
       "NFL clubs with a star quarterback stop drafting another one in the first round, so first-round picks go to clubs that need one.",

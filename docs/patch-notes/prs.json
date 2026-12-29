@@ -9094,6 +9094,21 @@
   "title": "Skipped classes cost a college player his grades",
   "tldr": "Skipping class now has real consequences in college: a player who cuts class gets worse grades that term, on your team and on everyone else's."
  },
+ "1726": {
+  "auto": false,
+  "bullets": [
+   "Safeties near the goal line stay in front of your receivers and let the end line cover what is behind them.",
+   "Fades drop by the sideline, where only your man can get them, and passers lift the ball over a defender who stands in the way. Tall receivers and good jumpers win more of those.",
+   "A defender between the passer and the receiver now matters more than one trailing him, all over the field.",
+   "Throws to a covered man miss more often, and an open man gathers in more balls that are off target.",
+   "Fewer trips inside the 20 end in a touchdown, at every level."
+  ],
+  "h": "fdfb5df65f6d",
+  "look": "a drive that gets inside the 10 in the 2D view, and which receivers win the fades.",
+  "players": true,
+  "title": "Tougher throws into the end zone",
+  "tldr": "Throws into the end zone are now a real fight: defenders hold the goal line, and your receivers have to win the ball."
+ },
  "318": {
   "auto": true,
   "bullets": [],
