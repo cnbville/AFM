@@ -424,8 +424,10 @@ pub(crate) struct GrowthCtx {
     pub aptitude: f64,
     /// The level the year opened at.
     pub level: Level,
-    /// How much this year in the NFL teaches him (`pro_lesson`).
+    /// How much this year in the NFL teaches him (`pro_lesson`), and how
+    /// much of it his elusiveness gets (`feet_lesson`).
     pub pro_lesson: f64,
+    pub feet_lesson: f64,
 }
 
 /// The reads a player learns from teaching and film, which his learning
@@ -521,7 +523,11 @@ impl GrowthCtx {
                 * self.morale_mult
                 * if profile.group == AttributeGroup::Physical { self.physical_mult } else { 1.0 }
                 * aptitude_mult(key, self.aptitude)
-                * if profile.group == AttributeGroup::Physical { 1.0 } else { self.pro_lesson }
+                * match profile.group {
+                    AttributeGroup::Physical => 1.0,
+                    _ if key.fades_with_body() => self.feet_lesson,
+                    _ => self.pro_lesson,
+                }
                 * project_cost,
             0.0,
             0.5,
@@ -686,6 +692,14 @@ pub(crate) fn pro_lesson(p: &Player, position: Position, level: Level, opened: b
     }
     let seasons = p.history.iter().filter(|h| h.level == Level::NFL).count();
     PRO_LESSON * PRO_LESSON_KEPT.same_powi(seasons.saturating_sub(usize::from(opened)) as i32)
+}
+
+/// `pro_lesson` as his elusiveness gets it: it is feet and hips and goes with
+/// the body (`Attr::fades_with_body`), so it grows as his speed does, whatever
+/// the season. With the lesson on it a back's went a little sooner than his
+/// speed. A quarterback's still takes the lesson, as he was sized with it.
+pub(crate) fn feet_lesson(position: Position, lesson: f64) -> f64 {
+    if position == Position::QB { lesson } else { 1.0 }
 }
 
 /// Whether a position learns the pro game in its first seasons. Not edge
@@ -1737,6 +1751,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         aptitude: aptitude_lean(personality.traits.aptitude),
         level: ctx.level,
         pro_lesson,
+        feet_lesson: feet_lesson(position, pro_lesson),
     };
     // Speed and burst come with the body (S4): what his growing body has
     // reached by the end of the year, he has.
