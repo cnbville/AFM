@@ -399,6 +399,8 @@ pub fn grade(man: &Evidence, table: &Table) -> Option<Grade> {
         parts.playing += weight * (v - typical);
     }
     if let Some((weight, typical)) = t.young {
+        let weight = weight + crate::tune::get("YOUNG", 0.0);
+        total += crate::tune::get("YOUNG", 0.0) * -typical;
         total += weight * -man.age;
         parts.age += weight * (-man.age - typical);
     }

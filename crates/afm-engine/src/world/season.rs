@@ -295,7 +295,8 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
             let players: Vec<&crate::player::Player> = men.iter().map(|&i| &r.people[i].player).collect();
             let (eye, margin) = if college {
                 let skill = r.programs[t].head_coach.map_or(10.0, |h| r.coaches[h].ability().head_coach_value());
-                (Eye::coach(skill).staff(0x434F_0000 ^ t as u32), 0.015)
+                let margin = if r.open_development() { crate::tune::get("MOVE", 0.015) } else { 0.015 };
+                (Eye::coach(skill).staff(0x434F_0000 ^ t as u32), margin)
             } else {
                 (r.hs_eye(t - schools_from), 0.03)
             };

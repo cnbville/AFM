@@ -621,8 +621,8 @@ fn unproven(pro: &ProCareer, year: i32) -> f64 {
     let round = pro.draft.map_or(0, |x| x.1 as usize).min(8);
     let snaps: u32 = pro.seasons.iter().map(|s| s.snaps[0] + s.snaps[1]).sum();
     let years = pro.seasons.iter().filter(|s| s.year < year).count() as f64;
-    let shown = f64::from(snaps) / SHOWN_SNAPS + SHOWN_YEAR * years;
-    UNPROVEN * PASSED_ON[round] * (1.0 - shown).max(0.0)
+    let shown = f64::from(snaps) / crate::tune::get("SHOWN", SHOWN_SNAPS) + SHOWN_YEAR * years;
+    crate::tune::get("UNPROVEN", UNPROVEN) * PASSED_ON[round] * (1.0 - shown).max(0.0)
 }
 
 /// How good team `t` holds player `i` for when it names its starters: its

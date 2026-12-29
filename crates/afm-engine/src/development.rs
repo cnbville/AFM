@@ -633,6 +633,10 @@ pub(crate) fn later_years(position: Position, open: bool) -> (f64, f64) {
     match position {
         Position::QB if !open => (QB_CRAFT_AGES, at.body_aging_offset),
         Position::OT | Position::IOL | Position::EDGE if !open => (LINE_AGES, LINE_AGES),
+        _ if open => {
+            let one = |what: &str, today| crate::tune::get(&format!("{what}_{position}"), today);
+            (one("CRAFT", at.aging_offset), one("BODY", at.body_aging_offset))
+        }
         _ => (at.aging_offset, at.body_aging_offset),
     }
 }
