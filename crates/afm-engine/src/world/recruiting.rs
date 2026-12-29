@@ -4428,7 +4428,39 @@ pub(crate) fn early_weight(stars: u8) -> f64 {
 /// barely matters. 1 at home, 0.5 at 300 miles, 0.12 at 800 (proposed, not
 /// confirmed; it was a straight line out to 1,500 miles).
 pub(crate) fn closeness(miles: f64) -> f64 {
-    1.0 / (1.0 + (miles / 300.0).same_powi(2))
+    static T: std::sync::OnceLock<Vec<(f64, f64)>> = std::sync::OnceLock::new();
+    let t = T.get_or_init(|| {
+        std::env::var("AFM_CLOSE").map_or(vec![], |v| {
+            v.split(',').map(|p| { let (a, b) = p.split_once(':').unwrap(); (a.parse().unwrap(), b.parse().unwrap()) }).collect()
+        })
+    });
+    if t.is_empty() {
+        return 1.0 / (1.0 + (miles / 300.0).same_powi(2));
+    }
+    let k = t.iter().position(|x| x.0 >= miles).unwrap_or(t.len());
+    if k == 0 { return t[0].1; }
+    if k == t.len() { return t[k - 1].1; }
+    let (a, b) = (t[k - 1], t[k]);
+    a.1 + (b.1 - a.1) * (miles - a.0) / (b.0 - a.0)
+}
+
+fn old_near(w: &World, p: &Person, j: usize) -> f64 {
+    if knob(6) == 0.0 { return 0.0; }
+    let Some(c) = p.college else { return 0.0 };
+    let c = &w.programs[c];
+    knob(6) * closeness(campus_miles(geo::campus(c.state, &c.city), &w.programs[j]))
+}
+
+/// SCRATCH knobs: distance size, stay-home, childhood, fade floor, fade offers, transfers' home.
+pub(crate) fn knob(k: usize) -> f64 {
+    static T: std::sync::OnceLock<[f64; 7]> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        let mut x = [1.0, 1.0, 1.0, 0.3, 4.0, 1.0, 0.0];
+        if let Ok(v) = std::env::var("AFM_KNOBS") {
+            for (i, p) in v.split(',').enumerate() { x[i] = p.parse().unwrap(); }
+        }
+        x
+    })[k]
 }
 
 /// Miles from his home, his high school's town, to a program's campus
@@ -4577,7 +4609,7 @@ pub(crate) fn home_weight(programs: &[Program], p: &Person, year: i32) -> f64 {
 /// programs outside his home state ([`home_weight`]'s curve; national
 /// recruiting NR1 reads a typical kid's by his stars).
 pub(crate) fn home_fade(away: f64) -> f64 {
-    HOME_FADE_FLOOR + (1.0 - HOME_FADE_FLOOR) * (-away / HOME_FADE_OFFERS).same_exp()
+    knob(3) + (1.0 - knob(3)) * (-away / knob(4)).same_exp()
 }
 
 /// What a program's level and name are worth to a recruit with these
@@ -4708,7 +4740,7 @@ fn utility_near(
         + super::capital::rooms::campus_life_want(p) * (g(GradeCat::CampusLife) - 0.77)
         + wants.prestige * prestige
         + money_w * money * 1.5
-        + home * close_w * close
+        + home * close_w * close * knob(0)
         + wants.playing_time * playing
         + wants.academics * academics
         + (wants.development + path_w) * development
@@ -4741,10 +4773,10 @@ fn utility_near(
     // to whoever decides (lane RW3, [`home_ties`]).
     let ties = home * home_ties(close_w);
     if prog.state == p.home_state {
-        u += ties * p.stay_home;
+        u += ties * p.stay_home * knob(1);
     }
     if p.childhood_team.map(usize::from) == Some(prog.id) {
-        u += ties * CHILDHOOD_LEAN;
+        u += ties * CHILDHOOD_LEAN * knob(2);
     }
     if p.family.older_brother_at == Some(prog.id) {
         u += brother_pull(&p.family);
@@ -13026,8 +13058,9 @@ fn suitors(
                     nil,
                     0.6,
                     room,
-                    1.0,
+                    knob(5),
                 ) + fit
+                        + old_near(wr, p, j)
                         + o.bond
                         + bond
                         + old
@@ -13147,7 +13180,7 @@ fn suitors(
             // rate, and what any of them built recruiting him out of high
             // school, so a coach who lost him gets him back more often.
             let (calls, old) = super::fortunes::transfer_bond(wr, i, j);
-            let u = utility(norms, &wr.high_schools, p, &p.family.own_wants, &wr.programs[j], wr.year, nil, 0.6, room, 1.0)
+            let u = utility(norms, &wr.high_schools, p, &p.family.own_wants, &wr.programs[j], wr.year, nil, 0.6, room, knob(5))
                 + fit
                 + bond
                 + calls
@@ -13175,7 +13208,7 @@ fn bid_for(w: &World, i: usize, out: &mut [Suitor], money: &TransferMoney, norms
     let go_free = nil_go_free(w);
     let terms = |j: usize, role: PlayingTime, nil: f64| -> f64 {
         // The room's part is the same at any money, so it cancels.
-        utility(norms, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, nil, 0.6, 0.0, 1.0)
+        utility(norms, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, nil, 0.6, 0.0, knob(5))
             + money.extra(nil)
             + super::folk::dialogue::staff_call(w, i, j, role, nil)
     };
@@ -13336,7 +13369,7 @@ impl Purse {
 pub(crate) fn place_appeal(w: &World, fits: &super::systems::PerSystem, i: usize, j: usize) -> f64 {
     let p = &w.people[i];
     let room = super::spot_room::open(w, i, j);
-    utility_fit(fits, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, 0.0, 0.6, room, 1.0)
+    utility_fit(fits, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, 0.0, 0.6, room, knob(5))
 }
 
 /// [`TRANSFER_MONEY`] for one entrant: his seasons left, his play read
@@ -13665,7 +13698,7 @@ fn portal_ranked_hosts(
         let (was, role) = (r.2, r.3);
         let at = |x: f64| {
             // The room's part is the same at any money, so it cancels.
-            utility(shop.norms, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, x, 0.6, 0.0, 1.0)
+            utility(shop.norms, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, x, 0.6, 0.0, knob(5))
                 + money.extra(x)
                 + super::folk::dialogue::staff_call(w, i, j, role, x)
         };
@@ -16220,7 +16253,7 @@ fn six_parts(
         name += FIVE_STAR_PULL * brand.same_powi(3) * lv;
     }
     [
-        (home * close_w * close, close),
+        (home * close_w * close * knob(0), close),
         ((wants.playing_time + path_w) * playing, playing),
         (money_w * money * 1.5, money.min(1.0)),
         ((wants.development + path_w) * development - service, development.clamp(0.0, 1.0)),
@@ -16287,7 +16320,7 @@ pub(crate) fn portal_reasons(w: &World, i: usize) -> Vec<PortalReasons> {
         .iter()
         .map(|&(j, total, nil, role, _, fit, _)| {
             let room = super::spot_room::open(w, i, j);
-            let mut six = six_parts(w, p, &w.programs[j], &p.family.own_wants, nil, room, 1.0);
+            let mut six = six_parts(w, p, &w.programs[j], &p.family.own_wants, nil, room, knob(5));
             six[1].0 += fit;
             six[2].0 += money.extra(nil) + top_money(top_w, nil, field.other(j));
             let rest = total - six.iter().map(|x| x.0).sum::<f64>();
