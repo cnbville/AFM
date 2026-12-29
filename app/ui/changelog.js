@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1452", date: "29 Dec", title: "A lift you see him skip is a lift his training doesn't have",
+    notes: [
+      "Attendance is real now. When you see a player skip a lift, his training really misses it, and so does a skip nobody noticed.",
+      "Every player has one attendance record a week, and his strength, his readiness and what your staff sees all come from it.",
+      "He can also be late to a lift or go through the motions, which costs part of it.",
+      "Trouble at home makes a player miss more and costs him real strength, so checking in on him matters.",
+      "Your strength staff's summer notes now name players who really missed sessions.",
+      "Every other team plays by the same rule, and the league as a whole stays as strong as before.",
+    ],
+  },
+  {
     v: "0.2.1451", date: "29 Dec", title: "Lifting builds real strength",
     notes: [
       "The weight room now builds real strength at every position, legs included. How hard your players lift decides who gets stronger.",

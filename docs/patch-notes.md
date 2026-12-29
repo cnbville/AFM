@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1452 (29 Dec, shipped): a lift you see him skip is a lift his training doesn't have (PR #1722)
+**TLDR:** Attendance is real now. When you see a player skip a lift, his training really misses it, and so does a skip nobody noticed.
+- Every player has one attendance record a week, and his strength, his readiness and what your staff sees all come from it. (PR #1722)
+- He can also be late to a lift or go through the motions, which costs part of it. (PR #1722)
+- Trouble at home makes a player miss more and costs him real strength, so checking in on him matters. (PR #1722)
+- Your strength staff's summer notes now name players who really missed sessions. (PR #1722)
+- Every other team plays by the same rule, and the league as a whole stays as strong as before. (PR #1722)
+- Look at: the stop card on a lifting day, and Training. (PR #1722)
+
 ## 0.2.1451 (29 Dec, shipped): lifting builds real strength (PR #1721)
 **TLDR:** The weight room now builds real strength at every position, legs included. How hard your players lift decides who gets stronger.
 - Squats and leg work raise leg strength for everybody, from tackles to kickers. (PR #1721)
