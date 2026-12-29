@@ -8,6 +8,63 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1457 (29 Dec, shipped): a class rule or a warning gets a player back to class (PR #1725)
+**TLDR:** You can now get a player back to class: a strict class rule, a warning or a punishment really changes how often he goes.
+- A stricter class rule keeps your players in class more, and a loose one lets them drift. (PR #1725)
+- A warning works best on a coachable player who trusts you, and hardly at all on one who has stopped listening. (PR #1725)
+- Words wear off: talk to him again and again with nothing behind it and he stops hearing it. (PR #1725)
+- Sitting a starter gets his attention even when he doesn't care what you say. (PR #1725)
+- Every other college team works the same way. (PR #1725)
+- Look at: the class rule under Team rules, which now shows how many days your players have skipped, and the "Going to class" line on a player's page after you warn him. (PR #1725)
+
+## 0.2.1456 (29 Dec, shipped): gen 2 fine-tuning: 40 worlds against real careers (tools and report, no size changes) (PR #1727)
+**TLDR:** Gen 2 fine-tuning: 40 worlds against real careers (tools and report, no size changes)
+
+## 0.2.1455 (29 Dec, shipped): tougher throws into the end zone (PR #1726)
+**TLDR:** Throws into the end zone are now a real fight: defenders hold the goal line, and your receivers have to win the ball.
+- Safeties near the goal line stay in front of your receivers and let the end line cover what is behind them. (PR #1726)
+- Fades drop by the sideline, where only your man can get them, and passers lift the ball over a defender who stands in the way. Tall receivers and good jumpers win more of those. (PR #1726)
+- A defender between the passer and the receiver now matters more than one trailing him, all over the field. (PR #1726)
+- Throws to a covered man miss more often, and an open man gathers in more balls that are off target. (PR #1726)
+- Fewer trips inside the 20 end in a touchdown, at every level. (PR #1726)
+- Look at: a drive that gets inside the 10 in the 2D view, and which receivers win the fades. (PR #1726)
+
+## 0.2.1454 (29 Dec, shipped): draft fewer first-round quarterbacks (PR #1718)
+**TLDR:** NFL clubs with a star quarterback stop drafting another one in the first round, so first-round picks go to clubs that need one.
+- Coaches now see every player on their club, those who left college early too. A quarter of the league was missing from their advice. (PR #1718)
+- At your NFL club your staff's roster advice now covers those players as well. (PR #1718)
+- A good quarterback of 31 to 34 no longer makes his club look for a new one. From 35 it does. (PR #1718)
+- Clubs that are set at quarterback now draft a backup in the late rounds, as real clubs do. (PR #1718)
+- Look at: the first round of an NFL draft, and your staff's roster calls at an NFL club. (PR #1718)
+
+## 0.2.1453 (29 Dec, shipped): skipped classes cost a college player his grades (PR #1724)
+**TLDR:** Skipping class now has real consequences in college: a player who cuts class gets worse grades that term, on your team and on everyone else's.
+- Every college player has a class attendance record for the term, shown on his page. (PR #1724)
+- Days he skips past what is normal for him pull his term's grades down, and a bad enough term can cost him eligibility. (PR #1724)
+- Players with trouble at home, a low mood or a poor work ethic skip more, so checking in on them matters more. (PR #1724)
+- When your academic adviser says a player skipped class or study hall, he really did. (PR #1724)
+- Class and study hall rule breaks now only happen to players who skipped. (PR #1724)
+- Look at: a player's grades on his page during a term, and the "Going to class" line. (PR #1724)
+
+## 0.2.1452 (29 Dec, shipped): a lift you see him skip is a lift his training doesn't have (PR #1722)
+**TLDR:** Attendance is real now. When you see a player skip a lift, his training really misses it, and so does a skip nobody noticed.
+- Every player has one attendance record a week, and his strength, his readiness and what your staff sees all come from it. (PR #1722)
+- He can also be late to a lift or go through the motions, which costs part of it. (PR #1722)
+- Trouble at home makes a player miss more and costs him real strength, so checking in on him matters. (PR #1722)
+- Your strength staff's summer notes now name players who really missed sessions. (PR #1722)
+- Every other team plays by the same rule, and the league as a whole stays as strong as before. (PR #1722)
+- Look at: the stop card on a lifting day, and Training. (PR #1722)
+
+## 0.2.1451 (29 Dec, shipped): lifting builds real strength (PR #1721)
+**TLDR:** The weight room now builds real strength at every position, legs included. How hard your players lift decides who gets stronger.
+- Squats and leg work raise leg strength for everybody, from tackles to kickers. (PR #1721)
+- Quarterbacks, receivers, corners, safeties, kickers and punters now get stronger through the lifting they do, week by week, instead of all at once in August. (PR #1721)
+- A strength focus now works at every position and gets its time in the weight room, winter and summer included. (PR #1721)
+- Skipped lifts and a lighter weight room now cost strength at every position. Extra lifting pays. (PR #1721)
+- The average player gets as strong as before. (PR #1721)
+- Value tables measured again: FBS, FCS, NFL, HS on engine e168caf [skip ci]
+- Look at: Training, then a player's Development tab with a strength focus. (PR #1721)
+
 ## 0.2.1450 (28 Dec, shipped): room to run after the catch (PR #1716)
 **TLDR:** Receivers get to run after the catch now. A defender has to reach your man before he can bring him down, so short passes turn into real gains.
 - A defender a step or two away no longer drops a receiver the moment he catches the ball. (PR #1716)

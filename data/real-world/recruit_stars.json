@@ -1,0 +1,43 @@
+{
+ "source": "nflverse draft_picks and sportsdataverse cfb_recruits, drafts of 2014 to 2022, share in 100",
+ "picks": {
+  "n": 2304,
+  "5": 11.5,
+  "4": 25.7,
+  "3": 41.5,
+  "2 or fewer": 12.6,
+  "not listed": 8.7
+ },
+ "first-rounders": {
+  "n": 287,
+  "5": 29.6,
+  "4": 27.2,
+  "3": 33.1,
+  "2 or fewer": 6.3,
+  "not listed": 3.8
+ },
+ "seasons as a starter": {
+  "n": 4272,
+  "5": 17.3,
+  "4": 26.2,
+  "3": 38.7,
+  "2 or fewer": 9.9,
+  "not listed": 7.9
+ },
+ "Pro Bowls": {
+  "n": 653,
+  "5": 27.3,
+  "4": 30.8,
+  "3": 27.6,
+  "2 or fewer": 10.1,
+  "not listed": 4.3
+ },
+ "All-Pro selections": {
+  "n": 171,
+  "5": 21.6,
+  "4": 35.1,
+  "3": 25.1,
+  "2 or fewer": 10.5,
+  "not listed": 7.6
+ }
+}

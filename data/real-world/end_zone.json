@@ -1,0 +1,325 @@
+{
+ "source": "nflverse play-by-play and participation, FTN charting 2022-2025; Big Data Bowl 2025 tracking, 2022 weeks 1-9",
+ "end_zone": {
+  "1-5": {
+   "throws": 1363,
+   "caught": 0.508,
+   "picked": 0.023,
+   "broken_up": 0.175,
+   "dropped": 0.034,
+   "catchable": 0.621,
+   "contested": 0.271,
+   "of_throws": 0.725
+  },
+  "6-10": {
+   "throws": 968,
+   "caught": 0.389,
+   "picked": 0.037,
+   "broken_up": 0.204,
+   "dropped": 0.044,
+   "catchable": 0.534,
+   "contested": 0.295,
+   "of_throws": 0.463
+  },
+  "11-15": {
+   "throws": 705,
+   "caught": 0.335,
+   "picked": 0.04,
+   "broken_up": 0.186,
+   "dropped": 0.034,
+   "catchable": 0.464,
+   "contested": 0.304,
+   "of_throws": 0.292
+  },
+  "16-20": {
+   "throws": 499,
+   "caught": 0.345,
+   "picked": 0.048,
+   "broken_up": 0.208,
+   "dropped": 0.018,
+   "catchable": 0.449,
+   "contested": 0.331,
+   "of_throws": 0.195
+  }
+ },
+ "short_of_it": {
+  "1-5": {
+   "throws": 517,
+   "caught": 0.698,
+   "picked": 0.031,
+   "broken_up": 0.126,
+   "dropped": 0.037,
+   "catchable": 0.783,
+   "contested": 0.11
+  },
+  "6-10": {
+   "throws": 1122,
+   "caught": 0.715,
+   "picked": 0.012,
+   "broken_up": 0.102,
+   "dropped": 0.054,
+   "catchable": 0.797,
+   "contested": 0.119
+  },
+  "11-15": {
+   "throws": 1710,
+   "caught": 0.729,
+   "picked": 0.016,
+   "broken_up": 0.096,
+   "dropped": 0.044,
+   "catchable": 0.805,
+   "contested": 0.116
+  },
+  "16-20": {
+   "throws": 2055,
+   "caught": 0.735,
+   "picked": 0.021,
+   "broken_up": 0.088,
+   "dropped": 0.039,
+   "catchable": 0.817,
+   "contested": 0.114
+  }
+ },
+ "thrown_away": {
+  "1-5": 0.078,
+  "6-10": 0.076,
+  "11-15": 0.054,
+  "16-20": 0.048
+ },
+ "end_zone_by_route": {
+  "corner": {
+   "throws": 432,
+   "caught": 0.366,
+   "picked": 0.028,
+   "broken_up": 0.178,
+   "dropped": 0.032,
+   "catchable": 0.491,
+   "contested": 0.324
+  },
+  "deep out": {
+   "throws": 158,
+   "caught": 0.354,
+   "picked": 0.038,
+   "broken_up": 0.171,
+   "dropped": 0.006,
+   "catchable": 0.449,
+   "contested": 0.291
+  },
+  "go": {
+   "throws": 590,
+   "caught": 0.302,
+   "picked": 0.039,
+   "broken_up": 0.232,
+   "dropped": 0.014,
+   "catchable": 0.408,
+   "contested": 0.385
+  },
+  "hitch/curl": {
+   "throws": 78,
+   "caught": 0.397,
+   "picked": 0.038,
+   "broken_up": 0.205,
+   "dropped": 0.038,
+   "catchable": 0.526,
+   "contested": 0.397
+  },
+  "in/dig": {
+   "throws": 170,
+   "caught": 0.412,
+   "picked": 0.053,
+   "broken_up": 0.229,
+   "dropped": 0.071,
+   "catchable": 0.541,
+   "contested": 0.306
+  },
+  "post": {
+   "throws": 332,
+   "caught": 0.419,
+   "picked": 0.051,
+   "broken_up": 0.178,
+   "dropped": 0.069,
+   "catchable": 0.578,
+   "contested": 0.253
+  },
+  "slant": {
+   "throws": 87,
+   "caught": 0.494,
+   "picked": 0.069,
+   "broken_up": 0.172,
+   "dropped": 0.046,
+   "catchable": 0.586,
+   "contested": 0.184
+  },
+  "wheel": {
+   "throws": 84,
+   "caught": 0.274,
+   "picked": 0.024,
+   "broken_up": 0.19,
+   "dropped": 0.012,
+   "catchable": 0.381,
+   "contested": 0.286
+  }
+ },
+ "tracked_throws": 1421,
+ "deepest_three": {
+  "1-5": {
+   "snap": [
+    2.5,
+    0.9,
+    0.0
+   ],
+   "throw": [
+    3.5,
+    2.1,
+    1.1
+   ]
+  },
+  "6-10": {
+   "snap": [
+    0.6,
+    -1.1,
+    -2.8
+   ],
+   "throw": [
+    2.6,
+    1.2,
+    -0.1
+   ]
+  },
+  "11-15": {
+   "snap": [
+    -1.5,
+    -5.0,
+    -7.1
+   ],
+   "throw": [
+    0.8,
+    -1.7,
+    -3.8
+   ]
+  },
+  "16-20": {
+   "snap": [
+    -5.0,
+    -8.7,
+    -11.9
+   ],
+   "throw": [
+    -1.5,
+    -4.9,
+    -7.8
+   ]
+  }
+ },
+ "fades": {
+  "throws": 63,
+  "deep_in_end_zone": 3.7,
+  "from_the_sideline": 2.1
+ },
+ "caught_by_side": {
+  "end_zone": {
+   "behind": {
+    "throws": 18,
+    "of_throws": 0.07,
+    "caught": 0.278
+   },
+   "level": {
+    "throws": 69,
+    "of_throws": 0.28,
+    "caught": 0.319
+   },
+   "in_front": {
+    "throws": 157,
+    "of_throws": 0.64,
+    "caught": 0.287
+   }
+  },
+  "field": {
+   "behind": {
+    "throws": 53,
+    "of_throws": 0.31,
+    "caught": 0.528
+   },
+   "level": {
+    "throws": 55,
+    "of_throws": 0.32,
+    "caught": 0.4
+   },
+   "in_front": {
+    "throws": 62,
+    "of_throws": 0.36,
+    "caught": 0.274
+   }
+  }
+ },
+ "miss_by_cover": {
+  "in_the_air_under_1.25_s": {
+   "<0.75": {
+    "throws": 25,
+    "past_2.25_yards": 0.32,
+    "caught": 0.16
+   },
+   "0.75-1.5": {
+    "throws": 111,
+    "past_2.25_yards": 0.234,
+    "caught": 0.441
+   },
+   "1.5-2.5": {
+    "throws": 129,
+    "past_2.25_yards": 0.209,
+    "caught": 0.597
+   },
+   "2.5-4": {
+    "throws": 154,
+    "past_2.25_yards": 0.156,
+    "caught": 0.701
+   },
+   "4+": {
+    "throws": 285,
+    "past_2.25_yards": 0.137,
+    "caught": 0.835
+   }
+  },
+  "longer": {
+   "<0.75": {
+    "throws": 20,
+    "past_2.25_yards": 0.55,
+    "caught": 0.15
+   },
+   "0.75-1.5": {
+    "throws": 165,
+    "past_2.25_yards": 0.406,
+    "caught": 0.248
+   },
+   "1.5-2.5": {
+    "throws": 94,
+    "past_2.25_yards": 0.33,
+    "caught": 0.287
+   },
+   "2.5-4": {
+    "throws": 60,
+    "past_2.25_yards": 0.35,
+    "caught": 0.35
+   },
+   "4+": {
+    "throws": 27,
+    "past_2.25_yards": 0.259,
+    "caught": 0.519
+   }
+  }
+ },
+ "caught_two_to_three_yards_off": {
+  "<1.5": {
+   "throws": 52,
+   "caught": 0.269
+  },
+  "1.5-2.5": {
+   "throws": 19,
+   "caught": 0.316
+  },
+  "2.5+": {
+   "throws": 47,
+   "caught": 0.745
+  }
+ }
+}

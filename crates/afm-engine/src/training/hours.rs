@@ -505,6 +505,14 @@ pub(crate) fn homes(w: &World, d: Date) -> HashMap<u32, f64> {
     out
 }
 
+/// `homes` for one man.
+pub(crate) fn home_of(w: &World, id: u32, d: Date) -> f64 {
+    w.folk.life.events.iter().filter(|h| h.id == id).fold(0.0, |least: f64, h| {
+        let since = f64::from(h.date.days_to(d));
+        if since < 0.0 { least } else { least.min(-takes(h.event) * (1.0 - since / HOME_DAYS)) }
+    })
+}
+
 /// The event `homes` reads for one man, and whether you know of it.
 pub fn home_event(w: &World, id: u32, d: Date) -> Option<(Event, bool)> {
     let cost =

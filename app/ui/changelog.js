@@ -17,6 +17,71 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1457", date: "29 Dec", title: "A class rule or a warning gets a player back to class",
+    notes: [
+      "You can now get a player back to class: a strict class rule, a warning or a punishment really changes how often he goes.",
+      "A stricter class rule keeps your players in class more, and a loose one lets them drift.",
+      "A warning works best on a coachable player who trusts you, and hardly at all on one who has stopped listening.",
+      "Words wear off: talk to him again and again with nothing behind it and he stops hearing it.",
+      "Sitting a starter gets his attention even when he doesn't care what you say.",
+      "Every other college team works the same way.",
+    ],
+  },
+  {
+    v: "0.2.1455", date: "29 Dec", title: "Tougher throws into the end zone",
+    notes: [
+      "Throws into the end zone are now a real fight: defenders hold the goal line, and your receivers have to win the ball.",
+      "Safeties near the goal line stay in front of your receivers and let the end line cover what is behind them.",
+      "Fades drop by the sideline, where only your man can get them, and passers lift the ball over a defender who stands in the way. Tall receivers and good jumpers win more of those.",
+      "A defender between the passer and the receiver now matters more than one trailing him, all over the field.",
+      "Throws to a covered man miss more often, and an open man gathers in more balls that are off target.",
+      "Fewer trips inside the 20 end in a touchdown, at every level.",
+    ],
+  },
+  {
+    v: "0.2.1454", date: "29 Dec", title: "Draft fewer first-round quarterbacks",
+    notes: [
+      "NFL clubs with a star quarterback stop drafting another one in the first round, so first-round picks go to clubs that need one.",
+      "Coaches now see every player on their club, those who left college early too. A quarter of the league was missing from their advice.",
+      "At your NFL club your staff's roster advice now covers those players as well.",
+      "A good quarterback of 31 to 34 no longer makes his club look for a new one. From 35 it does.",
+      "Clubs that are set at quarterback now draft a backup in the late rounds, as real clubs do.",
+    ],
+  },
+  {
+    v: "0.2.1453", date: "29 Dec", title: "Skipped classes cost a college player his grades",
+    notes: [
+      "Skipping class now has real consequences in college: a player who cuts class gets worse grades that term, on your team and on everyone else's.",
+      "Every college player has a class attendance record for the term, shown on his page.",
+      "Days he skips past what is normal for him pull his term's grades down, and a bad enough term can cost him eligibility.",
+      "Players with trouble at home, a low mood or a poor work ethic skip more, so checking in on them matters more.",
+      "When your academic adviser says a player skipped class or study hall, he really did.",
+      "Class and study hall rule breaks now only happen to players who skipped.",
+    ],
+  },
+  {
+    v: "0.2.1452", date: "29 Dec", title: "A lift you see him skip is a lift his training doesn't have",
+    notes: [
+      "Attendance is real now. When you see a player skip a lift, his training really misses it, and so does a skip nobody noticed.",
+      "Every player has one attendance record a week, and his strength, his readiness and what your staff sees all come from it.",
+      "He can also be late to a lift or go through the motions, which costs part of it.",
+      "Trouble at home makes a player miss more and costs him real strength, so checking in on him matters.",
+      "Your strength staff's summer notes now name players who really missed sessions.",
+      "Every other team plays by the same rule, and the league as a whole stays as strong as before.",
+    ],
+  },
+  {
+    v: "0.2.1451", date: "29 Dec", title: "Lifting builds real strength",
+    notes: [
+      "The weight room now builds real strength at every position, legs included. How hard your players lift decides who gets stronger.",
+      "Squats and leg work raise leg strength for everybody, from tackles to kickers.",
+      "Quarterbacks, receivers, corners, safeties, kickers and punters now get stronger through the lifting they do, week by week, instead of all at once in August.",
+      "A strength focus now works at every position and gets its time in the weight room, winter and summer included.",
+      "Skipped lifts and a lighter weight room now cost strength at every position. Extra lifting pays.",
+      "The average player gets as strong as before.",
+    ],
+  },
+  {
     v: "0.2.1450", date: "28 Dec", title: "Room to run after the catch",
     notes: [
       "Receivers get to run after the catch now. A defender has to reach your man before he can bring him down, so short passes turn into real gains.",

@@ -450,12 +450,14 @@ const SCHOOL: f64 = 6.0;
 const SELECTIVE: f64 = 0.8;
 
 /// A term's grades for a man the team's own no longer carry: passed his
-/// level's hours or not, on his academic level and his school's support.
+/// level's hours or not, on his academic level, the classes he skipped
+/// while he was on it and his school's support.
 fn passes(w: &World, help: &Help, team: usize, p: &Person, season: i32, kind: TermKind, seed: u64) -> bool {
     const CLASSES: u8 = 4;
     let ask = super::progress::hours(w.programs[team].division, season);
     let need = if kind == TermKind::Fall { ask.fall } else { ask.spring };
-    grades::draw(p, help.at(team, p), CLASSES, 0.0, seed, false).passed >= need
+    let went = super::classes::Class::of(p, season, kind, grades::class_days(season, kind));
+    grades::draw(p, help.at(team, p), CLASSES, 0.0, seed, false, went).passed >= need
 }
 
 /// The fall term's grades are in (`college::december_graduation`): who

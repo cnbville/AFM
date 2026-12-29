@@ -18,11 +18,11 @@
 use crate::same::Same;
 use rayon::prelude::*;
 
+use super::classes::{self, Class};
 use super::data::Division;
 use super::progress::{self, GOOD_STANDING, NINE_BACK, NINE_GAMES, NINE_HOURS, NINE_REPAIR};
 use super::season::{AT_RISK_GPA, key_normal, key_uniform};
 use super::{Person, Stage, World};
-use crate::player::Trait;
 use crate::rng::clamp;
 
 /// Which term a grade report is for.
@@ -133,7 +133,7 @@ const SUMMER_CLASSES: (u8, u8) = (2, 4);
 
 /// How far a term's grades swing around his GPA, and each class around the
 /// term, in grade points (proposed, not confirmed).
-const TERM_SWING: f64 = 0.25;
+pub(super) const TERM_SWING: f64 = 0.25;
 const CLASS_SPREAD: f64 = 0.5;
 /// A class graded under this is an F: no points, no hours.
 const FAIL_UNDER: f64 = 1.0;
@@ -216,21 +216,25 @@ pub(super) fn support_for(sup: &[[f64; 2]], c: usize, p: &Person) -> f64 {
 
 /// A term's draws: the world's seed, the academic year and the term, apart
 /// from the low bits each draw's own tag takes.
-fn term_seed(w: &World, season: i32, kind: TermKind) -> u64 {
+pub(super) fn term_seed(w: &World, season: i32, kind: TermKind) -> u64 {
     w.options.seed as u64 ^ ((season as u64) << 32) ^ ((kind as u64 + 1) << 52) ^ (0x7E2A << 24)
 }
 
 /// The chance he stops going to class this term: `LOST` for the typical
 /// player at a typical school, more with a poor work ethic or
-/// professionalism, a low mood or trouble, less with strong support.
+/// professionalism, a low mood or trouble, less with strong support, and
+/// what his coaches' class rule and their last word on it did to how he goes
+/// this week (`classes::Going::pull`).
 fn lost_chance(p: &Person, support: f64, held: bool) -> f64 {
-    let t = &p.player.personality;
-    let work = clamp(1.0 - 0.08 * (t.work_ethic - 10.0), 0.4, 1.8);
-    let business = clamp(1.0 - 0.05 * (t.traits.get(Trait::Professionalism) - 10.0), 0.6, 1.5);
-    let mood = 1.0 + (-(p.mood as f64)).max(0.0);
-    let trouble = if p.cal.trouble || p.on_notice { 2.0 } else { 1.0 };
     let held = if held { HELD_LOST } else { 1.0 };
-    LOST * work * business * mood * trouble * held * (1.3 - support) / 0.8
+    let pull = p.cal.going.map_or(0.0, |g| f64::from(g.pull)).same_exp();
+    LOST * classes::makeup(p) * classes::lately(p) * held * pull * (1.3 - support) / 0.8
+}
+
+/// Whether this is a term he stops going to class, as he stands today. The
+/// attendance record (`classes`) has him missing for it.
+pub(super) fn lost(p: &Person, support: f64, held: bool, seed: u64) -> bool {
+    key_uniform(seed ^ 0x1057, p.player.id as u64) < lost_chance(p, support, held)
 }
 
 /// A man held out of practice for grades (talk direction TD13) is walked
@@ -250,12 +254,14 @@ pub(super) struct Grades {
 
 /// One term's grades: each class lands around the term, the term around his
 /// academic level (`lift` over it in summer); a class under `FAIL_UNDER` is
-/// an F unless the academic staff pulls it up to a D. In a term he stops
-/// going to class he walks away from some classes and the rest fall.
-pub(super) fn draw(p: &Person, support: f64, classes: u8, lift: f64, seed: u64, held: bool) -> Grades {
+/// an F unless the academic staff pulls it up to a D. The days of class he
+/// skipped past his usual come off the term (`went`). In a term he stops
+/// going to class he walks away from some classes and the rest fall instead.
+pub(super) fn draw(p: &Person, support: f64, classes: u8, lift: f64, seed: u64, held: bool, went: Class) -> Grades {
     let id = p.player.id as u64;
-    let lost = key_uniform(seed ^ 0x1057, id) < lost_chance(p, support, held);
-    let center = p.bg.gpa + lift - if lost { LOST_DROP } else { 0.0 } + TERM_SWING * key_normal(seed ^ 0x5717, id);
+    let lost = lost(p, support, held, seed);
+    let off = if lost { LOST_DROP } else { went.cost };
+    let center = p.bg.gpa + lift - off + went.swing * key_normal(seed ^ 0x5717, id);
     let (mut points, mut passed, mut low) = (0.0, 0u8, 4.0f64);
     for k in 0..classes as u64 {
         if lost && key_uniform(seed ^ (0xAB << 16) ^ k, id) < ABANDON {
@@ -416,12 +422,14 @@ pub(crate) fn fall_term(w: &mut World) {
     let date = w.today;
     let season = w.year;
     let seed = term_seed(w, season, TermKind::Fall);
+    let days = class_days(season, TermKind::Fall);
     let sup = supports(w);
     let held = held_ids(w);
     w.people.par_iter_mut().for_each(|p| {
         let (Stage::College, Some(c)) = (p.stage, p.college) else { return };
         let support = support_for(&sup, c, p);
-        let grades = draw(p, support, FALL_CLASSES, 0.0, seed, held.binary_search(&p.player.id).is_ok());
+        let went = Class::of(p, season, TermKind::Fall, days);
+        let grades = draw(p, support, FALL_CLASSES, 0.0, seed, held.binary_search(&p.player.id).is_ok(), went);
         let t = post(p, season, TermKind::Fall, grades);
         if (t.gpa < 2.0 || t.passed < t.took) && p.cal.lean > 0.0 {
             p.cal.lean *= 1.1;
@@ -493,6 +501,7 @@ pub(crate) fn fall_check(w: &mut World, playing: &[bool]) -> Vec<(u32, bool)> {
 pub(crate) fn spring_check(w: &mut World) -> u32 {
     let season = w.year - 1;
     let seed = term_seed(w, season, TermKind::Spring);
+    let days = class_days(season, TermKind::Spring);
     let sup = supports(w);
     let held = held_ids(w);
     let programs = &w.programs;
@@ -511,7 +520,8 @@ pub(crate) fn spring_check(w: &mut World) -> u32 {
             }
             let had_fall = p.cal.term.is_some_and(|t| t.season == season as i16 && t.kind == TermKind::Fall);
             let support = support_for(&sup, c, p);
-            let grades = draw(p, support, SPRING_CLASSES, 0.0, seed, held.binary_search(&p.player.id).is_ok());
+            let went = Class::of(p, season, TermKind::Spring, days);
+            let grades = draw(p, support, SPRING_CLASSES, 0.0, seed, held.binary_search(&p.player.id).is_ok(), went);
             let mut t = post(p, season, TermKind::Spring, grades);
             if juco {
                 return 0;
@@ -585,7 +595,7 @@ pub(crate) fn summer(w: &mut World) -> u32 {
             };
             let classes = (hours.div_ceil(HOURS as u16).max(lift) as u8).clamp(SUMMER_CLASSES.0, SUMMER_CLASSES.1);
             let support = sup.get(c).map_or(0.5, |s| s[0]);
-            let grades = draw(p, support, classes, SUMMER_LIFT, seed, false);
+            let grades = draw(p, support, classes, SUMMER_LIFT, seed, false, Class::NONE);
             let mut after = post(p, season, TermKind::Summer, grades);
             let short = verdict(p, &after, division, season, false, true);
             after.short = short;
@@ -792,7 +802,7 @@ pub(crate) fn nine_hour_games(w: &mut World) {
 }
 
 /// The men your grades rule holds, sorted (TD13).
-fn held_ids(w: &World) -> Vec<u32> {
+pub(super) fn held_ids(w: &World) -> Vec<u32> {
     let mut v: Vec<u32> = w.folk.rules.held.iter().map(|x| x.0).collect();
     v.sort_unstable();
     v
@@ -832,16 +842,26 @@ pub fn term_on(d: crate::calendar::Date) -> Option<(i32, TermKind)> {
         .then_some((y, TermKind::Fall))
 }
 
+/// The days of class in a fall or spring term (`term_on`).
+pub(super) fn class_days(season: i32, kind: TermKind) -> f64 {
+    use crate::calendar::{Date, Weekday};
+    let from = if kind == TermKind::Fall { Date::ymd(season, 8, 1) } else { Date::ymd(season + 1, 1, 1) };
+    let on = |d: Date| !matches!(d.weekday(), Weekday::Sat | Weekday::Sun) && term_on(d) == Some((season, kind));
+    (0..160).filter(|&k| on(from.add(k))).count() as f64
+}
+
 /// How his classes stand this week (TD13's grade check): the term in
 /// progress as it would land today, from his academic level as it is now
-/// (tutoring lifts it) and his school's support, on the term's own draws,
+/// (tutoring lifts it), the days of class he has skipped and his school's
+/// support, on the term's own draws,
 /// so the professors' reports say how it is really going. The term's GPA
 /// so far and the classes he is failing. None out of term.
 pub fn pace(w: &World, p: &Person, held: bool) -> Option<(f64, u8)> {
     let (Stage::College, Some(c)) = (p.stage, p.college) else { return None };
     let (season, kind) = term_on(w.today)?;
     let classes = if kind == TermKind::Fall { FALL_CLASSES } else { SPRING_CLASSES };
-    let g = draw(p, support_at(w, c, p), classes, 0.0, term_seed(w, season, kind), held);
+    let went = Class::of(p, season, kind, class_days(season, kind));
+    let g = draw(p, support_at(w, c, p), classes, 0.0, term_seed(w, season, kind), held, went);
     Some((g.gpa, (g.took - g.passed) / HOURS))
 }
 
@@ -914,6 +934,9 @@ pub fn report_line(w: &World, p: &Person) -> Option<String> {
                         let n = t.took / HOURS;
                         s.push_str(&format!(", failed {failed} of {n} classes"));
                     }
+                    if let Some(g) = classes::in_term(p, t.season.into(), t.kind).filter(|g| g.share() >= CUTS_A_LOT) {
+                        s.push_str(&format!(", {}", g.words()));
+                    }
                     v.push(s);
                 }
             }
@@ -934,6 +957,10 @@ pub fn report_line(w: &World, p: &Person) -> Option<String> {
         _ => None,
     }
 }
+
+/// The share of his days of class skipped that the academic staff calls a
+/// problem.
+pub const CUTS_A_LOT: f64 = 0.15;
 
 /// One line of a player's grades for his page.
 #[derive(Clone, Debug, PartialEq)]
@@ -979,13 +1006,20 @@ pub fn sheet(w: &World, p: &Person) -> Vec<SheetLine> {
                 n => format!(", {} failed", classes(n)),
             };
             let name = crate::text::upper_first(t.kind.name());
-            let words = format!("{name} {year}: a {:.2} GPA, {} of {} hours passed{failed}", t.gpa, t.passed, t.took);
+            let cut =
+                classes::in_term(p, t.season.into(), t.kind).map_or(String::new(), |g| format!(", {}", g.words()));
+            let words =
+                format!("{name} {year}: a {:.2} GPA, {} of {} hours passed{failed}{cut}", t.gpa, t.passed, t.took);
             add("Last term", words, Some(t.failed() == 0));
         }
         None => add("Last term", "No college term finished yet".into(), None),
     }
     if let Some((words, ok)) = now.map(so_far) {
         add("This term", words, ok);
+    }
+    if let Some(g) = term_on(w.today).and_then(|(season, kind)| classes::in_term(p, season, kind)) {
+        let ok = if g.share() >= CUTS_A_LOT { Some(false) } else { Some(true) };
+        add("Going to class", format!("{} this term", crate::text::upper_first(&g.words())), ok);
     }
     if p.cal.graduated {
         add("Degree", "He has his degree: only the term's hours count now".into(), Some(true));

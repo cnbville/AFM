@@ -662,6 +662,10 @@ pub struct SeatTraining {
     /// (the date and the hour in force): the new hour starts the next day.
     #[serde(default)]
     pub today_at: Option<(Date, Option<u16>)>,
+    /// Who was there, week by week, as the growth landed on it (`attend`):
+    /// what your people see a man skip is read from here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub went: Vec<super::attend::TeamWent>,
 }
 
 /// A testing day's results (TR5).
@@ -1898,7 +1902,7 @@ fn team_effects(w: &mut World, st: &SeatTeam, pw: &PlannedWeek) {
         p.mood = (p.mood + room).clamp(-1.0, 1.0);
         // The same men the practice screen lists, by his transcript.
         if hall != 0.0 && study_flag(st.tier, division, season, crate::world::grades::gpa(p), years[k].0, years[k].1) {
-            p.bg.gpa = clamp(p.bg.gpa + 0.003 * hall, 0.0, 4.0);
+            p.bg.gpa = clamp(p.bg.gpa + crate::world::classes::HALL * hall, 0.0, 4.0);
         }
     }
 }
@@ -2081,7 +2085,19 @@ pub fn prep_detail(
     let n = parts(&pw.neutral, role, camp);
     let r = against(&x, &n, &parts(&pw.neutral, Role::Starter, camp));
     let years = crate::world::playbook::years(w, p, st.frame.season);
-    (read(&p.player, &r, x.game, x.test, x.days, status, st.tier, st.frame.season, years, key), x, n)
+    // The week as it landed when your staff has it on record, the same rolls
+    // before that.
+    let went = w.training.week_of(id, d).unwrap_or_else(|| {
+        let shape = super::attend::Shape::of(&mine, role, camp, 1.0);
+        super::attend::roll(id, chance_of(w, st, pw, i).now, shape.on, shape.lifts, key)
+    });
+    (read(&p.player, &r, x.game, x.test, x.days, status, st.tier, st.frame.season, years, went), x, n)
+}
+
+/// The chance a man of yours misses a day of this week (`attend`).
+fn chance_of(w: &World, st: &SeatTeam, pw: &PlannedWeek, i: usize) -> super::attend::Chance {
+    let (p, d) = (&w.people[i], pw.monday);
+    super::attend::chance(p, st.tier, pw.block, super::hours::home_of(w, p.player.id, d), w.year, d)
 }
 
 /// Words for how a family is coming along, from your staff's read.
@@ -2194,6 +2210,8 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
     let kitchen = kitchen * diet;
     let mut absent_ids: Vec<u32> = Vec::new();
     let mut craft_minutes: HashMap<usize, (f64, f64)> = HashMap::new();
+    // Your staff's attendance record for the week.
+    let mut short: Vec<super::attend::Short> = Vec::new();
     let (spots, homes) =
         if open { (super::hours::team_spots(w, &st.roster), super::hours::homes(w, d)) } else { Default::default() };
     let firm = if open { super::lived::firm(w, crate::world::folk::Team::seat(w)) } else { 1.0 };
@@ -2289,6 +2307,16 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             };
             (pair, instruction, makeup)
         });
+        // The sessions he wasn't at: they aren't in his work, his load or
+        // his focus, and your staff has them on record. A man in rehab or
+        // away from the voluntary weeks has his own week.
+        let shape = super::attend::Shape::of(&mine, role, camp, absorb);
+        let there = !own_time && !absent && pr.status != super::prep::Status::Out;
+        let went = if there { pr.went } else { Default::default() };
+        let usually = super::attend::chance(p, st.tier, pw.block, 0.0, w.year, d).usual;
+        if went != Default::default() {
+            short.push(super::attend::Short { id, went });
+        }
         let focus_of = focus.get(&i).map(|&(a, b)| {
             // Two skills in a standard career share the first one's minutes.
             // A body rating always has the strength staff's own: none for a
@@ -2301,6 +2329,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             crate::development::Focus::each(a, b, |x| match Place::of(x) {
                 place if !place.body() => skill,
                 _ if hurt => 0.0,
+                place if there => mins_at(place) * shape.keeps(family_of(x) as usize, went, usually),
                 place => mins_at(place),
             })
         });
@@ -2353,7 +2382,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             }
             week_load(&with, role, camp).0
         };
-        let load = if absent { 150.0 } else { week_load(&mine, role, camp).0 }
+        let load = if absent { 150.0 } else { week_load(&mine, role, camp).0 * shape.load(went) }
             + own_load
             + assignment.and_then(|(_, _, makeup)| makeup).map_or(0.0, |m| m.load);
         if absent || pulled {
@@ -2389,6 +2418,10 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             let b = cover(&mut staged, &base);
             let before = p.player.attributes;
             let mut s = share(&b, &r, 1.0);
+            // The sessions he wasn't at (`attend`).
+            if there {
+                shape.charge(&mut s, went, usually);
+            }
             // A run of poor prep slows the season's growth (TR40).
             super::prep::slow(&p.player.train, &mut s);
             let old = p.player.learning;
@@ -2532,6 +2565,11 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         }
         let _ = role;
     }
+    if !own_time {
+        let all = super::attend::Shape::of(&pw.week, Role::Starter, camp, 1.0);
+        let week = super::attend::TeamWent { monday: d, lifts: all.lifts, room: all.room, short };
+        super::attend::keep(&mut w.training.went, week);
+    }
     // Practice injuries (college and high school; the NFL's come from its
     // practice day with your plan's risk).
     if st.tier != Tier::Pro && !own_time {
@@ -2611,7 +2649,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         let name = w.people.iter().find(|p| p.player.id == id).map_or(String::new(), |p| p.name.clone());
         w.training.note(d, id, dept, format!("[[p:{id}|{name}]] {text}."));
     }
-    offseason_week(w, &st, d, &away, seed);
+    offseason_week(w, &st, d, &away, !own_time, seed);
     report_day(w, &st, d, seed);
     if st.tier == Tier::High && !own_time {
         log.injuries += heat_week(w, &st, d, &pw, seed, &absent_ids);
@@ -2717,7 +2755,7 @@ pub(crate) fn game_injuries(
 /// Your players' time on their own (topic 9): each week's real effort is
 /// kept for report day, and a few signs reach your staff, each only as
 /// true as whoever gives it.
-fn offseason_week(w: &mut World, st: &SeatTeam, d: Date, away: &[(usize, f64)], seed: u64) {
+fn offseason_week(w: &mut World, st: &SeatTeam, d: Date, away: &[(usize, f64)], staff: bool, seed: u64) {
     if away.is_empty() {
         return;
     }
@@ -2740,7 +2778,12 @@ fn offseason_week(w: &mut World, st: &SeatTeam, d: Date, away: &[(usize, f64)], 
         }
         let noise = crate::world::season::key_uniform(seed ^ 0x51D, id as u64) * 2.0 - 1.0;
         let pick = crate::world::season::key_uniform(seed ^ 0x51E, id as u64);
-        if let Some(sg) = super::offseason::sign(st.tier, &p.player, &p.name.clone(), effort, noise, pick) {
+        let lifts = if staff { w.training.lifts_missed(id, d) } else { None };
+        // A summer the staff run says nothing before its first week is in.
+        if staff && lifts.is_none() {
+            continue;
+        }
+        if let Some(sg) = super::offseason::sign(st.tier, &p.player, &p.name.clone(), effort, noise, pick, lifts) {
             w.training.note(d, id, sg.dept, sg.text);
             shown += 1;
         }

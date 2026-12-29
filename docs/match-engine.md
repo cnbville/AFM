@@ -8146,10 +8146,77 @@ From the 6 to the 20 it is the throw into the end zone: as many go there as in r
 
 **Left.**
 
-- **Throws into the end zone from the 6 to the 20 are caught too often**: 48% to 50% from the 6 to the 10 (real 35%), 40% to 43% from the 11 to the 20 (31%). It is the largest part of the points over real.
+- **Throws into the end zone from the 6 to the 20 are caught too often**: 48% to 50% from the 6 to the 10 (real 35%), 40% to 43% from the 11 to the 20 (31%). It is the largest part of the points over real. Built 2026-12-29 (below, "Throws into the end zone, and throws to a covered man").
 - **The second cause, completions.** Too few throws go 0 to 4 yards (22%, real 27%) and too many 5 to 9 (27% to 30%, real 23%), and past the line 1.3 to 1.5 times as many are broken up as in real games (at 0 to 4 yards 12.9% against 8.0%). Too many receivers have a man within 0.75 yards as the ball arrives (16%, real 8.5%).
 - A tackled man is still down sooner than a real one (with his man 1.25 to 1.75 yards away half a second sooner at the middle), and falls forward for the yards in one go. So too many catches gain 2 to 4 after the catch (38%, real 25%) and too few nothing (22%, real 28%): real receivers go to the ground for the ball or step out, and the game's rarely do.
 - **Screens gain too much**, a little more than before: 11.2 yards after the catch at the NFL (10.6 before, real 9.5), and a receiver's screen off a fake 8 to 9.5 yards a play (7 to 8 before, real 5.5). The nightly test `screens` failed on this at FBS before; now it fails at the NFL first. The screens lane is queued.
 - NFL defenses show two deep safeties on 48% to 50% of dropbacks, real 41.5% (52% to 54% before the new call table).
 
 Every size is proposed, not confirmed. **Tool:** `catch_check`. **Test:** `crates/afm-tools-tests/tests/after_catch.rs`.
+
+## Throws into the end zone, and throws to a covered man (2026-12-29)
+
+**The question.** NFL throws into the end zone from the 6 to the 20 were caught too often. Red zone trips ended in touchdowns too often, and it was the largest part of the 1.3 points a team game over real.
+
+**How it is counted.** The game's end zone throws are those where the receiver is at the goal line or past it as the ball comes down, throwaways out on both sides. Counted so, real ones from the 6 to the 10 are caught 39% of the time. The 35% written before had throwaways in.
+
+**What real defenses do.** The end line is a twelfth defender. NFL safeties hold the goal line and let the end line take what is behind them, and everyone else stays between the receivers and the passer, since a ball over him runs out of room (coaches' own writing on red zone coverage: MatchQuarters on red zone Cover 2 man, American Football Monthly and Coaches Insider on goal-line zones). Passers answer with fades and corners thrown high and wide, which are caught about 3 times in 10 (PFF, and FTN's charting below). `data/real-world/end_zone.json` has it in numbers, from player tracking (2022) and FTN's charting (2022 to 2025).
+
+**Six causes, all at the player's level.** None is about the red zone alone. The end zone showed them because every throw there goes to a covered man.
+
+1. **The deep men backed up to the end line.** From the 6 to the 10 the deepest man in coverage stood 5.4 yards into the end zone at the snap and 7.9 at the throw. Real ones stand 0.6 and 2.6. He covered nobody, and nobody was in front of the receivers.
+2. **A man in front of the receiver counted no more than one behind him.** The catch read how near the ball a defender was and never which side he stood on. In real tracking, with a man within a yard and a half, throws in the field are caught 27% of the time when he is in front, 40% level and 53% behind. The game had 54%, 54% and 65%. In the end zone 64% of those defenders are in front (36% in the field).
+3. **Fades ran to the back line.** They came down 7.1 yards deep and 5.2 from the sideline. Real ones come down 3.7 deep and 2.1 from the sideline.
+4. **Nobody threw over a man in front.** The ball came in at the receiver's chest with a defender standing in the way.
+5. **A throw to a covered man was as accurate as one to an open man.** A short ball came down two and a quarter yards or more from the receiver 8% to 10% of the time whoever was on him; long ones missed nearly as real ones do. Real short ones: 32% with a man within 0.75 yards at the throw, 23% to 1.5 yards, 14% with nobody within 4. Real passers put it where only their man gets it, a small spot, and miss it more often.
+6. **An open man lost as much of a ball off target as a covered one.** Two to three yards off with nobody within 2.5 yards of him, a real receiver catches 75%; the game's caught 49%. With a man inside 1.5 yards real ones catch 27%, the game's 37%.
+
+**What was built** (`game/scrimmage.rs`; every size proposed, not confirmed):
+
+- **The end line covers what is behind them.** A deep man lines up and drops to at most halfway to the end line (`DEEP_LINEUP`). In coverage he stays over his man only as far back as he can still run while a lob hangs (`DEEP_ROOF`), and takes a man who goes past him there from underneath and on his side (`DEEP_UNDER`, `DEEP_CARRY`). It follows from where the end line is, so it fades out by itself as the ball moves away from the goal.
+- **The side he stands on counts** (`side_of`, `IN_FRONT`, `BEHIND`), for his hand on the ball and the contested catch, and the ball is read over its last 0.8 yards, since it passes the man in front before it gets there (`by_ball`, `BALL_IN`).
+- **The end zone fade** goes up the man and out to a spot by the sideline, and he waits for it there (`fade_spot`, `FADE_ROOM`, `FADE_SIDE`).
+- **The ball over the man in front** comes in just under the receiver's highest reach and can sail over him (`man_in_front`, `OVER_TOP`, `OVER_MISS`). Taller men and better jumpers get to more of them.
+- **The miss grows with a man on the receiver** (`TIGHT_MISS`), by a share of the passer's own miss, so an accurate one still misses less, and by the same yards at any range past 15 yards of flight (`TIGHT_FLIGHT`), since the spot is as small far away. Thrown to a man covered within 0.75 yards, short, medium and long balls now come down past two and a quarter yards 31%, 50% and 61% of the time (real 32%, 54%, 57%).
+- **An open man gathers a ball off target, a covered man goes through his man for it** (`LUNGE_FREE`, `STRETCH_FREE`, `STRETCH_COVERED`). Two to three yards off, open men now catch 55%. It pays for part of the completions the wider miss takes.
+- **Fewer breakups for that** (`TOUCH`, 2.1 to 0.9). A covered man's incompletions in the field were nearly all breakups, 13% of throws against a real 9%, because the ball always got there.
+
+**Throws into the end zone, NFL** (the same 6,000 test games, seed 3, before and after; throwaways out):
+
+| Thrown from | Caught before | Now | Real |
+|---|---|---|---|
+| The 1 to the 5 | 49.5% | 48.3% | 50.8% |
+| The 6 to the 10 | 47.0% | 43.2% | 38.9% |
+| The 11 to the 15 | 41.0% | 36.7% | 33.5% |
+| The 16 to the 20 | 35.7% | 30.3% | 34.5% |
+
+Passes short of the goal from the same spots are caught 66%, 69%, 70% and 68% of the time (66%, 71%, 71%, 69% before; real 70% to 74%).
+
+At FBS (1,500 games): 52%, 45%, 39% and 31% before, 46%, 39%, 35% and 27% now. High school: 49%, 43%, 34% and 29% before, 44%, 34%, 32% and 23% now, the last on 307 throws. There is no real count for either.
+
+**Whole games** (12 test leagues of 1,000 games a level, the same men and seeds on both sides, `docs/engine-baseline.md`):
+
+| A team game | NFL before | Now | Real | FBS before | Now | Real | FCS before | Now | Real | HS before | Now | Real |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Points | 23.7 | 23.4 | 22.5 | 26.8 | 26.8 | 27.0 | 27.5 | 27.3 | 26.3 | 25.5 | 25.4 | 25.2 |
+| Red zone trips that end in a touchdown | 61.6% | 59.5% | 56.2% | 67.7% | 65.8% | | 66.6% | 64.5% | | 68.9% | 67.2% | |
+| Completed | 61.7% | 61.0% | 64.9% | 57.2% | 56.1% | 60.6% | 56.3% | 55.2% | 59.4% | 53.9% | 53.2% | 56.3% |
+| Yards a pass | 6.93 | 6.89 | 7.09 | 7.33 | 7.32 | 7.29 | 7.23 | 7.24 | 7.04 | 7.52 | 7.54 | 7.85 |
+| Interceptions | 0.83 | 0.83 | 0.76 | 0.75 | 0.76 | 0.80 | 0.81 | 0.81 | 0.83 | 0.51 | 0.53 | 0.65 |
+
+The end zone is about half of the way to real and takes a third of the points over real. Completions fell by about one in a hundred at every level. They were short before, and the next lane's.
+
+**The tables.** What each call gains (`call_values.csv`) and the models behind completion, yards and pass rate over expected and the analysts' decisions were measured again. Not measured again: the roster table, the scheme fit and the usual man's jobs. The test of the usual man still passes, and the next engine lane (completions) moves all three.
+
+**Tried and not built.** A defender's hand in the catch at its real size (`HAND_IN` 0.55 for 0.32): a ball on target with a man within 0.75 yards is caught 60% of the time in the field and 54% in the end zone, real 42% and 38%, so the size is right, but the game throws twice as many of those as real passers do. It cost 1.1 completions in 100 at the NFL and 3 at high school for half a point in the end zone, so it belongs with the lane that thins out the covered throws. Open men gathering still more of what is off target: right by tracking too (49% caught, real 72%), and 1.4 points a team too many. A miss that grows by the same share at every range: long throws to a covered man came down off target 73% of the time (real 57%), and a second man on a receiver cost him nothing (the test `a_second_man_takes_something_away` caught it). More miss along the ball's line for every throw near a defender: caught as many. An aim farther off the defender: the same. Defenders who break to a point in front of the catch: more interceptions than real. A passer who trusts his arm less in the end zone (`END_ZONE_TRUST`): no change, since the throw comes before he looks elsewhere. The first sizes of cause 5 took NFL completions to 58.8% on the test's league and failed `match_engine`; the sizes came down, not the test, and cause 6 was found from what they left. A man defender who takes the inside away seven yards sooner: slants no harder to catch, everything else easier. Fades that come down farther from the lines: caught more often than real.
+
+**Left.**
+
+- **Slants into the end zone from the 6 to the 10 are still caught too often**: about 64%, real 49%. The man on him takes the inside away and the slant is still caught, so the cause is in the slant's own timing, not traced.
+- **Half of the end zone throws from the 6 to the 20 are fades and go routes** (real ones a quarter; corners and posts are a third of real throws and a seventh of the game's). That is the call and the read, not the catch.
+- **All over the field covered men still catch too many, open ones too few, and too many throws go to covered men** (16% come down with a man within 0.75 yards, real 8%). With a man within 0.75 yards as it comes down the game catches a little over half (real a third), with nobody within 2.5 yards 76% (real 84%). It is the same shape at every level, and the next lane's (completions).
+- The passer throws into the end zone from inside the 10 after 2.1 seconds, real 2.6, and throws it away half as often as real ones (4%, real 8%).
+- Breakups in the end zone fell under real (12% of throws, real 19%): what falls incomplete there now sails out or over more often than a hand gets to it.
+- From the 16 to the 20 they are now caught a little too seldom (30%, real 35%).
+
+**Test:** `crates/afm-tools-tests/tests/end_zone.rs`. **Real numbers:** `data/real-world/scripts/end_zone.py`.

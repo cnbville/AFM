@@ -607,6 +607,7 @@ fn league_men(w: &mut World, d: Date) {
 fn plan(w: &mut World, d: Date) {
     if d.weekday() == Weekday::Mon {
         timed("training", || crate::training::week::monday(w, d));
+        timed("classes", || super::classes::week(w, d));
         // Men who left football keep only what their record reads (memory
         // diet item 6) until the year's cleanup drops them.
         w.leavers_compact();

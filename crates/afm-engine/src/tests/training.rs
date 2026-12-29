@@ -516,6 +516,7 @@ fn college_players(n: usize, seed: &str) -> Vec<Player> {
 /// cut leaves most of them unprepared.
 #[test]
 fn an_average_week_leaves_the_two_deep_prepared() {
+    use crate::training::attend::{self, Shape};
     use crate::training::prep::{self, Status, WORDS, game_factor, prep_week, read};
     let (_, m, _, nk) = game_week(2024, 5);
     let pw = prep_week(&nk, &nk, false, false);
@@ -527,8 +528,10 @@ fn an_average_week_leaves_the_two_deep_prepared() {
         let mut f = Vec::new();
         for (k, p) in players.iter().enumerate() {
             let role = if k % 2 == 0 { Role::Starter } else { Role::Backup };
+            let on = Shape::of(&nk, role, false, 1.0);
+            let went = attend::roll(p.id, attend::ordinary(p).now, on.on, on.lifts, key);
             let x =
-                read(p, &pw.r[role as usize], pw.game, pw.test, pw.days, Status::Full, Tier::College, 2024, 2.0, key);
+                read(p, &pw.r[role as usize], pw.game, pw.test, pw.days, Status::Full, Tier::College, 2024, 2.0, went);
             n[x.word as usize] += 1;
             f.push(game_factor(x.word));
         }

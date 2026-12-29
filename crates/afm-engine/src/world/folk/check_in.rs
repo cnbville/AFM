@@ -98,7 +98,7 @@ pub fn topic_of(c: Cause) -> Topic {
         Cause::Mood(Reason::JobWon) => Topic::Point(Point::WonJob),
         Cause::Mood(Reason::ArrestShame | Reason::ArrestAnger) => Topic::Point(Point::Arrest),
         Cause::Mood(Reason::PromiseBroken) => Topic::Point(Point::PromiseBroken),
-        Cause::Mood(Reason::Discipline) => Subject::Behavior.into(),
+        Cause::Mood(Reason::Discipline) | Cause::Skipped(_) => Subject::Behavior.into(),
         Cause::Mood(Reason::Praise | Reason::PromiseKept) | Cause::Scholarship => Subject::Role.into(),
         Cause::Mood(_) => Subject::Team.into(),
         Cause::Grades => Topic::Point(Point::Grades),

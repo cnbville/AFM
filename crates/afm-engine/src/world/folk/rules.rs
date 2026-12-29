@@ -21,8 +21,9 @@ use super::{Team, offfield, player_link};
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::player::{PlayingTime, Trait};
 use crate::same::Same;
+use crate::world::classes::heed;
 use crate::world::storylines::decided::{self, Why};
-use crate::world::{Stage, World};
+use crate::world::{Person, Stage, World};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RuleKind {
@@ -120,6 +121,11 @@ impl RuleKind {
     /// grade check runs, never a break (TD13).
     pub fn broken(self) -> bool {
         self != RuleKind::Grades
+    }
+    /// Class and study hall: what he does about it is on his attendance
+    /// record (`world::classes`).
+    pub fn school(self) -> bool {
+        matches!(self, RuleKind::Class | RuleKind::StudyHall)
     }
     /// How serious a break of it is, 1 (small) to 3.
     fn weight(self) -> u8 {
@@ -548,6 +554,12 @@ fn ai_week(w: &mut World, d: Date) {
         e.1 = year;
         let p = &mut w.people[i];
         p.mood = (p.mood - 0.05 * resp.severity() as f32 / 3.0).max(-1.0);
+        if kind.school()
+            && level == Level::College
+            && let Some(c) = t.head_coach(w)
+        {
+            heed::told(w, id, resp.severity(), c);
+        }
         let mut until = None;
         match resp {
             Response::Fine => {
@@ -629,16 +641,8 @@ fn team_week(w: &World, t: Team, d: Date, seat: Option<Team>, year: i32) -> Vec<
         if super::roll(w, 0xA180 ^ d.0 as u64, id as u64) as f32 > see {
             continue;
         }
-        let tot: f32 = kinds.iter().map(|x| x.1 as f32).sum();
-        let mut u = super::roll(w, 0xA17F ^ d.0 as u64, id as u64) as f32 * tot;
-        let mut kind = kinds[0].0;
-        for (k, s) in &kinds {
-            if u < *s as f32 {
-                kind = *k;
-                break;
-            }
-            u -= *s as f32;
-        }
+        let u = super::roll(w, 0xA17F ^ d.0 as u64, id as u64) as f32;
+        let Some(kind) = which(&w.people[i], level, &kinds, d, u) else { continue };
         let prior = w.folk.ai_priors.get(&id).filter(|x| x.1 >= year - 1).map_or(0, |x| x.0);
         let shift = if disc >= 14.0 {
             1
@@ -667,6 +671,33 @@ fn team_week(w: &World, t: Team, d: Date, seat: Option<Team>, year: i32) -> Vec<
         acts.push((t, i, kind, resp));
     }
     acts
+}
+
+/// Which rule a man broke in the week before Monday `d`: by how strict the
+/// book is on each (strict rules catch more). In college class and study
+/// hall come from his attendance record (`world::classes`): only a man who
+/// skipped them broke those, the more the likelier. None when nothing in the
+/// book fits him.
+pub(crate) fn which(p: &Person, level: Level, kinds: &[(RuleKind, u8)], d: Date, u: f32) -> Option<RuleKind> {
+    let (class, hall) = crate::world::classes::against_usual(p, d.add(-7));
+    let weight = |&(k, s): &(RuleKind, u8)| {
+        f32::from(s)
+            * match k {
+                RuleKind::Class if level == Level::College => class as f32,
+                RuleKind::StudyHall if level == Level::College => hall as f32,
+                _ => 1.0,
+            }
+    };
+    let mut u = u * kinds.iter().map(weight).sum::<f32>();
+    let mut last = None;
+    for x in kinds.iter().filter(|x| weight(x) > 0.0) {
+        last = Some(x.0);
+        if u < weight(x) {
+            break;
+        }
+        u -= weight(x);
+    }
+    last
 }
 
 /// A case whose meeting closed with no ruling gets a meeting again: before
@@ -777,19 +808,8 @@ fn your_week(w: &mut World, d: Date) {
         }
         // Which rule: weighted by the book (strict rules catch more).
         let kinds: Vec<(RuleKind, u8)> = book.rules.iter().copied().filter(|x| x.0.at(level) && x.0.broken()).collect();
-        if kinds.is_empty() {
-            continue;
-        }
-        let tot: f32 = kinds.iter().map(|x| x.1 as f32).sum();
-        let mut u = super::roll(w, 0x7B1F ^ d.0 as u64, id as u64) as f32 * tot;
-        let mut kind = kinds[0].0;
-        for (k, s) in &kinds {
-            if u < *s as f32 {
-                kind = *k;
-                break;
-            }
-            u -= *s as f32;
-        }
+        let u = super::roll(w, 0x7B1F ^ d.0 as u64, id as u64) as f32;
+        let Some(kind) = which(&w.people[i], level, &kinds, d, u) else { continue };
         let seen = super::roll(w, 0x7B20 ^ d.0 as u64, id as u64) as f32 <= see;
         if !seen {
             // Your staff missed it, but the teammates who were there know
@@ -1241,7 +1261,7 @@ pub(crate) fn carry_out(
     // (coach and player bonds, section 6). A dismissal leaves him.
     // (An assistant's head coach ruled: the moment is his. One he heard
     // from the TV, `podium.rs`, is no standing by him.)
-    let ruler = w.your_boss().or(w.career.as_ref().map(|k| k.coach));
+    let ruler = heed::ruler(w);
     if let Some(me) = ruler {
         if resp == Response::Dismiss {
             super::bonds::left_him(w, id, Some(me), super::bonds::What::Cut);
@@ -1376,6 +1396,13 @@ pub(crate) fn carry_out(
     match over {
         Over::Rule(kind, _) => {
             let (date, kind) = (w.today, *kind);
+            // Back to class, as far as he listens (`classes::heed`).
+            if kind.school()
+                && level == Level::College
+                && let Some(by) = ruler
+            {
+                heed::told(w, id, resp.severity(), by);
+            }
             keep(w, Ruling { date, id, kind, response: resp, star, held: 0 });
         }
         Over::Arrest { charge, case, court, held } => {

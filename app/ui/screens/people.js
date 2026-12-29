@@ -256,7 +256,7 @@ async function ppRules() {
     const grades = k.key === "grades";
     const sw = stSwitch(`aria-label="${esc(k.name)}"`, grades ? gradeLevels : levels, grades ? g.setting : k.strict, (v) => `data-act="pprule" data-k="${k.key}" data-v="${v}"`);
     const who = grades && g.setting ? `<div class="small">Who decides who sits ${stSwitch('aria-label="Who decides who sits"', [[0, "Academic support"], [1, "You"]], g.you ? 1 : 0, (v) => `data-act="ppgradesyou" data-v="${v}"`)}</div>` : "";
-    return `<div class="pp-rule ${k.strict ? "on" : ""}"><div><b>${esc(k.name)}</b><p class="muted small">${esc(k.about)}</p>${who}</div>${sw}</div>`;
+    return `<div class="pp-rule ${k.strict ? "on" : ""}"><div><b>${esc(k.name)}</b><p class="muted small">${esc(k.about)}</p>${k.now ? `<p class="small">${esc(k.now)}</p>` : ""}${who}</div>${sw}</div>`;
   }).join("");
   const gradeRows = (rows, sit) => rows.map((x) => `<div class="item"><span class="when">${sit ? `since ${esc(x.since)}` : "Flagged"}</span><span>${rich(x.link)}${x.how ? `: ${esc(x.how)}` : ""}${g.you ? ` <a class="link small" data-act="ppgradepull" data-id="${x.id}" data-sit="${sit ? 0 : 1}">${sit ? "Back to practice" : "Sit him"}</a>` : ""}</span></div>`).join("");
   const gradesPanel = g.setting
