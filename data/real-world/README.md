@@ -605,6 +605,15 @@ Holes (each also in `index.json` under `holes`, with the inventory areas it leav
 Checks that differ from the code (results-changing, so not changed here): Christmas Day NFL games 1999 (1, code 0) and 2004 (2, code 0) in `world/nfl_year.rs`; the college holiday games in `world/schedule.rs` (71 of 134 pair-years agree: Texas v Texas A&M was Black Friday 2001-2007, the Egg Bowl was a Saturday 2014-2016 and 2020, Oregon v Oregon State and Toledo v Bowling Green were rarely Black Friday); NFL number 0 came in 2023, not 2024 (`stories/numbers.rs`). The trade deadline weeks in `calendar/anchors.rs` agree.
 
 
+### career_order.json (does the draft's order hold, and who starts)
+
+- Made by `scripts/career_order.py` (its head names the downloads) on 2026-12-28: nflverse's snap counts, draft picks and players. A starter plays half his side's snaps over a season, missed games included. The front seven is one group, since the lists call edge rushers ends one year and linebackers the next. `tools/gen2/order.py` reads a world the same way.
+- What it says: the pick tells the snaps of a man's first year at 0.61 and of his fifth at 0.47, 63 of 100 starters start again the next year, and the undrafted share of starters fell from 16 in 100 (2013-2018) to 8 to 11 (2022-2025). The rows "a year younger" say what youth is worth beyond the pick: men a year younger at the same pick play 2.6 more of a side's snaps in 100 in years 2 to 4, give or take 0.6.
+
+### recruit_stars.json (where pros stood as recruits)
+
+- Made by `scripts/recruit_stars.py` (its head names the downloads) on 2026-12-28: of NFL picks, first-rounders, starter seasons, Pro Bowls and All-Pro selections of the drafts of 2014 to 2022, how many in 100 were five-, four-, three- and lower-star recruits on ESPN's scale. Matched by name; undrafted men are not in it.
+
 ### undrafted_breakouts.json (undrafted men who break out)
 
 - Made by `scripts/undrafted_breakouts.py` (its head names the downloads) on 2026-12-26: nflverse's players, draft picks, weekly rosters and snap counts, and the All-Pro and Pro Bowl lists on Wikipedia (CC BY-SA). Kickers, punters and long snappers are left out unless a name says otherwise.
