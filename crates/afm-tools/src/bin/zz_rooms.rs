@@ -19,6 +19,7 @@ fn main() {
     // [pos][expiring][good]: n, stayed, elsewhere, unsigned at the draft, unsigned at kickoff
     let mut tab = [[[[0u32; 5]; 2]; 2]; 14];
     let mut end = false;
+    let mut seen: std::collections::HashMap<usize, usize> = Default::default();
     while !end {
         if w.today.add(1) == w.dates.tag_window_open {
             rows.clear();
@@ -38,6 +39,12 @@ fn main() {
             }
         }
         w.advance_day();
+        for i in 0..w.people.len() {
+            if w.people[i].player.position != Position::QB || w.people[i].pro.is_none() { continue; }
+            let n = w.people[i].notes.len();
+            let was = seen.insert(i, n).unwrap_or(n);
+            if n > was && market::qtr(&w, i) { for s in &w.people[i].notes[was..] { println!("N {} {} {s}", w.today, w.people[i].player.id); } }
+        }
         let draft = w.today == w.dates.draft[0].date;
         if draft || w.today == w.dates.nfl_kickoff {
             for r in rows.iter().filter(|r| r.age < 35) {
