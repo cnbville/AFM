@@ -3,6 +3,7 @@
 //! staff is decided the AI's way.
 
 use crate::attributes::Attr;
+use crate::positions::Position;
 use crate::same::Same;
 use crate::world::front_office::{self as fo, Duty, Owner, deals, nfl, roster};
 use crate::world::pro::{self, Status, money};
@@ -1069,6 +1070,55 @@ fn the_draft_hears_the_coaches_calls() {
         pos.name(),
         total
     );
+}
+
+/// A pro who once left college early keeps that plan on his record, and his
+/// coaches see him all the same (thread "Draft fewer first-round
+/// quarterbacks", 2026-12-28). They didn't: a quarter of the NFL was missing
+/// from its own coaches' calls, so a star's backup read as the starter and
+/// his club drafted for a job that was filled.
+#[test]
+fn coaches_see_the_pros_who_left_college_early() {
+    use crate::world::folk::roster_call;
+    use crate::world::pro::scouts::Board;
+    use crate::world::recruiting::{DraftRun, draft_value};
+    let (mut w, you) = nfl_world();
+    let marks = roster_call::LevelMarks::nfl(&w);
+    let clubs: Vec<usize> = (0..w.clubs.len()).filter(|&t| crate::world::franchise::active_in(&w, t, w.year)).collect();
+    let read = |w: &World| -> Vec<_> {
+        let calls = |&t: &usize| roster_call::club_calls_at(w, t, Some(&marks));
+        clubs.iter().flat_map(calls).map(|c| (c.i, c.job, c.place, c.mv)).collect()
+    };
+    let before = read(&w);
+    let needs: Vec<_> = clubs.iter().map(|&t| pro::coaches_needs(&w, t, Some(&marks))).collect();
+    for &t in &clubs {
+        for i in w.clubs[t].roster.clone() {
+            w.people[i].cal.declare_plan = Some(true);
+        }
+    }
+    assert_eq!(before, read(&w), "a pro's old plan for the draft changed his coaches' calls");
+    let after: Vec<_> = clubs.iter().map(|&t| pro::coaches_needs(&w, t, Some(&marks))).collect();
+    assert_eq!(needs, after);
+
+    // And a club with its franchise quarterback hears no call for another.
+    let t = *clubs.iter().find(|&&t| t != you).unwrap();
+    let i = (0..w.people.len())
+        .find(|&i| w.people[i].player.position == Position::QB && !w.clubs[t].roster.contains(&i))
+        .expect("a quarterback to draft");
+    let mut boards = vec![Board::default(); w.clubs.len()];
+    boards[t].grade.insert(i, 84.0);
+    let mut run = DraftRun {
+        year: w.year,
+        board: vec![(t, 1)],
+        pool: vec![(i, 84.0)],
+        boards,
+        next: 1,
+        franchise: vec![true; w.clubs.len()],
+        ..Default::default()
+    };
+    let alone = draft_value(&w, &run, t, i, 1).unwrap();
+    run.called = vec![pro::Called { club: t, pos: Position::QB, i, starter: true, need: 3.0 }];
+    assert_eq!(alone, draft_value(&w, &run, t, i, 1).unwrap());
 }
 
 /// Gap 3 (12-22 gap read): a man the league hasn't seen play is worth his

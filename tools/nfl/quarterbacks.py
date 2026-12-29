@@ -21,7 +21,7 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 REAL = os.path.join(HERE, "..", "..", "data", "real-world")
 sys.path.insert(0, os.path.join(REAL, "scripts"))
-from qb_careers import by_round, drafted_again, same_man  # noqa: E402
+from qb_careers import by_round, drafted_again, same_man, springs, who_drafts  # noqa: E402
 
 JOBS = {"QB": 1, "OT": 2}
 SLOTS = [(1, 10), (11, 32), (33, 64), (65, 105), (106, 300), (0, 0)]
@@ -47,6 +47,8 @@ def main():
     d = pd.read_csv(sys.argv[1])
     lo, hi = int(sys.argv[2]), int(sys.argv[3])
     every = d[(d.pos == "QB") & (d["round"] > 0)].drop_duplicates("id").rename(columns={"entry": "season"})
+    passers = d[(d.pos == "QB") & (d.team >= 0)].assign(age=d.year - d.born).fillna({"epa": 0})
+    passers = passers.rename(columns={"year": "season", "id": "player_id", "team": "recent_team"})
     d = d[d.year.between(lo, hi)].copy()
     d["nfl"] = d.year - d.entry + 1
     d["age"] = d.year - d.born
@@ -95,6 +97,12 @@ def main():
             print("Clubs with a first-round quarterback that took another in rounds 1-3 one, two and three drafts later")
             print("  the world    " + "  ".join(f"{a} of {b}" for a, b in drafted_again(men.assign(team=men.club), last=hi)))
             print("  real         " + "  ".join(f"{a} of {b}" for a, b in again))
+            print("Clubs that took a quarterback in round one, by the man they had: his place among the clubs' passers on")
+            print("his last three seasons, and his age; the world | real")
+            world = springs(passers[passers.season.between(lo - 3, hi - 1)], men.assign(team=men.club))
+            took = next(v for k, v in career.items() if k.startswith("clubs that took"))
+            for (k, (a, b)), (c, e) in zip(who_drafts(world[world.season >= lo]).items(), took.values()):
+                print(f"  {k:46}{a:5.0f} of {b:3}{100 * a / max(b, 1):6.1f}   |{c:5.0f} of {e:3}{100 * c / max(e, 1):6.1f}")
         print("Overall beside the usual starter's, by pick and NFL year, on 5 September")
         for a, b in SLOTS:
             g = rated[rated.slot.between(a, b)]
