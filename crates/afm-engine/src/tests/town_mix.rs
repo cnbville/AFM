@@ -14,13 +14,14 @@ fn schools() -> World {
 fn towns_hold_their_states_mix() {
     let w = schools();
     let towns = town_mix::all(&w.high_schools, &w.states);
-    // White, Black, Hispanic, Pacific Islander, Asian: a lineman, a back, a
-    // kicker and an unlikely one.
+    // White, Black, Hispanic, Pacific Islander, Asian: an ordinary boy, a
+    // corner, a kicker, a boy from the Southwest and a college lineman.
     let kinds = [
         [0.60, 0.25, 0.12, 0.01, 0.02],
         [0.08, 0.90, 0.015, 0.004, 0.001],
         [0.90, 0.01, 0.07, 0.01, 0.01],
-        [0.2, 0.2, 0.2, 0.2, 0.2],
+        [0.30, 0.05, 0.60, 0.01, 0.04],
+        [0.45, 0.50, 0.01, 0.03, 0.01],
     ];
     let (mut sum, mut n) = (0.0, 0);
     for (s, mix) in towns.iter().enumerate() {
@@ -39,7 +40,7 @@ fn towns_hold_their_states_mix() {
             for g in 0..5 {
                 let off = got[g] / total - want[g];
                 (sum, n) = (sum + off.abs(), n + 1);
-                assert!(off.abs() < 0.02, "{} group {g}: {want:?} came out {off:+.3} off", w.states[s].code);
+                assert!(off.abs() < 0.015, "{} group {g}: {want:?} came out {off:+.3} off", w.states[s].code);
             }
         }
     }
