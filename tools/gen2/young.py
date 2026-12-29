@@ -50,6 +50,20 @@ def pool(jan, first, last):
     return pd.DataFrame(rows).T
 
 
+def entrants(jan, d, first, last):
+    """Who puts his name in, by years out: men a draft and how many of them
+    nobody picks. Real: 63 to 100 underclassmen a draft from 2022 to 2026."""
+    d = d[d.year.between(first, last)].copy()
+    d["out"] = d.year - d.id.map(jan.drop_duplicates("id").set_index("id")["class"])
+    went = jan[jan.level == "NFL"].drop_duplicates("id", keep="last").set_index("id")
+    d["picked"] = (d.id.map(went.drafted) == d.year) & (d.id.map(went["pick"]).fillna(0) > 0)
+    rows = {}
+    for name, g in (("3 or fewer", d[d.out <= 3]), ("4", d[d.out == 4]), ("5 or more", d[d.out >= 5])):
+        rows[name] = {"men a draft": len(g) / d.year.nunique(), "not picked, in 100": 100 * (1 - g.picked.mean()),
+                      "of the picks, in 100": 100 * g.picked.sum() / d.picked.sum()}
+    return pd.DataFrame(rows).T
+
+
 def worth(jan, d, c, first, last):
     """Points of grade a year of youth is worth: his rating and his snaps
     three and four years on, on his grade and his age that day."""
@@ -111,6 +125,8 @@ if __name__ == "__main__":
         p = pool(jan, first, last)
         print(f"\n== {name}: the best a draft could take\n{p.round(1).to_string()}", flush=True)
         if d is not None and len(d):
+            e = entrants(jan, d, first, last)
+            print(f"\n== {name}: who puts his name in, by years out\n{e.round(1).to_string()}", flush=True)
             for k, f in (("a year of youth", worth), ("the undrafted who start", left)):
                 x = f(jan, d, c, first, last)
                 (worths if f is worth else lefts).append(x)
