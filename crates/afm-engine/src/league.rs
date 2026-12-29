@@ -100,16 +100,6 @@ pub fn leave_chance(pos: Position, age: f64) -> f64 {
     0.19 + 0.22 / (1.0 + (-(past + 0.7) / 0.8).same_exp())
 }
 
-/// The men a real club keeps at a position on its 53. A club dresses two
-/// quarterbacks and fewer than half keep a third: 2.47 a club on opening day,
-/// 2017-2025 (`data/real-world/draft_demand.json`, `places`). Counting three
-/// jobs a club put quarterbacks at 6.4% of the places clubs draft for, against
-/// 4.5% on the real rosters, and lifted every quarterback in a class. The
-/// other positions keep about the places of a depth chart ([`depth_slots`]).
-fn places_kept(pos: Position) -> f64 {
-    if pos == Position::QB { 2.47 } else { depth_slots(pos).roster as f64 }
-}
-
 /// Practice squad places per team.
 pub const PRACTICE_SQUAD: usize = 16;
 
@@ -192,12 +182,10 @@ impl Team {
     /// those that stand empty, and the chance each man holding one is gone
     /// ([`leave_chance`]).
     pub fn openings(&self, pos: Position) -> f64 {
-        let places = places_kept(pos);
+        let places = depth_slots(pos).roster;
         let held = self.roster_ratings(pos);
-        // A place half the clubs keep counts half.
-        let counts = |k: usize| (places - k as f64).clamp(0.0, 1.0);
-        let empty = (places - held.len() as f64).max(0.0);
-        empty + held.iter().enumerate().map(|(k, &(_, age))| counts(k) * leave_chance(pos, age as f64)).sum::<f64>()
+        let empty = places.saturating_sub(held.len()) as f64;
+        empty + held.iter().take(places).map(|&(_, age)| leave_chance(pos, age as f64)).sum::<f64>()
     }
 
     /// Weakest starter at a position (the spot a team most wants to fill): his rating and age.

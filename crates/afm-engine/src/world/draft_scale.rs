@@ -155,12 +155,6 @@ pub struct Worth {
     pub need: f64,
 }
 
-/// Whether a club's `need` at quarterback says it has its franchise one
-/// (`career::FRANCHISE_NEED`, a point of slack for what else moves a need).
-fn has_franchise(need: f64) -> bool {
-    need <= crate::career::FRANCHISE_NEED + 1.0
-}
-
 /// [`Worth`] at a pick. `need` is the club's need at his position in grade
 /// points (`career::need_at`), `style` how far its GM drafts for need (1 the
 /// typical one).
@@ -168,7 +162,7 @@ pub fn worth(pos: Position, g: f64, round: u32, pick: u32, need: f64, style: f64
     // A quarterback's premium is about need: a team happy with its starter
     // doesn't spend a first-round pick on another.
     // At the very top any team without a franchise QB takes the best one.
-    let top_qb = if has_franchise(need) { 0.0 } else { clamp(1.0 - (pick as f64 - 1.0) / 8.0, 0.0, 1.0) };
+    let top_qb = clamp(1.0 - (pick as f64 - 1.0) / 8.0, 0.0, 1.0);
     let qb_gate = if pos == Position::QB { clamp((need + 2.0) / 4.0, 0.2, 1.0).max(top_qb) } else { 1.0 };
     let position = position_value(pos, g) * round_weight(round) * qb_gate;
     // At the very top, a great player at a lesser position is worth less than
@@ -198,7 +192,7 @@ const QB_SCARCITY: f64 = 1.0;
 /// (`career::need`'s -8). The other positions have a market, so a club that
 /// misses one signs a veteran instead.
 pub fn franchise_chance(best: f64, next: f64, round: u32, need: f64) -> f64 {
-    if round > 2 || has_franchise(need) {
+    if round > 2 || need <= -7.0 {
         return 0.0;
     }
     let at = |x: f64| x + position_value(Position::QB, x) * round_weight(round);
