@@ -1601,7 +1601,7 @@ pub const FRANCHISE_NEED: f64 = -8.0;
 /// 0.21 a draft against 0.19 (2007-2026), so late his job is only not open,
 /// like any other good starter's. One a night is enough.
 pub fn franchise_need_in_round(round: u32, made: usize) -> f64 {
-    if drafts_starters(round) || made > 0 || round > 0 { FRANCHISE_NEED } else { NEED_FLOOR }
+    if drafts_starters(round) || made > 0 { FRANCHISE_NEED } else { NEED_FLOOR }
 }
 
 /// The rating points short of the line that make a point of need.
