@@ -764,7 +764,14 @@ fn worth_clean(w: &World, t: usize, i: usize, word: f64, one_year: bool) -> (f64
     let better = ahead(w, t, i, view);
     let need = crate::career::need(&w.nfl[t], pos);
     if better < slots.starters {
+        let hole = hole_without(w, t, i, view);
+        let own = hole.is_some() && crate::career::knob("HOLE", 1.0) > 0.0;
+        let need = if own { hole.unwrap().0 } else { need };
         apy *= 1.0 + 0.05 * need.clamp(0.0, 3.0);
+        if own {
+            let going = market_price(w, pos, market_grade(w, pos, cons), credited, age);
+            apy += (going - apy).max(0.0) * hole.unwrap().1 * crate::career::knob("HOLE", 1.0);
+        }
     } else if pos == Position::QB && better == 1 {
         // The backup quarterback plays when the starter is hurt: a fifth of
         // starts go to someone other than the week 1 starter (nflverse
@@ -794,6 +801,42 @@ fn worth_clean(w: &World, t: usize, i: usize, word: f64, one_year: bool) -> (f64
         apy *= 1.0 + 0.1 * o.owner.pr;
     }
     (view, apy.max(money::minimum(year, credited)), rel)
+}
+
+/// What club `t` would be left with at his position without its own man `i`:
+/// the need it would read there, and the share of a starting job he fills
+/// (0 when the next man is as good, 1 when only he stands between the club
+/// and an empty job). None for a man who isn't on its chart.
+///
+/// The men whose deals run out before he could be replaced don't count
+/// (`handshake::stays`).
+pub(crate) fn hole_without(w: &World, t: usize, i: usize, view: f64) -> Option<(f64, f64)> {
+    use crate::career::{NEED_CAP, NEED_FLOOR, NEED_STEP, STARTER_LINE};
+    let pos = w.people[i].player.position;
+    let chart = w.nfl[t].depth.get(pos.index())?;
+    if !chart.iter().any(|m| m.id == Some(i as u32)) {
+        return None;
+    }
+    let closed = !fo::deals::window_open(w);
+    let year = super::handshake::first_year(w);
+    let mut held: Vec<f64> = chart
+        .iter()
+        .filter(|m| m.on_roster() && m.id != Some(i as u32))
+        .filter(|m| !closed || m.id.is_none_or(|j| super::handshake::stays(w, j as usize, year)))
+        .map(|m| m.rating)
+        .collect();
+    held.sort_by(|a, b| b.same_cmp(a));
+    let starters = depth_slots(pos).starters;
+    let need = |last: Option<f64>| last.map_or(NEED_CAP, |r| clamp((STARTER_LINE - r) / NEED_STEP, NEED_FLOOR, NEED_CAP));
+    let without = need(starters.checked_sub(1).and_then(|k| held.get(k)).copied());
+    // One of the jobs is empty even with him: he fills one all the same.
+    if held.len() + 1 < starters {
+        return Some((without, 1.0));
+    }
+    // With him: he pushes the last starter out, or takes the last job.
+    let above = if starters >= 2 { held.get(starters - 2).copied() } else { Some(view) };
+    let with = need(above.map(|a| a.min(view).max(held.get(starters - 1).copied().unwrap_or(0.0))));
+    Some((without, clamp((without - with) / (NEED_CAP - NEED_FLOOR), 0.0, 1.0)))
 }
 
 // --- The ideal package and offers ------------------------------------------------------------------
@@ -1182,6 +1225,22 @@ pub(crate) fn make_offer(
     committed: f64,
     cap_year: i32,
 ) -> Option<Offer> {
+    offer_with(w, t, i, ideal, days, committed, cap_year, false)
+}
+
+/// [`make_offer`], or the offer the club would make with the room for it
+/// (`any_room`).
+#[allow(clippy::too_many_arguments)]
+fn offer_with(
+    w: &World,
+    t: usize,
+    i: usize,
+    ideal: &Ideal,
+    days: i32,
+    committed: f64,
+    cap_year: i32,
+    any_room: bool,
+) -> Option<Offer> {
     let year = w.year;
     let (view, walk, years) = bid(w, t, i, ideal, cap_year);
     if walk < ideal.apy * 0.72 {
@@ -1229,7 +1288,7 @@ pub(crate) fn make_offer(
         let room = space(w, t, cap_year);
         room >= bill && room - super::late::class_money(w, t, cap_year) >= bill
     };
-    if !fits && !(better < slots.starters && super::late::stretches(w, t, cap_year) && super::late::reach(w, t) >= bill)
+    if !any_room && !fits && !(better < slots.starters && super::late::stretches(w, t, cap_year) && super::late::reach(w, t) >= bill)
     {
         return None;
     }
@@ -1579,7 +1638,7 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
         if let Some(x) = fo::nfl::seat_offer(w, i, &ideal, former) {
             offers.push(x);
         }
-        if qtr(w, i) && (days < 3 || days % 14 == 0 || days == 60) {
+        if qtr(w, i) && (days == 2 || days == 42) {
             let m = |x: f64| x / money::price_cap(year) * 100.0;
             let walks: Vec<String> = teams.iter().map(|&t| { let (v, k, _) = bid(w, t, i, &ideal, year); format!("{t}:{:.0}/{}{}", m(k), ahead(w, t, i, v), if space(w, t, year) < ideal.apy * 0.72 { "x" } else { "" }) }).collect();
             println!("T {} mkt {} age{} ovr{:.1} cons{:.1} ideal{:.1}x{} offers[{}] walks[{}]", w.today, w.people[i].player.id, w.people[i].player.age, w.people[i].player.overall(), consensus(w, i), m(ideal.apy), ideal.years, offers.iter().map(|(o, s)| format!("{}:{:.1}@{s:.2}{}", o.team, m(o.apy), if o.start { "s" } else { "" })).collect::<Vec<_>>().join(" "), walks.join(" "));
@@ -1869,6 +1928,10 @@ fn expiring(w: &World) -> Vec<(usize, usize)> {
     v
 }
 
+/// The part of a starting job a man must fill for his club to clear cap
+/// room for his new deal, as it does for a tag. Proposed, not confirmed.
+const KEEP_HOLE: f64 = 0.5;
+
 /// The team talks with its own expiring players before the market (topic
 /// 4): its offer against his ideal, with his loyalty and trust in the
 /// team. At 85% he re-signs; otherwise he waits for the tag decision or
@@ -1877,6 +1940,7 @@ fn expiring(w: &World) -> Vec<(usize, usize)> {
 /// a team that wants him keeps him.
 pub(crate) fn resign_talks(w: &mut World, d: Date, deadline: bool) {
     let year = w.year;
+    let mut marks: Option<LevelMarks> = None;
     for (t, i) in expiring(w) {
         // Your own players are yours to re-sign (lane 10), and one you're
         // talking to while your staff runs contracts (SC6).
@@ -1909,7 +1973,23 @@ pub(crate) fn resign_talks(w: &mut World, d: Date, deadline: bool) {
             continue;
         }
         let mut id = ideal(w, i, d);
-        let Some(o) = make_offer(w, t, i, &id, 30, 0.0, year) else { if qtr(w, i) { println!("T {} resign-nooffer {} ideal{:.1}", w.today, w.people[i].player.id, id.apy / money::price_cap(year) * 100.0); } continue };
+        let mut offer = make_offer(w, t, i, &id, 30, 0.0, year);
+        if offer.is_none() && year >= 1993 && crate::career::knob("ROOM", 1.0) > 0.0 && hole_without(w, t, i, view).is_some_and(|h| h.1 >= KEEP_HOLE) {
+            if let Some(o) = offer_with(w, t, i, &id, 30, 0.0, year, true) {
+                let mut id = id;
+                id.best = Some(agent_read(w, i, t, &id, year));
+                let g = goals(w, i);
+                let bar = if deadline { 0.82 } else { 0.85 } + 0.12 * g.money * (1.0 - g.loyalty);
+                if score(w, i, &o, &id, Some(t)) >= bar {
+                    let bill = first_hit(w, i, &o, year);
+                    let m = marks.get_or_insert_with(|| LevelMarks::nfl(w));
+                    clear_room(w, t, d, true, bill, true, Some(m));
+                    offer = make_offer(w, t, i, &id, 30, 0.0, year);
+                    println!("T {} clear {} {:?} t{t} bill{:.1} space{:.1} {}", w.today, w.people[i].player.id, w.people[i].player.position, bill / money::price_cap(year) * 100.0, space(w, t, year) / money::price_cap(year) * 100.0, offer.is_some());
+                }
+            }
+        }
+        let Some(o) = offer else { if qtr(w, i) { println!("T {} resign-nooffer {} ideal{:.1}", w.today, w.people[i].player.id, id.apy / money::price_cap(year) * 100.0); } continue };
         id.best = Some(agent_read(w, i, t, &id, year));
         let s = score(w, i, &o, &id, Some(t));
         // A money-minded player with no tie to the team wants to see what

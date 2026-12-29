@@ -145,6 +145,7 @@ jobs:
         env:
           CHECK: ${{ inputs.check }}
           DRAFTS: ${{ inputs.drafts }}
+          RUNS: ${{ inputs.runs }}
           GAMES: ${{ inputs.games }}
           SEASONS: ${{ inputs.seasons }}
         run: |
@@ -156,7 +157,7 @@ jobs:
           elif [ "$CHECK" = quarterbacks ]; then
             after="$(dirname "$f")/after.afmworld"
             python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q pandas numpy
-            target/release/zz_rooms "$f" "$DRAFTS" 2>&1 | tee draft-check.txt; exit 0
+            target/release/zz_rooms "$f" "$DRAFTS" "$RUNS" 2>&1 | tee draft-check.txt; exit 0
             target/release/qb_check "$f" "$DRAFTS" draft-check.csv "$after" 2>&1 | tee draft-check.txt
             rm "$f"
             "$RUNNER_TEMP/py/bin/python" -I tools/nfl/quarterbacks.py draft-check.csv $SEASONS 2>&1 | tee -a draft-check.txt
