@@ -59,7 +59,7 @@ fn main() {
         if draft {
             afm_engine::world::growth::read_pros(&w);
             let base = a.get(3).cloned().unwrap_or_default();
-            for (name, k) in [("FR", "FR=34"), ("TOP", "TOP=1"), ("FT", "FR=34 TOP=1")] {
+            for (name, k) in [("FT", "FR=34 TOP=1"), ("FS", "FR=34 TOP=1 SHOWN=1"), ("FSC", "FR=34 TOP=1 SHOWN=1 CALLQ=1")] {
                 afm_engine::career::set_knobs(&format!("{base} {k}"));
                 arm(&mut w, name);
             }

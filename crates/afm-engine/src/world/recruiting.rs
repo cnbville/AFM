@@ -2033,6 +2033,9 @@ fn club_need(w: &World, run: &DraftRun, t: usize, pos: Position, g: f64, round: 
     }
     let made = run.made_at(w, t, pos);
     let mut starter = run.need_planned(w, t, pos, made);
+    if pos == Position::QB && made == 0 && crate::career::knob("CALLQ", 0.0) > 0.0 && starter <= 0.0 {
+        called = None;
+    }
     // A club with its franchise quarterback has no job there for its coaches
     // to call: a call added on top read as a club without one.
     if pos == Position::QB && starter <= crate::career::FRANCHISE_NEED {
