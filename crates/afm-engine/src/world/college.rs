@@ -4996,7 +4996,7 @@ pub(crate) fn lean_checkpoint(w: &mut World, check: LeanCheck) {
                 lean_push(p, date, if comp >= 1.0 { "his competitiveness" } else { "content where he is" }, comp);
                 // Far from home with a family that wanted him close. (A
                 // homesick spell is an event of its own, `folk::life`.)
-                let miles = geo::miles(p.home_state, programs[c].state);
+                let miles = super::recruiting::home_miles(&w.high_schools, p, &programs[c]);
                 if miles > 900.0 && p.family.own_wants.close_to_home > 0.25 {
                     lean_push(p, date, FAR_OFF, 1.12);
                 }

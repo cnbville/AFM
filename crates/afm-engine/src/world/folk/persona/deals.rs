@@ -384,7 +384,8 @@ pub fn college_discount(w: &World, i: usize) -> crate::world::pro::market::Disco
     let trust = pm::FLOOR_TRUST * ((trust - 0.5) / 0.5).clamp(0.0, 1.0);
     let win = pm::FLOOR_WIN * program_contending(w, j) * ((g.winning - 0.5) / 0.5).clamp(0.0, 1.0);
     let st = w.programs[j].state;
-    let at_home = st == p.home_state || crate::world::geo::miles(p.home_state, st) <= 250.0;
+    let at_home =
+        st == p.home_state || crate::world::recruiting::home_miles(&w.high_schools, p, &w.programs[j]) <= 250.0;
     let home = if at_home { pm::FLOOR_HOME * g.home } else { 0.0 };
     let money = 1.6 - 1.2 * g.money;
     let made = (p.nil_paid() / 1.0e6).clamp(0.0, 1.0);

@@ -4438,8 +4438,16 @@ pub(crate) fn early_weight(stars: u8) -> f64 {
 /// 1,300 to 1,800 and 0.29 past that, each school's size taken out (12,210
 /// FBS signees 2021-25; 0.66, 0.48 and 0.41 for 8,103 transfers 2022-25,
 /// `data/real-world/distance_pull.json`). Proposed, not confirmed.
-pub(crate) fn closeness(miles: f64) -> f64 {
-    0.5 / (1.0 + (miles / DRIVE).same_powi(2)) + 0.5 * (1.0 - miles / ACROSS).max(0.0)
+pub fn closeness(miles: f64) -> f64 {
+    0.5 * drive(miles) + 0.5 * (1.0 - miles / ACROSS).max(0.0)
+}
+
+/// How near home is by car: 1 at home, 0.5 at 300 miles ([`DRIVE`]), 0.08 at
+/// 1,000. The drive's part of [`closeness`], and on its own what a man away
+/// from home feels, who misses the weekends he could be back: a homesick
+/// spell and news from home (`folk::life`, `stay_read`).
+pub(crate) fn drive(miles: f64) -> f64 {
+    1.0 / (1.0 + (miles / DRIVE).same_powi(2))
 }
 
 /// The miles that halve the drive's part of [`closeness`].
@@ -4495,6 +4503,12 @@ fn lives_near(schools: &[super::high_school::HighSchool], p: &Person, prog: &Pro
 /// table lacks reads its state's center, as before.
 pub(crate) fn home_miles(schools: &[super::high_school::HighSchool], p: &Person, prog: &Program) -> f64 {
     campus_miles(home_place(schools, p.hs, p.home_state), prog)
+}
+
+/// [`home_miles`] for the screens: person `i`'s home to program `j`'s
+/// campus, the miles his own choice reads.
+pub fn miles_to_campus(w: &World, i: usize, j: usize) -> f64 {
+    home_miles(&w.high_schools, &w.people[i], &w.programs[j])
 }
 
 /// Where a recruit lives: his high school's town, or his state's center
@@ -5637,7 +5651,6 @@ pub(crate) fn decommit_after_firing(w: &mut World, prog: usize) -> Vec<u32> {
     let d = w.today;
     let seed = w.options.seed as u64 ^ (d.0 as u64) << 16 ^ 0xDEC0;
     let school = w.programs[prog].real_name.clone();
-    let pstate = w.programs[prog].state;
     // Who reopens, each by his own key, then applied in order.
     let reopens: Vec<(usize, u8)> = w
         .kept_commits(&[prog])
@@ -5656,7 +5669,7 @@ pub(crate) fn decommit_after_firing(w: &mut World, prog: usize) -> Vec<u32> {
             };
             let pers = &p.player.personality;
             let loyal = clamp(1.0 - 0.04 * (pers.love_of_game - 10.0) - 0.03 * (pers.coachability - 10.0), 0.5, 1.4);
-            let near = if geo::miles(p.home_state, pstate) <= 250.0 { 0.7 } else { 1.0 };
+            let near = if lives_near(&w.high_schools, p, &w.programs[prog], 250.0) { 0.7 } else { 1.0 };
             (key_uniform(seed, p.player.id as u64) < base * loyal * near).then_some((i, stars))
         })
         .collect();
@@ -6065,7 +6078,7 @@ fn plan_visits(w: &World, i: usize, c: &VisitDay) -> Option<VisitPlan> {
         let pick = p.cal.early_offers.iter().map(|o| o.0).find(|&j| {
             Some(j) != vj
                 && holds[w.programs[j].division as usize]
-                && geo::miles(p.home_state, w.programs[j].state) <= 500.0
+                && lives_near(&w.high_schools, p, &w.programs[j], 500.0)
                 && !p.cal.visits.iter().any(|v| v.0 == j)
                 && key_uniform(seed ^ 4 ^ j as u64, id) < 0.3
         });
@@ -6787,10 +6800,10 @@ pub(crate) fn word_bar(world_seed: u32, p: &Person) -> f64 {
 /// Whether he has been on this school's campus or lives close enough to
 /// know it: a school he flips to on the spot. One he hasn't seen he goes
 /// and sees first, a free recruit again.
-pub(crate) fn knows_campus(p: &Person, prog: &Program) -> bool {
+pub(crate) fn knows_campus(schools: &[super::high_school::HighSchool], p: &Person, prog: &Program) -> bool {
     use super::Visit;
     p.cal.visits.iter().any(|v| v.0 == prog.id && matches!(v.2, Visit::Official | Visit::Unofficial))
-        || geo::miles(p.home_state, prog.state) <= 250.0
+        || lives_near(schools, p, prog, 250.0)
 }
 
 /// What drew him from one school to the other, in a few words: the reason
@@ -10162,7 +10175,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         if Some(c) == mj && !super::ground::race::leaving(w, i, h.program, today) {
             continue;
         }
-        if knows_campus(&w.people[i], &w.programs[h.program]) {
+        if knows_campus(&w.high_schools, &w.people[i], &w.programs[h.program]) {
             flips.insert(k);
             decided.push((k, false));
         } else {
