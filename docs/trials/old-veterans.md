@@ -24,7 +24,7 @@ There is no rule on age or snaps.
 
 ## After
 
-Seeds 421, 431 and 451 played on from 1 January 2026, before and after, averaged.
+Seeds 421, 431 and 451 played on from 1 January 2026, before and after, averaged. One difference from the code that was merged: in the "after" worlds quarterbacks went on by the new rule as well. They were put back on the old one afterwards, because another thread is at work on them, and no world has been played since. The other positions' code is the same.
 
 | Snaps in 100 by men of 31 or older | Real | Before | After | After, each world |
 | --- | --- | --- | --- | --- |
