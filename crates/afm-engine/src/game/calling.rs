@@ -2291,20 +2291,30 @@ fn rpo_chance(
     {
         return None;
     }
-    let scheme = match staff.off_scheme {
-        OffScheme::SpreadOption => 0.4,
-        OffScheme::AirRaid => 0.35,
-        OffScheme::WestCoast => 0.15,
-        OffScheme::PowerGap => 0.15,
-        OffScheme::WideZone => 0.08,
-        OffScheme::WingT | OffScheme::Option => 0.0,
+    // A college spread tags most of the runs that can take a throw, and every
+    // other staff there far more than its pro namesake. At the pros' sizes
+    // an RPO was 4% of FBS plays, the NFL's share, and too few throws went
+    // at or behind the line (`COLLEGE_SCREENS`; first downs, 2026-12-31;
+    // proposed, not confirmed).
+    let college = !matches!(ctx.level, Level::NFL | Level::HS);
+    let scheme = match (staff.off_scheme, college) {
+        (OffScheme::SpreadOption, true) => 0.75,
+        (OffScheme::AirRaid, true) => 0.7,
+        (OffScheme::WestCoast | OffScheme::PowerGap, true) => 0.45,
+        (OffScheme::WideZone, true) => 0.25,
+        (OffScheme::SpreadOption, false) => 0.4,
+        (OffScheme::AirRaid, false) => 0.35,
+        (OffScheme::WestCoast | OffScheme::PowerGap, false) => 0.15,
+        (OffScheme::WideZone, false) => 0.08,
+        (OffScheme::WingT | OffScheme::Option, _) => 0.0,
     };
     let level = match ctx.level {
         Level::NFL => 0.4,
         Level::HS => 0.8,
         _ => 1.0,
     };
-    Some(scheme * level * rpo_down(sit) * era(staff.year, 2010, 8.0) * (1.0 + ctx.lean.quick))
+    let chance = scheme * level * rpo_down(sit) * era(staff.year, 2010, 8.0) * (1.0 + ctx.lean.quick);
+    Some(chance.min(1.0))
 }
 
 /// How often an RPO is called for the down and distance, against first down:
@@ -2527,6 +2537,13 @@ fn screen_down(sit: &Situation) -> f64 {
 const SCREEN_AT_GOAL: f64 = 0.65;
 const SCREEN_IN_RED: f64 = 1.7;
 
+/// College staffs throw more of them than the pros, receivers' screens most,
+/// a back's and a tight end's a little (first downs, 2026-12-31). With their
+/// RPOs (`rpo_chance`) FBS teams throw 21% of their first-and-10 passes at
+/// or behind the line (16% before, real 24%, cfbfastR 2023-25), so fewer
+/// fall incomplete and leave second and 10. Proposed, not confirmed.
+const COLLEGE_SCREENS: (f64, f64) = (1.4, 1.2);
+
 /// High school staffs weigh them this much less, to land on college's
 /// share: their sheets have fewer other throws off a fake. No open file
 /// counts high school screens.
@@ -2638,6 +2655,12 @@ fn concept_weights(
                 // and punish blitzes.
                 PassDepth::Screen => {
                     w *= screen_kind(name, fake) * screen_down(sit);
+                    if college {
+                        w *= match name {
+                            "bubble screen" | "tunnel screen" => COLLEGE_SCREENS.0,
+                            _ => COLLEGE_SCREENS.1,
+                        };
+                    }
                     if ctx.level == Level::HS {
                         w *= HS_SCREENS;
                     }
