@@ -9220,6 +9220,19 @@
   "title": "His word on class counts",
   "tldr": "When a college player tells you he'll go to class or see a tutor, he now really does it, or doesn't, and you can see which. His grades follow."
  },
+ "1733": {
+  "auto": false,
+  "bullets": [
+   "A player who fits another position a little better now gets moved there.",
+   "Staffs still rarely send a man back to a spot he came from.",
+   "One inbox message names everyone your staff moved."
+  ],
+  "h": "2c141b386fef",
+  "look": "your inbox when fall camp opens.",
+  "players": true,
+  "title": "Let college coaches switch positions more in Open development",
+  "tldr": "In Open development careers, college coaches try players at new positions more often. Your staff tells you whom it moved."
+ },
  "1735": {
   "auto": false,
   "bullets": [

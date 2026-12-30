@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1465 (30 Dec, shipped): let college coaches switch positions more in Open development (PR #1733)
+**TLDR:** In Open development careers, college coaches try players at new positions more often. Your staff tells you whom it moved.
+- A player who fits another position a little better now gets moved there. (PR #1733)
+- Staffs still rarely send a man back to a spot he came from. (PR #1733)
+- One inbox message names everyone your staff moved. (PR #1733)
+- Look at: your inbox when fall camp opens. (PR #1733)
+
 ## 0.2.1464 (30 Dec, shipped): college football at college speed (PR #1735)
 **TLDR:** College games now have as many plays, drives and points as real ones, and a fast offense really feels fast. Check how quickly your next opponent snaps the ball.
 - College teams run about three more plays a game, with one more point to show for it. (PR #1735)

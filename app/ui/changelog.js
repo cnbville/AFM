@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1465", date: "30 Dec", title: "Let college coaches switch positions more in Open development",
+    notes: [
+      "In Open development careers, college coaches try players at new positions more often. Your staff tells you whom it moved.",
+      "A player who fits another position a little better now gets moved there.",
+      "Staffs still rarely send a man back to a spot he came from.",
+      "One inbox message names everyone your staff moved.",
+    ],
+  },
+  {
     v: "0.2.1464", date: "30 Dec", title: "College football at college speed",
     notes: [
       "College games now have as many plays, drives and points as real ones, and a fast offense really feels fast. Check how quickly your next opponent snaps the ball.",
