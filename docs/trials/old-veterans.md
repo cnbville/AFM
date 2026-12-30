@@ -71,7 +71,7 @@ Learning alone lands them nearly right, but only because good men of 31 or 32 st
 
 ## What is left
 
-- **Old backups win jobs back too easily.** Of 100 safeties with a part-time role at 27 to 30, 22 have a job a year later (real 10); tight ends 15 (8), receivers 16 (10). A man with a job keeps it as often as a real one. At the same rating old and young play alike, and a club plays today's better man, so a small swing in rating puts a man of 30 back in. It is the depth chart's own fix, the same one left over at tackle.
+- **Old backups win jobs back too easily.** Built 2026-12-30: `old-backups.md`.
 - **Clubs draft too few receivers.** 9.3 of 100 picks (real 13.4), with defensive tackles at 11.5 (8.8) and edge rushers at 12.9 (11.6). So there are fewer young receivers to push the old ones out.
 - **Good edge rushers wait for a club.** 15 of 100 men who rate as a second starter are unsigned on 1 September (tight ends and receivers 3).
 - **The class sim** (`career.rs`), which makes the test league's teams, still weighs retirement by the raw rating. It feeds no career.

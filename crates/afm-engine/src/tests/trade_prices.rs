@@ -15,9 +15,9 @@ fn clubs(w: &World) -> Vec<usize> {
     crate::world::franchise::active_teams_in(w, w.year).into_iter().filter(|&t| t != me).collect()
 }
 
-/// What club `t` makes of its man a year, as a share of the cap.
+/// What club `t` makes of its man a year in a trade, as a share of the cap.
 fn a_year(w: &World, t: usize, i: usize) -> f64 {
-    market::worth(w, t, i).1 / money::price_cap(w.year)
+    market::worth_in_trade(w, t, i) / money::price_cap(w.year)
 }
 
 #[test]
@@ -57,7 +57,7 @@ fn a_club_gives_a_late_pick_for_an_ordinary_man_and_a_high_one_for_a_star() {
         w.clubs[t].office.mode = Mode::Middle;
         for &i in &w.clubs[t].roster {
             let share = a_year(&w, t, i);
-            let half = 0.5 * market::worth(&w, t, i).1;
+            let half = 0.5 * market::worth_in_trade(&w, t, i);
             let price = trades::deal_price(&w, t, i, w.year, |_| half);
             if (0.005..=trades::MONEY_BUYS).contains(&share) {
                 ordinary += 1;
