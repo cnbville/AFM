@@ -30,6 +30,7 @@ fn snap(down: u8, togo: f64, yardline_100: f64) -> Situation {
         typical_ease: 0.0,
         typical_concede: false,
         college: false,
+        school: false,
         lean: 0.0,
         weather: 0.0,
         half_go: false,

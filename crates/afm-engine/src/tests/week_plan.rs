@@ -8,6 +8,7 @@ use crate::game::playbook::{Coverage, Personnel};
 use crate::game::roster::{OffScheme, Staff};
 use crate::game::roster_fit::DefFit;
 use crate::game::synthetic::synthetic_league;
+use crate::game::tables::Book;
 use crate::game::week::{Part, Show, WeekPlan};
 use crate::game::{GameSetup, PlayType, play_game};
 use crate::player::Level;
@@ -30,7 +31,7 @@ fn parts(p: &WeekPlan) -> [f64; 5] {
 fn weeks(s: &Staff, film: &Film, them: &DefFit) -> ([f64; 5], [f64; 5]) {
     let mut rng = Rng::new(23);
     let n = 4000;
-    let all: Vec<[f64; 5]> = (0..n).map(|_| parts(&WeekPlan::make(s, film, them, true, &mut rng))).collect();
+    let all: Vec<[f64; 5]> = (0..n).map(|_| parts(&WeekPlan::make(s, film, them, Book::Nfl, &mut rng))).collect();
     let mean = [0, 1, 2, 3, 4].map(|k| all.iter().map(|x| x[k]).sum::<f64>() / n as f64);
     let sd =
         [0, 1, 2, 3, 4].map(|k| (all.iter().map(|x| (x[k] - mean[k]).same_powi(2)).sum::<f64>() / n as f64).sqrt());
@@ -114,7 +115,7 @@ fn a_reason_is_what_the_plan_was_made_from() {
     let mut rng = Rng::new(5);
     let (mut read, mut own, mut together) = (0, 0, 0);
     for _ in 0..400 {
-        let (p, why) = WeekPlan::reasoned(&s, &film, &none, true, &mut rng);
+        let (p, why) = WeekPlan::reasoned(&s, &film, &none, Book::Nfl, &mut rng);
         let heavy = why.words(Part::Heavy, &p, "Hale");
         match p.level(Part::Heavy) {
             0 => assert_eq!(heavy, "Nothing asks for a change."),
@@ -137,7 +138,7 @@ fn a_reason_is_what_the_plan_was_made_from() {
     assert!(read > 60 && own < read && together > 5, "{read} {own} {together}");
     // No film: nothing is said about it.
     s.film_study = 0.0;
-    let (p, why) = WeekPlan::reasoned(&s, &Film::default(), &none, true, &mut rng);
+    let (p, why) = WeekPlan::reasoned(&s, &Film::default(), &none, Book::Nfl, &mut rng);
     assert!(Part::ALL.iter().all(|&k| !why.words(k, &p, "Hale").contains('%')));
 }
 

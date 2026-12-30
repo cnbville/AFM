@@ -25,7 +25,7 @@ use super::sim::{
 };
 use super::standing::{Excuse, Standing};
 use super::stats::*;
-use super::tables;
+use super::tables::{self, Book};
 use super::wants_ball::{Answer, Wait};
 use super::week::WeekPlan;
 use crate::attributes::Attr;
@@ -2442,9 +2442,9 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
     // topic 5.1) and makes its matchup plan (5.4).
     let (hs, as_) = (setup.home.staff, setup.away.staff);
     let mut prep = Rng::new(((setup.seed >> 17) as u32) ^ (setup.seed as u32).rotate_left(5) ^ 0x3C6E_F372);
-    let nfl = setup.rules.level == Level::NFL;
-    sides[0].mem.prepare(&as_, &setup.away.film, &hs, nfl, &mut prep);
-    sides[1].mem.prepare(&hs, &setup.home.film, &as_, nfl, &mut prep);
+    let book = Book::of(setup.rules.level);
+    sides[0].mem.prepare(&as_, &setup.away.film, &hs, book, &mut prep);
+    sides[1].mem.prepare(&hs, &setup.home.film, &as_, book, &mut prep);
     // The quarterback's checks and the "if" lines (G19, G20): each staff
     // reads them off the other team's film, the same way for every team;
     // your week's plan sets yours.
@@ -2463,7 +2463,7 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
         let (me, them) = (&sides[k], &sides[1 - k]);
         let men = roster_fit::depth_men(them.team, &them.depth);
         let fit = roster_fit::DefFit::of(&them.team.players, &men, setup.rules.level, them.team.league.as_deref());
-        let made = WeekPlan::make(&me.team.staff, &them.team.film, &fit, nfl, &mut week_rng);
+        let made = WeekPlan::make(&me.team.staff, &them.team.film, &fit, book, &mut week_rng);
         me.team.prep.week.unwrap_or_else(|| made.held(&me.team.staff, &plan_lean(&me.team.prep, |_| true)))
     });
     // The call sheets (update 2, G7-G13): a team whose week gave it none
@@ -2588,7 +2588,7 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
     if ctl.team < 2
         && let Some(f) = &ctl.prep.study
     {
-        sides[ctl.team].mem.study(f, nfl);
+        sides[ctl.team].mem.study(f, book);
     }
     // The box each coordinator plans for this opponent (`answers::box_plan`):
     // how much they lean to the pass on film past the league on the same
@@ -2916,6 +2916,7 @@ impl<'a> Game<'a> {
             typical_ease: self.sides[o].coach.read.typical_ease,
             typical_concede: self.sides[o].coach.read.typical_concede,
             college: self.rules().level != Level::NFL,
+            school: self.rules().level == Level::HS,
             lean: self.rules().code.pass_lean,
             weather: self.weather_lean(),
             half_go: self.quarter == 2 && self.half_left() <= 120.0 && self.half_go(),
@@ -9529,6 +9530,8 @@ impl<'a> Game<'a> {
             let shows = clamp(1.0 + 0.01 * (self.sides[o].team.players[qb].a(Attr::PlayRecognition) - db_iq), 0.5, 1.5);
             pre_read = (pre_read + 0.35 * shows).min(1.0);
         }
+        let book = sit.book();
+        let pass_rate = tables::real_pass_rate(sit.down, sit.togo, sit.score_diff, sit.quarter, sit.half_left, book);
         let tac = scrimmage::Tactics {
             belief_run,
             sure: 1.0,
@@ -9564,11 +9567,8 @@ impl<'a> Game<'a> {
             },
             qb_legs: qb_legs(&self.sides[o].team.players[qb], self.rules().level, self.sides[o].team.league.as_deref()),
             cut: self.sides[o].team.staff.off_scheme == OffScheme::Option,
-            pass_down: {
-                let c = sit.college;
-                let rate = tables::real_pass_rate(sit.down, sit.togo, sit.score_diff, sit.quarter, sit.half_left, c);
-                scrimmage::passing_down(rate, c)
-            },
+            pass_down: scrimmage::passing_down(pass_rate, book),
+            pass_sure: scrimmage::pass_sure(pass_rate),
             watch: self.watching(d, call.formation.look()),
         };
         let snap = Snap {

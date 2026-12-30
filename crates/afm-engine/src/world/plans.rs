@@ -23,6 +23,7 @@ use crate::game::playbook::{
 };
 use crate::game::roster::{DefSheetCall, SheetCall, Teams};
 use crate::game::sheet;
+use crate::game::tables::Book;
 use crate::game::week::{Part, Show, WeekPlan, Why};
 use crate::game::{Film, GameTeam, PlayType};
 use crate::rng::{Rng, clamp};
@@ -524,7 +525,7 @@ pub(super) fn key_of(w: &World, n: &Next, round: u8) -> u32 {
 }
 
 /// A neutral situation for a box (score level, mid-game).
-fn sit(down: u8, togo: f64, yl: f64, college: bool) -> Situation {
+fn sit(down: u8, togo: f64, yl: f64, book: Book) -> Situation {
     Situation {
         down,
         togo,
@@ -541,7 +542,8 @@ fn sit(down: u8, togo: f64, yl: f64, college: bool) -> Situation {
         def_concede: false,
         typical_ease: 0.0,
         typical_concede: false,
-        college,
+        college: book != Book::Nfl,
+        school: book == Book::School,
         lean: 0.0,
         weather: 0.0,
         half_go: false,
@@ -553,8 +555,8 @@ fn sit(down: u8, togo: f64, yl: f64, college: bool) -> Situation {
 }
 
 /// The situations a box is drafted from, and how many plays it gets.
-fn box_spec(k: u8, college: bool, two_from: f64) -> (Vec<Situation>, usize) {
-    let s = |d: u8, t: f64, y: f64| sit(d, t, y, college);
+fn box_spec(k: u8, book: Book, two_from: f64) -> (Vec<Situation>, usize) {
+    let s = |d: u8, t: f64, y: f64| sit(d, t, y, book);
     match k {
         sheet::FIRST => (vec![s(1, 10.0, 75.0), s(1, 10.0, 60.0), s(1, 10.0, 45.0), s(1, 10.0, 35.0)], 8),
         sheet::SECOND_LONG => (vec![s(2, 8.0, 70.0), s(2, 10.0, 55.0), s(2, 9.0, 40.0)], 6),
@@ -1216,7 +1218,7 @@ pub struct WeekMade {
 pub fn week_made(w: &World, team: &GameTeam, next: &Next) -> WeekMade {
     let r = WeekReads::of(w, team, next);
     let mut rng = Rng::new(key_of(w, next, 0) ^ WEEK_IDEA);
-    let (made, why) = WeekPlan::reasoned(&team.staff, &r.film, &r.them, r.nfl, &mut rng);
+    let (made, why) = WeekPlan::reasoned(&team.staff, &r.film, &r.them, r.book, &mut rng);
     let staff = made.held(&team.staff, &r.lean);
     let yours: &[Show] = if w.plans.week.game == Some(next.date) { &w.plans.week.shows } else { &[] };
     WeekMade { made, why, staff, plan: staff.with(yours, &r.lean), promised: Part::ALL.map(|p| p.promised(&r.lean)) }
@@ -1230,7 +1232,7 @@ const WEEK_IDEA: u32 = 0x5BE0_CD19;
 struct WeekReads {
     film: Film,
     them: crate::game::roster_fit::DefFit,
-    nfl: bool,
+    book: Book,
     lean: crate::game::calling::Lean,
 }
 
@@ -1248,7 +1250,7 @@ impl WeekReads {
         WeekReads {
             film: opp_film(w, next.level, next.opp),
             them,
-            nfl: level == crate::player::Level::NFL,
+            book: Book::of(level),
             lean: crate::game::flow::plan_lean(&prep, |_| true),
         }
     }
@@ -1271,7 +1273,7 @@ pub(super) fn week_by(w: &World, team: &GameTeam, next: &Next, c: usize, own: [f
     staff.offense.creativity = idea(super::systems::Kind::Offense);
     staff.defense.creativity = idea(super::systems::Kind::Shell);
     let mut rng = Rng::new(key_of(w, next, 0) ^ WEEK_IDEA ^ (c as u32 + 1).wrapping_mul(0x9E37_79B1));
-    let (mut made, why) = WeekPlan::reasoned(&staff, &r.film, &r.them, r.nfl, &mut rng);
+    let (mut made, why) = WeekPlan::reasoned(&staff, &r.film, &r.them, r.book, &mut rng);
     for (p, steps) in Part::ALL.into_iter().zip(own) {
         made.push(p, steps);
     }
@@ -1332,10 +1334,9 @@ fn opp_team(w: &World, next: &Next) -> Option<GameTeam> {
 /// script and wet sheet.
 pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<Entry>, Vec<Entry>) {
     let film = &inp.film;
-    let college = inp.level != crate::player::Level::NFL;
     let mut rng = Rng::new(inp.seed);
     let mut mem = Memory::default();
-    mem.study(film, !college);
+    mem.study(film, Book::of(inp.level));
     mem.plan.week = inp.plan;
     let te = team.players.iter().filter(|p| p.position == crate::positions::Position::TE).count();
     let fb = team.players.iter().filter(|p| p.position == crate::positions::Position::RB).count() >= 2;
@@ -1370,7 +1371,7 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
     let (runs_f, pass_f, fav_first, breakers, _, _) = biases(notes[0]);
     let mut off: Vec<Entry> = Vec::new();
     for &k in &OFF_BOXES {
-        let (sits, n) = box_spec(k, college, two_from);
+        let (sits, n) = box_spec(k, Book::of(inp.level), two_from);
         // His weights in each of the box's situations, worked out once: the
         // staff, film and context never change here (`CallMemo`: the same
         // calls, draw for draw).
@@ -1552,7 +1553,7 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
         );
     }
     let mut dmem = Memory::default();
-    dmem.study(film, !college);
+    dmem.study(film, Book::of(inp.level));
     // The head coach's standing calls go into his sheet (`game::standing`):
     // drafted without them, the sheet put its own calls in their place.
     dmem.plan.stand(&team.prep);
@@ -1580,7 +1581,8 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
         sheet::TWO_POINT,
     ];
     for &k in &dboxes {
-        let (sits, _) = box_spec(if k == sheet::SHOTS { sheet::THIRD_MEDIUM } else { k }, college, two_from);
+        let (sits, _) =
+            box_spec(if k == sheet::SHOTS { sheet::THIRD_MEDIUM } else { k }, Book::of(inp.level), two_from);
         let n = if k == sheet::SHOTS { 4 } else { 3 };
         let mut counts: Vec<(DefSheetCall, f64)> = Vec::new();
         // His coverage weights for each situation and look, worked out once
@@ -1625,7 +1627,7 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
     // The defense's opening script (G11): eight calls for the first early
     // downs, each testing something on their offense.
     {
-        let (sits, _) = box_spec(sheet::SCRIPT, college, two_from);
+        let (sits, _) = box_spec(sheet::SCRIPT, Book::of(inp.level), two_from);
         let mut memo = crate::game::calling::CallMemo::default();
         let mut seen: Vec<DefSheetCall> = Vec::new();
         let mut script: Vec<DefSheetCall> = Vec::new();

@@ -2418,6 +2418,7 @@ fn kick_sim<'a>(
         triggers: Vec::new(),
         two_gap: false,
         pass_down: 0.0,
+        pass_sure: 0.0,
         help_on: None,
         chip: None,
         gap_run: None,

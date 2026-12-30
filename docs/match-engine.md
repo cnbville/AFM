@@ -5832,7 +5832,7 @@ On main the play action rush ran far over real on every down (below), so first a
 
 **What changed** (sizes proposed, not confirmed):
 - The coordinator's call (`game/calling.rs`, `third_lean`, `THIRD_RUSH`, `THIRD_MAN`): on third and fourth down the blitz chance leans on the odds by -0.25, 0.4, 1.35 and 0.27 at 1-3, 4-6, 7-9 and 10+ yards to go (the flat 0.1 is gone), and man coverages by 0.65, 0.85, 0.8 and 0, sized as the gap between the test league's calls and real coordinators'. The shells' long and short terms stay.
-- The rush (`game/sim.rs`, `engage`, `EARS_BACK`; `game/scrimmage.rs`, `passing_down`): a rusher not held by a fake adds 15 points to his get-off times the defense's certainty of a pass. The certainty is the level's real pass rate in that down, distance, score and clock (`tables::real_pass_rate`), from nothing at 0.75 to all of it at 0.88: full on third and 4 or more (real NFL offenses pass 88-90% of the time there) and in a late chase, nothing on first and 10 (44%) or third and short (66%). It goes through the get-off he already has, so the rep against his blocker still decides.
+- The rush (`game/sim.rs`, `engage`, `EARS_BACK`; `game/scrimmage.rs`, `passing_down`): a rusher not held by a fake adds 15 points to his get-off times the defense's certainty of a pass. The certainty is the level's real pass rate in that down, distance, score and clock (`tables::real_pass_rate`), from nothing at 0.75 to all of it at 0.88: full on third and 4 or more (real NFL offenses pass 88-90% of the time there) and in a late chase, nothing on first and 10 (44%) or third and short (66%). It goes through the get-off he already has, so the rep against his blocker still decides. (The NFL's marks have been 0.80 and 0.925 since its table counts scrambles as passes, college's since 2026-12-30.)
 - The passer (`game/scrimmage.rs`, `quarterback`, `sticks_need`, `STICKS_WAIT`, `STICKS_SPAN`, `STICKS_CLOCK`): on third and fourth down, before his clock, in the pocket and not under the gun, a man whose catch would come short of the line to gain needs up to 2.5 yards more window (full at 3 yards short, less nearer), on his reads, past them and as the checkdown in rhythm; on his clock he takes a checkdown short of the sticks up to 0.4 s later. Late, out of the pocket or under the gun he takes any man open, as before. At 0.8 the wait moved nothing: short men on third and long are often 3 or more yards open.
 
 **Results on the NFL test league** (main, then the lane; real in brackets):
@@ -8421,3 +8421,81 @@ The NFL and high school draw and play exactly the same games as before (the play
 All sizes proposed, not confirmed.
 
 **Test:** `crates/afm-engine/src/tests/college_tempo.rs`. **Read-out:** `match_check <fbs|fcs>` sets its seconds from snap to snap beside the real college ones; `AFM_YEAR` plays another season's rules and tempo.
+
+## College third downs (2026-12-30)
+
+**The gap.** On main 08b0823 FBS teams converted 36.4% of third downs and FCS teams 37.6%, so drives ended early. Real ones convert 39.7% and 39.6%: the stored targets (40.3%, 40.6%) also counted a third down that ended in a turnover as a conversion, and those are corrected (`data/real-world/scripts/college_game_targets.py`).
+
+**Where it was lost.** Third downs split by yards to go, and by run, throw and scramble, against cfbfastR's games. The throws were near real at every distance. What each part costs an FBS team:
+
+| Points of third-down rate | Before | Now |
+|---|---|---|
+| Runs called where real coaches pass, and too few scrambles | 0.9 | 0.2 |
+| Runs that gain less than real ones | 1.6 | 0.3 |
+| Throws | 0.5 | 0.3 |
+| Third downs that are too long | 0.9 | 0.9 |
+
+**Two causes:**
+
+1. **The real college table called a scramble a run.** cfbfastR marks a passer's scramble as a rush, so the table read it as a called run. Coaches on the engine then called a run for every scramble real passers make: on third and 7 or more 25% of plays, real coaches 15%. The NFL's table had the same fault until 2026-12-22.
+2. **Expecting a pass cost the defense nothing against the run.** On third and long the rushers came off the ball faster, but the linebackers still stood and read the run first, as on first and ten. Runs there gained 0.2 to 0.5 yards less than on first and ten. In real life they gain more.
+
+**Real numbers** (backs' runs, with each offense's and each defense's season taken out; `run_on_passing_downs.json`):
+
+| Yards a run | 1st and 10 | 3rd and 4-6 | 7-8 | 9-10 | 15+ |
+|---|---|---|---|---|---|
+| FBS, real | 5.31 | 5.68 | 6.08 | 7.31 | 6.02 |
+| FBS before | 5.45 | 4.94 | 4.91 | 5.02 | 4.94 |
+| FBS now | 5.46 | 5.70 | 5.94 | 6.33 | 5.85 |
+| NFL, real | 4.73 | 4.47 |  |  | 6.40 |
+| NFL before | 4.66 | 4.27 | 4.49 | 4.58 | 4.58 |
+| NFL now | 4.65 | 4.92 | 4.96 | 5.05 | 4.98 |
+
+**The fix**, where each starts:
+
+- **The table counts a scramble as a called pass** (`college_pass_rate.csv`, and by yards to go in `college_pass_rate_yards.csv`; `college_scrambles.py` tells a scramble from a called run by the play's text and by who throws for that team). High school keeps the old rates, which its own calls were checked on (`tables::Book`).
+- **A defense sure of a pass plays it first** (`game/scrimmage.rs`, `pass_sure`, `SURE_FROM`, `SURE_FULL`): from a 60% real pass rate in that situation, all of it at 90%. Everyone off the line then recognizes a run up to half a second later and a pass 0.15 seconds sooner (`SURE_READ`), and until he has read the play a linebacker drops toward his zone, up to 8 yards (`SURE_DROP`). It holds at every level. A run on third and long finds them on their way back; a run on third and one finds them where they were.
+- **The rushers' marks follow the new table** (`passing_down`): with scrambles as passes the same downs read higher, so college rushers pin their ears back from 80% to 92.5%, as the NFL's do.
+
+Nothing reads the down itself, and no rate is set: a run on second and long, or late by a team two scores behind, finds the same linebackers.
+
+**What it does** (12 test leagues of 1,000 games a level, the same men and seeds on both builds; `docs/engine-baseline.md`):
+
+| A team game | FBS before | Now | Real | FCS before | Now | Real |
+|---|---|---|---|---|---|---|
+| Third downs converted | 36.4% | 38.0% | 39.7% | 37.6% | 39.3% | 39.6% |
+| Fourth downs converted | 48.9% | 50.2% | 53.1% | 50.3% | 51.4% | 50.7% |
+| Points | 26.6 | 27.5 | 27.0 | 26.9 | 27.8 | 26.3 |
+| Plays | 66.2 | 66.8 | 66.1 | 67.0 | 67.7 | 65.7 |
+| Throws | 29.0 | 30.8 | 31.0 | 29.4 | 31.3 | 29.2 |
+| Runs | 35.1 | 33.8 | 33.5 | 35.7 | 34.4 | 32.1 |
+| Yards a run | 5.13 | 5.20 | 5.12 | 5.51 | 5.53 | 5.10 |
+| Yards a pass | 7.11 | 7.16 | 7.29 | 7.02 | 7.04 | 7.04 |
+| Sacks | 2.07 | 2.18 | 2.00 | 1.94 | 2.07 | 1.82 |
+| Interceptions | 0.80 | 0.85 | 0.80 | 0.85 | 0.93 | 0.83 |
+
+| A team game | NFL before | Now | Real | High school before | Now | Real |
+|---|---|---|---|---|---|---|
+| Third downs converted | 38.8% | 39.6% | 39.8% | 36.6% | 37.9% |  |
+| Points | 23.2 | 23.3 | 22.5 | 24.3 | 24.6 | 25.2 |
+| Plays | 60.6 | 60.6 | 61.7 | 51.6 | 51.8 | 45.8 |
+| Yards a run | 4.67 | 4.66 | 4.51 | 6.37 | 6.46 |  |
+| Sacks | 2.34 | 2.35 | 2.41 | 1.84 | 1.84 | 1.08 |
+| Interceptions | 0.80 | 0.82 | 0.76 | 0.60 | 0.59 | 0.65 |
+
+High school calls are the same as before; its third downs rise through the linebackers alone.
+
+**Points.** College teams score 0.9 more, as longer drives must, and now sit 0.5 over real at the FBS and 1.5 at the FCS. Real life offsets it near the goal: the engine's red zone trips end in a touchdown 67% (FBS) and 66% (FCS) of the time, real ones about 61% and 60%, and real FBS teams try 1.58 field goals a game to the engine's 1.42. At real finishing FBS points would be about 26.6. The FCS's other part is its yards a carry. Neither was touched here.
+
+**Left.**
+
+- Third and 10 comes too often (11.2% of third downs at the FBS, real 8.7%): passes on first and ten are completed too seldom, and runs gain 4 to 6 yards too seldom. Third downs that are too long cost the FBS 0.9 points, half of what is left.
+- College passers scramble half as often as real ones (1.3 a team game, real about 2.3).
+- On third and long the defense keeps too many men near the line (FBS seven or more on 38% of plays; NFL five or fewer on 7%, real 40%), and a light box hardly helps a run.
+- NFL runs on third and 4 to 6 now gain 0.45 yards more than real, and on third and 15 or more still 1.4 less.
+
+All sizes proposed, not confirmed.
+
+**Tables refitted on it:** the usual man's jobs for Open development (`job_mix fit`), and for the Data section the expected pass model (`xpass_fit 600`: FBS teams drop back on 52.3% of snaps, the old weights said 49.1%) and the fourth-down, kicking and win expectancy tables (`decide_fit 1500 1`: a third or fourth and 5 at the FBS converts 47%, the old table 45%).
+
+**Test:** `crates/afm-engine/src/tests/college_third_down.rs`. **Real numbers:** `college_scrambles.py`, `run_on_passing_downs.py`, `college_situations.py`.
