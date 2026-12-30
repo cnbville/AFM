@@ -562,7 +562,8 @@ pub(crate) fn worth_heard(w: &World, t: usize, i: usize, word: f64) -> (f64, f64
     (view, less_case(w, t, i, apy, rel))
 }
 
-/// [`worth`]'s price as a trade reads it.
+/// [`worth`]'s price as a trade reads it, his years counted twice
+/// (`worth_of`).
 pub(crate) fn worth_in_trade(w: &World, t: usize, i: usize) -> f64 {
     let (_, apy, rel) = worth_of(w, t, i, 0.0, false, true);
     less_case(w, t, i, apy, rel)
@@ -697,11 +698,14 @@ pub fn case_prices(w: &World) -> (usize, f64, f64) {
 /// word on him (`worth_heard`), for this season alone when `one_year`
 /// (`bid`).
 fn worth_clean(w: &World, t: usize, i: usize, word: f64, one_year: bool) -> (f64, f64, f64) {
-    worth_of(w, t, i, word, one_year, w.open_development() || knob("AFM_K_AGE", 1.0) <= 0.0)
+    worth_of(w, t, i, word, one_year, w.open_development())
 }
 
 /// [`worth_clean`], with a point off the read for each year past his prime
-/// when `twice`.
+/// when `twice`. The market's own price already falls with his years
+/// (`market_price`), as his ask does; taking them off the club's read as well
+/// put every older man's ask over what any club would pay
+/// (`docs/trials/old-backups.md`). Trades and open careers still do.
 fn worth_of(w: &World, t: usize, i: usize, word: f64, one_year: bool, twice: bool) -> (f64, f64, f64) {
     let year = w.year;
     let p = &w.people[i];
@@ -1118,7 +1122,7 @@ pub const SURE_THING: f64 = 0.05;
 /// The most any club but `t` would pay him, for talks with `t`.
 fn others_pay(w: &World, i: usize, t: usize, ideal: &Ideal, cap_year: i32) -> Option<f64> {
     let others = (0..w.nfl.len()).filter(|&o| o != t && super::super::franchise::active_in(w, o, w.year));
-    calls(w, i, ideal, others, cap_year, knob("AFM_K_ROOM", 0.0) > 0.0)
+    calls(w, i, ideal, others, cap_year)
 }
 
 /// His agent's read of the market before it opens, for talks with club `t`
@@ -1128,10 +1132,12 @@ fn others_pay(w: &World, i: usize, t: usize, ideal: &Ideal, cap_year: i32) -> Op
 /// market at his own club is never above what the others would really
 /// pay. Before, his market read his ideal alone, and a club that valued
 /// him under it could never re-sign him, however little the rest of the
-/// league offered.
+/// league offered. In a standard career the other clubs' own prices are read
+/// (`calls`): an offer is never more than his ask and a club far under it makes
+/// none, so his agent heard nothing from clubs that would gladly pay less.
 pub(crate) fn agent_read(w: &World, i: usize, t: usize, ideal: &Ideal, cap_year: i32) -> f64 {
     let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
-    let best = if w.open_development() || knob("AFM_K_OWN", 1.0) <= 0.0 {
+    let best = if w.open_development() {
         (0..w.nfl.len())
             .filter(|&o| o != t)
             .filter_map(|o| make_offer(w, o, i, ideal, 30, 0.0, cap_year).map(|x| x.apy))
@@ -1336,42 +1342,42 @@ fn offer_with(
     Some(offer)
 }
 
-/// The most any of `clubs` would pay man `i` a year today: the price of each
-/// with a use for him and the room for it (or whatever its room, with
-/// `any_room`), whatever he asks. None when nobody would sign him.
-fn calls(
-    w: &World,
-    i: usize,
-    ideal: &Ideal,
-    clubs: impl Iterator<Item = usize>,
-    cap_year: i32,
-    any_room: bool,
-) -> Option<f64> {
+/// The most any of `clubs` would pay man `i` a year today, whatever he asks:
+/// the price of each with a use for him and the room for it. None when nobody
+/// would sign him. The clubs he hears from in the tampering window and at the
+/// combine: his agent knows what they think of him before he names a number.
+fn calls(w: &World, i: usize, ideal: &Ideal, clubs: impl Iterator<Item = usize>, cap_year: i32) -> Option<f64> {
     let least = money::minimum(w.year, w.people[i].pro.as_ref().map_or(0, |c| c.credited));
     clubs
         .filter_map(|t| {
             let (_, walk, _) = bid(w, t, i, ideal, cap_year);
             let asked = Ideal { apy: walk.max(least), ..*ideal };
-            offer_with(w, t, i, &asked, 30, 0.0, cap_year, any_room).map(|o| o.apy)
+            make_offer(w, t, i, &asked, CLIMBED, 0.0, cap_year).map(|o| o.apy)
         })
         .max_by(f64::same_cmp)
 }
 
+/// Days in, by which a club's offers have climbed to its number (`make_offer`).
+const CLIMBED: i32 = 30;
+
+/// How far over the best price he has heard the greediest man asks: a hope,
+/// by his greed. Proposed, not confirmed.
+const HOPE: f64 = 0.2;
+
+/// How much a man nobody has made an offer comes down each market day, toward
+/// what the clubs would pay (`calls`): about half his ask by the draft.
+/// Proposed, not confirmed.
+const COMES_DOWN: f64 = 0.03;
+
 /// What he asks when his agent has heard the clubs: his own price, or the
-/// best of theirs and a hope by his greed where that is less.
+/// best of theirs and a hope (`HOPE`) where that is less. Before, he asked
+/// what a table said of his grade, whoever wanted him, and came down 1% a
+/// market day from there: of 100 starters on the market 25 to 30 had a deal
+/// by the draft, real 78 (`docs/trials/old-backups.md`).
 fn heard(w: &World, i: usize, ideal: &mut Ideal, top: Option<f64>) {
     if let Some(top) = top {
-        ideal.apy = ideal.apy.min(top * (1.0 + knob("AFM_K_HOPE", 0.2) * goals(w, i).greed));
+        ideal.apy = ideal.apy.min(top * (1.0 + HOPE * goals(w, i).greed));
     }
-}
-
-/// A temporary switch of the trial arms.
-pub(crate) fn knob(name: &str, d: f64) -> f64 {
-    static M: std::sync::OnceLock<std::collections::BTreeMap<String, f64>> = std::sync::OnceLock::new();
-    let m = M.get_or_init(|| {
-        std::env::vars().filter(|x| x.0.starts_with("AFM_K_")).filter_map(|x| Some((x.0, x.1.parse().ok()?))).collect()
-    });
-    m.get(name).copied().unwrap_or(d)
 }
 
 /// Whether club `t` pays a new deal up front, as a team with room to spare
@@ -1719,7 +1725,7 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
         coming_in[p.offer.team] += 1;
     }
     // A standard career's agents hear what the clubs would pay (`calls`).
-    let reads = !w.open_development() && knob("AFM_K_FALL", 0.03) > 0.0;
+    let reads = !w.open_development();
     let least = |w: &World, i: usize| money::minimum(year, w.people[i].pro.as_ref().map_or(0, |c| c.credited));
     let places = |w: &World, i: usize, coming_in: &[usize]| -> std::vec::IntoIter<usize> {
         let free = |&t: &usize| super::late::place_for(w, t, i, coming_in[t], limit, &cuts[t]);
@@ -1729,7 +1735,7 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
         if w.people[i].pro.as_ref().unwrap().ideal.is_none() {
             let mut id = ideal(w, i, d);
             if reads && id.apy > least(w, i) {
-                let top = calls(w, i, &id, places(w, i, &coming_in), year, false);
+                let top = calls(w, i, &id, places(w, i, &coming_in), year);
                 heard(w, i, &mut id, top);
             }
             w.people[i].pro.as_mut().unwrap().ideal = Some(id);
@@ -1759,7 +1765,7 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
         let Some(&(best, s)) = offers.iter().max_by(|a, b| a.1.same_cmp(&b.1)) else {
             if held.is_none() {
                 let top = if reads && ideal.apy > least(w, i) {
-                    calls(w, i, &ideal, places(w, i, &coming_in), year, false)
+                    calls(w, i, &ideal, places(w, i, &coming_in), year)
                 } else {
                     None
                 };
@@ -1767,7 +1773,7 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
                 if let Some(top) = top.filter(|&x| x < ideal.apy)
                     && let Some(x) = w.people[i].pro.as_mut().and_then(|c| c.ideal.as_mut())
                 {
-                    x.apy = x.apy.min((ideal.apy * (1.0 - knob("AFM_K_FALL", 0.03))).max(top));
+                    x.apy = x.apy.min((ideal.apy * (1.0 - COMES_DOWN)).max(top));
                 }
             }
             continue;
@@ -2100,17 +2106,12 @@ pub(crate) fn resign_talks(w: &mut World, d: Date, deadline: bool) {
         // test the market, and some come back from it (proposed, not
         // confirmed: a relative grade of 68).
         let (view, _) = worth(w, t, i);
-        let view = if w.open_development() || knob("AFM_K_OWN", 1.0) <= 0.0 {
-            view
-        } else {
-            bid(w, t, i, &ideal(w, i, d), year).0
-        };
-        let mg = market_grade(w, w.people[i].player.position, view);
-        if mg < 68.0 {
+        let mut id = ideal(w, i, d);
+        let view = if w.open_development() { view } else { bid(w, t, i, &id, year).0 };
+        if market_grade(w, w.people[i].player.position, view) < 68.0 {
             continue;
         }
-        let mut id = ideal(w, i, d);
-        if !w.open_development() && knob("AFM_K_OWN", 1.0) > 0.0 {
+        if !w.open_development() {
             // What his agent hears the other clubs would pay is what he asks.
             let top = others_pay(w, i, t, &id, year);
             heard(w, i, &mut id, top);

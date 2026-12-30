@@ -5,6 +5,7 @@
 //! apart until the picks are in.
 
 use crate::calendar::Weekday;
+use crate::league::Member;
 use crate::positions::Position;
 use crate::same::Same;
 use crate::world::pro::{self, Status, late, market, money};
@@ -196,4 +197,54 @@ fn a_rebuilding_club_with_money_to_spare_rents_a_veteran_for_a_year() {
     let (tight, tight_middle) = bids(0.05);
     assert!(rich.2 == 1 && rich.0 > tight.0 && rich.1 > tight.1, "{rich:?} against {tight:?}");
     assert!(tight.1 <= tight_middle.1);
+}
+
+/// The league's best corner on the street in March, with one club that has
+/// money, and it has corners: his own price, then what he asks after the
+/// first day.
+fn asks_after_a_day(open: bool) -> (f64, f64) {
+    let mut w = world();
+    if open {
+        w.start_open_development();
+    }
+    w.today = w.dates.league_year.date.add(1);
+    let (d, year) = (w.today, w.year);
+    let (i, _) = on_the_street(&mut w, Position::CB);
+    let cap = money::price_cap(year);
+    let rich = (0..w.clubs.len()).find(|&t| crate::world::franchise::active_in(&w, t, year)).unwrap();
+    for t in 0..w.clubs.len() {
+        let room = pro::cap_room(&w, t, year);
+        w.clubs[t].carryover += if t == rich { cap * 0.5 } else { 0.0 } - room;
+        w.clubs[t].office.gm.restructures = 0.0;
+        w.nfl[t].depth[Position::CB.index()] = [88.0, 87.0, 86.0, 85.0].map(|r| Member::background(r, 26)).to_vec();
+    }
+    let own = market::ideal(&w, i, d).apy;
+    market::market_day(&mut w, d);
+    let c = w.people[i].pro.as_ref().unwrap();
+    (own, c.ideal.expect("he is on the market").apy)
+}
+
+#[test]
+fn a_free_agent_asks_what_the_clubs_would_pay() {
+    let (own, asks) = asks_after_a_day(false);
+    assert!(asks < own * 0.9, "nobody pays his {own:.0}, and he asks {asks:.0}");
+    // An open career's man starts from his own price and waits.
+    let (own, asks) = asks_after_a_day(true);
+    assert!(asks > own * 0.95, "{asks:.0} of {own:.0}");
+}
+
+#[test]
+fn a_club_counts_an_older_mans_years_once() {
+    let mut w = world();
+    let (i, _) = on_the_street(&mut w, Position::CB);
+    let t = (0..w.clubs.len()).find(|&t| crate::world::franchise::active_in(&w, t, w.year)).unwrap();
+    w.people[i].player.age = 26;
+    let (young, _) = market::worth(&w, t, i);
+    assert!((market::worth_in_trade(&w, t, i) - market::worth(&w, t, i).1).abs() < 1.0);
+    w.people[i].player.age = 33;
+    let (old, pays) = market::worth(&w, t, i);
+    assert!((old - young).abs() < 1e-9, "the same player: {old:.1}, {young:.1}");
+    assert!(pays > market::worth_in_trade(&w, t, i), "a trade still takes his years off twice");
+    w.start_open_development();
+    assert!(market::worth(&w, t, i).0 < young - 2.0, "an open career reads him as it did");
 }
