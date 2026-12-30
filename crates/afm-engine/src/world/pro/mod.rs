@@ -648,9 +648,15 @@ fn standing(w: &World, t: usize, i: usize) -> f64 {
     if believes {
         v = v.max(belief(w, t, i, v));
     }
-    // Last season's starter here, his playoff starts counted.
+    // Last season's starter here, his playoff starts counted. Where it says who
+    // plays (`held_for`) it is read all season; elsewhere he loses it on
+    // opening day until he has started eight, which only says who dresses.
     let started = |s: &ProSeason| s.team == Some(t) && s.starts_all() >= 8;
-    let job = pro.seasons.iter().rev().take_while(|s| s.year >= w.year - 1).any(started);
+    let job = if w.open_development() || believes {
+        pro.seasons.iter().rev().take_while(|s| s.year >= w.year - 1).any(started)
+    } else {
+        pro.seasons.last().is_some_and(started)
+    };
     if job && age < if believes { old + 1.0 } else { 32.0 } {
         v += if pos == Position::QB { 3.0 } else { 1.5 };
     }
@@ -660,10 +666,11 @@ fn standing(w: &World, t: usize, i: usize) -> f64 {
 /// The points between what his club holds a man for and what he is
 /// (`standing`), for the match engine, which names its starters from the
 /// ratings: without them a club's depth chart said who dressed and never who
-/// played. The kicking jobs go by the ratings alone.
+/// played. In a standard career it is only a quarterback's yet; every other
+/// job there still goes by the ratings alone.
 pub(crate) fn held_for(w: &World, t: usize, i: usize) -> f64 {
     let p = &w.people[i].player;
-    if p.position.is_specialist() {
+    if p.position.is_specialist() || !w.open_development() && p.position != Position::QB {
         return 0.0;
     }
     standing(w, t, i) - p.overall()

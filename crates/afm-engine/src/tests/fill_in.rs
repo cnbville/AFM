@@ -193,7 +193,7 @@ fn your_own_chart_decides() {
     let (mut w, t, old, new) = club(true, Position::CB);
     w.recording = true;
     let key = TeamKey::Nfl(t as u16);
-    let (first, seed) = (w.today.add(-60), w.options.seed);
+    let first = w.today.add(-60);
     let mut said = [0; 2];
     for k in 0..120 {
         w.fill_ins = Default::default();
@@ -206,15 +206,13 @@ fn your_own_chart_decides() {
             w.set_seat_depth(Position::CB, ids);
         }
         w.people[old].pro.as_mut().unwrap().out_weeks = 1;
+        w.options.seed = w.options.seed.wrapping_add(1);
         let d = day(&w, t, 6.0);
-        // Other luck each time, and the club's own read of its men as it is.
-        w.options.seed = seed.wrapping_add(k as _);
         qb_job::after_game(&mut w, key, &d);
         w.people[old].pro.as_mut().unwrap().out_weeks = 0;
         w.calendar.events.remove(&w.today);
         fill_in::day(&mut w);
         fill_in::day(&mut w);
-        w.options.seed = seed;
         let keeps = w.fill_ins.list().iter().any(|f| f.keeps);
         assert_eq!(starts(&w, t, old), !keeps || k >= 60);
         let name = w.people[old].name.clone();

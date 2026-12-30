@@ -9,7 +9,7 @@
 //! physical can void a deal. Also the compensatory picks (topic 5 question
 //! 4). Sizes are Claude's, proposed, not confirmed.
 
-use super::market::{consensus, post};
+use super::market::{consensus, post, worth};
 use super::office::Mode;
 use super::{cap_room, money};
 use crate::calendar::{Date, Kind, Loudness};
@@ -625,7 +625,7 @@ pub(crate) fn money_price(w: &World, dollars: f64) -> f64 {
 pub(crate) fn deal_price(w: &World, t: usize, i: usize, last: i32, pay: impl Fn(i32) -> f64) -> f64 {
     let year = super::handshake::first_year(w);
     let next = year > w.year;
-    let a_year = super::market::worth_in_trade(w, t, i) / money::price_cap(w.year);
+    let a_year = worth(w, t, i).1 / money::price_cap(w.year);
     let pos = w.people[i].player.position;
     let age = w.people[i].player.age;
     let rebuild = w.clubs[t].office.mode == Mode::Rebuild && age >= 27;
