@@ -121,6 +121,8 @@ const TO_CLASS: f64 = 0.8;
 /// The share of his days of class he may still skip and have kept his word,
 /// and half kept it. A usual man skips 6 in 100 with no word given.
 const MISSES: [f64; 2] = [0.05, 0.1];
+/// The same in high school, where a usual boy skips 3 in 100.
+const BOY_MISSES: [f64; 2] = [0.025, 0.05];
 
 /// What his word is on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -176,6 +178,9 @@ pub struct Word {
     pub then: Option<u16>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub weeks: Vec<Week>,
+    /// He was in high school when he said it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub school: bool,
     /// Your staff told you he was letting it slide.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub warned: bool,
@@ -207,9 +212,10 @@ impl Word {
             let missed = due.saturating_sub(done);
             let may = |x: f64| missed <= (x * f64::from(due)).ceil() as u32;
             let halved = self.then.is_some_and(|t| missed * 200 <= u32::from(t) * due);
+            let bar = if self.school { BOY_MISSES } else { MISSES };
             return match () {
-                _ if may(MISSES[0]) => End::Kept,
-                _ if may(MISSES[1]) || halved => End::Partly,
+                _ if may(bar[0]) => End::Kept,
+                _ if may(bar[1]) || halved => End::Partly,
                 _ => End::Broken,
             };
         }
@@ -623,7 +629,9 @@ pub fn give(w: &mut World, id: u32, on: On, how: Effort) -> Option<String> {
         _ => format!("{SESSIONS} times a week until {}", date_text(today.add(DAYS))),
     };
     let until = today.add(DAYS);
-    let x = Word { id, day: today, on, meant, again: today, until, then, weeks: Vec::new(), warned: false, end: None };
+    let school = w.people[i].stage == Stage::HighSchool;
+    let (weeks, warned, end) = (Vec::new(), false, None);
+    let x = Word { id, day: today, on, meant, again: today, until, then, weeks, school, warned, end };
     w.training.words.push(x);
     Some(format!(
         "He gave you his word to {}, {how_long}. {read} Your staff keeps count on his Development tab.",
@@ -648,8 +656,7 @@ pub fn number(w: &World, i: usize, on: On) -> Option<u16> {
     if on == On::Class {
         // The days of class he has skipped this term, once there are two
         // weeks of them.
-        let (season, kind) = grades::term_on(w.today)?;
-        let g = classes::in_term(&w.people[i], season, kind).filter(|g| g.days >= 10)?;
+        let g = classes::now(w, &w.people[i]).filter(|g| g.days >= 10)?;
         return Some(percent(g.missed.into(), g.days.into()));
     }
     let p = &w.people[i].player;
@@ -742,7 +749,7 @@ pub(crate) fn schoolward(w: &World, p: &Person, d: Date) -> (f64, f64) {
 
 /// He has to be at study hall this term.
 fn owes_hall(w: &World, i: usize) -> bool {
-    w.people[i].cal.going.is_some_and(|g| g.owes && g.monday.days_to(w.today) < 7)
+    classes::of(&w.people[i]).is_some_and(|g| g.owes && g.monday.days_to(w.today) < 7)
 }
 
 /// A week of school behind Monday `d`.
@@ -760,13 +767,15 @@ enum School {
 fn school_week(w: &World, i: usize, x: &Word, d: Date) -> School {
     let p = &w.people[i];
     let from = d.add(-7);
-    let level =
-        if p.stage == Stage::HighSchool { crate::calendar::Level::HighSchool } else { crate::calendar::Level::College };
-    let days = (0..5).filter(|&k| folk::grades_rule::school_on(level, from.add(k)).is_some()).count() as u8;
+    let class = |d: Date| match p.stage {
+        Stage::HighSchool => crate::calendar::anchors::hs_class_on(classes::school::code(w, p.hs), d),
+        _ => grades::term_on(d).is_some(),
+    };
+    let days = (0..5).filter(|&k| class(from.add(k))).count() as u8;
     if days == 0 {
         return School::Out;
     }
-    let g = p.cal.going.filter(|g| p.stage == Stage::College && g.monday == from);
+    let g = classes::of(p).filter(|g| g.monday == from);
     match x.on {
         On::Class | On::Hall if g.is_some_and(|g| x.on == On::Class || g.owes) => {
             let skipped = g.map_or(0, |g| if x.on == On::Class { g.class[0] } else { g.hall[0] });
@@ -779,7 +788,7 @@ fn school_week(w: &World, i: usize, x: &Word, d: Date) -> School {
 }
 
 /// What the sessions of his own he did last week do for his grades: this
-/// term's at college, his level in high school, which keeps no term. More
+/// term's at college, his transcript in high school. More
 /// for a man who is behind and at a school with a good academic staff. A
 /// man held out of practice for his grades already has his tutoring
 /// (`grades_rule`).
