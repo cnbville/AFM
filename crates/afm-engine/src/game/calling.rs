@@ -16,7 +16,7 @@ use super::roster::{
     Caller, Front, NICKEL_RANGE, NICKEL_SPREAD, NICKEL_TYPICAL, OffScheme, Prep, SheetCall, Shell, Staff,
 };
 use super::standing::Standing;
-use super::tables::{self, Clock};
+use super::tables::{self, Book, Clock};
 use super::win_chance::{Params, State, fourth_ends};
 use crate::player::Level;
 use crate::rng::{Rng, clamp};
@@ -474,12 +474,12 @@ impl Default for Memory {
 /// level's pass rate on its typical distance (first and 10, second and 7,
 /// third and 6, fourth and 3), level score, the second quarter. Film keeps
 /// no distances, so this stands for its situations.
-pub fn film_pass_expected(f: &Film, college: bool) -> f64 {
+pub fn film_pass_expected(f: &Film, book: Book) -> f64 {
     const TOGO: [f64; 4] = [10.0, 7.0, 6.0, 3.0];
     f.by_down
         .iter()
         .enumerate()
-        .map(|(d, x)| x[1] as f64 * tables::real_pass_rate((d as u8 + 1).min(3), TOGO[d], 0, 2, 900.0, college))
+        .map(|(d, x)| x[1] as f64 * tables::real_pass_rate((d as u8 + 1).min(3), TOGO[d], 0, 2, 900.0, book))
         .sum()
 }
 
@@ -496,7 +496,8 @@ impl Memory {
     /// film yet (the opener) is studied from its staff's habits. The scheme
     /// a staff has always run is on everyone's tape: a few snaps' worth of
     /// it is known from day one (proposed, not confirmed).
-    pub fn prepare(&mut self, opp: &Staff, opp_film: &Film, own: &Staff, nfl: bool, rng: &mut Rng) {
+    pub fn prepare(&mut self, opp: &Staff, opp_film: &Film, own: &Staff, book: Book, rng: &mut Rng) {
+        let nfl = book == Book::Nfl;
         let study = clamp(own.film_study / 20.0, 0.05, 1.0);
         // How many of their snaps the staff can break down well: about 60
         // for a top staff, 20 for a poor one, never more than exist.
@@ -544,14 +545,15 @@ impl Memory {
             let passes: f32 = opp_film.by_down.iter().map(|x| x[0]).sum();
             self.opp_pass += k * passes as f64;
             self.opp_plays += k * opp_film.off_snaps as f64;
-            self.opp_pass_xp += k * film_pass_expected(opp_film, !nfl);
+            self.opp_pass_xp += k * film_pass_expected(opp_film, book);
             self.film = k * opp_film.off_snaps as f64;
         }
     }
 
     /// Film studied with your own eyes (game day topic 1): every snap of
     /// it read as it really was, no cap and no count error.
-    pub fn study(&mut self, f: &Film, nfl: bool) {
+    pub fn study(&mut self, f: &Film, book: Book) {
+        let nfl = book == Book::Nfl;
         for c in 0..COVERAGE_COUNT {
             self.cov_seen[c] += f.cov[c] as f64;
         }
@@ -567,7 +569,7 @@ impl Memory {
         }
         self.opp_pass += f.by_down.iter().map(|x| x[0] as f64).sum::<f64>();
         self.opp_plays += f.off_snaps as f64;
-        self.opp_pass_xp += film_pass_expected(f, !nfl);
+        self.opp_pass_xp += film_pass_expected(f, book);
         self.film += f.off_snaps as f64;
     }
 
@@ -633,6 +635,9 @@ pub struct Situation {
     pub typical_concede: bool,
     /// Below the NFL: calls start from the real college habits.
     pub college: bool,
+    /// High school: `college` too, but its own share of throws (`Book`).
+    #[serde(default)]
+    pub school: bool,
     /// The league's lean toward passing (the other leagues' books, X7).
     pub lean: f64,
     /// How far the weather moves the call toward the run (minor bug 144).
@@ -776,6 +781,14 @@ pub fn fourth_conv(togo: f64, edge: f64, college: bool) -> f64 {
 }
 
 impl Situation {
+    /// Whose real pass rates the calls here start from.
+    pub fn book(&self) -> Book {
+        match (self.college, self.school) {
+            (false, _) => Book::Nfl,
+            (true, false) => Book::College,
+            (true, true) => Book::School,
+        }
+    }
     pub fn clock(&self) -> Clock {
         if self.half_left <= 120.0 {
             Clock::TwoMinute
@@ -1328,7 +1341,7 @@ pub(super) fn league_pass(sit: &Situation) -> f64 {
     if sit.trying {
         return TRY_PASS;
     }
-    let p = tables::real_pass_rate(sit.down, sit.togo, sit.score_diff, sit.quarter, sit.half_left, sit.college);
+    let p = tables::real_pass_rate(sit.down, sit.togo, sit.score_diff, sit.quarter, sit.half_left, sit.book());
     // A one-score game's last five minutes: what a field goal does and where
     // the ball is decide it as much as the clock (the red zone's lean is in
     // the same fit).

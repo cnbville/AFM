@@ -6,7 +6,7 @@ use crate::game::calling::{Memory, OffCtx, call_offense, kill_down};
 use crate::game::playbook::Coverage;
 use crate::game::stats::PlayType;
 use crate::game::synthetic::synthetic_league;
-use crate::game::tables::real_pass_rate;
+use crate::game::tables::{Book, real_pass_rate};
 use crate::game::{OffScheme, Staff, quick_game, sheet};
 use crate::player::Level;
 use crate::rng::Rng;
@@ -16,7 +16,7 @@ use crate::rng::Rng;
 /// throws).
 #[test]
 fn the_real_pass_rate_reads_the_yard() {
-    let rate = |down, togo| real_pass_rate(down, togo, 0, 1, 1200.0, false);
+    let rate = |down, togo| real_pass_rate(down, togo, 0, 1, 1200.0, Book::Nfl);
     println!("second and 9 {:.2}, 10 {:.2}, 12 {:.2}", rate(2, 9.0), rate(2, 10.0), rate(2, 12.0));
     assert!(rate(2, 9.0) > rate(2, 10.0) + 0.08, "second and 10 is run more than second and 9");
     assert!(rate(2, 12.0) > 0.72, "second and 12 is a throwing down");

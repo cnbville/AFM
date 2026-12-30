@@ -1,0 +1,106 @@
+{
+ "everyone": {
+  "men": 1339,
+  "before_the_league_year": 0.093,
+  "a_week_in": 0.491,
+  "two_weeks_in": 0.586,
+  "by_the_draft": 0.672,
+  "by_june_1": 0.737,
+  "by_the_first_game": 0.86,
+  "own_club": 0.211
+ },
+ "by_share_of_the_seasons_snaps": {
+  "50%+": {
+   "men": 345,
+   "before_the_league_year": 0.119,
+   "a_week_in": 0.664,
+   "two_weeks_in": 0.748,
+   "by_the_draft": 0.8,
+   "by_june_1": 0.841,
+   "by_the_first_game": 0.919,
+   "own_club": 0.168
+  },
+  "60%+": {
+   "men": 251,
+   "before_the_league_year": 0.135,
+   "a_week_in": 0.685,
+   "two_weeks_in": 0.773,
+   "by_the_draft": 0.809,
+   "by_june_1": 0.853,
+   "by_the_first_game": 0.916,
+   "own_club": 0.171
+  },
+  "65%+": {
+   "men": 205,
+   "before_the_league_year": 0.137,
+   "a_week_in": 0.698,
+   "two_weeks_in": 0.78,
+   "by_the_draft": 0.805,
+   "by_june_1": 0.854,
+   "by_the_first_game": 0.912,
+   "own_club": 0.166
+  },
+  "80%+": {
+   "men": 115,
+   "before_the_league_year": 0.139,
+   "a_week_in": 0.722,
+   "two_weeks_in": 0.817,
+   "by_the_draft": 0.835,
+   "by_june_1": 0.887,
+   "by_the_first_game": 0.922,
+   "own_club": 0.148
+  }
+ },
+ "half_the_snaps_by_pay_over_the_cap": {
+  "0-1%": {
+   "men": 84,
+   "before_the_league_year": 0.012,
+   "a_week_in": 0.262,
+   "two_weeks_in": 0.405,
+   "by_the_draft": 0.56,
+   "by_june_1": 0.631,
+   "by_the_first_game": 0.881,
+   "own_club": 0.071
+  },
+  "1-2%": {
+   "men": 73,
+   "before_the_league_year": 0.096,
+   "a_week_in": 0.685,
+   "two_weeks_in": 0.795,
+   "by_the_draft": 0.836,
+   "by_june_1": 0.877,
+   "by_the_first_game": 0.945,
+   "own_club": 0.192
+  },
+  "2-3%": {
+   "men": 49,
+   "before_the_league_year": 0.184,
+   "a_week_in": 0.939,
+   "two_weeks_in": 0.98,
+   "by_the_draft": 0.98,
+   "by_june_1": 1.0,
+   "by_the_first_game": 1.0,
+   "own_club": 0.245
+  },
+  "3-5%": {
+   "men": 63,
+   "before_the_league_year": 0.19,
+   "a_week_in": 0.841,
+   "two_weeks_in": 0.889,
+   "by_the_draft": 0.921,
+   "by_june_1": 0.968,
+   "by_the_first_game": 0.984,
+   "own_club": 0.206
+  },
+  "5-40%": {
+   "men": 60,
+   "before_the_league_year": 0.2,
+   "a_week_in": 0.917,
+   "two_weeks_in": 0.983,
+   "by_the_draft": 0.983,
+   "by_june_1": 1.0,
+   "by_the_first_game": 1.0,
+   "own_club": 0.217
+  }
+ }
+}

@@ -2086,6 +2086,8 @@ pub struct Sim<'a> {
     /// clock (lane D3, `scrimmage::passing_down`), 0-1: its rushers pin
     /// their ears back.
     pub pass_down: f64,
+    /// How sure the linebackers and safeties are of one (`scrimmage::pass_sure`).
+    pub pass_sure: f64,
     /// The rusher the protection slides to (A8), and a back or tight end
     /// chipping him before his route, as agent indexes.
     pub help_on: Option<usize>,

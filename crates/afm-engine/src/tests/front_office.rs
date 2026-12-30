@@ -926,7 +926,7 @@ fn a_spring_restructure_leaves_next_spring_its_room() {
                 continue;
             }
             w.clubs[t].office.gm.restructures = habit;
-            let limit = pro::market::next_books_limit(&w, t);
+            let limit = pro::market::next_books_limit(&w, t, w.clubs[t].office.gm.restructures);
             let cap = money::price_cap(year + 1);
             if habit >= 1.0 {
                 assert!((limit - cap).abs() < 1.0, "the habit leaves nothing free");

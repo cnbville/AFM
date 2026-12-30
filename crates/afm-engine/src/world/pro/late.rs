@@ -1,5 +1,6 @@
 //! What a club can still do for a free agent once its money and its places
-//! are spoken for, as real clubs do from the draft to the first game: the
+//! are spoken for, as real clubs do from the first day of free agency to the
+//! first game: the
 //! draft class's money kept apart in the spring (`class_money`), room for a
 //! man who would start here from the season's reserve and a restructure
 //! (`reach`, `make_room`), and a place for him by letting the last man at
@@ -83,11 +84,16 @@ fn summer(w: &World) -> bool {
     w.today > w.dates.draft[2].date && w.today < w.dates.nfl_kickoff
 }
 
-/// Whether club `t` finds room and a place in league year `year` for a man
-/// who would start: an AI club in the summer. At your club a restructure or
-/// a cut is yours to make, whoever runs its free agency.
+/// Whether club `t` finds room in league year `year` for a man who would
+/// start: an AI club from the day talks open to the first game. Real clubs
+/// restructure in the days around the league year to pay the men they sign
+/// then. Before, only a summer signing could count on one, so good starters
+/// waited for May. At your club a restructure or a cut is yours to make,
+/// whoever runs its free agency.
 pub(crate) fn stretches(w: &World, t: usize, year: i32) -> bool {
-    year == w.year && summer(w) && fo::club(w) != Some(t)
+    let y = &w.dates;
+    let opens = y.tampering_open.map_or(y.league_year.date, |m| m.date);
+    year == w.year && w.today >= opens && w.today < y.nfl_kickoff && fo::club(w) != Some(t)
 }
 
 /// What the season will cost a club beyond the 51 deals that count until
@@ -103,21 +109,31 @@ pub(crate) fn must_pay(w: &World, t: usize) -> f64 {
     two + squad::squad_size(w, t) as f64 * pay::squad_season(w, t)
 }
 
-/// The room club `t` can find in the summer for a man who would start for
-/// it: what is left under the cap itself after what the season must cost,
-/// and what it could turn into bonuses without filling next year's books
-/// (`market::borrowable`, the spring's own test).
-pub(crate) fn reach(w: &World, t: usize) -> f64 {
-    super::free_room(w, t, w.year) - must_pay(w, t) + market::borrowable(w, t)
+/// The room club `t` can find for a man who would start for it: what is
+/// left under the cap itself after its draft class and what the season must
+/// cost, and what it could turn into bonuses without filling next year's
+/// books (`market::borrowable`, the spring's own test), where his own deal
+/// takes `next`.
+pub(crate) fn reach(w: &World, t: usize, next: f64) -> f64 {
+    unspoken(w, t) + market::borrowable(w, t, next)
+}
+
+/// Club `t`'s room under the cap less what it owes its draft class and its
+/// season whatever happens.
+fn unspoken(w: &World, t: usize) -> f64 {
+    super::free_room(w, t, w.year) - class_money(w, t, w.year) - must_pay(w, t)
 }
 
 /// Restructures what a signing with a first-year hit of `hit` needs past
 /// the club's room (`reach` counted it when the offer was made).
 pub(crate) fn make_room(w: &mut World, t: usize, d: Date, hit: f64) {
-    if !money::cap_books(w.year) || fo::cap_lifted(w, t) || super::space(w, t, w.year) >= hit {
+    if !money::cap_books(w.year)
+        || fo::cap_lifted(w, t)
+        || super::space(w, t, w.year) - class_money(w, t, w.year) >= hit
+    {
         return;
     }
-    let short = hit - (super::free_room(w, t, w.year) - must_pay(w, t));
+    let short = hit - unspoken(w, t);
     if short > 0.0 {
         market::restructure_for(w, t, d, short);
     }

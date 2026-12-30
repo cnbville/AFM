@@ -26,9 +26,10 @@ def main():
     for y in years:
         with open(f"{folder}/cfb_{y}.csv", newline="") as fh:
             for r in csv.DictReader(fh):
-                if r["season_type"] != "regular":
+                if (r["season_type"] or "regular") != "regular":
                     continue
-                hd, ad = r["home_team_division"], r["away_team_division"]
+                # The feed now leaves the division and the season type of FCS games empty.
+                hd, ad = r["home_team_division"] or "fcs", r["away_team_division"] or "fcs"
                 if hd != ad or hd not in acc:
                     continue
                 a = acc[hd]
@@ -74,12 +75,16 @@ def main():
                 if rush or pas:
                     tg["plays"] += 1
                     tg["success"] += r["success"] == "1"
+                    # The feed writes an interception's or a lost fumble's
+                    # return as yards gained, so a long one read as a
+                    # conversion (0.6 of a point of every third down).
+                    made = r["turnover"] != "1" and (f(r["yards_gained"]) or 0) >= (f(r["distance"]) or 99)
                     if down == 3:
                         tg["third"] += 1
-                        tg["third_conv"] += (f(r["yards_gained"]) or 0) >= (f(r["distance"]) or 99)
+                        tg["third_conv"] += made
                     if down == 4:
                         tg["fourth_go"] += 1
-                        tg["fourth_conv"] += (f(r["yards_gained"]) or 0) >= (f(r["distance"]) or 99)
+                        tg["fourth_conv"] += made
                 if r["fg_inds"] == "1" and r["yds_fg"]:
                     d = f(r["yds_fg"])
                     band = "under30" if d < 30 else "30-39" if d < 40 else "40-49" if d < 50 else "50+"

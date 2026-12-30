@@ -10,7 +10,7 @@
     "dropbacks": 33.025,
     "explosive_run": 4.856,
     "final_score": 26.969,
-    "fourth_conv": 1.032,
+    "fourth_conv": 1.022,
     "fourth_go": 1.926,
     "int": 0.804,
     "pass_td": 1.567,
@@ -22,7 +22,7 @@
     "sacks": 1.997,
     "success": 27.974,
     "third": 13.592,
-    "third_conv": 5.478
+    "third_conv": 5.398
    },
    "rates": {
     "completion_pct": 0.6062,
@@ -31,8 +31,8 @@
     "int_rate": 0.0259,
     "yards_per_carry": 5.122,
     "pass_rate": 0.4961,
-    "third_down_conversion": 0.4031,
-    "fourth_down_conversion": 0.5357,
+    "third_down_conversion": 0.3971,
+    "fourth_down_conversion": 0.5309,
     "explosive_run_rate": 0.1447,
     "success_rate": 0.4202,
     "punt_gross": 42.25
@@ -65,7 +65,7 @@
     "dropbacks": 31.057,
     "explosive_run": 4.734,
     "final_score": 26.271,
-    "fourth_conv": 0.945,
+    "fourth_conv": 0.918,
     "fourth_go": 1.812,
     "int": 0.827,
     "pass_td": 1.582,
@@ -77,7 +77,7 @@
     "sacks": 1.825,
     "success": 26.281,
     "third": 13.055,
-    "third_conv": 5.295
+    "third_conv": 5.165
    },
    "rates": {
     "completion_pct": 0.5937,
@@ -86,8 +86,8 @@
     "int_rate": 0.0283,
     "yards_per_carry": 5.096,
     "pass_rate": 0.4919,
-    "third_down_conversion": 0.4056,
-    "fourth_down_conversion": 0.5219,
+    "third_down_conversion": 0.3956,
+    "fourth_down_conversion": 0.5067,
     "explosive_run_rate": 0.1476,
     "success_rate": 0.4162,
     "punt_gross": 40.03

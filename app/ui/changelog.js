@@ -17,6 +17,37 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1470", date: "30 Dec", title: "NFL clubs find the room for good starters in March",
+    notes: [
+      "NFL free agency moves in March now. Clubs write contracts the way real ones do, so they can afford good starters in the first days instead of in May.",
+      "New long deals come with a big signing bonus and a small first-year salary, so they count about half their yearly price on this year's cap.",
+      "Clubs restructure contracts in March to make room for a starter they want.",
+      "Clubs look at next year's cap before they sign a long deal.",
+      "An agent's first offer to you is written the same way.",
+    ],
+  },
+  {
+    v: "0.2.1468", date: "30 Dec", title: "College teams convert third downs more like real ones",
+    notes: [
+      "College offenses stay on the field longer. Coaches throw on third and long the way real ones do, and a surprise run there finally finds room.",
+      "College teams convert more third downs, close to the real rate, so drives last longer.",
+      "Coaches call far fewer hopeless runs on third and long.",
+      "A defense that is sure you will pass drops back first, so a draw or a handoff on third and long catches it leaving.",
+      "It works against you too: rush the passer and drop everyone, and a good back can punish it.",
+    ],
+  },
+  {
+    v: "0.2.1467", date: "30 Dec", title: "Clubs keep and trust the good quarterback they have",
+    notes: [
+      "NFL clubs hold on to their good starters and stop drafting over a good quarterback. Every spring now looks more like a real one.",
+      "Clubs keep the starter they can't replace. More good players re-sign at every position, most of all at tackle, guard, corner and safety.",
+      "When cap room is tight, a club can give its own starter a deal with a low first year, as you already could.",
+      "Clubs weigh a cut by the money it really saves, so fewer stars are let go for small change.",
+      "A club looks at how its quarterback has played before it drafts another, not only at how good he is thought to be. The mock drafts do too.",
+      "Clubs that need a quarterback now take one early about as often as real clubs do.",
+    ],
+  },
+  {
     v: "0.2.1466", date: "30 Dec", title: "Who a junior is decides whether he leaves early",
     notes: [
       "In Open development careers more good juniors now leave early for the draft, and it depends on who they are. Get to know yours before December.",

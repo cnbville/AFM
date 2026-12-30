@@ -1,5 +1,6 @@
 //! The game's stat book.
 
+use rayon::prelude::*;
 use std::collections::HashSet;
 
 use crate::game::quick_game;
@@ -51,7 +52,10 @@ fn player_lines_stay_on_their_own_team() {
 /// gaps item 23) the gap ran 0.07 to 3.9 points a league, mean 2.1 and
 /// spread 1.0, so 4 leagues put the 1-point floor only two of their spreads
 /// under the mean, and a change that only moves the random stream read 0.95
-/// on seeds 31-34 (8 read 1.5).
+/// on seeds 31-34 (8 read 1.5). Read on 24 leagues since 2026-12-30: nearly
+/// all of a league's spread is the luck of its 240 games, so 8 leagues were
+/// sure to 0.35 points and read 0.85 where 40 others read 1.74 (24 are sure
+/// to 0.2).
 #[test]
 fn chemistry_moves_completions_a_little() {
     use crate::positions::Position;
@@ -75,12 +79,16 @@ fn chemistry_moves_completions_a_little() {
         c as f64 / a.max(1) as f64
     };
     let recv = [Position::WR, Position::TE, Position::RB];
-    let (mut warm, mut cold) = (0.0, 0.0);
-    for seed in 31..39 {
-        let teams = synthetic_league(level, 2, seed);
-        warm += rate(&with(0.95, &recv, &teams[0]), &teams[1]) / 8.0;
-        cold += rate(&with(0.05, &recv, &teams[0]), &teams[1]) / 8.0;
-    }
+    let leagues = 24;
+    let (warm, cold) = (31..31 + leagues)
+        .into_par_iter()
+        .map(|seed| {
+            let teams = synthetic_league(level, 2, seed);
+            (rate(&with(0.95, &recv, &teams[0]), &teams[1]), rate(&with(0.05, &recv, &teams[0]), &teams[1]))
+        })
+        .collect::<Vec<_>>()
+        .iter()
+        .fold((0.0, 0.0), |(w, c), (x, y)| (w + x / leagues as f64, c + y / leagues as f64));
     let gap = warm - cold;
     assert!(gap > 0.01 && gap < 0.08, "warm {warm:.3} cold {cold:.3}");
 }

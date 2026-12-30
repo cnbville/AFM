@@ -88,7 +88,16 @@ impl Proposal {
     }
 
     fn offer(&self, team: usize) -> Offer {
-        Offer { team, apy: self.apy, years: self.years, gtd: self.gtd, start: self.start, help: 0.0, front: false }
+        Offer {
+            team,
+            apy: self.apy,
+            years: self.years,
+            gtd: self.gtd,
+            start: self.start,
+            help: 0.0,
+            front: false,
+            low: false,
+        }
     }
 
     /// The deal's layout, the way `terms_for` lays out the AI's (roster
@@ -541,18 +550,28 @@ fn agent_ask(w: &World, i: usize, ideal: &Ideal, want: f64) -> Proposal {
     let g = market::goals(w, i);
     let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
     let apy = round_q(ideal.apy * (1.02 + 0.06 * g.greed) * want).max(money::minimum(w.year, credited));
-    let gtd = (ideal.gtd + 0.03).min(0.95);
+    let gtd = ((ideal.gtd + 0.03).min(0.95) * 20.0).round() / 20.0;
+    // Agents write the deal as every club does (`Terms::spread_first_year`):
+    // about a year's pay in year one, as a bonus over a minimum salary.
+    let spread = ideal.years >= 2 && apy > money::minimum(w.year, 4) * 3.0;
+    let bonus = if spread {
+        let mut t = money::Terms::flat(ideal.years, apy);
+        t.spread_first_year(w.year, gtd, true);
+        t.bonus_share
+    } else {
+        (gtd * 0.55).min(0.35)
+    };
     Proposal {
         years: ideal.years,
         apy,
-        gtd: (gtd * 20.0).round() / 20.0,
-        bonus: ((gtd * 0.55).min(0.35) * 20.0).round() / 20.0,
+        gtd,
+        bonus: ((bonus * 20.0).round() / 20.0).min(gtd),
         void_years: 0,
         incentives: 0.0,
         no_trade: false,
         start: ideal.start,
         ramp: rising(),
-        low_first: false,
+        low_first: spread,
     }
 }
 

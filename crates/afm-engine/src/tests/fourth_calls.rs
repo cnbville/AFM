@@ -28,6 +28,7 @@ fn sit(togo: f64, yl: f64, lead: i32, quarter: u8, clock: f64, level: Level) -> 
         typical_ease: 0.0,
         typical_concede: false,
         college: level != Level::NFL,
+        school: level == Level::HS,
         lean: 0.0,
         weather: 0.0,
         half_go: false,

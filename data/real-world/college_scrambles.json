@@ -1,0 +1,127 @@
+{
+ "games": 86,
+ "scrambles": 357,
+ "a_team_game": 2.08,
+ "share": {
+  "1|1": {
+   "share": 0.051,
+   "scrambles": 0,
+   "runs": 6,
+   "per_dropback": 0.0
+  },
+  "1|2-3": {
+   "share": 0.142,
+   "scrambles": 0,
+   "runs": 7,
+   "per_dropback": 0.0
+  },
+  "1|4-6": {
+   "share": 0.233,
+   "scrambles": 2,
+   "runs": 15,
+   "per_dropback": 0.0769
+  },
+  "1|7-10": {
+   "share": 0.278,
+   "scrambles": 92,
+   "runs": 334,
+   "per_dropback": 0.0463
+  },
+  "1|11+": {
+   "share": 0.555,
+   "scrambles": 7,
+   "runs": 13,
+   "per_dropback": 0.0714
+  },
+  "2|1": {
+   "share": 0.113,
+   "scrambles": 2,
+   "runs": 15,
+   "per_dropback": 0.0408
+  },
+  "2|2-3": {
+   "share": 0.262,
+   "scrambles": 7,
+   "runs": 26,
+   "per_dropback": 0.0543
+  },
+  "2|4-6": {
+   "share": 0.265,
+   "scrambles": 15,
+   "runs": 61,
+   "per_dropback": 0.044
+  },
+  "2|7-10": {
+   "share": 0.404,
+   "scrambles": 63,
+   "runs": 155,
+   "per_dropback": 0.0672
+  },
+  "2|11+": {
+   "share": 0.495,
+   "scrambles": 19,
+   "runs": 40,
+   "per_dropback": 0.0597
+  },
+  "3|1": {
+   "share": 0.067,
+   "scrambles": 2,
+   "runs": 32,
+   "per_dropback": 0.0833
+  },
+  "3|2-3": {
+   "share": 0.224,
+   "scrambles": 11,
+   "runs": 50,
+   "per_dropback": 0.0701
+  },
+  "3|4-6": {
+   "share": 0.492,
+   "scrambles": 38,
+   "runs": 75,
+   "per_dropback": 0.0843
+  },
+  "3|7-10": {
+   "share": 0.708,
+   "scrambles": 55,
+   "runs": 73,
+   "per_dropback": 0.0972
+  },
+  "3|11+": {
+   "share": 0.662,
+   "scrambles": 30,
+   "runs": 44,
+   "per_dropback": 0.1128
+  },
+  "4|1": {
+   "share": 0.089,
+   "scrambles": 3,
+   "runs": 33,
+   "per_dropback": 0.1875
+  },
+  "4|2-3": {
+   "share": 0.337,
+   "scrambles": 5,
+   "runs": 12,
+   "per_dropback": 0.0943
+  },
+  "4|4-6": {
+   "share": 0.546,
+   "scrambles": 6,
+   "runs": 8,
+   "per_dropback": 0.0984
+  },
+  "4|7-10": {
+   "share": 0.374,
+   "scrambles": 0,
+   "runs": 0,
+   "per_dropback": 0.0
+  },
+  "4|11+": {
+   "share": 0.577,
+   "scrambles": 0,
+   "runs": 0,
+   "per_dropback": 0.0
+  }
+ }
+}

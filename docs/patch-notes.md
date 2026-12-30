@@ -8,6 +8,34 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1470 (30 Dec, shipped): NFL clubs find the room for good starters in March (PR #1739)
+**TLDR:** NFL free agency moves in March now. Clubs write contracts the way real ones do, so they can afford good starters in the first days instead of in May.
+- New long deals come with a big signing bonus and a small first-year salary, so they count about half their yearly price on this year's cap. (PR #1739)
+- Clubs restructure contracts in March to make room for a starter they want. (PR #1739)
+- Clubs look at next year's cap before they sign a long deal. (PR #1739)
+- An agent's first offer to you is written the same way. (PR #1739)
+- Look at: the cap hits of a deal you're offered, year by year. (PR #1739)
+
+## 0.2.1469 (30 Dec, shipped): test: a commitment's letter may be the day's list (PR #1738)
+**TLDR:** Test: a commitment's letter may be the day's list
+
+## 0.2.1468 (30 Dec, shipped): college teams convert third downs more like real ones (PR #1737)
+**TLDR:** College offenses stay on the field longer. Coaches throw on third and long the way real ones do, and a surprise run there finally finds room.
+- College teams convert more third downs, close to the real rate, so drives last longer. (PR #1737)
+- Coaches call far fewer hopeless runs on third and long. (PR #1737)
+- A defense that is sure you will pass drops back first, so a draw or a handoff on third and long catches it leaving. (PR #1737)
+- It works against you too: rush the passer and drop everyone, and a good back can punish it. (PR #1737)
+- Look at: call a run on third and 8 and watch the linebackers. (PR #1737)
+
+## 0.2.1467 (30 Dec, shipped): clubs keep and trust the good quarterback they have (PR #1736)
+**TLDR:** NFL clubs hold on to their good starters and stop drafting over a good quarterback. Every spring now looks more like a real one.
+- Clubs keep the starter they can't replace. More good players re-sign at every position, most of all at tackle, guard, corner and safety. (PR #1736)
+- When cap room is tight, a club can give its own starter a deal with a low first year, as you already could. (PR #1736)
+- Clubs weigh a cut by the money it really saves, so fewer stars are let go for small change. (PR #1736)
+- A club looks at how its quarterback has played before it drafts another, not only at how good he is thought to be. The mock drafts do too. (PR #1736)
+- Clubs that need a quarterback now take one early about as often as real clubs do. (PR #1736)
+- Look at: who re-signs before free agency opens, and which clubs take a quarterback in round one. (PR #1736)
+
 ## 0.2.1466 (30 Dec, shipped): who a junior is decides whether he leaves early (PR #1734)
 **TLDR:** In Open development careers more good juniors now leave early for the draft, and it depends on who they are. Get to know yours before December.
 - A junior now hears the round he would really go in, counting only the men who will be in the draft. (PR #1734)

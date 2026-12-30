@@ -50,6 +50,7 @@ mod coach_moves;
 mod coach_pay;
 mod coaching_people;
 mod college_tempo;
+mod college_third_down;
 mod commit_switching;
 mod compact;
 mod craft;
@@ -470,6 +471,7 @@ pub fn prospects(n: usize, seed: &str, talent_z: f64) -> Vec<Player> {
         })
         .collect()
 }
+mod keep_starters;
 mod young_qbs;
 mod your_camp;
 mod your_deal;
