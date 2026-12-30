@@ -156,7 +156,7 @@ function cdWeek(x) {
   const now = x.this_week.length
     ? `<ul class="cd-did">${x.this_week.slice().sort((a, b) => b.times - a.times).map((d) => `<li>${cdTimes(d)} <small>· ${esc(d.name)}</small></li>`).join("")}</ul>`
     : "<p>Nothing yet. What you do yourself this week counts on Monday; what your staff does for you teaches you a little of everything.</p>";
-  const last = w ? `<p class="cd-lede">Last week taught you most in ${w.most.map((m) => `<button type="button" class="link" data-act="cdpick" data-k="${m.key}">${esc(m.name)}</button> (+${m.gain.toFixed(2)})`).join(", ")}.</p>` : "";
+  const last = w ? `<p class="cd-lede">Last week taught you most in ${w.most.map((m) => `<button type="button" class="cd-link" data-act="cdpick" data-k="${m.key}">${esc(m.name)}</button> (+${m.gain.toFixed(2)})`).join(", ")}.</p>` : "";
   return `<section class="panel cd-wk"><h2>This week's work <small>what you did yourself</small></h2>${now}${last}</section>`;
 }
 
@@ -172,7 +172,7 @@ screens.coachdev = async () => {
   CD_GROW.x = { start: v("start"), season: v("season"), now: v("now") };
   const who = x.photo ? `<img class="cd-photo" src="${esc(x.photo)}" alt="">` : `<span class="cd-ini" aria-hidden="true">${esc(x.initials)}</span>`;
   const day = K.view === "start" ? x.days.start : K.view === "season" ? (x.days.season ? `The start of ${x.days.season}` : x.days.start) : x.days.today;
-  const past = K.view === "now" ? "" : '<button type="button" class="link" data-act="cdview" data-v="now">Back to today</button>';
+  const past = K.view === "now" ? "" : '<button type="button" class="cd-link" data-act="cdview" data-v="now">Back to today</button>';
   return `<div class="pad cd">
     <div class="cd-main"><section class="cd-you" id="cd-chart"><header>${who}<div><span class="cd-kick">${esc(x.title || "Your career")}</span><h1>${esc(x.name)}</h1><p>${esc(x.archetype ? x.archetype.name : "No archetype yet")} · ${esc(day)}</p></div></header>
       ${cdRadar(x.ten, series, a.key)}

@@ -53,7 +53,8 @@ Modelled on Shane Beamer. He starts high in Evaluation, Relationships and Negoti
 
 ## Decided while building (proposed, not confirmed)
 
-- A size a man can see (points off, weeks, percent) counts from an ordinary 10. A size that would move a whole league (growth, flags, fits, plays known, answers) is read against the level's typical head coach, so no level's games drift because its coaches are better.
+- A size a man can see (points off, weeks, percent) counts from an ordinary 10. A size that would move a whole league (growth, flags, fits, plays known, answers) is read against the coaches who hold that job at that level today, so no level's games drift because its coaches are better.
+- The first read of a full world put nearly every NFL head coach at 16 or more, so a 16 meant nothing. The ten now sit lower: the usual NFL and top college head coach is near 12, the usual high school coach near 5 or 6. The world's older formulas still get the number they were sized on.
 - Your two old play-calling numbers became one: how well you call plays is your Scheme.
 - You learn by what you do, never by your age. Every other coach grows by his job each year.
 - The eleven roads stay as who you were before: reputation, name, contacts, ties and the room you came up in. They set no attribute any more.

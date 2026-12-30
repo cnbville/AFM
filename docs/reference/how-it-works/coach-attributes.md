@@ -19,18 +19,20 @@ The design with Cain's rules is `docs/design/headhunter.md`. The code is `crates
 
 ## What each one does
 
-A size a man can see counts from an ordinary 10. A size that would move a whole league is read against the level's typical head coach (`ten::typical_head`: NFL 15, FBS 14, FCS 13, small colleges 12, high school 9), so no level's games drift because its coaches are better. One more point is worth the same everywhere.
+A size a man can see counts from an ordinary 10. A size that would move a whole league is read against the men who hold the job at that level today: `World.usual`, the average head coach and the average coordinator of every level in each of the ten, counted on the first of each month without you (`ten/usual.rs`). So no level's games drift because its coaches get better, and one more point is worth the same everywhere.
+
+**Two scales.** The ten are what you see (`Coach.ability`). The world's older formulas were sized on numbers that sat higher, so they read `Coach::measured()`: 5 more in every attribute, 3 more in Evaluation (`sizes::measured`, `MEASURED_OVER`). A new coach is drawn on that older scale (`coach::level_ability`) and written down as his ten; an older file is turned into the ten the same way on the first load, with its last three points opened up again, since 20 was a wall there (`sizes::from_file`). Without this nearly every head coach in the NFL stood at 16 or more and a 16 meant nothing.
 
 - **Evaluation**: how wrong his read of a man is, (20 − E) points of ten against an ordinary coach's (`sizes::misread`). Players: every read of his own (film, practice, the portal, walk-ons, a room at a position) misses by it (`scouting/readers.rs`, `portal_room.rs`). Coaches: how wide your read of them is (`folk/coach_look.rs`).
 - **Relationships**: 11 − 0.5 R weeks until a man trusts him (`sizes::weeks_to_trust`). Everything that wins a man's trust in you wins 6 / those weeks of it (`ten::trust_won`; talks, team talks, meetings, the talk mind); bonds grow by the same (`folk/bonds.rs`). What you break breaks as fast for anybody.
 - **Negotiation**: 2% off a man's price a point (`sizes::price`). College: a dollar from you is worth 1 / price to every player who weighs it (`ten::said`; recruits, transfers, raises). NFL: he asks you for less and hears more in your offer (`front_office/nfl.rs`, `pro/market.rs`, `ten::said_pro`). Every college head coach has it against his level's typical man; other NFL clubs bargain by their general manager's own skill.
-- **Player Development**: every skill's growth in a year × (1 + `GROWS` × his points over the level's typical head coach) (`ten::develops`, `sizes::growth`, `development.rs`). The body's growth is the weight room's.
+- **Player Development**: every skill's growth in a year × (1 + `GROWS` × his points over the level's usual head coach) (`Usual::develops`, `sizes::growth`, `development.rs`). The body's growth is the weight room's.
 - **Leadership**: 17 − L days until a loss is behind the team (`sizes::days_over_a_loss`, `folk/season_mood.rs`); until then it weighs `LOSS_WEIGHS` on the season's feel. It also moves how a talk lands and trust a year.
-- **Scheme**: 2 + S of his 22 starters fit what he runs (`sizes::starters_that_fit`). Against the level's typical coach each point makes one more man, the best fits first, play `FIT_POINTS` better on his skills and reads, never his body; each point short costs one (`ten/field.rs`, `Bench::coached`). And how well he calls plays.
+- **Scheme**: 2 + S of his 22 starters fit what he runs (`sizes::starters_that_fit`). Against the level's usual coach each point makes one more man, the best fits first, play `FIT_POINTS` better on his skills and reads, never his body; each point short costs one (`ten/field.rs`, `Bench::coached`). And how well he calls plays.
 - **Preparation**: how many of the opponent's 20 favorite plays the staff knows before the kickoff, with a part of each coordinator's and the film rooms' (`Bench::film`; [play-calling.md](play-calling.md)).
 - **Adjustments**: when his staff has the answer to what hurts it, about minute 70 − 4 A (`sizes::answers_at`), through the callers' adaptation (`Bench::caller`).
 - **Game Management**: how often the advice on your screen is right in a hard decision, 3 + G of 20 (`sizes::advice_right`; hard: the two best choices within `HARD` of a win); an AI coach decides by the same (`game/flow.rs`).
-- **Discipline**: half a flag less a game a point, against the level's typical coach (`sizes::flags`, `Staff::flags`).
+- **Discipline**: half a flag less a game a point, against the level's usual coach (`sizes::flags`, `Staff::flags`).
 
 ## How you grow
 
@@ -60,7 +62,7 @@ He starts at Evaluation 14, Relationships 14, Negotiation 13, Player Development
 ## Where the knobs are
 
 - `crates/afm-engine/src/world/ten/sizes.rs`: every size on this page, in one place.
-- `ten::typical_head` reads `game::rules::coach_norm`: the level's typical head coach.
+- `ten::usual`: who counts as a level's usual coach. `ten::measured_head` reads `game::rules::coach_norm`, the match engine's own norm on the formulas' scale.
 - `crates/afm-game/src/learn.rs`, `WORK`: what each thing you do is worth.
 
 ## Related pages

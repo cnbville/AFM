@@ -791,6 +791,16 @@ Cain asked for it as its own update on 2026-12-05. Built on the night of 2026-12
 6. AI staffs set, move, keep and let slide their own on the same rules, and you hear of a rival's date in time to act.
 7. High school recruits only: a transfer's window is his clock.
 
+## 66. The coach system: ten attributes and the Headhunter (threads "Design the Headhunter coach's attributes", 2026-12-26, and "Build the Headhunter coach system", 2026-12-30)
+
+Cain, 2026-12-30, 20:53 UTC: "I like the idea and i'm fine with implementing it now and removing the old [...] however i'll eventually finetune it or change it. Just make sure the old structure is removed and the headhunter is in, we'll eventually add different archetypes." The design is `docs/design/headhunter.md`; sizes are proposed, not confirmed, all in `crates/afm-engine/src/world/ten/sizes.rs`.
+
+1. Every coach in the world has the same ten attributes, 1 to 20, and each moves one direct thing. 5 is weak, 10 ordinary, 16 overpowered and a few years away.
+2. They grow by doing. The archetype sets only where you start and which two abilities you have.
+3. Recruiting is no attribute. The Headhunter's First Call and Not Signed Yet are abilities, each with two upgrades you earn.
+4. The ratings before it are gone from the game. An older career's coach is turned into the ten on the first load.
+5. The other five archetypes come later, one at a time.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
