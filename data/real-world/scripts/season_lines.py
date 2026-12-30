@@ -129,13 +129,22 @@ def figures(d, seasons, level):
 
 def honours(m, seasons, since):
     """Pro Bowls: how old (the season less the year he was born), how often back, the first one's year, and how many
-    a career gathers. `m`: year, id, pos, age, yr, pb; men who entered from
+    a career gathers. `m`: year, id, pos, age, yr, pb, ap; men who entered from
     `since` on are followed for their first eight years."""
     b = m[(m.pb > 0) & m.year.between(*seasons)]
     ids = set(zip(b.id, b.year, strict=True))
     was = b[b.year < seasons[1]]
+    ap = m[(m.ap == 1) & m.year.between(*seasons)]
+    stars = set(zip(ap.id, ap.year, strict=True))
+    # How steady the stars are has to be read on as many men a year.
+    again = [((i, y + 1) in stars, (i, y + 1) in ids) for i, y in zip(ap.id, ap.year, strict=True) if y < seasons[1]]
+    years = seasons[1] - seasons[0] + 1
     band = pd.cut(b.age, [0, 22, 24, 26, 28, 30, 99], labels=["22-", "23-24", "25-26", "27-28", "29-30", "31+"])
     out = {
+        "Pro Bowlers a year": r(len(ids) / years, 1),
+        "first-team All-Pros a year": r(len(stars) / years, 1),
+        "first-team All-Pros, again the next year": r(100 * np.mean([x[0] for x in again]), 1),
+        "first-team All-Pros, a Pro Bowl the next year": r(100 * np.mean([x[1] for x in again]), 1),
         "by age": {k: r(100 * v, 1) for k, v in band.value_counts(normalize=True, sort=False).items()},
         "mean age by position": {k: r(v, 1) for k, v in b.groupby(b.pos.map(SPOT)).age.mean().items()},
         "back the next year": r(100 * np.mean([(i, y + 1) in ids for i, y in zip(was.id, was.year, strict=True)]), 1),

@@ -189,7 +189,7 @@ def main(first, last, folders):
     bowls = {}
     for n, c in careers.items():
         c = c[c.year > 0]
-        m = c.assign(yr=c.year - c.entry + 1, pb=c.pro_bowl, age=c.year - c.born)
+        m = c.assign(yr=c.year - c.entry + 1, pb=c.pro_bowl, ap=c.all_pro, age=c.year - c.born)
         bowls[n] = sl.honours(m[~m.pos.isin(["K", "P", "LS"])], (first, last), 2026)
     beside("Pro Bowls", bowls, arms, {"real 2010-25": real["Pro Bowls, 2010 to 2025"]})
     lines = {n: pd.read_csv(f).fillna(0) for n, f in has("draft-check.pros/lines.csv").items()}
