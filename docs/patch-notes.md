@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1466 (30 Dec, shipped): who a junior is decides whether he leaves early (PR #1734)
+**TLDR:** In Open development careers more good juniors now leave early for the draft, and it depends on who they are. Get to know yours before December.
+- A junior now hears the round he would really go in, counting only the men who will be in the draft. (PR #1734)
+- Ambition, ego and money pull a man toward the league. Loyalty, trust in his coaches, school and belief in another year hold him. (PR #1734)
+- A competitor whose team just missed a title may come back to finish the job. (PR #1734)
+- Ask him about the draft and he tells you his real reason. The news and his quotes give the same one. (PR #1734)
+- Turn him in a stay-or-go talk and he says it was your word that decided it. (PR #1734)
+- Look at: a live talk with one of your draftable juniors in late December. (PR #1734)
+
 ## 0.2.1465 (30 Dec, shipped): let college coaches switch positions more in Open development (PR #1733)
 **TLDR:** In Open development careers, college coaches try players at new positions more often. Your staff tells you whom it moved.
 - A player who fits another position a little better now gets moved there. (PR #1733)
