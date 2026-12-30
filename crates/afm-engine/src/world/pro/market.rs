@@ -1269,7 +1269,8 @@ fn offer_with(
     let mut offer = Offer { team: t, apy, years, gtd, start, help: 0.0, front: false, low: false };
     if own {
         let o = Offer { front: true, ..offer };
-        offer.front = up_front(w, t, apy, years, extension_adds(w, i, &o, year) - apy, year);
+        offer.front =
+            year <= EXTENSION_FRONT_TO && up_front(w, t, apy, years, extension_adds(w, i, &o, year) - apy, year);
     } else {
         offer.front = up_front(w, t, apy, years, committed, cap_year);
     }
@@ -1340,6 +1341,12 @@ fn offer_with(
     }
     Some(offer)
 }
+
+/// The last year a club with room to spare paid an extension up front. Real
+/// men off their rookie deals counted over 0.8 of their yearly price in the
+/// year they signed on 14% to 18% of extensions of 2011 to 2017, on 1 of 57
+/// from 2018 to 2020 and on none of 141 since (`nfl_deal_shape.json`).
+const EXTENSION_FRONT_TO: i32 = 2017;
 
 /// Whether club `t` pays a new deal up front, as a team with room to spare
 /// does (real: the Browns, 49ers and Colts of the late 2010s): the bonus

@@ -227,6 +227,25 @@ fn shapes(w: &World) {
             );
         }
     }
+    // Extensions at 3% of the cap or more, men off a rookie deal (no more than
+    // four seasons since it) apart from veterans: the average deal.
+    for (name, first) in [("off a rookie deal", true), ("veterans", false)] {
+        let v: Vec<_> = w
+            .people
+            .iter()
+            .filter_map(|p| p.pro.as_ref())
+            .filter(|c| (c.credited <= 4) == first)
+            .filter_map(|c| c.contract.as_ref())
+            .filter(|k| k.kind == money::Kind::Extension && k.new_from == year + 1 && k.real_years() >= 2)
+            .filter(|k| k.apy() >= cap * 0.03)
+            .collect();
+        let _ = write!(s, " | extensions, {name}: {} deals,", v.len());
+        for n in 0..4 {
+            let hits: Vec<f64> =
+                v.iter().filter(|k| k.last_year() >= year + n).map(|k| k.cap_hit(year + n) / k.apy()).collect();
+            let _ = write!(s, " {:.2}", mean(&hits));
+        }
+    }
     println!("SHAPES {year}{s}");
     // `AFM_EXTENSIONS=1`: every extension at 3% of the cap or more, year by
     // year, as shares of its yearly price: salary and roster pay + the bonus

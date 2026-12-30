@@ -168,7 +168,8 @@ def by_year(d, s):
     signature and the three after it, and that year's cash, old salary in it:
     the middle deal, and the average under "mean" (what `signing_check` prints).
     Apart, those with an option bonus in the second year (since 2018), and
-    men up to four years after their first deal beside the veterans."""
+    men up to four years after their first deal beside the veterans;
+    `up_front` is the share that counts over 0.8 in the first year."""
     d = d.sort_values(["id", "y"])
     prev = d.groupby("id")[["y", "yrs", "apy"]].shift()
     old = d.assign(ends=prev.y + prev.yrs - 1, was=prev.apy / d.apy, first=d.y - d.groupby("id").y.transform("min") <= 4)
@@ -185,11 +186,15 @@ def by_year(d, s):
     b["era"] = pd.cut(b.y, [2010, 2015, 2017, 2020, 2026], labels=["2011-15", "2016-17", "2018-20", "2021-26"])
     b["size"] = pd.cut(b.share, [0.0299, 0.05, 0.08, 0.4], labels=["3-5%", "5-8%", "8%+"])
     cols = ["was", "cash_1", "hit_1", "hit_2", "hit_3", "hit_4"]
-    line = lambda g: {"deals": len(g), "with_option": round(g.option.mean(), 2), **g[cols].median().round(2).to_dict(), "mean": g[cols].mean().round(2).to_dict()}
+    line = lambda g: {"deals": len(g), "up_front": round((g.hit_1 > 0.8).mean(), 2), "with_option": round(g.option.mean(), 2), **g[cols].median().round(2).to_dict(), "mean": g[cols].mean().round(2).to_dict()}
     out = {}
     for era, g in b.groupby("era", observed=True):
         out[era] = {"all": line(g), "without_option": line(g[~g.option]), "off_a_rookie_deal": line(g[g["first"]]), "veterans": line(g[~g["first"]])}
         out[era].update({size: line(q) for size, q in g.groupby("size", observed=True)})
+    # The last year's deals carry their later years as written, before any
+    # restructure: what a new AFM deal is read against.
+    last = b[~b.option & (b.y == b.y.max())]
+    out[f"{b.y.max()}_as_written"] = {"off_a_rookie_deal": line(last[last["first"]]), "veterans": line(last[~last["first"]])}
     return out
 
 
