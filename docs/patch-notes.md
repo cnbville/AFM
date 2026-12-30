@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1464 (30 Dec, shipped): college football at college speed (PR #1735)
+**TLDR:** College games now have as many plays, drives and points as real ones, and a fast offense really feels fast. Check how quickly your next opponent snaps the ball.
+- College teams run about three more plays a game, with one more point to show for it. (PR #1735)
+- Every coordinator has his own tempo. The fastest teams snap it about eight seconds sooner than the slowest. (PR #1735)
+- The clock starts again after a college player runs out of bounds, as it does in real life, except late in a half. (PR #1735)
+- College teams with a lead drain the clock more and more as the fourth quarter goes on. (PR #1735)
+- Seasons before 2008 play by the clock rules of their time. (PR #1735)
+- Look at: the tempo line of a new coordinator before you hire him, and how many snaps a hurry-up team gets. (PR #1735)
+
 ## 0.2.1463 (30 Dec, shipped): his word on class counts (PR #1732)
 **TLDR:** When a college player tells you he'll go to class or see a tutor, he now really does it, or doesn't, and you can see which. His grades follow.
 - A yes to going to class gets him to class more, as far as he is a man who keeps his word. (PR #1732)

@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1464", date: "30 Dec", title: "College football at college speed",
+    notes: [
+      "College games now have as many plays, drives and points as real ones, and a fast offense really feels fast. Check how quickly your next opponent snaps the ball.",
+      "College teams run about three more plays a game, with one more point to show for it.",
+      "Every coordinator has his own tempo. The fastest teams snap it about eight seconds sooner than the slowest.",
+      "The clock starts again after a college player runs out of bounds, as it does in real life, except late in a half.",
+      "College teams with a lead drain the clock more and more as the fourth quarter goes on.",
+      "Seasons before 2008 play by the clock rules of their time.",
+    ],
+  },
+  {
     v: "0.2.1463", date: "30 Dec", title: "His word on class counts",
     notes: [
       "When a college player tells you he'll go to class or see a tutor, he now really does it, or doesn't, and you can see which. His grades follow.",
