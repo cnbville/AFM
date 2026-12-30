@@ -1196,6 +1196,8 @@ pub(crate) fn raw_score(w: &World, i: usize, o: &Offer, ideal: &Ideal, own: Opti
     if !w.folk.backchannel.first.is_empty() && super::super::folk::backchannel::first_word(w, i, o.team) {
         s *= 1.02;
     }
+    // The Headhunter's First Call.
+    s *= 1.0 + super::super::ten::headhunter::offer_lean(w, i, o.team);
     (s, gtd_q < 0.75 && g.security > 0.5)
 }
 
@@ -1504,6 +1506,7 @@ pub(crate) fn terms_for(w: &World, i: usize, o: &Offer, start: i32) -> money::Te
 /// Signs a negotiated deal.
 pub(crate) fn sign_offer(w: &mut World, i: usize, o: &Offer, d: Date, kind: money::Kind, why: &str) {
     let year = w.year;
+    super::super::ten::headhunter::signed(w, i, o.team);
     let terms = terms_for(w, i, o, year);
     let mut deal = money::build(o.team, kind, year, &terms);
     super::pay::in_season(w, &mut deal, d);
@@ -1679,12 +1682,12 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
                 && super::late::place_for(w, t, i, coming_in[t], limit, &cuts[t])
             {
                 let s = score(w, i, &o, &ideal, former);
-                offers.push((o, s));
+                offers.push((o, s + super::super::ten::headhunter::sways(w, i, t, s)));
             }
         }
         // Your offer, when free agency is yours (lane 10).
-        if let Some(x) = fo::nfl::seat_offer(w, i, &ideal, former) {
-            offers.push(x);
+        if let Some((o, s)) = fo::nfl::seat_offer(w, i, &ideal, former) {
+            offers.push((o, s + super::super::ten::headhunter::sways(w, i, o.team, s)));
         }
         let held = w.market.pending.iter().position(|p| p.person == i);
         let Some(&(best, s)) = offers.iter().max_by(|a, b| a.1.same_cmp(&b.1)) else {
@@ -1720,6 +1723,7 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
                 w.market.pending[k].offer = best;
                 w.market.pending[k].score = s;
                 if best.team != cur.offer.team {
+                    super::super::ten::headhunter::turned(w, i, best.team);
                     w.market.year_mut(year).swayed += 1;
                     let (from, to) = (w.nfl[cur.offer.team].name, w.nfl[best.team].name);
                     let p = &mut w.people[i];

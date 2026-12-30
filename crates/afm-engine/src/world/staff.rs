@@ -614,6 +614,8 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
         super::led::leaves(w, coach);
     }
     let Some(job) = w.coaches[coach].job.take() else { return };
+    // The men who said yes to him listen to a Headhunter now.
+    super::ten::headhunter::coach_left(w, job.employer, job.role);
     // A hot seat ends with the job.
     hot_seat::clear(w, coach);
     let to = season_label(w, job.employer);

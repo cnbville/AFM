@@ -167,3 +167,33 @@ pub const LIVED: f64 = 8.0;
 /// Where a Headhunter starts, in `Attr::ALL`'s order: high in Evaluation,
 /// Relationships and Negotiation, low in Scheme and Game Management.
 pub const HEADHUNTER_START: [f64; ATTRS] = [14.0, 14.0, 13.0, 10.0, 11.0, 7.0, 10.0, 9.0, 6.0, 10.0];
+
+/// First Call, college: what wanting to play for you is worth to a 3- or
+/// 4-star before you have called, in appeal points. 0.07 is one step of a
+/// recruit's own feel for a school (`recruiting::FEEL_SD`).
+pub const FIRST_CALL: f64 = 0.07;
+/// The players who call you each week.
+pub const CALLS_A_WEEK: usize = 3;
+/// First Call, NFL: what it adds to your offer in a good starter's eyes. A
+/// step of 0.01 is about 4% more money to a man who weighs money as most do.
+pub const FIRST_CALL_NFL: f64 = 0.04;
+/// A good starter: the games he started last season.
+pub const GOOD_STARTS: u32 = 8;
+/// First Call, second upgrade: what a teammate who comes to you is worth to
+/// the man he brings.
+pub const BRINGS: f64 = 0.21;
+/// How far from home that teammate can live, when his own school has none
+/// (they play 7-on-7 together), in miles.
+pub const TEAMMATE_MILES: f64 = 60.0;
+/// Not Signed Yet, college: the share of his word to another school that no
+/// longer stops you once he listens.
+pub const LISTENS: f64 = 0.65;
+/// Not Signed Yet, NFL: how far your offer may trail the one he said yes to.
+pub const LISTENS_NFL: f64 = 0.08;
+/// Your coach's yes on the spot holds: nobody talks him out of it.
+pub const ON_THE_SPOT: f64 = 1.5;
+/// What earns the upgrades: men First Call brought you, how many of them
+/// became stars, men you won after a yes to somebody else.
+pub const CAME: usize = 10;
+pub const MADE: usize = 5;
+pub const WON: usize = 5;

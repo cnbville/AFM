@@ -5943,6 +5943,7 @@ pub(crate) fn tonight(w: &World, d: Date) -> Vec<(usize, usize)> {
 pub(crate) fn commit_now(w: &mut World, i: usize, j: usize, d: Date, walk_on: bool) {
     let month = d.month() as usize - 1;
     let p = &w.people[i];
+    let was = p.cal.commit.map(|c| c.0);
     let prog_name = w.program_name(j).to_string();
     let flipped = p.cal.commit.filter(|c| c.0 != j).map(|c| (w.program_name(c.0).to_string(), drawn_by(w, i, c.0, j)));
     // His senior season: once his state's season has started, the yearly
@@ -5983,6 +5984,7 @@ pub(crate) fn commit_now(w: &mut World, i: usize, j: usize, d: Date, walk_on: bo
         Some((old, why)) => format!("Flipped his commitment from {old} to {prog_name} at {age}, {when}: {why}."),
         None => format!("Committed to {prog_name} at {age}, {when}."),
     });
+    super::ten::headhunter::committed(w, i, j, was);
     // His commitment lifts the program's brand exposure for a year (GR44),
     // and his following makes news as well as his stars (GR43).
     super::following::committed(w, i, j, d);
@@ -9042,6 +9044,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     }
     // Your former players' pull (update 2, L-guys).
     let leans = super::legacy::guys::leans(w);
+    let hunts = super::ten::headhunter::program(w);
     // How hard he holds to the school he committed to. Before he can sign,
     // leaving is breaking his word in public for another promise, so the
     // other school has to beat his hold by a bar of his own (`word_bar`); on
@@ -9065,6 +9068,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         }
         if let Some(l) = leans.as_ref().filter(|l| l.prog == j) {
             u += l.of(p.player.id, p.hs);
+        }
+        // The Headhunter's First Call and Not Signed Yet.
+        if hunts == Some(j) {
+            u += super::ten::headhunter::lean(w, p, j, word_to[k].map_or(0.0, |q| hold(q as usize, k)));
         }
         // A school that holds his position's name (L8).
         u + super::legacy::college::u_lean(w, j, p.player.position, p.stars)
@@ -13141,6 +13148,8 @@ fn suitors(
                         + bond
                         + old
                         + if o.called { 0.0 } else { calls }
+                        // The Headhunter's First Call.
+                        + super::ten::headhunter::transfer_lean(wr, p, j)
                         + money.extra(nil);
                 // What you promised him, as far as he believes it, and your
                 // staff's call when it works the portal and you didn't call.
@@ -14284,6 +14293,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
                     .school_link(j, &to_name),
             );
         }
+        super::ten::headhunter::landed(w, i, j);
         // The stories at his new school about his position hear it (sanity
         // check J3).
         crate::world::storylines::decided::joined(
@@ -16263,6 +16273,8 @@ fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo, v: View) -
         + super::legacy::college::u_lean(w, j, p.player.position, p.stars)
         // Your son leans to your program (coach life CL6).
         + super::folk::program_family::son_lean(w, p.player.id, j)
+        // The Headhunter's First Call and Not Signed Yet.
+        + super::ten::headhunter::lean(w, p, j, if v == View::Theirs { 0.0 } else { commitment_hold(w, i) })
         + top_money(recruit_top_weight_by(p, &wants, w.year), nil, field.other(j))
 }
 

@@ -4891,6 +4891,45 @@ pub fn take_yes(w: &mut World, id: u32) -> Result<String, String> {
     Ok(text)
 }
 
+/// Why a recruit or a transfer can't say yes to you on the spot today (the
+/// Headhunter's Not Signed Yet), or Ok: he holds your offer and has sat
+/// across from you.
+pub(crate) fn spot_open(w: &World, j: usize, i: usize) -> Result<(), String> {
+    let p = &w.people[i];
+    let id = p.player.id;
+    if p.cal.portal.is_some() {
+        return super::portal::spot_open(w, id);
+    }
+    if p.stage != Stage::HighSchool && p.stage != Stage::PrepSchool || p.cal.signed.is_some() {
+        return Err("He isn't a recruit who can still say yes.".into());
+    }
+    if p.cal.commit.is_some_and(|c| c.0 == j) {
+        return Err("He's committed to you already.".into());
+    }
+    if !offered_here(w, id) {
+        return Err("Offer him first.".into());
+    }
+    let sat = p.cal.visits.iter().any(|v| v.0 == j) || crate::world::folk::dialogue::home_talk(p, j) != 0.0;
+    if !sat {
+        return Err("He says it to your face: have him on a visit or sit down in his home first.".into());
+    }
+    Ok(())
+}
+
+/// He says yes on the spot, whatever he told anybody else.
+pub(crate) fn spot_yes(w: &mut World, j: usize, id: u32) -> Result<String, String> {
+    let i = super::index_of(w, id).ok_or("No such player.")?;
+    if w.people[i].cal.portal.is_some() {
+        return super::portal::spot_yes(w, id);
+    }
+    let full = crate::world::counts::places_left(w, j).open == 0;
+    commit_here(w, j, id).ok_or("No such player.")?;
+    if full {
+        super::class_places::force(w, id, true);
+    }
+    Ok(format!("{} said yes on the spot. He's yours, and nobody talks him out of it.", w.people[i].name))
+}
+
 /// What Force Sign leads to, for its confirm: where his yes puts the class.
 #[derive(Clone, Copy, Debug)]
 pub struct ForceRead {

@@ -1066,6 +1066,7 @@ fn late(w: &mut World, d: Date) {
     // What the week behind you taught you as a coach (the ten).
     if d.weekday() == crate::calendar::Weekday::Mon {
         super::ten::growth::week(w, d);
+        super::ten::headhunter::day(w, d);
     }
     // A starter back from injury whose staff stays with the other man.
     super::fill_in::day(w);

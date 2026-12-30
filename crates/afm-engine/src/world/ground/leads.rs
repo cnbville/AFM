@@ -61,6 +61,9 @@ pub enum How {
     /// He reached out to you with his film, and your staff flagged it
     /// (national recruiting NR7, `scouting::reach`).
     Reached,
+    /// He called you himself before anybody had called him (the Headhunter's
+    /// First Call, `ten::headhunter`).
+    Rang,
     /// He walked up at your camp.
     Camp,
     /// He walked up at a satellite camp your staff worked at another
@@ -104,6 +107,7 @@ impl How {
             How::Told => "told",
             How::Tip => "tip",
             How::Reached => "reached",
+            How::Rang => "rang",
             How::Camp => "camp",
             How::Satellite => "satellite",
             How::Tape => "tape",
@@ -124,6 +128,7 @@ impl How {
             How::Told => "told when your staff called",
             How::Tip => "a tip with his tape",
             How::Reached => "he reached out to you",
+            How::Rang => "he called you himself",
             How::Camp => "walked up at your camp",
             How::Satellite => "walked up at a satellite camp your staff worked",
             How::Tape => "popped off another kid's tape",

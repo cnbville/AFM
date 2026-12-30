@@ -1321,6 +1321,49 @@ pub(crate) fn seat_offer(w: &World, i: usize, ideal: &Ideal, former: Option<usiz
     Some((o, offer_score(w, i, &o, ideal, former)))
 }
 
+/// Why a free agent can't say yes to you on the spot today (the
+/// Headhunter's Not Signed Yet), or Ok: a fair offer of yours is on his
+/// table.
+pub(crate) fn spot_open(w: &World, i: usize) -> Result<(), String> {
+    if talk_open(w, i)? != TalkKind::FreeAgent {
+        return Err("He isn't a free agent.".into());
+    }
+    spot_offer(w, i).map(|_| ())
+}
+
+fn spot_offer(w: &World, i: usize) -> Result<Offer, String> {
+    let former = w.people[i].pro.as_ref().and_then(|c| c.teams.last().copied());
+    let ideal = ideal_of(w, i, TalkKind::FreeAgent);
+    let (o, _) = seat_offer(w, i, &ideal, former).ok_or("Put an offer on his table first, one that fits your cap.")?;
+    if o.apy < market::lowest(w, i, o.team, &ideal, former == Some(o.team)) {
+        return Err("Your offer is under what he can take. Raise it first.".into());
+    }
+    Ok(o)
+}
+
+/// He says yes on the spot: signed today, or the day the league year opens.
+pub(crate) fn spot_yes(w: &mut World, id: u32) -> Result<String, String> {
+    let i = person(w, id)?;
+    let offer = spot_offer(w, i)?;
+    let d = w.today;
+    let agreed = w.market.pending.iter().position(|p| p.person == i);
+    if agreed.is_some_and(|k| w.market.pending[k].offer.team != offer.team) {
+        crate::world::ten::headhunter::turned(w, i, offer.team);
+    }
+    if let Some(k) = agreed {
+        w.market.pending.remove(k);
+    }
+    let name = w.people[i].name.clone();
+    if d < w.dates.league_year.date && w.people[i].pro.as_ref().is_some_and(|c| c.team.is_some()) {
+        let until = w.dates.league_year.date;
+        // No other offer tops a yes on the spot.
+        w.market.pending.push(market::Pending { person: i, offer, score: 9.0, until, verbal: true });
+        return Ok(format!("{name} said yes on the spot. He signs the day the league year opens."));
+    }
+    pro::late::close(w, i, &offer, d, "said yes on the spot");
+    Ok(format!("{name} said yes on the spot. He signed today."))
+}
+
 /// Your answer to an offer sheet on one of your restricted players.
 pub(crate) fn sheet_match(w: &World, s: &Sheet) -> Option<bool> {
     let t = super::club(w)?;
