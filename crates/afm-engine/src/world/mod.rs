@@ -2461,7 +2461,7 @@ impl World {
     }
 
     /// A high school's team as the match engine sees it this week (trial
-    /// tooling only: `coach_check` plays your school against its peers).
+    /// tooling only: `ab_check` changes bodies on the world's own rosters).
     #[cfg(feature = "debug")]
     pub fn debug_hs_team(&self, school: usize) -> Option<crate::game::GameTeam> {
         hs_year::seat_team(self, school)

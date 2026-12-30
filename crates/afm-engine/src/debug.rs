@@ -81,18 +81,19 @@ pub fn coach_ability(c: &crate::world::coach::Coach) -> crate::world::coach::Abi
     *c.ability()
 }
 
-/// Changes a coach's hidden ability and, for your own coach, the four
-/// ratings only you have (trial tooling: `coach_check` moves one rating an
-/// arm on the world's own coaches).
-pub fn set_coach(
-    w: &mut World,
-    c: usize,
-    f: impl FnOnce(&mut crate::world::coach::Ability, Option<&mut crate::world::coach::Yours>),
-) {
-    let co = &mut w.coaches[c];
-    let mut y = co.yours;
-    f(&mut co.ability, y.as_mut());
-    co.yours = y;
+/// How well he teaches a position group, 1-20.
+pub fn coach_teaching(c: &crate::world::coach::Coach, g: crate::world::coach::Group) -> f64 {
+    c.teaching(g)
+}
+
+/// The people he knows around the game, 1-20.
+pub fn coach_contacts(c: &crate::world::coach::Coach) -> f64 {
+    c.contacts
+}
+
+/// Changes a coach's ten attributes (trial tooling: one attribute an arm).
+pub fn set_coach(w: &mut World, c: usize, f: impl FnOnce(&mut crate::world::coach::Ability)) {
+    f(&mut w.coaches[c].ability);
 }
 
 /// A coach's hidden sportsmanship (dynasty item 3), 1-20.
@@ -1427,10 +1428,8 @@ pub struct GradeRow {
 pub fn open_career(w: &mut crate::world::World) {
     let you = serde_json::json!({
         "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 40.0,
-        "teaching": vec![10.0; crate::world::coach::GROUP_COUNT], "scheme": 10.0, "game_management": 10.0,
-        "motivation": 10.0, "discipline": 10.0, "recruiting": 10.0, "network": 10.0, "relationships": 10.0,
-        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 },
-        "yours": { "play_calling": 10.0, "adaptation": 10.0, "evaluation": 10.0, "negotiating": 10.0 }
+        "came_up": "QB",
+        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 }
     });
     let you = serde_json::from_value(you).expect("a coach");
     w.start_career(&you, crate::world::seat::Job::HighSchool(0), 99);

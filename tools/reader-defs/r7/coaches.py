@@ -41,7 +41,9 @@ JOBS = ST + """, jobs AS MATERIALIZED (SELECT c, role, a, z, w, l, titles, ended
    FROM coaches c LEFT JOIN programs p ON p._row = c.job__employer__College WHERE c.job__role IS NOT NULL OR c.job__role__PositionCoach IS NOT NULL)"""
 
 GROUP_NAMES = "('QB', 'RB', 'Receivers', 'OL', 'DL', 'LB', 'DB', 'Specialists')"
-TEACH = "(SELECT AVG(value) FROM json_each(ability__teaching))"
+# A coach's ten attributes (`world/ten`).
+TEN = ["evaluation", "relationships", "negotiation", "development", "leadership", "scheme", "preparation", "adjustments", "game_management", "discipline"]
+def ten(p, d): return ", ".join(f"ROUND(AVG({p}ability__{k}), {d}) AS {k}" for k in TEN)
 # Design means and spreads of the hidden parts by level (`world/coach.rs` generate_coach).
 DESIGN = "dz(level, mean, sd) AS (VALUES ('HS', 8.0, 2.6), ('D2', 9.5, 2.3), ('D3', 9.5, 2.3), ('NAIA', 9.5, 2.3), ('JUCO', 9.5, 2.3), ('FCS', 10.5, 2.2), ('FBS', 12.0, 2.3), ('NFL', 13.5, 2.0))"
 LEVEL_ORDER = "CASE level WHEN 'NFL' THEN 0 WHEN 'FBS' THEN 1 WHEN 'FCS' THEN 2 WHEN 'D2' THEN 3 WHEN 'D3' THEN 4 WHEN 'NAIA' THEN 5 WHEN 'JUCO' THEN 6 WHEN 'HS' THEN 7 ELSE 8 END"
@@ -76,9 +78,8 @@ P("S1.home", "S1", "Head coaches working in their home state", "bars",
    FROM cj WHERE role = 'Head coach' AND level <> 'NFL' AND cj.home_state IS NOT NULL GROUP BY level ORDER BY """ + LEVEL_ORDER),
 # ---------- S2 hidden ratings ----------
 P("S2.levels", "S2", "Hidden ratings by level and role (debug)", "table",
-  "Each level and role now: head coach value (`head_coach_value`), mean teaching, scheme, game management, recruiting and network, against the design's mean and spread for the level.",
-  CJ + ", " + DESIGN + """ SELECT cj.level, cj.role, COUNT(*) AS coaches, ROUND(AVG(""" + HCV + """), 1) AS hc_value, ROUND(AVG(""" + TEACH + """), 1) AS teaching, ROUND(AVG(ability__scheme), 1) AS scheme,
-        ROUND(AVG(ability__game_management), 1) AS game_management, ROUND(AVG(ability__recruiting), 1) AS recruiting, ROUND(AVG(ability__network), 1) AS network, dz.mean AS design_mean, dz.sd AS design_sd
+  "Each level and role now: head coach value (`head_coach_value`), the mean of each of the ten attributes and of his contacts, against the design's mean and spread for the level.",
+  CJ + ", " + DESIGN + """ SELECT cj.level, cj.role, COUNT(*) AS coaches, ROUND(AVG(""" + HCV + """), 1) AS hc_value, """ + ten("", 1) + """, ROUND(AVG(contacts), 1) AS contacts, dz.mean AS design_mean, dz.sd AS design_sd
    FROM cj LEFT JOIN dz ON dz.level = cj.level GROUP BY cj.level, cj.role ORDER BY """ + LEVEL_ORDER.replace("level", "cj.level") + ", cj.role"),
 P("S2.value_wins", "S2", "Head coach value against winning (debug)", "bars",
   "Head coaches with 30+ college games as head coach: their win share by head coach value now, in bands. Talent drives more, so the link should be positive but loose.",
@@ -87,22 +88,21 @@ P("S2.value_wins", "S2", "Head coach value against winning (debug)", "bars",
    FROM w JOIN (SELECT _row, """ + HCV + """ AS v FROM coaches) c ON c._row = w.c GROUP BY 1 ORDER BY MIN(v)"""),
 P("S2.best_teachers", "S2", "Best teacher of each group by level (debug)", "table",
   "The best teacher of each group among coaches in a job now at each level, with his teaching and his job (his rooms' growth is on the unit records).",
-  CJ + ", " + GROUPS + """, t AS (SELECT cj._row AS id, cj.name, cj.level, cj.role, g.key AS k, g.value AS v, ROW_NUMBER() OVER (PARTITION BY cj.level, g.key ORDER BY g.value DESC) AS rk FROM cj, json_each(cj.ability__teaching) g WHERE cj.level IN ('NFL', 'FBS', 'FCS', 'HS'))
+  CJ + ", " + GROUPS + """, v AS (SELECT c._row AS id, c.name, c.level, c.role, grp.k AS k, """ + TEACHES.format(k="grp.k") + """ AS v FROM cj c, grp WHERE c.level IN ('NFL', 'FBS', 'FCS', 'HS')),
+        t AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY level, k ORDER BY v DESC) AS rk FROM v)
   SELECT t.level, grp.grp AS grp_taught, t.id, t.name, t.role, ROUND(t.v, 1) AS teaching FROM t JOIN grp ON grp.k = t.k
    WHERE t.rk = 1 ORDER BY CASE t.level WHEN 'NFL' THEN 0 WHEN 'FBS' THEN 1 WHEN 'FCS' THEN 2 ELSE 3 END, t.k""", open="e/coaches/{id}"),
 P("S2.recruiters", "S2", "The best recruiters and where they work (debug)", "table",
-  "The 40 best recruiters in a job now. Recruiting is not in head coach value, so an elite recruiter with a low value shows whether big programs still hire him.",
-  CJ + """ SELECT _row AS id, name, level, role, ROUND(ability__recruiting, 1) AS recruiting, ROUND(""" + HCV + """, 1) AS hc_value, ROUND(prestige, 2) AS prestige
-   FROM cj ORDER BY ability__recruiting DESC LIMIT 40""", open="e/coaches/{id}"),
+  "The 40 best recruiters in a job now. Recruiting is no attribute: it comes out of his Relationships, Evaluation and Negotiation. An elite recruiter with a low head coach value shows whether big programs still hire him.",
+  CJ + """ SELECT _row AS id, name, level, role, ROUND(""" + RECRUITS + """, 1) AS recruiting, ROUND(""" + HCV + """, 1) AS hc_value, ROUND(prestige, 2) AS prestige
+   FROM cj ORDER BY """ + RECRUITS + """ DESC LIMIT 40""", open="e/coaches/{id}"),
 P("S2.sportsmanship", "S2", "Sportsmanship spread (debug)", "hist",
   "Every coach's sportsmanship (design: 10 + 3.5 a spread), which sets when starters come out in blowouts.",
   """SELECT ROUND(sportsmanship) AS x, COUNT(*) AS world FROM coaches WHERE sportsmanship IS NOT NULL GROUP BY 1 ORDER BY 1"""),
 # ---------- S3 ageing ----------
 P("S3.by_age", "S3", "Ratings by age (debug)", "line",
-  "Mean hidden parts by age over every coach-year in the world log (`log_coaches`): rising under 35, flat in the late 40s and 50s, falling after about 59, recruiting first.",
-  """SELECT coach__age AS year, ROUND(AVG((coach__ability__teaching__0 + coach__ability__teaching__1 + coach__ability__teaching__2 + coach__ability__teaching__3 + coach__ability__teaching__4
-        + coach__ability__teaching__5 + coach__ability__teaching__6 + coach__ability__teaching__7) / 8.0), 2) AS teaching, ROUND(AVG(coach__ability__scheme), 2) AS scheme,
-        ROUND(AVG(coach__ability__game_management), 2) AS game_management, ROUND(AVG(coach__ability__recruiting), 2) AS recruiting, ROUND(AVG(coach__ability__network), 2) AS network, COUNT(*) AS n
+  "Mean hidden parts by age over every coach-year in the world log (`log_coaches`): rising under 35, flat in the late 40s and 50s, falling after about 59.",
+  """SELECT coach__age AS year, """ + ten("coach__", 2) + """, ROUND(AVG(coach__contacts), 2) AS contacts, COUNT(*) AS n
    FROM log_coaches WHERE coach__age BETWEEN 24 AND 80 AND COALESCE(coach__retired, 0) = 0 GROUP BY coach__age ORDER BY coach__age""", needs=WL),
 P("S3.old", "S3", "Coaches still working by age", "bars",
   "Of all coaches of each age band, the share in a job now; out-of-work coaches over 66 retire.",
@@ -110,8 +110,8 @@ P("S3.old", "S3", "Coaches still working by age", "bars",
         ROUND(100.0 * AVG(job__role IS NOT NULL OR job__role__PositionCoach IS NOT NULL), 1) AS world, ROUND(100.0 * AVG(COALESCE(retired, 0)), 1) AS retired_pct, COUNT(*) AS n
    FROM coaches GROUP BY 1 ORDER BY MIN(age)"""),
 P("S3.ceiling", "S3", "Room left to grow (debug)", "bars",
-  "Coaches in a job by age band: the mean room between his scheme, game management and mean teaching and his learning ceiling (growth only fills room under the ceiling; a part drawn above it stays), and the share with no room left in any of the three.",
-  CJ + """, x AS (SELECT age, learning_ceiling - ability__scheme AS a, learning_ceiling - ability__game_management AS b, learning_ceiling - """ + TEACH + """ AS t FROM cj)
+  "Coaches in a job by age band: the mean room between his scheme, game management and Player Development and his learning ceiling (growth only fills room under the ceiling; a part drawn above it stays), and the share with no room left in any of the three.",
+  CJ + """, x AS (SELECT age, learning_ceiling - ability__scheme AS a, learning_ceiling - ability__game_management AS b, learning_ceiling - ability__development AS t FROM cj)
   SELECT CASE WHEN age < 35 THEN 'Under 35' WHEN age < 45 THEN '35-44' WHEN age < 55 THEN '45-54' ELSE '55+' END AS label,
         ROUND(AVG((MAX(a, 0) + MAX(b, 0) + MAX(t, 0)) / 3.0), 2) AS world, ROUND(100.0 * AVG(a <= 0.5 AND b <= 0.5 AND t <= 0.5), 1) AS no_room_pct, COUNT(*) AS n
    FROM x GROUP BY 1 ORDER BY MIN(age)"""),
@@ -303,7 +303,7 @@ P("S11.title_mentors", "S11", "New head coaches with a title-winning mentor", "l
 # ---------- S12 unit records ----------
 P("S12.reads", "S12", "Unit records by group", "table",
   "Coaches with 8+ seasons of credit in a group: the spread of their public growth read (growth / (seasons + 8)) and how many moved up, and (debug) how closely the read follows true teaching.",
-  "WITH " + GROUPS + """, x AS (SELECT u._i AS k, u.growth / (u.seasons + 8) AS v, u.moved_up, json_extract(c.ability__teaching, '$[' || u._i || ']') AS t FROM coaches__units u JOIN coaches c ON c._row = u._parent WHERE u.seasons >= 8),
+  "WITH " + GROUPS + """, x AS (SELECT u._i AS k, u.growth / (u.seasons + 8) AS v, u.moved_up, """ + TEACHES.format(k="u._i") + """ AS t FROM coaches__units u JOIN coaches c ON c._row = u._parent WHERE u.seasons >= 8),
    r AS (SELECT k, v, moved_up, t, ROW_NUMBER() OVER (PARTITION BY k ORDER BY v) AS r, COUNT(*) OVER (PARTITION BY k) AS n FROM x),
    s AS (SELECT k, AVG(v) AS mv, AVG(t) AS mt, AVG(v * v) - AVG(v) * AVG(v) AS vv, AVG(t * t) - AVG(t) * AVG(t) AS vt, AVG(v * t) - AVG(v) * AVG(t) AS cv FROM x GROUP BY k)
   SELECT grp.grp AS grp_taught, MAX(r.n) AS coaches, ROUND(""" + PCT(0.1) + ", 3) AS p10, ROUND(" + PCT(0.5) + ", 3) AS median, ROUND(" + PCT(0.9) + """, 3) AS p90, ROUND(AVG(r.moved_up), 2) AS moved_up,
@@ -312,7 +312,7 @@ P("S12.reads", "S12", "Unit records by group", "table",
 P("S12.read_vs_truth", "S12", "The public record against true teaching (debug)", "bars",
   "Coaches with 8+ seasons in a group, by their true teaching of it in bands: the mean growth read (pick a group above). It should rise with the truth, noisily.",
   "WITH " + GROUPS + """ SELECT grp.grp AS grp, CASE WHEN t < 8 THEN 'Teaching under 8' WHEN t < 11 THEN '8-11' WHEN t < 14 THEN '11-14' WHEN t < 17 THEN '14-17' ELSE '17+' END AS label, ROUND(AVG(v), 3) AS world, COUNT(*) AS n
-   FROM (SELECT u._i AS k, u.growth / (u.seasons + 8) AS v, json_extract(c.ability__teaching, '$[' || u._i || ']') AS t FROM coaches__units u JOIN coaches c ON c._row = u._parent WHERE u.seasons >= 8) x
+   FROM (SELECT u._i AS k, u.growth / (u.seasons + 8) AS v, """ + TEACHES.format(k="u._i") + """ AS t FROM coaches__units u JOIN coaches c ON c._row = u._parent WHERE u.seasons >= 8) x
    JOIN grp ON grp.k = x.k GROUP BY x.k, 2 ORDER BY x.k, MIN(t)"""),
 # ---------- S13 development ----------
 P("S13.poor", "S13", "Poor-coaching seasons by level", "bars",
@@ -498,9 +498,9 @@ P("S26.health", "S26", "Health episodes in the last 400 days", "table",
 P("S27.ties", "S27", "Ties to high schools by level and role", "table",
   "Coaches in a job now: ties to high schools (0-1, from impact players he coached), how many and how strong, by level and role.",
   """WITH t AS (SELECT CASE WHEN c.job__employer__College IS NOT NULL THEN p.division WHEN c.job__employer__HighSchool IS NOT NULL THEN 'HS' WHEN c.job__employer__Nfl IS NOT NULL THEN 'NFL' ELSE 'Other' END AS level,
-        """ + ROLE.format(p="c.job__") + """ AS role, c.ability__network, (SELECT COUNT(*) FROM coaches__ties x WHERE x._parent = +c._row) AS n, (SELECT AVG(x._v) FROM coaches__ties x WHERE x._parent = +c._row) AS s
+        """ + ROLE.format(p="c.job__") + """ AS role, c.contacts, (SELECT COUNT(*) FROM coaches__ties x WHERE x._parent = +c._row) AS n, (SELECT AVG(x._v) FROM coaches__ties x WHERE x._parent = +c._row) AS s
    FROM coaches c LEFT JOIN programs p ON p._row = c.job__employer__College WHERE c.job__role IS NOT NULL OR c.job__role__PositionCoach IS NOT NULL)
-  SELECT level, role, COUNT(*) AS coaches, ROUND(AVG(n), 1) AS ties, ROUND(AVG(s), 3) AS strength, ROUND(AVG(ability__network), 1) AS network_debug
+  SELECT level, role, COUNT(*) AS coaches, ROUND(AVG(n), 1) AS ties, ROUND(AVG(s), 3) AS strength, ROUND(AVG(contacts), 1) AS contacts_debug
    FROM t GROUP BY level, role ORDER BY """ + LEVEL_ORDER + ", role"),
 P("S27.top", "S27", "The widest recruiting reach", "table",
   "The 40 coaches with the most strong ties (0.2+) now, with his job and the states they reach.",

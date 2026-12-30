@@ -243,13 +243,7 @@ fn standing(b: &Book, row: &Map<String, Value>, js: &[Job], rep: f64) -> String 
 
 /// His hidden ratings as meters with his level's median as a ghost.
 fn ratings(b: &Book, row: &Map<String, Value>) -> Option<Value> {
-    let teach: Vec<f64> = match row.get("ability__teaching") {
-        Some(Value::String(t)) => serde_json::from_str(t).unwrap_or_default(),
-        _ => Vec::new(),
-    };
-    if teach.is_empty() {
-        return None;
-    }
+    n(row.get("ability__evaluation"))?;
     // His level's medians among coaches in the same role.
     // A position coach's record names his group, not a role: he is set
     // against every position coach.
@@ -270,17 +264,16 @@ fn ratings(b: &Book, row: &Map<String, Value>) -> Option<Value> {
         rows(b, &sql, &[role.clone().into()]).first().and_then(|r| n(r.get("v")))
     };
     let item = |k: &str, v: f64, ghost: Option<f64>| json!({ "k": k, "v": (v * 10.0).round() / 10.0, "max": 20, "ghost": ghost, "ghost_label": "median for his role", "debug": true });
-    let teaching: Vec<Value> =
-        teach.iter().enumerate().map(|(k, v)| item(GROUPS.get(k).copied().unwrap_or("?"), *v, None)).collect();
+    let mut ten = Vec::new();
+    for a in afm_engine::world::ten::Attr::ALL {
+        let c = format!("ability__{}", a.key());
+        if let Some(v) = n(row.get(&c)) {
+            ten.push(item(a.name(), v, med(&c)));
+        }
+    }
     let mut rest = Vec::new();
     for (k, c) in [
-        ("Scheme", "ability__scheme"),
-        ("Game management", "ability__game_management"),
-        ("Motivation", "ability__motivation"),
-        ("Discipline", "ability__discipline"),
-        ("Recruiting", "ability__recruiting"),
-        ("Network", "ability__network"),
-        ("Relationships", "ability__relationships"),
+        ("Contacts", "contacts"),
         ("Learning ceiling", "learning_ceiling"),
         ("Sportsmanship", "sportsmanship"),
     ] {
@@ -296,24 +289,20 @@ fn ratings(b: &Book, row: &Map<String, Value>) -> Option<Value> {
             person.push(json!({ "k": k, "v": (v * 10.0).round() / 10.0, "max": 20 }));
         }
     }
-    let hc = {
-        let m = |c: &str| n(row.get(c)).unwrap_or(10.0);
-        0.3 * teach.iter().sum::<f64>() / teach.len() as f64
-            + 0.2 * m("ability__scheme")
-            + 0.15 * m("ability__game_management")
-            + 0.15 * m("ability__motivation")
-            + 0.1 * m("ability__discipline")
-            + 0.1 * m("ability__relationships")
-    };
+    let mut mine = [10.0; afm_engine::world::ten::ATTRS];
+    for (v, a) in mine.iter_mut().zip(afm_engine::world::ten::Attr::ALL) {
+        *v = n(row.get(&format!("ability__{}", a.key()))).unwrap_or(10.0);
+    }
+    let hc = afm_engine::world::ten::Ability::from(mine).head_coach_value();
     let mut groups = vec![
-        json!({ "name": "Teaching by group (hidden)", "items": teaching }),
-        json!({ "name": format!("The rest (hidden); head coach value {hc:.1}"), "items": rest }),
+        json!({ "name": format!("The ten attributes (hidden); head coach value {hc:.1}"), "items": ten }),
+        json!({ "name": "The rest (hidden)", "items": rest }),
     ];
     if !person.is_empty() {
         groups.push(json!({ "name": "Personality", "items": person }));
     }
     Some(
-        json!({ "kind": "meters", "title": "His ratings (debug)", "note": "1-20; the tick is the median among coaches in his role today. Head coach value = 0.3 teaching + 0.2 scheme + 0.15 game management + 0.15 motivation + 0.1 discipline + 0.1 relationships", "groups": groups, "debug": true }),
+        json!({ "kind": "meters", "title": "His ratings (debug)", "note": "1-20; the tick is the median among coaches in his role today. Head coach value weighs the ten as `ten::sizes::HEAD_COACH` does.", "groups": groups, "debug": true }),
     )
 }
 
