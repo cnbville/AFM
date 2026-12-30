@@ -8546,7 +8546,7 @@ The level's own numbers were held with what every passer shares: when he gives i
 
 **Tried and not built.** Giving the play up only when his time is out (no change). Staying in the pocket whenever a step up would do (it took the gain away). No feel for a rusher he can't see (flatter, worth the same, and the rating lost its other half).
 
-**Tables measured again for this one rating:** the scheme fit (`fit_check values fbs 60000 151 <out> QB1` and `option fbs 60000`) and what each call gains from it (`call_values roster 100000`). The value tables measure themselves again at night.
+**Tables measured again for this one rating:** the scheme fit (`fit_check values fbs 60000 151 <out> QB1` and `option fbs 60000`) and what each call gains from it (`call_values roster 100000`). Ten points of it are worth 0.4 to 0.8 points a game in the five common offenses (-0.3 to 0.0 before) and 0.2 in the option (-0.1). The value tables measure themselves again at night.
 
 **Left.**
 
