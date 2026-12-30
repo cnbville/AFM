@@ -600,7 +600,7 @@ struct Pass {
     /// he is moving to and the kind of move (`POCKET`'s first three).
     dodge: Option<(V2, u8)>,
     /// His misread of each defender's time to him, in spreads (`read_time`).
-    misread: [Option<f64>; 22],
+    misread: [Option<f64>; super::sim::MAX_AGENTS],
     /// Where he sets up once a move in the pocket is done (else the top of
     /// his drop and its hitch).
     hang: Option<V2>,
@@ -1464,7 +1464,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 broken: false,
                 fake: None,
                 dodge: None,
-                misread: [None; 22],
+                misread: [None; super::sim::MAX_AGENTS],
                 hang: None,
                 escape_until: 0.0,
                 eyes_down: false,
@@ -2248,7 +2248,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                                     broken: false,
                                     fake: None,
                                     dodge: None,
-                                    misread: [None; 22],
+                                    misread: [None; super::sim::MAX_AGENTS],
                                     hang: None,
                                     escape_until: 0.0,
                                     eyes_down: false,
