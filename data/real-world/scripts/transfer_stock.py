@@ -56,7 +56,8 @@ def main():
             result[str(y)] = {}
             for lv, g in d.groupby("level"):
                 n = g.school.nunique()
-                if n < 60:
+                # A thin fall (FCS mostly, half the men unlisted) tells nothing.
+                if n < 60 or len(g) / n < 90:
                     continue
                 result[str(y)][lv] = {
                     "programs": int(n),
