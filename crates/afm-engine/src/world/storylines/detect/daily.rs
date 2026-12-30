@@ -1702,7 +1702,10 @@ fn closings(w: &mut World, d: Date) {
     for (id, subject) in open_of(w, K::DeclareDecision) {
         let Some(i) = pi(w, subject as u32) else { continue };
         if w.people[i].stage == Stage::Declared {
-            let text = format!("{} declares for the draft.", pname(w, i));
+            let why = crate::world::early_entry::reason(w, i, false)
+                .filter(|_| w.open_development())
+                .map_or(String::new(), |y| format!(", weighing most {y}"));
+            let text = format!("{} declares for the draft{why}.", pname(w, i));
             close(w, id, "declared", Some(text));
         }
     }

@@ -632,18 +632,19 @@ pub(crate) fn draft_reads(w: &mut World) {
     // The clubs' own scale and position values (`draft_scale`), so a long
     // snapper stands far down the board and combine invites go to real
     // prospects.
-    let class = if shown {
+    let class: Vec<(usize, super::DraftRead, f64)> = if shown {
         let men: Vec<usize> = rows.iter().map(|r| r.0).collect();
         let read = super::grade::board::read(w, &men, draft_year);
         for x in &read {
             w.people[x.i].cal.draft_parts = Some(x.parts);
         }
-        read.into_iter().map(|x| (x.i, x.read, x.rank)).collect()
+        read.into_iter().map(|x| (x.i, x.read, x.place)).collect()
     } else {
-        class_reads(w, &rows, slots)
+        let place = |rank: usize| 1.0 + 7.0 * (rank as f64 - 1.0) / slots as f64;
+        class_reads(w, &rows, slots).into_iter().map(|(i, read, rank)| (i, read, place(rank))).collect()
     };
     w.scouting.public.reading = None;
-    for &(i, read, rank) in &class {
+    for &(i, read, place) in &class {
         let round = read.round;
         let p = &mut w.people[i];
         p.cal.draft_read = Some(read);
@@ -657,11 +658,11 @@ pub(crate) fn draft_reads(w: &mut World) {
         // 37). Where he reads on the board, as a round on a smooth scale
         // (1 the top pick, 8 just past the last one), so a player far below
         // the draft leans home harder than one at its edge.
-        let place = 1.0 + 7.0 * (rank as f64 - 1.0) / slots as f64;
         let lean = super::early_entry::lean(w, &w.people[i], place, draft_year);
         let p = &mut w.people[i];
-        p.cal.declare_plan = Some(p.rng.chance(lean.chance));
-        p.cal.declare_why = Some(lean.why.code());
+        let goes = p.rng.chance(lean.chance);
+        p.cal.declare_plan = Some(goes);
+        p.cal.declare_why = Some(lean.why_he(goes).code());
     }
 }
 
@@ -789,8 +790,9 @@ pub(crate) fn advisory_grades(w: &mut World) {
         let lean = super::early_entry::lean(w, &w.people[i], round as f64 + 0.5, draft_year);
         let chance = clamp(lean.chance * talks[k], 0.0, 0.97);
         let p = &mut w.people[i];
-        p.cal.declare_plan = Some(p.rng.chance(chance));
-        p.cal.declare_why = Some(lean.why.code());
+        let goes = p.rng.chance(chance);
+        p.cal.declare_plan = Some(goes);
+        p.cal.declare_why = Some(lean.why_he(goes).code());
         if !sent[k] {
             continue;
         }
@@ -954,11 +956,8 @@ pub(crate) fn declarations(w: &mut World, phase: Declare) {
                     // A good prospect who stays says why (the early
                     // entrants lane).
                     if phase == Declare::Deadline && first_pass && read.round <= 3 {
-                        let why = p
-                            .cal
-                            .declare_why
-                            .and_then(super::early_entry::Why::from_code)
-                            .map_or(String::new(), |y| format!(", weighing most {}", y.text()));
+                        let why = super::early_entry::reason(w, i, false)
+                            .map_or(String::new(), |y| format!(", weighing most {y}"));
                         let p = &mut w.people[i];
                         let age = p.row_age();
                         p.note(format!(
@@ -992,18 +991,19 @@ pub(crate) fn declarations(w: &mut World, phase: Declare) {
                         continue;
                     }
                 }
+                let slot = p.cal.declare_why == Some(super::early_entry::Why::Slot.code());
+                let why = super::early_entry::reason(w, i, false)
+                    .filter(|_| !slot)
+                    .map_or(String::new(), |y| format!(", weighing most {y}"));
+                // The news says why as well where the choice was his own
+                // makeup's (Open development, 2026-12-30).
+                let said = if w.open_development() { why.clone() } else { String::new() };
                 let p = &mut w.people[i];
                 p.stage = Stage::Declared;
                 let age = p.row_age();
                 let round = read.round;
                 let proj =
                     if round <= 7 { format!("projected round {round}") } else { "projected to go undrafted".into() };
-                let why = p
-                    .cal
-                    .declare_why
-                    .and_then(super::early_entry::Why::from_code)
-                    .filter(|&y| y != super::early_entry::Why::Slot)
-                    .map_or(String::new(), |y| format!(", weighing most {}", y.text()));
                 p.note(format!("Declared early for the NFL draft at {age} ({proj}{why})."));
                 w.log.declared += 1;
                 w.log.entry_by_round[round.clamp(1, 8) as usize - 1][1] += 1;
@@ -1014,7 +1014,7 @@ pub(crate) fn declarations(w: &mut World, phase: Declare) {
                 let loud = if round == 1 { Loudness::Medium } else { Loudness::Small };
                 events.push((
                     c,
-                    format!("{} of {} declares for the NFL draft ({proj}).", p.name, w.programs[c].real_name),
+                    format!("{} of {} declares for the NFL draft ({proj}{said}).", p.name, w.programs[c].real_name),
                     loud,
                     p.player.id,
                     p.name.clone(),
@@ -1041,6 +1041,7 @@ pub(crate) fn declarations(w: &mut World, phase: Declare) {
                 // He declared against his advisory grade; some think again.
                 let advisory = p.cal.advisory.map_or(read.round as f64, |a| a as f64);
                 if advisory >= 5.0 && key_uniform(seed ^ 0xAE, p.player.id as u64) < 0.3 {
+                    let open = w.open_development();
                     let p = &mut w.people[i];
                     p.stage = Stage::College;
                     if let Some(c) = p.college {
@@ -1048,6 +1049,9 @@ pub(crate) fn declarations(w: &mut World, phase: Declare) {
                     }
                     // He is back for next season: no second declaration this winter.
                     p.cal.declare_plan = Some(false);
+                    if open {
+                        p.cal.declare_why = Some(super::early_entry::Why::Slot.code());
+                    }
                     // He has eligibility left again: no all-star game this winter.
                     p.cal.all_star = None;
                     let age = p.row_age();

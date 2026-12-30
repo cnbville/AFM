@@ -6478,3 +6478,141 @@ It's hard to go to class when everybody's talking about your team. ~ player coll
 @with story.quote.program.lead
 @key story.quote.program.lead.down
 @with story.quote.program.lead
+
+# What a junior says about his choice between the draft and another year in an
+# Open development career, by what really weighed most for him
+# (`early_entry::reason`; Cain 2026-12-29: "depends on their personality").
+@key story.quote.declare.go.slot
+I heard where they have me. You don't walk away from that. ~ player
+The grade came back, and it was time. ~ player
+When the league tells you that, you listen. ~ player
+
+@key story.quote.declare.go.age
+I've been here a while. The clock on a career doesn't wait. ~ player
+I'm not getting younger. It was time to start. ~ player
+I've played a lot of college football. I'm ready for the next part. ~ player
+
+@key story.quote.declare.go.degree
+I'm getting my degree. I did what I came to do. ~ player
+I promised I'd finish school, and I'm finishing. Now I can go. ~ player
+School's done. That made it easy. ~ player
+
+@key story.quote.declare.go.family
+I have to take care of my family. I hope people understand. ~ player
+My family's carried me a long time. It's my turn. ~ player
+This changes things for my mom and everybody at home. ~ player
+
+@key story.quote.declare.go.coach
+The staff that brought me here is gone. It was time to go too. ~ player
+New coach, new system. I'd rather start over up there. ~ player
+It wasn't going to be the same here next year. ~ player
+
+@key story.quote.declare.go.position
+At my position you only get so many hits. I want mine to count. ~ player
+You know how long guys at my position last. I can't wait around. ~ player
+My position doesn't get old. You go when you can. ~ player
+
+@key story.quote.declare.go.drive
+I've wanted this since I was a kid. I'm not waiting another year. ~ player
+The league's the goal. It's always been the goal. ~ player
+I want to play against the best. That's up there. ~ player
+
+@key story.quote.declare.go.sure
+They can say what round they want. I know what I am. ~ player
+Somebody's going to get a steal. I'll go higher than people think. ~ player
+I bet on myself. I always have. ~ player
+
+@key story.quote.declare.go.money
+It's a job, and they pay for it. I'm ready to get paid. ~ player
+I'm not going to act like the money doesn't matter. It does. ~ player
+You turn down that kind of money? I don't. ~ player
+
+@key story.quote.declare.go.loyal
+I needed a new start. I'll leave it there. ~ player
+It's time for something new. ~ player
+I did my part here. There wasn't much holding me. ~ player
+
+@key story.quote.declare.go.school
+I came here to play football. School was never my thing. ~ player
+I'm done with classes. I'm ready to just play ball. ~ player
+I'd be going to class for nothing. I want to work on football. ~ player
+
+@key story.quote.declare.go.young
+I've learned what I can here. The next step's up there. ~ player
+Another year here wasn't going to change who I am as a player. ~ player
+I get better by playing better people now. ~ player
+
+@key story.quote.declare.go.season
+We had a great year. That's how I wanted to leave. ~ player
+We won a lot of games. I can go out on that. ~ player
+You couldn't ask for a better last season. ~ player
+
+@key story.quote.declare.go.hurt
+I lost a year to an injury. I know how fast it can go. ~ player
+I've been hurt before. You don't get to pick when it ends. ~ player
+After the injury I promised myself I wouldn't wait. ~ player
+
+@key story.quote.declare.go.word
+Coach told me I'm ready. That's all I needed. ~ player
+I sat down with Coach. He was honest with me, and I trust him. ~ player
+Coach said go. So I'm going. ~ player
+
+@key story.quote.declare.stay.slot
+I heard where they had me. I can do better than that. ~ player
+The grade wasn't what I wanted. So I'll go change it. ~ player
+I'm not leaving to go there. I'll be higher next year. ~ player
+
+@key story.quote.declare.stay.family
+My family's alright. They told me to take my time. ~ player
+Nobody at home needs me to rush this. ~ player
+My folks said play another year, so I will. ~ player
+
+@key story.quote.declare.stay.position
+I need more snaps. That's just the truth. ~ player
+At my position you have to play to learn it. I need another year. ~ player
+I want more games on film before I go. ~ player
+
+@key story.quote.declare.stay.drive
+The league will be there. I'm not in a hurry. ~ player
+I like college. I'm going to enjoy it one more year. ~ player
+There's no rush. I'll go when it's time. ~ player
+
+@key story.quote.declare.stay.nil
+I'm taken care of here. There's no reason to rush. ~ player
+It's different now. You can stay in school and still get paid. ~ player
+I looked at the numbers. Staying makes sense. ~ player
+
+@key story.quote.declare.stay.young
+I can get a lot better. I'm coming back to do that. ~ player
+I'm not close to what I can be yet. ~ player
+Another year with these coaches, and I'm a different player. ~ player
+
+@key story.quote.declare.stay.loyal
+This is home. I couldn't leave. ~ player
+I love these guys. I wasn't ready to say goodbye. ~ player
+These coaches have been there for me. I'm not done here. ~ player
+
+@key story.quote.declare.stay.sure
+I want to be ready when I go. I'm not there yet. ~ player
+I asked myself if I was ready. I didn't like the answer. ~ player
+I'd rather go a year late than a year early. ~ player
+
+@key story.quote.declare.stay.money
+It was never about the money for me. ~ player
+The money can wait. I'm having fun playing. ~ player
+I don't need the money today. ~ player
+
+@key story.quote.declare.stay.school
+I told my family I'd get my degree. I'm going to get it. ~ player
+I'm close to finishing school. I want that. ~ player
+Nobody can take a degree from you. I'm finishing mine. ~ player
+
+@key story.quote.declare.stay.season
+I'm back. Unfinished business. ~ player
+We were that close. I can't leave it like that. ~ player
+I'm staying. I want to finish what we started. ~ player
+
+@key story.quote.declare.stay.word
+Coach told me another year would make me. I believe him. ~ player
+I talked to Coach. He was straight with me, so I'm staying. ~ player
+Coach thinks I need another year, and I trust him. ~ player

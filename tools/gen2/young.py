@@ -1,6 +1,7 @@
-"""Who could go in each draft and who does, by years out of high school, and
-what a year of youth is worth on draft day: how much better men of one grade
-become when they are younger. Trial tool, it reads true ratings.
+"""Who could go in each draft and who does, by years out of high school and by
+who he is (`entry.csv`, every junior's choice), and what a year of youth is
+worth on draft day: how much better men of one grade become when they are
+younger. Trial tool, it reads true ratings.
 
     python3 -I tools/gen2/young.py <first draft> <last draft> NAME=FOLDER ...
 
@@ -64,6 +65,24 @@ def entrants(jan, d, first, last):
     return pd.DataFrame(rows).T
 
 
+def choices(e, went, first, last):
+    """How often a man with a year left goes, by the round he would go in, and
+    how far his makeup decides it: the third of them it pulls most toward the
+    league (ambition, ego, no loyalty) beside the third it holds back."""
+    e = e[e.year.between(first, last) & (e["left"] == 1) & (e.out <= 4)].copy()
+    e["went"] = [(y, i) in went for y, i in zip(e.year, e.id)]
+    place = e.place if "place" in e else 1 + 7 * (e["rank"] - 1) / 257
+    e["round"] = np.where(place >= 8, 8, np.floor((place - 1) / 7 * 257 / 32.2) + 1).clip(max=8).astype(int)
+    pull = e.ambition + e.ego - e.loyalty
+    e["third"] = np.where(pull <= pull.quantile(1 / 3), 0, np.where(pull >= pull.quantile(2 / 3), 2, 1))
+    rows = {}
+    for r, g in list(e.groupby("round")) + [("1 to 7", e[e["round"] <= 7])]:
+        rows[r] = {"men a draft": len(g) / e.year.nunique(), "go, in 100": 100 * g.went.mean(),
+                   "3 years out": 100 * g[g.out == 3].went.mean(), "4 years out": 100 * g[g.out == 4].went.mean(),
+                   "held back by makeup": 100 * g[g.third == 0].went.mean(), "pulled by makeup": 100 * g[g.third == 2].went.mean()}
+    return pd.DataFrame(rows).T
+
+
 def worth(jan, d, c, first, last):
     """Points of grade a year of youth is worth: his rating and his snaps
     three and four years on, on his grade and his age that day."""
@@ -119,6 +138,7 @@ def left(jan, d, c, first, last):
 if __name__ == "__main__":
     first, last = map(int, sys.argv[1:3])
     pools, worths, lefts = [], [], []
+    chosen = []
     for arm in sys.argv[3:]:
         name, folder = arm.split("=", 1)
         jan, d, c = load(folder)
@@ -127,10 +147,14 @@ if __name__ == "__main__":
         if d is not None and len(d):
             e = entrants(jan, d, first, last)
             print(f"\n== {name}: who puts his name in, by years out\n{e.round(1).to_string()}", flush=True)
+            entry = pathlib.Path(folder) / "draft-check.pros/entry.csv"
+            if entry.exists():
+                chosen.append(choices(pd.read_csv(entry), set(zip(d.year, d.id)), first, last))
+                print(f"\n== {name}: who goes, by the round he would go in\n{chosen[-1].round(1).to_string()}", flush=True)
             for k, f in (("a year of youth", worth), ("the undrafted who start", left)):
                 x = f(jan, d, c, first, last)
                 (worths if f is worth else lefts).append(x)
                 print(f"\n== {name}: {k}\n{x.round(2).to_string()}", flush=True)
-    for k, x in (("a year of youth", worths), ("the undrafted who start", lefts)):
+    for k, x in (("who goes, by the round he would go in", chosen), ("a year of youth", worths), ("the undrafted who start", lefts)):
         if x:
             print(f"\n== all of them: {k}\n{(sum(x) / len(x)).round(2).to_string()}")
