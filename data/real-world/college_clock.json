@@ -1,0 +1,705 @@
+{
+ "source": "cfbfastR play by play (sportsdataverse-data release cfbfastR_cfb_pbp), FBS v FBS games of 2025 and 2026 whose text gives the clock at the snap; eras: the same and ESPN's college play by play (espn_college_football_pbp) before 2014",
+ "games": 1083,
+ "by_ending": {
+  "Q4 7:00-2:00 | change | inc": {
+   "a_game": 0.11,
+   "length": 3.64,
+   "to_next_snap": 2.3,
+   "snap_to_snap": 5.94
+  },
+  "Q4 7:00-2:00 | change | pass": {
+   "a_game": 0.18,
+   "length": 4.77,
+   "to_next_snap": 1.29,
+   "snap_to_snap": 6.06
+  },
+  "Q4 7:00-2:00 | change | run": {
+   "a_game": 0.24,
+   "length": 3.87,
+   "to_next_snap": 1.42,
+   "snap_to_snap": 5.29
+  },
+  "Q4 7:00-2:00 | fg | fg": {
+   "a_game": 0.21,
+   "length": 2.1,
+   "to_next_snap": 0.62,
+   "snap_to_snap": 2.72
+  },
+  "Q4 7:00-2:00 | first down in bounds | pass": {
+   "a_game": 0.85,
+   "length": 10.81,
+   "to_next_snap": 19.15,
+   "snap_to_snap": 29.96
+  },
+  "Q4 7:00-2:00 | first down in bounds | run": {
+   "a_game": 1.0,
+   "length": 6.66,
+   "to_next_snap": 27.78,
+   "snap_to_snap": 34.44
+  },
+  "Q4 7:00-2:00 | flag | run": {
+   "a_game": 0.07,
+   "length": 4.88,
+   "to_next_snap": 17.92,
+   "snap_to_snap": 22.79
+  },
+  "Q4 7:00-2:00 | in bounds | pass": {
+   "a_game": 0.87,
+   "length": 10.63,
+   "to_next_snap": 20.55,
+   "snap_to_snap": 31.18
+  },
+  "Q4 7:00-2:00 | in bounds | run": {
+   "a_game": 3.38,
+   "length": 6.17,
+   "to_next_snap": 27.6,
+   "snap_to_snap": 33.77
+  },
+  "Q4 7:00-2:00 | in bounds | sack": {
+   "a_game": 0.23,
+   "length": 6.2,
+   "to_next_snap": 26.47,
+   "snap_to_snap": 32.67
+  },
+  "Q4 7:00-2:00 | incomplete | inc": {
+   "a_game": 1.38,
+   "length": 3.31,
+   "to_next_snap": 2.23,
+   "snap_to_snap": 5.54
+  },
+  "Q4 7:00-2:00 | ko | ko": {
+   "a_game": 0.65,
+   "length": 1.62,
+   "to_next_snap": 2.37,
+   "snap_to_snap": 3.99
+  },
+  "Q4 7:00-2:00 | out of bounds | pass": {
+   "a_game": 0.41,
+   "length": 7.23,
+   "to_next_snap": 21.43,
+   "snap_to_snap": 28.66
+  },
+  "Q4 7:00-2:00 | out of bounds | run": {
+   "a_game": 0.26,
+   "length": 5.99,
+   "to_next_snap": 26.44,
+   "snap_to_snap": 32.43
+  },
+  "Q4 7:00-2:00 | punt | punt": {
+   "a_game": 0.52,
+   "length": 6.23,
+   "to_next_snap": 2.43,
+   "snap_to_snap": 8.66
+  },
+  "Q4 7:00-2:00 | timeout | inc": {
+   "a_game": 0.1,
+   "length": 3.33,
+   "to_next_snap": 2.2,
+   "snap_to_snap": 5.53
+  },
+  "Q4 7:00-2:00 | timeout | pass": {
+   "a_game": 0.16,
+   "length": 8.69,
+   "to_next_snap": 16.96,
+   "snap_to_snap": 25.65
+  },
+  "Q4 7:00-2:00 | timeout | run": {
+   "a_game": 0.56,
+   "length": 5.5,
+   "to_next_snap": 15.96,
+   "snap_to_snap": 21.46
+  },
+  "last 2:00 | change | inc": {
+   "a_game": 0.12,
+   "length": 3.73,
+   "to_next_snap": 3.1,
+   "snap_to_snap": 6.83
+  },
+  "last 2:00 | change | pass": {
+   "a_game": 0.25,
+   "length": 3.74,
+   "to_next_snap": 0.88,
+   "snap_to_snap": 4.62
+  },
+  "last 2:00 | change | run": {
+   "a_game": 0.21,
+   "length": 3.54,
+   "to_next_snap": 0.97,
+   "snap_to_snap": 4.51
+  },
+  "last 2:00 | fg | fg": {
+   "a_game": 0.39,
+   "length": 2.06,
+   "to_next_snap": 0.75,
+   "snap_to_snap": 2.82
+  },
+  "last 2:00 | first down in bounds | pass": {
+   "a_game": 1.31,
+   "length": 5.22,
+   "to_next_snap": 6.8,
+   "snap_to_snap": 12.02
+  },
+  "last 2:00 | first down in bounds | run": {
+   "a_game": 0.78,
+   "length": 4.26,
+   "to_next_snap": 11.1,
+   "snap_to_snap": 15.36
+  },
+  "last 2:00 | flag | pass": {
+   "a_game": 0.06,
+   "length": 4.27,
+   "to_next_snap": 4.6,
+   "snap_to_snap": 8.87
+  },
+  "last 2:00 | flag | run": {
+   "a_game": 0.07,
+   "length": 5.22,
+   "to_next_snap": 7.0,
+   "snap_to_snap": 12.22
+  },
+  "last 2:00 | in bounds | pass": {
+   "a_game": 1.15,
+   "length": 8.07,
+   "to_next_snap": 8.36,
+   "snap_to_snap": 16.44
+  },
+  "last 2:00 | in bounds | run": {
+   "a_game": 2.2,
+   "length": 5.33,
+   "to_next_snap": 14.57,
+   "snap_to_snap": 19.89
+  },
+  "last 2:00 | in bounds | sack": {
+   "a_game": 0.34,
+   "length": 5.22,
+   "to_next_snap": 9.46,
+   "snap_to_snap": 14.68
+  },
+  "last 2:00 | incomplete | inc": {
+   "a_game": 2.47,
+   "length": 3.01,
+   "to_next_snap": 1.94,
+   "snap_to_snap": 4.95
+  },
+  "last 2:00 | ko | ko": {
+   "a_game": 1.09,
+   "length": 1.33,
+   "to_next_snap": 2.06,
+   "snap_to_snap": 3.38
+  },
+  "last 2:00 | out of bounds | pass": {
+   "a_game": 0.87,
+   "length": 4.13,
+   "to_next_snap": 2.2,
+   "snap_to_snap": 6.33
+  },
+  "last 2:00 | out of bounds | run": {
+   "a_game": 0.31,
+   "length": 4.63,
+   "to_next_snap": 2.71,
+   "snap_to_snap": 7.34
+  },
+  "last 2:00 | punt | punt": {
+   "a_game": 0.72,
+   "length": 6.2,
+   "to_next_snap": 2.02,
+   "snap_to_snap": 8.22
+  },
+  "last 2:00 | timeout | inc": {
+   "a_game": 0.61,
+   "length": 3.62,
+   "to_next_snap": 2.0,
+   "snap_to_snap": 5.62
+  },
+  "last 2:00 | timeout | pass": {
+   "a_game": 0.85,
+   "length": 5.97,
+   "to_next_snap": 6.51,
+   "snap_to_snap": 12.48
+  },
+  "last 2:00 | timeout | run": {
+   "a_game": 1.57,
+   "length": 4.75,
+   "to_next_snap": 12.98,
+   "snap_to_snap": 17.74
+  },
+  "last 2:00 | timeout | sack": {
+   "a_game": 0.12,
+   "length": 5.27,
+   "to_next_snap": 8.7,
+   "snap_to_snap": 13.97
+  },
+  "normal | change | inc": {
+   "a_game": 0.44,
+   "length": 3.15,
+   "to_next_snap": 5.09,
+   "snap_to_snap": 8.24
+  },
+  "normal | change | pass": {
+   "a_game": 1.88,
+   "length": 4.43,
+   "to_next_snap": 1.67,
+   "snap_to_snap": 6.1
+  },
+  "normal | change | run": {
+   "a_game": 2.39,
+   "length": 3.69,
+   "to_next_snap": 1.53,
+   "snap_to_snap": 5.23
+  },
+  "normal | change | sack": {
+   "a_game": 0.1,
+   "length": 11.63,
+   "to_next_snap": 2.36,
+   "snap_to_snap": 13.98
+  },
+  "normal | fg | fg": {
+   "a_game": 2.06,
+   "length": 2.09,
+   "to_next_snap": 0.64,
+   "snap_to_snap": 2.73
+  },
+  "normal | first down in bounds | pass": {
+   "a_game": 9.34,
+   "length": 10.69,
+   "to_next_snap": 22.02,
+   "snap_to_snap": 32.71
+  },
+  "normal | first down in bounds | run": {
+   "a_game": 9.53,
+   "length": 6.44,
+   "to_next_snap": 27.7,
+   "snap_to_snap": 34.13
+  },
+  "normal | flag | inc": {
+   "a_game": 0.09,
+   "length": 3.58,
+   "to_next_snap": 5.43,
+   "snap_to_snap": 9.01
+  },
+  "normal | flag | pass": {
+   "a_game": 0.39,
+   "length": 6.44,
+   "to_next_snap": 16.79,
+   "snap_to_snap": 23.23
+  },
+  "normal | flag | run": {
+   "a_game": 0.76,
+   "length": 5.44,
+   "to_next_snap": 17.38,
+   "snap_to_snap": 22.81
+  },
+  "normal | flag | sack": {
+   "a_game": 0.11,
+   "length": 3.91,
+   "to_next_snap": 8.22,
+   "snap_to_snap": 12.13
+  },
+  "normal | in bounds | pass": {
+   "a_game": 10.07,
+   "length": 9.99,
+   "to_next_snap": 25.1,
+   "snap_to_snap": 35.09
+  },
+  "normal | in bounds | run": {
+   "a_game": 32.3,
+   "length": 6.04,
+   "to_next_snap": 29.19,
+   "snap_to_snap": 35.23
+  },
+  "normal | in bounds | sack": {
+   "a_game": 2.21,
+   "length": 6.72,
+   "to_next_snap": 31.54,
+   "snap_to_snap": 38.26
+  },
+  "normal | incomplete | inc": {
+   "a_game": 14.48,
+   "length": 3.54,
+   "to_next_snap": 2.28,
+   "snap_to_snap": 5.82
+  },
+  "normal | ko | ko": {
+   "a_game": 8.11,
+   "length": 1.71,
+   "to_next_snap": 1.97,
+   "snap_to_snap": 3.68
+  },
+  "normal | out of bounds | pass": {
+   "a_game": 4.55,
+   "length": 7.62,
+   "to_next_snap": 23.59,
+   "snap_to_snap": 31.21
+  },
+  "normal | out of bounds | run": {
+   "a_game": 2.86,
+   "length": 6.1,
+   "to_next_snap": 27.44,
+   "snap_to_snap": 33.55
+  },
+  "normal | punt | punt": {
+   "a_game": 6.53,
+   "length": 6.44,
+   "to_next_snap": 2.11,
+   "snap_to_snap": 8.56
+  },
+  "normal | timeout | inc": {
+   "a_game": 0.45,
+   "length": 3.76,
+   "to_next_snap": 2.85,
+   "snap_to_snap": 6.61
+  },
+  "normal | timeout | pass": {
+   "a_game": 0.74,
+   "length": 9.72,
+   "to_next_snap": 20.66,
+   "snap_to_snap": 30.38
+  },
+  "normal | timeout | run": {
+   "a_game": 1.59,
+   "length": 6.35,
+   "to_next_snap": 25.4,
+   "snap_to_snap": 31.75
+  },
+  "normal | timeout | sack": {
+   "a_game": 0.07,
+   "length": 7.45,
+   "to_next_snap": 27.87,
+   "snap_to_snap": 35.32
+  }
+ },
+ "seconds_between_snaps": {
+  "incomplete_late": 5.6,
+  "incomplete_normal": 5.9,
+  "incomplete_two_minute": 5.2,
+  "out of bounds_late": 29.3,
+  "out of bounds_normal": 32.0,
+  "out of bounds_two_minute": 6.5,
+  "penalty_late": 19.1,
+  "penalty_normal": 21.0,
+  "penalty_two_minute": 12.0,
+  "running_late": 31.2,
+  "running_normal": 34.4,
+  "running_two_minute": 17.3,
+  "touchdown_late": 4.6,
+  "touchdown_normal": 4.6,
+  "touchdown_two_minute": 3.8,
+  "stopped_late": 12.1,
+  "stopped_normal": 13.5,
+  "stopped_two_minute": 5.6
+ },
+ "normal_in_bounds_snap_to_snap": 34.8,
+ "teams_snap_to_snap": {
+  "teams": 138,
+  "sd": 2.63,
+  "p5_25_50_75_95": [
+   29.6,
+   33.7,
+   35.3,
+   36.8,
+   38.5
+  ]
+ },
+ "slowest_and_fastest": {
+  "slowest": {
+   "Liberty": 38.5,
+   "Wisconsin": 38.6,
+   "Ohio State": 38.6,
+   "Bowling Green": 38.6,
+   "New Mexico": 38.8,
+   "Central Michigan": 38.9,
+   "Army": 40.2,
+   "Minnesota": 40.2
+  },
+  "fastest": {
+   "Florida Atlantic": 26.2,
+   "West Virginia": 26.9,
+   "Auburn": 29.0,
+   "Southern Miss": 29.0,
+   "Mississippi State": 29.1,
+   "East Carolina": 29.3,
+   "Kennesaw State": 29.3,
+   "Texas State": 29.6
+  }
+ },
+ "mixture": {
+  "usual": [
+   33.1,
+   4.7
+  ],
+  "hurried": [
+   21.5,
+   6.9
+  ],
+  "share_hurried_fastest_to_slowest_seventh": [
+   0.74,
+   0.52,
+   0.4,
+   0.32,
+   0.24,
+   0.17,
+   0.12
+  ]
+ },
+ "pace_after_runs": {
+  "Q1": {
+   "behind 17+": 33.1,
+   "behind 9-16": 34.2,
+   "behind 1-8": 34.5,
+   "tied": 34.4,
+   "ahead 1-8": 34.6,
+   "ahead 9-16": 33.7,
+   "ahead 17+": 30.5
+  },
+  "Q2 last 2:00": {
+   "behind 17+": 16.5,
+   "behind 9-16": 15.2,
+   "behind 1-8": 16.1,
+   "tied": 15.6,
+   "ahead 1-8": 17.7,
+   "ahead 9-16": 17.7,
+   "ahead 17+": 17.3
+  },
+  "Q2 to 2:00": {
+   "behind 17+": 33.5,
+   "behind 9-16": 34.3,
+   "behind 1-8": 34.7,
+   "tied": 34.9,
+   "ahead 1-8": 35.1,
+   "ahead 9-16": 34.9,
+   "ahead 17+": 33.6
+  },
+  "Q3": {
+   "behind 17+": 34.1,
+   "behind 9-16": 34.3,
+   "behind 1-8": 35.2,
+   "tied": 35.2,
+   "ahead 1-8": 35.8,
+   "ahead 9-16": 35.4,
+   "ahead 17+": 35.6
+  },
+  "Q4 10:00-7:00": {
+   "behind 17+": 33.1,
+   "behind 9-16": 32.6,
+   "behind 1-8": 35.3,
+   "tied": 35.5,
+   "ahead 1-8": 37.9,
+   "ahead 9-16": 40.1,
+   "ahead 17+": 40.1
+  },
+  "Q4 15:00-10:00": {
+   "behind 17+": 33.2,
+   "behind 9-16": 33.3,
+   "behind 1-8": 35.0,
+   "tied": 35.5,
+   "ahead 1-8": 36.8,
+   "ahead 9-16": 38.2,
+   "ahead 17+": 38.2
+  },
+  "Q4 3:00-2:00": {
+   "behind 17+": 26.6,
+   "behind 9-16": 20.0,
+   "behind 1-8": 26.1,
+   "tied": 29.1,
+   "ahead 1-8": 20.8,
+   "ahead 9-16": 19.4,
+   "ahead 17+": 31.2
+  },
+  "Q4 7:00-3:00": {
+   "behind 17+": 31.9,
+   "behind 9-16": 30.2,
+   "behind 1-8": 35.0,
+   "tied": 36.0,
+   "ahead 1-8": 39.3,
+   "ahead 9-16": 33.5,
+   "ahead 17+": 39.3
+  },
+  "Q4 last 2:00": {
+   "behind 17+": 23.9,
+   "behind 9-16": 14.2,
+   "behind 1-8": 15.5,
+   "tied": 16.3,
+   "ahead 1-8": 11.8,
+   "ahead 9-16": 22.8,
+   "ahead 17+": 35.0
+  }
+ },
+ "plays_a_team_game": {
+  "fbs": {
+   "2014": 71.6,
+   "2015": 71.3,
+   "2016": 71.2,
+   "2017": 69.8,
+   "2018": 69.7,
+   "2019": 69.0,
+   "2020": 69.6,
+   "2021": 67.7,
+   "2022": 67.3,
+   "2023": 66.0,
+   "2024": 65.9,
+   "2025": 66.4,
+   "2026": 65.9
+  },
+  "fcs": {
+   "2025": 65.6,
+   "2026": 65.8
+  }
+ },
+ "eras": {
+  "2005": {
+   "games": 454,
+   "run_to_run": 32.3,
+   "after_punt": 15.7,
+   "after_kickoff": 15.2,
+   "after_interception": 15.5
+  },
+  "2006": {
+   "games": 635,
+   "run_to_run": 33.1,
+   "after_punt": 24.2,
+   "after_kickoff": 25.8,
+   "after_interception": 26.4
+  },
+  "2007": {
+   "games": 239,
+   "run_to_run": 31.6,
+   "after_punt": 16.5,
+   "after_kickoff": 18.4,
+   "after_interception": 17.1
+  },
+  "2008": {
+   "games": 242,
+   "run_to_run": 33.2,
+   "after_punt": 18.8,
+   "after_kickoff": 22.2,
+   "after_interception": 19.2
+  },
+  "2009": {
+   "games": 259,
+   "run_to_run": 32.6,
+   "after_punt": 17.1,
+   "after_kickoff": 20.7,
+   "after_interception": 19.0
+  },
+  "2010": {
+   "games": 249,
+   "run_to_run": 32.2,
+   "after_punt": 15.1,
+   "after_kickoff": 18.7,
+   "after_interception": 16.9
+  },
+  "2011": {
+   "games": 276,
+   "run_to_run": 31.9,
+   "after_punt": 15.0,
+   "after_kickoff": 19.5,
+   "after_interception": 16.3
+  },
+  "2012": {
+   "games": 325,
+   "run_to_run": 31.4,
+   "after_punt": 13.4,
+   "after_kickoff": 16.1,
+   "after_interception": 13.9
+  },
+  "2013": {
+   "games": 324,
+   "run_to_run": 30.9,
+   "after_punt": 13.8,
+   "after_kickoff": 16.8,
+   "after_interception": 14.4
+  },
+  "2014": {
+   "games": 353,
+   "run_to_run": 31.0,
+   "after_punt": 12.8,
+   "after_kickoff": 15.3,
+   "after_interception": 14.1
+  },
+  "2015": {
+   "games": 290,
+   "run_to_run": 31.3,
+   "after_punt": 12.6,
+   "after_kickoff": 15.0,
+   "after_interception": 13.1
+  },
+  "2016": {
+   "games": 288,
+   "run_to_run": 31.0,
+   "after_punt": 13.1,
+   "after_kickoff": 15.2,
+   "after_interception": 13.2
+  },
+  "2017": {
+   "games": 245,
+   "run_to_run": 31.6,
+   "after_punt": 11.9,
+   "after_kickoff": 14.8,
+   "after_interception": 13.6
+  },
+  "2018": {
+   "games": 228,
+   "run_to_run": 31.3,
+   "after_punt": 12.1,
+   "after_kickoff": 13.1,
+   "after_interception": 12.4
+  },
+  "2019": {
+   "games": 245,
+   "run_to_run": 31.8,
+   "after_punt": 12.4,
+   "after_kickoff": 13.3,
+   "after_interception": 12.8
+  },
+  "2020": {
+   "games": 216,
+   "run_to_run": 31.7,
+   "after_punt": 11.4,
+   "after_kickoff": 12.2,
+   "after_interception": 11.9
+  },
+  "2021": {
+   "games": 362,
+   "run_to_run": 32.5,
+   "after_punt": 12.4,
+   "after_kickoff": 12.3,
+   "after_interception": 12.4
+  },
+  "2022": {
+   "games": 306,
+   "run_to_run": 32.8,
+   "after_punt": 12.1,
+   "after_kickoff": 11.1,
+   "after_interception": 13.0
+  },
+  "2023": {
+   "games": 319,
+   "run_to_run": 34.3,
+   "after_punt": 10.7,
+   "after_kickoff": 9.3,
+   "after_interception": 10.7
+  },
+  "2024": {
+   "games": 750,
+   "run_to_run": 34.6,
+   "after_punt": 9.3,
+   "after_kickoff": 6.5,
+   "after_interception": 10.0
+  },
+  "2025": {
+   "games": 842,
+   "run_to_run": 34.4,
+   "after_punt": 8.9,
+   "after_kickoff": 8.8,
+   "after_interception": 9.8
+  },
+  "2026": {
+   "games": 877,
+   "run_to_run": 35.0,
+   "after_punt": 8.6,
+   "after_kickoff": 8.6,
+   "after_interception": 10.2
+  }
+ }
+}

@@ -147,7 +147,13 @@ def real(level):
             "yards per carry": r.get("yards_per_carry"),
             "third down conv": r.get("third_down_conversion"),
         }
-        return {k: (v, []) for k, v in found.items() if v is not None}
+        found = {k: (v, []) for k, v in found.items() if v is not None}
+        # Plays by season under today's clock (first downs since 2023). The
+        # FCS counts of 2022-24 miss parts of games.
+        clock = json.loads((real_world / "college_clock.json").read_text())["plays_a_team_game"][level]
+        now = [v for y, v in clock.items() if int(y) >= 2023]
+        found["plays"] = (sum(now) / len(now), now)
+        return found
     # MaxPreps' 11-man games, winners and losers together. Its runs hold the
     # sacks, as high schools count them, so they aren't the engine's runs.
     d = json.loads((real_world / "hs_games.json").read_text())

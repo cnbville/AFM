@@ -355,6 +355,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
             }),
             dime: dc.map_or(0.0, |c| key_normal(0x41C9, c as u64)),
             tight: oc_call.map_or(0.0, |c| key_normal(0x41CB, c as u64)),
+            tempo: oc_call.map_or(0.0, crate::world::guide::tempo),
             // The head coach's kickoff habit, kept for his career.
             kick_lean: head.map_or(0.0, |c| key_normal(0x41CA, c as u64)),
             option: Default::default(),

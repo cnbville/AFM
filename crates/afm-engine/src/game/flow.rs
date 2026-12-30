@@ -177,11 +177,34 @@ const BALL_SPOTTED: f64 = 7.0;
 /// the two-minute drill, 14.0 and 7.4 in normal and late time (short still
 /// because too few plays end out of bounds, the route and run paths of
 /// minor bug 253 and S6.2), 61.9 plays a team game and 23.6 points (24.5
-/// before, real 22.5), `match_check nfl 2000`. College and high school keep
-/// none: their plays a team game were already at real (FBS 66.0, real 66.6;
-/// 64.2 with it) and no snap-to-snap data says otherwise. Proposed, not
-/// confirmed.
+/// before, real 22.5), `match_check nfl 2000`. High school keeps none: no
+/// snap-to-snap data says how long its takes. Proposed, not confirmed.
 const NFL_WHISTLE: f64 = 1.3;
+/// The same in college: real FBS incompletions take 5.8 seconds of clock
+/// from snap to snap (`college_clock.json`), the engine's took 3.95.
+/// None on a touchdown, whose clock stops at the goal line: 4.6 seconds,
+/// the engine's 4.5. Proposed, not confirmed.
+const COLLEGE_WHISTLE: f64 = 1.7;
+/// College offenses between snaps with the clock running, in seconds from
+/// the end of a play: a usual snap and a hurried one, each with its spread
+/// (`guide::habit_pace` says how often one is hurried). Real FBS snaps come
+/// 32.5 and 21 seconds after the end of the last play as the official
+/// scorer stamps it, about 3 seconds after the engine's end of it
+/// (`college_clock.json`). Proposed, not confirmed.
+const COLLEGE_SNAP: (f64, f64) = (35.6, 3.5);
+const COLLEGE_HURRY: (f64, f64) = (24.0, 5.0);
+/// After a first down a college offense hurries more (the clock then runs
+/// 2.7 seconds less to its next snap), after any other play less; two scores
+/// behind in the fourth quarter it hurries more. On the log odds; proposed,
+/// not confirmed.
+const HURRY_FIRST: f64 = 0.85;
+const HURRY_OTHER: f64 = -0.35;
+const HURRY_BEHIND: f64 = 0.6;
+/// The rules of 2006 (`Rules::quick_change`): seconds of clock from the ready
+/// signal to the first snap after the ball changed hands. In 2006 plays after
+/// punts, kickoffs and interceptions took 8.2, 9.5 and 10.8 more seconds of
+/// clock than in 2005 and 2007.
+const CHANGE_READY: f64 = 9.5;
 /// The same after an NFL kick, on the kicks' own clock: field goals 3.93 s
 /// (real 3.98), returned kickoffs 5.85 (5.97) and punts 9.0 (9.4), nflverse
 /// 2025-26. Proposed, not confirmed.
@@ -2195,6 +2218,8 @@ struct Game<'a> {
     /// The offense went to the line without a huddle (S10): the defense
     /// can't substitute.
     no_huddle: bool,
+    /// Drives begun by both sides at the last snap (`quick_change`).
+    drives_seen: u32,
     /// Game day control (section 9): your link to the game, set only on a
     /// game you play live.
     ctl: Option<Control>,
@@ -2621,6 +2646,7 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
         free_now: false,
         pace: 1.0,
         no_huddle: false,
+        drives_seen: 0,
         kick_back: 0.0,
         half_back: None,
         td_foul: None,
@@ -2725,6 +2751,10 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
         }
         g.field_dries();
         g.sideline_returns();
+        if g.next == Next::Scrimmage && g.quick_change() {
+            g.end_of_period();
+            continue;
+        }
         match g.next {
             Next::Kickoff { team, from, onside } => g.kickoff(team, from, onside),
             Next::Pat(team) => g.pat(team),
@@ -2783,6 +2813,11 @@ impl<'a> Game<'a> {
     /// Below the NFL: the college expected-points table (update 3, F30).
     fn below_nfl(&self) -> bool {
         self.rules().level != Level::NFL
+    }
+
+    /// College, at every division.
+    fn college(&self) -> bool {
+        !matches!(self.rules().level, Level::NFL | Level::HS)
     }
 
     /// Late in a half, when the clock waits for the snap after a stoppage:
@@ -4419,8 +4454,12 @@ impl<'a> Game<'a> {
         r.tend = kr.notes.tend;
         r.tend.start = Some(kr.spot);
         r.call = if onside { "onside kick".into() } else { "kickoff".into() };
+        // In 2006 the clock started on the kick, not on the touch.
+        if self.rules().quick_change {
+            r.duration += kr.hang;
+        }
         if self.clock > 0.0 && !(self.ot && !self.ot_timed()) {
-            self.tick_play(kr.duration);
+            self.tick_play(r.duration);
             if kr.returned && !onside {
                 self.kick_signal();
             }
@@ -6968,6 +7007,19 @@ impl<'a> Game<'a> {
         }
         let from = self.rules().kickoff_from;
         self.next = Next::Kickoff { team: o, from, onside: false };
+    }
+
+    /// The rules of 2006 (`Rules::quick_change`): the clock runs from the
+    /// ready signal before the first snap after the ball changed hands.
+    /// Whether it took the period with it.
+    fn quick_change(&mut self) -> bool {
+        let drives = self.stats.team[0].drives + self.stats.team[1].drives;
+        if !self.rules().quick_change || self.ot || self.trying || drives == self.drives_seen {
+            return false;
+        }
+        self.drives_seen = drives;
+        self.tick(CHANGE_READY);
+        self.clock <= 0.0
     }
 
     fn change_possession(&mut self, x_new: f64, turnover: bool) {
@@ -10619,11 +10671,13 @@ impl<'a> Game<'a> {
         let mut ready: Option<f64> = None;
         let late = self.clock_late();
         let nfl = self.rules().level == Level::NFL;
-        // Out of bounds at the NFL: the clock starts again once the ball is
-        // spotted, except late in a half; elsewhere it waits for the snap.
+        // Out of bounds in the NFL and in college since 2008: the clock
+        // starts again once the ball is spotted, except late in a half;
+        // elsewhere it waits for the snap.
+        let oob_ready = self.rules().oob_ready;
         if res.out_of_bounds && !turnover {
             stop = true;
-            if nfl && !late {
+            if oob_ready && !late {
                 ready = Some(BALL_SPOTTED);
             }
         }
@@ -10634,10 +10688,16 @@ impl<'a> Game<'a> {
         // is dead (minor bug 254). It never takes a quarter's last second:
         // in the final minutes the replay official puts back time the
         // clock ran after a dead ball.
-        if nfl && (stop || failed) {
-            self.signal(NFL_WHISTLE);
+        if stop || failed {
+            self.signal(if nfl {
+                NFL_WHISTLE
+            } else if self.college() && !scored_td {
+                COLLEGE_WHISTLE
+            } else {
+                0.0
+            });
         }
-        let play_stops = matches!(res.result, R::Incomplete | R::Spike) || (res.out_of_bounds && !nfl);
+        let play_stops = matches!(res.result, R::Incomplete | R::Spike) || (res.out_of_bounds && !oob_ready);
         if accepted_pen && !late && !play_stops {
             ready = Some(self.rules().play_clock - ADMIN_PLAY_CLOCK);
         }
@@ -11137,12 +11197,7 @@ impl<'a> Game<'a> {
             }
         } else if self.four_minute_rule(o) == Some(live::FourMinute::RunItOut) && super::sheet::four_minute(&sit) {
             39.5
-        } else if (self.quarter == 4
-            && self.diff(o) > 0
-            && !(self.four_minute_rule(o) == Some(live::FourMinute::KeepAttacking) && super::sheet::four_minute(&sit)))
-            || self.sides[o].coach.read.ease > 0.0
-            || (self.quarter == 2 && self.half_left() < 120.0 && !sit.half_go)
-        {
+        } else if self.runs_down(o, r, &sit) {
             RUN_DOWN
         } else if self.user_is(o) && self.tempo != Tempo::Normal {
             // Your tempo (topic 5).
@@ -11156,15 +11211,25 @@ impl<'a> Game<'a> {
             // Tempo (S10): up-tempo systems go to the line without a huddle
             // on about a third of their snaps, everyone else now and then
             // (real NFL about 7% outside the two-minute drill); the averages
-            // stay 33 and 37.5 seconds (proposed, not confirmed).
+            // stay 33 and 37.5 seconds (proposed, not confirmed). In college
+            // the coordinator's own tempo decides, and every snap comes
+            // sooner (`COLLEGE_SNAP`).
+            let college = self.college();
             let staff = &self.sides[o].team.staff;
-            let (share, huddle) = match staff.off_scheme {
-                OffScheme::AirRaid | OffScheme::SpreadOption => (0.35, 38.0),
-                _ => (0.06, 38.2),
+            let huddle = match staff.off_scheme {
+                OffScheme::AirRaid | OffScheme::SpreadOption => 38.0,
+                _ => 38.2,
             };
+            let share = super::guide::habit_pace(college, staff.off_scheme, staff.tempo, self.rules().year);
             // The head coach's tempo (update 2, G2), by its firmness.
-            let share = staff.guide.pace.pull().map_or(share, |(p, k)| share + k * (p.share() - share));
-            if self.rng.chance(share) {
+            let share = staff.guide.pace.pull().map_or(share, |(p, k)| share + k * (p.share(college) - share));
+            if college {
+                let push = if self.down == 1 { HURRY_FIRST } else { HURRY_OTHER }
+                    + if self.quarter == 4 && self.diff(o) <= -9 { HURRY_BEHIND } else { 0.0 };
+                self.no_huddle = self.rng.chance(calling::lean_odds(share, push));
+                let (at, sd) = if self.no_huddle { COLLEGE_HURRY } else { COLLEGE_SNAP };
+                clamp(self.rng.normal(at, sd), at - 2.0 * sd, (at + 2.0 * sd).min(self.rules().play_clock + 1.0))
+            } else if self.rng.chance(share) {
                 self.no_huddle = true;
                 24.0 + self.rng.range(-2.0, 2.0)
             } else {
@@ -11180,6 +11245,31 @@ impl<'a> Game<'a> {
         self.tick(run);
         if self.running {
             self.ran_off = (before - self.clock).max(0.0);
+        }
+    }
+
+    /// Whether the offense lets the play clock run down before this snap:
+    /// ahead in the fourth quarter, eased with the game decided, or playing
+    /// out the half. A college offense ahead does it on some snaps from the
+    /// start of the quarter and on every one at its end, sooner two scores
+    /// up: real leaders take 1.6 to 3 more seconds a snap at 12:30 and 4 to 5
+    /// at 5:00 (`college_clock.json`), and none with a big lead before the
+    /// fourth quarter.
+    fn runs_down(&mut self, o: usize, r: &PlayRecord, sit: &calling::Situation) -> bool {
+        let half_out = self.quarter == 2 && self.half_left() < 120.0 && !sit.half_go;
+        let ahead = self.quarter == 4
+            && self.diff(o) > 0
+            && !(self.four_minute_rule(o) == Some(live::FourMinute::KeepAttacking) && super::sheet::four_minute(sit));
+        if !self.college() {
+            return ahead || self.sides[o].coach.read.ease > 0.0 || half_out;
+        }
+        if half_out || r.kind == PlayType::Kneel {
+            return true;
+        }
+        ahead && {
+            let gone = self.rules().quarter - self.clock;
+            let share = if self.clock < 180.0 { 1.0 } else { 0.27 + 0.0008 * gone };
+            self.rng.chance(share + if self.diff(o) >= 9 { 0.25 } else { 0.0 })
         }
     }
 
@@ -12786,6 +12876,7 @@ fn bare_game<'a>(setup: &'a GameSetup, off: &'a GameTeam, def: &'a GameTeam, los
         free_now: false,
         pace: 1.0,
         no_huddle: false,
+        drives_seen: 0,
         kick_back: 0.0,
         half_back: None,
         td_foul: None,

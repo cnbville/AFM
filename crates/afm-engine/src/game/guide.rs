@@ -17,6 +17,7 @@
 
 use super::playbook::Personnel;
 use super::roster::{Front, OffScheme, Shell};
+use super::sideline::logistic;
 use crate::rng::{Rng, clamp};
 
 /// How hard a guideline pulls.
@@ -93,12 +94,17 @@ impl Pace {
     pub fn name(self) -> &'static str {
         ["Huddle", "Mixed", "No-huddle"][self as usize]
     }
-    /// The share of snaps (outside the two-minute drill) without a huddle.
-    pub fn share(self) -> f64 {
-        match self {
-            Pace::Huddle => 0.03,
-            Pace::Mixed => 0.2,
-            Pace::NoHuddle => 0.6,
+    /// The share of snaps (outside the two-minute drill) hurried without a
+    /// huddle. College offenses hurry far more: the slow, typical and fast
+    /// ones of `college_clock.json` (proposed, not confirmed).
+    pub fn share(self, college: bool) -> f64 {
+        match (self, college) {
+            (Pace::Huddle, false) => 0.03,
+            (Pace::Mixed, false) => 0.2,
+            (Pace::NoHuddle, false) => 0.6,
+            (Pace::Huddle, true) => 0.1,
+            (Pace::Mixed, true) => 0.35,
+            (Pace::NoHuddle, true) => 0.7,
         }
     }
 }
@@ -196,12 +202,59 @@ pub fn habit_pass(college: bool, scheme: OffScheme, aggressiveness: f64) -> f64 
     clamp((if college { 0.5 } else { 0.58 }) + scheme.pass_lean() + 0.006 * (aggressiveness - 10.0), 0.15, 0.85)
 }
 
-/// A system's own no-huddle share outside the two-minute drill (S10).
-pub fn habit_pace(scheme: OffScheme) -> f64 {
-    match scheme {
-        OffScheme::AirRaid | OffScheme::SpreadOption => 0.35,
-        _ => 0.06,
+/// A play caller's own share of hurried snaps outside the two-minute drill.
+/// In the NFL and in high school it is his system's (S10). In college it is
+/// mostly his own (`Staff::tempo`, standard deviations about the typical
+/// coordinator), leaned by his system and the season (`TEMPO_*`).
+pub fn habit_pace(college: bool, scheme: OffScheme, tempo: f64, year: i32) -> f64 {
+    let fast = matches!(scheme, OffScheme::AirRaid | OffScheme::SpreadOption);
+    if !college {
+        return if fast { 0.35 } else { 0.06 };
     }
+    let (lean, own) = match scheme {
+        OffScheme::Option => (TEMPO_OPTION, 0.5 * TEMPO_OWN),
+        _ if fast => (TEMPO_SPREAD, TEMPO_OWN),
+        _ => (-TEMPO_SPREAD, TEMPO_OWN),
+    };
+    logistic(TEMPO_TYPICAL + lean + own * tempo + tempo_era(year))
+}
+
+/// How often real college offenses hurry to the next snap, on the log odds
+/// (`data/real-world/college_clock.json`: the snap clocks of 1,083 FBS games
+/// of 2025 and 2026). With the clock running their snaps come two ways: about
+/// 32 seconds after the end of the last play, or about 21, and what tells a
+/// fast team from a slow one is how often it is the second, from one snap in
+/// ten to four in five. The NFL's pace, which every college offense had
+/// here, is slower than any but the slowest of them. Proposed, not confirmed.
+const TEMPO_TYPICAL: f64 = -0.62;
+/// How far coordinators differ: the team means' real spread, 2.6 seconds.
+const TEMPO_OWN: f64 = 1.8;
+/// Teams that throw more play faster (0.9 seconds a standard deviation of
+/// their pass rate); Army, Navy and Air Force are all among the slowest,
+/// whoever coaches them.
+const TEMPO_SPREAD: f64 = 0.25;
+const TEMPO_OPTION: f64 = -2.0;
+
+/// College tempo by season against 2025's (the same file, `eras`: the clock
+/// from an in-bounds run to the end of the next play, 2005-2026): fastest in
+/// 2012-16, slower since, and slower again once the clock ran on after first
+/// downs in 2023. The clock alone asks for a second a snap more in the fast
+/// years, the plays a team ran then for a little less; this sits between.
+/// Year 0 reads as today's.
+fn tempo_era(year: i32) -> f64 {
+    const ERAS: [(f64, f64); 6] =
+        [(2005.0, 0.85), (2009.0, 0.7), (2013.0, 1.3), (2016.0, 1.2), (2022.0, 0.7), (2023.0, 0.1)];
+    let y = if year == 0 { 9999.0 } else { year as f64 };
+    if y <= ERAS[0].0 {
+        return ERAS[0].1;
+    }
+    for w in ERAS.windows(2) {
+        let ((a, u), (b, v)) = (w[0], w[1]);
+        if y <= b {
+            return u + (v - u) * (y - a) / (b - a);
+        }
+    }
+    if y < 2025.0 { ERAS[5].1 } else { 0.0 }
 }
 
 /// How closely a play caller sticks to the call sheet on his own: a

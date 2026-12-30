@@ -49,6 +49,7 @@ mod coach_market;
 mod coach_moves;
 mod coach_pay;
 mod coaching_people;
+mod college_tempo;
 mod commit_switching;
 mod compact;
 mod craft;
