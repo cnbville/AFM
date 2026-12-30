@@ -513,8 +513,7 @@ fn named(p: &Player, words: &str) -> Option<On> {
 
 /// Your words, ready to be searched word by word.
 fn plain(words: &str) -> String {
-    // Lowered only to match words.
-    format!(" {} ", words.to_lowercase().replace(['-', '_', ',', '.', '\''], " "))
+    format!(" {} ", words.to_lowercase().replace(['-', '_', ',', '.', '\''], " ")) // text: matched, not shown
 }
 
 /// The schoolwork the words name, each kind once, in the order they name it.
