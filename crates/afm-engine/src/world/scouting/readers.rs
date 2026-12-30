@@ -160,21 +160,20 @@ pub fn keyed_personnel(w: &World, prog: usize) -> Vec<Personnel> {
         .collect()
 }
 
-/// A coach as a reader: his evaluation eye (topic 14), his teaching of the
-/// player's group, his relationships for the character side.
-fn coach_reader(w: &World, c: usize, job: String, group: usize) -> Reader {
+/// A coach as a reader: his Evaluation (`ten::sizes::reads_as`), and his
+/// Relationships for the character side.
+fn coach_reader(w: &World, c: usize, job: String) -> Reader {
     let co = &w.coaches[c];
     let a = co.ability();
-    let eval = co.evaluation();
-    let teach = co.teaching(Group::ALL[group.min(GROUP_COUNT - 1)]);
+    let eye = crate::world::ten::sizes::reads_as(co.evaluation());
     Reader {
         key: co.id as u64 ^ 0xC0AC_0000,
         name: co.name.clone(),
         job,
         link: if you(w) == Some(c) { Link::You } else { Link::Coach(c) },
-        judge: 0.6 * eval + 0.4 * teach,
-        potential: 0.7 * eval + 0.3 * teach,
-        athletic: 0.5 * eval + 0.5 * teach,
+        judge: eye,
+        potential: eye,
+        athletic: eye,
         character: a.relationships,
         network: co.contacts,
         work: 0.5 * a.recruiting() + 5.0,
@@ -251,7 +250,7 @@ pub fn reader(w: &World, staff: Staff, who: u32, group: usize) -> Option<Reader>
                 }
             }
         };
-        return Some(coach_reader(w, c, job, group));
+        return Some(coach_reader(w, c, job));
     }
     match staff {
         Staff::Club(t) => club_reader(w, t, who, group),
@@ -396,7 +395,7 @@ fn league_reader(w: &World, fr: usize, who: u32, group: usize) -> Option<Reader>
                 DC => "Defensive coordinator",
                 _ => "Head coach",
             };
-            let mut r = coach_reader(w, c, job.into(), group);
+            let mut r = coach_reader(w, c, job.into());
             if x as u8 != OC && x as u8 != DC {
                 r.say = 1.4;
             }
@@ -453,7 +452,7 @@ fn club_reader(w: &World, t: usize, who: u32, group: usize) -> Option<Reader> {
                 OC => "Offensive coordinator",
                 _ => "Defensive coordinator",
             };
-            Some(coach_reader(w, c, job.into(), group))
+            Some(coach_reader(w, c, job.into()))
         }
         MEDICAL => {
             let s = &club.support.medical;

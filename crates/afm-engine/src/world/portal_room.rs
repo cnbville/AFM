@@ -73,8 +73,8 @@ const CEILING_READ: f64 = 1.5;
 /// staff lives with those high school coaches.
 const HOME_HOLD: f64 = 0.6;
 
-/// How the staff's eye errs on a commitment it is weighing, for a head
-/// coach of 10 at evaluating (smaller for a better one).
+/// How the staff's eye errs on a commitment it is weighing, for an ordinary
+/// head coach at evaluating (`read_sd`, smaller for a better one).
 const READ_SD: f64 = 2.5;
 
 /// One commitment not yet signed that holds a place next fall.
@@ -101,7 +101,9 @@ fn grade(w: &World, j: usize, p: &super::Person, eye: f64) -> f64 {
 
 /// How far the eye errs on what a recruit is now, by its evaluating.
 fn read_sd(eye: f64) -> f64 {
-    (READ_SD * (1.0 - 0.05 * (eye - 10.0))).clamp(0.8, 4.0)
+    // At an FBS head coach's usual 12 as it was, one point of Evaluation a
+    // ninth of it (`ten::sizes::misread`).
+    (READ_SD * 0.9 * super::ten::sizes::misread(eye) / super::ten::sizes::misread(12.0)).clamp(0.3, 5.0)
 }
 
 /// How far a staff's whole grade of a recruit errs (`grade`): the error on

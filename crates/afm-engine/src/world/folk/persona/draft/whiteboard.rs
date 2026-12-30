@@ -194,12 +194,10 @@ pub fn run(w: &mut World, id: u32) -> Option<Vec<String>> {
     Some(words(w, i, got))
 }
 
-/// Your eye for his spot: your evaluation and your teaching of his group,
-/// as a coach reader's judge (0.6 and 0.4).
-fn eye(w: &World, i: usize) -> f64 {
+/// Your eye: your Evaluation.
+fn eye(w: &World) -> f64 {
     let Some(c) = crate::world::scouting::readers::you(w) else { return 10.0 };
-    let co = &w.coaches[c];
-    0.6 * co.evaluation() + 0.4 * co.teaching(crate::world::coach::Group::of(w.people[i].player.position))
+    w.coaches[c].evaluation()
 }
 
 /// What the whiteboard adds to your file (applied after the file's own
@@ -231,7 +229,7 @@ pub(crate) fn file(w: &World, id: u32, f: &mut FileRead) {
         return;
     }
     let p = &w.people[i];
-    let sharpness = sharp(eye(w, i));
+    let sharpness = sharp(eye(w));
     for (date, minutes, salt) in sessions {
         for (k, &(a, base)) in SD.iter().enumerate() {
             let sd = base * (6.0 / minutes.max(1) as f64).sqrt() * sharpness;

@@ -826,7 +826,7 @@ pub(crate) fn hurt_for_step(
 fn college_parts(prog: &super::program::Program, coaches: &[super::coach::Coach], group: Group) -> (f64, f64, f64) {
     // The head coach teaches through his Player Development, on top of all of
     // this (`ten::develops`), so his part here is the level's typical man's.
-    let hc = super::coach::level_ability(super::staff::tier_of(prog.division)).0;
+    let hc = super::ten::typical_head(super::staff::tier_of(prog.division));
     let coord = if group.offense() { prog.oc } else { prog.dc };
     let off = group.offense();
     let unit = coord.or(prog.head_coach).map_or(9.0, |c| super::staff::side_quality(&coaches[c], off));
@@ -1267,7 +1267,7 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
         let (level, coaching, team_situation) = match p.stage {
             Stage::HighSchool => {
                 let s = &schools[p.hs];
-                let teach = super::coach::level_ability(super::coach::CoachTier::HighSchool).0;
+                let teach = super::ten::typical_head(super::coach::CoachTier::HighSchool);
                 head = super::ten::develops(coaches, s.coach, super::coach::CoachTier::HighSchool);
                 style = s.coach.map(|c| coaches[c].style());
                 // Bigger, richer staffs add position coaches beside the head

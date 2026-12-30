@@ -11848,16 +11848,15 @@ impl<'a> Game<'a> {
                         "No analyst on a high school staff: the book says 4th and {togo} converts about {:.0}% of the time.",
                         100.0 * conv
                     ));
+                    let w = self.advised(o, self.fourth_model(&worth, ot));
+                    let say = ["Go for it", "Punt it", "Kick it"];
+                    if let Some(k) = (0..3).filter(|&k| w[k] > 0.0).max_by(|&a, &b| w[a].same_cmp(&w[b]).then(b.cmp(&a))) {
+                        p.advice.push(format!("Your staff on the sideline: \"{}.\"", say[k]));
+                    }
                 } else {
-                    // The analytics staff's numbers (Q37), with its error:
-                    // a sharper staff is closer to the truth (proposed, not
-                    // confirmed: game management stands in for the analyst).
-                    let gm = self.sides[o].team.staff.game_management;
-                    let mut nr = Rng::new((self.s.seed as u32) ^ self.n.wrapping_mul(0x2C1B_3C6D) ^ 0xA5A5);
-                    let sd = 0.025 * (1.3 - gm / 20.0);
-                    let mut read = |w: f64| clamp(w + nr.normal(0.0, sd), 0.001, 0.999);
-                    // A choice that can't win needs no analyst.
-                    let w = self.fourth_model(&worth, ot).map(|x| if x <= 0.0 { 0.0 } else { read(x) });
+                    // The analytics staff's numbers (Q37), as good as the head
+                    // coach's Game Management (`advised`).
+                    let w = self.advised(o, self.fourth_model(&worth, ot));
                     p.fourth_wp = Some(w);
                     let punt = if p.no_punt { String::new() } else { format!(", punt {:.0}%", 100.0 * w[1]) };
                     let kicks = ot.map_or(worth.kick.is_some(), |o| o.make > 0.05);
@@ -12056,6 +12055,31 @@ impl<'a> Game<'a> {
         let (ctx, _) = self.off_ctx();
         let none = OffCall::new(Formation::plain(Personnel::P11, Backfield::Shotgun, 1.0), PlayKind::Kneel, 1.0, false);
         self.off_options(&sit, &ctx, &none)
+    }
+
+    /// Whether the advice on your screen is right in a hard decision: by the
+    /// head coach's Game Management (`ten::sizes::advice_right`), one draw a
+    /// play.
+    fn advice_right(&self, team: usize) -> bool {
+        let gm = self.sides[team].team.staff.game_management;
+        let mut nr = Rng::new((self.s.seed as u32) ^ self.n.wrapping_mul(0x2C1B_3C6D) ^ 0xA5A5);
+        nr.chance(crate::world::ten::sizes::advice_right(gm))
+    }
+
+    /// The win chances your staff hands you: the best choice first when its
+    /// advice is right, the two best the wrong way round when it isn't. A
+    /// decision that isn't close it always gets right, and a choice that
+    /// can't win (0) needs no analyst.
+    fn advised(&self, team: usize, w: [f64; 3]) -> [f64; 3] {
+        let mut by = [0usize, 1, 2];
+        by.sort_by(|&a, &b| w[b].same_cmp(&w[a]).then(a.cmp(&b)));
+        let (first, second) = (by[0], by[1]);
+        let hard = w[second] > 0.0 && w[first] - w[second] < crate::world::ten::sizes::HARD;
+        let mut said = w;
+        if hard && !self.advice_right(team) {
+            said.swap(first, second);
+        }
+        said.map(|x| if x <= 0.0 { 0.0 } else { clamp(x, 0.001, 0.999) })
     }
 
     /// The model's win chance of going, punting and kicking on this 4th
@@ -12431,8 +12455,15 @@ impl<'a> Game<'a> {
         // NFL staffs hit the cap, threw only on sure things and won 54%):
         // "throw it" or "don't".
         let gm = self.sides[against].team.staff.game_management;
-        let acc = clamp(0.80 + 0.025 * (gm - super::rules::coach_norm(self.rules().level)), 0.55, 0.92);
-        let says = if wrong { self.refs.chance(acc) } else { self.refs.chance((1.0 - acc) * 0.6) };
+        // On your sideline it is the advice on your screen, right as often as
+        // every other (`ten::sizes::advice_right`).
+        let acc = if self.user_is(against) {
+            crate::world::ten::sizes::advice_right(gm)
+        } else {
+            clamp(0.80 + 0.025 * (gm - super::rules::coach_norm(self.rules().level)), 0.55, 0.92)
+        };
+        let trust = if self.user_is(against) { 1.0 } else { 0.6 };
+        let says = if wrong { self.refs.chance(acc) } else { self.refs.chance((1.0 - acc) * trust) };
         let swing = (self.ruling_value(&counter) - self.ruling_value(&ruled)).abs();
         let worth = swing >= 0.8 || self.refs.chance(swing / 0.8);
         let staff_throw = can_challenge && says && worth;

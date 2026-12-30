@@ -35,6 +35,12 @@ pub fn misread(evaluation: f64) -> f64 {
     clamp((20.0 - evaluation) / 10.0, 0.1, 1.9)
 }
 
+/// The reader of players who misses as he does (`scouting::file::sharp`): a
+/// scout's rating moves a read 4% a point, his Evaluation one point of ten.
+pub fn reads_as(evaluation: f64) -> f64 {
+    (1.4 - misread(evaluation)) / 0.04
+}
+
 // ---- Relationships --------------------------------------------------------------
 
 /// The weeks until a man trusts him: 8.5 at 5, 6 at 10, 3 at 16.
@@ -65,6 +71,17 @@ pub const GROWS: f64 = 0.08;
 pub fn growth(points: f64) -> f64 {
     clamp(1.0 + GROWS * points, 0.3, 2.0)
 }
+
+// ---- Game Management ------------------------------------------------------------
+
+/// How often the advice on your screen is right in a hard decision: 8 of 20
+/// at 5, 13 at 10, 19 at 16.
+pub fn advice_right(game_management: f64) -> f64 {
+    clamp((3.0 + game_management) / 20.0, 0.25, 1.0)
+}
+/// A decision is hard when its two best choices are this close in win
+/// chance; anybody sees the rest.
+pub const HARD: f64 = 0.06;
 
 // ---- Leadership ----------------------------------------------------------------
 

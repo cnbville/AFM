@@ -9,7 +9,7 @@
 //! one more point is one more play known and four minutes sooner anywhere,
 //! and no level's games drift because its coaches are better.
 
-use super::{Attr, sizes};
+use super::{Attr, sizes, typical_head};
 use crate::attributes::{Attr as Skill, AttributeGroup};
 use crate::game::GameTeam;
 use crate::game::roster::Caller;
@@ -37,11 +37,11 @@ impl Bench {
     /// head coach's distance from him in full and each other man's at his
     /// part.
     fn with(&self, w: &World, a: Attr, others: &[Option<usize>], part: f64) -> f64 {
-        let mean = level_ability(self.tier).0;
-        let off = |c: Option<usize>| c.map_or(0.0, |c| w.coaches[c].ability.get(a) - mean);
+        let (mean, assistant) = (typical_head(self.tier), level_ability(self.tier).0);
+        let off = |c: Option<usize>| c.map_or(0.0, |c| w.coaches[c].ability.get(a) - assistant);
         let rest: f64 = others.iter().filter(|c| c.is_some() && **c != self.head).map(|&c| off(c)).sum();
         // A team with nobody in charge prepares and answers worse.
-        let head = if self.head.is_some() { off(self.head) } else { -1.0 };
+        let head = self.head.map_or(-1.0, |c| w.coaches[c].ability.get(a) - mean);
         mean + head + part * rest
     }
 
@@ -49,7 +49,7 @@ impl Bench {
     /// the kickoff: its Preparation, and `rooms`, what the film rooms and
     /// the analysts bring (seven of the 20 at the best).
     pub(crate) fn film(&self, w: &World, rooms: f64) -> f64 {
-        clamp(self.with(w, Attr::Preparation, &[self.oc, self.dc], sizes::STAFF_PREPARES) - 0.3 * level_ability(self.tier).0 + rooms, 1.0, 20.0)
+        clamp(self.with(w, Attr::Preparation, &[self.oc, self.dc], sizes::STAFF_PREPARES) - 0.3 * typical_head(self.tier) + rooms, 1.0, 20.0)
     }
 
     /// A play caller from the coach who calls (S4: he runs a system he knows
@@ -86,7 +86,7 @@ impl Bench {
     /// it is; each point past him makes one more starter fit, the best fits
     /// first, and each point short costs one.
     pub(crate) fn coached(&self, w: &World, team: &mut GameTeam, inst: Option<&Installed>) {
-        let typical = level_ability(self.tier).0;
+        let typical = typical_head(self.tier);
         let Some(head) = self.head.map(|c| w.coaches[c].ability) else { return };
         team.staff.flags = sizes::flags(head.discipline, typical);
         let Some(inst) = inst else { return };

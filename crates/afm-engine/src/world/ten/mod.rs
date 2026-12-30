@@ -207,10 +207,26 @@ pub(crate) fn trust_won(w: &crate::world::World, d: f32) -> f32 {
     if d > 0.0 { d * sizes::trust_speed(r) as f32 } else { d }
 }
 
+/// The level's typical head coach, the same in each of the ten: the man the
+/// others of his level are read against, so no level's numbers move because
+/// its coaches are better. A little over the level's typical coach
+/// (`level_ability`), since the better ones get the job.
+pub(crate) fn typical_head(tier: crate::world::coach::CoachTier) -> f64 {
+    use crate::player::Level;
+    use crate::world::coach::CoachTier as T;
+    crate::game::rules::coach_norm(match tier {
+        T::Nfl => Level::NFL,
+        T::Fbs => Level::FBS,
+        T::Fcs => Level::FCS,
+        T::SmallCollege => Level::SmallCollege,
+        T::HighSchool => Level::HS,
+    })
+}
+
 /// A head coach's Player Development over his level's typical one, in
 /// points; a team with nobody in charge counts one point under.
 pub(crate) fn develops(coaches: &[crate::world::coach::Coach], head: Option<usize>, tier: crate::world::coach::CoachTier) -> f64 {
-    head.map_or(-1.0, |c| coaches[c].ability.development - crate::world::coach::level_ability(tier).0)
+    head.map_or(-1.0, |c| coaches[c].ability.development - typical_head(tier))
 }
 
 /// What a dollar from program `j` is to a player: its head coach's
@@ -224,7 +240,7 @@ pub(crate) fn said(w: &crate::world::World, j: usize) -> f64 {
         Some(a) => a.negotiation,
         None => match w.programs[j].head_coach {
             Some(c) => {
-                let mean = crate::world::coach::level_ability(crate::world::staff::tier_of(w.programs[j].division)).0;
+                let mean = typical_head(crate::world::staff::tier_of(w.programs[j].division));
                 sizes::ORDINARY + w.coaches[c].ability.negotiation - mean
             }
             None => sizes::ORDINARY,
