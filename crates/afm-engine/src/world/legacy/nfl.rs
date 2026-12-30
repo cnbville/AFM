@@ -7,14 +7,15 @@
 //! bends a result: the rewards pay for what the world's results did.
 //! Sizes are proposed, not confirmed.
 
-use super::{ACT_OWNER, Bank, key, letter, memo, pay};
+use crate::world::ten::Attr;
+use super::{ACT_OWNER, key, letter, memo, pay};
 use crate::calendar::Date;
 use crate::positions::Position;
 use crate::same::Same;
 use crate::world::World;
 use crate::world::desk::{Answer, Head};
 use crate::world::stories::TeamKey;
-use crate::world::storylines::catalogue::{K, Rating};
+use crate::world::storylines::catalogue::K;
 
 /// What the NFL chases keep.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -420,7 +421,7 @@ fn regrade(w: &mut World, t: usize) {
         let right = score >= class.night;
         super::story_end(w, K::DraftVerdict, class.year as u64, if right { "proved_right" } else { "proved_wrong" });
         if score >= 0.15 {
-            pay(w, key("L3", class.year as u64, 1), "L3", what.clone(), 0.75, Bank::Rating(Rating::Evaluation), 1.0);
+            pay(w, key("L3", class.year as u64, 1), "L3", what.clone(), 0.75, Attr::Evaluation, 1.0);
             super::boss_by(w, 0.05);
         } else if score < -0.3 {
             super::cost(w, key("L3", class.year as u64, 2), "L3", what.clone(), 0.5);
@@ -433,7 +434,7 @@ fn regrade(w: &mut World, t: usize) {
                 "L3",
                 format!("A pick mocked on draft night in {} became a starter", class.year),
                 0.5,
-                Bank::Rating(Rating::Evaluation),
+                Attr::Evaluation,
                 0.5,
             );
         }
@@ -741,7 +742,7 @@ pub(crate) fn season(w: &mut World) {
                     "L2",
                     format!("Found him: {name}, {how}, after {}", super::seasons_words(year - since)),
                     lesson,
-                    Bank::Rating(Rating::Evaluation),
+                    Attr::Evaluation,
                     1.5,
                 );
                 pay(
@@ -750,7 +751,7 @@ pub(crate) fn season(w: &mut World) {
                     "L2",
                     format!("{name} became a franchise quarterback"),
                     0.5,
-                    Bank::Teach(crate::world::coach::Group::of(Position::QB) as usize),
+                    Attr::Development,
                     0.0,
                 );
             }
@@ -779,7 +780,7 @@ pub(crate) fn season(w: &mut World) {
                 "L1",
                 "A ring with the window open".into(),
                 1.0,
-                Bank::Rating(Rating::Negotiating),
+                Attr::Negotiation,
                 2.0,
             );
         }
@@ -790,7 +791,7 @@ pub(crate) fn season(w: &mut World) {
                 "L1",
                 "You pushed in and it paid: a playoff year".into(),
                 0.5,
-                Bank::Rating(Rating::Negotiating),
+                Attr::Negotiation,
                 0.5,
             );
         } else if win.choice == 1 {
@@ -809,7 +810,7 @@ pub(crate) fn season(w: &mut World) {
         (8, "playoff seasons in a row", 1.0),
     ] {
         if po >= n {
-            pay(w, key("L5", 1, n as u64), "L5", format!("{n} {what}"), lesson, Bank::Rating(Rating::Motivation), 1.0);
+            pay(w, key("L5", 1, n as u64), "L5", format!("{n} {what}"), lesson, Attr::Leadership, 1.0);
         }
     }
     for (n, lesson) in [(2u32, 0.25f32), (3, 0.5), (5, 0.75), (8, 1.0)] {
@@ -820,7 +821,7 @@ pub(crate) fn season(w: &mut World) {
                 "L5",
                 format!("{n} division titles in a row"),
                 lesson,
-                Bank::Rating(Rating::Motivation),
+                Attr::Leadership,
                 1.0,
             );
         }
@@ -832,7 +833,7 @@ pub(crate) fn season(w: &mut World) {
             "L5",
             format!("{sb} Super Bowls in a row"),
             1.0,
-            Bank::Rating(Rating::GameManagement),
+            Attr::GameManagement,
             3.0,
         );
     }

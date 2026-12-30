@@ -166,7 +166,7 @@ fn coach_reader(w: &World, c: usize, job: String, group: usize) -> Reader {
     let co = &w.coaches[c];
     let a = co.ability();
     let eval = co.evaluation();
-    let teach = a.teaching[group.min(GROUP_COUNT - 1)];
+    let teach = co.teaching(Group::ALL[group.min(GROUP_COUNT - 1)]);
     Reader {
         key: co.id as u64 ^ 0xC0AC_0000,
         name: co.name.clone(),
@@ -176,8 +176,8 @@ fn coach_reader(w: &World, c: usize, job: String, group: usize) -> Reader {
         potential: 0.7 * eval + 0.3 * teach,
         athletic: 0.5 * eval + 0.5 * teach,
         character: a.relationships,
-        network: a.network,
-        work: 0.5 * a.recruiting + 5.0,
+        network: co.contacts,
+        work: 0.5 * a.recruiting() + 5.0,
         say: if you(w) == Some(c) { 1.5 } else { 1.0 },
         bias: None,
         home: 99,

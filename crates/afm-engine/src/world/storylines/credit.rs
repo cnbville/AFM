@@ -5,19 +5,17 @@
 //! volatility word: Calm, Unsettled, Volatile, On fire.
 //!
 //! S10 (Cain: "make it enticing to select high volatility jobs"): handling
-//! a story well earns reputation (more than at a calm job), lesson points
-//! of 0.25 to 1.00 per story by its heat into the ratings it tested (no
-//! season cap: "rewarded irregardless if it's 10 or 1 in a season"), loyal
+//! a story well earns reputation (more than at a calm job), learning
+//! in the attributes it tested, by its heat (`ten::growth::lived`), loyal
 //! ties with the people you saw through it, a career chapter, an office
 //! memento and, in time, a name. A volatile job also comes with a hazard
 //! premium: a guaranteed year more, a bigger buyout and a boss who gives
 //! you longer. Handling a story badly costs reputation and the boss's
-//! patience. Lesson points are banked by rating and, once a whole point
-//! is banked, a letter lets you place it.
+//! patience.
 //!
 //! Sizes are Claude's picks (proposed, not confirmed).
 
-use super::{BeatKind, Family, Part, Phase, Rating, Story};
+use super::{BeatKind, Family, Part, Phase, Story};
 use crate::calendar::{Date, Weekday};
 use crate::same::Same;
 use crate::world::World;
@@ -97,10 +95,10 @@ pub fn career_book(w: &World) -> Vec<&Chapter> {
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Credit {
-    /// Lesson points banked by rating (`Rating::index`), not yet placed.
-    pub bank: [f32; 11],
-    /// Points placed so far, by rating.
-    pub placed: [f32; 11],
+    /// Lesson points a file from before the ten had banked and not placed,
+    /// by its own eleven ratings (`ten::old::settle`).
+    #[serde(skip_serializing)]
+    pub(crate) bank: Vec<f32>,
     /// Stories you handled well and badly, by season.
     pub record: Vec<(i32, u16, u16)>,
     /// The job you took, how volatile it was then (0-100) and when.
@@ -110,15 +108,12 @@ pub struct Credit {
     pub chapters: Vec<Chapter>,
     /// The name the papers gave you, once earned.
     pub name: Option<String>,
-    /// The lesson letter waiting for your answer: its mail id.
-    pub letter: Option<u64>,
+    /// The lesson letter such a file left waiting: its mail id.
+    #[serde(skip_serializing)]
+    pub(crate) letter: Option<u64>,
     /// The day each followed story last reached your inbox.
     pub(crate) followed_on: Vec<(u32, Date)>,
 }
-
-/// The act code on a lesson letter's answers (`desk::Answer::act`): the
-/// target is the rating's index. Acted on the next morning.
-pub const ACT_LESSON: u8 = 64;
 
 /// How volatile a job is now, 0-100: the heat of the public stories it
 /// would hand a new coach, weighted by how much each unsettles a job, and
@@ -176,8 +171,8 @@ pub struct Inherited {
     pub public: String,
     /// The boss's version in the interview.
     pub spin: String,
-    /// The lesson points it pays if it ends well (0.25-1.00), and the
-    /// ratings they go into.
+    /// How much it teaches you if it ends well (0.25-1.00), and the
+    /// attributes it teaches.
     pub lesson: f32,
     pub tests: Vec<&'static str>,
 }
@@ -319,7 +314,7 @@ fn premium_words(v: f32) -> (Vec<String>, Vec<String>) {
     let mult = 1.0 + v / 100.0;
     let rewards = vec![
         format!("Reputation from each story you handle well: {mult:.1} times a calm job's"),
-        "Lesson points of 0.25 to 1.00 per story, by its heat, into the ratings it tested".to_string(),
+        "You learn from every story: the hotter it runs, the more it teaches you in what it tests".to_string(),
         "Players and staff tied to you for good, a chapter, a keepsake for the office".to_string(),
     ];
     (premium, rewards)
@@ -390,17 +385,16 @@ pub(crate) fn ended(w: &mut World, id: u32) {
     let mut paid: Vec<(String, String, u8)> = Vec::new();
     let mut left: Vec<(String, String)> = Vec::new();
     if score >= 0.3 {
-        // Lesson points: 0.25 at a cool story to 1.00 at a blazing one,
-        // shared by the ratings it tested.
+        // What it taught you, more the hotter it ran, shared by what it
+        // tested.
         let lesson = (0.25 + 0.75 * heat / 100.0).clamp(0.25, 1.0);
         let tests = s.def().tests;
         if !tests.is_empty() {
-            let each = lesson / tests.len() as f32;
-            for r in tests {
-                w.storylines.credit.bank[r.index()] += each;
+            for &a in tests {
+                crate::world::ten::growth::lived(w, a, lesson as f64 / tests.len() as f64);
             }
             let names: Vec<&str> = tests.iter().map(|r| r.name()).collect();
-            paid.push((format!("Lesson points into {}", and_list(&names)), format!("+{lesson:.2}"), 0));
+            paid.push(("Taught you".into(), and_list(&names), 0));
         }
         let rep = 0.06 * lesson as f64 * mult as f64;
         reputation(w, rep);
@@ -435,7 +429,7 @@ pub(crate) fn ended(w: &mut World, id: u32) {
         }
         tally(w, season, false);
     } else {
-        paid.push(("Lesson points".into(), "none".into(), 1));
+        paid.push(("Taught you".into(), "nothing new".into(), 1));
     }
     if heat >= 35.0 {
         chapter(w, &s, score, paid, left);
@@ -786,148 +780,4 @@ pub(crate) fn send(w: &mut World, m: Mail) {
         c.desk.mails.push(m);
         c.desk.mails.sort_by_key(|m| (m.date, m.minute));
     }
-}
-
-/// Acts on your answer to a lesson letter: the point goes where you put it.
-pub fn desk_answers(w: &mut World) {
-    let Some(id) = w.storylines.credit.letter else { return };
-    let pick = w.career.as_ref().and_then(|c| {
-        let m = c.desk.mails.iter().find(|m| m.id == id)?;
-        let a = m.answers.get(m.answered? as usize)?;
-        (a.act == ACT_LESSON).then_some(a.target)
-    });
-    if let Some(r) = pick {
-        place_any(w, r);
-        w.storylines.credit.letter = None;
-    }
-}
-
-/// A letter's target: a rating's index, or `TEACH` and a teaching group
-/// (the chases' developers, update 2 lane 2).
-pub const TEACH: u32 = 100;
-
-fn place_any(w: &mut World, target: u32) {
-    if target >= TEACH {
-        place_teach(w, (target - TEACH) as usize);
-    } else {
-        place(w, Rating::from_index(target as usize));
-    }
-}
-
-/// Places one whole lesson point into teaching a group: its own bank first,
-/// then the fullest of the others.
-fn place_teach(w: &mut World, g: usize) {
-    use crate::world::coach::GROUP_COUNT;
-    let g = g.min(GROUP_COUNT - 1);
-    let mut need = 1.0f32;
-    let t = &mut w.legacy.teach;
-    let take = t[g].min(need);
-    t[g] -= take;
-    need -= take;
-    while need > 0.001 {
-        let Some(k) = (0..GROUP_COUNT).filter(|&k| t[k] > 0.0).max_by(|&a, &b| t[a].same_cmp(&t[b])) else { break };
-        let x = t[k].min(need);
-        t[k] -= x;
-        need -= x;
-    }
-    if let Some(c) = super::super::stories::seat_coach(w) {
-        let v = &mut w.coaches[c].ability.teaching[g];
-        *v = (*v + 1.0).clamp(1.0, 20.0);
-    }
-}
-
-/// Every bank a lesson letter offers: ratings by index, teaching groups
-/// past `TEACH`, with what each holds.
-fn banks(w: &World) -> Vec<(u32, f32, String)> {
-    let mut v: Vec<(u32, f32, String)> = w
-        .storylines
-        .credit
-        .bank
-        .iter()
-        .enumerate()
-        .map(|(k, &x)| (k as u32, x, Rating::from_index(k).name().to_string()))
-        .collect();
-    for (g, &x) in w.legacy.teach.iter().enumerate() {
-        let name = format!("Teaching {}", crate::text::lower(crate::world::coach::Group::ALL[g].name()));
-        v.push((TEACH + g as u32, x, name));
-    }
-    v
-}
-
-/// Places one whole lesson point into a rating.
-fn place(w: &mut World, r: Rating) {
-    let bank = &mut w.storylines.credit.bank;
-    // The point comes out of that rating's bank first, then the fullest.
-    let mut need = 1.0f32;
-    let take = bank[r.index()].min(need);
-    bank[r.index()] -= take;
-    need -= take;
-    while need > 0.001 {
-        let Some(k) = (0..11).filter(|&k| bank[k] > 0.0).max_by(|&a, &b| bank[a].same_cmp(&bank[b])) else { break };
-        let t = bank[k].min(need);
-        bank[k] -= t;
-        need -= t;
-    }
-    w.storylines.credit.placed[r.index()] += 1.0;
-    if let Some(c) = super::super::stories::seat_coach(w) {
-        let co = &mut w.coaches[c];
-        let mut y = co.yours;
-        r.add(&mut co.ability, y.as_mut(), 1.0);
-        co.yours = y;
-    }
-}
-
-/// Every day of a career: the lesson letter when a whole point is banked
-/// (one waits at a time; unanswered for three weeks, it goes where you
-/// learned most), and the season's chapter after its last game.
-pub(crate) fn day(w: &mut World, d: Date) {
-    if w.career.is_none() {
-        return;
-    }
-    if let Some(id) = w.storylines.credit.letter {
-        let lapsed = w.career.as_ref().is_some_and(|c| {
-            c.desk.mails.iter().find(|m| m.id == id).is_none_or(|m| m.answered.is_none() && m.date.days_to(d) > 21)
-        });
-        if lapsed {
-            let all = banks(w);
-            let best = all.iter().max_by(|a, b| a.1.same_cmp(&b.1)).map_or(0, |x| x.0);
-            place_any(w, best);
-            w.storylines.credit.letter = None;
-        }
-        return;
-    }
-    let all = banks(w);
-    let total: f32 = all.iter().map(|x| x.1).sum();
-    if total < 1.0 || d.weekday() != Weekday::Mon {
-        return;
-    }
-    let mut order: Vec<&(u32, f32, String)> = all.iter().filter(|x| x.1 > 0.01).collect();
-    order.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
-    order.truncate(3);
-    let Some(team) = crate::world::stories::seat_team(w) else { return };
-    let (from, role) = staff_voice(w, team);
-    let mut m = mail(w, "lesson", Head::Memo, from.clone(), role, "A lesson learned".into());
-    m.body = vec![
-        "What the last stories and your chases put you through has taught you something. You have a whole point to place.".into(),
-        format!(
-            "Banked: {}.",
-            order.iter().map(|x| format!("{} {:.2}", x.2, x.1)).collect::<Vec<_>>().join(", ")
-        ),
-    ];
-    m.answers = order
-        .iter()
-        .map(|x| Answer {
-            label: format!("Into {}", x.2),
-            does: format!("Your {} goes up a point.", crate::text::lower(&x.2)),
-            act: ACT_LESSON,
-            target: x.0,
-        })
-        .collect();
-    m.answer_by = Some(d.add(21));
-    m.if_not = "Unanswered for three weeks, the point goes where you learned most.".into();
-    m.loud = 2;
-    m.sign = from;
-    let id = m.id;
-    send(w, m);
-    w.storylines.credit.letter = Some(id);
 }

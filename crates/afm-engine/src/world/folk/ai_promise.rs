@@ -257,7 +257,7 @@ pub fn trail(w: &World, coach: usize) -> f64 {
 /// How readily he uses a promise to land or keep a man: his recruiting,
 /// 0.1-0.9 (0.5 at 10).
 pub fn sells(w: &World, coach: usize) -> f64 {
-    (0.5 + 0.04 * (w.coaches[coach].ability().recruiting - 10.0)).clamp(0.1, 0.9)
+    (0.5 + 0.04 * (w.coaches[coach].ability().recruiting() - 10.0)).clamp(0.1, 0.9)
 }
 
 /// How careful he is to promise only what his roster allows: his

@@ -10,14 +10,14 @@
 //! The kinds and their ladders follow board 35 at each level. The sizes are
 //! Claude's picks (proposed, not confirmed).
 
-use super::{Bank, Played, World, Yr};
+use crate::world::ten::Attr;
+use super::{Played, World, Yr};
 use crate::calendar::date_text;
 use crate::calendar::{Date, Level};
 use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::coach::{Employer, Role};
 use crate::world::stories::TeamKey;
-use crate::world::storylines::catalogue::Rating;
 
 /// The most ambitions of your own at once.
 pub const MAX: usize = 3;
@@ -94,7 +94,9 @@ pub struct Ambition {
     pub steps: Vec<Step>,
     /// "Never closes.", "Closes if he retires first."
     pub closes: String,
-    pub into: Bank,
+    /// The attribute it teaches.
+    #[serde(deserialize_with = "crate::world::ten::old::attr")]
+    pub into: Attr,
     pub loud: bool,
     pub picked: bool,
     pub offered: Date,
@@ -260,7 +262,7 @@ struct Offer {
     labels: Vec<String>,
     diffs: [f32; 5],
     closes: &'static str,
-    into: Bank,
+    into: Attr,
     subject: u32,
     base: i32,
     /// How well it fits you, for the order on the board.
@@ -277,7 +279,7 @@ impl Offer {
         labels: &[&str],
         diffs: [f32; 5],
         closes: &'static str,
-        into: Bank,
+        into: Attr,
         fit: f32,
     ) -> Offer {
         Offer {
@@ -407,7 +409,6 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
     let mut out: Vec<Offer> = Vec::new();
     let hist = books(w, team, 40);
     let wins_now = crate::world::storylines::detect::career_wins(w, you);
-    let r = Bank::Rating;
     match team {
         TeamKey::Hs(h) => {
             let h = h as usize;
@@ -427,7 +428,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 &["Playoffs", "Quarterfinal", "Semifinal", "Title game", "State title"],
                 [0.25, 0.75, 0.8, 1.0, 1.0],
                 "Never closes.",
-                r(Rating::GameManagement),
+                Attr::GameManagement,
                 1.0,
             ));
             // Sending players to Division I.
@@ -445,7 +446,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 &["2 players", "4 players", "6 players", "8 players", "10 players"],
                 [0.2, 0.2, 0.5, 0.55, 0.85],
                 "Never closes.",
-                r(Rating::Network),
+                Attr::Relationships,
                 0.9,
             ));
             // The years.
@@ -469,7 +470,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 &["5 years", "10 years", "15 years", "18 years", "20 years"],
                 [0.2, 0.2, 0.5, 0.55, 0.85],
                 "Closes if you leave.",
-                r(Rating::Relationships),
+                Attr::Relationships,
                 0.7,
             ));
             if let Some((wn, l)) = last_record(w, team)
@@ -483,7 +484,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                     &["3 wins", ".500", "Winning year", "Playoffs", "Playoff win"],
                     [0.2, 0.2, 0.5, 0.55, 0.85],
                     "Closes after five seasons.",
-                    r(Rating::Motivation),
+                    Attr::Leadership,
                     0.95,
                 ));
             }
@@ -496,7 +497,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                     &["Close game", "Beat him", "Twice", "Winning record", "In the playoffs"],
                     [0.2, 0.5, 0.55, 0.85, 1.0],
                     "Closes if he retires first.",
-                    r(Rating::GameManagement),
+                    Attr::GameManagement,
                     0.85,
                 );
                 o.subject = b as u32;
@@ -510,7 +511,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 &["Clinic talk", "Camp job", "An offer", "A college job", "Coordinator"],
                 [0.2, 0.2, 0.5, 0.55, 0.85],
                 "Closes after two offers turned down.",
-                r(Rating::Network),
+                Attr::Relationships,
                 0.6,
             ));
             out.push(Offer::new(
@@ -521,7 +522,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 &["D1 signee", "College starter", "Drafted", "NFL starter", "Pro Bowl"],
                 [0.2, 0.5, 0.85, 0.85, 1.0],
                 "Never closes.",
-                Bank::Teach(super::guys::best_group(w)),
+                Attr::Development,
                 0.65,
             ));
             out.push(Offer::new(
@@ -532,7 +533,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 &["A plan", "The board", "On the ballot", "It passes", "It opens"],
                 [0.2, 0.2, 0.5, 0.85, 0.85],
                 "Closes if a bond fails twice.",
-                r(Rating::Negotiating),
+                Attr::Negotiation,
                 0.55,
             ));
             // Your old high school.
@@ -545,7 +546,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                     &["Winning year", "Beat the rival", "Playoffs", "District title", "State title"],
                     [0.2, 0.5, 0.5, 0.85, 1.0],
                     "Closes if you leave.",
-                    r(Rating::Relationships),
+                    Attr::Relationships,
                     1.1,
                 ));
             }
@@ -566,7 +567,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                     &["On your team", "Starter", "Playoffs together", "A playoff win together", "His senior night"],
                     [0.1, 0.5, 0.5, 0.85, 0.55],
                     "Closes if he plays somewhere else.",
-                    r(Rating::Relationships),
+                    Attr::Relationships,
                     1.2,
                 );
                 o.subject = k as u32;
@@ -582,7 +583,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                     &[],
                     [0.2, 0.5, 0.55, 0.85, 1.0],
                     "Never closes.",
-                    r(Rating::Motivation),
+                    Attr::Leadership,
                     0.5,
                 );
                 o.labels = m.iter().map(|x| x.to_string()).collect();
@@ -613,7 +614,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                     &["Top ten", "Playoff", "Playoff win", "Title game", "National title"],
                     [0.2, 0.5, 0.75, 0.9, 1.0],
                     "Never closes.",
-                    r(Rating::GameManagement),
+                    Attr::GameManagement,
                     1.0,
                 ));
             }
@@ -637,7 +638,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 &[post, "9 wins", "Title game", &format!("{conf} title"), far],
                 [0.1, 0.75, 0.75, 1.0, 1.0],
                 "Never closes.",
-                r(Rating::GameManagement),
+                Attr::GameManagement,
                 if contender { 0.8 } else { 1.0 },
             ));
             let drafted = super::guys::drafted_count(w);
@@ -653,7 +654,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 &["5 drafted", "10 drafted", "20 drafted", "35 drafted", "50 drafted"],
                 [0.1, 0.4, 0.4, 0.75, 1.0],
                 "Never closes.",
-                r(Rating::Evaluation),
+                Attr::Evaluation,
                 0.95,
             );
             o.base = drafted as i32;
@@ -672,7 +673,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 &["1", "2", "3", "4", "5"],
                 [0.4, 0.4, 0.75, 0.75, 1.0],
                 "Never closes.",
-                r(Rating::Motivation),
+                Attr::Leadership,
                 0.9,
             ));
             if let Some((b, why)) = beat_target(w, team, you) {
@@ -684,7 +685,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                     &["Close game", "Beat him", "Twice", "Winning record", "Three straight"],
                     [0.1, 0.4, 0.4, 0.75, 0.75],
                     "Closes if he retires first.",
-                    r(Rating::GameManagement),
+                    Attr::GameManagement,
                     0.85,
                 );
                 o.subject = b as u32;
@@ -709,7 +710,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                     &labels,
                     [0.1, 0.1, 0.4, 0.4, 0.75],
                     "Closes after ten years here.",
-                    r(Rating::Network),
+                    Attr::Relationships,
                     0.7,
                 ));
             }
@@ -726,7 +727,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 &["5 years", "8 years", "10 years", "15 years", "20 years"],
                 [0.1, 0.1, 0.4, 0.75, 1.0],
                 "Closes if you leave.",
-                r(Rating::Relationships),
+                Attr::Relationships,
                 0.6,
             ));
             out.push(Offer::new(
@@ -739,7 +740,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 &["All-conference", "All-American", "Top ten", "Finalist", "Winner"],
                 [0.1, 0.4, 0.75, 1.0, 1.0],
                 "Never closes.",
-                Bank::Teach(super::guys::best_group(w)),
+                Attr::Development,
                 0.6,
             ));
             if let Some(why) = super::college::building_why(w, p) {
@@ -751,7 +752,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                     &["A plan", "Lead gift", "Ground broken", "Opens", "Paid off"],
                     [0.1, 0.4, 0.4, 0.75, 0.4],
                     "Closes if the plan is shelved.",
-                    r(Rating::Negotiating),
+                    Attr::Negotiation,
                     0.55,
                 ));
             }
@@ -764,7 +765,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                     &["Winning year", "Beat the rival", post, &format!("{conf} title"), far],
                     [0.1, 0.4, 0.4, 0.75, 1.0],
                     "Closes if you leave.",
-                    r(Rating::Relationships),
+                    Attr::Relationships,
                     1.1,
                 ));
             }
@@ -779,7 +780,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                     &["Five wins", post, "Eight wins", if bowls { "Bowl win" } else { PLAYOFF_WIN }, "Ten wins"],
                     [0.1, 0.4, 0.75, 0.75, 1.0],
                     "Closes after five seasons.",
-                    r(Rating::Motivation),
+                    Attr::Leadership,
                     0.9,
                 ));
             }
@@ -793,7 +794,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                     &[],
                     [0.1, 0.4, 0.75, 0.75, 1.0],
                     "Never closes.",
-                    r(Rating::Motivation),
+                    Attr::Leadership,
                     0.5,
                 );
                 o.labels = m.iter().map(|x| x.to_string()).collect();
@@ -817,7 +818,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 &["Winning year", "Playoffs", "Playoff win", &format!("{} title", afc_nfc(w, t)), "Super Bowl"],
                 [0.75, 0.75, 1.0, 1.0, 1.0],
                 "Never closes.",
-                r(Rating::GameManagement),
+                Attr::GameManagement,
                 1.0,
             ));
             out.push(Offer::new(
@@ -830,7 +831,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 &["First start", "8 starts", "Full year", "Second deal", "Pro Bowl"],
                 [0.1, 0.4, 0.4, 0.75, 1.0],
                 "Never closes.",
-                r(Rating::Evaluation),
+                Attr::Evaluation,
                 0.95,
             ));
             let div = title_name(w, team);
@@ -848,7 +849,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 &["Over .500", "Second place", "Division title", "Two titles", "Three titles"],
                 [0.1, 0.1, 0.75, 0.75, 1.0],
                 "Never closes.",
-                r(Rating::Motivation),
+                Attr::Leadership,
                 0.9,
             ));
             if let Some((b, why)) = beat_target(w, team, you) {
@@ -860,7 +861,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                     &["Close game", "Beat him", "Sweep", "Winning record", "In the playoffs"],
                     [0.1, 0.4, 0.4, 0.75, 1.0],
                     "Closes if he leaves the division.",
-                    r(Rating::GameManagement),
+                    Attr::GameManagement,
                     0.85,
                 );
                 o.subject = b as u32;
@@ -876,7 +877,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 &[],
                 [0.1, 0.4, 0.75, 0.75, 1.0],
                 "Never closes.",
-                r(Rating::Motivation),
+                Attr::Leadership,
                 0.7,
             );
             o.labels = m.iter().map(|x| x.to_string()).collect();
@@ -890,7 +891,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 &["2 Pro Bowlers", "4 Pro Bowlers", "6 Pro Bowlers", "8 Pro Bowlers", "10 Pro Bowlers"],
                 [0.1, 0.1, 0.4, 0.4, 0.75],
                 "Never closes.",
-                Bank::Teach(super::guys::best_group(w)),
+                Attr::Development,
                 0.75,
             ));
             out.push(Offer::new(
@@ -901,7 +902,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 &["Sellouts", "A waitlist", "Prime time", "Home playoff", "Every seat, every year"],
                 [0.1, 0.1, 0.4, 0.4, 0.75],
                 "Never closes.",
-                r(Rating::Motivation),
+                Attr::Leadership,
                 0.55,
             ));
             out.push(Offer::new(
@@ -912,7 +913,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 &["Year two", "Owner's trust", "Long leash", "A playoff year", "Final say"],
                 [0.1, 0.1, 0.4, 0.4, 0.75],
                 "Closes if you're fired.",
-                r(Rating::Negotiating),
+                Attr::Negotiation,
                 0.6,
             ));
             if w.states.get(c.you.home_state).is_some()
@@ -927,7 +928,7 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                     &["Winning year", "Beat the rival", "Playoffs", "Division title", "Super Bowl"],
                     [0.4, 0.4, 0.75, 0.75, 1.0],
                     "Closes if you leave.",
-                    r(Rating::Relationships),
+                    Attr::Relationships,
                     1.1,
                 ));
             }
@@ -1867,7 +1868,7 @@ pub fn step_words(a: &Ambition, k: usize) -> String {
 }
 
 pub fn into_words(a: &Ambition) -> String {
-    a.into.name()
+    a.into.name().to_string()
 }
 
 /// Your open ambitions, newest last.

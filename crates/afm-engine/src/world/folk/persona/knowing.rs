@@ -1215,7 +1215,7 @@ fn jobs(w: &World, him: Them, m: &Makeup) -> Vec<Known> {
     use super::wants::Kind as K;
     let kind = makeup::kind(w, him);
     let network = match him {
-        Them::Coach(c) => w.coaches.get(c).map_or(10.0, |x| x.ability().network),
+        Them::Coach(c) => w.coaches.get(c).map_or(10.0, |x| x.contacts),
         _ => m.judgement,
     };
     if !matches!(kind, K::Staff | K::OtherCoach | K::HsCoach | K::Agent | K::Boss | K::Outside | K::Gm) {

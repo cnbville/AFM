@@ -900,8 +900,8 @@ fn pitch_talk(w: &World, s: &Scene) -> Option<Handoff> {
         _ => 1.0,
     };
     let mut reads = Vec::new();
-    if let Some(r) = h.rec {
-        reads.push(Rated { name: "Recruiting".into(), lo: r.0, hi: r.1, yours: false });
+    if let Some(r) = h.eval {
+        reads.push(Rated { name: "Evaluation".into(), lo: r.0, hi: r.1, yours: false });
     }
     if let Some(r) = h.rel {
         reads.push(Rated { name: "Relationships".into(), lo: r.0, hi: r.1, yours: false });
@@ -911,7 +911,7 @@ fn pitch_talk(w: &World, s: &Scene) -> Option<Handoff> {
     let five = |x: f32| ((x * 100.0 / 5.0).round() * 5.0) as i32;
     let leads: Vec<String> = h.top.iter().map(|(g, _)| super::pulls::word(*g).to_string()).collect();
     let lead = if leads.is_empty() { String::new() } else { format!(", if he leads with {}", leads.join(" and ")) };
-    let loose = h.rec.is_some_and(|r| r.1 - r.0 >= 3);
+    let loose = h.eval.is_some_and(|r| r.1 - r.0 >= 3);
     let mid = (h.hand[0] + h.hand[1]) / 2.0;
     let (word, text) = if h.over {
         (
@@ -995,12 +995,6 @@ fn pitch_talk(w: &World, s: &Scene) -> Option<Handoff> {
         .to_string(),
         aside: format!("{} exchanges", h.exchanges),
         reads: vec![
-            Rated {
-                name: "Recruiting".into(),
-                lo: you.recruiting.round() as u8,
-                hi: you.recruiting.round() as u8,
-                yours: true,
-            },
             Rated {
                 name: "Relationships".into(),
                 lo: you.relationships.round() as u8,

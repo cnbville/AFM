@@ -59,7 +59,7 @@ use crate::same::Same;
 use super::World;
 use super::stories::TeamKey;
 use super::stories::lines::{self, Fill};
-pub use catalogue::{Def, Family, K, Rating};
+pub use catalogue::{Def, Family, K};
 pub use decided::Next;
 
 /// The rule on every calendar line the storylines post.
@@ -1464,7 +1464,6 @@ fn rank(w: &mut World) {
 
 /// Once a day, after the day's other systems (called from the clock).
 pub(crate) fn day(w: &mut World, d: Date) {
-    credit::desk_answers(w);
     if !w.recording {
         return;
     }
@@ -1478,7 +1477,6 @@ pub(crate) fn day(w: &mut World, d: Date) {
         weekly(w, d);
     }
     moves::day(w, d);
-    credit::day(w, d);
 }
 
 /// One story's day: heat fades, a seed may spark, the cast and the voices

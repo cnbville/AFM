@@ -15,6 +15,7 @@
 //! history seasons use the stand-in: a game is won by comparing the two
 //! teams' starters as they play this year, plus home field and luck.
 
+use crate::world::ten::field::Bench;
 use crate::same::Same;
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
@@ -1969,14 +1970,15 @@ pub(crate) fn squad_team(
     let inst = stored.unwrap_or_else(|| school_install(w, h, seat));
     let ab = coach.map(|c| *w.coaches[c].ability());
     let aware = players.iter().map(|p| p.a(crate::attributes::Attr::FootballIq)).sum::<f64>() / players.len() as f64;
-    let offense = season::coach_caller(w, oc, inst.slot(super::systems::Kind::Offense));
+    let bench = Bench { head: coach, oc, dc, tier: super::coach::CoachTier::HighSchool };
+    let offense = bench.caller(w, oc, Some(inst.slot(super::systems::Kind::Offense)));
     let install = clamp(crate::game::roster::absorb(aware) + 0.01 * (offense.aggressiveness - 10.0), 0.35, 1.0);
     let mut team = GameTeam::new(
         school.name.clone(),
         players,
         crate::game::Staff {
             offense,
-            defense: season::coach_caller(w, dc, inst.slot(super::systems::Kind::Shell)),
+            defense: bench.caller(w, dc, Some(inst.slot(super::systems::Kind::Shell))),
             game_management: ab.map_or(9.0, |a| a.game_management),
             strictness: ab.map_or(10.0, |a| a.discipline),
             off_scheme: inst.offense(),
@@ -1994,17 +1996,14 @@ pub(crate) fn squad_team(
             kick_lean: coach.map_or(0.0, |c| key_normal(0x41CA, c as u64)),
             option: Default::default(),
             year: w.year,
-            // His eye and what the school's budget buys (proposed, not confirmed).
-            // The film room around the typical one (Capital lane C6).
-            film_study: clamp(
-                0.7 * ab.map_or(9.0, |a| a.scheme) + 7.0 * school.resources + super::capital::hs::film_lift(w, h),
-                1.0,
-                20.0,
-            ),
+            // The staff's Preparation and what the school's budget buys
+            // (proposed, not confirmed), with the film room around the
+            // typical one (Capital lane C6).
+            film_study: bench.film(w, 7.0 * school.resources + super::capital::hs::film_lift(w, h)),
             install,
             style: coach.map_or_else(Default::default, |c| w.coaches[c].style()),
             guide: Default::default(),
-            motivation: ab.map_or(10.0, |a| a.motivation),
+            motivation: ab.map_or(10.0, |a| a.leadership),
             temper: coach.map_or(10.0, |c| w.coaches[c].personality.temper),
             head: coach.map(|c| season::coach_bold(w, c)),
         },

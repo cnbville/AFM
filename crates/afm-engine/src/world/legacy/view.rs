@@ -1334,7 +1334,7 @@ fn l15(w: &World, h: usize) -> Chase {
     let talks = w.legacy.hs.talks.len() as u32;
     let camps = w.legacy.hs.camps.len() as u32;
     let me = super::you(w).map_or(0, |x| x.0);
-    let ties = (w.coaches[me].ability.network / 20.0 * 100.0).round();
+    let ties = (w.coaches[me].contacts / 20.0 * 100.0).round();
     let rows = vec![
         (
             "State titles".to_string(),
@@ -1363,7 +1363,7 @@ fn l15(w: &World, h: usize) -> Chase {
         (
             "College ties".to_string(),
             ties.clamp(3.0, 100.0),
-            match w.coaches[me].ability.network {
+            match w.coaches[me].contacts {
                 x if x >= 16.0 => "wide".to_string(),
                 x if x >= 12.0 => "good".to_string(),
                 x if x >= 8.0 => "some".to_string(),

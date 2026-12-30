@@ -9,6 +9,7 @@
 //! agency (Curtis Martin to Parcells' Jets, 1998); the wronged speak out and
 //! steer recruits away. Sizes are Claude's picks (proposed, not confirmed).
 
+use crate::world::ten::Attr;
 use super::World;
 use crate::calendar::{Date, Level, Weekday};
 use crate::positions::Position;
@@ -104,12 +105,6 @@ impl Guy {
 
 fn find(w: &World, id: u32) -> Option<usize> {
     w.legacy.guys.binary_search_by_key(&id, |g| g.id).ok()
-}
-
-/// Your best teaching group (where people credit go when it's about players).
-pub fn best_group(w: &World) -> usize {
-    w.your_ability()
-        .map_or(0, |a| (0..a.teaching.len()).max_by(|&x, &y| a.teaching[x].same_cmp(&a.teaching[y])).unwrap_or(0))
 }
 
 /// Your guys from college who were drafted.
@@ -385,7 +380,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         w.legacy.guys[k] = g;
     }
     for (id, what, lesson, grp) in credit {
-        super::pay(w, super::key("G4", id as u64, 1), "G4", what, lesson, super::Bank::Teach(grp), 0.1);
+        super::pay(w, super::key("G4", id as u64, 1), "G4", what, lesson, Attr::Development, 0.1);
     }
     let _ = year;
 }
@@ -811,7 +806,7 @@ fn ways_back(w: &mut World) {
                 "G4",
                 format!("{name} defends you on TV"),
                 0.0,
-                super::Bank::Rating(crate::world::storylines::Rating::Relationships),
+                Attr::Relationships,
                 0.08,
             );
         } else {

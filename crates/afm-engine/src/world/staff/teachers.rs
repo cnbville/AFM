@@ -131,7 +131,7 @@ pub fn chances(w: &World, c: usize, s: usize, job: Job) -> [f64; 3] {
     // college job isn't looking at them.
     let ab = &co.ability;
     let typical = level_ability(CoachTier::HighSchool).0;
-    let leads = (ab.discipline + ab.relationships + ab.network) / 3.0 - typical;
+    let leads = (ab.discipline + ab.relationships + w.coaches[c].contacts) / 3.0 - typical;
     let age = (co.age as f64 - ADMIN_AGE) / ADMIN_SPREAD;
     let administration = ADMIN
         * (-age * age).same_exp()

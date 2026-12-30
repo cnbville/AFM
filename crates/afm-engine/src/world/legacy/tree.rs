@@ -9,11 +9,11 @@
 //! coach hired away are counted on the tree. Sizes are proposed, not
 //! confirmed.
 
-use super::{Bank, key, memo, pay};
+use crate::world::ten::Attr;
+use super::{key, memo, pay};
 use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Coach, Employer, Group, Role};
-use crate::world::storylines::catalogue::Rating;
 
 /// How you grow an assistant (board 34's "grow" choices).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -346,7 +346,7 @@ pub(crate) fn season(w: &mut World) {
     let Some((me, _)) = super::you(w) else { return };
     let job = w.coaches[me].job.map(|j| j.employer);
     let mine = *w.coaches[me].ability();
-    let teach = mine.teaching.iter().sum::<f64>() / mine.teaching.len() as f64;
+    let circle = w.coaches[me].contacts;
     // A name made on your staff shows as far as the trade sees your level
     // (coach standing reads the résumé).
     let shows = job.map_or(1.0, |e| crate::world::staff::employer_seen(w, e).shows);
@@ -359,7 +359,7 @@ pub(crate) fn season(w: &mut World) {
         let co = &mut w.coaches[c];
         // Toward your strengths, faster with a better teacher (you) and a
         // younger learner, never past his ceiling.
-        let pace = 0.05 * (teach / 20.0) * if co.age < 40 { 1.2 } else { 0.8 };
+        let pace = 0.05 * (mine.development / 20.0) * if co.age < 40 { 1.2 } else { 0.8 };
         let cap = co.learning_ceiling;
         let pull = |x: &mut f64, to: f64, extra: f64| {
             let gain = pace * (to - *x).max(0.0) + extra;
@@ -379,15 +379,17 @@ pub(crate) fn season(w: &mut World) {
             },
         );
         pull(&mut co.ability.game_management, mine.game_management, if calls { 0.2 } else { 0.0 });
-        pull(&mut co.ability.motivation, mine.motivation, 0.0);
-        pull(&mut co.ability.network, mine.network, if clinics { 0.3 } else { 0.0 });
-        pull(&mut co.ability.recruiting, mine.recruiting, if grow == Some(Grow::Recruiting) { 0.3 } else { 0.0 });
+        pull(&mut co.ability.leadership, mine.leadership, 0.0);
+        pull(&mut co.contacts, circle, if clinics { 0.3 } else { 0.0 });
+        // An area of his own: he judges its kids and wins its families.
+        let area = if grow == Some(Grow::Recruiting) { 0.3 } else { 0.0 };
+        pull(&mut co.ability.relationships, mine.relationships, area);
+        pull(&mut co.ability.evaluation, mine.evaluation, area);
         if let Some(j) = co.job
-            && let Role::PositionCoach(g) = j.role
+            && matches!(j.role, Role::PositionCoach(_))
         {
-            let gi = g as usize;
             let extra = if clinics { 0.15 } else { 0.0 };
-            pull(&mut co.ability.teaching[gi], mine.teaching[gi], extra);
+            pull(&mut co.ability.development, mine.development, extra);
         }
         // The résumé the world reads: calling plays and an area of your
         // own put a name on lists.
@@ -410,7 +412,7 @@ pub(crate) fn season(w: &mut World) {
                 "G2",
                 format!("{} got a head job ({})", n.name, n.line),
                 0.5,
-                Bank::Rating(Rating::Network),
+                Attr::Relationships,
                 0.5,
             ) {
                 memo(
@@ -429,7 +431,7 @@ pub(crate) fn season(w: &mut World) {
                 "G2",
                 format!("{} won a title as a head coach", n.name),
                 0.25,
-                Bank::Rating(Rating::Network),
+                Attr::Relationships,
                 0.5,
             );
         }

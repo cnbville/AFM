@@ -531,7 +531,7 @@ fn weigh_in(w: &World, c: usize, role: Role, t: &Terms, now: f64, family: bool) 
         parts.push((0.03 * believe_word(w), String::new()));
     }
     if let (true, Some(g)) = (promise(PROMISE_RECRUIT), group_of(role, co.came_up)) {
-        let want = 0.08 + 0.04 * (ambition - 10.0) / 10.0 + 0.03 * (a.teaching[g as usize] - 10.0) / 10.0;
+        let want = 0.08 + 0.04 * (ambition - 10.0) / 10.0 + 0.03 * (co.teaching(g) - 10.0) / 10.0;
         parts.push((want.max(0.02) * believe_recruit(w, g), "a top recruit to coach".into()));
     }
     if promise(PROMISE_ASSISTANT) {

@@ -4,6 +4,7 @@
 //! won by comparing the two teams' starters as they played that year (form,
 //! slumps and breakouts included), plus home field and luck.
 
+use crate::world::ten::field::Bench;
 use crate::same::Same;
 use std::collections::HashMap;
 
@@ -1875,39 +1876,6 @@ pub fn level_pool(level: Level) -> Option<crate::level_rating::Pool> {
 /// slowly (proposed, not confirmed).
 pub(crate) const SEASON_SNAPS: u32 = 750;
 
-/// A play caller from the coach who calls (S4: he runs a system he knows
-/// less well worse; plays and tactics topic 6.2: his four calling skills).
-/// None calls at a middling 9.
-pub(crate) fn coach_caller(w: &World, who: Option<usize>, slot: usize) -> Caller {
-    let a = who.map(|c| *w.coaches[c].ability());
-    let temper = who.map_or(10.0, |c| w.coaches[c].personality.ambition);
-    let know = who.map_or(0.8, |c| w.coaches[c].systems.know[slot]);
-    // His four calling skills (plays and tactics topic 6.2): reading
-    // leans on scheme, situational on game management, creativity is
-    // scheme with more of his own spread; nerve from ambition (proposed,
-    // not confirmed).
-    let id = who.unwrap_or(usize::MAX) as u64;
-    let spread = |k: u64, sd: f64| if who.is_some() { sd * key_normal(k, id) } else { 0.0 };
-    let fit = 0.7 + 0.3 * know;
-    let base = a.map_or(9.0, |a| 0.6 * a.scheme + 0.4 * a.game_management);
-    let (shift, adaptation) = your_calls(w, who, base, a.map_or(9.0, |a| a.game_management));
-    let reading =
-        a.map_or(9.0, |a| clamp(0.7 * a.scheme + 0.3 * a.game_management + spread(0x5EAD, 2.0) + shift, 1.0, 20.0));
-    let situational =
-        a.map_or(9.0, |a| clamp(0.7 * a.game_management + 0.3 * a.scheme + spread(0x517A, 2.0) + shift, 1.0, 20.0));
-    let creativity = a.map_or(9.0, |a| clamp(a.scheme + spread(0xC4EA, 3.0) + shift, 1.0, 20.0));
-    let nerve = clamp(0.04 * (temper - 10.0) + spread(0x4E4E, 0.4), -1.0, 1.0);
-    Caller {
-        skill: (base + shift) * fit,
-        adaptation,
-        aggressiveness: temper,
-        reading: reading * fit,
-        situational,
-        creativity: creativity * fit,
-        nerve,
-    }
-}
-
 /// A head coach's boldness on his own decisions (`Staff::bold`), as his
 /// play caller's is read: his ambition, and his nerve under pressure.
 pub(crate) fn coach_bold(w: &World, c: usize) -> crate::game::roster::Bold {
@@ -1933,17 +1901,6 @@ pub(crate) fn play_caller(w: &World, coordinator: Option<usize>, head: Option<us
             head
         }
         _ => coordinator.or(head),
-    }
-}
-
-/// Your own play calling and in-game adaptation (people topic 15) when you
-/// call the plays: they take the place of what an AI coach's scheme and
-/// game management give, and his four calling skills move with your
-/// rating, each by the same amount. Returns the shift and the adaptation.
-pub(crate) fn your_calls(w: &World, who: Option<usize>, base: f64, adaptation: f64) -> (f64, f64) {
-    match who.and_then(|c| w.coaches[c].yours) {
-        Some(y) => (y.play_calling - base, y.adaptation),
-        None => (0.0, adaptation),
     }
 }
 
@@ -2041,22 +1998,14 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
     let line_chem = 0.25 + 0.15 * back as f64;
     let ab = |c: Option<usize>| c.map(|c| *w.coaches[c].ability());
     let hc = ab(head);
-    // A caller runs a system he knows less well worse (S4): his calling
-    // skill scales with what he knows of the installed system.
-    let caller = |c: Option<usize>, slot: usize| coach_caller(w, c.or(head), slot);
+    let bench = Bench { head, oc: prog.oc, dc: prog.dc, tier: super::staff::tier_of(prog.division) };
+    let caller = |c: Option<usize>, slot: usize| bench.caller(w, c, Some(slot));
     let (oc_call, dc_call) = (play_caller(w, prog.oc, head, true), play_caller(w, prog.dc, head, false));
-    // Film study (topic 5.1): the coordinators' eye and the quality-control
-    // staff a budget buys (proposed, not confirmed).
-    let eye = |c: Option<usize>| ab(c.or(head)).map_or(9.0, |a| a.scheme);
-    // The film rooms stand where the facilities did (Capital lane C2); the
-    // analysts and quality control do the budget's part around the
-    // division's typical staff (support departments).
-    let film_study = clamp(
-        0.35 * (eye(prog.oc) + eye(prog.dc))
-            + 7.0 * super::capital::rooms::film(prog) * super::departments::film_budget(w, prog.id),
-        1.0,
-        20.0,
-    );
+    // What they know of the opponent (topic 5.1): the staff's Preparation,
+    // the film rooms (Capital lane C2) and the analysts and quality control
+    // around the division's typical staff (support departments).
+    let film_study =
+        bench.film(w, 7.0 * super::capital::rooms::film(prog) * super::departments::film_budget(w, prog.id));
     let dc = dc_call;
     // The install (T6.2): the staff sizes the weekly plan to what its
     // players can absorb; a poor staff misjudges it, an aggressive one puts
@@ -2109,7 +2058,7 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
             install,
             style: head.map_or_else(Default::default, |c| w.coaches[c].style()),
             guide: Default::default(),
-            motivation: hc.map_or(10.0, |a| a.motivation),
+            motivation: hc.map_or(10.0, |a| a.leadership),
             temper: head.map_or(10.0, |c| w.coaches[c].personality.temper),
             head: head.map(|c| coach_bold(w, c)),
         },

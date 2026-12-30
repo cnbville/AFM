@@ -199,9 +199,7 @@ pub fn run(w: &mut World, id: u32) -> Option<Vec<String>> {
 fn eye(w: &World, i: usize) -> f64 {
     let Some(c) = crate::world::scouting::readers::you(w) else { return 10.0 };
     let co = &w.coaches[c];
-    let g = crate::world::coach::Group::of(w.people[i].player.position) as usize;
-    let teach = co.ability().teaching.get(g).copied().unwrap_or(10.0);
-    0.6 * co.evaluation() + 0.4 * teach
+    0.6 * co.evaluation() + 0.4 * co.teaching(crate::world::coach::Group::of(w.people[i].player.position))
 }
 
 /// What the whiteboard adds to your file (applied after the file's own

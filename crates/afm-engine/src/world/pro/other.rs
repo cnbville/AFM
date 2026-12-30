@@ -11,6 +11,7 @@
 //! starts; the team lists by year are Claude's reading of each league's
 //! history (see `docs/world-model.md`, "Final build lane 4").
 
+use crate::world::ten::field::Bench;
 use crate::calendar::date_text;
 use crate::same::Same;
 use std::collections::{HashMap, HashSet};
@@ -1302,23 +1303,6 @@ struct Side {
     who: HashMap<u32, usize>,
 }
 
-fn caller(w: &World, c: Option<usize>, fallback: Option<usize>) -> Caller {
-    let Some(c) = c.or(fallback) else { return Caller::average() };
-    let co = &w.coaches[c];
-    let a = co.ability();
-    let id = c as u64;
-    let base = 0.6 * a.scheme + 0.4 * a.game_management;
-    Caller {
-        skill: base,
-        adaptation: a.game_management,
-        aggressiveness: co.personality.ambition,
-        reading: clamp(0.7 * a.scheme + 0.3 * a.game_management + 2.0 * key_normal(0x5EAD, id), 1.0, 20.0),
-        situational: clamp(0.7 * a.game_management + 0.3 * a.scheme + 2.0 * key_normal(0x517A, id), 1.0, 20.0),
-        creativity: clamp(a.scheme + 3.0 * key_normal(0xC4EA, id), 1.0, 20.0),
-        nerve: clamp(0.04 * (co.personality.temper - 10.0), -1.0, 1.0),
-    }
-}
-
 fn side(w: &World, k: u8, fr: usize, year: i32) -> Option<Side> {
     let team = &w.others.teams[fr];
     let mut who = HashMap::new();
@@ -1376,17 +1360,21 @@ fn side(w: &World, k: u8, fr: usize, year: i32) -> Option<Side> {
     let hc = crate::world::folk::you::head_for(w, crate::world::coach::Employer::Other(fr), team.head_coach);
     let scheme = if matches!(k, AFL1 | AFL2 | CFL) { OffScheme::AirRaid } else { OffScheme::WestCoast };
     let mut staff = GameStaff::average(scheme);
-    staff.offense = caller(w, team.oc.filter(here), hc);
-    staff.defense = caller(w, team.dc.filter(here), hc);
+    let bench = Bench {
+        head: hc,
+        oc: team.oc.filter(here),
+        dc: team.dc.filter(here),
+        tier: crate::world::coach::CoachTier::Fcs,
+    };
+    staff.offense = bench.caller(w, bench.oc, None);
+    staff.defense = bench.caller(w, bench.dc, None);
     if let Some(h) = hc {
         let a = w.coaches[h].ability();
         staff.game_management = a.game_management;
         staff.strictness = a.discipline;
         staff.sportsmanship = w.coaches[h].sportsmanship;
         staff.style = w.coaches[h].style();
-        // As his play callers' nerve is read here (`caller`).
-        let me = caller(w, Some(h), None);
-        staff.head = Some(crate::game::roster::Bold { aggressiveness: me.aggressiveness, nerve: me.nerve });
+        staff.head = Some(crate::world::season::coach_bold(w, h));
     }
     staff.year = year;
     let mut t = GameTeam::new(name(fr, year).to_string(), players, staff);

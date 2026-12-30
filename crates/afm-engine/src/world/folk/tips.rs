@@ -245,7 +245,7 @@ pub(crate) fn why_missed(w: &World, i: usize) -> Option<String> {
                 ),
             ));
         }
-        let net = h.coach.map_or(0.4, |c| w.coaches[c].ability().network / 20.0);
+        let net = h.coach.map_or(0.4, |c| w.coaches[c].contacts / 20.0);
         if net < 0.4 {
             v.push((
                 0.2 * (0.55 - net),
@@ -362,7 +362,7 @@ fn source(w: &World, k: usize, nfl: bool, team: Team) -> Option<From> {
         None => {
             let c = x.coach;
             let co = w.coaches.get(c)?;
-            let eye = co.ability().recruiting;
+            let eye = co.ability().evaluation;
             // A coach's straightness is his own (keyed, hidden).
             let straight = 6.0 + 12.0 * super::roll(w, 0x57A1, c as u64);
             let src = match (super::facts::team_of_coach(w, c)?, nfl) {

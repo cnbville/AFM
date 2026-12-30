@@ -1467,7 +1467,7 @@ fn cold_words(w: &mut World, prog: usize, k: usize) -> (Option<u32>, String) {
         "He didn't measure up to what we were told, and nothing new has come in on him since."
     } else if tape {
         let level = crate::world::folk::tips::rank(w.programs[prog].division);
-        let eye = by.and_then(|c| w.coaches.get(c as usize)).map_or(10.0, |c| c.ability.recruiting);
+        let eye = by.and_then(|c| w.coaches.get(c as usize)).map_or(10.0, |c| c.ability.evaluation);
         let played = crate::world::recruiting::hs_played(w);
         let (value, class_of) = {
             let p = &w.people[i];

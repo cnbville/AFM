@@ -202,13 +202,13 @@ pub fn makeup(w: &World, who: Who) -> Makeup {
         Who::Player(_) => 17 * 60 + (u(4) * 60.0) as u16,
         Who::Trainer(_) | Who::SevenOnSeven(_) | Who::Family(_) => 19 * 60 + (u(4) * 90.0) as u16,
     };
-    // His eye and how straight he talks: a coach's recruiting rating and
+    // His eye and how straight he talks: a coach's Evaluation and
     // his own straightness (the tips' reading, `folk/tips.rs`), a former
     // player's own; a counselor reads grades true (a teacher as a source,
     // eye 9); a family loves its son.
     let (eye, straight) = match who {
         Who::Coach(c) => (
-            w.coaches.get(c as usize).map_or(10.0, |c| c.ability.recruiting as f32),
+            w.coaches.get(c as usize).map_or(10.0, |c| c.ability.evaluation as f32),
             (6.0 + 12.0 * folk::roll(w, 0x57A1, c as u64)) as f32,
         ),
         Who::Trainer(f) | Who::SevenOnSeven(f) => {

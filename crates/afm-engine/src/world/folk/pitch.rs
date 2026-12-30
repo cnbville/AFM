@@ -2294,9 +2294,9 @@ pub(crate) struct HandPitch {
     pub caller: Option<usize>,
     /// The man is you: your own coach record makes the case.
     pub mine: bool,
-    /// Your read of his Recruiting and Relationships; None when nobody on
+    /// Your read of his Evaluation and Relationships; None when nobody on
     /// your staff would make the case.
-    pub rec: Option<(u8, u8)>,
+    pub eval: Option<(u8, u8)>,
     pub rel: Option<(u8, u8)>,
     /// The pull your best talk would make, and the handed talk's at the low
     /// and high end of your read, in the case's appeal points.
@@ -2350,11 +2350,11 @@ pub(crate) fn hand_pitch(w: &World, s: &Scene) -> Option<HandPitch> {
         let c = caller?;
         if is_you {
             let a = w.coaches[c].ability();
-            return Some(own(if key == "recruiting" { a.recruiting } else { a.relationships }));
+            return Some(own(if key == "evaluation" { a.evaluation } else { a.relationships }));
         }
         crate::world::staff_read::coach_read(w, c, key)
     };
-    let (rec, rel) = (read("recruiting"), read("relationships"));
+    let (eval, rel) = (read("evaluation"), read("relationships"));
     let care = file_cares(w, &t);
     let back = backing(w, &t);
     let points = t.limit() as usize;
@@ -2362,7 +2362,7 @@ pub(crate) fn hand_pitch(w: &World, s: &Scene) -> Option<HandPitch> {
     let mine = case::one_step_rated(
         &care,
         back,
-        case::skill_of(you.recruiting, you.relationships),
+        case::skill_of(you.relationships),
         0.0,
         t.j,
         points,
@@ -2372,15 +2372,15 @@ pub(crate) fn hand_pitch(w: &World, s: &Scene) -> Option<HandPitch> {
     );
     // The handed talk, over a fixed set of draws of his man's read of the
     // listener, at each end of your read of his ratings.
-    let pull = |r: f64, p: f64| -> f32 {
+    let pull = |e: f64, p: f64| -> f32 {
         const DRAWS: u64 = 48;
-        let (skill, sd) = (case::skill_of(r, p), case::noise_of(r));
+        let (skill, sd) = (case::skill_of(p), case::noise_of(e));
         (0..DRAWS)
             .map(|k| case::one_step_rated(&care, back, skill, sd, t.j, points, scale, 0xBA5E ^ k << 8, w.today).total())
             .sum::<f32>()
             / DRAWS as f32
     };
-    let (rl, rh) = rec.map_or((10.0, 10.0), |r| (r.0 as f64, r.1 as f64));
+    let (el, eh) = eval.map_or((10.0, 10.0), |r| (r.0 as f64, r.1 as f64));
     let (pl, ph) = rel.map_or((10.0, 10.0), |r| (r.0 as f64, r.1 as f64));
     let mut file = super::pulls::file(w, t.i);
     file.retain(|r| r.rows > 0 && r.score > 0.0);
@@ -2388,10 +2388,10 @@ pub(crate) fn hand_pitch(w: &World, s: &Scene) -> Option<HandPitch> {
     Some(HandPitch {
         caller,
         mine: is_you,
-        rec,
+        eval,
         rel,
         yours: mine.total(),
-        hand: [pull(rl, pl), pull(rh, ph)],
+        hand: [pull(el, pl), pull(eh, ph)],
         top,
         catch: [catch_rate(pl), catch_rate(ph)],
         yours_catch: catch_rate(you.relationships),

@@ -861,7 +861,7 @@ fn teller(w: &World, school: usize, s: Stop, at: Level) -> Teller {
                 // He talks his own man up to everyone; to a club he trusts
                 // he says it straight.
                 shade: if at >= Level::Trusted { Shade::True } else { Shade::Warm },
-                eye: w.coaches[c].ability().recruiting,
+                eye: w.coaches[c].ability().evaluation,
                 warmth: network::warmth(w, c) as f64,
                 who: c as u64,
             }

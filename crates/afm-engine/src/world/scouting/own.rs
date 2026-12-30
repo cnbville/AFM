@@ -10,6 +10,7 @@
 //! counts, never a true rating. The rules are the real ones; the sizes are
 //! Claude's, proposed, not confirmed (listed in `docs/game.md`, lane 8).
 
+use crate::world::ten::{self, growth};
 use crate::calendar::date_text;
 use crate::same::Same;
 use crate::text::upper_first;
@@ -47,9 +48,6 @@ pub struct Own {
     /// SK14: the looks of yours already credited to your eye.
     #[serde(default)]
     pub eye_credited: Vec<u32>,
-    /// What your eye has gained from your own looks (rating points).
-    #[serde(default)]
-    pub eye_gain: f32,
     /// SK15: the interviews you ran.
     #[serde(default)]
     pub interviews: Vec<Interview>,
@@ -1102,13 +1100,13 @@ pub fn seen_lift(w: &World) -> HashMap<u32, f64> {
     out
 }
 
-/// SK14: your eye grows from your own looks and how they turned out.
-/// Each settled look-back you took part in teaches you something: a
-/// read that held up a little, a miss you face up to a little more. Up
-/// to 3 points over a career (proposed, not confirmed).
+/// SK14: your Evaluation grows from your own looks and how they turned
+/// out. Each settled look-back you took part in teaches you something: a
+/// read that held up, and more a miss you face up to
+/// (`ten::growth::count`).
 fn credit_eye(w: &mut World) {
     let Some(you) = me(w) else { return };
-    let mut gain = 0.0f32;
+    let (mut held, mut missed) = (0, 0);
     let mut credited = Vec::new();
     for g in w.scouting.records.drafts.iter().chain(w.scouting.records.classes.iter()) {
         if g.outcome.is_none() || w.scouting.own.eye_credited.contains(&g.id) {
@@ -1119,23 +1117,18 @@ fn credit_eye(w: &mut World) {
             continue;
         }
         credited.push(g.id);
-        gain += match super::lookback::verdict(g) {
-            super::lookback::Verdict::Held => 0.04,
-            super::lookback::Verdict::TooHigh | super::lookback::Verdict::TooLow => 0.06,
-            _ => 0.0,
-        };
+        match super::lookback::verdict(g) {
+            super::lookback::Verdict::Held => held += 1,
+            super::lookback::Verdict::TooHigh | super::lookback::Verdict::TooLow => missed += 1,
+            _ => {}
+        }
     }
-    if credited.is_empty() {
-        return;
-    }
-    let room = 3.0 - w.scouting.own.eye_gain;
-    let gain = gain.min(room.max(0.0));
-    w.scouting.own.eye_gain += gain;
     w.scouting.own.eye_credited.extend(credited);
-    if let Some(c) = readers::you(w)
-        && let Some(y) = w.coaches[c].yours.as_mut()
-    {
-        y.evaluation = (y.evaluation + gain as f64).min(20.0);
+    for _ in 0..held {
+        growth::count(w, ten::Attr::Evaluation, "Men you had right", 2.0);
+    }
+    for _ in 0..missed {
+        growth::count(w, ten::Attr::Evaluation, "Men you had wrong", 3.0);
     }
 }
 
@@ -1577,7 +1570,7 @@ pub fn sources(w: &World, id: u32) -> Vec<Source> {
             role,
             kind,
             shade,
-            eye: w.coaches[c].ability().recruiting,
+            eye: w.coaches[c].ability().evaluation,
             coach: Some(c),
             warmth,
             record,
@@ -1753,8 +1746,8 @@ pub(crate) fn source_traits(w: &World, id: u32, traits: &mut [super::file::Trait
     let Some(i) = super::place(w, id) else { return };
     let p = &w.people[i];
     let (rel, net) = readers::you(w).map_or((10.0, 10.0), |c| {
-        let a = w.coaches[c].ability();
-        (a.relationships, a.network)
+        let k = &w.coaches[c];
+        (k.ability().relationships, k.contacts)
     });
     let see_through = clamp((rel + net - 16.0) / 24.0, 0.0, 0.85);
     for a in asks {
@@ -2381,7 +2374,7 @@ pub fn cred(w: &World, club: usize) -> f64 {
     if let Some(&c) = w.scouting.own.cred.get(&(club as u8)) {
         return c as f64;
     }
-    let net = readers::you(w).map_or(10.0, |c| w.coaches[c].ability().network);
+    let net = readers::you(w).map_or(10.0, |c| w.coaches[c].contacts);
     (0.35 + 0.02 * (net - 10.0)).clamp(0.1, 0.7)
 }
 

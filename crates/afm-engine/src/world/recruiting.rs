@@ -7014,9 +7014,9 @@ fn recruit_visibility(w: &World, p: &Person, film: f64, all_mean_sd: (f64, f64),
         hs.prestige
     };
     let network = if juco_mover {
-        p.college.and_then(|c| w.programs[c].head_coach).map_or(0.5, |c| w.coaches[c].ability().network / 20.0)
+        p.college.and_then(|c| w.programs[c].head_coach).map_or(0.5, |c| w.coaches[c].contacts / 20.0)
     } else {
-        hs.coach.map_or(0.4, |c| w.coaches[c].ability().network / 20.0)
+        hs.coach.map_or(0.4, |c| w.coaches[c].contacts / 20.0)
     };
     // The camps and showcases he has tested at (S6d): none reads as the
     // old floor, two or more as full.
@@ -8952,7 +8952,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                             // who goes at the man.
                             + prog.head_coach.map_or(0.0, |c| super::folk::persona::manner::recruit_fit(w, c, p));
                         let pc_skill =
-                            prog.position_coaches[group as usize].map_or(9.0, |c| w.coaches[c].ability().recruiting);
+                            prog.position_coaches[group as usize].map_or(9.0, |c| w.coaches[c].ability().relationships);
                         // Most of a staff's recruiting time goes to the kids
                         // it can drive to, its own state's first (fix list
                         // 2.5, lane RW4).

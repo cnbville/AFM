@@ -143,7 +143,7 @@ pub fn style(w: &World, man: usize) -> (&'static str, String) {
         ("salesman", "he sells hard, and his claims to families are his to keep or break".into())
     } else if mk.straight >= 14.0 {
         ("straight shooter", "families believe what he says, and he says what he sees".into())
-    } else if ab.recruiting >= 14.0 && c.personality.ambition >= 12.0 {
+    } else if ab.recruiting() >= 14.0 && c.personality.ambition >= 12.0 {
         ("closer", "he gets the yes in the living room".into())
     } else {
         ("grinder", "he wins on miles and visits".into())

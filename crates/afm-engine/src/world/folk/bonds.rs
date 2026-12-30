@@ -719,7 +719,7 @@ pub fn fit(w: &World, i: usize, c: usize) -> f32 {
     if t.get(Trait::Professionalism) <= 6.0 && a.discipline >= 14.0 {
         f -= 0.05;
     }
-    if p.player.personality.competitiveness >= 14.0 && a.motivation >= 14.0 {
+    if p.player.personality.competitiveness >= 14.0 && a.leadership >= 14.0 {
         f += 0.04;
     }
     // What they share.

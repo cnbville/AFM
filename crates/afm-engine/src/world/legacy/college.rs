@@ -9,7 +9,8 @@
 //! non-conference games you book years ahead. Sizes are proposed, not
 //! confirmed.
 
-use super::{ACT_BOOKING, ACT_STRINGS, Bank, key, letter, memo, pay};
+use crate::world::ten::Attr;
+use super::{ACT_BOOKING, ACT_STRINGS, key, letter, memo, pay};
 use crate::calendar::Date;
 use crate::same::Same;
 use crate::world::World;
@@ -18,7 +19,7 @@ use crate::world::college::CollegeSeason;
 use crate::world::data::Division;
 use crate::world::desk::{Answer, Head};
 use crate::world::stories::TeamKey;
-use crate::world::storylines::catalogue::{K, Rating};
+use crate::world::storylines::catalogue::K;
 
 /// What the college chases keep.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -516,7 +517,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
                 "L6",
                 format!("You kept {ours} of your state's top {n} home"),
                 if share >= 0.6 { 0.75 } else { 0.5 },
-                Bank::Rating(Rating::Recruiting),
+                Attr::Evaluation,
                 0.75,
             );
         }
@@ -564,7 +565,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
             "L7",
             format!("Invited to the {conf}"),
             1.0,
-            Bank::Rating(Rating::Network),
+            Attr::Relationships,
             2.0,
         );
         super::boss_by(w, 0.08);
@@ -820,7 +821,7 @@ pub(crate) fn season(w: &mut World) {
                 "L7",
                 format!("The {} would take you", b.target),
                 0.5,
-                Bank::Rating(Rating::Network),
+                Attr::Relationships,
                 1.0,
             );
         }
@@ -837,7 +838,7 @@ pub(crate) fn season(w: &mut World) {
                 "L8",
                 format!("The press calls you {name}"),
                 0.75,
-                Bank::Teach(g as usize),
+                Attr::Development,
                 1.5,
             );
             super::story(
@@ -893,7 +894,7 @@ pub(crate) fn season(w: &mut World) {
             "L10",
             what.to_string(),
             worth,
-            Bank::Rating(Rating::GameManagement),
+            Attr::GameManagement,
             1.0,
         );
     }

@@ -22,7 +22,7 @@ use crate::calendar::{Date, Level, Weekday};
 use crate::world::World;
 use crate::world::coach::{Employer, GROUP_COUNT, Role};
 use crate::world::stories::TeamKey;
-use crate::world::storylines::catalogue::{K, Rating};
+use crate::world::storylines::catalogue::K;
 
 pub mod ambitions;
 pub mod college;
@@ -67,8 +67,10 @@ pub struct Legacy {
     pub scheme: scheme::Scheme,
     /// How you grow each assistant (G2): (coach, choice).
     pub grow: Vec<(usize, tree::Grow)>,
-    /// Lesson points banked into teaching, by group (G4's developers).
-    pub teach: [f32; GROUP_COUNT],
+    /// Points a file from before the ten had banked into teaching and not
+    /// placed (`ten::old::settle`).
+    #[serde(skip_serializing)]
+    pub(crate) teach: Vec<f32>,
     /// Rewards already paid, by key, so none pays twice.
     pub paid: Vec<u64>,
     /// What the chases paid, newest last (for the screens).
@@ -163,27 +165,11 @@ pub struct Paid {
     /// Which system: "G1" ... "L15".
     pub sys: String,
     pub what: String,
+    /// How much it taught you, 0.25 to 1.
     pub lesson: f32,
-    /// The rating (or teaching group) the points went into, in words.
+    /// The attribute it taught, in words.
     pub into: String,
     pub rep: f32,
-}
-
-/// Where lesson points go.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-pub enum Bank {
-    Rating(Rating),
-    /// Teaching a position group (`coach::Group` as an index).
-    Teach(usize),
-}
-
-impl Bank {
-    pub fn name(self) -> String {
-        match self {
-            Bank::Rating(r) => r.name().to_string(),
-            Bank::Teach(g) => format!("Teaching {}", crate::text::lower(crate::world::coach::Group::ALL[g].name())),
-        }
-    }
 }
 
 /// A stable key for a reward: the system and what it was for.
@@ -192,25 +178,23 @@ pub fn key(sys: &str, a: u64, b: u64) -> u64 {
     (h ^ a.wrapping_mul(0x9E37_79B9_7F4A_7C15)).wrapping_mul(0x100_0000_01b3) ^ b
 }
 
-/// Pays a reward once: lesson points (0.25 to 1.00 a step, never more) into
-/// a rating or a teaching group, and reputation (of 20). False when it was
-/// paid before.
-pub(crate) fn pay(w: &mut World, k: u64, sys: &str, what: String, lesson: f32, into: Bank, rep: f64) -> bool {
+/// Pays a reward once: what it taught you (`lesson`, 0.25 to 1 by its
+/// size, counted into the week's learning in that attribute,
+/// `ten::growth::lived`), and reputation (of 20). False when it was paid
+/// before.
+pub(crate) fn pay(w: &mut World, k: u64, sys: &str, what: String, lesson: f32, into: crate::world::ten::Attr, rep: f64) -> bool {
     if w.career.is_none() || w.legacy.paid.contains(&k) {
         return false;
     }
     w.legacy.paid.push(k);
     let lesson = lesson.clamp(0.0, 1.0);
     if lesson > 0.0 {
-        match into {
-            Bank::Rating(r) => w.storylines.credit.bank[r.index()] += lesson,
-            Bank::Teach(g) => w.legacy.teach[g.min(GROUP_COUNT - 1)] += lesson,
-        }
+        crate::world::ten::growth::lived(w, into, lesson as f64);
     }
     if rep != 0.0 {
         crate::world::storylines::credit::reputation(w, rep);
     }
-    let into = into.name();
+    let into = into.name().to_string();
     w.legacy.log.push(Paid { date: w.today, sys: sys.to_string(), what, lesson, into, rep: rep as f32 });
     if w.legacy.log.len() > 400 {
         w.legacy.log.remove(0);

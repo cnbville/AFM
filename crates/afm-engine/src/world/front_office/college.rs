@@ -4608,7 +4608,7 @@ pub fn coordinator(w: &World, j: usize) -> Option<usize> {
         .into_iter()
         .chain(prog.position_coaches)
         .flatten()
-        .max_by(|&a, &b| w.coaches[a].ability().recruiting.same_cmp(&w.coaches[b].ability().recruiting).then(b.cmp(&a)))
+        .max_by(|&a, &b| w.coaches[a].ability().recruiting().same_cmp(&w.coaches[b].ability().recruiting()).then(b.cmp(&a)))
 }
 
 pub fn coordinator_name(w: &World, j: usize) -> String {

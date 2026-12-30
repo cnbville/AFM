@@ -143,8 +143,7 @@ fn usual(level: usize, season: i32) -> Option<f64> {
 /// What a head coach's makeup is read on: recruiting, teaching, loyalty,
 /// ambition.
 fn makeup(c: &Coach) -> [f64; 4] {
-    let teach = c.ability.teaching.iter().sum::<f64>() / GROUP_COUNT as f64;
-    [c.ability.recruiting, teach, c.personality.loyalty, c.personality.ambition]
+    [c.ability.recruiting(), c.ability.development, c.personality.loyalty, c.personality.ambition]
 }
 
 /// How far one staff sits from its level's usual share.

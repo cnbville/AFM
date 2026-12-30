@@ -249,10 +249,10 @@ fn person(w: &World, id: u32) -> Result<usize, String> {
     super::index_of(w, id).ok_or_else(|| "No such player.".to_string())
 }
 
-/// Your negotiating, 1-20 (your general manager's skill when you have none).
+/// Your Negotiation, 1-20.
 pub fn negotiating(w: &World) -> f64 {
     let Some(c) = w.career.as_ref() else { return 10.0 };
-    w.coaches.get(c.coach).and_then(|co| co.yours).map_or(10.0, |y| y.negotiating)
+    w.coaches.get(c.coach).map_or(10.0, |co| co.ability.negotiation)
 }
 
 /// What talk a player is open to with your club today, if any.

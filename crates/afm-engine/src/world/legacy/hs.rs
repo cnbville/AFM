@@ -9,7 +9,8 @@
 //! Sizes are proposed, not confirmed; the bond vote's majorities are each
 //! state's real rule for school bonds.
 
-use super::{ACT_BOND, Bank, key, letter, memo, pay};
+use crate::world::ten::Attr;
+use super::{ACT_BOND, key, letter, memo, pay};
 use crate::calendar::date_text;
 use crate::calendar::{Date, Weekday};
 use crate::same::Same;
@@ -18,7 +19,7 @@ use crate::world::coach::{Employer, Role};
 use crate::world::data::Division;
 use crate::world::desk::{Answer, Head};
 use crate::world::stories::TeamKey;
-use crate::world::storylines::catalogue::{K, Rating};
+use crate::world::storylines::catalogue::K;
 use crate::world::{PlayingTime, Stage};
 
 /// What the high school chases keep.
@@ -353,7 +354,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
                 "L13",
                 format!("{fbs} Division I signees in the class of {class}"),
                 (0.25 * fbs as f32).min(1.0),
-                Bank::Rating(Rating::Network),
+                Attr::Relationships,
                 0.3 * fbs.min(5) as f64,
             );
         }
@@ -481,7 +482,7 @@ fn vote(w: &mut World, h: usize, b: &Bond) {
             "L11",
             format!("The bond passed with {pct}%"),
             0.75,
-            Bank::Rating(Rating::Relationships),
+            Attr::Relationships,
             1.5,
         );
         super::boss_by(w, 0.05);
@@ -529,7 +530,7 @@ fn college_calls(w: &mut World, h: usize) {
         "L15",
         if camp { "Worked a college camp".into() } else { "Spoke at a college clinic".to_string() },
         0.25,
-        Bank::Rating(Rating::Network),
+        Attr::Relationships,
         0.3,
     );
 }
@@ -711,7 +712,7 @@ fn feeders_grow(w: &mut World, h: usize) {
             "L14",
             format!("{adopted} feeder schools run your system"),
             0.5,
-            Bank::Rating(Rating::Scheme),
+            Attr::Scheme,
             0.5,
         );
     }
@@ -828,7 +829,7 @@ pub(crate) fn season(w: &mut World) {
                 "L12",
                 format!("{n} straight wins"),
                 lesson,
-                Bank::Rating(Rating::Motivation),
+                Attr::Leadership,
                 1.0,
             );
         }
@@ -841,7 +842,7 @@ pub(crate) fn season(w: &mut World) {
                 "L12",
                 format!("{n} district titles in a row"),
                 lesson,
-                Bank::Rating(Rating::Motivation),
+                Attr::Leadership,
                 0.5,
             );
         }
@@ -854,7 +855,7 @@ pub(crate) fn season(w: &mut World) {
                 "L12",
                 format!("{n} playoff trips in a row"),
                 lesson,
-                Bank::Rating(Rating::GameManagement),
+                Attr::GameManagement,
                 0.5,
             );
         }

@@ -57,7 +57,7 @@ pub fn credibility(w: &World, prog: usize) -> f64 {
     let net = school(w)
         .and_then(|h| w.high_schools.get(h))
         .and_then(|s| s.coach)
-        .map_or(10.0, |c| w.coaches[c].ability().network);
+        .map_or(10.0, |c| w.coaches[c].contacts);
     (0.35 + 0.02 * (net - 10.0)).clamp(0.1, 0.7)
 }
 
