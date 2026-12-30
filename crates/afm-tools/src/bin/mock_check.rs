@@ -71,7 +71,7 @@ fn main() {
     let file = args.get(1).expect("mock_check <world file> [drafts] [out.csv]");
     let drafts: usize = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(4);
     let t0 = std::time::Instant::now();
-    let mut w = afm_engine::save::read_world(std::path::Path::new(file)).expect("read the world");
+    let mut w = afm_engine::save::open_world(std::path::Path::new(file)).expect("read the world");
     w.options.engine_from = Some(2100);
     println!("{file}: {}", w.today);
     if args.get(2).is_some_and(|a| a == "gap") {

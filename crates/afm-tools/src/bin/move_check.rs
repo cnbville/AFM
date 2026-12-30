@@ -275,7 +275,7 @@ fn report(w: &World, y0: i32, y1: i32) {
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let mut w = afm_engine::save::read_world(Path::new(&a[1])).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(&a[1])).expect("read the world");
     let year = |i: usize, or: i32| a.get(i).and_then(|x| x.parse().ok()).unwrap_or(or);
     if let Some(days) = a.get(4).and_then(|x| x.parse::<u32>().ok()) {
         w.options.engine_from = Some(2100);

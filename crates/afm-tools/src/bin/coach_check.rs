@@ -118,7 +118,7 @@ fn world_of(args: &[String]) -> (World, std::path::PathBuf) {
     let first = args.first().map(String::as_str).unwrap_or("new");
     if first != "new" {
         let p = Path::new(first).to_path_buf();
-        return (afm_engine::save::read_world(&p).expect("a world file"), p);
+        return (afm_engine::save::open_world(&p).expect("a world file"), p);
     }
     let scale: f64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0.02);
     let years: u32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(1);
@@ -138,7 +138,7 @@ fn world_of(args: &[String]) -> (World, std::path::PathBuf) {
         afm_engine::save::write_world(&w, &file, "coach_check", "now", None).expect("write the world");
         eprintln!("built a world: scale {scale}, {years} years, seed {seed}, {:.0} s", t.elapsed().as_secs_f64());
     }
-    (afm_engine::save::read_world(&file).expect("the world just written"), file)
+    (afm_engine::save::open_world(&file).expect("the world just written"), file)
 }
 
 fn mean(v: &[f64]) -> f64 {
@@ -205,7 +205,7 @@ fn seat_world(file: &Path, level: &str) -> (World, Vec<GameTeam>) {
     // games). Then the same morning is played again as another career.
     let (w, job) = (7..15u32)
         .find_map(|career| {
-            let mut w = afm_engine::save::read_world(file).expect("the world");
+            let mut w = afm_engine::save::open_world(file).expect("the world");
             w.options.engine_from = Some(2100);
             w.set_tallies_off(true);
             let job = job_at(&w, level);
@@ -618,7 +618,7 @@ fn teams(w: &World) -> Vec<Team> {
 
 /// Plays the world on from the file and reads each team's year.
 fn run_year(file: &Path, days: u32, treated: bool) -> BTreeMap<Team, Outcome> {
-    let mut w = afm_engine::save::read_world(file).expect("the world");
+    let mut w = afm_engine::save::open_world(file).expect("the world");
     // Games on the stand-in, and no counting for the Data section, in both runs.
     w.options.engine_from = Some(2100);
     w.set_tallies_off(true);

@@ -98,7 +98,7 @@ fn rank(r: Option<PlayingTime>) -> usize {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let days: u32 = args[2].parse().expect("days");
-    let mut w = afm_engine::save::read_world(Path::new(&args[1])).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(&args[1])).expect("read the world");
     w.options.engine_from = Some(2100);
     println!("{:?}, {} people", w.today, w.people.len());
 

@@ -63,7 +63,7 @@ const TEAMS: [&str; 16] = [
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let w = afm_engine::save::read_world(Path::new(&args[1])).expect("read the world");
+    let w = afm_engine::save::open_world(Path::new(&args[1])).expect("read the world");
     let since: i32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(i32::MIN);
     eprintln!("{} {:?}", args[1], w.today);
     let code = |s: usize| geo::STATE_CENTERS[s].0;

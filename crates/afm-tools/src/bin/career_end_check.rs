@@ -38,7 +38,7 @@ fn main() {
             ..Default::default()
         })
     } else {
-        afm_engine::save::read_world(Path::new(&args[1])).expect("read the world")
+        afm_engine::save::open_world(Path::new(&args[1])).expect("read the world")
     };
     if let Some(out) = args.get(3) {
         afm_engine::save::write_world(&w, Path::new(out), "career_end_check", "career_end_check", None)

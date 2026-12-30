@@ -35,7 +35,7 @@ fn main() {
     let days: u32 = args.get(2).map_or(7, |s| s.parse().expect("days"));
     let college = args.get(3).map_or("South Carolina", String::as_str);
     let t = Instant::now();
-    let mut w = afm_engine::save::read_world(Path::new(&args[1])).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(&args[1])).expect("read the world");
     w.options.engine_from = if args.get(4).is_some_and(|s| s == "engine") { None } else { Some(2100) };
     let j = w.programs.iter().position(|p| p.real_name == college).expect("a college's real name");
     println!("read in {:.0} s, {:?}, {} people", t.elapsed().as_secs_f64(), w.today, w.people.len());

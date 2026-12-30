@@ -35,7 +35,7 @@ const YEARS_OUT: [([u32; 4], [u32; 4]); 8] = [
 ];
 
 fn play(args: &[String]) {
-    let mut w = afm_engine::save::read_world(std::path::Path::new(&args[0])).expect("read the world");
+    let mut w = afm_engine::save::open_world(std::path::Path::new(&args[0])).expect("read the world");
     let drafts: i32 = args[1].parse().expect("drafts");
     if args.get(2).is_some_and(|a| a == "open") {
         afm_engine::debug::open_career(&mut w);
@@ -98,7 +98,7 @@ fn went(w: &World, year: i32) {
 /// each with what he hears, his years out of high school, his NIL pay and
 /// what he decided.
 fn facts(args: &[String]) {
-    let w = afm_engine::save::read_world(std::path::Path::new(&args[0])).expect("read the world");
+    let w = afm_engine::save::open_world(std::path::Path::new(&args[0])).expect("read the world");
     let year = w.dates.draft[0].date.year() + i32::from(w.today > w.dates.draft[2].date);
     println!("draft,id,years,round,advisory,pos,division,nil,plan,why,stage,graduated,season");
     for p in &w.people {

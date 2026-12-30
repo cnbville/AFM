@@ -108,7 +108,7 @@ fn main() {
     let path = std::path::Path::new(args.get(1).expect("hs_world <world file> [play]"));
     let play = args.get(2).is_some_and(|a| a == "play");
     let t = std::time::Instant::now();
-    let mut w = afm_engine::save::read_world(path).expect("read the world file");
+    let mut w = afm_engine::save::open_world(path).expect("read the world file");
     println!(
         "World seed {} at scale {} with {} history years, today {:?} (season {}), read in {:.0}s; {} high schools",
         w.options.seed,

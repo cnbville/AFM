@@ -77,6 +77,21 @@ fn expansion_clubs_draft_their_squads_and_play_a_full_schedule() {
     }
 }
 
+/// A club awarded two seasons ahead has no books before it plays: before
+/// 2026-12-30 it carried the caps of both years into its first, 183% of one.
+#[test]
+fn an_expansion_club_carries_no_room_from_years_it_did_not_play() {
+    let mut w = world();
+    let year = w.year;
+    let markets = ground_zero::nfl_markets(&w);
+    let new = nfl::award(&mut w, &markets[..1], year + 2)[0];
+    let old = franchise::active_teams_in(&w, year)[0];
+    w.clubs[old].carryover += 60.0e6;
+    crate::world::pro::black_monday(&mut w);
+    assert_eq!(crate::world::pro::carried_into(&w, new, year + 1), 0.0);
+    assert!(crate::world::pro::carried_into(&w, old, year + 1) > 0.0, "a club that plays carries what it left");
+}
+
 #[test]
 fn a_college_starts_with_a_build_year_and_plays_the_next() {
     let mut w = world();

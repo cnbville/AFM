@@ -4,7 +4,7 @@ pass:slant-flat,QB,ShortAccuracy,0.00269
 pass:slant-flat,QB,MediumAccuracy,0.00084
 pass:slant-flat,QB,Touch,0.00074
 pass:slant-flat,QB,ThrowOnMove,0.02231
-pass:slant-flat,QB,PocketPresence,0.03591
+pass:slant-flat,QB,PocketPresence,0.01622
 pass:slant-flat,QB,Speed,0.01913
 pass:slant-flat,QB,Acceleration,0.00436
 pass:slant-flat,QB,BallCarrierVision,0.00007
@@ -33,7 +33,7 @@ pass:stick,QB,ShortAccuracy,0.00558
 pass:stick,QB,MediumAccuracy,0.00506
 pass:stick,QB,Touch,0.00074
 pass:stick,QB,ThrowOnMove,0.02647
-pass:stick,QB,PocketPresence,0.04050
+pass:stick,QB,PocketPresence,0.01925
 pass:stick,QB,EyeManipulation,-0.00388
 pass:stick,QB,Speed,0.01800
 pass:stick,QB,Acceleration,0.00088
@@ -59,7 +59,7 @@ pass:hitches,QB,ShortAccuracy,0.00387
 pass:hitches,QB,MediumAccuracy,0.00194
 pass:hitches,QB,Touch,0.00074
 pass:hitches,QB,ThrowOnMove,0.03673
-pass:hitches,QB,PocketPresence,-0.04297
+pass:hitches,QB,PocketPresence,-0.01168
 pass:hitches,QB,Anticipation,0.00007
 pass:hitches,QB,Acceleration,0.00111
 pass:hitches,QB,BallCarrierVision,0.00007
@@ -82,6 +82,7 @@ pass:mesh,QB,ThrowOnMove,0.00203
 pass:mesh,QB,Decisions,0.00408
 pass:mesh,QB,BallCarrierVision,0.00007
 pass:mesh,QB,Weight,-0.00009
+pass:mesh,QB,PocketPresence,0.00355
 pass:mesh,WR1,RouteRunning,0.00540
 pass:mesh,WR1,BlockingInSpace,0.00063
 pass:mesh,WR2,Speed,0.00005
@@ -111,6 +112,7 @@ pass:smash,QB,Decisions,0.01096
 pass:smash,QB,Anticipation,0.00235
 pass:smash,QB,EyeManipulation,0.05424
 pass:smash,QB,BallCarrierVision,0.00007
+pass:smash,QB,PocketPresence,0.01822
 pass:smash,WR1,Speed,0.01199
 pass:smash,WR1,RouteRunning,0.02225
 pass:smash,WR1,BlockingInSpace,0.00063
@@ -135,7 +137,7 @@ pass:flood,QB,MediumAccuracy,0.00328
 pass:flood,QB,DeepAccuracy,0.00035
 pass:flood,QB,Touch,0.00074
 pass:flood,QB,ThrowOnMove,0.01236
-pass:flood,QB,PocketPresence,0.02222
+pass:flood,QB,PocketPresence,0.03208
 pass:flood,QB,Decisions,0.01084
 pass:flood,QB,Anticipation,0.00362
 pass:flood,QB,EyeManipulation,0.00171
@@ -161,7 +163,7 @@ pass:flood,IOL3,Agility,0.00067
 pass:curl-flat,QB,ArmStrength,-0.01300
 pass:curl-flat,QB,Touch,0.00074
 pass:curl-flat,QB,ThrowOnMove,0.00935
-pass:curl-flat,QB,PocketPresence,0.01862
+pass:curl-flat,QB,PocketPresence,0.03521
 pass:curl-flat,QB,EyeManipulation,0.00810
 pass:curl-flat,QB,Speed,0.00089
 pass:curl-flat,QB,Acceleration,0.00054
@@ -186,7 +188,7 @@ pass:curl-flat,IOL3,Agility,0.00067
 pass:dagger,QB,ArmStrength,0.06105
 pass:dagger,QB,DeepAccuracy,0.00789
 pass:dagger,QB,Touch,0.00074
-pass:dagger,QB,PocketPresence,0.07137
+pass:dagger,QB,PocketPresence,0.05117
 pass:dagger,QB,Decisions,0.02203
 pass:dagger,QB,Speed,0.01336
 pass:dagger,QB,BallCarrierVision,0.00007
@@ -207,7 +209,7 @@ pass:four verticals,QB,MediumAccuracy,0.00036
 pass:four verticals,QB,DeepAccuracy,0.01589
 pass:four verticals,QB,Touch,0.00074
 pass:four verticals,QB,ThrowOnMove,0.00025
-pass:four verticals,QB,PocketPresence,0.01759
+pass:four verticals,QB,PocketPresence,0.02904
 pass:four verticals,QB,Decisions,0.00108
 pass:four verticals,QB,Anticipation,0.00107
 pass:four verticals,QB,Speed,0.00486
@@ -234,7 +236,7 @@ pass:Y-cross,QB,MediumAccuracy,0.00280
 pass:Y-cross,QB,DeepAccuracy,0.02645
 pass:Y-cross,QB,Touch,0.00074
 pass:Y-cross,QB,ThrowOnMove,0.00659
-pass:Y-cross,QB,PocketPresence,0.02859
+pass:Y-cross,QB,PocketPresence,0.03054
 pass:Y-cross,QB,Decisions,0.03205
 pass:Y-cross,QB,Speed,0.00816
 pass:Y-cross,QB,BallCarrierVision,0.00007
@@ -262,6 +264,7 @@ pass:play-action shot,QB,EyeManipulation,-0.03692
 pass:play-action shot,QB,Speed,0.00819
 pass:play-action shot,QB,BallCarrierVision,0.00007
 pass:play-action shot,QB,Weight,-0.00252
+pass:play-action shot,QB,PocketPresence,0.00773
 pass:play-action shot,RB,Balance,0.00071
 pass:play-action shot,WR1,Acceleration,0.00096
 pass:play-action shot,WR1,Agility,0.00535
@@ -314,7 +317,6 @@ pass:play-action dig,QB,ArmStrength,0.05502
 pass:play-action dig,QB,DeepAccuracy,0.05648
 pass:play-action dig,QB,Touch,0.00074
 pass:play-action dig,QB,ThrowOnMove,0.01021
-pass:play-action dig,QB,PocketPresence,-0.02187
 pass:play-action dig,QB,Decisions,0.00283
 pass:play-action dig,QB,EyeManipulation,0.03455
 pass:play-action dig,QB,Speed,0.00192
@@ -345,7 +347,6 @@ pass:play-action dig,IOL3,Agility,0.00067
 pass:RB screen,QB,ArmStrength,0.00900
 pass:RB screen,QB,ShortAccuracy,0.00105
 pass:RB screen,QB,Touch,0.00074
-pass:RB screen,QB,PocketPresence,-0.02248
 pass:RB screen,QB,BallCarrierVision,0.00007
 pass:RB screen,RB,Speed,0.02733
 pass:RB screen,RB,Acceleration,0.01185
@@ -393,7 +394,6 @@ pass:speed outs,QB,ShortAccuracy,0.00538
 pass:speed outs,QB,MediumAccuracy,0.00741
 pass:speed outs,QB,Touch,0.00074
 pass:speed outs,QB,ThrowOnMove,0.02948
-pass:speed outs,QB,PocketPresence,-0.00914
 pass:speed outs,QB,Anticipation,0.00067
 pass:speed outs,QB,Speed,0.00166
 pass:speed outs,QB,BallCarrierVision,0.00007
@@ -420,7 +420,7 @@ pass:fades,QB,ArmStrength,0.01647
 pass:fades,QB,DeepAccuracy,0.01651
 pass:fades,QB,Touch,0.00074
 pass:fades,QB,ThrowOnMove,0.00299
-pass:fades,QB,PocketPresence,0.03682
+pass:fades,QB,PocketPresence,0.02113
 pass:fades,QB,Decisions,0.02089
 pass:fades,QB,EyeManipulation,0.01606
 pass:fades,QB,Speed,0.02455
@@ -499,7 +499,7 @@ pass:levels,QB,ShortAccuracy,0.00138
 pass:levels,QB,MediumAccuracy,0.00393
 pass:levels,QB,Touch,0.00074
 pass:levels,QB,ThrowOnMove,0.00635
-pass:levels,QB,PocketPresence,0.02681
+pass:levels,QB,PocketPresence,0.03680
 pass:levels,QB,Anticipation,0.00770
 pass:levels,QB,Speed,0.01050
 pass:levels,QB,Elusiveness,0.00052
@@ -530,7 +530,6 @@ pass:spacing,QB,ShortAccuracy,0.00368
 pass:spacing,QB,MediumAccuracy,0.00235
 pass:spacing,QB,Touch,0.00074
 pass:spacing,QB,ThrowOnMove,0.02638
-pass:spacing,QB,PocketPresence,-0.02091
 pass:spacing,QB,Speed,0.00415
 pass:spacing,QB,Acceleration,0.00335
 pass:spacing,QB,BallCarrierVision,0.00007
@@ -557,7 +556,7 @@ pass:snag,QB,ArmStrength,0.00412
 pass:snag,QB,MediumAccuracy,0.00355
 pass:snag,QB,Touch,0.00074
 pass:snag,QB,ThrowOnMove,0.03551
-pass:snag,QB,PocketPresence,0.05793
+pass:snag,QB,PocketPresence,0.03318
 pass:snag,QB,Decisions,0.01104
 pass:snag,QB,Anticipation,0.00000
 pass:snag,QB,EyeManipulation,-0.00290
@@ -584,7 +583,7 @@ pass:mills,QB,ArmStrength,-0.01237
 pass:mills,QB,DeepAccuracy,0.00574
 pass:mills,QB,Touch,0.00074
 pass:mills,QB,ThrowOnMove,0.00644
-pass:mills,QB,PocketPresence,0.03748
+pass:mills,QB,PocketPresence,0.04398
 pass:mills,QB,Anticipation,-0.00090
 pass:mills,QB,Speed,0.00365
 pass:mills,QB,BallCarrierVision,0.00007
@@ -612,6 +611,7 @@ pass:Y-option,QB,Touch,0.00074
 pass:Y-option,QB,ThrowOnMove,0.00902
 pass:Y-option,QB,Anticipation,0.00503
 pass:Y-option,QB,BallCarrierVision,0.00007
+pass:Y-option,QB,PocketPresence,0.01158
 pass:Y-option,RB,Speed,0.00878
 pass:Y-option,RB,Balance,0.00094
 pass:Y-option,WR1,Agility,0.00113
@@ -636,6 +636,7 @@ pass:Texas,QB,ThrowOnMove,0.00285
 pass:Texas,QB,Decisions,-0.00056
 pass:Texas,QB,Anticipation,0.00234
 pass:Texas,QB,BallCarrierVision,0.00007
+pass:Texas,QB,PocketPresence,0.00073
 pass:Texas,RB,Speed,0.00380
 pass:Texas,RB,Elusiveness,0.00267
 pass:Texas,RB,Balance,0.00192
@@ -654,7 +655,7 @@ pass:slot wheel,QB,ArmStrength,0.05360
 pass:slot wheel,QB,DeepAccuracy,0.00232
 pass:slot wheel,QB,Touch,0.00074
 pass:slot wheel,QB,ThrowOnMove,0.00299
-pass:slot wheel,QB,PocketPresence,0.01198
+pass:slot wheel,QB,PocketPresence,0.01338
 pass:slot wheel,QB,BallCarrierVision,0.00007
 pass:slot wheel,WR1,RouteRunning,0.00465
 pass:slot wheel,WR1,ContestedCatch,0.00912
@@ -771,7 +772,6 @@ pass:RPO slant,IOL3,Agility,0.00067
 pass:TE screen,QB,ArmStrength,0.01031
 pass:TE screen,QB,ShortAccuracy,0.00226
 pass:TE screen,QB,Touch,0.00074
-pass:TE screen,QB,PocketPresence,-0.01028
 pass:TE screen,QB,BallCarrierVision,0.00007
 pass:TE screen,WR1,BlockingInSpace,0.00063
 pass:TE screen,WR2,Agility,0.00002
@@ -807,7 +807,7 @@ fake:slant-flat,IOL3,HandUse,0.00132
 fake:slant-flat,IOL3,Agility,0.00114
 fake:stick,QB,ArmStrength,0.01916
 fake:stick,QB,ShortAccuracy,0.00045
-fake:stick,QB,PocketPresence,0.02441
+fake:stick,QB,PocketPresence,0.02149
 fake:stick,QB,Speed,0.00235
 fake:stick,QB,Elusiveness,0.00040
 fake:stick,RB,Acceleration,-0.00217
@@ -822,6 +822,7 @@ fake:hitches,QB,ArmStrength,0.02146
 fake:hitches,QB,ThrowOnMove,0.00608
 fake:hitches,QB,Speed,0.00091
 fake:hitches,QB,Elusiveness,0.00040
+fake:hitches,QB,PocketPresence,0.01060
 fake:hitches,RB,Balance,0.00007
 fake:hitches,RB,BallSecurity,0.00014
 fake:hitches,RB,RouteRunning,0.00141
@@ -837,7 +838,6 @@ fake:hitches,IOL3,Agility,0.00114
 fake:mesh,QB,ArmStrength,0.00690
 fake:mesh,QB,MediumAccuracy,0.00357
 fake:mesh,QB,ThrowOnMove,0.00403
-fake:mesh,QB,PocketPresence,-0.01032
 fake:mesh,QB,Decisions,-0.00165
 fake:mesh,QB,Elusiveness,0.00040
 fake:mesh,RB,BallSecurity,0.00014
@@ -861,7 +861,6 @@ fake:mesh,IOL3,Agility,0.00114
 fake:smash,QB,ArmStrength,0.04805
 fake:smash,QB,DeepAccuracy,0.05075
 fake:smash,QB,ThrowOnMove,0.00386
-fake:smash,QB,PocketPresence,-0.01403
 fake:smash,QB,EyeManipulation,0.03188
 fake:smash,QB,Speed,0.00038
 fake:smash,QB,Elusiveness,0.00040
@@ -878,7 +877,7 @@ fake:smash,IOL3,Agility,0.00114
 fake:flood,QB,ArmStrength,0.02393
 fake:flood,QB,DeepAccuracy,0.00282
 fake:flood,QB,ThrowOnMove,0.01342
-fake:flood,QB,PocketPresence,-0.00606
+fake:flood,QB,PocketPresence,0.00010
 fake:flood,QB,Decisions,0.01672
 fake:flood,QB,Elusiveness,0.00040
 fake:flood,RB,Agility,0.00093
@@ -901,7 +900,7 @@ fake:flood,IOL3,Agility,0.00114
 fake:curl-flat,QB,ArmStrength,0.03194
 fake:curl-flat,QB,MediumAccuracy,0.00853
 fake:curl-flat,QB,ThrowOnMove,0.01294
-fake:curl-flat,QB,PocketPresence,-0.00155
+fake:curl-flat,QB,PocketPresence,0.01062
 fake:curl-flat,QB,Decisions,0.00600
 fake:curl-flat,QB,EyeManipulation,0.00277
 fake:curl-flat,QB,BallHandling,0.00018
@@ -924,7 +923,7 @@ fake:curl-flat,IOL3,Agility,0.00114
 fake:dagger,QB,ArmStrength,0.04524
 fake:dagger,QB,DeepAccuracy,0.01812
 fake:dagger,QB,ThrowOnMove,0.00995
-fake:dagger,QB,PocketPresence,0.01743
+fake:dagger,QB,PocketPresence,0.01386
 fake:dagger,QB,Decisions,0.00242
 fake:dagger,QB,EyeManipulation,-0.00096
 fake:dagger,QB,Speed,0.00570
@@ -938,7 +937,7 @@ fake:dagger,OT1,Weight,0.00005
 fake:dagger,IOL3,HandUse,0.00132
 fake:dagger,IOL3,Agility,0.00114
 fake:four verticals,QB,DeepAccuracy,0.02198
-fake:four verticals,QB,PocketPresence,0.01119
+fake:four verticals,QB,PocketPresence,0.02201
 fake:four verticals,QB,EyeManipulation,-0.00039
 fake:four verticals,QB,Elusiveness,0.00040
 fake:four verticals,RB,BallSecurity,0.00014
@@ -956,7 +955,6 @@ fake:four verticals,IOL3,Agility,0.00114
 fake:Y-cross,QB,ArmStrength,0.00483
 fake:Y-cross,QB,DeepAccuracy,0.03633
 fake:Y-cross,QB,ThrowOnMove,0.01728
-fake:Y-cross,QB,PocketPresence,-0.00406
 fake:Y-cross,QB,Speed,0.00137
 fake:Y-cross,QB,Elusiveness,0.00040
 fake:Y-cross,RB,BallSecurity,0.00014
@@ -976,7 +974,7 @@ fake:Y-cross,IOL3,PassBlocking,0.00096
 fake:Y-cross,IOL3,HandUse,0.00132
 fake:Y-cross,IOL3,Agility,0.00114
 fake:RB screen,QB,ShortAccuracy,0.00069
-fake:RB screen,QB,PocketPresence,-0.02994
+fake:RB screen,QB,PocketPresence,0.00348
 fake:RB screen,QB,Elusiveness,0.00040
 fake:RB screen,RB,Speed,0.03677
 fake:RB screen,RB,Acceleration,0.02223
@@ -1011,7 +1009,7 @@ fake:bubble screen,IOL3,Agility,0.00114
 fake:speed outs,QB,ArmStrength,0.04822
 fake:speed outs,QB,MediumAccuracy,0.01863
 fake:speed outs,QB,ThrowOnMove,0.00410
-fake:speed outs,QB,PocketPresence,0.00035
+fake:speed outs,QB,PocketPresence,0.00434
 fake:speed outs,QB,Decisions,-0.00001
 fake:speed outs,QB,Elusiveness,0.00040
 fake:speed outs,RB,BallSecurity,0.00014
@@ -1042,7 +1040,6 @@ fake:fades,IOL3,HandUse,0.00132
 fake:fades,IOL3,Agility,0.00114
 fake:drive,QB,ArmStrength,0.00276
 fake:drive,QB,MediumAccuracy,0.00099
-fake:drive,QB,PocketPresence,-0.01562
 fake:drive,QB,Speed,0.00016
 fake:drive,QB,Elusiveness,0.00040
 fake:drive,RB,BallSecurity,0.00014
@@ -1062,7 +1059,6 @@ fake:drive,IOL3,Agility,0.00114
 fake:shallow cross,QB,MediumAccuracy,0.00202
 fake:shallow cross,QB,DeepAccuracy,0.00131
 fake:shallow cross,QB,ThrowOnMove,0.00510
-fake:shallow cross,QB,PocketPresence,-0.02363
 fake:shallow cross,QB,Speed,0.00152
 fake:shallow cross,QB,Elusiveness,0.00040
 fake:shallow cross,RB,BallSecurity,0.00014
@@ -1087,7 +1083,6 @@ fake:shallow cross,IOL3,Agility,0.00114
 fake:levels,QB,MediumAccuracy,0.00156
 fake:levels,QB,DeepAccuracy,0.00082
 fake:levels,QB,ThrowOnMove,0.00792
-fake:levels,QB,PocketPresence,-0.02438
 fake:levels,QB,Decisions,0.00272
 fake:levels,QB,Speed,0.00007
 fake:levels,QB,Elusiveness,0.00040
@@ -1115,7 +1110,7 @@ fake:levels,IOL3,HandUse,0.00132
 fake:levels,IOL3,Agility,0.00114
 fake:spacing,QB,ArmStrength,0.01265
 fake:spacing,QB,QuickRelease,0.00010
-fake:spacing,QB,PocketPresence,0.01715
+fake:spacing,QB,PocketPresence,0.01887
 fake:spacing,QB,Anticipation,0.00129
 fake:spacing,QB,BallHandling,0.00335
 fake:spacing,QB,Speed,0.00538
@@ -1133,7 +1128,7 @@ fake:spacing,IOL3,Agility,0.00114
 fake:snag,QB,ArmStrength,0.02296
 fake:snag,QB,DeepAccuracy,0.01321
 fake:snag,QB,ThrowOnMove,0.00877
-fake:snag,QB,PocketPresence,0.01553
+fake:snag,QB,PocketPresence,0.01582
 fake:snag,QB,Decisions,0.02435
 fake:snag,QB,Anticipation,0.00066
 fake:snag,QB,EyeManipulation,0.02366
@@ -1151,7 +1146,6 @@ fake:snag,IOL3,Agility,0.00114
 fake:mills,QB,ArmStrength,-0.00667
 fake:mills,QB,DeepAccuracy,0.03017
 fake:mills,QB,ThrowOnMove,0.00761
-fake:mills,QB,PocketPresence,-0.00802
 fake:mills,QB,Decisions,-0.00955
 fake:mills,QB,Speed,0.00114
 fake:mills,QB,Elusiveness,0.00040
@@ -1178,7 +1172,7 @@ fake:mills,IOL3,Agility,0.00114
 fake:Y-option,QB,ArmStrength,0.00776
 fake:Y-option,QB,DeepAccuracy,0.00165
 fake:Y-option,QB,ThrowOnMove,0.00502
-fake:Y-option,QB,PocketPresence,-0.00390
+fake:Y-option,QB,PocketPresence,0.00727
 fake:Y-option,QB,Decisions,0.00242
 fake:Y-option,QB,Speed,0.00179
 fake:Y-option,QB,Elusiveness,0.00040
@@ -1196,7 +1190,7 @@ fake:Y-option,IOL3,PassBlocking,0.00005
 fake:Y-option,IOL3,HandUse,0.00132
 fake:Y-option,IOL3,Agility,0.00114
 fake:Texas,QB,ThrowOnMove,0.00023
-fake:Texas,QB,PocketPresence,-0.01029
+fake:Texas,QB,PocketPresence,0.00298
 fake:Texas,QB,Elusiveness,0.00040
 fake:Texas,RB,Speed,0.01080
 fake:Texas,RB,Acceleration,0.00925
@@ -1251,7 +1245,6 @@ fake:tunnel screen,OT1,Weight,-0.00004
 fake:tunnel screen,IOL3,HandUse,0.00132
 fake:tunnel screen,IOL3,Agility,0.00114
 fake:TE screen,QB,ArmStrength,-0.01075
-fake:TE screen,QB,PocketPresence,-0.03043
 fake:TE screen,QB,Elusiveness,0.00040
 fake:TE screen,RB,BallSecurity,0.00014
 fake:TE screen,WR3,Agility,0.00445
@@ -1724,7 +1717,7 @@ group:11:pass,QB,ShortAccuracy,0.00002
 group:11:pass,QB,MediumAccuracy,0.00176
 group:11:pass,QB,DeepAccuracy,0.00644
 group:11:pass,QB,ThrowOnMove,0.00802
-group:11:pass,QB,PocketPresence,0.01152
+group:11:pass,QB,PocketPresence,0.02043
 group:11:pass,QB,Anticipation,0.00175
 group:11:pass,QB,EyeManipulation,0.00308
 group:11:pass,QB,Speed,0.00794
@@ -1789,7 +1782,7 @@ group:12:pass,QB,ShortAccuracy,0.00002
 group:12:pass,QB,MediumAccuracy,0.00176
 group:12:pass,QB,DeepAccuracy,0.00116
 group:12:pass,QB,ThrowOnMove,0.00752
-group:12:pass,QB,PocketPresence,0.01678
+group:12:pass,QB,PocketPresence,0.02043
 group:12:pass,QB,Decisions,0.00172
 group:12:pass,QB,Anticipation,0.00175
 group:12:pass,QB,Speed,0.00794
@@ -1850,7 +1843,7 @@ group:13:pass,QB,ShortAccuracy,0.00002
 group:13:pass,QB,MediumAccuracy,0.00176
 group:13:pass,QB,DeepAccuracy,0.00042
 group:13:pass,QB,ThrowOnMove,0.01414
-group:13:pass,QB,PocketPresence,0.01870
+group:13:pass,QB,PocketPresence,0.02043
 group:13:pass,QB,Decisions,0.01237
 group:13:pass,QB,Anticipation,0.00175
 group:13:pass,QB,Speed,0.00794
@@ -1914,7 +1907,7 @@ group:21:pass,QB,ArmStrength,0.01387
 group:21:pass,QB,ShortAccuracy,0.00002
 group:21:pass,QB,MediumAccuracy,0.00176
 group:21:pass,QB,DeepAccuracy,0.00708
-group:21:pass,QB,PocketPresence,0.01691
+group:21:pass,QB,PocketPresence,0.02043
 group:21:pass,QB,Anticipation,0.00175
 group:21:pass,QB,Speed,0.00794
 group:21:pass,QB,Elusiveness,0.00120
@@ -1973,7 +1966,7 @@ group:22:pass,QB,ArmStrength,0.01387
 group:22:pass,QB,ShortAccuracy,0.00002
 group:22:pass,QB,MediumAccuracy,0.00176
 group:22:pass,QB,ThrowOnMove,0.01143
-group:22:pass,QB,PocketPresence,0.00562
+group:22:pass,QB,PocketPresence,0.02043
 group:22:pass,QB,Decisions,0.00728
 group:22:pass,QB,Anticipation,0.00175
 group:22:pass,QB,Speed,0.00794
@@ -2036,7 +2029,7 @@ group:10:pass,QB,ShortAccuracy,0.00002
 group:10:pass,QB,MediumAccuracy,0.00176
 group:10:pass,QB,DeepAccuracy,0.00553
 group:10:pass,QB,ThrowOnMove,0.00472
-group:10:pass,QB,PocketPresence,0.01202
+group:10:pass,QB,PocketPresence,0.02043
 group:10:pass,QB,Decisions,0.00329
 group:10:pass,QB,Anticipation,0.00175
 group:10:pass,QB,Speed,0.00794
@@ -2085,7 +2078,7 @@ sit:short,IOL3,Weight,0.00006
 sit:third,QB,ArmStrength,0.00071
 sit:third,QB,MediumAccuracy,0.00013
 sit:third,QB,ThrowOnMove,0.00050
-sit:third,QB,PocketPresence,-0.00013
+sit:third,QB,PocketPresence,0.00039
 sit:third,QB,Speed,0.00042
 sit:third,RB,RouteRunning,0.00035
 sit:third,WR1,ContestedCatch,0.00001

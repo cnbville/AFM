@@ -176,7 +176,7 @@ fn snap(w: &World, class: i32) -> std::collections::HashMap<u32, Snap> {
 fn play(path: &str) {
     use afm_engine::calendar::Date;
     let t = std::time::Instant::now();
-    let mut w = afm_engine::save::read_world(std::path::Path::new(path)).expect("read the world");
+    let mut w = afm_engine::save::open_world(std::path::Path::new(path)).expect("read the world");
     w.options.engine_from = Some(2100);
     let start = w.today;
     // The class whose summer is ahead: its senior season starts this fall.

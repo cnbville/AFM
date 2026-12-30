@@ -119,7 +119,7 @@ struct Year {
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let t0 = Instant::now();
-    let mut w = afm_engine::save::read_world(Path::new(&a[1])).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(&a[1])).expect("read the world");
     eprintln!("read in {:.0} s, {:?}", t0.elapsed().as_secs_f64(), w.today);
     if a.get(3).map(String::as_str) != Some("engine") {
         w.options.engine_from = Some(2100);

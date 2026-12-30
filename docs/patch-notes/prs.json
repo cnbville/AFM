@@ -9292,6 +9292,65 @@
   "title": "College teams convert third downs more like real ones",
   "tldr": "College offenses stay on the field longer. Coaches throw on third and long the way real ones do, and a surprise run there finally finds room."
  },
+ "1738": {
+  "auto": false,
+  "bullets": [],
+  "h": "2c467d83d5b3",
+  "look": "",
+  "players": false,
+  "title": "Test: a commitment's letter may be the day's list",
+  "tldr": ""
+ },
+ "1739": {
+  "auto": false,
+  "bullets": [
+   "New long deals come with a big signing bonus and a small first-year salary, so they count about half their yearly price on this year's cap.",
+   "Clubs restructure contracts in March to make room for a starter they want.",
+   "Clubs look at next year's cap before they sign a long deal.",
+   "An agent's first offer to you is written the same way."
+  ],
+  "h": "436fa1350e84",
+  "look": "the cap hits of a deal you're offered, year by year.",
+  "players": true,
+  "title": "NFL clubs find the room for good starters in March",
+  "tldr": "NFL free agency moves in March now. Clubs write contracts the way real ones do, so they can afford good starters in the first days instead of in May."
+ },
+ "1741": {
+  "auto": false,
+  "bullets": [],
+  "h": "cd3673378541",
+  "look": "",
+  "players": false,
+  "title": "Gen 2 fine-tuning, round two: the report and its tools",
+  "tldr": ""
+ },
+ "1742": {
+  "auto": false,
+  "bullets": [
+   "He reads how long he has before the rush gets there, so he stays in a good pocket and moves only when he must.",
+   "He slips the man who gets to him far more often than a passer who panics.",
+   "He no longer throws plays away he still had time for.",
+   "A passer with poor pocket presence bails from men who aren't coming and gets caught by those who are."
+  ],
+  "h": "77c763dbb77e",
+  "look": "your quarterback's Pocket Presence on the Attributes tab, and his sacks under pressure.",
+  "players": true,
+  "title": "Pocket Presence wins you games",
+  "tldr": "A quarterback with real pocket presence now makes your offense better. Look for one if your line leaks."
+ },
+ "1743": {
+  "auto": false,
+  "bullets": [
+   "Before, it brought along two years of cap room from before it played, almost three times the cap.",
+   "It could outbid every other club in its first spring.",
+   "It now builds with the same cap as everyone else."
+  ],
+  "h": "ed7498513025",
+  "look": "a new club's cap page in its first March.",
+  "players": true,
+  "title": "A new NFL expansion club starts with a normal cap; report on starters signed in March",
+  "tldr": "A new NFL expansion club now starts with a normal salary cap."
+ },
  "318": {
   "auto": true,
   "bullets": [],

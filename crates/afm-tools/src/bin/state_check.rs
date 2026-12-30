@@ -23,7 +23,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "world") {
         let path = args.get(1).expect("a world file");
-        let w = afm_engine::save::read_world(std::path::Path::new(path)).expect("the world loads");
+        let w = afm_engine::save::open_world(std::path::Path::new(path)).expect("the world loads");
         report(&w, true);
         return;
     }

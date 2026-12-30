@@ -84,7 +84,7 @@ fn main() {
         }
         w
     } else {
-        afm_engine::save::read_world(Path::new(first)).expect("read the world file")
+        afm_engine::save::open_world(Path::new(first)).expect("read the world file")
     };
     println!("{:?}; shares of the roster in percent, (real)", w.today);
     let (mut men, mut changed, mut spot) = (0usize, 0usize, 0usize);

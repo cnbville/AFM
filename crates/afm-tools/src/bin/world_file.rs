@@ -12,7 +12,7 @@ fn main() {
     let meta = afm_engine::save::read_meta(path).expect("read the header");
     println!("{meta:?}");
     let t = Instant::now();
-    let mut w = afm_engine::save::read_world(path).expect("read the world");
+    let mut w = afm_engine::save::open_world(path).expect("read the world");
     println!(
         "loaded in {:.0}s: {:?}, year {}, people {}, alumni {}, coaches {}, high schools {}, programs {}, memory {}",
         t.elapsed().as_secs_f64(),

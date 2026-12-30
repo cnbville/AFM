@@ -1,0 +1,107 @@
+{
+ "source": "nflverse-data releases: play by play, participation (Next Gen Stats), FTN charting",
+ "made_by": "data/real-world/scripts/sack_avoiders.py",
+ "use": "the Pocket Presence lane: a check, never in-game tuning",
+ "seasons": "2023-2025 regular seasons, passer seasons of 250+ charted dropbacks, odd weeks against even",
+ "passer_seasons": 107,
+ "dropbacks_a_game": 34.97,
+ "step": 0.0344,
+ "a_step_fewer_sacks_a_pressure": {
+  "sacked, of pressured dropbacks": {
+   "mean": 0.2156,
+   "moves": -0.0344,
+   "low": -0.0458,
+   "high": -0.0204
+  },
+  "pressured, of dropbacks": {
+   "mean": 0.3008,
+   "moves": -0.0081,
+   "low": -0.024,
+   "high": 0.0065
+  },
+  "sacked, of dropbacks": {
+   "mean": 0.0651,
+   "moves": -0.0127,
+   "low": -0.0169,
+   "high": -0.0075
+  },
+  "scrambles, of pressured dropbacks": {
+   "mean": 0.0716,
+   "moves": -0.0102,
+   "low": -0.0285,
+   "high": 0.0036
+  },
+  "thrown away, of pressured dropbacks": {
+   "mean": 0.0896,
+   "moves": 0.0055,
+   "low": -0.0083,
+   "high": 0.0182
+  },
+  "out of the pocket, of pressured dropbacks": {
+   "mean": 0.3475,
+   "moves": 0.0088,
+   "low": -0.0262,
+   "high": 0.0457
+  },
+  "out of the pocket, of clean dropbacks": {
+   "mean": 0.1134,
+   "moves": 0.0014,
+   "low": -0.0123,
+   "high": 0.0153
+  },
+  "completed under pressure, throws not thrown away": {
+   "mean": 0.5406,
+   "moves": 0.0194,
+   "low": -0.004,
+   "high": 0.0472
+  },
+  "picked under pressure, of throws": {
+   "mean": 0.0304,
+   "moves": -0.0051,
+   "low": -0.0136,
+   "high": 0.0022
+  },
+  "seconds to throw": {
+   "mean": 2.6561,
+   "moves": 0.0296,
+   "low": -0.0167,
+   "high": 0.0855
+  },
+  "seconds to throw under pressure": {
+   "mean": 3.3426,
+   "moves": 0.0415,
+   "low": -0.0877,
+   "high": 0.1895
+  },
+  "air yards": {
+   "mean": 7.8188,
+   "moves": 0.1057,
+   "low": -0.2802,
+   "high": 0.4939
+  },
+  "expected points a pressured dropback": {
+   "mean": -0.3483,
+   "moves": 0.0771,
+   "low": 0.0182,
+   "high": 0.1269
+  },
+  "expected points a pressured dropback, not sacked": {
+   "mean": -0.0566,
+   "moves": 0.0309,
+   "low": -0.029,
+   "high": 0.0937
+  },
+  "expected points a clean dropback": {
+   "mean": 0.2056,
+   "moves": 0.0223,
+   "low": -0.0136,
+   "high": 0.0587
+  },
+  "expected points a dropback": {
+   "mean": 0.0403,
+   "moves": 0.0444,
+   "low": 0.0119,
+   "high": 0.077
+  }
+ }
+}

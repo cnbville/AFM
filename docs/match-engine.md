@@ -8360,7 +8360,7 @@ The question: the NFL's pass rush got home too soon. Passers threw after 2.49 se
 - NFL yards a carry read 4.68 (real 4.51), partly the extra scrambles.
 - Bootlegs are about 5% of play action (real about a fifth).
 - Passers who leave the pocket throw it away a little too often, and are seldom hit out there.
-- Pocket Presence pays a passer the wrong way, as it did before this: more of it slightly costs his team in five of the six systems (`data/fit_values.csv`; the value tables, measured before this, read the same).
+- Pocket Presence paid a passer the wrong way, as it did before this. Fixed 2026-12-30 ("Pocket Presence pays", below).
 
 **Test:** `crates/afm-tools-tests/tests/rush_timing.rs`. **Tool:** `rush_check <nfl|fbs|fcs|hs>`. **Real numbers:** `data/real-world/scripts/rush_timing.py`.
 
@@ -8499,3 +8499,58 @@ All sizes proposed, not confirmed.
 **Tables refitted on it:** the usual man's jobs for Open development (`job_mix fit`), and for the Data section the expected pass model (`xpass_fit 600`: FBS teams drop back on 52.3% of snaps, the old weights said 49.1%) and the fourth-down, kicking and win expectancy tables (`decide_fit 1500 1`: a third or fourth and 5 at the FBS converts 47%, the old table 45%).
 
 **Test:** `crates/afm-engine/src/tests/college_third_down.rs`. **Real numbers:** `college_scrambles.py`, `run_on_passing_downs.py`, `college_situations.py`.
+
+## Pocket Presence pays (2026-12-30)
+
+The question: a passer with more Pocket Presence slightly hurt his team. It came up in "The rush gets there when a real one does" and was true before it. Every size below is proposed, not confirmed.
+
+**What real pocket skill is worth** (`data/real-world/sack_avoiders.json`: 107 passer seasons of 250 dropbacks or more, 2023-25; his odd weeks sort him, his even weeks are read, so luck stays out). One real step (from an average passer to one in six) moves:
+
+| One step better at not being sacked | Real |
+|---|---|
+| Sacks per 100 pressured dropbacks | 3.4 fewer (sure to 2.0 to 4.6) |
+| Sacks per 100 dropbacks | 1.3 fewer |
+| Expected points a dropback | +0.044 (0.012 to 0.077) |
+| Pressured, scrambles, throwaways, time to throw, clean dropbacks | nothing past luck |
+
+So a real good pocket passer doesn't run more, throw it away more or give up clean pockets. He has the same time and gets more out of it.
+
+**The causes, each where it starts.**
+
+1. **The rating made him act sooner, not judge better.** A passer 15 points over the typical starter left his spot for a rusher 1.85 seconds away (typical 1.1), and gave the play up with the rush 0.65 seconds away (typical 0.35). He left good pockets and threw away plays he had time for: 8.7% scrambles and 8.1% throwaways (typical 5.0% and 4.0%). That ate the sacks he saved. Now every passer acts at the same time before the rush gets there, and Pocket Presence is how truly he reads that time: each rusher looks nearer or farther off than he is, by about 35% for the typical starter, 15% for one 15 points better and 90% for one 15 points worse (`TIME_MISREAD`, `TIME_FEEL`, `read_time`). A poor one bails from a man who is not coming and stands there for one who is.
+2. **With a rusher on him the rating hardly counted.** One step took 1 sack off 100 pressures in the duel with the man who has a hand on him, once the first cause's early exits were gone. Slipping that man now reads four times as much of it (`POCKET_ESCAPE` 0.5 to 2.0), about the level's typical starter.
+
+The level's own numbers were held with what every passer shares: when he gives it up (`AWAY_SEE` 0.45), how often he runs (`RUN_CHANCE` 2.4), the rusher's reach and the slip (`GRAB_REACH` 2.2, `SPIN_OUT` -3.4).
+
+**One passer 15 points under, at and 15 over the typical starter** (`ab_check qb_pocket`; the NFL 4,000 games an arm, FBS and high school 2,000; before 1,000):
+
+| | NFL before | NFL now | FBS before | FBS now | HS before | HS now |
+|---|---|---|---|---|---|---|
+| Sacks per 100 pressured dropbacks | 34.5 / 28.9 / 22.6 | 32.8 / 28.6 / 21.4 | 38.8 / 30.5 / 23.6 | 35.1 / 31.1 / 20.4 | 40.0 / 28.5 / 18.0 | 35.2 / 28.3 / 14.3 |
+| Scrambles per 100 dropbacks | 1.9 / 5.0 / 8.7 | 2.7 / 4.7 / 7.6 | 1.3 / 3.5 / 6.5 | 2.0 / 3.4 / 5.8 | 1.7 / 4.6 / 8.3 | 2.7 / 4.4 / 7.8 |
+| Throwaways per 100 dropbacks | 1.2 / 4.0 / 8.1 | 2.5 / 3.6 / 4.6 | 1.0 / 3.2 / 7.6 | 2.2 / 3.1 / 4.1 | 1.6 / 4.0 / 8.7 | 3.3 / 4.1 / 4.5 |
+| Expected points a dropback | 0.001 / 0.025 / 0.020 | 0.011 / 0.031 / 0.067 | 0.007 / 0.045 / 0.023 | 0.019 / 0.038 / 0.077 | -0.109 / -0.036 / -0.017 | -0.083 / -0.034 / 0.040 |
+
+- **It pays on both sides of typical now.** One real step (5.6 points of the rating) is worth about 0.4 points a game in the NFL; the good half paid nothing or less before.
+- The gain is in the pressured dropbacks. Clean ones are where they were, as for real passers.
+
+**Whole games held** (12 test leagues of 1,000 games a level, `docs/engine-baseline.md`):
+
+| A team game | NFL before | Now | Real | FBS before | Now | Real | FCS before | Now | Real | HS before | Now | Real |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Points | 23.3 | 23.3 | 22.5 | 27.5 | 27.5 | 27.0 | 27.8 | 28.0 | 26.3 | 24.6 | 24.5 | 25.2 |
+| Sacks | 2.35 | 2.31 | 2.41 | 2.18 | 2.11 | 2.00 | 2.07 | 2.01 | 1.82 | 1.84 | 1.79 | 1.08 |
+| Scrambles | 1.98 | 1.81 | 1.84 | 1.29 | 1.27 |  | 1.24 | 1.19 |  | 1.10 | 1.11 |  |
+| Completed | 64.7% | 64.9% | 64.9% | 59.0% | 59.0% | 60.6% | 58.3% | 58.3% | 59.4% | 56.9% | 56.4% | 56.3% |
+| Yards a pass | 6.90 | 6.88 | 7.09 | 7.16 | 7.13 | 7.29 | 7.04 | 7.03 | 7.04 | 7.19 | 7.12 | 7.85 |
+
+**Tried and not built.** Giving the play up only when his time is out (no change). Staying in the pocket whenever a step up would do (it took the gain away). No feel for a rusher he can't see (flatter, worth the same, and the rating lost its other half).
+
+**Tables measured again for this one rating:** the scheme fit (`fit_check values fbs 60000 151 <out> QB1` and `option fbs 60000`) and what each call gains from it (`call_values roster 100000`). Ten points of it are worth 0.4 to 0.8 points a game in the five common offenses (-0.3 to 0.0 before) and 0.2 in the option (-0.1). The value tables measure themselves again at night.
+
+**Left.**
+
+- A better pocket passer still scrambles more than a poor one; real ones don't, past luck.
+- High school passers are sacked 1.8 times a team game, real 1.1, as before.
+
+**Tests:** `qb_pocket` in `crates/afm-tools-tests/tests/ab_direction.rs`. **Tool:** `ab_check qb_pocket <nfl|fbs|hs>`. **Real numbers:** `data/real-world/scripts/sack_avoiders.py`.

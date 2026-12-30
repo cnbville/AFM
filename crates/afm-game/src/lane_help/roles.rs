@@ -331,7 +331,7 @@ pub(super) fn roles(a: Attr) -> Vec<Role> {
         ],
         PocketPresence => vec![r(
             QBS,
-            "Feels rushers he can't see, sees pressure sooner, adds to his clock and to his sack escape.",
+            "Feels rushers he can't see, reads how long he has before each one gets there, and slips the man who does.",
             "feeling the rush",
         )],
         BallHandling => vec![
