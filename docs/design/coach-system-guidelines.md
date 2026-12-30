@@ -4,12 +4,12 @@ Cain is designing the coach system himself ("recruiting re-design", thread "Desi
 
 **Rule: never build on or refer to the old coach rating system.** Cain rejected it. Everything listed under "Replaced" below is history, not a base.
 
-## Status (as of 2026-12-15)
+## Status (as of 2026-12-30)
 
-- **2026-12-04: Cain sets every effect himself.** Claude proposes no effects, sizes or mechanics for the attributes unless he asks.
-- **Attributes so far:** Recruiting and Relationships are Cain's own. Claude listed ten more as names with a one-line scope each; Cain has **not confirmed** them (proposed, not confirmed): Development, Evaluation, Scheme, Preparation, Game day, Discipline, Motivation, Staff, Roster management, Program building. Health (the weight room, practice load, injuries) is a possible addition, also not confirmed.
-- **Nothing is built.** No code reads these guidelines yet. The effects of each attribute are still to be decided by Cain, applying guidelines 1 to 4 below.
-- **Replaced (rejected by Cain):** `docs/design/coach-ratings-earned.md` (the earn-by-doing archetype ladder, version 5, and its lanes RE-bug and RE0 to RE9) and `docs/coach-check.md` (the measure of that system). They stay in the repo for history and carry a banner. The code that lane RE-bug and RE0 built (`world/seat.rs`, `Me`, `Setup`, `coach_check`) is the current game, not the new design; the new design does not build on it.
+- **Built:** the ten attributes every coach has and the first archetype, the Headhunter, with his two abilities (`docs/design/headhunter.md`; how it works in `docs/reference/how-it-works/coach-attributes.md`). Cain, 2026-12-30: "I like the idea and i'm fine with implementing it now and removing the old [...] i'll eventually finetune it or change it."
+- **Every size sits in one file**, `crates/afm-engine/src/world/ten/sizes.rs`, for him to tune. All of them are proposed, not confirmed.
+- **Still to come:** the five other archetypes (Heartbeat, Architect, Icon, Film Rat, Taskmaster). They are agreed as archetypes, their abilities are not.
+- **Replaced and removed from the game:** the coach ratings before it (seventeen for every coach, four more for yours), the roads' locked ratings and points, the lesson points, `coach_check` and the plan built on them (`docs/design/coach-ratings-earned.md`, kept for history).
 
 ## Cain's guidelines, word for word
 

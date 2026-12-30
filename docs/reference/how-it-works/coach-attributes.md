@@ -1,0 +1,68 @@
+# The ten coach attributes and the Headhunter: how it works today
+
+Checked against main at 6b4fbc5 on 2026-12-30, with the ten attributes built over it, before they merged.
+
+The design with Cain's rules is `docs/design/headhunter.md`. The code is `crates/afm-engine/src/world/ten/`; the page is Coach development (`crates/afm-game/src/lane_coach.rs`, `app/ui/screens/coachdev.js`). Every size is in `world/ten/sizes.rs`, proposed, not confirmed.
+
+## Quick answers
+
+- Which attributes does a coach have? Ten, 1-20, the same for you, your assistants and every rival: Evaluation, Relationships, Negotiation, Player Development, Leadership, Scheme, Preparation, Adjustments, Game Management, Discipline (`ten/mod.rs`, `Attr`, `Ability`).
+- What is ordinary? 10 (`sizes::ORDINARY`). 5 is weak, 16 is rare.
+- Is there a recruiting attribute? No. What a coach brings to recruiting is half Relationships, a quarter Evaluation, a quarter Negotiation (`Ability::recruiting`).
+- How well does he call plays? As well as his Scheme (`Ability::calling`).
+- How do mine grow? By what you do, every Monday (`growth::week`). Never by your age. They fall with age like anyone's (`Coach::age_one_year`).
+- How do other coaches' grow? Once a year, by age and job (`Coach::pace`; [staff-and-coaches.md](staff-and-coaches.md), "Ageing and learning").
+- What is an archetype? Where you start in the ten, and two abilities nobody else can learn (`ten/archetype.rs`). One is built, the Headhunter. Without one you start at 10 in all ten.
+- Do other coaches have archetypes? No.
+- Where do I pick it? At the start of a career. A career from before 2026-12-30 picks once on Coach development, and its ten stay where they are (`archetype::choose`).
+- What became of an older career's ratings? They turn into the ten on the first load (`ten/old.rs`, `settle`): Leadership from motivation, Player Development from the mean of the eight rooms, Scheme from scheme and your play calling, Adjustments from your in-game adaptation, Negotiation from your negotiating; the network is `Coach::contacts`, no attribute. The other coaches' files read the same way.
+
+## What each one does
+
+A size a man can see counts from an ordinary 10. A size that would move a whole league is read against the level's typical head coach (`ten::typical_head`: NFL 15, FBS 14, FCS 13, small colleges 12, high school 9), so no level's games drift because its coaches are better. One more point is worth the same everywhere.
+
+- **Evaluation**: how wrong his read of a man is, (20 − E) points of ten against an ordinary coach's (`sizes::misread`). Players: every read of his own (film, practice, the portal, walk-ons, a room at a position) misses by it (`scouting/readers.rs`, `portal_room.rs`). Coaches: how wide your read of them is (`folk/coach_look.rs`).
+- **Relationships**: 11 − 0.5 R weeks until a man trusts him (`sizes::weeks_to_trust`). Everything that wins a man's trust in you wins 6 / those weeks of it (`ten::trust_won`; talks, team talks, meetings, the talk mind); bonds grow by the same (`folk/bonds.rs`). What you break breaks as fast for anybody.
+- **Negotiation**: 2% off a man's price a point (`sizes::price`). College: a dollar from you is worth 1 / price to every player who weighs it (`ten::said`; recruits, transfers, raises). NFL: he asks you for less and hears more in your offer (`front_office/nfl.rs`, `pro/market.rs`, `ten::said_pro`). Every college head coach has it against his level's typical man; other NFL clubs bargain by their general manager's own skill.
+- **Player Development**: every skill's growth in a year × (1 + `GROWS` × his points over the level's typical head coach) (`ten::develops`, `sizes::growth`, `development.rs`). The body's growth is the weight room's.
+- **Leadership**: 17 − L days until a loss is behind the team (`sizes::days_over_a_loss`, `folk/season_mood.rs`); until then it weighs `LOSS_WEIGHS` on the season's feel. It also moves how a talk lands and trust a year.
+- **Scheme**: 2 + S of his 22 starters fit what he runs (`sizes::starters_that_fit`). Against the level's typical coach each point makes one more man, the best fits first, play `FIT_POINTS` better on his skills and reads, never his body; each point short costs one (`ten/field.rs`, `Bench::coached`). And how well he calls plays.
+- **Preparation**: how many of the opponent's 20 favorite plays the staff knows before the kickoff, with a part of each coordinator's and the film rooms' (`Bench::film`; [play-calling.md](play-calling.md)).
+- **Adjustments**: when his staff has the answer to what hurts it, about minute 70 − 4 A (`sizes::answers_at`), through the callers' adaptation (`Bench::caller`).
+- **Game Management**: how often the advice on your screen is right in a hard decision, 3 + G of 20 (`sizes::advice_right`; hard: the two best choices within `HARD` of a win); an AI coach decides by the same (`game/flow.rs`).
+- **Discipline**: half a flag less a game a point, against the level's typical coach (`sizes::flags`, `Staff::flags`).
+
+## How you grow
+
+- What you do yourself counts into the week in the one attribute it works: film into Evaluation, a talk into Relationships, an offer you set into Negotiation (`crates/afm-game/src/learn.rs`, `WORK`, for the game's commands; `growth::meeting` for the meetings you hold; `growth::lived` for stories and ambitions).
+- Each Monday a full week's learning (`WEEK_LEARNS`) is split over the ten by what you did, so all ten never grow at once. The same thing over and over stops counting (`WEEK_ONE`), and each more piece of work on one attribute teaches less (`WEEK_FULL`). What your staff did for you still teaches you a little of everything (`WEEK_BASE`).
+- The last points come slowest (`growth::room`). Out of work a week teaches a third.
+- @@WEEKS@@
+- Coach development shows each week's gains and the work behind them (`Learning::weeks`), where you started, where the season started and today.
+
+## The Headhunter
+
+He starts at Evaluation 14, Relationships 14, Negotiation 13, Player Development 10, Leadership 11, Scheme 7, Preparation 10, Adjustments 9, Game Management 6, Discipline 10 (`sizes::HEADHUNTER_START`). His abilities are in `ten/headhunter.rs`. They work where you hold a job in college or the NFL; an assistant's reach the men of his side or room; at a high school they wait.
+
+- **First Call, college**: `FIRST_CALL` (0.07) of appeal for you with every 3- and 4-star, recruit or transfer, from your school's state and the states around it (`lean`, `transfer_lean`). It only adds. Every Monday up to three of them who are free and have no offer from you call you, each a lead on Ground (`callers`). From ten signed: the whole country. From five of those with all-conference honors or a Pro Bowl since: each who gives you his word brings a teammate, a 3-star or better from his school or within 60 miles, a 5-star too, who weighs you by `BRINGS` more (`brings`).
+- **First Call, NFL**: `FIRST_CALL_NFL` (4%) more in your offer's worth to a free agent who started eight games or more last season and was let go; from ten signed also one whose deal ran out (`offer_lean`). From five who became Pro Bowlers: once a season, while trades are open, a Pro Bowler of the last two seasons asks his club to trade him to you; it listens to you and he goes nowhere else (`star_asks`, `pro/asks.rs`).
+- **Not Signed Yet, college**: a recruit's word to another school holds `LISTENS` (65%) less against you once something went wrong there since he gave it: its head coach, his coordinator or his position coach left, or another man at his position said yes to it (`Shake`, `lean`). From five won this way every one of them listens.
+- **Not Signed Yet, NFL**: a man who agreed with another club and hasn't signed takes your offer when it trails his by less than `LISTENS_NFL` (`sways`), on the same terms.
+- **A yes on the spot**: once one of those you won was a 5-star or a Pro Bowler, once a year you may take one man's yes at once, from his file (`on_the_spot`, the game's `coach_spot`, a big action that asks first).
+- The upgrades are counted from what the abilities won you, never stored (`Hunter::first`, `Hunter::second`); a letter says it the week you earn one.
+
+## Measured
+
+`cargo run --release --bin ten_check -- weeks | grow | world <file> | field <file> [games] [nfl|fbs] | pull <file> [program] | play <file> <days> <who> [program]`.
+
+@@MEASURED@@
+
+## Where the knobs are
+
+- `crates/afm-engine/src/world/ten/sizes.rs`: every size on this page, in one place.
+- `ten::typical_head` reads `game::rules::coach_norm`: the level's typical head coach.
+- `crates/afm-game/src/learn.rs`, `WORK`: what each thing you do is worth.
+
+## Related pages
+
+- [staff-and-coaches.md](staff-and-coaches.md), [recruiting.md](recruiting.md), [play-calling.md](play-calling.md), [scouting.md](scouting.md), [people.md](people.md)

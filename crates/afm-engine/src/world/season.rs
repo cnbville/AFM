@@ -1715,10 +1715,7 @@ pub(crate) fn record_lineups(w: &mut World) {
             }
         }
         let call = |c: Option<usize>, off: bool| {
-            play_caller(w, c, p.head_coach, off).map_or(0.0, |c| {
-                let a = w.coaches[c].ability();
-                0.6 * a.scheme + 0.4 * a.game_management
-            })
+            play_caller(w, c, p.head_coach, off).map_or(0.0, |c| w.coaches[c].calling())
         };
         w.game_log.extras.insert(
             (w.year, p.id),

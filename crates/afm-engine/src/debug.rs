@@ -96,6 +96,17 @@ pub fn set_coach(w: &mut World, c: usize, f: impl FnOnce(&mut crate::world::coac
     f(&mut w.coaches[c].ability);
 }
 
+/// The level a job is at.
+pub fn job_tier(w: &World, j: &crate::world::coach::Job) -> crate::world::coach::CoachTier {
+    crate::world::staff::employer_tier(w, j.employer)
+}
+
+/// The typical head coach a level's effects are read against
+/// (`ten::typical_head`).
+pub fn typical_head(t: crate::world::coach::CoachTier) -> f64 {
+    crate::world::ten::typical_head(t)
+}
+
 /// A coach's hidden sportsmanship (dynasty item 3), 1-20.
 pub fn coach_sportsmanship(c: &crate::world::coach::Coach) -> f64 {
     c.sportsmanship
