@@ -278,7 +278,7 @@ fn departments(w: &World) {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let t = std::time::Instant::now();
-    let mut w = afm_engine::save::read_world(Path::new(&args[1])).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(&args[1])).expect("read the world");
     eprintln!("read in {:.0} s, {:?}", t.elapsed().as_secs_f64(), w.today);
     w.options.engine_from = Some(2100);
     books(&w);

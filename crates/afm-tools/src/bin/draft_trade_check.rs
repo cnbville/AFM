@@ -32,7 +32,7 @@ use std::time::Instant;
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let t0 = Instant::now();
-    let mut w = afm_engine::save::read_world(Path::new(&a[2])).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(&a[2])).expect("read the world");
     eprintln!("read in {:.0} s, {:?}", t0.elapsed().as_secs_f64(), w.today);
     if a[1] == "play" {
         w.options.engine_from = Some(2100);

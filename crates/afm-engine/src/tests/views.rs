@@ -111,7 +111,8 @@ fn frames_carry_poses_actions_and_ball_height() {
     let teams = synthetic_league(Level::NFL, 4, 31);
     let mut acts = [0usize; 18];
     let (mut deep_peak, mut kicks, mut snaps) = (0.0f32, 0, 0);
-    for g in 0..3u64 {
+    // Six games: a pass of 30 air yards comes less than once a game.
+    for g in 0..6u64 {
         let mut s = GameSetup::new(&teams[g as usize % 4], &teams[(g as usize + 1) % 4], Level::NFL, 77 + g);
         s.record = true;
         let r = play_game(&s);

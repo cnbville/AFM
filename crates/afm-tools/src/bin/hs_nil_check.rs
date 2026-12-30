@@ -39,7 +39,7 @@ fn main() {
                 .expect("write");
         }
         Some("report") => {
-            let w = afm_engine::save::read_world(Path::new(&args[2])).expect("read the world");
+            let w = afm_engine::save::open_world(Path::new(&args[2])).expect("read the world");
             report(&w, true);
         }
         _ => eprintln!("usage: hs_nil_check build <seed> <history> <scale> <start> <out> | report <world>"),

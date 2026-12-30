@@ -55,7 +55,7 @@ fn world(args: &[String]) -> (World, Option<PathBuf>) {
             Some(dir) => Some(PathBuf::from(dir)),
             None => Some(file.with_extension(afm_engine::world::wlog::EXT)).filter(|p| p.is_dir()),
         };
-        let w = afm_engine::save::read_world(file).expect("a world file");
+        let w = afm_engine::save::open_world(file).expect("a world file");
         if log.is_none() {
             eprintln!("no world log: the postseason's milestones are left out");
         }

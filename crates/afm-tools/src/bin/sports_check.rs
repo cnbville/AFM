@@ -61,7 +61,7 @@ fn main() {
         keep(&w, "jun");
         w
     } else {
-        afm_engine::save::read_world(Path::new(first)).expect("read the world file")
+        afm_engine::save::open_world(Path::new(first)).expect("read the world file")
     };
     if a.get(1).is_some_and(|x| x == "draw") {
         let seed = w.options.seed;

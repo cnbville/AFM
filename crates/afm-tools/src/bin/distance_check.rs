@@ -39,7 +39,7 @@ fn main() -> std::io::Result<()> {
         eprintln!("distance_check <world file> <last day YYYY-MM-DD> <out folder>");
         std::process::exit(2);
     };
-    let mut w = afm_engine::save::read_world(Path::new(world)).expect("a world file");
+    let mut w = afm_engine::save::open_world(Path::new(world)).expect("a world file");
     w.options.engine_from = Some(2100);
     afm_engine::debug::hs_stand_in(&mut w);
     let q: Vec<i32> = until.split('-').map(|x| x.parse().expect("a day as YYYY-MM-DD")).collect();

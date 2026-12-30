@@ -251,7 +251,7 @@ fn main() {
         at = 5;
         World::new(o)
     } else {
-        afm_engine::save::read_world(Path::new(&args[1])).expect("read the world")
+        afm_engine::save::open_world(Path::new(&args[1])).expect("read the world")
     };
     w.options.engine_from = Some(2100);
     let mode = args.get(at).map_or("run", String::as_str).to_string();

@@ -131,7 +131,7 @@ fn boards(w: &mut World) {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let mut w = afm_engine::save::read_world(Path::new(&args[1])).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(&args[1])).expect("read the world");
     w.options.engine_from = Some(2100);
     eprintln!("today {:?}, draft set up {}", w.today, w.draft_run.is_some());
     if afm_engine::debug::redo_draft_setup(&mut w) {
