@@ -1534,16 +1534,11 @@ pub struct DraftRun {
     /// for every position.
     #[serde(default)]
     pub lines: Vec<f64>,
-    /// Whether each club had a franchise quarterback when the draft
+    /// Whether each club had a young franchise quarterback when the draft
     /// opened (`franchise_qb`). Empty in a save made mid-draft before this:
     /// read on the night.
     #[serde(default)]
     pub franchise: Vec<bool>,
-    /// Each club's need at quarterback for the man it had when the draft
-    /// opened, read by his play as well as his rating (`pro::passers`).
-    /// Empty in a save made mid-draft before this: the depth chart's need.
-    #[serde(default)]
-    pub passers: Vec<Option<f64>>,
     /// The league's middle man at each backup place at each position when
     /// the draft opened (`league::depth_lines`), which each club's depth is
     /// read against late in the draft. Empty in a save made mid-draft
@@ -1571,18 +1566,11 @@ impl DraftRun {
     }
     /// Club `t`'s need at `pos` once it has drafted `planned` men there
     /// tonight (`career::need_planned`). A club whose quarterback the league
-    /// reads as a franchise man on his tape and his numbers needs no
-    /// other (`franchise_qb`); any other club reads the passer it has by his
-    /// play too, until it has drafted one.
+    /// reads as a young franchise man on his tape and his numbers needs no
+    /// other (`franchise_qb`).
     pub fn need_planned(&self, w: &World, t: usize, pos: Position, planned: usize) -> f64 {
         if pos == Position::QB && self.franchise.get(t).copied().unwrap_or_else(|| franchise_qb(w, t)) {
             return crate::career::FRANCHISE_NEED;
-        }
-        if pos == Position::QB
-            && planned == 0
-            && let Some(&Some(need)) = self.passers.get(t)
-        {
-            return need;
         }
         let line = self.lines.get(pos.index()).copied().unwrap_or(crate::career::STARTER_LINE);
         crate::career::need_planned(&w.nfl[t], pos, line, planned)
@@ -1803,7 +1791,6 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
         called,
         lines,
         franchise,
-        passers: super::pro::passers::needs(w),
         depth_lines,
         specialists,
         opening: observed.then(|| super::observed::Opening::new(w)),
@@ -1823,9 +1810,9 @@ pub(crate) fn called_need<'a>(w: &World, run: &'a DraftRun, t: usize, pos: Posit
     open.nth(made)
 }
 
-/// Whether club `t` has a franchise quarterback as the league reads him,
-/// before his years are a need (`career::old_at`): 82 or better on his tape,
-/// his numbers and his name (`market::consensus`, the depth chart's mark in `career::need_planned`),
+/// Whether club `t` has a young franchise quarterback as the league reads
+/// him, 30 or younger: 82 or better on his tape, his numbers and his name
+/// (`market::consensus`, the depth chart's mark in `career::need_planned`),
 /// or a Pro Bowl in either of his last two seasons. What he has shown counts
 /// as the club has seen it, not only his rating: real clubs with a Pro Bowl
 /// starter 31 or younger took a quarterback in rounds 1-3 about once in
@@ -1844,7 +1831,7 @@ pub fn franchise_qb(w: &World, t: usize) -> bool {
             let Some(pro) = p.pro.as_ref() else { return false };
             let honored = pro.seasons.iter().any(|s| s.year >= year - 2 && (s.pro_bowl || s.all_pro > 0));
             p.player.position == Position::QB
-                && p.player.age < crate::career::old_at(Position::QB)
+                && p.player.age <= 30
                 && pro.status == super::pro::Status::Roster
                 && (honored || super::pro::market::consensus(w, i) >= crate::career::FRANCHISE_QB)
         })

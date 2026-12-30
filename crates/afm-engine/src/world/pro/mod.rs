@@ -26,7 +26,6 @@ pub mod office;
 pub mod other;
 pub mod owners;
 pub(crate) mod passed_over;
-pub mod passers;
 pub mod pay;
 pub mod playoff_pay;
 pub mod release;

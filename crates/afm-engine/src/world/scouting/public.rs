@@ -672,7 +672,6 @@ fn mock_with(
     cands.truncate(picks * 3);
     let lines = crate::league::starter_lines(&w.nfl);
     let franchise: Vec<bool> = (0..w.nfl.len()).map(|t| crate::world::recruiting::franchise_qb(w, t)).collect();
-    let passers = crate::world::pro::passers::needs(w);
     let mut first_qb = true;
     let mut out = Vec::new();
     // The men each club is mocked at each position so far: as on the night,
@@ -683,12 +682,6 @@ fn mock_with(
             let planned = mocked.get(&(t, pos)).copied().unwrap_or(0);
             if pos == Position::QB && franchise.get(t).copied().unwrap_or(false) {
                 return crate::career::FRANCHISE_NEED;
-            }
-            if pos == Position::QB
-                && planned == 0
-                && let Some(&Some(n)) = passers.get(t)
-            {
-                return n;
             }
             w.nfl.get(t).map_or(0.0, |c| crate::career::need_planned(c, pos, lines[pos.index()], planned))
         };

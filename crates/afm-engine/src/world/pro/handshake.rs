@@ -175,7 +175,7 @@ pub(crate) fn coming(w: &World, t: usize, pos: Position) -> impl Iterator<Item =
 
 /// Whether man `i` is still at his club when the next trades count: his
 /// deal runs on and he isn't on his way out.
-pub(super) fn stays(w: &World, i: usize, year: i32) -> bool {
+fn stays(w: &World, i: usize, year: i32) -> bool {
     let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
     k.is_some_and(|k| k.last_year() >= year) && !spoken(w, w.people[i].player.id)
 }
