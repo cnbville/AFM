@@ -402,6 +402,7 @@ pub(crate) fn set_ladders(w: &mut World) {
     let year = w.year;
     let mut lists: Vec<Vec<f64>> = vec![Vec::new(); crate::positions::POSITION_COUNT];
     let mut depth: Vec<Vec<f64>> = vec![Vec::new(); crate::positions::POSITION_COUNT];
+    let mut work = Vec::new();
     for i in 0..w.people.len() {
         let p = &w.people[i];
         if p.stage != Stage::Pro {
@@ -418,6 +419,7 @@ pub(crate) fn set_ladders(w: &mut World) {
         if c.held() || c.status == Status::FreeAgent {
             let read = consensus(w, i);
             depth[p.player.position.index()].push(read);
+            work.push(p.player.personality.work_ethic);
             if veteran {
                 lists[p.player.position.index()].push(read);
             }
@@ -427,6 +429,10 @@ pub(crate) fn set_ladders(w: &mut World) {
         l.sort_by(|a, b| b.same_cmp(a));
     }
     w.market.ladder = lists;
+    let n = work.len().max(1) as f64;
+    let usual = work.iter().sum::<f64>() / n;
+    w.market.workers = (usual, (work.iter().map(|x| (x - usual) * (x - usual)).sum::<f64>() / n).sqrt());
+    w.market.needs = (0..w.nfl.len()).map(|t| super::scouts::needs_workers(w, t)).collect();
     w.market.lines = crate::league::starter_lines(&w.nfl).to_vec();
     w.market.depth = depth;
     w.market.teams = super::super::franchise::active_teams_in(w, year).len();
@@ -621,6 +627,20 @@ pub(crate) fn price_cut(w: &World, t: usize, i: usize) -> f64 {
     case_cut(w, t, i, worth_clean(w, t, i, 0.0, false).2)
 }
 
+/// What a man's work in the week does to club `t`'s price for him, as a share
+/// (`character::pro`): the trades' draft read of a man the league hasn't seen
+/// play moves with it too.
+pub(crate) fn work_share(w: &World, t: usize, i: usize) -> f64 {
+    let points = super::super::character::pro(w, t, i, false);
+    if points == 0.0 {
+        return 1.0;
+    }
+    let (view, _, rel) = worth_clean(w, t, i, 0.0, false);
+    let pos = w.people[i].player.position;
+    let share = |rel: f64| money::market_share(top5(w, w.year, pos), rel);
+    share(market_grade(w, pos, view + points)) / share(rel).max(1e-9)
+}
+
 /// The most a recent case takes off a club's price (proposed, not
 /// confirmed).
 pub const CASE_CAP: f64 = 0.15;
@@ -758,7 +778,10 @@ fn worth_of(w: &World, t: usize, i: usize, word: f64, one_year: bool, twice: boo
     }
     let credited = c.map_or(0, |c| c.credited);
     let rel = market_grade(w, pos, view);
-    let mut apy = market_price(w, pos, rel, credited, age);
+    // What it heard of how he works moves the price, never the read: the
+    // depth chart, the cuts and his place here run on how he plays.
+    let heard = view + super::super::character::pro(w, t, i, one_year);
+    let mut apy = market_price(w, pos, market_grade(w, pos, heard), credited, age);
     // Where he would play here.
     let slots = depth_slots(pos);
     let better = ahead(w, t, i, view);
@@ -4406,6 +4429,13 @@ pub struct Market {
     /// leave against (`hole_without`).
     #[serde(default)]
     pub lines: Vec<f64>,
+    /// The usual pro's work ethic and how far pros lie apart in it, and how
+    /// much each club needs its men to work, set with the ladders
+    /// (`character::pro`).
+    #[serde(default)]
+    pub workers: (f64, f64),
+    #[serde(default)]
+    pub needs: Vec<f64>,
     /// Everyone's reads by position, young players included, best first:
     /// how deep a player below every veteran sits (trial 9 finding 14).
     pub depth: Vec<Vec<f64>>,

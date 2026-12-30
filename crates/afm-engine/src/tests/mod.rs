@@ -36,6 +36,7 @@ mod carousel;
 mod catch_point;
 mod cfl_draft;
 mod chain;
+mod character;
 mod check_in;
 mod claims;
 mod class_label;

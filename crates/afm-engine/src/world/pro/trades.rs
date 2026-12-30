@@ -560,7 +560,10 @@ fn draft_read(w: &World, t: usize, i: usize) -> f64 {
     let to_run = (k.last_year() - w.year) as f64 + 1.0 - paid_share(w, w.today);
     let share = clamp(to_run / k.real_years().max(1) as f64, 0.0, 1.0);
     let ours = c.draft.is_some_and(|d| d.3 == t && o.gm.drafted(d.0));
-    pts * share * if ours { BELIEF } else { 1.0 } * (1.0 - super::market::price_cut(w, t, i))
+    pts * share
+        * if ours { BELIEF } else { 1.0 }
+        * (1.0 - super::market::price_cut(w, t, i))
+        * super::market::work_share(w, t, i)
 }
 
 /// What money buys: the first 5% of the cap of a man's worth a year, a good

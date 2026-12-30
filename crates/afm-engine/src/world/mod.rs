@@ -24,6 +24,7 @@ pub mod broadcast;
 pub mod buildings;
 pub mod capital;
 pub mod career_end;
+pub(crate) mod character;
 pub mod charts;
 pub(crate) mod chemistry;
 pub(crate) mod clock;
