@@ -648,9 +648,12 @@ fn standing(w: &World, t: usize, i: usize) -> f64 {
     if believes {
         v = v.max(belief(w, t, i, v));
     }
-    // Last season's starter here, his playoff starts counted.
+    // Last season's starter here, his playoff starts counted. A club that has
+    // just drafted its next quarterback in round one no longer holds the job
+    // for the old one: the better man in its eyes plays.
     let started = |s: &ProSeason| s.team == Some(t) && s.starts_all() >= 8;
-    let job = pro.seasons.iter().rev().take_while(|s| s.year >= w.year - 1).any(started);
+    let job = pro.seasons.iter().rev().take_while(|s| s.year >= w.year - 1).any(started)
+        && !(believes && plans_on_quarterback(w, t) && !first_round_plan(w, t, i));
     if job && age < if believes { old + 1.0 } else { 32.0 } {
         v += if pos == Position::QB { 3.0 } else { 1.5 };
     }
@@ -734,6 +737,18 @@ fn belief(w: &World, t: usize, i: usize, now: f64) -> f64 {
 /// first-round pick on one.
 const QB_PLAN_DRAFTS: i32 = 2;
 
+/// Whether man `i` is a quarterback club `t` took in the first round of one
+/// of its last [`QB_PLAN_DRAFTS`] drafts.
+fn first_round_plan(w: &World, t: usize, i: usize) -> bool {
+    let next = if w.today <= w.dates.draft[2].date { w.year } else { w.year + 1 };
+    let p = &w.people[i];
+    p.player.position == Position::QB
+        && p.pro
+            .as_ref()
+            .and_then(|c| c.draft)
+            .is_some_and(|(y, round, _, club)| club == t && round == 1 && (1..=QB_PLAN_DRAFTS).contains(&(next - y)))
+}
+
 /// Whether club `t` has its quarterback of the future already: a man it took
 /// in the first round of one of the last two drafts. Real clubs with one
 /// took another in rounds 1-3 in 2 of 83 drafts the year after and 4 of 77
@@ -741,16 +756,7 @@ const QB_PLAN_DRAFTS: i32 = 2;
 /// everyone else, and so do clubs that took theirs in rounds two or three
 /// (nflverse, 1996-2025). An open career's draft has its own rule.
 pub(crate) fn plans_on_quarterback(w: &World, t: usize) -> bool {
-    let next = if w.today <= w.dates.draft[2].date { w.year } else { w.year + 1 };
-    !w.open_development()
-        && w.clubs.get(t).is_some_and(|c| {
-            c.roster.iter().map(|&i| &w.people[i]).filter(|p| p.player.position == Position::QB).any(|p| {
-                let drafted = p.pro.as_ref().and_then(|c| c.draft);
-                drafted.is_some_and(|(y, round, _, club)| {
-                    club == t && round == 1 && (1..=QB_PLAN_DRAFTS).contains(&(next - y))
-                })
-            })
-        })
+    !w.open_development() && w.clubs.get(t).is_some_and(|c| c.roster.iter().any(|&i| first_round_plan(w, t, i)))
 }
 
 /// Orders a team's active players at each position by its view of them:
