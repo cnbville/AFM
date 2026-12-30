@@ -8330,20 +8330,20 @@ The question: the NFL's pass rush got home too soon. Passers threw after 2.49 se
 
 | A team game | NFL before | Now | Real | FBS before | Now | Real | FCS before | Now | Real | HS before | Now | Real |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Points | 22.9 | 23.3 | 22.5 | 25.7 | 25.3 | 27.0 | 26.2 | 25.9 | 26.3 | 24.6 | 24.3 | 25.2 |
-| Sacks | 2.86 | 2.40 | 2.41 | 2.04 | 1.99 | 2.00 | 1.93 | 1.89 | 1.82 | 1.98 | 1.84 | 1.08 |
-| Scrambles | 1.18 | 2.00 | 1.84 | 0.89 | 1.16 |  | 0.82 | 1.13 |  | 0.82 | 1.10 |  |
-| Completed | 64.1% | 64.9% | 64.9% | 59.4% | 59.0% | 60.6% | 58.1% | 58.3% | 59.4% | 56.4% | 57.0% | 56.3% |
-| Yards a pass | 6.85 | 6.91 | 7.09 | 7.18 | 7.06 | 7.29 | 7.06 | 6.98 | 7.04 | 7.40 | 7.21 | 7.85 |
-| Yards after a catch | 5.05 | 5.25 | 5.19 | 5.84 | 5.88 |  | 5.95 | 6.05 |  | 7.78 | 7.78 |  |
-| Interceptions | 0.81 | 0.79 | 0.76 | 0.75 | 0.77 | 0.80 | 0.84 | 0.83 | 0.83 | 0.61 | 0.60 | 0.65 |
-| Yards a carry | 4.50 | 4.66 | 4.51 | 5.12 | 5.17 | 5.12 | 5.49 | 5.53 | 5.10 | 6.34 | 6.37 |  |
-| Third downs converted | 37.8% | 39.2% | 39.8% | 36.5% | 36.5% | 40.3% | 37.7% | 37.7% | 40.6% | 36.3% | 36.7% |  |
-| Plays | 60.9 | 60.5 | 61.7 | 63.2 | 63.1 | 66.6 | 64.6 | 64.5 | 63.1 | 52.0 | 51.7 | 45.8 |
+| Points | 22.9 | 23.4 | 22.5 | 25.7 | 25.3 | 27.0 | 26.2 | 26.0 | 26.3 | 24.6 | 24.3 | 25.2 |
+| Sacks | 2.86 | 2.35 | 2.41 | 2.04 | 1.99 | 2.00 | 1.93 | 1.87 | 1.82 | 1.98 | 1.84 | 1.08 |
+| Scrambles | 1.18 | 1.94 | 1.84 | 0.89 | 1.16 |  | 0.82 | 1.14 |  | 0.82 | 1.10 |  |
+| Completed | 64.1% | 64.6% | 64.9% | 59.4% | 59.0% | 60.6% | 58.1% | 58.3% | 59.4% | 56.4% | 56.9% | 56.3% |
+| Yards a pass | 6.85 | 6.88 | 7.09 | 7.18 | 7.09 | 7.29 | 7.06 | 7.00 | 7.04 | 7.40 | 7.21 | 7.85 |
+| Yards after a catch | 5.05 | 5.18 | 5.19 | 5.84 | 5.90 |  | 5.95 | 6.07 |  | 7.78 | 7.75 |  |
+| Interceptions | 0.81 | 0.80 | 0.76 | 0.75 | 0.77 | 0.80 | 0.84 | 0.85 | 0.83 | 0.61 | 0.60 | 0.65 |
+| Yards a carry | 4.50 | 4.68 | 4.51 | 5.12 | 5.17 | 5.12 | 5.49 | 5.51 | 5.10 | 6.34 | 6.37 |  |
+| Third downs converted | 37.8% | 39.1% | 39.8% | 36.5% | 36.6% | 40.3% | 37.7% | 37.7% | 40.6% | 36.3% | 36.6% |  |
+| Plays | 60.9 | 60.6 | 61.7 | 63.2 | 63.1 | 66.6 | 64.6 | 64.5 | 63.1 | 52.0 | 51.6 | 45.8 |
 
-- **NFL sacks are at real** without a cap on sacks or on the time to throw: 2.86 before, 2.40 now, real 2.41. Passers complete as many throws as real ones (64.9%) and scramble 2.0 times a game (1.2 before, real 1.8).
-- **College sacks hardly moved** (FBS 2.04 to 1.99, real 2.00; FCS 1.93 to 1.89, real 1.82), since their causes pulled both ways: the later rush takes sacks away and a finish read against the level gives them back.
-- **NFL points went up 0.4** (23.3, real 22.5), since drives that ended in a sack go on.
+- **NFL sacks are at real** without a cap on sacks or on the time to throw: 2.86 before, 2.35 now, real 2.41. Passers complete as many throws as real ones (64.6%, real 64.9%) and scramble 1.9 times a game (1.2 before, real 1.8).
+- **College sacks hardly moved** (FBS 2.04 to 1.99, real 2.00; FCS 1.93 to 1.87, real 1.82), since their causes pulled both ways: the later rush takes sacks away and a finish read against the level gives them back.
+- **NFL points went up half a point** (23.4, real 22.5), since drives that ended in a sack go on.
 - **High school sacks stay too many** (1.84, 1.98 before, real 1.08).
 
 **What the calls did with it.** The call and roster tables were measured again, and the old roster table had made a back's screen worse the calmer the passer, a fault of the early rush. With it gone staffs called too many deep balls and too few screens, so how often each is called was sized again (`game/calling.rs`, `SHOT_*`, `SHOT_FAKE`, `BOOT_CALL`, `screen_kind`). NFL staffs call a deep ball on 11.7 of 100 throws (real 11.2) and a screen on 8.2 of 100 dropbacks (8.8). Two effects that lean on sacks were read again too: how much a sack rattles the passer (`game/talk.rs`, `SACK_RATTLE`) and how much sooner defenders sit on a repeated play (`game/repeat.rs`, `SOONER`).
@@ -8357,8 +8357,9 @@ The question: the NFL's pass rush got home too soon. Passers threw after 2.49 se
 - Straight deep dropbacks earn too little (about 0.3 expected points under a typical dropback, four verticals about 0.5): the passer is sacked on 15% of them.
 - Linebackers' and safeties' sacks are half of real (0.14 and 0.06 a team game, real 0.33 and 0.11).
 - High school passers are sacked twice as often as real.
-- NFL yards a carry read 4.66 (real 4.51), partly the extra scrambles.
+- NFL yards a carry read 4.68 (real 4.51), partly the extra scrambles.
 - Bootlegs are about 5% of play action (real about a fifth).
 - Passers who leave the pocket throw it away a little too often, and are seldom hit out there.
+- Pocket Presence pays a passer the wrong way, as it did before this: more of it slightly costs his team in five of the six systems (`data/fit_values.csv`; the value tables, measured before this, read the same).
 
 **Test:** `crates/afm-tools-tests/tests/rush_timing.rs`. **Tool:** `rush_check <nfl|fbs|fcs|hs>`. **Real numbers:** `data/real-world/scripts/rush_timing.py`.
