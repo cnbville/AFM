@@ -485,6 +485,9 @@ fn trait_base(kind: Kind, k: usize) -> Option<f64> {
 
 /// The trait that is his work in the week (`TRAIT_NAMES`).
 pub const WORK: usize = 0;
+/// His temper and his professionalism (`TRAIT_NAMES`): what trouble is made of.
+pub const TEMPER: usize = 7;
+pub const PROFESSIONALISM: usize = 10;
 
 /// How a source shades what it says (topic 5): the position coach runs
 /// warm, the trainer and equipment man true, a parent defends, a rival
