@@ -248,6 +248,22 @@ fn his_word_on_his_own_work_is_kept() {
     assert_eq!(w.training.words[0].id, him);
 }
 
+/// The same for school: one line gives his word on class and on a tutor.
+#[test]
+fn his_word_on_class_is_kept() {
+    let (mut g, f, him) = game("class-word");
+    let id = talk(&mut g, him);
+    let mut rec = record("Yes sir. I'll be in class.", Value::Null, Value::Null, ("same", "none"));
+    rec["work_word"] = json!("going to class and seeing my tutor");
+    push(&f, &rec);
+    let v = say(&mut g, id, "Your grades are slipping. I need you in class, and I need you with that tutor.");
+    let heard = v["heard"].as_str().unwrap_or_default();
+    assert!(heard.contains("to go to class") && heard.contains("to see a tutor"), "{v}");
+    let w = g.world.as_ref().unwrap();
+    use afm_engine::training::word::On;
+    assert_eq!(w.training.words.iter().map(|x| x.on).collect::<Vec<_>>(), [On::Class, On::Tutor]);
+}
+
 /// "More snaps" for that work, with no number, is on the ledger as ten
 /// points over the share he plays now and hangs on his work, also when the
 /// ear names no promise in your words.
@@ -981,6 +997,29 @@ fn real_new_position() {
 #[test]
 #[ignore]
 fn real_work_word() {
+    real_words(&[
+        "Don't worry, the season is finished, rest up. I got big plans for you but that's only if you can promise me one thing",
+        "I'm going to use you as a downhill back, i want you to get the majority of the snaps. Your leg drive is up to par, but your upper body still has some work to do. If you promise to work on that tirelessly and i see that progress, i'll get you more snaps",
+        "So do I have your word?",
+    ]);
+}
+
+/// His word on class and on a tutor on the real model, both ways a talk is
+/// played: each is on his sheet, and a talk about film alone adds no school.
+/// Run as `real_work_word` is, by its own name.
+#[test]
+#[ignore]
+fn real_class_word() {
+    real_words(&[
+        "Your grades are slipping and I hear you've been missing class. I need you in every class from now on. Can I count on you?",
+        "Good. And I want you with a tutor for that chem class, twice a week. You'll do that for me?",
+        "I also want you watching more film at night.",
+    ]);
+}
+
+/// Your lines said on the real model, on his mind and then on the ear and
+/// the voice, with what each left on his sheet.
+fn real_words(lines: &[&str]) {
     use afm_ai::{Key, Model, Real};
     /// The real model, with what the ear wrote printed.
     struct Heard(Real);
@@ -1000,11 +1039,6 @@ fn real_work_word() {
         println!("skipped: AFM_AI_KEY is empty");
         return;
     }
-    let lines = [
-        "Don't worry, the season is finished, rest up. I got big plans for you but that's only if you can promise me one thing",
-        "I'm going to use you as a downhill back, i want you to get the majority of the snaps. Your leg drive is up to par, but your upper body still has some work to do. If you promise to work on that tirelessly and i see that progress, i'll get you more snaps",
-        "So do I have your word?",
-    ];
     for minds in [true, false] {
         let (mut g, _, him) = game("real-work-word");
         let real = Real::new(Key::parse(&raw).expect("an Anthropic key")).with_timeout(Duration::from_secs(90));
@@ -1016,7 +1050,7 @@ fn real_work_word() {
         afm_engine::athlete::set_position(&mut w.people[i].player, Position::RB);
         let id = talk(&mut g, him);
         println!("\n== {}", if minds { "his mind" } else { "the ear and the voice" });
-        for l in lines {
+        for &l in lines {
             let t = ok(&mut g, "people_say", json!({ "id": id, "text": l }))["ticket"].as_u64().unwrap();
             let start = Instant::now();
             let v = loop {

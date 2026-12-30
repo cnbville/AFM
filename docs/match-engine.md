@@ -8287,3 +8287,137 @@ NFL flats are caught 0.3 yards past the line (real 0.0) and 82% of the time (rea
 - FBS staffs play two-high on 31% of dropbacks. The pros play it on 41.5%; there is no college number to size it on.
 
 **Test:** `crates/afm-tools-tests/tests/throws.rs`. **Tool:** `throw_check <nfl|fbs|fcs|hs>`. **Real numbers:** `data/real-world/scripts/ball_flight.py`.
+
+## The rush gets there when a real one does (2026-12-29)
+
+The question: the NFL's pass rush got home too soon. Passers threw after 2.49 seconds (real 2.69 by the same count), and just letting them wait made 3.4 sacks a team game (real 2.41). Every size below is proposed, not confirmed.
+
+**What real tracking shows** (`data/real-world/rush_timing.json`: 7,085 straight dropbacks, 2022 weeks 1 to 9). A real passer drops to 8 yards and stays there. The rush needs 2.5 seconds to get within 3 yards of him. The middle sack comes after 4.1 seconds and 7 in 100 before 3. Half of all sacks came by 2.4 seconds in the engine.
+
+**The causes, each where it starts.**
+
+1. **The passer sprinted to a drop two yards too shallow and drifted back at the rush.** Now he backpedals at a real pace to a real depth, by the length of his drop, and from under center he turns and gets there in the same time (`DROP_DEPTH`, `DROP_FROM`, `BACKPEDAL`, `BACKPEDAL_FAKE`, `drop_back`).
+2. **Rushers left at the snap at a sprint, and a man past his block closed at twice a real one's speed.** They now see the ball move first and come at a rusher's pace, reading the passer and the block (`RUSH_START`, `RUSH_PACE`, `RUSH_SEEN`, `rush_pace`).
+3. **An arm's length was a sack at once.** A real passer goes down 1.3 seconds after a rusher is within a yard and a half, and half the time he still throws. Now the rusher first gets hold of him, the passer's own strength and feel against the rusher's, then drags him down (`Grab`, `bring_down`, `GRAB_REACH`, `SPIN_OUT`, `DRAG_DOWN`).
+4. **A pass set hardly gave ground.** Real lines are 4 yards back after 2 seconds. The set now gives it, less for the man who is winning (`game/sim.rs`, `SET_BACK`, `SET_UNTIL`, `SET_ARC`, `POCKET_GIVE`).
+5. **A man in his space didn't bother the passer.** He now throws sooner, moves off his spot or takes the hit (`CROWD`, `PRESS_NEAR`, `HIT_REACH`, `HIT_WINDOW`).
+6. **Out of the pocket he got rid of it at once, and short.** He now looks downfield while the drill has time (`DRILL_CLOCK`, `DRILL_SHORT`, `DRILL_DEEP`, `AWAY_TRY`, `RUN_CHANCE`).
+7. **On play action the ends squeezed inside with the run and never came back for the bootleg.** An end now keeps the edge by his reading of it (`BOOT_HONOR`, `BOOT_SQUEEZE`).
+8. **A rusher's finish was read on one scale for every level,** so a college rusher finished too little and a pro too much. Half of it now reads against his own level (`FINISH_TYPICAL`, `FINISH_OWN`).
+
+**With the time real, the passer can wait.** His clock, his reads and what he takes deep were sized on it (`CLOCK`, `READ_TIME`, `READ_NEED_SET`, `DEEP_CHANCE`).
+
+**Straight dropbacks beside real** (`rush_check`, 200 games a level; the real numbers are the NFL's, no level below has any):
+
+| | NFL now | Real NFL | FBS | FCS | HS |
+|---|---|---|---|---|---|
+| Still has the ball after 2 s | 77% | 77% | 72% | 73% | 72% |
+| after 2.5 s | 52% | 51% | 49% | 46% | 55% |
+| after 3 s | 31% | 29% | 28% | 27% | 35% |
+| after 4 s | 11% | 12% | 10% | 11% | 18% |
+| Passer's depth after 2 s, yards | 7.7 | 7.5 | 7.7 | 7.7 | 7.7 |
+| Rushers' depth past the line after 2 s | 3.6 | 4.0 | 3.5 | 3.5 | 3.5 |
+| Nearest rusher after 2 s, yards | 4.0 | 4.0 | 4.2 | 4.3 | 4.2 |
+| after 2.5 s | 3.2 | 3.2 | 3.4 | 3.4 | 3.2 |
+| after 3 s | 2.8 | 2.6 | 2.8 | 2.7 | 2.5 |
+| Sacked | 6.7% | 6.5% | 6.8% | 5.8% | 8.7% |
+| The middle sack, seconds | 4.2 | 4.1 | 4.3 | 4.4 | 4.8 |
+| A rusher within a yard and a half | 14.9% | 15.5% | 13.0% | 11.8% | 17.4% |
+| then sacked | 41% | 39% | 48% | 45% | 47% |
+| then still thrown | 46% | 52% | 38% | 40% | 37% |
+
+**Whole games** (12 test leagues of 1,000 games a level, `docs/engine-baseline.md`):
+
+| A team game | NFL before | Now | Real | FBS before | Now | Real | FCS before | Now | Real | HS before | Now | Real |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Points | 22.9 | 23.4 | 22.5 | 25.7 | 25.3 | 27.0 | 26.2 | 26.0 | 26.3 | 24.6 | 24.3 | 25.2 |
+| Sacks | 2.86 | 2.35 | 2.41 | 2.04 | 1.99 | 2.00 | 1.93 | 1.87 | 1.82 | 1.98 | 1.84 | 1.08 |
+| Scrambles | 1.18 | 1.94 | 1.84 | 0.89 | 1.16 |  | 0.82 | 1.14 |  | 0.82 | 1.10 |  |
+| Completed | 64.1% | 64.6% | 64.9% | 59.4% | 59.0% | 60.6% | 58.1% | 58.3% | 59.4% | 56.4% | 56.9% | 56.3% |
+| Yards a pass | 6.85 | 6.88 | 7.09 | 7.18 | 7.09 | 7.29 | 7.06 | 7.00 | 7.04 | 7.40 | 7.21 | 7.85 |
+| Yards after a catch | 5.05 | 5.18 | 5.19 | 5.84 | 5.90 |  | 5.95 | 6.07 |  | 7.78 | 7.75 |  |
+| Interceptions | 0.81 | 0.80 | 0.76 | 0.75 | 0.77 | 0.80 | 0.84 | 0.85 | 0.83 | 0.61 | 0.60 | 0.65 |
+| Yards a carry | 4.50 | 4.68 | 4.51 | 5.12 | 5.17 | 5.12 | 5.49 | 5.51 | 5.10 | 6.34 | 6.37 |  |
+| Third downs converted | 37.8% | 39.1% | 39.8% | 36.5% | 36.6% | 40.3% | 37.7% | 37.7% | 40.6% | 36.3% | 36.6% |  |
+| Plays | 60.9 | 60.6 | 61.7 | 63.2 | 63.1 | 66.6 | 64.6 | 64.5 | 63.1 | 52.0 | 51.6 | 45.8 |
+
+- **NFL sacks are at real** without a cap on sacks or on the time to throw: 2.86 before, 2.35 now, real 2.41. Passers complete as many throws as real ones (64.6%, real 64.9%) and scramble 1.9 times a game (1.2 before, real 1.8).
+- **College sacks hardly moved** (FBS 2.04 to 1.99, real 2.00; FCS 1.93 to 1.87, real 1.82), since their causes pulled both ways: the later rush takes sacks away and a finish read against the level gives them back.
+- **NFL points went up half a point** (23.4, real 22.5), since drives that ended in a sack go on.
+- **High school sacks stay too many** (1.84, 1.98 before, real 1.08).
+
+**What the calls did with it.** The call and roster tables were measured again, and the old roster table had made a back's screen worse the calmer the passer, a fault of the early rush. With it gone staffs called too many deep balls and too few screens, so how often each is called was sized again (`game/calling.rs`, `SHOT_*`, `SHOT_FAKE`, `BOOT_CALL`, `screen_kind`). NFL staffs call a deep ball on 11.7 of 100 throws (real 11.2) and a screen on 8.2 of 100 dropbacks (8.8). Two effects that lean on sacks were read again too: how much a sack rattles the passer (`game/talk.rs`, `SACK_RATTLE`) and how much sooner defenders sit on a repeated play (`game/repeat.rs`, `SOONER`).
+
+**The tables.** All measured again: what each call gains, the roster's part, the scheme fit, the usual man's jobs, and the models behind completion, yards and pass rate over expected and the analysts' decisions.
+
+**Tried and not built.** Slowing the rush alone: passers then held the ball too long and were sacked late instead. Letting the passer wait alone: 3.4 sacks. The parts belong together.
+
+**Left.**
+
+- Straight deep dropbacks earn too little (about 0.3 expected points under a typical dropback, four verticals about 0.5): the passer is sacked on 15% of them.
+- Linebackers' and safeties' sacks are half of real (0.14 and 0.06 a team game, real 0.33 and 0.11).
+- High school passers are sacked twice as often as real.
+- NFL yards a carry read 4.68 (real 4.51), partly the extra scrambles.
+- Bootlegs are about 5% of play action (real about a fifth).
+- Passers who leave the pocket throw it away a little too often, and are seldom hit out there.
+- Pocket Presence pays a passer the wrong way, as it did before this: more of it slightly costs his team in five of the six systems (`data/fit_values.csv`; the value tables, measured before this, read the same).
+
+**Test:** `crates/afm-tools-tests/tests/rush_timing.rs`. **Tool:** `rush_check <nfl|fbs|fcs|hs>`. **Real numbers:** `data/real-world/scripts/rush_timing.py`.
+
+## College offenses play at college pace (2026-12-30)
+
+**The gap.** FBS teams ran 63.1 plays a game on main 98d38b6 (12 leagues of 1,000 games); real ones run 66.1 under today's clock rules (2023-26).
+
+**The cause.** College offenses had the NFL's huddle: 38 seconds from the end of a play to the next snap, so snaps with the clock running came 40 seconds apart. Real ones come 35 apart. The rule book hid part of it: after a man ran out of bounds the college clock waited for the snap, as in the 2007 rules, so those snaps cost 5 seconds; it has started again on the ready signal since 2008, and real ones cost 32. And every college team played at one pace: the fastest and the slowest were 3.5 seconds apart, in real life 9.
+
+**Real numbers** (`data/real-world/college_clock.json`, `scripts/college_clock.py`): since October 2025 the official text of most FBS games gives the clock at the snap, 1,083 games in all. Snaps come two ways, a usual one and a hurried one about 11 seconds sooner. Fast and slow teams have the same two; they differ in how often they hurry, from one snap in ten to three in four.
+
+**The fix**, where it starts:
+
+- **Each coordinator has his own tempo** (`Staff::tempo`, kept for his career, `world::guide::tempo`). It decides how often his offense hurries (`guide::habit_pace`), leaned by his system. Army, Navy and Air Force are slow whoever coaches them.
+- **A usual college snap comes 35.6 seconds after the play, a hurried one 24** (`COLLEGE_SNAP`, `COLLEGE_HURRY`). They hurry more after a first down and when two scores behind late.
+- **Leaders slow down as real ones do** (`Game::runs_down`): on a quarter of their snaps as the fourth quarter starts, on all of them in the last three minutes, sooner when two scores up. A big lead before that no longer slows a college team.
+- **The clock follows each season's book** (`game/rules.rs`): out of bounds from 2008 (`oob_ready`), and 2006's one-year rules, the clock from the kick and after every change of possession (`quick_change`).
+- **The whistle** takes 1.7 seconds in college (`COLLEGE_WHISTLE`): incompletions took 3.9 seconds of clock, real 5.8.
+- **Tempo by season** (`guide::tempo_era`): fastest in 2012-16, slower since, slowest from 2023.
+
+The NFL and high school draw and play exactly the same games as before (the play logs of 1,000 games a level are the same file).
+
+**What it does** (12 test leagues of 1,000 games a level, `docs/engine-baseline.md`; real FBS plays 2023-26, FCS 2025-26):
+
+| A team game | FBS before | Now | Real | FCS before | Now | Real |
+|---|---|---|---|---|---|---|
+| Plays | 63.1 | 66.2 | 66.1 | 64.5 | 67.0 | 65.7 |
+| Drives | 11.1 | 11.7 |  | 11.2 | 11.6 |  |
+| Points | 25.3 | 26.6 | 27.0 | 26.0 | 26.9 | 26.3 |
+| Points a drive | 2.27 | 2.28 |  | 2.32 | 2.32 |  |
+| Yards a pass | 7.09 | 7.11 | 7.29 | 7.00 | 7.02 | 7.04 |
+| Yards a carry | 5.17 | 5.13 | 5.12 | 5.51 | 5.51 | 5.10 |
+
+| FBS seconds from snap to snap, normal time | Before | Now | Real |
+|---|---|---|---|
+| Clock running, in bounds | 40.1 | 35.0 | 34.8 |
+| After a man ran out of bounds | 5.1 | 29.5 | 32.0 |
+| After an incompletion | 3.9 | 5.6 | 5.9 |
+| After a flag | 19.3 | 18.0 | 21.0 |
+| After a touchdown | 4.6 | 4.6 | 4.6 |
+| How far teams lie apart (one standard deviation) | 1.1 | 2.4 | 2.6 |
+| The fastest and the slowest twentieth of teams | 37.3 and 40.9 | 30.6 and 38.1 | 29.6 and 38.5 |
+
+| FBS plays a team game under the season's rules | 2005 | 2006 | 2007 | 2010 | 2013 | 2016 | 2019 | 2022 | 2023 | 2026 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Engine (one league, 480 games, today's teams) | 71.9 | 66.2 | 71.4 | 68.8 | 70.3 | 69.9 | 69.1 | 68.6 | 64.9 | 65.8 |
+| Real | 69.6 | 63.4 | 71.3 | 68.1 | 69.5 | 71.2 | 69.0 | 67.3 | 66.0 | 65.9 |
+
+**The FCS target was wrong.** `college_game_targets.json` has 63.1 plays an FCS team game, from the 2022-24 logs. One FCS log in seven of 2022 misses part of the game. The full logs of 2025 and 2026 have 65.7, the same as the FBS, and the baseline reads those now. The FCS's other counts a game in that file (carries, throws, yards) are about 4% low for the same reason; its rates are fine.
+
+**Left.**
+
+- FBS third downs are converted 36.4% of the time (real 40.3%), FCS ones 37.6% (40.6%), so drives end a little early.
+- FCS teams gain 5.5 yards a carry (real 5.1).
+- In a half's last two minutes college snaps with the clock running come 2.4 seconds sooner than real ones.
+- A save's college staffs play at the typical tempo until their next season's teams are built at fall camp.
+
+All sizes proposed, not confirmed.
+
+**Test:** `crates/afm-engine/src/tests/college_tempo.rs`. **Read-out:** `match_check <fbs|fcs>` sets its seconds from snap to snap beside the real college ones; `AFM_YEAR` plays another season's rules and tempo.

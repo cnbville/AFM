@@ -233,9 +233,10 @@ pub fn weight_word(w: &mut World, id: u32, lbs: f32) -> Option<String> {
 }
 
 fn his_word(w: &mut World, id: u32, ask: &Request) -> Option<String> {
-    let on = crate::training::word::on(&w.people[w.person_at(id)?].player, ask)?;
+    let on = crate::training::word::all(w, w.person_at(id)?, ask);
     let how = asks::effort(w, Them::Player(id), ask);
-    crate::training::word::give(w, id, on, how)
+    let said: Vec<String> = on.into_iter().filter_map(|on| crate::training::word::give(w, id, on, how)).collect();
+    (!said.is_empty()).then(|| said.join(" "))
 }
 
 /// His answer to playing another position, kept where every talk keeps it

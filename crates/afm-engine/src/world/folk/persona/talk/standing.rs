@@ -212,6 +212,32 @@ impl Voice {
     }
 }
 
+/// His own choice about the draft in words, in an Open development career:
+/// where he leans while he can still declare, why he came back or went once
+/// he has chosen. None for a man with no choice, or before he has weighed it.
+fn draft_lean(w: &World, i: usize, v: Voice, road: Road) -> Option<String> {
+    let p = &w.people[i];
+    scouts_word(w, i)?;
+    if !w.open_development() || seasons_after(w, i) == 0 {
+        return None;
+    }
+    let goes = p.cal.declare_plan?;
+    let you = v == Voice::You;
+    let why = crate::world::early_entry::reason(w, i, you)?;
+    let (is, has) = if you { ("you're", "you") } else { ("he's", "he") };
+    Some(match road {
+        Road::Deciding => format!(
+            "About the draft {is} leaning toward {}, and what weighs most is {why}. It isn't said and done until {has} {} or the day passes: asked about it, that's the reason, in {} own words, never another one",
+            if goes { "going" } else { "another year of college" },
+            if you { "declare" } else { "declares" },
+            v.your()
+        ),
+        Road::Returning if !goes => format!("What weighed most in coming back instead of declaring: {why}"),
+        Road::DraftBound if goes => format!("What weighed most in declaring early: {why}"),
+        _ => return None,
+    })
+}
+
 fn seasons(n: u32) -> String {
     match n {
         1 => "one season".into(),
@@ -315,6 +341,13 @@ fn player(w: &World, i: usize, v: Voice) -> Vec<String> {
                     v.subj(),
                     if v == Voice::You { "hear" } else { "hears" }
                 ));
+            }
+            // Which way he leans and what weighs most: his own reason, so what
+            // he says about the draft is what he will do (2026-12-30).
+            if road != Road::College
+                && let Some(x) = draft_lean(w, i, v, road)
+            {
+                out.push(x);
             }
             // The public boards, which anyone can read (item 7).
             if road.draft_near()

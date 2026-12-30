@@ -48,7 +48,7 @@ pub mod dev_gap;
 pub mod developer;
 pub mod draft_case;
 pub mod draft_scale;
-pub(crate) mod early_entry;
+pub mod early_entry;
 pub mod editor;
 pub mod eligibility;
 pub(crate) mod elsewhere;

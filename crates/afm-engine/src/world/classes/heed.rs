@@ -22,6 +22,9 @@
 //!   sitting costs a man who plays more than one who doesn't. A punishment
 //!   he finds unfair costs his trust (`rules::carry_out`), and with it how
 //!   much he listens.
+//! - **His word that he'll go** (`training::word::schoolward`): worth as much
+//!   as he lives up to it. Being told and saying yes are one conversation
+//!   with himself, so the stronger of the two counts, never both.
 //! - **Not on a man with trouble at home**: what home takes stays as it is.
 //!
 //! Every college team's men follow the same rule: yours your book, every
@@ -168,7 +171,8 @@ pub(super) fn pull(w: &World, firm: &[Firm], p: &Person, d: Date) -> (f64, f64) 
         let to = if f.coach == Some(t.by as usize) { ear.1 } else { listens(w, p, Some(t.by as usize)).1 };
         after(p, to, &t, d)
     });
-    (rule(ear, f.class, TYPICAL_CLASS) + said, rule(ear, f.hall, TYPICAL_HALL) + said)
+    let word = crate::training::word::schoolward(w, p, d);
+    (rule(ear, f.class, TYPICAL_CLASS) + said.min(word.0), rule(ear, f.hall, TYPICAL_HALL) + said.min(word.1))
 }
 
 /// A college man is told off or punished for skipping class or study hall

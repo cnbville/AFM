@@ -17,6 +17,7 @@ fn state(x: &Word) -> (&'static str, &'static str) {
         (Some(End::Kept), _) => ("Kept", "good"),
         (Some(End::Partly), _) => ("Half kept", "warn"),
         (Some(End::Broken), _) => ("Not kept", "bad"),
+        (Some(End::Closed), _) if x.on.school() => ("Too short to say", "plain"),
         (Some(End::Closed), _) => ("Hurt too long", "plain"),
         (None, Pace::New) => ("Just started", "plain"),
         (None, Pace::Keeping) => ("Doing it", "good"),
@@ -32,7 +33,7 @@ pub(crate) fn tab(w: &World, i: usize) -> Value {
         .map(|x| {
             let (done, due) = x.total();
             let (state, tone) = state(x);
-            let now = x.end.map_or_else(|| word::number(w, i, x.on), |e| e.2);
+            let now = x.end.map_or_else(|| x.now(w, i), |e| e.2);
             let test = x.on.test().zip(x.then).zip(now).map(|((test, then), now)| {
                 json!({ "test": test, "then": x.on.number_words(then), "now": x.on.number_words(now) })
             });
@@ -47,6 +48,7 @@ pub(crate) fn tab(w: &World, i: usize) -> Value {
                 "done": done,
                 "due": due,
                 "test": test,
+                "first": if x.on.school() { "The sheet starts with his first full week of class" } else { "His first week goes on the sheet on Monday" },
                 "weeks": x.weeks.iter().map(|y| json!({
                     "monday": date_text(y.monday), "done": y.done, "due": y.due,
                 })).collect::<Vec<_>>(),

@@ -2390,7 +2390,15 @@ fn main() {
     }
     row("plays", g("plays") / n, f("plays"));
     {
-        let sit: Value = serde_json::from_str(include_str!("../../../../data/real-world/nfl_situations.json")).unwrap();
+        // College beside real FBS snap clocks (`college_clock.json`); high
+        // school beside the NFL, as no snap clocks of its own are known.
+        let college = !matches!(level, Level::NFL | Level::HS);
+        let sit: Value = serde_json::from_str(if college {
+            include_str!("../../../../data/real-world/college_clock.json")
+        } else {
+            include_str!("../../../../data/real-world/nfl_situations.json")
+        })
+        .unwrap();
         for (si, sname) in ["running", "stopped"].iter().enumerate() {
             for (ti, tname) in ["normal", "late", "two_minute"].iter().enumerate() {
                 let e = between[si][ti];
@@ -2405,7 +2413,12 @@ fn main() {
         for (wi, wname) in ["incomplete", "out of bounds", "penalty", "touchdown"].iter().enumerate() {
             for (ti, tname) in ["normal", "late", "two_minute"].iter().enumerate() {
                 let e = stop_why[wi][ti];
-                row(&format!("  stopped {tname}, {wname}"), e[0] / e[1].max(1.0), Some(real_why[wi][ti]));
+                let real = if college {
+                    sit["seconds_between_snaps"][format!("{wname}_{tname}")].as_f64()
+                } else {
+                    Some(real_why[wi][ti])
+                };
+                row(&format!("  stopped {tname}, {wname}"), e[0] / e[1].max(1.0), real);
                 row(&format!("  share of stopped {tname}, {wname}"), e[1] / between[1][ti][1].max(1.0), None);
             }
         }

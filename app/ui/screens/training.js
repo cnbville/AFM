@@ -1147,7 +1147,7 @@ function dvHisWord(d) {
       return `<span class="dv-wk" title="${esc(tip)}">${marks}</span>`;
     }).join("");
     const test = x.test ? `<span>${esc(x.test.test)}: <b>${esc(x.test.then)}</b> then, <b>${esc(x.test.now)}</b> ${x.over ? "at the end" : "now"}</span>` : "";
-    const sheet = x.due ? `<b>${x.done} of ${x.due}</b> ${esc(x.sessions)}` : "His first week goes on the sheet on Monday";
+    const sheet = x.due ? `<b>${x.done} of ${x.due}</b> ${esc(x.sessions)}` : esc(x.first);
     return `<div class="dv-card"><div class="dv-ch"><b>${esc(trCap(x.what))}</b><span class="dv-word ${x.tone}">${esc(x.state)}</span></div>
       <span class="muted">Said on ${esc(x.day)} · ${x.over ? "ended" : "runs until"} ${esc(x.until)}</span>
       ${weeks ? `<div class="dv-wks">${weeks}</div>` : ""}<div class="dv-wfacts"><span>${sheet}</span>${test}</div></div>`;

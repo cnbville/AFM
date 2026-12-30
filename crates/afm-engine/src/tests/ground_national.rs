@@ -31,6 +31,22 @@ fn far_metro(w: &World, prog: usize) -> u16 {
         .expect("a far metro")
 }
 
+/// The nearest metro a flight away. The densest is New York, and its kids
+/// rarely pick a Colorado school 1,600 miles off (lane RW4), so no class
+/// there would top this staff's map.
+fn nearest_far_metro(w: &World, prog: usize) -> u16 {
+    let away = |a: u16| match areas::trip_to_area(w, prog, a) {
+        areas::Trip::Fly { miles, .. } => Some(miles),
+        areas::Trip::Drive { .. } => None,
+    };
+    (0..areas::table().len() as u16)
+        .filter(|&a| areas::schools_a_day(a) >= plan::METRO_SCHOOLS)
+        .filter_map(|a| away(a).map(|m| (m, a)))
+        .min_by(|x, y| x.0.same_cmp(&y.0).then(x.1.cmp(&y.1)))
+        .expect("a far metro")
+        .1
+}
+
 /// A tiny world has two schools a state: `n` coached schools from outside
 /// your state move into an area, its own state's first, then the nearest.
 fn into_area(w: &mut World, prog: usize, area: u16, n: usize) -> Vec<usize> {
@@ -91,7 +107,7 @@ fn spring_monday(w: &World) -> Date {
 #[test]
 fn the_map_reads_talent_and_your_pull_with_footprint_one_part_of_it() {
     let (mut w, prog) = seat();
-    let metro = far_metro(&w, prog);
+    let metro = nearest_far_metro(&w, prog);
     let m = metro as usize;
     let st = areas::area(metro).state;
     w.programs[prog].footprint[st] = 0.0;

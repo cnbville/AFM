@@ -969,8 +969,9 @@ pub(crate) const HOLD_CALLED: f64 = 0.355;
 /// flags they drew before the rush ended with the throw, 1.39 (real 1.50,
 /// nflverse 2023-24). It was `HOLD_CALLED` while pass blocks went on to the
 /// whistle, and a third of their flags came after the ball had left.
-/// Proposed, not confirmed.
-const HOLD_CALLED_PASS: f64 = 0.54;
+/// Proposed, not confirmed. 0.39 since the rush's timing lane (2026-12-29):
+/// blocks last longer now that the passer holds the ball.
+const HOLD_CALLED_PASS: f64 = 0.39;
 
 /// A grab the crew calls: his hands to the man's face instead of a grab
 /// (illegal use of hands, EG5: real NFL 0.033 flagged a team game against
@@ -1617,6 +1618,10 @@ pub struct Notes {
     /// (`scrimmage::after_reaching`): the tape shows his body control from it.
     #[serde(skip)]
     pub reached: bool,
+    /// The passer felt a rusher near enough to move for
+    /// (`scrimmage::pocket_move`): the tape shows his pocket presence from it.
+    #[serde(skip)]
+    pub felt_rush: bool,
     /// Every man whose angle to the ball carrier the chase read
     /// (`Sim::pursue_cap`: his Play Recognition and Pursuit), on plays that
     /// keep frames only (film tapes): the tape shows his pursuit from it.
@@ -2564,7 +2569,22 @@ const HIP_EASE: f64 = 0.25;
 /// tackle given Finesse Rush left his bull rush for it and got fewer
 /// pressures. The bull rush's drive is the same as before. Proposed, not
 /// confirmed.
-const POCKET_GIVE: f64 = 0.35;
+///
+/// 0.05 and up to `POCKET_WON` since the rush's timing lane (2026-12-29;
+/// 0.35 and 0.65 before): the set's own retreat is `SET_BACK` now, and what
+/// is left here is what the rusher wins.
+const POCKET_GIVE: f64 = 0.05;
+const POCKET_WON: f64 = 0.85;
+/// A pass set goes straight back (the rush's timing lane; proposed, not
+/// confirmed): the blocker gives ground from 0.4 s after the snap, all of
+/// this pace, yards a second, by 1.1 s, less and less until he sits down
+/// at `SET_UNTIL`; on the arc `SET_ARC` of it goes into the race. Real
+/// rushers are 3 yards behind the line after 2 seconds, all across the
+/// front (player tracking 2022): the pairs stood a yard and a half off it and
+/// slid toward the passer in the middle.
+const SET_BACK: f64 = 1.5;
+const SET_UNTIL: f64 = 3.5;
+const SET_ARC: f64 = 0.7;
 
 /// The race up the arc (four-man rush lane D1, audit item 11): an edge on a
 /// speed or finesse rep and the man blocking him run the arc together, at
@@ -2580,7 +2600,7 @@ const POCKET_GIVE: f64 = 0.35;
 /// land, and only 3.7% of the throws at 3 to 3.5 s were hit (real 10.6%,
 /// nflverse 2023-25 four-man rushes from the pocket). Sizes proposed, not
 /// confirmed.
-const ARC_PACE: f64 = 0.15;
+const ARC_PACE: f64 = 0.12;
 /// How fast an edge's won bull rush walks his blocker back toward the
 /// passer at a full win, yards a second, on top of the pocket's give (the
 /// pass rush weight lane, 2026-12-20): the arc race's pace for the NFL's
@@ -4509,7 +4529,7 @@ impl<'a> Sim<'a> {
                     self.agents[b].label, self.agents[d].label, e.pass, e.mv, edge, mu, e.w
                 );
             }
-            let sd = if e.pass { 0.58 } else { 0.6 };
+            let sd = if e.pass { 0.8 } else { 0.6 };
             let w = e.w + mu * DT + sd * DT.sqrt() * gauss(self.rng);
             self.eng[k].w = w;
             let (bw, dw) = if e.pass { (PASS_BLOCK_WORK, PASS_RUSH_WORK) } else { (RUN_BLOCK_WORK, RUN_BLOCK_WORK) };
@@ -4627,7 +4647,19 @@ impl<'a> Sim<'a> {
             } else {
                 carrier.map(|c| self.agents[c].pos).unwrap_or(dp + v2(-self.goal, 0.0))
             };
+            let edge_job = matches!(self.agents[d].job, Job::Rush { contain, .. } if contain != 0.0);
+            let honor = if e.pass && edge_job && self.fake.is_some() && qb.is_some() {
+                super::scrimmage::BOOT_HONOR
+            } else {
+                0.0
+            };
+            let target = target + v2(0.0, if dp.y >= target.y { honor } else { -honor });
             let mut dir = (target - dp).norm();
+            let give = if e.pass && !fooled && qb.is_some() {
+                SET_BACK * clamp((t - 0.4) / 0.7, 0.0, 1.0) * clamp(1.0 - t / SET_UNTIL, 0.0, 1.0)
+            } else {
+                0.0
+            };
             // The race up the arc (`ARC_PACE`): an edge on a speed or
             // finesse rep runs it with his blocker to his landmark at the
             // passer's depth, behind the passer's shoulder as he wins the
@@ -4644,12 +4676,12 @@ impl<'a> Sim<'a> {
                 let qp = self.agents[q].pos;
                 let lose = clamp(-w, 0.0, 1.0);
                 let deep = ARC_BEND.0 + (ARC_PAST.0 - ARC_BEND.0) * lose;
-                let wide = ARC_BEND.1 + (ARC_PAST.1 - ARC_BEND.1) * lose;
+                let wide = honor + ARC_BEND.1 + (ARC_PAST.1 - ARC_BEND.1) * lose;
                 let side = if dp.y >= qp.y { 1.0 } else { -1.0 };
                 let land = v2(qp.x - self.goal * deep, qp.y + side * wide);
                 if (dp.x - land.x) * self.goal > 0.3 {
                     dir = (land - dp).norm();
-                    arc = Some(ARC_PACE * self.arc_speed(d));
+                    arc = Some(ARC_PACE * self.arc_speed(d) + SET_ARC * give);
                 }
             }
             // An edge's bull rush (the pass rush weight lane): as he wins it
@@ -4679,7 +4711,7 @@ impl<'a> Sim<'a> {
                 // Bull rushes collapse the pocket; speed rushes bend the edge.
                 // The set gives ground the same whatever the move (item 22).
                 let power = if e.mv == Move::Power { 1.4 } else { 0.7 };
-                POCKET_GIVE + 0.65 * (w + 1.0) / 2.0 * power + walk
+                POCKET_GIVE + POCKET_WON * (w + 1.0) / 2.0 * power + walk
             } else {
                 1.6 * w
             };
@@ -4693,7 +4725,7 @@ impl<'a> Sim<'a> {
                 // the one-yard limit on blocks begun inside it and 0.56 more
                 // on a block begun out there, where real pass sets stay
                 // behind the line.
-                dir.scale(drive.max(0.0))
+                dir.scale(drive.max(0.0)) + if arc.is_none() { v2(-self.goal * give, 0.0) } else { V2::default() }
             } else {
                 // The surge fades (`RUN_PUSH_BACK`, `RUN_PUSH_UP`): the push
                 // along the field stops, the slide toward the runner goes on.

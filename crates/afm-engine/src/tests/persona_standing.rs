@@ -671,3 +671,35 @@ fn a_walk_on_wants_a_scholarship_and_rarely_asks() {
     let kin = standing::words(&w, Them::Kin(w.people[i].player.id, 0)).join("\n");
     assert!(!kin.contains("nerve") && !kin.contains("to yourself"), "{kin}");
 }
+
+/// A junior who can still choose says where he leans and why, his own
+/// reason and no other (Open development; Cain 2026-12-29: who leaves early
+/// "depends on their personality").
+#[test]
+fn a_junior_says_his_own_reason_about_the_draft() {
+    use crate::world::early_entry::Why;
+    let (mut w, i) = player(3);
+    w.today = crate::calendar::Date::ymd(w.year, 12, 20);
+    let id = w.people[i].player.id;
+    let cal = &mut w.people[i].cal;
+    cal.draft_read = Some(crate::world::DraftRead { grade: 70.0, score: 74.0, round: 3 });
+    cal.declare_plan = Some(true);
+    cal.declare_why = Some(Why::Family.code());
+    assert_eq!(standing::road(&w, i), Road::Deciding);
+    let words = |w: &World, them| standing::words(w, them).join("\n");
+    // A standard career's card is as it was.
+    assert!(!words(&w, Them::Player(id)).contains("leaning"));
+    w.start_open_development();
+    let his = words(&w, Them::Player(id));
+    assert!(his.contains("you're leaning toward going, and what weighs most is your family's need"), "{his}");
+    let kin = words(&w, Them::Kin(id, 0));
+    assert!(kin.contains("he's leaning toward going, and what weighs most is his family's need"), "{kin}");
+    w.people[i].cal.declare_plan = Some(false);
+    w.people[i].cal.declare_why = Some(Why::Season.code());
+    let his = words(&w, Them::Player(id));
+    assert!(his.contains("another year of college, and what weighs most is the title your team just missed"), "{his}");
+    // Once the day has passed he says why he came back.
+    w.today = w.dates.title_game.add(60);
+    let his = words(&w, Them::Player(id));
+    assert!(standing::road(&w, i) != Road::Returning || his.contains("coming back instead of declaring: the title"));
+}

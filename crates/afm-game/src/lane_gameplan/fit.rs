@@ -123,10 +123,11 @@ pub(super) fn staff(w: &World, a: &Value) -> Reply {
                     );
                 }
                 if let Some(p) = g.pace.to {
-                    let own = guide::habit_pace(o);
+                    let at_college = w.seat_team().is_some_and(|x| x.0 == Cal::College);
+                    let own = guide::habit_pace(at_college, o, afm_engine::world::guide::tempo(c.coach), w.year);
                     add(
                         "Tempo",
-                        1.0 - (p.share() - own).abs() * 1.6,
+                        1.0 - (p.share(at_college) - own).abs() * 1.6,
                         format!("{:.0}% no-huddle on his own", 100.0 * own),
                     );
                 }

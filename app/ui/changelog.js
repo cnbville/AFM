@@ -17,6 +17,80 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1466", date: "30 Dec", title: "Who a junior is decides whether he leaves early",
+    notes: [
+      "In Open development careers more good juniors now leave early for the draft, and it depends on who they are. Get to know yours before December.",
+      "A junior now hears the round he would really go in, counting only the men who will be in the draft.",
+      "Ambition, ego and money pull a man toward the league. Loyalty, trust in his coaches, school and belief in another year hold him.",
+      "A competitor whose team just missed a title may come back to finish the job.",
+      "Ask him about the draft and he tells you his real reason. The news and his quotes give the same one.",
+      "Turn him in a stay-or-go talk and he says it was your word that decided it.",
+    ],
+  },
+  {
+    v: "0.2.1465", date: "30 Dec", title: "Let college coaches switch positions more in Open development",
+    notes: [
+      "In Open development careers, college coaches try players at new positions more often. Your staff tells you whom it moved.",
+      "A player who fits another position a little better now gets moved there.",
+      "Staffs still rarely send a man back to a spot he came from.",
+      "One inbox message names everyone your staff moved.",
+    ],
+  },
+  {
+    v: "0.2.1464", date: "30 Dec", title: "College football at college speed",
+    notes: [
+      "College games now have as many plays, drives and points as real ones, and a fast offense really feels fast. Check how quickly your next opponent snaps the ball.",
+      "College teams run about three more plays a game, with one more point to show for it.",
+      "Every coordinator has his own tempo. The fastest teams snap it about eight seconds sooner than the slowest.",
+      "The clock starts again after a college player runs out of bounds, as it does in real life, except late in a half.",
+      "College teams with a lead drain the clock more and more as the fourth quarter goes on.",
+      "Seasons before 2008 play by the clock rules of their time.",
+    ],
+  },
+  {
+    v: "0.2.1463", date: "30 Dec", title: "His word on class counts",
+    notes: [
+      "When a college player tells you he'll go to class or see a tutor, he now really does it, or doesn't, and you can see which. His grades follow.",
+      "A yes to going to class gets him to class more, as far as he is a man who keeps his word.",
+      "A tutor lifts this term's grades, most for a player who is behind. Study hall counts too.",
+      "Your staff keeps the sheet: days of class, tutoring sessions, and whether he kept his word.",
+      "He remembers it in later talks, and what you promised him for it can hang on it.",
+      "Stopping to talk about his classes now gets him to class more.",
+    ],
+  },
+  {
+    v: "0.2.1462", date: "30 Dec", title: "The pocket holds like a real one",
+    notes: [
+      "NFL quarterbacks get a real one's time to throw, so deep routes have time to open and your line's work shows. Give your passer a deep concept and watch it develop.",
+      "Quarterbacks drop to a real depth and stand in the pocket instead of drifting into the rush.",
+      "Pass rushers have to win, get there and drag him down. A strong or slippery quarterback can fight on for a second and still get the ball out.",
+      "NFL sacks fall to the real number, and most of them now come late in the play instead of right after the snap.",
+      "Quarterbacks scramble about as often as real ones, and look downfield on the move before they check it down.",
+      "Defensive ends can stay home on a bootleg if they read it.",
+    ],
+  },
+  {
+    v: "0.2.1461", date: "30 Dec", title: "Make distance and the home state pull on recruits as in real life",
+    notes: [
+      "Distance now matters all the way across the country in recruiting. Stars from your own state are no longer yours by default, and a kid 2,000 miles away is a real long shot.",
+      "Interest keeps falling past 1,000 miles, so a Florida recruit no longer sees Oregon the way he sees Oklahoma.",
+      "Top recruits leave their home state about as often as in real life.",
+      "Your coaches build a bond faster with recruits they can drive to, wherever the state line runs.",
+      "Transfers care more about being near home again and less about which state it is.",
+      "The miles on recruit and portal screens now run from his town to your campus.",
+    ],
+  },
+  {
+    v: "0.2.1460", date: "29 Dec", title: "NFL veterans play as long as real ones at edge, and learn early at most positions",
+    notes: [
+      "Good veterans in the NFL now play on as long as real ones, so a star edge rusher of 32 stays a problem for your tackles.",
+      "A veteran decides whether to go on by where he stands at his position, so starters keep playing and men without a job hang it up.",
+      "Edge rushers of 31 and older play about half more than before, close to real ones.",
+      "Running backs, receivers, tight ends, linebackers, corners and safeties learn the pro game in their first two or three seasons, so your rookies pay off sooner.",
+      "Older players at those spots no longer keep learning like rookies.",
+    ],
+  },
+  {
     v: "0.2.1459", date: "29 Dec", title: "College teams look like the places they recruit from",
     notes: [
       "College teams now look like the places they recruit from. A school in the Delta, one in Iowa and one in Utah no longer end up with the same locker room.",

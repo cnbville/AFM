@@ -20,6 +20,12 @@ use crate::game::{GameTeam, OffScheme, Shell};
 use crate::rng::clamp;
 use crate::same::Same;
 
+/// An offensive play caller's own tempo, kept for his career
+/// (`game::Staff::tempo`), in standard deviations about the typical one.
+pub fn tempo(coach: usize) -> f64 {
+    key_normal(0x41CC, coach as u64)
+}
+
 /// How firm a head coach is by nature: one who moulds every habit to his
 /// system holds his staff to it; one who adapts to his people lets them
 /// call their own game.

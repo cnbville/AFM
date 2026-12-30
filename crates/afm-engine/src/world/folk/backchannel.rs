@@ -355,7 +355,7 @@ pub(crate) fn ai_head_starts(w: &mut World, movers: &[usize], label: i32) {
             })
             .map(|(j, q)| {
                 let net = q.head_coach.map_or(8.0, |c| w.coaches[c].ability().network) / 20.0;
-                let near = crate::world::recruiting::closeness(crate::world::geo::miles(st, q.state));
+                let near = crate::world::recruiting::drive(crate::world::geo::miles(st, q.state));
                 (net + near + 0.3 * key_uniform(seed ^ 0x77, (j as u64) << 32 ^ id as u64), j)
             })
             .max_by(|a, b| a.0.same_cmp(&b.0));

@@ -384,7 +384,8 @@ pub fn college_discount(w: &World, i: usize) -> crate::world::pro::market::Disco
     let trust = pm::FLOOR_TRUST * ((trust - 0.5) / 0.5).clamp(0.0, 1.0);
     let win = pm::FLOOR_WIN * program_contending(w, j) * ((g.winning - 0.5) / 0.5).clamp(0.0, 1.0);
     let st = w.programs[j].state;
-    let at_home = st == p.home_state || crate::world::geo::miles(p.home_state, st) <= 250.0;
+    let at_home =
+        st == p.home_state || crate::world::recruiting::home_miles(&w.high_schools, p, &w.programs[j]) <= 250.0;
     let home = if at_home { pm::FLOOR_HOME * g.home } else { 0.0 };
     let money = 1.6 - 1.2 * g.money;
     let made = (p.nil_paid() / 1.0e6).clamp(0.0, 1.0);
@@ -1398,9 +1399,8 @@ pub fn agree(w: &mut World, deals: &Deals, him: Them, offer: &Offer) -> Agreemen
     let across = if let Them::Player(id) = him { crate::world::folk::person(w, id) } else { None };
     // What he gets for work of his own hangs on that work: his word is the
     // condition (`training::word`).
-    let his_work = across.is_some_and(|i| {
-        offer.on_work || offer.back.iter().any(|r| crate::training::word::on(&w.people[i].player, r).is_some())
-    });
+    let his_work = across
+        .is_some_and(|i| offer.on_work || offer.back.iter().any(|r| !crate::training::word::all(w, i, r).is_empty()));
     let hangs = |w: &mut World, k: usize| {
         if his_work && let Some(p) = w.folk.promises.get_mut(k) {
             (p.terms.cond, p.terms.fair) = (crate::world::folk::promise::Cond::Work, 1);
@@ -1425,7 +1425,14 @@ pub fn agree(w: &mut World, deals: &Deals, him: Them, offer: &Offer) -> Agreemen
                 }
                 out.done.push(format!("{name} joins your leadership council."));
             }
-            (Give::Tutor, _, Some(_)) => out.done.push(format!("{name} gets a tutor.")),
+            // Real sessions, from the day he's yours (`training::word`).
+            (Give::Tutor, _, Some(_)) => {
+                let set_up = match him {
+                    Them::Player(id) => crate::training::word::tutored(w, id),
+                    _ => None,
+                };
+                out.done.push(set_up.unwrap_or_else(|| format!("You told {name} he'll have a tutor.")));
+            }
             (Give::Jersey(n), _, Some(_)) => out.done.push(format!("{name} wears number {n}.")),
             _ => out.left.push(g.clone()),
         }

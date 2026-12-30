@@ -8,6 +8,67 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1466 (30 Dec, shipped): who a junior is decides whether he leaves early (PR #1734)
+**TLDR:** In Open development careers more good juniors now leave early for the draft, and it depends on who they are. Get to know yours before December.
+- A junior now hears the round he would really go in, counting only the men who will be in the draft. (PR #1734)
+- Ambition, ego and money pull a man toward the league. Loyalty, trust in his coaches, school and belief in another year hold him. (PR #1734)
+- A competitor whose team just missed a title may come back to finish the job. (PR #1734)
+- Ask him about the draft and he tells you his real reason. The news and his quotes give the same one. (PR #1734)
+- Turn him in a stay-or-go talk and he says it was your word that decided it. (PR #1734)
+- Look at: a live talk with one of your draftable juniors in late December. (PR #1734)
+
+## 0.2.1465 (30 Dec, shipped): let college coaches switch positions more in Open development (PR #1733)
+**TLDR:** In Open development careers, college coaches try players at new positions more often. Your staff tells you whom it moved.
+- A player who fits another position a little better now gets moved there. (PR #1733)
+- Staffs still rarely send a man back to a spot he came from. (PR #1733)
+- One inbox message names everyone your staff moved. (PR #1733)
+- Look at: your inbox when fall camp opens. (PR #1733)
+
+## 0.2.1464 (30 Dec, shipped): college football at college speed (PR #1735)
+**TLDR:** College games now have as many plays, drives and points as real ones, and a fast offense really feels fast. Check how quickly your next opponent snaps the ball.
+- College teams run about three more plays a game, with one more point to show for it. (PR #1735)
+- Every coordinator has his own tempo. The fastest teams snap it about eight seconds sooner than the slowest. (PR #1735)
+- The clock starts again after a college player runs out of bounds, as it does in real life, except late in a half. (PR #1735)
+- College teams with a lead drain the clock more and more as the fourth quarter goes on. (PR #1735)
+- Seasons before 2008 play by the clock rules of their time. (PR #1735)
+- Look at: the tempo line of a new coordinator before you hire him, and how many snaps a hurry-up team gets. (PR #1735)
+
+## 0.2.1463 (30 Dec, shipped): his word on class counts (PR #1732)
+**TLDR:** When a college player tells you he'll go to class or see a tutor, he now really does it, or doesn't, and you can see which. His grades follow.
+- A yes to going to class gets him to class more, as far as he is a man who keeps his word. (PR #1732)
+- A tutor lifts this term's grades, most for a player who is behind. Study hall counts too. (PR #1732)
+- Your staff keeps the sheet: days of class, tutoring sessions, and whether he kept his word. (PR #1732)
+- He remembers it in later talks, and what you promised him for it can hang on it. (PR #1732)
+- Stopping to talk about his classes now gets him to class more. (PR #1732)
+- Look at: a college player's Development tab, Progress, "His word to you", after you ask him to go to class. (PR #1732)
+
+## 0.2.1462 (30 Dec, shipped): the pocket holds like a real one (PR #1731)
+**TLDR:** NFL quarterbacks get a real one's time to throw, so deep routes have time to open and your line's work shows. Give your passer a deep concept and watch it develop.
+- Quarterbacks drop to a real depth and stand in the pocket instead of drifting into the rush. (PR #1731)
+- Pass rushers have to win, get there and drag him down. A strong or slippery quarterback can fight on for a second and still get the ball out. (PR #1731)
+- NFL sacks fall to the real number, and most of them now come late in the play instead of right after the snap. (PR #1731)
+- Quarterbacks scramble about as often as real ones, and look downfield on the move before they check it down. (PR #1731)
+- Defensive ends can stay home on a bootleg if they read it. (PR #1731)
+- Look at: an NFL game in the 2D view, with your line against a strong edge rusher. (PR #1731)
+
+## 0.2.1461 (30 Dec, shipped): make distance and the home state pull on recruits as in real life (PR #1730)
+**TLDR:** Distance now matters all the way across the country in recruiting. Stars from your own state are no longer yours by default, and a kid 2,000 miles away is a real long shot.
+- Interest keeps falling past 1,000 miles, so a Florida recruit no longer sees Oregon the way he sees Oklahoma. (PR #1730)
+- Top recruits leave their home state about as often as in real life. (PR #1730)
+- Your coaches build a bond faster with recruits they can drive to, wherever the state line runs. (PR #1730)
+- Transfers care more about being near home again and less about which state it is. (PR #1730)
+- The miles on recruit and portal screens now run from his town to your campus. (PR #1730)
+- Look at: a five-star from your state and one from across the country, side by side in Find recruits. (PR #1730)
+
+## 0.2.1460 (29 Dec, shipped): NFL veterans play as long as real ones at edge, and learn early at most positions (PR #1729)
+**TLDR:** Good veterans in the NFL now play on as long as real ones, so a star edge rusher of 32 stays a problem for your tackles.
+- A veteran decides whether to go on by where he stands at his position, so starters keep playing and men without a job hang it up. (PR #1729)
+- Edge rushers of 31 and older play about half more than before, close to real ones. (PR #1729)
+- Running backs, receivers, tight ends, linebackers, corners and safeties learn the pro game in their first two or three seasons, so your rookies pay off sooner. (PR #1729)
+- Older players at those spots no longer keep learning like rookies. (PR #1729)
+- Value tables measured again: FBS, FCS, NFL, HS on engine ce074fa [skip ci]
+- Look at: your club's edge rushers over 30 after the Super Bowl, and the growth of last year's draft picks. (PR #1729)
+
 ## 0.2.1459 (29 Dec, shipped): college teams look like the places they recruit from (PR #1723)
 **TLDR:** College teams now look like the places they recruit from. A school in the Delta, one in Iowa and one in Utah no longer end up with the same locker room.
 - A player's background now fits his own hometown, not just his state. (PR #1723)

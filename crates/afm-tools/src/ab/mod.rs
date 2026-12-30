@@ -104,9 +104,11 @@ pub fn sub_safeties(teams: &mut [GameTeam]) {
 /// than real staffs' does. Each gets one here, drawn as the next season's
 /// build draws it for its coordinator (a standard normal), by the team's
 /// name. Teams that carry any are left alone. The offensive coordinators'
-/// tight end habits (`Staff::tight`) come the same way.
+/// tight end habits (`Staff::tight`) and tempo (`Staff::tempo`) come the
+/// same way.
 pub fn dime_habits(teams: &mut [GameTeam]) {
     let (dime, tight) = (teams.iter().any(|t| t.staff.dime != 0.0), teams.iter().any(|t| t.staff.tight != 0.0));
+    let tempo = teams.iter().any(|t| t.staff.tempo != 0.0);
     for t in teams {
         let key = t.name.bytes().fold(0x811C_9DC5u32, |h, b| (h ^ b as u32).wrapping_mul(0x0100_0193));
         if !dime {
@@ -114,6 +116,9 @@ pub fn dime_habits(teams: &mut [GameTeam]) {
         }
         if !tight {
             t.staff.tight = Rng::new(key ^ 0x3A97_E1C5).normal(0.0, 1.0);
+        }
+        if !tempo {
+            t.staff.tempo = Rng::new(key ^ 0x52B7_0D93).normal(0.0, 1.0);
         }
     }
 }
