@@ -40,7 +40,7 @@ fn main() {
         });
         (w, args.get(5).and_then(|s| s.parse().ok()).unwrap_or(365))
     } else {
-        let w = afm_engine::save::read_world(std::path::Path::new(&args[1])).expect("read the world");
+        let w = afm_engine::save::open_world(std::path::Path::new(&args[1])).expect("read the world");
         (w, args.get(2).and_then(|s| s.parse().ok()).unwrap_or(365))
     };
     let academies: Vec<usize> =
@@ -205,8 +205,7 @@ fn option(args: &[String]) {
         };
         World::new_watched(options, |w, secs| option_season(w, secs, &mut heads));
     } else {
-        let mut w = afm_engine::save::read_world(std::path::Path::new(&args[0])).expect("read the world");
-        w.after_load();
+        let mut w = afm_engine::save::open_world(std::path::Path::new(&args[0])).expect("read the world");
         w.options.keep_game_log = true;
         // Its next seasons are played on the match engine, as a save's are.
         w.options.engine_from = None;

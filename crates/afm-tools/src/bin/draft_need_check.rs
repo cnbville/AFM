@@ -61,7 +61,7 @@ fn main() {
                 ..Default::default()
             })
         } else {
-            afm_engine::save::read_world(std::path::Path::new(file)).expect("read the world")
+            afm_engine::save::open_world(std::path::Path::new(file)).expect("read the world")
         };
         return demand(file, w, num(3, if file == "new" { 6.0 } else { 4.0 }) as usize);
     }

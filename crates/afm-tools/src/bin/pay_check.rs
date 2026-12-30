@@ -29,7 +29,7 @@ fn main() {
         println!("built in {:.0} s, stands {:?}", t0.elapsed().as_secs_f64(), w.today);
         return;
     }
-    let mut w = afm_engine::save::read_world(Path::new(&args[1])).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(&args[1])).expect("read the world");
     let seasons: i32 = args[2].parse().expect("seasons");
     let stop: Option<usize> = args.get(3).and_then(|s| s.parse().ok());
     println!("stands {:?}, year {}", w.today, w.year);

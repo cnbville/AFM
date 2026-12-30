@@ -194,7 +194,7 @@ fn main() {
     let file = args.get(1).expect("production_check <world file> [error sets] [out.csv]");
     let sets: u32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(20);
     let t0 = std::time::Instant::now();
-    let mut w = afm_engine::save::read_world(std::path::Path::new(file)).expect("read the world");
+    let mut w = afm_engine::save::open_world(std::path::Path::new(file)).expect("read the world");
     let last = production::last_season(&w).expect("a season with numbers");
     let awards = college_awards(&w);
     println!("{file}: {}, last season {last}, {:.0} s", w.today, t0.elapsed().as_secs_f64());

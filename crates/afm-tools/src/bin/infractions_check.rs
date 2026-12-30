@@ -57,7 +57,7 @@ fn parse(s: &str) -> Date {
 fn world(args: &[String]) -> World {
     let first = args.first().map(String::as_str).unwrap_or("new");
     if first != "new" {
-        return afm_engine::save::read_world(std::path::Path::new(first)).expect("a world file");
+        return afm_engine::save::open_world(std::path::Path::new(first)).expect("a world file");
     }
     let scale: f64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0.02);
     let years: u32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(30);

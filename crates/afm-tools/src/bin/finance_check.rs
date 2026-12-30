@@ -31,7 +31,7 @@ fn main() {
     // books (AFM_REOPEN=1 first works this money year's books out again, so
     // a change to how they are sized shows without building the world).
     if let Ok(path) = std::env::var("AFM_LOAD") {
-        let mut w = afm_engine::save::read_world(std::path::Path::new(&path)).expect("read the world");
+        let mut w = afm_engine::save::open_world(std::path::Path::new(&path)).expect("read the world");
         if std::env::var("AFM_REOPEN").is_ok() {
             let year = w.finance.college.iter().map(|d| d.budget.year).max().unwrap_or(0);
             for p in 0..w.programs.len() {

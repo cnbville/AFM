@@ -35,12 +35,12 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     match args.get(1).map(String::as_str) {
         Some("pots") => {
-            let w = afm_engine::save::read_world(Path::new(&args[2])).expect("read the world");
+            let w = afm_engine::save::open_world(Path::new(&args[2])).expect("read the world");
             eprintln!("read, {:?}", w.today);
             pots(&w);
         }
         Some("run") => {
-            let mut w = afm_engine::save::read_world(Path::new(&args[2])).expect("read the world");
+            let mut w = afm_engine::save::open_world(Path::new(&args[2])).expect("read the world");
             quick(&mut w, &args);
             let until: i32 = args[3].parse().expect("a year");
             let month: u32 = args[4].parse().expect("a month");
@@ -120,7 +120,7 @@ fn main() {
             }
         }
         Some("market") => {
-            let mut w = afm_engine::save::read_world(Path::new(&args[2])).expect("read the world");
+            let mut w = afm_engine::save::open_world(Path::new(&args[2])).expect("read the world");
             quick(&mut w, &args);
             let until: i32 = args[3].parse().expect("a year");
             eprintln!("read, {:?}", w.today);
@@ -150,7 +150,7 @@ fn main() {
             }
         }
         Some("rows") => {
-            let w = afm_engine::save::read_world(Path::new(&args[2])).expect("read the world");
+            let w = afm_engine::save::open_world(Path::new(&args[2])).expect("read the world");
             eprintln!("read, {:?}", w.today);
             rows(&w, Path::new(&args[3]), &deal_kinds(&w));
         }

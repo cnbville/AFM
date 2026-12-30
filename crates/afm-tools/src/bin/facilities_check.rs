@@ -383,7 +383,7 @@ fn main() {
         }
         Some("arm") => {
             let t = Instant::now();
-            let mut w = afm_engine::save::read_world(Path::new(&a[2])).expect("read");
+            let mut w = afm_engine::save::open_world(Path::new(&a[2])).expect("read");
             w.options.engine_from = Some(2100);
             let arm = a[3].as_str();
             let years: u32 = a[4].parse().unwrap();

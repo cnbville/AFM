@@ -14,9 +14,7 @@ use afm_engine::world::World;
 use serde_json::Value;
 
 pub fn read_world(path: &Path) -> Result<World, String> {
-    let mut w = afm_engine::save::read_world(path).map_err(|e| unreadable(path, e))?;
-    w.after_load();
-    Ok(w)
+    afm_engine::save::open_world(path).map_err(|e| unreadable(path, e))
 }
 
 /// Whether a world file will open, without keeping a second world

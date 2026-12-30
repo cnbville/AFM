@@ -20,8 +20,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 fn load(path: &str) -> World {
-    let mut w = afm_engine::save::read_world(Path::new(path)).expect("read the world");
-    w.after_load();
+    let mut w = afm_engine::save::open_world(Path::new(path)).expect("read the world");
     w.options.engine_from = Some(2100);
     eprintln!("read, {:?}", w.today);
     w

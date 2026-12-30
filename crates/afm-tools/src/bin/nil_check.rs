@@ -62,7 +62,7 @@ fn main() {
             save(&w, out);
         }
         Some("play") => {
-            let mut w = afm_engine::save::read_world(Path::new(&args[2])).expect("read the world");
+            let mut w = afm_engine::save::open_world(Path::new(&args[2])).expect("read the world");
             w.options.engine_from = Some(2100);
             let until: i32 = args[3].parse().expect("a year");
             eprintln!("read, {:?}", w.today);
@@ -79,7 +79,7 @@ fn main() {
             }
         }
         Some("portal") => {
-            let mut w = afm_engine::save::read_world(Path::new(&args[2])).expect("read the world");
+            let mut w = afm_engine::save::open_world(Path::new(&args[2])).expect("read the world");
             // AFM_REBUDGET: the year's budgets worked out again, so a change
             // to how they are sized shows in a world saved after they were set.
             if std::env::var("AFM_REBUDGET").is_ok() {
