@@ -264,3 +264,42 @@ fn a_club_restructures_for_a_starter_in_the_first_days_of_free_agency() {
     // Your own club's restructures are yours to make.
     assert!(!pro::late::stretches(&w, t, year));
 }
+
+/// The desk's table shows the deal as it will be signed: this year's salary
+/// turned into bonus, the bonus counted from today, and the room it needs
+/// read in this league year.
+#[test]
+fn your_extension_is_read_in_the_year_you_sign_it() {
+    use crate::world::front_office::nfl::{self, Proposal, TalkKind};
+    let (mut w, t) = nfl_world();
+    let i = starter(&mut w, t, Position::QB, &[62.0]);
+    w.today = w.dates.june_1;
+    let year = w.year;
+    let cap = money::price_cap(year);
+    let old = money::build(t, money::Kind::Veteran, year, &money::Terms::flat(1, 0.05 * cap));
+    w.people[i].pro.as_mut().unwrap().contract = Some(old);
+    let p = Proposal {
+        years: 4,
+        apy: 0.08 * cap,
+        gtd: 0.5,
+        bonus: 0.2,
+        void_years: 0,
+        incentives: 0.0,
+        no_trade: false,
+        start: false,
+        ramp: 0.06,
+        low_first: true,
+    };
+    let k = nfl::as_signed(&w, t, i, &p, TalkKind::Extension);
+    let now = k.year(year).unwrap();
+    let turned = 0.05 * cap - money::minimum(year, 7);
+    assert!((now.base - money::minimum(year, 7)).abs() < 1.0);
+    assert!((now.bonus_paid - turned - p.total() * p.bonus).abs() < 1.0);
+    assert!((now.proration - now.bonus_paid / 5.0).abs() < 1.0);
+    assert!((k.apy() - p.apy).abs() < 1.0 && k.last_year() == year + 4);
+    let (hit, _) = nfl::year_one(&w, t, i, &p, TalkKind::Extension).expect("a capped year");
+    assert_eq!(hit, now.cap_hit());
+    // Without it his salary stays and only the new bonus is spread.
+    let k = nfl::as_signed(&w, t, i, &Proposal { low_first: false, ..p }, TalkKind::Extension);
+    assert!((k.cap_hit(year) - 0.05 * cap - p.total() * p.bonus / 5.0).abs() < 1.0);
+}
