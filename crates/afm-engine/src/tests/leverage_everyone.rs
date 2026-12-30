@@ -161,7 +161,7 @@ fn support_staff_read_their_job_and_the_rules() {
     let l = read(&w, Some(&ask), trainer);
     assert_eq!((l.frame, l.decides), (Frame::After, Decides::You));
     let card = card_of(&w, &l);
-    assert!(card.contains("the week off you're asking for") && card.contains("he decides it"), "{card}");
+    assert!(card.contains("the week off you're asking the coach for") && card.contains("he decides it"), "{card}");
     assert!(!card.contains("can't overrule"), "{card}");
 
     // Academic support works the eligibility rules for the athletic
