@@ -130,7 +130,7 @@ impl Member {
         Member { rating, age, id: None, role: None, depth: None }
     }
     #[inline]
-    fn on_roster(&self) -> bool {
+    pub(crate) fn on_roster(&self) -> bool {
         self.role != Some(PlayingTime::PracticeSquad)
     }
 }
