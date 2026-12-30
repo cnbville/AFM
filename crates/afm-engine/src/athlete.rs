@@ -1677,6 +1677,10 @@ pub fn place_class(players: &mut [&mut Player], eye: Eye) {
     }
 }
 
+/// How many times the usual margin it takes to move a man back to a spot he
+/// was moved from (proposed, not confirmed).
+pub(crate) const BACK: f64 = 3.0;
+
 /// A staff takes a fresh look at where a player fits and moves him when
 /// another spot is clearly better: growth, a new staff or the pros' needs.
 /// `margin` is how much better the new spot must look, as a share of his
@@ -1711,7 +1715,7 @@ pub fn better_position(p: &Player, eye: Eye, margin: f64) -> Option<Position> {
 /// defensive tackles from 7.3% to 5.8% (7.5%), which the draft then took
 /// in the same shares.
 pub fn better_position_in(p: &Player, eye: Eye, margin: f64, open: &[f64; POSITION_COUNT]) -> Option<Position> {
-    SpotLook::of(p, eye)?.move_to(margin, open).map(|(pos, _)| pos)
+    SpotLook::of(p, eye)?.move_to(margin, BACK * margin, open).map(|(pos, _)| pos)
 }
 
 /// One staff's read of a man at every spot, before the room's places: what
@@ -1743,7 +1747,7 @@ impl SpotLook {
 
     /// The spot he should move to with `open` places in the room (himself
     /// left out), and by how much it beats what a move takes.
-    fn move_to(&self, margin: f64, open: &[f64; POSITION_COUNT]) -> Option<(Position, f64)> {
+    fn move_to(&self, margin: f64, back: f64, open: &[f64; POSITION_COUNT]) -> Option<(Position, f64)> {
         // Spots are weighed the way the head coach placed him: fit, what the
         // spot is worth and the room's open places.
         let at = |q: Position| self.fit[q.index()] + room_pull(open[q.index()]);
@@ -1753,8 +1757,8 @@ impl SpotLook {
             return None;
         }
         // A staff almost never moves a man back where he came from (fix list
-        // 3.9): it takes three times the usual gap (proposed, not confirmed).
-        let over = best - at(self.here) - if self.been[pos.index()] { 3.0 * margin } else { margin };
+        // 3.9): that takes `back`, not `margin`.
+        let over = best - at(self.here) - if self.been[pos.index()] { back } else { margin };
         (over > 0.0).then_some((pos, over))
     }
 }
@@ -1764,6 +1768,8 @@ impl SpotLook {
 /// the room as it stands, `men` who may move, `open` the room's places for
 /// a man with the others counted (himself left out) and `keeps` how many
 /// each spot never goes under (its two-deep). Each man moves once at most.
+/// `margin` is what a move takes, and `back` what a move to a spot he was
+/// moved from takes (`BACK` times the usual margin).
 /// Every man used to read the room as it stood before anyone moved, so one
 /// open place at back drew every receiver who fit it at once, and the rule
 /// against moving a man back held them there.
@@ -1772,6 +1778,7 @@ pub fn settle_room(
     counts: &[u32; POSITION_COUNT],
     eye: Eye,
     margin: f64,
+    back: f64,
     open: impl Fn(&[f64; POSITION_COUNT]) -> [f64; POSITION_COUNT],
     keeps: impl Fn(Position) -> usize,
 ) -> Vec<(usize, Position)> {
@@ -1793,7 +1800,7 @@ pub fn settle_room(
         for (i, look) in looks.iter().enumerate() {
             let Some(look) = look else { continue };
             let Some(room) = &rooms[look.here.index()] else { continue };
-            if let Some((to, over)) = look.move_to(margin, room)
+            if let Some((to, over)) = look.move_to(margin, back, room)
                 && next.is_none_or(|(_, _, best)| over > best)
             {
                 next = Some((i, to, over));

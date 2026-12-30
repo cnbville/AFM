@@ -55,3 +55,18 @@ How it's read: four full-size worlds (seeds 421, 431, 451, 651) on one commit of
 The switches are off main; the patch that holds them is in the project folder at `afm/gen2/finetune/trial-sizes.patch`. Main has moved since (first-round quarterbacks, lifting at every position), so read the picks once on the day's main: four worlds, then `careers` and `young` in the Draft check workflow (`tools/gen2/careers.py`, `order.py`, `young.py`).
 
 Runs: today 52326506655, 52326511089, 52326514930, 52326518425, 52326522159, 52326527608, 52326531354, 52326535072; the final set 52427835387, 52427856053, 52427873555, 52427890766.
+
+## The position switch size built by itself (2026-12-30)
+
+Cain said yes to item 4: a college staff in an Open career moves a man when the new spot fits him 0.003 better, not 0.015 (`world/season.rs`, `OPEN_MOVE_MARGIN`). One thing round one didn't see: the bar for moving a man back was three times the margin, so it fell too, and 8.3 of 100 moves were undone the next fall (1.6 before). It stays where it was (`athlete.rs`, `BACK`).
+
+Checked on the four worlds, 12 seasons, college and NFL games played, main at 8d1b707 before and the change after, both on luck 301 (Draft check runs 52646286971 to 52646313650, read by 52686877323).
+
+| College men who change position group a year, in 100, all levels | Real | Before | After |
+| --- | --- | --- | --- |
+| First five falls | 4.4 to 6.3 | 4.3 | 5.8 |
+| Later falls | 4.4 to 6.3 | 2.6 | 3.2 |
+| Moves undone the next fall | not known | 1.6 | 1.5 |
+| FBS men not at the spot they came with | not known | 11 | 14 |
+
+It gives less than round one showed (4.1 later), which counted the undone moves and ran with the other three sizes. The later falls are still short of real. A staff weighs how a man fits each spot and how full each room is, never who is ahead of him (`athlete.rs`, `settle_room`); that this is what is left has not been tested.

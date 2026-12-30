@@ -166,6 +166,46 @@ def moves(arms):
     table("Men who moved up, a year", u.groupby(["career", "falls"]).mean().drop(columns="fall").reset_index())
 
 
+def bounces(arms):
+    """Whether moved men move back, which spots they move between and a few
+    of them, from each 1 September in college."""
+    rows = []
+    for name, d in arms.items():
+        fall = d[(d.when == "09") & (d.level != "NFL") & ~d.group.isin(["ST"])].sort_values(["id", "year"])
+        g = fall.groupby("id", sort=False)
+        was, at, then = g.pos.shift(1), g.program.shift(1), g.pos.shift(-1)
+        year = g.year.shift(1)
+        moved = was.notna() & (fall.pos != was) & (fall.program == at) & (fall.year == year + 1)
+        seen = moved & then.notna()
+        spots = fall[fall.pos != was].groupby("id").pos.apply(list)
+        changes = spots.map(len) - 1
+        movers = changes >= 1
+        back = spots.map(lambda s: any(s[i] == s[i - 2] for i in range(2, len(s))))
+        rows.append({"career": name, "moves at one school": int(moved.sum()),
+                     "back the next fall, in 100": 100 * (then[seen] == was[seen]).mean(),
+                     "men who changed spot": int(movers.sum()),
+                     "twice or more, in 100": 100 * (changes[movers] >= 2).mean(),
+                     "ever back to an old spot, in 100": 100 * back[movers].mean()})
+        m = fall[moved].assign(was=was[moved])
+        pair = (m.was + " to " + m.pos).value_counts(normalize=True)
+        print(f"{name} spots moved between, in 100 moves: " + ", ".join(f"{k} {100 * x:.1f}" for k, x in pair.head(30).items()))
+        print(f"{name} moves examples (FBS, a later fall):")
+        later = m[(m.level == "FBS") & (m.year >= fall.year.min() + 6)].sort_values(["year", "id"])
+        rows_of = fall.set_index(["id", "year"])
+        for k in pair.head(10).index:
+            x = later[(later.was + " to " + later.pos) == k]
+            for r in x.head(400).itertuples():
+                if (r.id, r.year - 1) not in rows_of.index or (r.id, r.year + 1) not in rows_of.index:
+                    continue
+                a, b = rows_of.loc[(r.id, r.year - 1)], rows_of.loc[(r.id, r.year + 1)]
+                if b.pos != r.pos or b.program != r.program:
+                    continue
+                print(f"  {k}: man {r.id}, {r.stars} stars, age {r.age}, fall {r.year}: {a.overall:.0f} at {r.was} the fall before, "
+                      f"{r.overall:.0f} at {r.pos} on the move, {b.overall:.0f} a year later")
+                break
+    table("Do moved men move back? (college, 1 September)", rows)
+
+
 def stars(arms):
     rows, who, goes = [], [], []
     for name, d in arms.items():
@@ -276,6 +316,7 @@ def main():
     late_risers(arms)
     risers(arms)
     moves(arms)
+    bounces(arms)
     stars(arms)
     growth(arms)
     what_moves_cost(arms)
