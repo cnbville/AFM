@@ -1157,7 +1157,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             (_, true) => SURE_READ.0 * tac.pass_sure,
             (_, false) => -SURE_READ.1 * tac.pass_sure,
         };
-        sim.agents[i].read_at = (base + extra + tend + slow + prep + freeze + fresh + new_job + sure - tac.ahead).max(0.12);
+        sim.agents[i].read_at =
+            (base + extra + tend + slow + prep + freeze + fresh + new_job + sure - tac.ahead).max(0.12);
         // A drill is a throw and everyone knows it: no run to read.
         if s.drill != Drill::Team {
             sim.agents[i].read_at = 0.12;
@@ -10784,7 +10785,12 @@ fn throw(
         // team game on scrimmage plays, FBS about 0.10 (it was 0.1 and
         // 0.015 at every level; proposed, not confirmed).
         let base = if contact > 0.4 { 0.082 } else { 0.0123 };
-        if sim.rng.chance(base * (1.5 - disc / 20.0) * sim.crew.personal * super::fouls::roughing_share(sim.fouls) * sim.mood.flags[1]) {
+        if sim.rng.chance(
+            base * (1.5 - disc / 20.0)
+                * sim.crew.personal
+                * super::fouls::roughing_share(sim.fouls)
+                * sim.mood.flags[1],
+        ) {
             sim.notes.fouls.push(Foul { kind: FoulKind::RoughingPasser, side: 1, player: id, at: q.x });
         }
     }

@@ -4,8 +4,8 @@
 //! games, starts, snaps (and how strong the teams he took them against
 //! were), his statistics and his injuries.
 
-use crate::world::ten::field::Bench;
 use crate::same::Same;
+use crate::world::ten::field::Bench;
 use std::collections::HashMap;
 
 use rayon::prelude::*;

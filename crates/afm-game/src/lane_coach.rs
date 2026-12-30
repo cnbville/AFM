@@ -3,8 +3,8 @@
 //! and what the setup page needs to pick an archetype. The numbers and the
 //! rules are the engine's (`world::ten`); this only words them.
 
-use afm_engine::same::Same;
 use afm_engine::calendar::{date_words_year, short_text};
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::coach::{Employer, Role};
 use afm_engine::world::ten::archetype::{self, Archetype, Gift};
@@ -292,8 +292,7 @@ fn yours(w: &World, a: Archetype, seat: At) -> Value {
 /// The men an ability won you, newest first.
 fn men(w: &World, n: usize) -> Vec<Value> {
     let h = &w.career.as_ref().expect("a career").you.path.hunter;
-    let ids: Vec<(u32, bool)> =
-        if n == 0 { h.came.iter().map(|c| (c.id, c.made)).collect() } else { h.won.clone() };
+    let ids: Vec<(u32, bool)> = if n == 0 { h.came.iter().map(|c| (c.id, c.made)).collect() } else { h.won.clone() };
     ids.iter()
         .rev()
         .take(12)

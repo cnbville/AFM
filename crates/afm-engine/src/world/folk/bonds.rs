@@ -886,8 +886,8 @@ pub(crate) fn week(w: &mut World, d: Date) {
                             let target = (0.5 + 0.15 * (r - 10.0) / 10.0 + fair + together).clamp(0.2, 0.85);
                             b.trust += 0.02 * contact.min(1.5) * (target - b.trust);
                         }
-                        let rel = rel_factor(co.ability.relationships)
-                            * if Some(c) == me { you_effort(world) } else { 1.0 };
+                        let rel =
+                            rel_factor(co.ability.relationships) * if Some(c) == me { you_effort(world) } else { 1.0 };
                         let gain = GAIN * contact * b.fit * need * rel * open * speed * (1.0 - b.close);
                         let top = if b.hard() { 1.0 } else { TIME_TOP };
                         if b.close < top {

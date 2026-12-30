@@ -2359,17 +2359,8 @@ pub(crate) fn hand_pitch(w: &World, s: &Scene) -> Option<HandPitch> {
     let back = backing(w, &t);
     let points = t.limit() as usize;
     let scale = t.scale();
-    let mine = case::one_step_rated(
-        &care,
-        back,
-        case::skill_of(you.relationships),
-        0.0,
-        t.j,
-        points,
-        scale,
-        0,
-        w.today,
-    );
+    let mine =
+        case::one_step_rated(&care, back, case::skill_of(you.relationships), 0.0, t.j, points, scale, 0, w.today);
     // The handed talk, over a fixed set of draws of his man's read of the
     // listener, at each end of your read of his ratings.
     let pull = |e: f64, p: f64| -> f32 {

@@ -9,7 +9,6 @@
 //! non-conference games you book years ahead. Sizes are proposed, not
 //! confirmed.
 
-use crate::world::ten::Attr;
 use super::{ACT_BOOKING, ACT_STRINGS, key, letter, memo, pay};
 use crate::calendar::Date;
 use crate::same::Same;
@@ -20,6 +19,7 @@ use crate::world::data::Division;
 use crate::world::desk::{Answer, Head};
 use crate::world::stories::TeamKey;
 use crate::world::storylines::catalogue::K;
+use crate::world::ten::Attr;
 
 /// What the college chases keep.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -559,15 +559,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         && earned(w, p)
     {
         w.legacy.college.invited = Some((year, conf.clone()));
-        pay(
-            w,
-            key("L7", p as u64, year as u64),
-            "L7",
-            format!("Invited to the {conf}"),
-            1.0,
-            Attr::Relationships,
-            2.0,
-        );
+        pay(w, key("L7", p as u64, year as u64), "L7", format!("Invited to the {conf}"), 1.0, Attr::Relationships, 2.0);
         super::boss_by(w, 0.08);
     }
 }
@@ -888,15 +880,7 @@ pub(crate) fn season(w: &mut World) {
             Some(Band::Home) => ("A playoff seed with a home game", 0.6),
             _ => ("A playoff place", 0.5),
         };
-        pay(
-            w,
-            key("L10", p as u64, year as u64),
-            "L10",
-            what.to_string(),
-            worth,
-            Attr::GameManagement,
-            1.0,
-        );
+        pay(w, key("L10", p as u64, year as u64), "L10", what.to_string(), worth, Attr::GameManagement, 1.0);
     }
 }
 

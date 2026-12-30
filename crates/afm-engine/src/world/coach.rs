@@ -619,9 +619,8 @@ pub fn generate_coach_as(
     let ex_pro = pro.unwrap_or(drawn);
     // The eight rooms' own swings, as one swing of his own.
     let teacher = taught.iter().sum::<f64>() / (GROUP_COUNT as f64).sqrt();
-    let near = |of: f64, key: u64| {
-        clamp(0.5 * of + 0.5 * core + 1.5 * super::season::key_normal(key, id as u64), 1.0, 20.0)
-    };
+    let near =
+        |of: f64, key: u64| clamp(0.5 * of + 0.5 * core + 1.5 * super::season::key_normal(key, id as u64), 1.0, 20.0);
     let scheme = part(rng, 2.0);
     let game_management = part(rng, 2.0);
     let leadership = part(rng, 2.5);
@@ -879,7 +878,13 @@ impl Coach {
         [
             people,
             people,
-            if head { 1.0 } else if college { two } else { third },
+            if head {
+                1.0
+            } else if college {
+                two
+            } else {
+                third
+            },
             if head { two } else { 1.0 },
             if head { 1.0 } else { two },
             half(big || analyst),

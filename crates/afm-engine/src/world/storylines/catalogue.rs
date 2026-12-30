@@ -90,7 +90,6 @@ impl Family {
     }
 }
 
-
 /// Level bits: where a kind happens in real life.
 pub const HS: u8 = 1;
 pub const COL: u8 = 2;
@@ -154,8 +153,8 @@ impl Def {
     }
 }
 
-use Family as F;
 use Attr as R;
+use Family as F;
 
 macro_rules! kinds {
     ($($id:ident),* $(,)?) => {

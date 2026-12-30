@@ -994,14 +994,12 @@ fn pitch_talk(w: &World, s: &Scene) -> Option<Handoff> {
         }
         .to_string(),
         aside: format!("{} exchanges", h.exchanges),
-        reads: vec![
-            Rated {
-                name: "Relationships".into(),
-                lo: you.relationships.round() as u8,
-                hi: you.relationships.round() as u8,
-                yours: true,
-            },
-        ],
+        reads: vec![Rated {
+            name: "Relationships".into(),
+            lo: you.relationships.round() as u8,
+            hi: you.relationships.round() as u8,
+            yours: true,
+        }],
         head: "Likely, on his file's top two".to_string(),
         word: push_word(h.yours, scale).to_string(),
         text: proof,

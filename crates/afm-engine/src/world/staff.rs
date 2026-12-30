@@ -850,9 +850,9 @@ pub(crate) fn side_quality(c: &Coach, offense: bool) -> f64 {
 /// with the head coach's own part at the league's typical man's, since his
 /// Player Development counts on its own (`ten::usual`).
 pub(crate) fn nfl_teaching(w: &World, t: usize) -> f64 {
-    let own = w.nfl[t].head_coach.map_or(0.0, |h| {
-        w.coaches[h].measured().head_coach_value() - super::ten::measured_head(CoachTier::Nfl)
-    });
+    let own = w.nfl[t]
+        .head_coach
+        .map_or(0.0, |h| w.coaches[h].measured().head_coach_value() - super::ten::measured_head(CoachTier::Nfl));
     clamp(w.nfl[t].coaching - 0.5 * own, 1.0, 20.0)
 }
 

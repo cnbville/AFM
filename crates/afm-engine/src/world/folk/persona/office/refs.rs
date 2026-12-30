@@ -21,12 +21,12 @@ use crate::world::World;
 use crate::world::coach::Employer;
 use crate::world::folk::cast::{self, CastRef, Role as CastRole};
 use crate::world::folk::coach_look::{self, AMBITION, Asked};
-use crate::world::ten::Attr;
 use crate::world::folk::network::{self, Other, Whom};
 use crate::world::folk::scene::{self, Kind, Scene, Who};
 use crate::world::folk::voice::{self, Facts, Pen, Speaker};
 use crate::world::folk::{self as folk, Team};
 use crate::world::pronoun::Pro;
+use crate::world::ten::Attr;
 
 /// A reference as a person: C43's source as the talk holds him.
 pub fn them(w: &World, src: coach_look::Source) -> Them {

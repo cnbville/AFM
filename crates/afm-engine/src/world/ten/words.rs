@@ -53,7 +53,7 @@ impl Attr {
                 work: "Make the offers yourself: NIL, contracts, trades, your coaches' deals and your own.",
             },
             Attr::Development => Effect {
-                situation: "A starter rated 60 after two years with you",
+                situation: "A young starter rated 60 after two years with you",
                 why: "Everybody on your team gets there sooner, from the first string to the last.",
                 same: "The same player, the same snaps and the same position coach",
                 work: "Plan the practice week yourself, pick your players' focus points and run projects with them.",

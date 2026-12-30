@@ -4,11 +4,11 @@
 //! still on your schedule this season, so the store stays small; the
 //! opponent report and the tape's hints are read from it.
 
-use crate::world::ten::field::Bench;
 use crate::calendar::{Date, Level};
 use crate::game::GameStats;
 use crate::game::calling::Film;
 use crate::game::stats::PlayType;
+use crate::world::ten::field::Bench;
 
 use super::World;
 

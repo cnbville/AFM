@@ -17,7 +17,7 @@ fn every_point_counts() {
         (|v| 10.0 * sizes::misread(v), [15.0, 10.0, 4.0]),
         (sizes::weeks_to_trust, [8.5, 6.0, 3.0]),
         (|v| 100.0 * sizes::price(v), [110.0, 100.0, 88.0]),
-        (sizes::after_two_years, [67.0, 72.0, 78.0]),
+        (sizes::answers_at, [50.0, 30.0, 6.0]),
         (sizes::days_over_a_loss, [12.0, 7.0, 1.0]),
         (sizes::starters_that_fit, [7.0, 12.0, 18.0]),
         (|v| 20.0 * sizes::advice_right(v), [8.0, 13.0, 19.0]),
@@ -40,6 +40,13 @@ fn every_point_counts() {
 #[test]
 fn a_typical_coach_moves_nothing() {
     assert_eq!(sizes::growth(0.0), 1.0);
+    // Every point of Player Development grows a player more, from the worst
+    // coach to the best, and none makes him worse.
+    for v in 1..20 {
+        let v = f64::from(v);
+        assert!(sizes::after_two_years(v + 1.0) > sizes::after_two_years(v) + 0.1, "{v}");
+    }
+    assert!(sizes::after_two_years(1.0) >= 60.0);
     for typical in [9.0, 12.0, 14.0, 15.0] {
         assert_eq!(sizes::flags(typical, typical), 1.0);
         let one = sizes::flags(typical, typical) - sizes::flags(typical + 1.0, typical);
@@ -119,6 +126,20 @@ fn where_you_start() {
     let mut a = plain;
     a.set(Attr::Relationships, 20.0);
     assert!(a.recruiting() > plain.recruiting() && Ability::from(a.parts()) == a);
+}
+
+/// The two scales are one scale moved: there and back is the same man, and
+/// a man rated higher is higher on both.
+#[test]
+fn the_two_scales_agree() {
+    for a in Attr::ALL {
+        for k in 10..=200 {
+            let v = f64::from(k) / 10.0;
+            assert!((sizes::from_measured(a, sizes::measured(a, v)) - v).abs() < 1e-9, "{a:?} {v}");
+            assert!(sizes::measured(a, v + 0.1) > sizes::measured(a, v));
+        }
+        assert!((sizes::from_file(a, 1.0) - 1.0).abs() < 1e-9 && sizes::from_file(a, 20.0) <= 20.0);
+    }
 }
 
 /// The world's coaches have all ten, at their level, and age in them.

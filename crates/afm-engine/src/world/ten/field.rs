@@ -9,7 +9,7 @@
 //! one more point is one more play known and four minutes sooner anywhere,
 //! and no level's games drift because its coaches are better.
 
-use super::{Attr, sizes, measured_head};
+use super::{Attr, measured_head, sizes};
 use crate::attributes::{Attr as Skill, AttributeGroup};
 use crate::game::GameTeam;
 use crate::game::roster::Caller;

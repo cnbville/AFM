@@ -10,7 +10,6 @@
 //! The kinds and their ladders follow board 35 at each level. The sizes are
 //! Claude's picks (proposed, not confirmed).
 
-use crate::world::ten::Attr;
 use super::{Played, World, Yr};
 use crate::calendar::date_text;
 use crate::calendar::{Date, Level};
@@ -18,6 +17,7 @@ use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::coach::{Employer, Role};
 use crate::world::stories::TeamKey;
+use crate::world::ten::Attr;
 
 /// The most ambitions of your own at once.
 pub const MAX: usize = 3;

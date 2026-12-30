@@ -12,12 +12,12 @@
 use crate::same::Same;
 use std::sync::OnceLock;
 
-use crate::world::ten::Attr;
 use super::{key, memo, pay};
 use crate::calendar::{Date, Level};
 use crate::world::World;
 use crate::world::coach::{Coach, Employer, Role};
 use crate::world::stories::TeamKey;
+use crate::world::ten::Attr;
 
 /// One coach voted into a hall.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]

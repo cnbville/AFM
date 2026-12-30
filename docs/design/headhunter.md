@@ -25,7 +25,7 @@ How it works today, with files and functions: `docs/reference/how-it-works/coach
 | Evaluation (players and coaches) | your read of a man is one point closer to the truth | 15, 10 and 4 points off |
 | Relationships | a man trusts you half a week sooner | 8½, 6 and 3 weeks |
 | Negotiation | he signs for 2% less | 10% more, the market, 12% less |
-| Player Development | your starter is one point better after two years | a 60 becomes 67, 72 and 78 |
+| Player Development | your starter is one point better after two years | a 60 becomes 61.5, 64 and 70.5 (the draft said 67, 72 and 78; this is what the engine gives) |
 | Leadership | your team is over a loss one day sooner | 12, 7 and 1 days |
 | Scheme | one more of your 22 starters fits your system | 7, 12 and 18 |
 | Preparation | you know one more of their 20 favorite plays before the game | 5, 10 and 16 |

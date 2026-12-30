@@ -10,10 +10,10 @@
 //! counts, never a true rating. The rules are the real ones; the sizes are
 //! Claude's, proposed, not confirmed (listed in `docs/game.md`, lane 8).
 
-use crate::world::ten::{self, growth};
 use crate::calendar::date_text;
 use crate::same::Same;
 use crate::text::upper_first;
+use crate::world::ten::{self, growth};
 use std::collections::HashMap;
 
 use super::Kind;

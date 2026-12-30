@@ -4,8 +4,8 @@
 //! won by comparing the two teams' starters as they played that year (form,
 //! slumps and breakouts included), plus home field and luck.
 
-use crate::world::ten::field::Bench;
 use crate::same::Same;
+use crate::world::ten::field::Bench;
 use std::collections::HashMap;
 
 use rayon::prelude::*;
@@ -1715,9 +1715,8 @@ pub(crate) fn record_lineups(w: &mut World) {
                 _ => {}
             }
         }
-        let call = |c: Option<usize>, off: bool| {
-            play_caller(w, c, p.head_coach, off).map_or(0.0, |c| w.coaches[c].calling())
-        };
+        let call =
+            |c: Option<usize>, off: bool| play_caller(w, c, p.head_coach, off).map_or(0.0, |c| w.coaches[c].calling());
         w.game_log.extras.insert(
             (w.year, p.id),
             [rot.0 / rot.1.max(1.0), rot.1, exp.0 / exp.1.max(1.0), kick, call(p.oc, true), call(p.dc, false)],

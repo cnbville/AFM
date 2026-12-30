@@ -2452,7 +2452,10 @@ fn camp(w: &mut World, d: Date) {
         let typ = live.first().and_then(|&t| {
             super::departments::typical_head(w, super::people::Who::Club(t), super::departments::Area::Strength)
         });
-        (live.iter().map(|&t| super::staff::nfl_teaching(w, t)).sum::<f64>() / n, typ.unwrap_or_else(|| heads.sum::<f64>() / n))
+        (
+            live.iter().map(|&t| super::staff::nfl_teaching(w, t)).sum::<f64>() / n,
+            typ.unwrap_or_else(|| heads.sum::<f64>() / n),
+        )
     };
     for i in pros {
         let (team, first, new_team, payday) = {

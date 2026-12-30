@@ -4604,11 +4604,9 @@ pub fn cut(w: &mut World, id: u32) -> Result<String, String> {
 /// hand it over.
 pub fn coordinator(w: &World, j: usize) -> Option<usize> {
     let prog = &w.programs[j];
-    [prog.oc, prog.dc]
-        .into_iter()
-        .chain(prog.position_coaches)
-        .flatten()
-        .max_by(|&a, &b| w.coaches[a].measured().recruiting().same_cmp(&w.coaches[b].measured().recruiting()).then(b.cmp(&a)))
+    [prog.oc, prog.dc].into_iter().chain(prog.position_coaches).flatten().max_by(|&a, &b| {
+        w.coaches[a].measured().recruiting().same_cmp(&w.coaches[b].measured().recruiting()).then(b.cmp(&a))
+    })
 }
 
 pub fn coordinator_name(w: &World, j: usize) -> String {

@@ -15,8 +15,8 @@
 //! history seasons use the stand-in: a game is won by comparing the two
 //! teams' starters as they play this year, plus home field and luck.
 
-use crate::world::ten::field::Bench;
 use crate::same::Same;
+use crate::world::ten::field::Bench;
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 

@@ -9,7 +9,6 @@
 //! Sizes are proposed, not confirmed; the bond vote's majorities are each
 //! state's real rule for school bonds.
 
-use crate::world::ten::Attr;
 use super::{ACT_BOND, key, letter, memo, pay};
 use crate::calendar::date_text;
 use crate::calendar::{Date, Weekday};
@@ -20,6 +19,7 @@ use crate::world::data::Division;
 use crate::world::desk::{Answer, Head};
 use crate::world::stories::TeamKey;
 use crate::world::storylines::catalogue::K;
+use crate::world::ten::Attr;
 use crate::world::{PlayingTime, Stage};
 
 /// What the high school chases keep.
@@ -823,15 +823,7 @@ pub(crate) fn season(w: &mut World) {
     let r = runs(w, h);
     for (n, lesson) in [(20u32, 0.5f32), (30, 0.75), (50, 1.0)] {
         if r.streak >= n {
-            pay(
-                w,
-                key("L12", 1, n as u64),
-                "L12",
-                format!("{n} straight wins"),
-                lesson,
-                Attr::Leadership,
-                1.0,
-            );
+            pay(w, key("L12", 1, n as u64), "L12", format!("{n} straight wins"), lesson, Attr::Leadership, 1.0);
         }
     }
     for (n, lesson) in [(3u32, 0.25f32), (5, 0.5), (8, 0.75)] {

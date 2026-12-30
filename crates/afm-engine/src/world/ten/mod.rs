@@ -196,7 +196,18 @@ impl From<[f64; ATTRS]> for Ability {
 
 impl Ability {
     fn exact(p: [f64; ATTRS]) -> Ability {
-        let [evaluation, relationships, negotiation, development, leadership, scheme, preparation, adjustments, game_management, discipline] = p;
+        let [
+            evaluation,
+            relationships,
+            negotiation,
+            development,
+            leadership,
+            scheme,
+            preparation,
+            adjustments,
+            game_management,
+            discipline,
+        ] = p;
         Ability {
             evaluation,
             relationships,
@@ -334,8 +345,11 @@ impl AbilityFile {
         // coach's own room, a coordinator's own side, a head coach's all.
         let fam = |g: Group| came_up.map_or(0.0, |up| sizes::familiar(up, g));
         let own = |f: &dyn Fn(Group) -> bool| {
-            let l: Vec<f64> =
-                Group::ALL.into_iter().filter(|g| f(*g)).filter_map(|g| Some(teaching.get(g as usize)? - fam(g))).collect();
+            let l: Vec<f64> = Group::ALL
+                .into_iter()
+                .filter(|g| f(*g))
+                .filter_map(|g| Some(teaching.get(g as usize)? - fam(g)))
+                .collect();
             mean(&l)
         };
         let development = match role {
@@ -351,9 +365,8 @@ impl AbilityFile {
         // An AI coach's eye as he always had it, and his other new parts
         // near what he already was.
         let near = |x: f64, k: u64| if mine { x } else { 0.5 * x + 0.5 * core + 1.5 * n(k) };
-        let evaluation = y
-            .evaluation
-            .unwrap_or_else(|| 10.0 + 0.3 * (recruiting - 10.0) + 0.3 * (taught - 10.0) + 3.0 * n(0xE7A1));
+        let evaluation =
+            y.evaluation.unwrap_or_else(|| 10.0 + 0.3 * (recruiting - 10.0) + 0.3 * (taught - 10.0) + 3.0 * n(0xE7A1));
         let m = [
             evaluation,
             0.5 * (v(self.relationships) + recruiting),

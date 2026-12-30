@@ -7,11 +7,11 @@ use std::path::{Path, PathBuf};
 use afm_engine::tendencies::Style;
 use afm_engine::world::World;
 use afm_engine::world::coach::{GROUP_COUNT, Yours};
-use afm_engine::world::ten::archetype::{self, Archetype, Path as CoachPath};
 use afm_engine::world::ethnicity::Ethnicity;
 use afm_engine::world::folk::Team;
 use afm_engine::world::infractions::Org;
 use afm_engine::world::seat::{Job, Profile, You};
+use afm_engine::world::ten::archetype::{self, Archetype, Path as CoachPath};
 use serde_json::{Value, json};
 
 use crate::Game;

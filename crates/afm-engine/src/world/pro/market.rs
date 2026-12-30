@@ -1155,8 +1155,8 @@ pub(crate) fn raw_score(w: &World, i: usize, o: &Offer, ideal: &Ideal, own: Opti
     let year = w.year;
     let g = goals(w, i);
     let p = &w.people[i];
-    let take =
-        o.apy * super::super::ten::said_pro(w, o.team) * (1.0 - state_tax(w, o.team, year)) / (ideal.apy * 0.95).max(1.0);
+    let take = o.apy * super::super::ten::said_pro(w, o.team) * (1.0 - state_tax(w, o.team, year))
+        / (ideal.apy * 0.95).max(1.0);
     let money_q = take.min(1.2);
     let gtd_q = if ideal.gtd < 0.05 { 1.0 } else { (o.gtd / ideal.gtd).min(1.2) };
     let years_q = 1.0 - 0.12 * (o.years as f64 - ideal.years as f64).abs();

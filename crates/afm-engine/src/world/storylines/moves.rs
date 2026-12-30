@@ -18,7 +18,6 @@
 //!
 //! Sizes are Claude's picks (proposed, not confirmed).
 
-use crate::world::ten::Attr;
 use super::{BeatKind, Family, K, Part, Phase, Story, Voice, Who, add_beat, private};
 use crate::calendar::date_text;
 use crate::calendar::{Date, Level};
@@ -32,6 +31,7 @@ use crate::world::folk::talks::{self, PromiseKind, PromiseTo, Reason};
 use crate::world::front_office::your_deal::agent;
 use crate::world::pro::possessive;
 use crate::world::stories::TeamKey;
+use crate::world::ten::Attr;
 
 /// What you can do about a story.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

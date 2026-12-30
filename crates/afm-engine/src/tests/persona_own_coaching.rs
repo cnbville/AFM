@@ -7,7 +7,6 @@
 //! and your staff's read of what he named goes under his answer.
 
 use super::legacy::seat;
-use crate::world::ten::Attr;
 use crate::world::World;
 use crate::world::coach::Role;
 use crate::world::data::Division;
@@ -16,6 +15,7 @@ use crate::world::folk::persona::talk::own_coaching::{self as oc, Level};
 use crate::world::folk::persona::{Them, coaching, knowing, makeup, telling};
 use crate::world::folk::scene::{self, Kind, Scene};
 use crate::world::folk::{Team, staffing};
+use crate::world::ten::Attr;
 
 /// Coaches with a job, other than you.
 fn coaches(w: &World) -> Vec<usize> {

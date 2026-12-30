@@ -182,7 +182,15 @@ pub fn key(sys: &str, a: u64, b: u64) -> u64 {
 /// size, counted into the week's learning in that attribute,
 /// `ten::growth::lived`), and reputation (of 20). False when it was paid
 /// before.
-pub(crate) fn pay(w: &mut World, k: u64, sys: &str, what: String, lesson: f32, into: crate::world::ten::Attr, rep: f64) -> bool {
+pub(crate) fn pay(
+    w: &mut World,
+    k: u64,
+    sys: &str,
+    what: String,
+    lesson: f32,
+    into: crate::world::ten::Attr,
+    rep: f64,
+) -> bool {
     if w.career.is_none() || w.legacy.paid.contains(&k) {
         return false;
     }

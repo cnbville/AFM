@@ -9,11 +9,11 @@
 //! coach hired away are counted on the tree. Sizes are proposed, not
 //! confirmed.
 
-use crate::world::ten::Attr;
 use super::{key, memo, pay};
 use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Coach, Employer, Group, Role};
+use crate::world::ten::Attr;
 
 /// How you grow an assistant (board 34's "grow" choices).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

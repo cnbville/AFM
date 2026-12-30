@@ -7,7 +7,6 @@
 //! bends a result: the rewards pay for what the world's results did.
 //! Sizes are proposed, not confirmed.
 
-use crate::world::ten::Attr;
 use super::{ACT_OWNER, key, letter, memo, pay};
 use crate::calendar::Date;
 use crate::positions::Position;
@@ -16,6 +15,7 @@ use crate::world::World;
 use crate::world::desk::{Answer, Head};
 use crate::world::stories::TeamKey;
 use crate::world::storylines::catalogue::K;
+use crate::world::ten::Attr;
 
 /// What the NFL chases keep.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -774,15 +774,7 @@ pub(crate) fn season(w: &mut World) {
     let s = w.legacy.seasons.iter().rev().find(|s| s.year == year && s.team == TeamKey::Nfl(t as u16)).cloned();
     if let Some(s) = s {
         if s.champion && win.open >= 3 {
-            pay(
-                w,
-                key("L1", year as u64, 1),
-                "L1",
-                "A ring with the window open".into(),
-                1.0,
-                Attr::Negotiation,
-                2.0,
-            );
+            pay(w, key("L1", year as u64, 1), "L1", "A ring with the window open".into(), 1.0, Attr::Negotiation, 2.0);
         }
         if win.choice == 1 && s.playoff > 0 {
             pay(
@@ -827,15 +819,7 @@ pub(crate) fn season(w: &mut World) {
         }
     }
     if sb >= 2 {
-        pay(
-            w,
-            key("L5", 3, sb as u64),
-            "L5",
-            format!("{sb} Super Bowls in a row"),
-            1.0,
-            Attr::GameManagement,
-            3.0,
-        );
+        pay(w, key("L5", 3, sb as u64), "L5", format!("{sb} Super Bowls in a row"), 1.0, Attr::GameManagement, 3.0);
     }
 }
 

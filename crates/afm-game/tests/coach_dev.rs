@@ -15,9 +15,13 @@ fn ok(g: &mut Game, cmd: &str, args: Value) -> Value {
 fn start(g: &mut Game, level: &str, archetype: &str) {
     let jobs = ok(g, "jobs", json!({ "level": level }));
     let job = jobs["jobs"].as_array().and_then(|j| j.first()).unwrap_or_else(|| panic!("a job: {jobs}"))["ref"].clone();
-    ok(g, "start_career", json!({
-        "name": "Cody Marsh", "age": 41, "background": "hs_coach", "job": job, "seed": 5, "archetype": archetype,
-    }));
+    ok(
+        g,
+        "start_career",
+        json!({
+            "name": "Cody Marsh", "age": 41, "background": "hs_coach", "job": job, "seed": 5, "archetype": archetype,
+        }),
+    );
 }
 
 fn value(page: &Value, key: &str) -> f64 {

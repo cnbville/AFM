@@ -9,7 +9,6 @@
 //! agency (Curtis Martin to Parcells' Jets, 1998); the wronged speak out and
 //! steer recruits away. Sizes are Claude's picks (proposed, not confirmed).
 
-use crate::world::ten::Attr;
 use super::World;
 use crate::calendar::{Date, Level, Weekday};
 use crate::positions::Position;
@@ -18,6 +17,7 @@ use crate::text::upper_first;
 use crate::world::Stage;
 use crate::world::coach::Group;
 use crate::world::stories::TeamKey;
+use crate::world::ten::Attr;
 
 /// One of your guys.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]

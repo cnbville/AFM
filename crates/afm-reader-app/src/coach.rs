@@ -272,11 +272,9 @@ fn ratings(b: &Book, row: &Map<String, Value>) -> Option<Value> {
         }
     }
     let mut rest = Vec::new();
-    for (k, c) in [
-        ("Contacts", "contacts"),
-        ("Learning ceiling", "learning_ceiling"),
-        ("Sportsmanship", "sportsmanship"),
-    ] {
+    for (k, c) in
+        [("Contacts", "contacts"), ("Learning ceiling", "learning_ceiling"), ("Sportsmanship", "sportsmanship")]
+    {
         if let Some(v) = n(row.get(c)) {
             rest.push(item(k, v, med(c)));
         }

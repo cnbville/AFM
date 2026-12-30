@@ -102,18 +102,16 @@ impl From<File> for Coach {
         let b = Work::default();
         // The keys of his own drawn parts are his alone; a file from before
         // the ten turns into them the same way every time it loads.
-        let ability = f.ability.read(f.id as u64, Some(f.came_up), f.job.map(|j| j.role), f.yours.as_ref().map(|y| y.old));
+        let ability =
+            f.ability.read(f.id as u64, Some(f.came_up), f.job.map(|j| j.role), f.yours.as_ref().map(|y| y.old));
         let contacts = f.contacts.or(f.ability.contacts()).unwrap_or(10.0);
         // A file written without the working part (a retired coach) gives
         // a coach without one.
         let old = f.ability.old();
         let work = f.learning_ceiling.map(|top| {
             // A file from before the ten has it on the old scale.
-            let learning_ceiling = if old {
-                crate::rng::clamp(sizes::from_file(Attr::Development, top), 1.0, 20.0)
-            } else {
-                top
-            };
+            let learning_ceiling =
+                if old { crate::rng::clamp(sizes::from_file(Attr::Development, top), 1.0, 20.0) } else { top };
             Box::new(Work {
                 learning_ceiling,
                 recent: f.recent.unwrap_or_default(),

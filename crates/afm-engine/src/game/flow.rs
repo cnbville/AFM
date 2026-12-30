@@ -11597,7 +11597,8 @@ impl<'a> Game<'a> {
                 PlayKind::Pass(c) => 100 + super::playbook::film_concept(c) as u32,
                 _ => return 0.0,
             };
-            let key = (self.s.seed as u32) ^ (self.s.seed >> 32) as u32 ^ (play * 2 + o as u32).wrapping_mul(0x9E37_79B9);
+            let key =
+                (self.s.seed as u32) ^ (self.s.seed >> 32) as u32 ^ (play * 2 + o as u32).wrapping_mul(0x9E37_79B9);
             sooner += tried("KNOWN_SOONER", KNOWN_SOONER) * between(def.knows, 20.0 * Rng::new(key).next());
         }
         // The minute of the game, on an hour's clock at every level.
@@ -11881,7 +11882,9 @@ impl<'a> Game<'a> {
                     ));
                     let w = self.advised(o, self.fourth_model(&worth, ot));
                     let say = ["Go for it", "Punt it", "Kick it"];
-                    if let Some(k) = (0..3).filter(|&k| w[k] > 0.0).max_by(|&a, &b| w[a].same_cmp(&w[b]).then(b.cmp(&a))) {
+                    if let Some(k) =
+                        (0..3).filter(|&k| w[k] > 0.0).max_by(|&a, &b| w[a].same_cmp(&w[b]).then(b.cmp(&a)))
+                    {
                         p.advice.push(format!("Your staff on the sideline: \"{}.\"", say[k]));
                     }
                 } else {

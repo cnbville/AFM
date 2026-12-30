@@ -285,7 +285,8 @@ pub(crate) fn transfer_lean(w: &World, p: &Person, j: usize) -> f64 {
     if q != j {
         return 0.0;
     }
-    brought(h, p.player.id) + if reaches(w, h, role, j, p) { sizes::tried("FIRST_CALL", sizes::FIRST_CALL) } else { 0.0 }
+    brought(h, p.player.id)
+        + if reaches(w, h, role, j, p) { sizes::tried("FIRST_CALL", sizes::FIRST_CALL) } else { 0.0 }
 }
 
 fn brought(h: &Hunter, id: u32) -> f64 {
@@ -309,7 +310,9 @@ fn reaches_pro(w: &World, h: &Hunter, role: Role, p: &Person) -> bool {
 /// What First Call adds to your club `t`'s offer in his eyes, as a share.
 pub(crate) fn offer_lean(w: &World, i: usize, t: usize) -> f64 {
     match seat(w) {
-        Some((Seat::Nfl(u), role, h)) if u == t && reaches_pro(w, h, role, &w.people[i]) => sizes::tried("FIRST_CALL_NFL", sizes::FIRST_CALL_NFL),
+        Some((Seat::Nfl(u), role, h)) if u == t && reaches_pro(w, h, role, &w.people[i]) => {
+            sizes::tried("FIRST_CALL_NFL", sizes::FIRST_CALL_NFL)
+        }
         _ => 0.0,
     }
 }
@@ -347,7 +350,11 @@ pub(crate) fn sways(w: &World, i: usize, t: usize, score: f64) -> f64 {
     let pos = w.people[i].player.position;
     let day = w.today.add(-14);
     let listens = h.second() >= 1 || shaken(h, false, held.offer.team, pos, day).is_some();
-    if u == t && score >= 0.85 && mine(role, pos) && listens { sizes::tried("LISTENS_NFL", sizes::LISTENS_NFL) } else { 0.0 }
+    if u == t && score >= 0.85 && mine(role, pos) && listens {
+        sizes::tried("LISTENS_NFL", sizes::LISTENS_NFL)
+    } else {
+        0.0
+    }
 }
 
 /// Notes what went wrong at a team, while you are one who hears of it.
@@ -770,9 +777,9 @@ fn star_asks(w: &mut World, t: usize, d: Date) {
             let p = &w.people[i];
             club != t
                 && mine(role, p.player.position)
-                && p.pro.as_ref().is_some_and(|c| {
-                    c.seasons.iter().any(|s| s.year >= year - 2 && (s.pro_bowl || s.all_pro > 0))
-                })
+                && p.pro
+                    .as_ref()
+                    .is_some_and(|c| c.seasons.iter().any(|s| s.year >= year - 2 && (s.pro_bowl || s.all_pro > 0)))
                 && crate::world::pro::asks::plays_there(w, t, i)
         })
         .max_by(|a, b| a.2.push.same_cmp(&b.2.push).then(b.1.cmp(&a.1)));
@@ -855,7 +862,8 @@ pub fn words(w: &World, i: usize) -> Vec<String> {
                 out.push("First Call: he wants to play for you before anybody has called him.".into());
             }
             if let Some(m) = h.mates.iter().find(|m| m.0 == p.player.id) {
-                let who = crate::world::scouting::place(w, m.1).map_or("A teammate".into(), |k| w.people[k].name.clone());
+                let who =
+                    crate::world::scouting::place(w, m.1).map_or("A teammate".into(), |k| w.people[k].name.clone());
                 out.push(format!("First Call: {who} is bringing him to you."));
             }
             if let Some(c) = p.cal.commit.filter(|c| c.0 != j) {

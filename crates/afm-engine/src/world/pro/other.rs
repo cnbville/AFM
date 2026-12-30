@@ -11,9 +11,9 @@
 //! starts; the team lists by year are Claude's reading of each league's
 //! history (see `docs/world-model.md`, "Final build lane 4").
 
-use crate::world::ten::field::Bench;
 use crate::calendar::date_text;
 use crate::same::Same;
+use crate::world::ten::field::Bench;
 use std::collections::{HashMap, HashSet};
 
 use rayon::prelude::*;

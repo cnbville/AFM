@@ -28,8 +28,8 @@
 //! A world comes from a file (`afm_engine::save::open_world`). Measures only.
 
 use afm_engine::calendar::date_text;
-use afm_engine::game::{GameTeam, quick_game};
 use afm_engine::development::{SeasonContext, develop_season};
+use afm_engine::game::{GameTeam, quick_game};
 use afm_engine::player::{Level, ProspectOptions, generate_prospect};
 use afm_engine::same::Same;
 use afm_engine::world::coach::{CoachTier, Role};
@@ -47,15 +47,24 @@ fn main() {
     let at = |k: usize| args.get(k).map(String::as_str);
     match (at(0), at(1)) {
         (Some("weeks"), _) => weeks(),
-        (Some("grow"), n) => grow(n.and_then(|x| x.parse().ok()).unwrap_or(400), at(2).and_then(|x| x.parse().ok()).unwrap_or(1.0)),
+        (Some("grow"), n) => {
+            grow(n.and_then(|x| x.parse().ok()).unwrap_or(400), at(2).and_then(|x| x.parse().ok()).unwrap_or(1.0))
+        }
         (Some("world"), Some(f)) => world(&open(f)),
-        (Some("field"), Some(f)) => field(open(f), at(2).and_then(|x| x.parse().ok()).unwrap_or(1000), at(3).unwrap_or("fbs"), at(4).unwrap_or("all")),
+        (Some("field"), Some(f)) => field(
+            open(f),
+            at(2).and_then(|x| x.parse().ok()).unwrap_or(1000),
+            at(3).unwrap_or("fbs"),
+            at(4).unwrap_or("all"),
+        ),
         (Some("pull"), Some(f)) => pull(open(f), at(2).unwrap_or("South Carolina")),
         (Some("play"), Some(f)) => {
             let days = at(2).and_then(|x| x.parse().ok()).expect("days");
             play(open(f), days, at(3).unwrap_or("none"), at(4).unwrap_or("South Carolina"), at(5));
         }
-        _ => eprintln!("ten_check weeks | grow [men] | world <file> | field <file> [games] [nfl|fbs] [which] | pull <file> [program] | play <file> <days> <who> [program] [out]"),
+        _ => eprintln!(
+            "ten_check weeks | grow [men] | world <file> | field <file> [games] [nfl|fbs] [which] | pull <file> [program] | play <file> <days> <who> [program] [out]"
+        ),
     }
 }
 
@@ -105,7 +114,9 @@ fn weeks() {
 const USUAL: f64 = 11.5;
 
 fn grow(men: u32, by: f64) {
-    println!("Two years under one head coach, the overall of starters ({men} a position, every position but kickers and punters)");
+    println!(
+        "Two years under one head coach, the overall of starters ({men} a position, every position but kickers and punters)"
+    );
     for open in [false, true] {
         println!("\n{} career", if open { "An Open development" } else { "A standard" });
         for (label, from, level) in [
@@ -115,7 +126,15 @@ fn grow(men: u32, by: f64) {
             ("NFL, 22 to 24", 22, Level::NFL),
             ("NFL, 26 to 28", 26, Level::NFL),
         ] {
-            let at = |age: u32| if age < 18 { Level::HS } else if age < 22 { Level::FBS } else { Level::NFL };
+            let at = |age: u32| {
+                if age < 18 {
+                    Level::HS
+                } else if age < 22 {
+                    Level::FBS
+                } else {
+                    Level::NFL
+                }
+            };
             let marks = [5.0, 10.0, 15.0, 16.0];
             let rows: Vec<[f64; 6]> = Position::ALL
                 .into_par_iter()
@@ -150,7 +169,12 @@ fn grow(men: u32, by: f64) {
             let col = |k: usize| mean(&rows.iter().map(|r| r[k]).collect::<Vec<_>>());
             println!(
                 "  {label:<22} {:.1} becomes {:.1} at 5, {:.1} at 10, {:.1} at 15, {:.1} at 16: {:.2} a point",
-                col(0), col(1), col(2), col(3), col(4), (col(4) - col(1)) / 11.0
+                col(0),
+                col(1),
+                col(2),
+                col(3),
+                col(4),
+                (col(4) - col(1)) / 11.0
             );
         }
     }
@@ -209,14 +233,12 @@ fn you(who: &str) -> You {
 }
 
 fn program(w: &World, name: &str) -> usize {
-    (0..w.programs.len())
-        .find(|&j| w.program_name(j) == name || w.programs[j].real_name == name)
-        .unwrap_or_else(|| {
-            // A small world may not have him: the middle FBS program.
-            let mut v: Vec<usize> = (0..w.programs.len()).filter(|&j| w.programs[j].division == Division::FBS).collect();
-            v.sort_by(|&a, &b| w.programs[a].prestige.same_cmp(&w.programs[b].prestige).then(a.cmp(&b)));
-            v[v.len() / 2]
-        })
+    (0..w.programs.len()).find(|&j| w.program_name(j) == name || w.programs[j].real_name == name).unwrap_or_else(|| {
+        // A small world may not have him: the middle FBS program.
+        let mut v: Vec<usize> = (0..w.programs.len()).filter(|&j| w.programs[j].division == Division::FBS).collect();
+        v.sort_by(|&a, &b| w.programs[a].prestige.same_cmp(&w.programs[b].prestige).then(a.cmp(&b)));
+        v[v.len() / 2]
+    })
 }
 
 // ---- On the field -----------------------------------------------------------------
@@ -227,15 +249,14 @@ fn games(me: &GameTeam, opp: &[GameTeam], level: Level, n: usize) -> Vec<[f64; 4
         .into_par_iter()
         .map(|g| {
             let (o, home) = (&opp[g % opp.len()], (g / opp.len()).is_multiple_of(2));
-            let r = if home { quick_game(me, o, level, 77_000 + g as u64) } else { quick_game(o, me, level, 77_000 + g as u64) };
+            let r = if home {
+                quick_game(me, o, level, 77_000 + g as u64)
+            } else {
+                quick_game(o, me, level, 77_000 + g as u64)
+            };
             let k = usize::from(!home);
-            let flags = r
-                .stats
-                .plays
-                .iter()
-                .flat_map(|p| p.penalties.iter())
-                .filter(|p| p.1 == k && p.4)
-                .count() as f64;
+            let flags =
+                r.stats.plays.iter().flat_map(|p| p.penalties.iter()).filter(|p| p.1 == k && p.4).count() as f64;
             let (f, a) = (r.stats.score[k] as f64, r.stats.score[1 - k] as f64);
             [f - a, f, a, flags]
         })
@@ -264,7 +285,12 @@ fn answers(me: &GameTeam, opp: &[GameTeam], level: Level, n: usize) -> [f64; 10]
         .map(|g| {
             let r = quick_game(me, &opp[g % opp.len()], level, 99_000 + g as u64);
             let mut s = [(0.0, 0.0); 10];
-            for p in r.stats.plays.iter().filter(|p| p.offense == 1 && !p.nullified && p.quarter <= 4 && p.call.contains("slant-flat")) {
+            for p in r
+                .stats
+                .plays
+                .iter()
+                .filter(|p| p.offense == 1 && !p.nullified && p.quarter <= 4 && p.call.contains("slant-flat"))
+            {
                 let minute = (p.quarter as f64 - 1.0) * 15.0 + 15.0 - p.clock / 60.0;
                 let k = ((minute / 6.0) as usize).min(9);
                 s[k].0 += p.epa.clamp(-3.0, 3.0);
@@ -282,9 +308,11 @@ fn answers(me: &GameTeam, opp: &[GameTeam], level: Level, n: usize) -> [f64; 10]
 fn field(mut w: World, n: usize, level: &str, which: &str) {
     let nfl = level == "nfl";
     let (job, opp): (Job, Vec<GameTeam>) = if nfl {
-        let on: Vec<usize> = (0..w.clubs.len()).filter(|&t| afm_engine::world::franchise::active_in(&w, t, w.year)).collect();
+        let on: Vec<usize> =
+            (0..w.clubs.len()).filter(|&t| afm_engine::world::franchise::active_in(&w, t, w.year)).collect();
         let mine = on[on.len() / 2];
-        let opp = on.iter().filter(|&&t| t != mine).filter_map(|&t| w.debug_nfl_team(t).map(|x| x.0)).take(16).collect();
+        let opp =
+            on.iter().filter(|&&t| t != mine).filter_map(|&t| w.debug_nfl_team(t).map(|x| x.0)).take(16).collect();
         (Job::Nfl(mine), opp)
     } else {
         let mut v: Vec<usize> = (0..w.programs.len()).filter(|&j| w.programs[j].division == Division::FBS).collect();
@@ -295,7 +323,12 @@ fn field(mut w: World, n: usize, level: &str, which: &str) {
         (Job::College(v[at]), opp)
     };
     let me = w.start_career(&you("none"), job, 7);
-    println!("{} against {} teams near it, {n} games an arm, {}", if nfl { "An NFL club" } else { "An FBS team" }, opp.len(), date_text(w.today));
+    println!(
+        "{} against {} teams near it, {n} games an arm, {}",
+        if nfl { "An NFL club" } else { "An FBS team" },
+        opp.len(),
+        date_text(w.today)
+    );
     let mut dress = |a: Attr, v: f64| {
         afm_engine::debug::set_coach(&mut w, me, |x| {
             *x = archetype::plain_start();
@@ -306,9 +339,29 @@ fn field(mut w: World, n: usize, level: &str, which: &str) {
     let (ten, lv) = dress(Attr::Discipline, 10.0);
     let base = games(&ten, &opp, lv, n);
     let col = |v: &[[f64; 4]], k: usize| mean(&v.iter().map(|x| x[k]).collect::<Vec<_>>());
-    println!("all ten at 10: {:.1} to {:.1}, {:.2} flags, knows {:.1} of 20 plays (the usual staff {:.1}), answers at {:.0}' ({:.0}')", col(&base, 1), col(&base, 2), col(&base, 3), ten.staff.knows[0], ten.staff.knows[1], ten.staff.answers[0], ten.staff.answers[1]);
-    println!("{:<16} {:>4} {:>16} {:>14} {:>14} {:>7} {:>7} {:>9}", "attribute", "at", "margin, points", "scored", "allowed", "flags", "plays", "better by");
-    for a in [Attr::Scheme, Attr::Preparation, Attr::Adjustments, Attr::GameManagement, Attr::Discipline, Attr::Leadership, Attr::Development] {
+    println!(
+        "all ten at 10: {:.1} to {:.1}, {:.2} flags, knows {:.1} of 20 plays (the usual staff {:.1}), answers at {:.0}' ({:.0}')",
+        col(&base, 1),
+        col(&base, 2),
+        col(&base, 3),
+        ten.staff.knows[0],
+        ten.staff.knows[1],
+        ten.staff.answers[0],
+        ten.staff.answers[1]
+    );
+    println!(
+        "{:<16} {:>4} {:>16} {:>14} {:>14} {:>7} {:>7} {:>9}",
+        "attribute", "at", "margin, points", "scored", "allowed", "flags", "plays", "better by"
+    );
+    for a in [
+        Attr::Scheme,
+        Attr::Preparation,
+        Attr::Adjustments,
+        Attr::GameManagement,
+        Attr::Discipline,
+        Attr::Leadership,
+        Attr::Development,
+    ] {
         if which != "all" && !which.split(',').any(|x| x == a.key()) {
             continue;
         }
@@ -321,7 +374,11 @@ fn field(mut w: World, n: usize, level: &str, which: &str) {
                 .players
                 .iter()
                 .zip(&ten.players)
-                .map(|(x, y)| (x.attrs.get(afm_engine::attributes::Attr::FootballIq) - y.attrs.get(afm_engine::attributes::Attr::FootballIq)).signum_or_zero())
+                .map(|(x, y)| {
+                    (x.attrs.get(afm_engine::attributes::Attr::FootballIq)
+                        - y.attrs.get(afm_engine::attributes::Attr::FootballIq))
+                    .signum_or_zero()
+                })
                 .sum();
             println!(
                 "{:<16} {v:>4} {:>+8.2} ({:.2}) {:>+14.2} {:>+14.2} {:>7.2} {:>7.1} {:>+9.0}",
@@ -359,7 +416,13 @@ trait Sign {
 }
 impl Sign for f64 {
     fn signum_or_zero(self) -> f64 {
-        if self.abs() < 0.5 { 0.0 } else if self > 0.0 { 1.0 } else { -1.0 }
+        if self.abs() < 0.5 {
+            0.0
+        } else if self > 0.0 {
+            1.0
+        } else {
+            -1.0
+        }
     }
 }
 
@@ -368,7 +431,8 @@ impl Sign for f64 {
 /// The best schools on a man's list and yours.
 fn schools(w: &World, i: usize, j: usize) -> Vec<usize> {
     let c = &w.people[i].cal;
-    let mut v: Vec<usize> = c.offers.iter().copied().chain(c.early_offers.iter().map(|o| o.0)).chain(c.commit.map(|x| x.0)).collect();
+    let mut v: Vec<usize> =
+        c.offers.iter().copied().chain(c.early_offers.iter().map(|o| o.0)).chain(c.commit.map(|x| x.0)).collect();
     v.push(j);
     v.sort_unstable();
     v.dedup();
@@ -387,7 +451,12 @@ fn places(w: &World, j: usize) -> BTreeMap<u32, (u8, usize, usize, bool)> {
     w.people
         .par_iter()
         .enumerate()
-        .filter(|(_, p)| p.stage == Stage::HighSchool && (3..=5).contains(&p.stars) && p.cal.signed.is_none() && !p.cal.offers.is_empty())
+        .filter(|(_, p)| {
+            p.stage == Stage::HighSchool
+                && (3..=5).contains(&p.stars)
+                && p.cal.signed.is_none()
+                && !p.cal.offers.is_empty()
+        })
         .map(|(i, p)| {
             let v = schools(w, i, j);
             let u = afm_engine::debug::recruit_appeals(w, i, &v, None);
@@ -399,7 +468,11 @@ fn places(w: &World, j: usize) -> BTreeMap<u32, (u8, usize, usize, bool)> {
 
 fn pull(mut w: World, name: &str) {
     let j = program(&w, name);
-    println!("{} on {}: open 3- to 5-stars with an offer somewhere, and where you stand with each if you offer too", w.program_name(j), date_text(w.today));
+    println!(
+        "{} on {}: open 3- to 5-stars with an offer somewhere, and where you stand with each if you offer too",
+        w.program_name(j),
+        date_text(w.today)
+    );
     let mut arms: Vec<(&str, BTreeMap<u32, (u8, usize, usize, bool)>)> = Vec::new();
     let me = w.start_career(&you("headhunter"), Job::College(j), 7);
     arms.push(("Headhunter", places(&w, j)));
@@ -429,7 +502,8 @@ fn pull(mut w: World, name: &str) {
 fn play(mut w: World, days: u32, who: &str, name: &str, out: Option<&str>) {
     let nfl = name == "nfl";
     let job = if nfl {
-        let on: Vec<usize> = (0..w.clubs.len()).filter(|&t| afm_engine::world::franchise::active_in(&w, t, w.year)).collect();
+        let on: Vec<usize> =
+            (0..w.clubs.len()).filter(|&t| afm_engine::world::franchise::active_in(&w, t, w.year)).collect();
         Job::Nfl(on[on.len() / 2])
     } else {
         Job::College(program(&w, name))
@@ -460,15 +534,27 @@ fn report(w: &World, me: usize, secs: f64) {
     if let Some(j) = w.seat.and_then(|s| s.program) {
         let mut by: BTreeMap<(i32, u8), usize> = BTreeMap::new();
         for p in &w.people {
-            if p.stage == Stage::HighSchool && (p.cal.commit.is_some_and(|c| c.0 == j) || p.cal.signed.is_some_and(|s| s.program == j)) {
+            if p.stage == Stage::HighSchool
+                && (p.cal.commit.is_some_and(|c| c.0 == j) || p.cal.signed.is_some_and(|s| s.program == j))
+            {
                 *by.entry((p.class_of, p.stars)).or_default() += 1;
             }
         }
         let class: Vec<String> = by.iter().map(|((y, s), n)| format!("{y}: {n} of {s} stars")).collect();
-        let squad: Vec<f64> = w.people.iter().filter(|p| p.college == Some(j) && p.stage == Stage::College).map(|p| p.trust as f64).collect();
+        let squad: Vec<f64> = w
+            .people
+            .iter()
+            .filter(|p| p.college == Some(j) && p.stage == Stage::College)
+            .map(|p| p.trust as f64)
+            .collect();
         println!("  committed or signed {}; {} men, trust {:.2}", class.join(", "), squad.len(), mean(&squad));
     }
     if let Some(h) = w.your_path().map(|p| &p.hunter) {
-        println!("  First Call brought {} ({} stars since), Not Signed Yet won {}", h.came.len(), h.made(), h.won.len());
+        println!(
+            "  First Call brought {} ({} stars since), Not Signed Yet won {}",
+            h.came.len(),
+            h.made(),
+            h.won.len()
+        );
     }
 }

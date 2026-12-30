@@ -11,7 +11,6 @@
 //! (`prepare`), the same way as your practice week. Sizes are Claude's
 //! picks (proposed, not confirmed).
 
-use crate::world::ten::field::Bench;
 use super::World;
 use crate::calendar::{Date, Level};
 use crate::game::calling::{ANSWERS, Answer, DefCtx, Memory, OffCtx, Situation};
@@ -31,6 +30,7 @@ use crate::rng::{Rng, clamp};
 use crate::same::Same;
 use crate::tendencies::Instruction;
 use crate::training::seat::{SheetKind, SheetPlay};
+use crate::world::ten::field::Bench;
 
 /// Your plans, kept with the career.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -1270,7 +1270,9 @@ pub(super) fn week_by(w: &World, team: &GameTeam, next: &Next, c: usize, own: [f
         let best = k.slots().iter().copied().max_by(|&a, &b| know[a].same_cmp(&know[b]).then(b.cmp(&a)));
         {
             let tier = super::coach::CoachTier::Fbs;
-            Bench { head: Some(c), oc: None, dc: None, tier }.caller(w, None, Some(best.unwrap_or(k.slot(0)))).creativity
+            Bench { head: Some(c), oc: None, dc: None, tier }
+                .caller(w, None, Some(best.unwrap_or(k.slot(0))))
+                .creativity
         }
     };
     let mut staff = team.staff;

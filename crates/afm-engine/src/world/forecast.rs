@@ -158,7 +158,9 @@ fn coaching_now(w: &World, i: usize, kept: Option<&SeasonContext>) -> (Level, f6
             let prog = &w.programs[c];
             (super::division_level(prog.division), super::season::college_coaching(prog, &w.coaches, group))
         }
-        Some(super::folk::Team::Nfl(t)) => (Level::NFL, if t < w.nfl.len() { super::staff::nfl_teaching(w, t) } else { 6.0 }),
+        Some(super::folk::Team::Nfl(t)) => {
+            (Level::NFL, if t < w.nfl.len() { super::staff::nfl_teaching(w, t) } else { 6.0 })
+        }
         Some(super::folk::Team::High(h)) => {
             let teach = super::ten::measured_head(super::coach::CoachTier::HighSchool);
             let c = match w.hs_staff_teaching(h, group) {

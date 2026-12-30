@@ -59,8 +59,7 @@ pub(crate) fn count(w: &mut World) {
             *s += v;
         }
     }
-    let tiers =
-        [CoachTier::HighSchool, CoachTier::SmallCollege, CoachTier::Fcs, CoachTier::Fbs, CoachTier::Nfl];
+    let tiers = [CoachTier::HighSchool, CoachTier::SmallCollege, CoachTier::Fcs, CoachTier::Fbs, CoachTier::Nfl];
     let mean = |k: usize| {
         tiers
             .into_iter()

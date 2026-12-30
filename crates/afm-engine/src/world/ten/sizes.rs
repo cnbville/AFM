@@ -200,11 +200,11 @@ pub const STAFF_ADJUSTS: f64 = 0.35;
 /// in seconds, and one it never saw coming as much later. It counts for the
 /// plays he knows past the level's usual staff, or short of it
 /// (`game::flow`, `reads_ahead`).
-pub const KNOWN_SOONER: f64 = 0.15;
+pub const KNOWN_SOONER: f64 = 0.5;
 /// Once his staff has the answer his defense reads every play this much
 /// sooner, and his offense is read as much later. It counts from his minute
 /// to the level's usual one, or against him from the usual one to his.
-pub const ANSWER_SOONER: f64 = 0.08;
+pub const ANSWER_SOONER: f64 = 0.12;
 /// The minute of the game he has the answer to what hurts him: the fourth
 /// quarter at 5, halftime at 10, after one drive at 16.
 pub fn answers_at(adjustments: f64) -> f64 {
@@ -263,9 +263,9 @@ pub const LIVED: f64 = 8.0;
 pub const HEADHUNTER_START: [f64; ATTRS] = [14.0, 14.0, 13.0, 10.0, 11.0, 7.0, 10.0, 9.0, 6.0, 10.0];
 
 /// First Call, college: what wanting to play for you is worth to a 3- or
-/// 4-star before you have called, in appeal points. 0.07 is one step of a
+/// 4-star before you have called, in appeal points. 0.14 is two steps of a
 /// recruit's own feel for a school (`recruiting::FEEL_SD`).
-pub const FIRST_CALL: f64 = 0.07;
+pub const FIRST_CALL: f64 = 0.14;
 /// The players who call you each week.
 pub const CALLS_A_WEEK: usize = 3;
 /// First Call, NFL: what it adds to your offer in a good starter's eyes. A
