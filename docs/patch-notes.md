@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1463 (30 Dec, shipped): his word on class counts (PR #1732)
+**TLDR:** When a college player tells you he'll go to class or see a tutor, he now really does it, or doesn't, and you can see which. His grades follow.
+- A yes to going to class gets him to class more, as far as he is a man who keeps his word. (PR #1732)
+- A tutor lifts this term's grades, most for a player who is behind. Study hall counts too. (PR #1732)
+- Your staff keeps the sheet: days of class, tutoring sessions, and whether he kept his word. (PR #1732)
+- He remembers it in later talks, and what you promised him for it can hang on it. (PR #1732)
+- Stopping to talk about his classes now gets him to class more. (PR #1732)
+- Look at: a college player's Development tab, Progress, "His word to you", after you ask him to go to class. (PR #1732)
+
 ## 0.2.1462 (30 Dec, shipped): the pocket holds like a real one (PR #1731)
 **TLDR:** NFL quarterbacks get a real one's time to throw, so deep routes have time to open and your line's work shows. Give your passer a deep concept and watch it develop.
 - Quarterbacks drop to a real depth and stand in the pocket instead of drifting into the rush. (PR #1731)

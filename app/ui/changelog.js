@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1463", date: "30 Dec", title: "His word on class counts",
+    notes: [
+      "When a college player tells you he'll go to class or see a tutor, he now really does it, or doesn't, and you can see which. His grades follow.",
+      "A yes to going to class gets him to class more, as far as he is a man who keeps his word.",
+      "A tutor lifts this term's grades, most for a player who is behind. Study hall counts too.",
+      "Your staff keeps the sheet: days of class, tutoring sessions, and whether he kept his word.",
+      "He remembers it in later talks, and what you promised him for it can hang on it.",
+      "Stopping to talk about his classes now gets him to class more.",
+    ],
+  },
+  {
     v: "0.2.1462", date: "30 Dec", title: "The pocket holds like a real one",
     notes: [
       "NFL quarterbacks get a real one's time to throw, so deep routes have time to open and your line's work shows. Give your passer a deep concept and watch it develop.",
