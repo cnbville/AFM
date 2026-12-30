@@ -100,6 +100,7 @@ jobs:
           if [ "$CHECK" = undrafted ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/undrafted.py 2026 2032 5 2027 "${arms[@]}" | tee risers.txt
           elif [ "$CHECK" = playing ]; then
+            for x in "${arms[@]}"; do "$RUNNER_TEMP/py/bin/python" -I tools/gen2/zz_qb.py "$x"; done; exit 0
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/playing_time.py $SEASONS "${arms[@]}" | tee risers.txt
           else
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/risers.py "${arms[@]}" | tee risers.txt
