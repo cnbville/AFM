@@ -8,6 +8,9 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1469 (30 Dec, shipped): test: a commitment's letter may be the day's list (PR #1738)
+**TLDR:** Test: a commitment's letter may be the day's list
+
 ## 0.2.1468 (30 Dec, shipped): college teams convert third downs more like real ones (PR #1737)
 **TLDR:** College offenses stay on the field longer. Coaches throw on third and long the way real ones do, and a surprise run there finally finds room.
 - College teams convert more third downs, close to the real rate, so drives last longer. (PR #1737)
