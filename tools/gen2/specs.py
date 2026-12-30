@@ -109,10 +109,11 @@ def skills_over_time(files, arms):
 
 def levels(file):
     d = pd.read_csv(file)
-    d = d[d.date.str[5:] == "01-01"]
-    out = {}
+    d = d[d.date.str[5:] == "01-01"].sort_values("date")
+    out = {f"{lv} all": {k: g[k].tail(4).mean() for k in ("overall", "p90", "p99", "skills", "body")}
+           for lv, g in d[d.age == "all"].groupby("level")}  # fmt: skip
     for lv, g in d.groupby("level"):
-        for age, x in g.groupby("age"):
+        for age, x in g[g.age != "all"].astype({"age": int}).groupby("age"):
             if lv == "NFL" and age > 36 or len(x) < 3:
                 continue
             x = x.sort_values("date")
