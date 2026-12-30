@@ -1483,7 +1483,20 @@ pub fn need_at(team: &Team, pos: Position, line: f64) -> f64 {
 /// took its quarterback of the future hardly ever takes another: 12 clubs'
 /// drafts in 830 took two, none in rounds 1-3, nflverse 2000-2025).
 pub fn need_planned(team: &Team, pos: Position, line: f64, planned: usize) -> f64 {
-    let held = team.roster_ratings(pos);
+    need_of(team, pos, line, planned, None)
+}
+
+/// [`need`] with one of its own men, `out` (his place among the world's
+/// people), gone: what a club's hole would be without the man whose deal it
+/// is weighing.
+pub fn need_without(team: &Team, pos: Position, out: u32) -> f64 {
+    need_of(team, pos, STARTER_LINE, 0, Some(out))
+}
+
+fn need_of(team: &Team, pos: Position, line: f64, planned: usize, out: Option<u32>) -> f64 {
+    let men = || team.depth[pos.index()].iter().filter(|m| out.is_none() || m.id != out);
+    let mut held: Vec<(f64, u32)> = men().filter(|m| m.on_roster()).map(|m| (m.rating, m.age)).collect();
+    held.sort_by(|a, b| b.0.same_cmp(&a.0));
     let starters = depth_slots(pos).starters;
     // A starting job with nobody in it is the biggest hole a club can have:
     // the weakest of the men it has is not that job's starter (a club with
@@ -1494,7 +1507,7 @@ pub fn need_planned(team: &Team, pos: Position, line: f64, planned: usize) -> f6
     }
     if pos == Position::QB {
         // A team with a young franchise quarterback doesn't spend a high pick on another.
-        if let Some(best) = team.depth[Position::QB.index()].iter().max_by(|a, b| a.rating.same_cmp(&b.rating))
+        if let Some(best) = men().max_by(|a, b| a.rating.same_cmp(&b.rating))
             && best.rating >= FRANCHISE_QB
             && best.age <= 30
         {

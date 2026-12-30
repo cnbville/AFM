@@ -57,7 +57,7 @@ on:
       check:
         description: "What to read"
         type: choice
-        options: [demand, production, growth, risers, undrafted, playing, careers, ageing, entry, quarterbacks, young]
+        options: [demand, production, growth, risers, undrafted, playing, careers, ageing, entry, quarterbacks, young, keep]
         default: demand
       drafts:
         description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth, ageing)"
@@ -166,7 +166,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tool
         env:
-          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || inputs.check == 'entry' && '-p afm-tools --bin entry_check' || inputs.check == 'quarterbacks' && '-p afm-tools --bin qb_check --bin match_check' || '--bin draft_need_check' }}
+          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'keep' && '-p afm-tools --bin keep_check' || inputs.check == 'production' && '--bin production_check' || inputs.check == 'entry' && '-p afm-tools --bin entry_check' || inputs.check == 'quarterbacks' && '-p afm-tools --bin qb_check --bin match_check' || '--bin draft_need_check' }}
           # Same results, a faster build.
           CARGO_PROFILE_RELEASE_LTO: "off"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
@@ -189,8 +189,21 @@ jobs:
           SEASONS: ${{ inputs.seasons }}
           AFM_LUCK: ${{ inputs.luck }}
         run: |
-          for k in ${{ inputs.knobs }}; do export "${k?}"; done
           f=$(realpath "$(ls out/*.afmworld | head -1)")
+          if [ "$CHECK" = keep ]; then
+            # Arms side by side, two at once: "A=1,B=2 A=0" is two arms.
+            n=0
+            for arm in ${{ inputs.knobs }}; do
+              n=$((n + 1))
+              ( for k in ${arm//,/ }; do export "${k?}"; done; target/release/keep_check "$f" "$DRAFTS" > "keep-$n.txt" 2>&1 ) &
+              [ $((n % 2)) = 0 ] && wait
+            done
+            wait
+            k=0
+            for arm in ${{ inputs.knobs }}; do k=$((k + 1)); echo "=== ARM $arm"; cat "keep-$k.txt"; done | tee draft-check.txt
+            exit 0
+          fi
+          for k in ${{ inputs.knobs }}; do export "${k?}"; done
           if [ "$CHECK" = production ]; then
             target/release/production_check "$f" "$DRAFTS" draft-check.csv 2>&1 | tee draft-check.txt
           elif [ "$CHECK" = entry ]; then

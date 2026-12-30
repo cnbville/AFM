@@ -561,6 +561,12 @@ pub(crate) fn worth_heard(w: &World, t: usize, i: usize, word: f64) -> (f64, f64
     (view, less_case(w, t, i, apy, rel))
 }
 
+/// [`worth`]'s price as a trade reads it.
+pub(crate) fn worth_in_trade(w: &World, t: usize, i: usize) -> f64 {
+    let (_, apy, rel) = worth_of(w, t, i, 0.0, false, true);
+    less_case(w, t, i, apy, rel)
+}
+
 /// A club's price after what a recent off-field case takes off it.
 fn less_case(w: &World, t: usize, i: usize, apy: f64, rel: f64) -> f64 {
     let cut = case_cut(w, t, i, rel);
@@ -690,6 +696,12 @@ pub fn case_prices(w: &World) -> (usize, f64, f64) {
 /// word on him (`worth_heard`), for this season alone when `one_year`
 /// (`bid`).
 fn worth_clean(w: &World, t: usize, i: usize, word: f64, one_year: bool) -> (f64, f64, f64) {
+    worth_of(w, t, i, word, one_year, w.open_development() || knob("AFM_K_AGE", 1.0) <= 0.0)
+}
+
+/// [`worth_clean`], with a point off the read for each year past his prime
+/// when `twice`.
+fn worth_of(w: &World, t: usize, i: usize, word: f64, one_year: bool, twice: bool) -> (f64, f64, f64) {
     let year = w.year;
     let p = &w.people[i];
     let pos = p.player.position;
@@ -736,7 +748,7 @@ fn worth_clean(w: &World, t: usize, i: usize, word: f64, one_year: bool) -> (f64
         2.0 * w.clubs[t].office.power.fit_weight() * super::super::systems::fit_to(&fits, pos, &w.clubs[t].installed);
     // The age curve over a deal.
     let end = prime_end(pos);
-    if age >= end && !one_year {
+    if age >= end && !one_year && twice {
         view -= 1.0 * (age - end + 1) as f64;
     }
     let credited = c.map_or(0, |c| c.credited);
@@ -745,7 +757,11 @@ fn worth_clean(w: &World, t: usize, i: usize, word: f64, one_year: bool) -> (f64
     // Where he would play here.
     let slots = depth_slots(pos);
     let better = ahead(w, t, i, view);
-    let need = crate::career::need(&w.nfl[t], pos);
+    let need = if c.is_some_and(|c| c.team == Some(t)) && !w.open_development() && knob("AFM_K_NEED", 1.0) > 0.0 {
+        crate::career::need_without(&w.nfl[t], pos, i as u32)
+    } else {
+        crate::career::need(&w.nfl[t], pos)
+    };
     if better < slots.starters {
         apy *= 1.0 + 0.05 * need.clamp(0.0, 3.0);
     } else if pos == Position::QB && better == 1 {
@@ -1219,6 +1235,43 @@ pub(crate) fn make_offer(
     Some(offer)
 }
 
+/// The most club `t` would pay free agent `i` a year today: its price for
+/// him, or what its room allows if that is less; nothing when it has no use
+/// for him or can't fit him at the minimum.
+pub(crate) fn most(w: &World, t: usize, i: usize, ideal: &Ideal, cap_year: i32) -> f64 {
+    let (view, walk, years) = bid(w, t, i, ideal, cap_year);
+    let p = &w.people[i];
+    let slots = depth_slots(p.player.position);
+    let better = ahead(w, t, i, view);
+    let bodies = w.clubs[t].depth.get(p.player.position.index()).map_or(0, |d| d.iter().filter(|&&j| j != i).count())
+        + coming(w, t, i).count();
+    if bodies >= slots.roster + slots.roster / 3 && better >= slots.starters {
+        return 0.0;
+    }
+    let least = money::minimum(w.year, p.pro.as_ref().map_or(0, |c| c.credited));
+    let offer = Offer { team: t, apy: walk, years, gtd: ideal.gtd, start: false, help: 0.0, front: false };
+    let mut room = if bodies < slots.starters {
+        super::free_room(w, t, cap_year)
+    } else {
+        space(w, t, cap_year) - super::late::class_money(w, t, cap_year)
+    };
+    if better < slots.starters && super::late::stretches(w, t, cap_year) {
+        room = room.max(super::late::reach(w, t));
+    }
+    let bill = first_hit(w, i, &offer, cap_year);
+    let apy = if bill <= room { walk } else { walk * room / bill };
+    if apy < least { 0.0 } else { apy }
+}
+
+/// A temporary switch of the trial arms.
+pub(crate) fn knob(name: &str, d: f64) -> f64 {
+    static M: std::sync::OnceLock<std::collections::BTreeMap<String, f64>> = std::sync::OnceLock::new();
+    let m = M.get_or_init(|| {
+        std::env::vars().filter(|x| x.0.starts_with("AFM_K_")).filter_map(|x| Some((x.0, x.1.parse().ok()?))).collect()
+    });
+    m.get(name).copied().unwrap_or(d)
+}
+
 /// Whether club `t` pays a new deal up front, as a team with room to spare
 /// does (real: the Browns, 49ers and Colts of the late 2010s): the bonus
 /// becomes a guaranteed first-year salary and the pay falls year by year, so
@@ -1566,6 +1619,7 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
         let Some(&(best, s)) = offers.iter().max_by(|a, b| a.1.same_cmp(&b.1)) else {
             if held.is_none() {
                 decay(w, i, d, None);
+                read_market(w, i, d, &teams, limit, &coming_in);
             }
             continue;
         };
@@ -1664,7 +1718,35 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
             coming_in[best.team] += 1;
         } else {
             decay(w, i, d, Some(best.apy));
+            read_market(w, i, d, &teams, limit, &coming_in);
         }
+    }
+}
+
+/// His agent reads the market (standard careers): each market day his ask
+/// comes a part of the way down to the most any club with a place would
+/// really pay him today.
+fn read_market(w: &mut World, i: usize, d: Date, teams: &[usize], limit: usize, coming_in: &[usize]) {
+    let fall = knob("AFM_K_FALL", 0.1);
+    if w.open_development() || fall <= 0.0 {
+        return;
+    }
+    let Some(id) = w.people[i].pro.as_ref().and_then(|c| c.ideal) else { return };
+    let least = money::minimum(w.year, w.people[i].pro.as_ref().map_or(0, |c| c.credited));
+    let top = teams
+        .iter()
+        .filter(|&&t| super::late::held(w, t) + coming_in[t] < limit)
+        .map(|&t| most(w, t, i, &id, w.year))
+        .fold(least, f64::max);
+    if top >= id.apy {
+        return;
+    }
+    // The days since the market last ran: every day in March, two a week
+    // from April.
+    let days = (1..8).find(|&k| opens_on(&w.dates, d.add(-k))).unwrap_or(1);
+    let left = (1.0 - fall).same_powi(days);
+    if let Some(x) = w.people[i].pro.as_mut().and_then(|c| c.ideal.as_mut()) {
+        x.apy = top + (id.apy - top) * left;
     }
 }
 
@@ -1882,10 +1964,20 @@ pub(crate) fn resign_talks(w: &mut World, d: Date, deadline: bool) {
         // test the market, and some come back from it (proposed, not
         // confirmed: a relative grade of 68).
         let (view, _) = worth(w, t, i);
-        if market_grade(w, w.people[i].player.position, view) < 68.0 {
+        let view = if w.open_development() { view } else { bid(w, t, i, &ideal(w, i, d), year).0 };
+        let mg = market_grade(w, w.people[i].player.position, view);
+        if mg < 68.0 {
             continue;
         }
         let mut id = ideal(w, i, d);
+        if !w.open_development() && knob("AFM_K_OWN", 1.0) > 0.0 {
+            // What his agent hears the other clubs would pay is what he asks.
+            let top = (0..w.nfl.len())
+                .filter(|&o| o != t && super::super::franchise::active_in(w, o, year))
+                .map(|o| most(w, o, i, &id, year))
+                .fold(money::minimum(year, w.people[i].pro.as_ref().map_or(0, |c| c.credited)), f64::max);
+            id.apy = id.apy.min(top);
+        }
         let Some(o) = make_offer(w, t, i, &id, 30, 0.0, year) else { continue };
         id.best = Some(agent_read(w, i, t, &id, year));
         let s = score(w, i, &o, &id, Some(t));

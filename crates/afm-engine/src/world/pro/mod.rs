@@ -639,7 +639,7 @@ fn standing(w: &World, t: usize, i: usize) -> f64 {
     let believes = pos == Position::QB && !w.open_development();
     let old = if believes { market::prime_end(pos) as f64 } else { 30.0 };
     if !pos.is_specialist() {
-        v -= (age - old).max(0.0) * 0.6;
+        v -= (age - old).max(0.0) * if w.open_development() || believes { 0.6 } else { market::knob("AFM_K_OLD", 0.6) };
         if w.open_development() {
             v -= unproven(pro, w.year);
         }
@@ -651,13 +651,20 @@ fn standing(w: &World, t: usize, i: usize) -> f64 {
     // plays (`held_for`) it is read all season; elsewhere he loses it on
     // opening day until he has started eight, which only says who dresses.
     let started = |s: &ProSeason| s.team == Some(t) && s.starts_all() >= 8;
-    let job = if w.open_development() || believes {
+    let field = market::knob("AFM_K_FIELD", 0.0) > 0.0;
+    let job = if w.open_development() || believes || field {
         pro.seasons.iter().rev().take_while(|s| s.year >= w.year - 1).any(started)
     } else {
         pro.seasons.last().is_some_and(started)
     };
     if job && age < if believes { old + 1.0 } else { 32.0 } {
-        v += if pos == Position::QB { 3.0 } else { 1.5 };
+        v += if pos == Position::QB {
+            3.0
+        } else if w.open_development() {
+            1.5
+        } else {
+            market::knob("AFM_K_JOB", 1.5)
+        };
     }
     v
 }
@@ -669,7 +676,8 @@ fn standing(w: &World, t: usize, i: usize) -> f64 {
 /// job there still goes by the ratings alone.
 pub(crate) fn held_for(w: &World, t: usize, i: usize) -> f64 {
     let p = &w.people[i].player;
-    if p.position.is_specialist() || !w.open_development() && p.position != Position::QB {
+    let field = market::knob("AFM_K_FIELD", 0.0) > 0.0;
+    if p.position.is_specialist() || !w.open_development() && p.position != Position::QB && !field {
         return 0.0;
     }
     standing(w, t, i) - p.overall()
