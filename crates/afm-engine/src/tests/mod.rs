@@ -50,6 +50,7 @@ mod coach_moves;
 mod coach_pay;
 mod coaching_people;
 mod college_tempo;
+mod college_third_down;
 mod commit_switching;
 mod compact;
 mod craft;

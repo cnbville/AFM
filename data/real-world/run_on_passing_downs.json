@@ -1,0 +1,248 @@
+{
+ "source": "cfbfastR play-by-play, FBS 2022-2025 and FCS 2024-2025; nflverse play-by-play, NFL 2023-2025",
+ "note": "backs' runs by down|yards to go: yards with the offense's and the defense's season taken out, stuffed at 0 or less, ten at 10 or more; see scripts/run_on_passing_downs.py",
+ "fbs": {
+  "1|15+": {
+   "runs": 1585,
+   "yards": 5.5,
+   "se": 0.19,
+   "stuffed": 0.157,
+   "ten": 0.168
+  },
+  "1|4-6": {
+   "runs": 248,
+   "yards": 5.71,
+   "se": 0.58,
+   "stuffed": 0.173,
+   "ten": 0.145
+  },
+  "1|9-10": {
+   "runs": 54188,
+   "yards": 5.31,
+   "se": 0.04,
+   "stuffed": 0.17,
+   "ten": 0.14
+  },
+  "2|11-14": {
+   "runs": 2439,
+   "yards": 4.75,
+   "se": 0.17,
+   "stuffed": 0.289,
+   "ten": 0.146
+  },
+  "2|15+": {
+   "runs": 1388,
+   "yards": 5.69,
+   "se": 0.22,
+   "stuffed": 0.186,
+   "ten": 0.173
+  },
+  "2|4-6": {
+   "runs": 9269,
+   "yards": 5.45,
+   "se": 0.08,
+   "stuffed": 0.147,
+   "ten": 0.146
+  },
+  "2|7-8": {
+   "runs": 5698,
+   "yards": 5.48,
+   "se": 0.11,
+   "stuffed": 0.162,
+   "ten": 0.153
+  },
+  "2|9-10": {
+   "runs": 9842,
+   "yards": 5.42,
+   "se": 0.08,
+   "stuffed": 0.156,
+   "ten": 0.146
+  },
+  "3|11-14": {
+   "runs": 596,
+   "yards": 4.84,
+   "se": 0.33,
+   "stuffed": 0.329,
+   "ten": 0.166
+  },
+  "3|15+": {
+   "runs": 881,
+   "yards": 6.02,
+   "se": 0.22,
+   "stuffed": 0.177,
+   "ten": 0.219
+  },
+  "3|4-6": {
+   "runs": 1922,
+   "yards": 5.68,
+   "se": 0.19,
+   "stuffed": 0.156,
+   "ten": 0.165
+  },
+  "3|7-8": {
+   "runs": 767,
+   "yards": 6.08,
+   "se": 0.29,
+   "stuffed": 0.168,
+   "ten": 0.198
+  },
+  "3|9-10": {
+   "runs": 689,
+   "yards": 7.31,
+   "se": 0.38,
+   "stuffed": 0.144,
+   "ten": 0.235
+  }
+ },
+ "fcs": {
+  "1|15+": {
+   "runs": 778,
+   "yards": 5.39,
+   "se": 0.3,
+   "stuffed": 0.163,
+   "ten": 0.156
+  },
+  "1|9-10": {
+   "runs": 24749,
+   "yards": 5.27,
+   "se": 0.05,
+   "stuffed": 0.188,
+   "ten": 0.142
+  },
+  "2|11-14": {
+   "runs": 1161,
+   "yards": 4.65,
+   "se": 0.22,
+   "stuffed": 0.248,
+   "ten": 0.145
+  },
+  "2|15+": {
+   "runs": 713,
+   "yards": 5.5,
+   "se": 0.3,
+   "stuffed": 0.187,
+   "ten": 0.163
+  },
+  "2|4-6": {
+   "runs": 4170,
+   "yards": 5.37,
+   "se": 0.14,
+   "stuffed": 0.178,
+   "ten": 0.143
+  },
+  "2|7-8": {
+   "runs": 2704,
+   "yards": 5.16,
+   "se": 0.15,
+   "stuffed": 0.188,
+   "ten": 0.142
+  },
+  "2|9-10": {
+   "runs": 4510,
+   "yards": 5.35,
+   "se": 0.12,
+   "stuffed": 0.189,
+   "ten": 0.157
+  },
+  "3|11-14": {
+   "runs": 321,
+   "yards": 5.73,
+   "se": 0.5,
+   "stuffed": 0.271,
+   "ten": 0.196
+  },
+  "3|15+": {
+   "runs": 406,
+   "yards": 5.81,
+   "se": 0.32,
+   "stuffed": 0.2,
+   "ten": 0.209
+  },
+  "3|4-6": {
+   "runs": 897,
+   "yards": 5.64,
+   "se": 0.28,
+   "stuffed": 0.181,
+   "ten": 0.166
+  },
+  "3|7-8": {
+   "runs": 380,
+   "yards": 5.29,
+   "se": 0.4,
+   "stuffed": 0.189,
+   "ten": 0.189
+  },
+  "3|9-10": {
+   "runs": 340,
+   "yards": 5.85,
+   "se": 0.48,
+   "stuffed": 0.194,
+   "ten": 0.194
+  }
+ },
+ "nfl": {
+  "1|15+": {
+   "runs": 407,
+   "yards": 4.58,
+   "se": 0.26,
+   "stuffed": 0.15,
+   "ten": 0.123
+  },
+  "1|9-10": {
+   "runs": 16108,
+   "yards": 4.73,
+   "se": 0.05,
+   "stuffed": 0.154,
+   "ten": 0.112
+  },
+  "2|11-14": {
+   "runs": 420,
+   "yards": 4.5,
+   "se": 0.27,
+   "stuffed": 0.16,
+   "ten": 0.114
+  },
+  "2|15+": {
+   "runs": 287,
+   "yards": 5.12,
+   "se": 0.37,
+   "stuffed": 0.146,
+   "ten": 0.132
+  },
+  "2|4-6": {
+   "runs": 2793,
+   "yards": 4.62,
+   "se": 0.13,
+   "stuffed": 0.173,
+   "ten": 0.124
+  },
+  "2|7-8": {
+   "runs": 1516,
+   "yards": 4.7,
+   "se": 0.18,
+   "stuffed": 0.173,
+   "ten": 0.122
+  },
+  "2|9-10": {
+   "runs": 2193,
+   "yards": 4.78,
+   "se": 0.14,
+   "stuffed": 0.164,
+   "ten": 0.119
+  },
+  "3|15+": {
+   "runs": 244,
+   "yards": 6.4,
+   "se": 0.3,
+   "stuffed": 0.07,
+   "ten": 0.23
+  },
+  "3|4-6": {
+   "runs": 277,
+   "yards": 4.47,
+   "se": 0.42,
+   "stuffed": 0.173,
+   "ten": 0.108
+  }
+ }
+}

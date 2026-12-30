@@ -63,6 +63,7 @@ use super::playbook::*;
 use super::roster::GamePlayer;
 use super::rules::Rules;
 use super::sim::*;
+use super::tables::Book;
 use crate::attributes::Attr;
 use crate::links::Link;
 use crate::positions::Position;
@@ -355,6 +356,10 @@ pub struct Tactics {
     /// D3, `passing_down`), 0-1.
     #[serde(default)]
     pub pass_down: f64,
+    /// How sure the linebackers and safeties are of a pass from the
+    /// situation alone (`pass_sure`), 0-1.
+    #[serde(default)]
+    pub pass_sure: f64,
     /// The passes the defense was told to expect (`repeat::watch`).
     #[serde(default)]
     pub watch: [Option<super::repeat::Watch>; 2],
@@ -402,6 +407,7 @@ impl Default for Tactics {
             keep: KeepSnap::default(),
             qb_legs: 0.0,
             pass_down: 0.0,
+            pass_sure: 0.0,
             watch: [None; 2],
             cut: false,
         }
@@ -903,6 +909,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         triggers: Vec::new(),
         two_gap: s.two_gap,
         pass_down: s.tac.pass_down,
+        pass_sure: s.tac.pass_sure,
         help_on: None,
         chip: None,
         gap_run: None,
@@ -1134,7 +1141,15 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             PlayKind::Run(rc) if rc.read_front() => 0.0,
             _ => 0.12 * tac.novelty,
         };
-        sim.agents[i].read_at = (base + extra + tend + slow + prep + freeze + fresh + new_job).max(0.12);
+        // On a down that is nearly always a pass he plays the pass until he
+        // sees otherwise (`SURE_READ`): the run finds him late, the pass
+        // where he already is.
+        let sure = match (slot.is_line(), run_play) {
+            (true, _) => 0.0,
+            (_, true) => SURE_READ.0 * tac.pass_sure,
+            (_, false) => -SURE_READ.1 * tac.pass_sure,
+        };
+        sim.agents[i].read_at = (base + extra + tend + slow + prep + freeze + fresh + new_job + sure).max(0.12);
         // A drill is a throw and everyone knows it: no run to read.
         if s.drill != Drill::Team {
             sim.agents[i].read_at = 0.12;
@@ -7476,14 +7491,38 @@ const RUN_CHANCE: f64 = 2.0;
 /// `PASS_DOWN_FULL`, each for the NFL and below it. Real NFL offenses drop
 /// back 46% of the time on first and 10, 64% on second and 10, 71% on third
 /// and 2-3, 93% on third and 4-6 and 97% on third and 7-10 (neutral score
-/// and clock). The college table still counts a scramble as a run, so its
-/// marks sit lower. Proposed, not confirmed.
+/// and clock). High school's table counts a scramble as a run
+/// (`tables::Book`), so its marks sit lower. Proposed, not confirmed.
 const PASS_DOWN_FROM: [f64; 2] = [0.80, 0.75];
 const PASS_DOWN_FULL: [f64; 2] = [0.925, 0.88];
 
-pub fn passing_down(pass_rate: f64, college: bool) -> f64 {
-    let k = usize::from(college);
+pub fn passing_down(pass_rate: f64, book: Book) -> f64 {
+    let k = usize::from(book == Book::School);
     clamp((pass_rate - PASS_DOWN_FROM[k]) / (PASS_DOWN_FULL[k] - PASS_DOWN_FROM[k]), 0.0, 1.0)
+}
+
+/// How sure the men behind the front are of a pass before the snap, from
+/// the same real pass rate: nothing at `SURE_FROM` (first and ten is 45%),
+/// all of it at `SURE_FULL` (third and 7 to 10: 89% in college, 97% in the
+/// NFL). A linebacker or safety plays the pass first by it. A run finds him
+/// up to `SURE_READ.0` seconds later and a pass `SURE_READ.1` sooner, and
+/// until he has read the play a linebacker drops up to `SURE_DROP.0` yards
+/// at up to `SURE_DROP.1` of his top speed more than a read step's half
+/// (`defend`). He used to stand at his own depth and read the run first on
+/// every down, while the rush in front of him already played the pass
+/// (`passing_down`), so a run on third and long gained less than on first
+/// and ten. Real FBS backs gain more, the same teams compared (90,000 runs,
+/// 2022-25): 0.4 yards on third and 4-6, 0.8 on third and 7-8, 2.0 on third
+/// and 9-10, NFL backs 1.7 on third and 15 (`run_on_passing_downs.json`).
+/// With these the FBS test league's gain 0.3, 0.4 and 1.3 more (proposed,
+/// not confirmed).
+const SURE_FROM: f64 = 0.6;
+const SURE_FULL: f64 = 0.9;
+const SURE_READ: (f64, f64) = (0.5, 0.15);
+const SURE_DROP: (f64, f64) = (8.0, 0.3);
+
+pub fn pass_sure(pass_rate: f64) -> f64 {
+    clamp((pass_rate - SURE_FROM) / (SURE_FULL - SURE_FROM), 0.0, 1.0)
 }
 
 /// The sticks on third and fourth down (lane D3): a catch short of the line
@@ -12292,7 +12331,10 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     }
                     _ => sim.ball_pos().y,
                 };
-                sim.go_to(i, v2(me.x, me.y + clamp(key - me.y, -2.0, 2.0) * 0.5), 0.5);
+                // Sure of a pass he is on his way into coverage as he
+                // reads (`SURE_DROP`), run or pass alike.
+                let (deep, pace) = (SURE_DROP.0 * sim.pass_sure, 0.5 + SURE_DROP.1 * sim.pass_sure);
+                sim.go_to(i, v2(me.x + sim.goal * deep, me.y + clamp(key - me.y, -2.0, 2.0) * 0.5), pace);
                 return;
             }
             if pass_play && !knows {
