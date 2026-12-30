@@ -1729,7 +1729,10 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
     let reads = !w.open_development();
     let least = |w: &World, i: usize| money::minimum(year, w.people[i].pro.as_ref().map_or(0, |c| c.credited));
     let places = |w: &World, i: usize, coming_in: &[usize]| -> std::vec::IntoIter<usize> {
-        let free = |&t: &usize| super::late::place_for(w, t, i, coming_in[t], limit, &cuts[t]);
+        // Your own club speaks for itself when free agency is yours.
+        let free = |&t: &usize| {
+            !fo::yours(w, t, Duty::FreeAgency) && super::late::place_for(w, t, i, coming_in[t], limit, &cuts[t])
+        };
         teams.iter().copied().filter(free).collect::<Vec<_>>().into_iter()
     };
     for (i, _) in pool {
