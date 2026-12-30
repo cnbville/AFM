@@ -133,15 +133,14 @@ pub fn read(w: &World, i: usize, argued: f64) -> Result<Read, String> {
     let greed = market::goals(w, i).money;
     let open = (OPENS * (0.5 + greed) * (1.0 - argued.clamp(0.0, 1.0))).clamp(0.0, 1.0);
     let named = lowest + (come - lowest) * open;
-    let no = (come - lowest < NOTHING_IN_IT * come).then(|| {
-        if owed >= 0.5 * come {
-            No::Guaranteed(owed)
-        } else if bids >= 0.75 * come {
-            No::Market(bids)
-        } else {
-            No::NoThreat
-        }
-    });
+    let why = if owed >= 0.5 * come {
+        No::Guaranteed(owed)
+    } else if bids >= 0.75 * come {
+        No::Market(bids)
+    } else {
+        No::NoThreat
+    };
+    let no = (come - lowest < NOTHING_IN_IT * come).then_some(why);
     let salary = (y.base - paid.base).max(0.0);
     let named = round(named).clamp(lowest, come);
     Ok(Read {

@@ -34,6 +34,7 @@ fn frame(today: Date, coach: &[&str]) -> Frame {
         names: vec!["Coach Pruitt".into()],
         coach_lines: coach.iter().map(|s| s.to_string()).collect(),
         means: None,
+        pay: None,
         own_work: false,
     }
 }
@@ -270,4 +271,18 @@ fn a_man_who_waited_thinks_again_on_the_day_and_his_wait_is_replaced() {
     m.woke(due[0].decision);
     assert_eq!(m.current(HIM, Some("portal-2027-winter")).unwrap().mv, Move::Stay);
     assert!(m.due(Date::ymd(2027, 1, 20)).is_empty());
+}
+
+/// What he'd play for is his to name once you talk money with him; a number
+/// on anything else, or before you do, is still one he doesn't know.
+#[test]
+fn a_figure_on_his_own_pay_is_his_to_name() {
+    let ask = "Would you play for less money so we can get a tackle?";
+    let f = |pay, line: &str| Frame { pay, ..frame(Date::ymd(2027, 1, 3), &[line]) };
+    for line in ["I could do 350, sir.", "Three hundred fifty thousand. That's fifty less.", "$350,000, and I start."] {
+        assert!(shown(&f(Some(400_000.0), ask), line, String::new()).is_ok(), "{line}");
+        assert!(shown(&f(None, ask), line, String::new()).is_err(), "nothing to cut: {line}");
+        assert!(shown(&f(Some(400_000.0), "Sit down."), line, String::new()).is_err(), "no money talk: {line}");
+    }
+    assert!(shown(&f(Some(400_000.0), ask), "Pay me 600 thousand.", String::new()).is_err(), "more than he makes");
 }

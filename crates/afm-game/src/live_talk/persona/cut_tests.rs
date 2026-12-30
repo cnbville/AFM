@@ -71,6 +71,18 @@ fn your_college_players_yes_is_on_his_deal() {
     let told = f.asked().into_iter().rev().find(|r| r.label == VOICE).unwrap().user;
     assert!(told.contains("He'd take less to be here"), "{told}");
     let was = desk::deal_now(g.world.as_ref().unwrap(), him).unwrap();
+    // Your own number against his, as the ear hears "How about 390?".
+    let mut mine = act("answer", "counter", "", "");
+    mine["value"] = "390000".into();
+    mine["words"] = "how about 390".into();
+    f.push(EAR, Ok(ear(vec![mine], vec![], false)));
+    f.push(VOICE, Ok(voice("That works, Coach.", "")));
+    let v = say(&mut g, id, "How about 390?");
+    assert!(the_card(&v)["text"].as_str().unwrap().contains("$400,000 to $390,000"), "{v}");
+    // You go back to his number instead.
+    f.push(EAR, Ok(ear(vec![cut("")], vec![], false)));
+    f.push(VOICE, Ok(voice("I told you mine.", "")));
+    say(&mut g, id, "Hold on. Say your number again.");
     // You take it: the card, then his deal.
     let mut yes = act("answer", "accept", "", "");
     yes["words"] = "done, that works".into();

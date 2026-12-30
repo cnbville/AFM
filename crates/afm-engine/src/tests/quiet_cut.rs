@@ -197,6 +197,8 @@ fn a_cut_he_agreed_to_is_on_his_deal_and_breaks_no_word() {
     assert!(desk::budget(&w, j).left > left, "the school's money is free");
     assert_eq!(w.front_office.college.reactions.len(), answers, "nobody answers a cut he took himself");
     assert!(agreed_money(&w, id, w.today.add(-1)));
+    // The same number said again is what he makes now, no second cut.
+    assert_eq!(pay_cut::college(&w, i, &taken), Weighed::No);
     // On his way out, or guaranteed for years, he won't.
     w.people[i].cal.lean = 0.6;
     assert_eq!(pay_cut::college(&w, i, &ask), Weighed::No);

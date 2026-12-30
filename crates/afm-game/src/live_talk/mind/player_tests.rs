@@ -1090,9 +1090,9 @@ fn real_words_at(lines: &[&str], pay: f64) {
         fn call(&self, req: &afm_ai::Request) -> Result<afm_ai::Reply, afm_ai::Failure> {
             let r = self.0.call(req);
             if let Ok(x) = &r
-                && req.label == EAR
+                && (req.label == EAR || req.label == MIND)
             {
-                println!("EAR: {}", x.text);
+                println!("{}: {}", if req.label == EAR { "EAR" } else { "MIND" }, x.text);
             }
             r
         }
@@ -1137,7 +1137,8 @@ fn real_words_at(lines: &[&str], pay: f64) {
             let w = g.world.as_ref().unwrap();
             let s = w.folk.scenes.iter().find(|s| s.id == id).unwrap();
             println!("COACH: {l}\nHIM:   {}", s.lines.last().map(|x| x.text.clone()).unwrap_or_default());
-            println!("state: {} heard: {}\ndone: {}\ncards: {}", v["state"], v["heard"], v["done"], v["confirm"]);
+            println!("state: {} {} heard: {}\ndone: {}", v["state"], v["note"], v["heard"], v["done"]);
+            println!("cards: {}", v["confirm"]);
             // On the ear and the voice your side is an offer: make it.
             for c in v["confirm"].as_array().into_iter().flatten().filter(|c| c["cmd"] == "talk_confirm") {
                 println!("confirmed: {}", ok(&mut g, "talk_confirm", c["args"].clone())["outcome"]);

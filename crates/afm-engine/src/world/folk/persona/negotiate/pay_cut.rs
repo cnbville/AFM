@@ -338,11 +338,15 @@ pub fn college(w: &World, i: usize, o: &Offer) -> Weighed {
         return Weighed::No;
     }
     let Some((now, low, named)) = college_numbers(w, i) else { return Weighed::No };
+    // What he makes already ("So that's a yes, 320?" once it is on his deal).
+    if money(o).is_some_and(|x| x >= now - 0.5) {
+        return Weighed::No;
+    }
     // On his way out already, less money is no reason to stay.
     let leaving = w.people[i].cal.lean > super::super::deals::STAY_LEAN;
     if let Some(x) = money(o) {
         let x = x + cut_of(o).incentives * pro::BACK;
-        if !leaving && x >= low && money(o).is_some_and(|x| x < now - 0.5) {
+        if !leaving && x >= low {
             return Weighed::Yes;
         }
         if x < super::super::deals::OWN_LOWBALL * low {
@@ -352,7 +356,8 @@ pub fn college(w: &World, i: usize, o: &Offer) -> Weighed {
     if leaving || now - low < pro::NOTHING_IN_IT * now {
         return Weighed::No;
     }
-    counter(vec![format!("{} a year", money_words(named))], vec![Give::Money(named.round())])
+    let asks = format!("he'd play for {} a year in place of the {} he makes now", money_words(named), money_words(now));
+    counter(vec![asks], vec![Give::Money(named.round())])
 }
 
 /// His words for it.
@@ -366,8 +371,8 @@ pub fn college_words(w: &World, i: usize, o: &Offer) -> Vec<String> {
         Weighed::No if w.people[i].cal.lean > super::super::deals::STAY_LEAN => {
             vec!["He won't: he's thinking about leaving as it is.".into()]
         }
-        Weighed::No if money(o).zip(college_now(w, i)).is_some_and(|(x, n)| x >= n) => {
-            vec!["That's no less than he makes now.".into()]
+        Weighed::No if money(o).zip(college_now(w, i)).is_some_and(|(x, n)| x >= n - 0.5) => {
+            vec!["That's no less than he makes now: nothing changes.".into()]
         }
         Weighed::No => vec!["He won't: other schools would pay him what he makes here.".into()],
         Weighed::Counter(_) | Weighed::Later(_) if money(o).is_none() => vec!["He'd take less to be here.".into()],

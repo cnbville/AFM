@@ -1454,7 +1454,13 @@ impl Tags {
             K::Answer => Act::Answer(match a.what.as_str() {
                 "accept" => Reply::Accept,
                 "refuse" => Reply::Refuse,
-                "counter" => Reply::Counter(Offer { words: text(&a.words), ..Offer::default() }),
+                // The number he puts against the one on the table, when he
+                // names one: under a thousand it isn't said as money.
+                "counter" => Reply::Counter(Offer {
+                    words: text(&a.words),
+                    gives: less_pay(&a.value).filter(|x| *x >= 1_000.0).map(Give::Money).into_iter().collect(),
+                    ..Offer::default()
+                }),
                 _ => return None,
             }),
             K::End => Act::End,

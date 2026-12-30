@@ -505,13 +505,40 @@ fn allowed(picture: &str, frame: &Frame, notes: &[String], rec: &Record) -> Stri
     out
 }
 
+/// Whether a number he said is a figure on his own pay: the coach is
+/// talking money with him, and it is no more than he makes, in dollars or
+/// said in thousands ("350", "80 less"). What he would play for is his to
+/// name (2026-12-30); before, his own counter was a number he didn't know,
+/// and the line was lost.
+fn own_figure(frame: &Frame, n: &str) -> bool {
+    let (Some(pay), Ok(x)) = (frame.pay, n.parse::<f64>()) else { return false };
+    let money = frame.coach_lines.iter().any(|l| {
+        let l = l.to_lowercase();
+        ["money", "pay", "$", "thousand", "grand", "million"].iter().any(|k| l.contains(k))
+    });
+    money && ((1_000.0..=pay).contains(&x) || (10.0..=pay / 1_000.0).contains(&x))
+}
+
+/// The reply filter's word on his line, his own figures on his pay let by.
+fn shown(frame: &Frame, line: &str, mut allowed: String) -> Result<String, filter::Dropped> {
+    loop {
+        match filter::check(line, &allowed) {
+            Err(filter::Dropped::Number(n)) if own_figure(frame, &n) => {
+                allowed.push('\n');
+                allowed.push_str(&n);
+            }
+            r => return r,
+        }
+    }
+}
+
 /// The checks on one reply: the engine's on what he decided, then the
 /// reply filter's on his words. Each failure as he is told it.
 fn problems(frame: &Frame, picture: &str, notes: &[String], rec: &Record, wake: bool) -> (Checked, Vec<String>) {
     let checked = check(frame, rec);
     let mut told: Vec<String> = checked.conflicts.iter().map(|c| c.told(frame)).collect();
     if !(wake && rec.line.trim().is_empty())
-        && let Err(d) = filter::check(&rec.line, &allowed(picture, frame, notes, rec))
+        && let Err(d) = shown(frame, &rec.line, allowed(picture, frame, notes, rec))
     {
         told.push(match d {
             filter::Dropped::Number(n) => format!("You said {n}, a number you don't know. Say it without it."),

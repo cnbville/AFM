@@ -224,6 +224,10 @@ pub struct Frame {
     pub coach_lines: Vec<String>,
     /// A donor's means (lane MT1); None for anyone else.
     pub means: Option<Means>,
+    /// What he makes a year from the coach's program, where he could play
+    /// for less (`negotiate::pay_cut::cuttable`): his own figures on it are
+    /// his to name.
+    pub pay: Option<f64>,
     /// How much he works on his own is his to change in this talk: your
     /// player in an open career (`training::hours`).
     pub own_work: bool,
