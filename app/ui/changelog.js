@@ -17,6 +17,25 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1473", date: "30 Dec", title: "A new NFL expansion club starts with a normal cap; report on starters signed in March",
+    notes: [
+      "A new NFL expansion club now starts with a normal salary cap.",
+      "Before, it brought along two years of cap room from before it played, almost three times the cap.",
+      "It could outbid every other club in its first spring.",
+      "It now builds with the same cap as everyone else.",
+    ],
+  },
+  {
+    v: "0.2.1472", date: "30 Dec", title: "Pocket Presence wins you games",
+    notes: [
+      "A quarterback with real pocket presence now makes your offense better. Look for one if your line leaks.",
+      "He reads how long he has before the rush gets there, so he stays in a good pocket and moves only when he must.",
+      "He slips the man who gets to him far more often than a passer who panics.",
+      "He no longer throws plays away he still had time for.",
+      "A passer with poor pocket presence bails from men who aren't coming and gets caught by those who are.",
+    ],
+  },
+  {
     v: "0.2.1470", date: "30 Dec", title: "NFL clubs find the room for good starters in March",
     notes: [
       "NFL free agency moves in March now. Clubs write contracts the way real ones do, so they can afford good starters in the first days instead of in May.",

@@ -2,8 +2,8 @@
 //! he starts behind the men the clubs picked, his snaps and his years clear
 //! it, and what a club holds its men for decides who starts on the field: its
 //! own high picks for what it drafted them to be, until their snaps show what
-//! they are (`docs/trials/gen2-fine-tuning-2.md`). A standard career plays as
-//! it always has.
+//! they are (`docs/trials/gen2-fine-tuning-2.md`). A standard career reads the
+//! same but for the draft (`docs/trials/old-backups.md`).
 
 use super::fill_in::{club, starts};
 use crate::attributes::Attr;
@@ -212,8 +212,28 @@ fn a_high_pick_plays_over_a_better_man_in_his_own_club() {
 }
 
 #[test]
-fn a_standard_career_never_reads_it() {
+fn a_standard_career_reads_the_job_and_the_years_not_the_draft() {
     let (mut w, t, _, him) = club(false, Position::CB);
+    let p = &mut w.people[him];
+    p.player.age = 26;
+    p.pro.as_mut().unwrap().seasons.clear();
+    season(&mut w, him, 1, 0);
+    let new = pro::held_for(&w, t, him);
+    picked(&mut w, him, None);
+    assert_eq!(pro::held_for(&w, t, him), new, "undrafted or not");
     own_pick(&mut w, t, him, 1);
-    assert_eq!(pro::held_for(&w, t, him), 0.0);
+    assert_eq!(pro::held_for(&w, t, him), new, "only a quarterback's club holds him for his pick");
+    // Last season's starter here is a step ahead of the man who wants his job.
+    let last = &mut w.people[him].pro.as_mut().unwrap().seasons[0];
+    (last.team, last.starts) = (Some(t), 12);
+    let job = pro::held_for(&w, t, him) - new;
+    assert!((job - 1.5).abs() < 1e-9, "{job}");
+    // His years count against him, and what the club makes of him goes into the game.
+    w.people[him].player.age = 34;
+    assert!(pro::held_for(&w, t, him) < new - 2.0, "four years past 30");
+    let id = w.people[him].player.id;
+    let side = games::game_side(&w, t).unwrap();
+    let p = side.team.players.iter().find(|p| p.id == id).expect("he dresses");
+    let trained = crate::training::impression(&w.people[him].player.train);
+    assert!((p.impression - trained - pro::held_for(&w, t, him)).abs() < 1e-9);
 }

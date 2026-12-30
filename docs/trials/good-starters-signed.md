@@ -76,7 +76,7 @@ Pay doesn't spiral. The money owed to men who left goes to 20 to 24% of the cap 
 
 **A bug found on the way, fixed.** In both Gen 2 worlds a new expansion club started its first year with room worth 2.6 to 2.8 times the cap, before this change too. When a season's books closed, the unused room of every club was written down, also of a club that had been awarded but wasn't playing yet. So it brought along the caps of two seasons it never played. Now only clubs that play the season close their books (`pro::black_monday`).
 
-**NFL points a game.** The time limit stopped these runs before they printed it. Three shorter runs (seeds 421, 431 and 451, `qb_check`) read it, and it is added here when they end.
+**NFL points a game.** Three more runs on main with this change (seeds 421, 431 and 451, `qb_check`, eight drafts and seven seasons each, 2026 to 2032) give 23.4 points a team game: 22.7, 24.2 and 23.3 (real 22.5). The last report had 24.7 on the same seeds over twelve seasons, before this change. Other engine work landed in between, so the drop isn't this change's doing. What it shows is that scoring didn't go up. The first round had 3.6 quarterbacks a year in these runs too (22, 37 and 27 in eight drafts each; 3.8 in the last report, real 3.0).
 
 ## What's left
 

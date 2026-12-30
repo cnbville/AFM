@@ -8,6 +8,21 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1473 (30 Dec, shipped): a new NFL expansion club starts with a normal cap; report on starters signed in March (PR #1743)
+**TLDR:** A new NFL expansion club now starts with a normal salary cap.
+- Before, it brought along two years of cap room from before it played, almost three times the cap. (PR #1743)
+- It could outbid every other club in its first spring. (PR #1743)
+- It now builds with the same cap as everyone else. (PR #1743)
+- Look at: a new club's cap page in its first March. (PR #1743)
+
+## 0.2.1472 (30 Dec, shipped): pocket Presence wins you games (PR #1742)
+**TLDR:** A quarterback with real pocket presence now makes your offense better. Look for one if your line leaks.
+- He reads how long he has before the rush gets there, so he stays in a good pocket and moves only when he must. (PR #1742)
+- He slips the man who gets to him far more often than a passer who panics. (PR #1742)
+- He no longer throws plays away he still had time for. (PR #1742)
+- A passer with poor pocket presence bails from men who aren't coming and gets caught by those who are. (PR #1742)
+- Look at: your quarterback's Pocket Presence on the Attributes tab, and his sacks under pressure. (PR #1742)
+
 ## 0.2.1471 (30 Dec, shipped): gen 2 fine-tuning, round two: the report and its tools (PR #1741)
 **TLDR:** Gen 2 fine-tuning, round two: the report and its tools
 
