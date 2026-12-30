@@ -12,9 +12,11 @@
 //!   with you, once a man a week (`bonds::checked_in`); personal talk's
 //!   extra week still counts as built (`bonds::personal`), and a check-in
 //!   inside a hard moment's 21 days is being there (`bonds::Waiting`).
-//! - **Your word on class** (item 6): a check-in about school adds to the
-//!   term's grades, by his coachability, his work ethic and his bond with
-//!   you, up to `CLASS_TOP` a term, once a term (`class_word`).
+//! - **Your word on class** (item 6): after a check-in about school a
+//!   college man skips less class, once a term, as after any talk about it
+//!   (`classes::heed`), and his grades follow. A high school keeps no
+//!   attendance record, so there it adds to his grades by his coachability,
+//!   his work ethic and his bond with you, up to `CLASS_TOP` (`class_word`).
 //! - **They drop by** (item 7): `building::drop_by`, a moment like any
 //!   other.
 //! - **Walked past** (item 8): a man you never stop for, while you stop for
@@ -152,10 +154,7 @@ pub(crate) fn finished(w: &mut World, s: &mut Scene, id: u32) {
         w.folk.checks.counted.insert(id, week);
     }
     bonds::checked_in(w, id, counts);
-    if o.is_some_and(|o| o.school)
-        && let Some(lift) = class_word(w, id)
-        && lift > 0.0
-    {
+    if o.is_some_and(|o| o.school) && class_word(w, id) {
         s.outcome.push("He knows you're watching his classes now.".into());
     }
 }
@@ -216,26 +215,35 @@ fn term(d: Date) -> (i32, u8) {
     )
 }
 
-/// Your word on class (item 6): 0.02 × clamp(0.5 + 0.25 × coachability z +
+/// Your word on class (item 6), once a term: at college he goes more, by how
+/// he listens (`heed::told`; before 2026-12-29 it was grade points for a man
+/// who skipped as much as ever). In high school: 0.02 × clamp(0.5 + 0.25 × coachability z +
 /// 0.25 × work ethic z, 0, 1) × (0.5 + his closeness to you), at most
 /// `CLASS_TOP`, once a term, onto his GPA (a z is (rating − 10) / 3.5).
-/// Returns what it added.
-pub(crate) fn class_word(w: &mut World, id: u32) -> Option<f64> {
-    let i = super::person(w, id)?;
-    if !matches!(w.people[i].stage, Stage::College | Stage::HighSchool) {
-        return None;
+/// Whether it did anything.
+pub(crate) fn class_word(w: &mut World, id: u32) -> bool {
+    let Some(i) = super::person(w, id) else { return false };
+    let college = w.people[i].stage == Stage::College;
+    if !college && w.people[i].stage != Stage::HighSchool {
+        return false;
     }
     let today = w.today;
     if w.folk.checks.class.get(&id).is_some_and(|&d| term(d) == term(today)) {
-        return None;
+        return false;
     }
     let me = w.career.as_ref().map(|c| c.coach);
+    if college {
+        let (Some(me), Some(_)) = (me, crate::world::grades::term_on(today)) else { return false };
+        w.folk.checks.class.insert(id, today);
+        crate::world::classes::heed::told(w, id, 0, me);
+        return true;
+    }
     let close = bonds::close(w, id, me) as f64;
     let lift = class_lift(&w.people[i], close);
     w.folk.checks.class.insert(id, today);
     let p = &mut w.people[i];
     p.bg.gpa = (p.bg.gpa + lift).clamp(0.0, 4.0);
-    Some(lift)
+    lift > 0.0
 }
 
 /// The class word's size for a man at a closeness to you.

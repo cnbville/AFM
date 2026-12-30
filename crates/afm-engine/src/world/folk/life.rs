@@ -347,7 +347,7 @@ fn homesick(w: &World, p: &Person, d: Date) -> f64 {
         Stage::College => p.class_of == school_year,
         _ => p.school_age() <= 15,
     };
-    let far = 0.25 + 1.5 * (1.0 - recruiting::closeness(miles));
+    let far = 0.25 + 1.5 * (1.0 - recruiting::drive(miles));
     let want = (6.0 * p.family.own_wants.close_to_home).clamp(0.4, 1.8);
     let adapts = (1.0 - 0.3 * p.player.personality.traits.z(Trait::Adaptability)).clamp(0.4, 1.8);
     let steady = (1.0 + 0.06 * (10.0 - p.bg.stability)).clamp(0.6, 1.6);
@@ -588,7 +588,7 @@ pub(crate) fn staff_hears(w: &mut World, i: usize, e: Event, d: Date, board: &st
         h.told = true;
     }
     let p = &w.people[i];
-    let near = recruiting::closeness(recruiting::home_miles(&w.high_schools, p, &w.programs[j])) >= 0.6;
+    let near = recruiting::home_miles(&w.high_schools, p, &w.programs[j]) <= 250.0;
     let mut body = vec![format!("{} {}. I heard it from people close to him.", player_link(w, i), e.words())];
     if e != Event::Homesick {
         body.push(if near {

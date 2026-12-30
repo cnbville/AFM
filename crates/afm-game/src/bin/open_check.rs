@@ -42,14 +42,19 @@
 //! (`careers`): `tools/gen2/undrafted.py` reads the undrafted from them, and
 //! `draft.csv`, everybody in each draft a few days before it, with what his
 //! draft grade is made of and what he hides (`draft_class`), for
-//! `tools/gen2/draft_order.py`. With
+//! `tools/gen2/draft_order.py`, and `entry.csv`, the best 700 men of every
+//! December's board on January 10 with where each would go, what he chose
+//! about the draft, what weighed most and who he is
+//! (`early_entry::COLUMNS`), for `tools/gen2/young.py`. With
 //! 0 seasons it writes both from the file as it stands. `keep` is a folder: the
 //! world as it stands on every fifth January 1 and on the last goes there
 //! (`<date>.afmworld`), for `match_check` to play its clubs on the engine
 //! (`AFM_AB_WORLD`): what a rule does to the games shows only once the whole
 //! league grew up under it. An empty name skips a file. A scale 0.05 world
 //! holds about 100 draft picks' worth of talent in the real 224, so read the
-//! draft against the other arm, never against real.
+//! draft against the other arm, never against real. `AFM_LUCK=<number>` plays
+//! the same world on with other luck (99 is the usual one): two of them say how
+//! far a number moves by luck alone.
 
 use afm_engine::same::Same;
 use std::collections::{BTreeMap, BTreeSet};
@@ -64,7 +69,7 @@ use afm_engine::training::jobs;
 use afm_engine::world::data::Division;
 use afm_engine::world::pro::{ProCareer, Status};
 use afm_engine::world::sandbox::Switch;
-use afm_engine::world::{Person, Stage, World};
+use afm_engine::world::{Person, Stage, World, early_entry};
 use afm_game::Game;
 use serde_json::json;
 
@@ -728,6 +733,12 @@ fn main() {
     let mut class = pros_to
         .as_ref()
         .map(|dir| std::io::BufWriter::new(std::fs::File::create(dir.join("draft.csv")).expect("the classes' csv")));
+    let mut choices = pros_to
+        .as_ref()
+        .map(|dir| std::io::BufWriter::new(std::fs::File::create(dir.join("entry.csv")).expect("the choices' csv")));
+    if let Some(f) = &mut choices {
+        writeln!(f, "{}", early_entry::COLUMNS).unwrap();
+    }
     let mut classes = 0;
     let keep = out(6).map(std::path::PathBuf::from);
     if let Some(dir) = &keep {
@@ -739,10 +750,13 @@ fn main() {
     let mut g = Game::new(dir.clone());
     g.world = Some(afm_engine::save::read_world(world).unwrap_or_else(|e| panic!("{e}")));
     let job = g.call("jobs", &json!({"level": "hs"})).expect("jobs")["jobs"][0]["ref"].clone();
+    // Another number plays the same world on with other luck.
+    let luck: u64 =
+        std::env::var("AFM_LUCK").ok().filter(|x| !x.is_empty()).map_or(99, |x| x.parse().expect("AFM_LUCK"));
     g.call(
         "start_career_seat",
         &json!({"name": "Test Coach", "age": 41, "background": "hs_coach", "job": job,
-                "start": "head", "seed": 99, "open_development": open}),
+                "start": "head", "seed": luck, "open_development": open}),
     )
     .expect("start");
     let w = g.world.as_mut().unwrap();
@@ -786,6 +800,14 @@ fn main() {
             {
                 draft_class(w, f, classes == 0);
                 classes += 1;
+            }
+            if (w.today.month(), w.today.day()) == (1, 10)
+                && let Some(f) = &mut choices
+            {
+                for row in early_entry::rows(w) {
+                    writeln!(f, "{row}").unwrap();
+                }
+                f.flush().unwrap();
             }
             if matches!((w.today.month(), w.today.day()), (5, 1) | (7, 15) | (9, 1))
                 && let Some(f) = &mut signed

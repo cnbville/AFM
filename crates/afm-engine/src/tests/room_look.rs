@@ -71,13 +71,22 @@ fn a_staff_fills_an_open_place_once() {
     }
     assert_eq!(receivers.len(), 19, "receivers who would take an open place at back");
     let men: Vec<&Player> = receivers.iter().collect();
-    let moves = settle_room(&men, &counts, eye, margin, open, |_| 2);
+    let moves = settle_room(&men, &counts, eye, margin, 3.0 * margin, open, |_| 2);
     let backs = moves.iter().filter(|m| m.1 == Position::RB).count();
     // All 19 want the place as the room stands; the room has about four.
     assert!((2..=5).contains(&backs), "{backs} of 19 receivers moved to back");
     // And a room never goes under what it keeps.
-    let held = settle_room(&men, &counts, eye, margin, open, |_| 19);
+    let held = settle_room(&men, &counts, eye, margin, 3.0 * margin, open, |_| 19);
     assert!(held.is_empty(), "{held:?}");
+    // A man who was moved from back takes `back`, not `margin`, to go there
+    // again.
+    let mut came: Vec<Player> = receivers.clone();
+    for p in &mut came {
+        p.position_history.push((14, Position::RB));
+    }
+    let men: Vec<&Player> = came.iter().collect();
+    let again = settle_room(&men, &counts, eye, margin, 1.0, open, |_| 2);
+    assert!(!again.iter().any(|m| m.1 == Position::RB), "{again:?}");
 }
 
 #[test]

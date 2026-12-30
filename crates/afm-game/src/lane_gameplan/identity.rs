@@ -553,10 +553,13 @@ pub(super) fn view(w: &World) -> Reply {
 
     // ---- Offense: tempo.
     {
-        let own = guide::habit_pace(st.off_scheme);
-        let own_p = if own >= 0.3 { Pace::Mixed } else { Pace::Huddle };
+        let at_college = s.level == Cal::College;
+        let own = guide::habit_pace(at_college, st.off_scheme, st.tempo, w.year);
+        // The tempo nearest his own.
+        let far = |p: Pace| (p.share(at_college) - own).abs();
+        let own_p = Pace::ALL.into_iter().min_by(|&a, &b| far(a).same_cmp(&far(b))).unwrap_or(Pace::Huddle);
         let k = g.pace.pull().map_or(0.0, |x| x.1);
-        let expect = g.pace.to.map_or(own, |p| guide::expected(own, p.share(), k));
+        let expect = g.pace.to.map_or(own, |p| guide::expected(own, p.share(at_college), k));
         let gj = games_json("pace", &Value::Null);
         let agree = !odis.contains(&"pace");
         rows.push(json!({
@@ -565,7 +568,7 @@ pub(super) fn view(w: &World) -> Reply {
             "kind": "options",
             "options": Pace::ALL.iter().map(|&p| json!({ "v": pace_key(p), "label": p.name(), "own": p == own_p, "fit": Value::Null })).collect::<Vec<_>>(),
             "value": g.pace.to.map(pace_key), "own": pace_key(own_p), "own_share": own,
-            "shares": Pace::ALL.iter().map(|p| p.share()).collect::<Vec<_>>(),
+            "shares": Pace::ALL.iter().map(|p| p.share(at_college)).collect::<Vec<_>>(),
             "firm": firm_of(g.pace.firm, g.pace.to.is_some()), "firm_labels": ["Firm", "Lean", off_label],
             "fit": fit_json(if g.pace.to == Some(Pace::NoHuddle) { (fits[1] + fits[4]) / 2.0 } else { fits[Kind::Offense.slot(OFFENSES.iter().position(|&o| o == st.off_scheme).unwrap_or(0))] }),
             "expect": pct(expect), "unit": "% no-huddle",
@@ -573,7 +576,7 @@ pub(super) fn view(w: &World) -> Reply {
             "measure": "no-huddle snaps outside the two-minute drill",
             "who": "Offensive coordinator",
             "set_text": match g.pace.to { Some(p) => format!("You asked for {} tempo.", afm_engine::text::lower(p.name())), None => "Nothing said: the tempo is the system's.".to_string() },
-            "firm_text": firm_text(g.pace.to.map(|p| format!("{:.0}% no-huddle", 100.0 * p.share())), format!("{:.0}%", 100.0 * own), g.pace.firm, &oname),
+            "firm_text": firm_text(g.pace.to.map(|p| format!("{:.0}% no-huddle", 100.0 * p.share(at_college))), format!("{:.0}%", 100.0 * own), g.pace.firm, &oname),
             "kv": [
                 { "k": "Your roster · fit", "v": "No-huddle leans on the line's legs and the quarterback's grasp: the conditioning in your practice week carries it." },
                 { "k": "The coordinator's view", "v": if you(oc) { "You call the offense yourself.".to_string() } else if g.pace.to.is_none() { "Nothing asked of him: his system plays at its own pace.".to_string() } else if agree { "Agrees.".to_string() } else { "He'd rather huddle: his system plays at its own pace.".to_string() } },

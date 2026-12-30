@@ -222,10 +222,13 @@ pub(super) fn term_seed(w: &World, season: i32, kind: TermKind) -> u64 {
 
 /// The chance he stops going to class this term: `LOST` for the typical
 /// player at a typical school, more with a poor work ethic or
-/// professionalism, a low mood or trouble, less with strong support.
+/// professionalism, a low mood or trouble, less with strong support, and
+/// what his coaches' class rule and their last word on it did to how he goes
+/// this week (`classes::Going::pull`).
 fn lost_chance(p: &Person, support: f64, held: bool) -> f64 {
     let held = if held { HELD_LOST } else { 1.0 };
-    LOST * classes::makeup(p) * classes::lately(p) * held * (1.3 - support) / 0.8
+    let pull = p.cal.going.map_or(0.0, |g| f64::from(g.pull)).same_exp();
+    LOST * classes::makeup(p) * classes::lately(p) * held * pull * (1.3 - support) / 0.8
 }
 
 /// Whether this is a term he stops going to class, as he stands today. The
@@ -807,7 +810,7 @@ pub(super) fn held_ids(w: &World) -> Vec<u32> {
 
 /// One program's academic support for one of its students (`supports`
 /// for a single program, as the grade check reads it).
-fn support_at(w: &World, c: usize, p: &Person) -> f64 {
+pub(crate) fn support_at(w: &World, c: usize, p: &Person) -> f64 {
     use super::departments::{self as dp, Area};
     use super::people::Who;
     let Some(prog) = w.programs.get(c) else { return 0.5 };
@@ -1017,6 +1020,9 @@ pub fn sheet(w: &World, p: &Person) -> Vec<SheetLine> {
     if let Some(g) = term_on(w.today).and_then(|(season, kind)| classes::in_term(p, season, kind)) {
         let ok = if g.share() >= CUTS_A_LOT { Some(false) } else { Some(true) };
         add("Going to class", format!("{} this term", crate::text::upper_first(&g.words())), ok);
+    }
+    for (words, ok) in crate::training::word::at_school(w, p.player.id) {
+        add("His word to you", words, ok);
     }
     if p.cal.graduated {
         add("Degree", "He has his degree: only the term's hours count now".into(), Some(true));

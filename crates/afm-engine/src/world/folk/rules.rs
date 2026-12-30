@@ -21,6 +21,7 @@ use super::{Team, offfield, player_link};
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::player::{PlayingTime, Trait};
 use crate::same::Same;
+use crate::world::classes::heed;
 use crate::world::storylines::decided::{self, Why};
 use crate::world::{Person, Stage, World};
 
@@ -120,6 +121,11 @@ impl RuleKind {
     /// grade check runs, never a break (TD13).
     pub fn broken(self) -> bool {
         self != RuleKind::Grades
+    }
+    /// Class and study hall: what he does about it is on his attendance
+    /// record (`world::classes`).
+    pub fn school(self) -> bool {
+        matches!(self, RuleKind::Class | RuleKind::StudyHall)
     }
     /// How serious a break of it is, 1 (small) to 3.
     fn weight(self) -> u8 {
@@ -548,6 +554,12 @@ fn ai_week(w: &mut World, d: Date) {
         e.1 = year;
         let p = &mut w.people[i];
         p.mood = (p.mood - 0.05 * resp.severity() as f32 / 3.0).max(-1.0);
+        if kind.school()
+            && level == Level::College
+            && let Some(c) = t.head_coach(w)
+        {
+            heed::told(w, id, resp.severity(), c);
+        }
         let mut until = None;
         match resp {
             Response::Fine => {
@@ -1249,7 +1261,7 @@ pub(crate) fn carry_out(
     // (coach and player bonds, section 6). A dismissal leaves him.
     // (An assistant's head coach ruled: the moment is his. One he heard
     // from the TV, `podium.rs`, is no standing by him.)
-    let ruler = w.your_boss().or(w.career.as_ref().map(|k| k.coach));
+    let ruler = heed::ruler(w);
     if let Some(me) = ruler {
         if resp == Response::Dismiss {
             super::bonds::left_him(w, id, Some(me), super::bonds::What::Cut);
@@ -1384,6 +1396,13 @@ pub(crate) fn carry_out(
     match over {
         Over::Rule(kind, _) => {
             let (date, kind) = (w.today, *kind);
+            // Back to class, as far as he listens (`classes::heed`).
+            if kind.school()
+                && level == Level::College
+                && let Some(by) = ruler
+            {
+                heed::told(w, id, resp.severity(), by);
+            }
             keep(w, Ruling { date, id, kind, response: resp, star, held: 0 });
         }
         Over::Arrest { charge, case, court, held } => {

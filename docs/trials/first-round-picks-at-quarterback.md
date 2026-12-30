@@ -54,3 +54,5 @@ One arm's round-one number is sure to about 0.3 a year.
 ## What's left
 
 Clubs whose passer has played in the league's better half and is under 35 still take one in round one in 25 of 219 drafts. Real clubs did in 1 of 225. That is about the whole gap between 3.8 and 3.0. Likely, not checked: the draft asks whether his rating is 82, not how he has played.
+
+Checked since: `good-quarterbacks-kept.md` (2026-12-30). Most of those passers had left before the draft. Such drafts are halved, but round one stayed at 3.8, so they were not the gap.

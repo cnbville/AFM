@@ -84,10 +84,18 @@ fn he_sees_a_school_before_he_flips_to_it() {
     let d = w.today;
     let i = commit(&mut w, 0, mine, d.add(-60));
     w.people[i].home_state = w.programs[mine].state;
-    assert!(!knows_campus(&w.people[i], &w.programs[far]));
+    // From the town nearest his school's campus.
+    let near = |h: usize| {
+        crate::world::recruiting::campus_miles(
+            crate::world::recruiting::home_place(&w.high_schools, h, 0),
+            &w.programs[mine],
+        )
+    };
+    w.people[i].hs = (0..w.high_schools.len()).min_by(|&a, &b| near(a).same_cmp(&near(b)).then(a.cmp(&b))).unwrap();
+    assert!(!knows_campus(&w.high_schools, &w.people[i], &w.programs[far]));
     let mut seen = w.people[i].clone();
     seen.cal.visits.push((far, d, Visit::Unofficial));
-    assert!(knows_campus(&seen, &w.programs[far]));
+    assert!(knows_campus(&w.high_schools, &seen, &w.programs[far]));
     reopen(&mut w, i, far);
     let p = &w.people[i];
     assert!(p.cal.commit.is_none(), "his recruitment is open");

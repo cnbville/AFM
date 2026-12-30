@@ -6,7 +6,7 @@
 //! schools' grades and grade-outs.
 //! The last term on the record and the report's own rows come from
 //! `world::grades`.
-//! Usage: grades_check [scale] [history_years] [seed]
+//! Usage: grades_check [scale] [history_years] [seed] [world file to write]
 //! (defaults 0.05, 4, 641: games on the stand-in, the history stopping on
 //! January 1 as a new career's world does), or
 //! grades_check world <world or save file> [days]: that world played on, then
@@ -30,6 +30,8 @@ fn main() {
             w.advance_day();
         }
         println!("world: {} played {days} days on, today {:?}", args[2], w.today);
+        usual(&w);
+        going(&w);
         progress(&w);
         return;
     }
@@ -50,6 +52,12 @@ fn main() {
         t.elapsed().as_secs_f64(),
         w.today
     );
+    if let Some(out) = args.get(4) {
+        afm_engine::save::write_world(&w, std::path::Path::new(out), "grades_check", "grades_check", None)
+            .expect("write");
+    }
+    usual(&w);
+    going(&w);
     college(&w);
     signing(&w);
     terms(&w);
@@ -59,6 +67,123 @@ fn main() {
     progress(&w);
     high_school(&w);
     goal(&w);
+}
+
+/// What the class rule is read against (`classes::heed`'s `TYPICAL_*`): how
+/// strict the college programs are over their men, the men's trust in their
+/// head coach and closeness to him, how they listen, and what the rules
+/// alone do to the average man's skipped days.
+fn usual(w: &World) {
+    use afm_engine::world::classes::heed::{self, Firm};
+    let firm = Firm::all(w);
+    println!("\nmen | class rule | study hall rule | trust | close | listens, own and now | the rules alone do");
+    for (name, fbs) in [("FBS", Some(true)), ("other", Some(false)), ("all", None)] {
+        let mut n = [0.0f64; 8];
+        for p in w.people.iter().filter(|p| p.stage == Stage::College) {
+            let Some(c) = p.college.filter(|&c| fbs.is_none_or(|x| x == (w.programs[c].division == Division::FBS)))
+            else {
+                continue;
+            };
+            let f = firm[c];
+            let ear = heed::listens(w, p, f.coach);
+            let close = f.coach.map_or(0.0, |k| afm_engine::world::folk::bonds::close(w, p.player.id, Some(k)));
+            let trust = f.coach.filter(|&k| p.trust_in == k as u32).map_or(heed::TYPICAL_TRUST, |_| f64::from(p.trust));
+            let row = [
+                1.0,
+                f64::from(f.class),
+                f64::from(f.hall),
+                trust,
+                f64::from(close),
+                ear.0,
+                ear.1,
+                heed::rule(ear, f.class, heed::TYPICAL_CLASS).same_exp(),
+            ];
+            n.iter_mut().zip(row).for_each(|(a, b)| *a += b);
+        }
+        let m = n[0].max(1.0);
+        println!(
+            "{name}: {:.0} | {:.2} | {:.2} | {:.3} | {:.3} | {:.2} {:.2} | x{:.3}",
+            n[0],
+            n[1] / m,
+            n[2] / m,
+            n[3] / m,
+            n[4] / m,
+            n[5] / m,
+            n[6] / m,
+            n[7] / m
+        );
+    }
+}
+
+/// Going to class by how strict the head coach's class rule is
+/// (`world::classes`, `classes::heed`): the last term on each man's record,
+/// how he listens, and what the averages the rule is read against come to.
+fn going(w: &World) {
+    use afm_engine::world::classes::heed::{self, Firm};
+    let firm = Firm::all(w);
+    println!("\ngoing to class, the last term on the record, by the class rule's strictness (0 off to 3 strict)");
+    println!(
+        "level rule | men | days skipped | GPA | under 2.0 | stopped | pull | trust | close | listens, own and now"
+    );
+    let fbs = |d: Division| usize::from(d != Division::FBS);
+    // men, days, missed, term GPA, under 2.0, half or more, pull, trust, close, own, now
+    let mut t = vec![[0.0f64; 11]; 10];
+    let (mut strict, mut hall, mut told) = ([0.0; 2], [0.0; 2], [0u32; 5]);
+    for p in w.people.iter().filter(|p| p.stage == Stage::College) {
+        let (Some(c), Some(g)) = (p.college, p.cal.going.filter(|g| g.days > 20)) else { continue };
+        let f = firm[c];
+        let (own, now) = heed::listens(w, p, f.coach);
+        let close = f.coach.map_or(0.0, |k| f64::from(afm_engine::world::folk::bonds::close(w, p.player.id, Some(k))));
+        let gpa =
+            p.cal.term.filter(|x| x.season == g.season && x.kind == g.kind).map_or(f64::NAN, |x| f64::from(x.gpa));
+        if gpa.is_nan() {
+            continue;
+        }
+        let row = [
+            1.0,
+            f64::from(g.days),
+            f64::from(g.missed),
+            gpa,
+            f64::from(u8::from(gpa < 2.0)),
+            f64::from(u8::from(g.share() >= 0.5)),
+            f64::from(g.pull).same_exp(),
+            f64::from(p.trust),
+            close,
+            own,
+            now,
+        ];
+        let level = fbs(w.programs[c].division);
+        for k in [level * 5 + usize::from(f.class.min(3)), level * 5 + 4] {
+            t[k].iter_mut().zip(row).for_each(|(a, b)| *a += b);
+        }
+        strict[level] += f64::from(f.class);
+        hall[level] += f64::from(f.hall);
+        if let Some(x) = g.told {
+            told[usize::from(x.hard.min(4))] += 1;
+        }
+    }
+    for (k, r) in t.iter().enumerate().filter(|(_, r)| r[0] > 0.0) {
+        let n = r[0];
+        println!(
+            "{} {} | {n:.0} | {:.1}% | {:.3} | {:.1}% | {:.2}% | {:.2} | {:.2} | {:.2} | {:.2} {:.2}",
+            ["FBS", "other"][k / 5],
+            ["off", "lenient", "firm", "strict", "all"][k % 5],
+            100.0 * r[2] / r[1],
+            r[3] / n,
+            100.0 * r[4] / n,
+            100.0 * r[5] / n,
+            r[6] / n,
+            r[7] / n,
+            r[8] / n,
+            r[9] / n,
+            r[10] / n
+        );
+    }
+    for l in 0..2 {
+        let n = t[l * 5 + 4][0].max(1.0);
+        println!("{}: class rule {:.2}, study hall rule {:.2} a man", ["FBS", "other"][l], strict[l] / n, hall[l] / n);
+    }
+    println!("told off or punished for it, by how hard (a talk, running, the start, a game, more): {told:?}");
 }
 
 /// The Academic Progress Rate (`world::apr`): each closed year's points by

@@ -22,6 +22,13 @@ name: Draft check (world)
 #   (draft-check.pros) and the undrafted who break out to the log, beside the
 #   real NFL's (tools/gen2/undrafted.py). `rules` on playstyle plays the open career twice,
 #   once as it is and once with everybody at a spot learning the same.
+#   `luck` plays the same world on with other luck.
+# - careers: every read of finished growth runs at once, one beside the other
+#   and beside real careers (tools/gen2/careers.py, order.py, playing_time.py,
+#   undrafted.py, risers.py), 4 minutes for 8 runs.
+# - young: who puts his name in for a draft by years out of high school, who
+#   goes of the best a draft could take, and what a year of youth is worth on
+#   draft day (tools/gen2/young.py), of finished growth runs.
 # - ageing: how pros age over whole careers (age_check world,
 #   docs/reference/how-it-works/development.md, "Ageing and decline"). The
 #   world is played on once under each rule with college and NFL games on the
@@ -35,8 +42,12 @@ name: Draft check (world)
 #   and how they grow (qb_check), beside real careers
 #   (tools/nfl/quarterbacks.py). A standard career's world is played on with
 #   NFL games on the engine, 15 minutes a season, 12 seasons the most.
+# - careers: every read of finished growth runs at once: how careers run
+#   (tools/gen2/careers.py), whether the draft's order holds and who starts
+#   (tools/gen2/order.py), playing time, the undrafted and late risers.
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
+run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }}"
 on:
   workflow_dispatch:
     inputs:
@@ -46,7 +57,7 @@ on:
       check:
         description: "What to read"
         type: choice
-        options: [demand, production, growth, risers, undrafted, playing, ageing, entry, quarterbacks]
+        options: [demand, production, growth, risers, undrafted, playing, careers, ageing, entry, quarterbacks, young]
         default: demand
       drafts:
         description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth, ageing)"
@@ -61,6 +72,9 @@ on:
         type: choice
         options: [stand-in, nfl, college, engine]
         default: stand-in
+      luck:
+        description: "Other luck on the same world (growth): any number"
+        default: "99"
       runs:
         description: "Finished growth runs to read, named (risers, undrafted, playing): a=123 b=456:open"
         default: ""
@@ -73,7 +87,7 @@ jobs:
   # go to the job's log and summary in about two minutes. `playing` reads who
   # plays in the NFL by age and draft slot (tools/gen2/playing_time.py).
   risers:
-    if: contains(fromJSON('["risers", "undrafted", "playing"]'), inputs.check)
+    if: contains(fromJSON('["risers", "undrafted", "playing", "careers", "young"]'), inputs.check)
     runs-on: ubuntu-latest
     permissions: { contents: read, actions: read }
     steps:
@@ -87,7 +101,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q pandas numpy
           mkdir -p "$RUNNER_TEMP/careers"
-          arms=()
+          arms=() whole=() pros=() men=()
           for r in $RUNS; do
             name=${r%%=*} of=${r#*=} arm=${r##*:}
             [ "$arm" = "$r" ] && arm=open
@@ -95,19 +109,33 @@ jobs:
             gh run download "${of%%:*}" -n "draft-check-$arm" -D "$dir"
             # A run its runner stopped at the time limit left the file as it was.
             [ ! -f "$dir/draft-check.men.csv" ] || gzip "$dir/draft-check.men.csv"
-            if [ -d "$dir/draft-check.pros" ] && [ "$CHECK" != risers ]; then arms+=("$name=$dir/draft-check.pros"); else arms+=("$name=$dir/draft-check.men.csv.gz"); fi
+            whole+=("$name=$dir") pros+=("$name=$dir/draft-check.pros") men+=("$name=$dir/draft-check.men.csv.gz")
+            if [ "$CHECK" = young ]; then arms+=("$name=$dir"); elif [ -d "$dir/draft-check.pros" ] && [ "$CHECK" != risers ]; then arms+=("$name=$dir/draft-check.pros"); else arms+=("$name=$dir/draft-check.men.csv.gz"); fi
           done
           if [ "$CHECK" = undrafted ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/undrafted.py 2026 2032 5 2027 "${arms[@]}" | tee risers.txt
+          elif [ "$CHECK" = careers ]; then
+            # Every read at once, each on its own core.
+            py="$RUNNER_TEMP/py/bin/python -I tools/gen2" out="$RUNNER_TEMP/out" last=${SEASONS#* }
+            mkdir -p "$out"
+            $py/careers.py $SEASONS "${whole[@]}" > "$out/1" 2>&1 &
+            $py/order.py $SEASONS 2027 "$last" "${pros[@]}" > "$out/2" 2>&1 &
+            $py/playing_time.py $SEASONS "${pros[@]}" > "$out/3" 2>&1 &
+            $py/undrafted.py 2027 $((last - 4)) 5 ${SEASONS% *} "${pros[@]}" > "$out/4" 2>&1 &
+            wait
+            $py/risers.py "${men[@]}" > "$out/5" 2>&1 || true
+            cat "$out"/* | tee risers.txt
+          elif [ "$CHECK" = young ]; then
+            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/order.py $SEASONS $SEASONS "${pros[@]}" | tee risers.txt
+            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/young.py $SEASONS "${arms[@]}" | tee -a risers.txt
           elif [ "$CHECK" = playing ]; then
-            for x in "${arms[@]}"; do "$RUNNER_TEMP/py/bin/python" -I tools/gen2/zz_qb.py "$x"; done; exit 0
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/playing_time.py $SEASONS "${arms[@]}" | tee risers.txt
           else
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/risers.py "${arms[@]}" | tee risers.txt
           fi
           { echo '```'; cat risers.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
   run:
-    if: ${{ !contains(fromJSON('["risers", "undrafted", "playing"]'), inputs.check) }}
+    if: ${{ !contains(fromJSON('["risers", "undrafted", "playing", "careers", "young"]'), inputs.check) }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
@@ -148,6 +176,7 @@ jobs:
           DRAFTS: ${{ inputs.drafts }}
           GAMES: ${{ inputs.games }}
           SEASONS: ${{ inputs.seasons }}
+          AFM_LUCK: ${{ inputs.luck }}
         run: |
           f=$(realpath "$(ls out/*.afmworld | head -1)")
           if [ "$CHECK" = production ]; then

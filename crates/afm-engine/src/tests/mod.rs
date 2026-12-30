@@ -49,6 +49,7 @@ mod coach_market;
 mod coach_moves;
 mod coach_pay;
 mod coaching_people;
+mod college_tempo;
 mod commit_switching;
 mod compact;
 mod craft;
@@ -238,6 +239,7 @@ mod one_on_ones;
 mod one_store;
 mod one_talk;
 mod open_combines;
+mod open_moves;
 mod open_spots;
 mod open_talks;
 mod option_orders;
@@ -396,6 +398,7 @@ mod team_rooms;
 mod tendencies;
 mod testing_book;
 mod text_case;
+mod town_mix;
 mod trade_asks;
 mod trade_prices;
 mod training;
@@ -405,6 +408,7 @@ mod unproven;
 mod update3;
 mod usage;
 mod usage_terms;
+mod veterans;
 mod views;
 mod waivers;
 mod wants_ball;
@@ -465,6 +469,7 @@ pub fn prospects(n: usize, seed: &str, talent_z: f64) -> Vec<Player> {
         })
         .collect()
 }
+mod keep_starters;
 mod young_qbs;
 mod your_camp;
 mod your_deal;

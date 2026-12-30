@@ -879,13 +879,18 @@ pub(crate) fn quote(w: &mut World, s: &Story, part: Part) -> Option<String> {
     };
     let tone = if s.def().tone < 0 { "down" } else { "up" };
     let any = format!("story.quote.any.{part_key}");
-    let keys = match shared(s) {
+    let mut keys = match shared(s) {
         Shared::Own => vec![format!("story.quote.{}.{part_key}", s.def().key)],
         Shared::Any => vec![any],
         Shared::Family => {
             vec![format!("story.quote.{fam}.{part_key}.{tone}"), format!("story.quote.{fam}.{part_key}"), any]
         }
     };
+    if let (Part::Lead, Who::Player(id)) = (part, m.who)
+        && let Some(k) = declare_key(w, s, id)
+    {
+        keys.insert(0, k);
+    }
     let seed = (w.folk.base as u64) << 16 ^ (s.id as u64) << 4 ^ s.beats.len() as u64;
     let mut pen = Pen::take(w, seed);
     let mut said = String::new();
@@ -902,6 +907,24 @@ pub(crate) fn quote(w: &mut World, s: &Story, part: Part) -> Option<String> {
     let said = said.trim_end_matches(['.', ',']).to_string();
     let end = if said.ends_with('?') || said.ends_with('!') { "" } else { "," };
     Some(format!("\"{said}{end}\" {who} said."))
+}
+
+/// What a junior says about turning pro or coming back, by his own reason
+/// (Open development careers): nothing decided while he can still choose.
+fn declare_key(w: &World, s: &Story, id: u32) -> Option<String> {
+    if !w.open_development() || !matches!(s.def().key, "declare_decision" | "early_entry") {
+        return None;
+    }
+    let i = super::pi(w, id)?;
+    let gone = w.people[i].stage == crate::world::Stage::Declared;
+    if !gone && w.people[i].stage != crate::world::Stage::College {
+        return None;
+    }
+    if !gone && crate::world::scouting::public::Window::of(w).undecided(w, i) {
+        return Some("story.quote.leaving.lead".into());
+    }
+    let why = crate::world::early_entry::key(w, i).filter(|x| x.0 == gone)?.1;
+    Some(format!("story.quote.declare.{}.{why}", if gone { "go" } else { "stay" }))
 }
 
 /// Your staff's memo on one of your stories, about once a week: what is

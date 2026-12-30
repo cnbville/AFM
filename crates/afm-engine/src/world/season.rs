@@ -232,6 +232,17 @@ pub(crate) fn depth_chart(
     out
 }
 
+/// How much better another spot must look, as a share of a man's fit where he
+/// is, for a college staff to move him.
+const MOVE_MARGIN: f64 = 0.015;
+/// The same in an open career: at `MOVE_MARGIN` four worlds settled at 2.7 of
+/// 100 returning men moved a year against real football's 4.4 to 6.3 (Cain,
+/// 2026-12-30; `docs/trials/gen2-fine-tuning.md`). A move back to a spot he
+/// came from still takes what it does in every career (`athlete::BACK` times
+/// `MOVE_MARGIN`): at three times this one, 8 of 100 moves were undone the
+/// next fall.
+const OPEN_MOVE_MARGIN: f64 = 0.003;
+
 /// Staffs take a fresh look before each season (topic 5.2): a boy who grew,
 /// a new college staff, an athlete signed without a set position.
 pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
@@ -295,7 +306,8 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
             let players: Vec<&crate::player::Player> = men.iter().map(|&i| &r.people[i].player).collect();
             let (eye, margin) = if college {
                 let skill = r.programs[t].head_coach.map_or(10.0, |h| r.coaches[h].ability().head_coach_value());
-                (Eye::coach(skill).staff(0x434F_0000 ^ t as u32), 0.015)
+                let margin = if r.open_development() { OPEN_MOVE_MARGIN } else { MOVE_MARGIN };
+                (Eye::coach(skill).staff(0x434F_0000 ^ t as u32), margin)
             } else {
                 (r.hs_eye(t - schools_from), 0.03)
             };
@@ -313,7 +325,8 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
             let keeps = |pos: Position| {
                 two_deep(pos, if college { r.programs[t].installed.places(pos) } else { depth_slots(pos) })
             };
-            crate::athlete::settle_room(&players, &counts, eye, margin, open, keeps)
+            let back = crate::athlete::BACK * if college { MOVE_MARGIN } else { margin };
+            crate::athlete::settle_room(&players, &counts, eye, margin, back, open, keeps)
                 .into_iter()
                 .map(move |(k, to)| (men[k], to))
         })
@@ -338,6 +351,7 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
             });
         }
     }
+    tell_your_moves(w, &made);
     let persons = super::pick_mut(&mut w.people, made.iter().map(|m| m.0));
     persons.into_par_iter().zip(made.par_iter()).for_each(|(p, &(_, to))| {
         let from = p.player.position;
@@ -346,6 +360,28 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
         let by = if p.stage == Stage::College { "his college staff" } else { "his high school coach" };
         p.note(format!("Moved from {from} to {to} by {by} at {age}."));
     });
+}
+
+/// The men your college staff is about to move, in your inbox: an open career
+/// moves enough of them that a note on each man's page isn't enough.
+fn tell_your_moves(w: &mut World, made: &[(usize, Position)]) {
+    let Some(yours) = w.seat_college().filter(|_| w.open_development()) else { return };
+    let yours: Vec<(usize, Position)> = made
+        .iter()
+        .copied()
+        .filter(|&(i, _)| w.people[i].stage == Stage::College && w.people[i].college == Some(yours))
+        .collect();
+    if yours.is_empty() {
+        return;
+    }
+    let moves: Vec<String> = yours
+        .iter()
+        .map(|&(i, to)| format!("{} ({} to {to})", w.people[i].name, w.people[i].player.position))
+        .collect();
+    let text = format!("Your staff moved players to new positions: {}.", moves.join(", "));
+    let who: Vec<usize> = yours.iter().map(|m| m.0).collect();
+    let today = w.today;
+    super::front_office::tell_about(w, today, text, false, &who);
 }
 
 /// Classes on a high school or college roster, for the room a fresh look
@@ -2049,6 +2085,8 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
             dime: dc.map_or(0.0, |c| key_normal(0x41C9, c as u64)),
             // The play caller's habit with tight ends.
             tight: oc_call.map_or(0.0, |c| key_normal(0x41CB, c as u64)),
+            // And his tempo.
+            tempo: oc_call.map_or(0.0, super::guide::tempo),
             // The head coach's kickoff habit, kept for his career.
             kick_lean: head.map_or(0.0, |c| key_normal(0x41CA, c as u64)),
             // How his staff plays the option, when it runs it.

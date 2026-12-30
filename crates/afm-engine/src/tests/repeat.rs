@@ -106,12 +106,14 @@ fn the_calls_lean_away_from_what_it_beats() {
             .count();
         hit as f64 / calls as f64
     };
-    // Speed outs eat man and little else (the call table: 9.8 yards a call
-    // against Cover 1, 1.7 to 3.8 against the zones).
+    // Levels eats man and gains less against most zones (the call table:
+    // 5.8 yards a call against Cover 1, 3.6 to 4.6 against Cover 3 and 4;
+    // speed outs until the completions lane, 2026-12-29, when the call table
+    // was measured again and man turned out their hardest look).
     let man = |c: Coverage| c == Coverage::Cover1;
-    let stopped = today("speed outs", 8, -0.3, 1, 2, 4);
+    let stopped = today("levels", 8, -0.3, 1, 2, 4);
     let mut hurt = stopped.clone();
-    hurt.opp_pass_log.iter_mut().filter(|s| s.concept as usize == concept("speed outs")).for_each(|s| s.epa = 0.9);
+    hurt.opp_pass_log.iter_mut().filter(|s| s.concept as usize == concept("levels")).for_each(|s| s.epa = 0.9);
     let (a, b) = (share(&stopped, &man), share(&hurt, &man));
     println!("Cover 1: stopped {a:.3}, hurt {b:.3}");
     assert!(b < a - 0.01, "stopped {a:.3}, hurt {b:.3}");
@@ -133,14 +135,15 @@ fn a_counter_off_the_stem_fools_the_man_who_sat() {
 /// to expect another one off the same stems give up more. A quick, a curl
 /// and a deep crosser, against man and both deep zones: a zone man who read
 /// the straight part of a route early too was run off the curl in front of
-/// him (`scrimmage::read_told`).
+/// him (`scrimmage::read_told`). 2,000 seeds a play and coverage: at 480 the
+/// difference moved by a quarter of a yard on luck alone.
 #[test]
 fn sitting_on_a_play_wins_when_right_and_costs_when_wrong() {
     let teams = synthetic::synthetic_league(Level::NFL, 8, 41);
     let gain = |ran: &str, told: Option<&str>| {
         let log = told.map_or(Vec::new(), |t| today(t, 14, 0.8, 0, 1, 0).opp_pass_log);
         let call = OffCall::new(gun(), PlayKind::Pass(concept(ran)), 1.0, false);
-        let (covers, n) = ([Coverage::Cover1, Coverage::Cover3, Coverage::Cover4], 480);
+        let (covers, n) = ([Coverage::Cover1, Coverage::Cover3, Coverage::Cover4], 4_000);
         let mut sum = 0.0;
         for cov in covers {
             for seed in 0..n {

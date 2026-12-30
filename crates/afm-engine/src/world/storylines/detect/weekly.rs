@@ -2278,9 +2278,25 @@ fn due_checks(w: &mut World, d: Date) {
             _ => None,
         };
         if let Some(e) = ending {
-            close(w, id, e, None);
+            let text = if K::ALL[kind as usize] == K::DeclareDecision && e == "returned" {
+                li.and_then(|i| comes_back(w, i))
+            } else {
+                None
+            };
+            close(w, id, e, text);
         }
     }
+}
+
+/// A junior who comes back, with his own reason (Open development careers).
+fn comes_back(w: &World, i: usize) -> Option<String> {
+    let p = &w.people[i];
+    if p.stage != Stage::College || p.cal.portal.is_some() {
+        return None;
+    }
+    let goes = p.cal.declare_plan?;
+    let why = crate::world::early_entry::reason(w, i, false).filter(|_| w.open_development() && !goes)?;
+    Some(format!("{} is coming back for another year, weighing most {why}.", pname(w, i)))
 }
 
 // --- The offseason -----------------------------------------------------------

@@ -26,6 +26,7 @@ pub mod office;
 pub mod other;
 pub mod owners;
 pub(crate) mod passed_over;
+pub mod passers;
 pub mod pay;
 pub mod playoff_pay;
 pub mod release;
@@ -1132,7 +1133,7 @@ pub(crate) fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed:
     if w.open_development() {
         crate::roots::recall(&mut player, w.states[state].culture, family.bloodline, Default::default(), 0.0);
     }
-    let ethnicity = super::ethnicity::player_ethnicity(state, z, super::ethnicity::Plays::At(pos), &mut rng);
+    let ethnicity = super::ethnicity::player_ethnicity(state, z, super::ethnicity::Plays::At(pos), None, &mut rng);
     let year = w.year;
     // His college: an FBS program by its prestige, a few from below; one
     // that had a team in his last college season (not a college still
@@ -3680,7 +3681,11 @@ fn season_end(w: &mut World, d: Date) {
             h.playing_time = PlayingTime::Starter;
         }
     }
-    for i in pros {
+    // Where every man on a club stands at his position in the league, for the
+    // men who weigh going on (`walks_away`). An open career's men and
+    // quarterbacks still go by the rating itself.
+    let places = (!w.open_development()).then(|| places(w, &pros));
+    for (n, i) in pros.into_iter().enumerate() {
         let p = &w.people[i];
         let c = p.pro.as_ref().unwrap();
         let age = p.player.age as f64;
@@ -3690,15 +3695,13 @@ fn season_end(w: &mut World, d: Date) {
         if c.status == Status::FreeAgent {
             continue;
         }
-        let typical =
-            retire_age(pos) + p.player.longevity * 0.8 + (love - 10.0) * 0.2 - (p.player.wear - 6.0).max(0.0) * 0.3;
-        let mut standing = if ovr >= 85.0 {
-            0.35
-        } else if ovr >= 78.0 {
-            0.6
-        } else {
-            1.0
+        let (usual, mut standing) = match &places {
+            Some(at) if pos != Position::QB => walks_away(pos, at[n]),
+            _ if ovr >= 85.0 => (retire_age(pos), 0.35),
+            _ if ovr >= 78.0 => (retire_age(pos), 0.6),
+            _ => (retire_age(pos), 1.0),
         };
+        let typical = usual + p.player.longevity * 0.8 + (love - 10.0) * 0.2 - (p.player.wear - 6.0).max(0.0) * 0.3;
         if age > typical + 2.0 {
             standing += (1.0 - standing) * ((age - typical - 2.0) / 3.0).min(1.0);
         }
@@ -3724,6 +3727,74 @@ fn season_end(w: &mut World, d: Date) {
         }
     }
 }
+
+/// Each man's place at his position among everyone on a club, best first, as
+/// a share of the league's starting jobs there: 0.5 is the middle starter, 1
+/// the last one.
+fn places(w: &World, pros: &[usize]) -> Vec<f64> {
+    let men: Vec<(Position, Option<f64>)> = pros
+        .iter()
+        .map(|&i| {
+            let p = &w.people[i];
+            let on_a_club = p.pro.as_ref().is_some_and(|c| c.status != Status::FreeAgent);
+            (p.player.position, on_a_club.then(|| p.player.overall()))
+        })
+        .collect();
+    places_of(&men, super::franchise::active_teams_in(w, w.year).len())
+}
+
+/// `places` of these men, by position and rating (None: on no club, so he
+/// counts for nobody and stands last), in a league of this many teams.
+pub(crate) fn places_of(men: &[(Position, Option<f64>)], teams: usize) -> Vec<f64> {
+    let mut ratings: Vec<Vec<f64>> = vec![Vec::new(); POSITION_COUNT];
+    for &(pos, rating) in men {
+        ratings[pos.index()].extend(rating);
+    }
+    for list in &mut ratings {
+        list.sort_by(|a, b| b.same_cmp(a));
+    }
+    men.iter()
+        .map(|&(pos, rating)| {
+            let list = &ratings[pos.index()];
+            let better = rating.map_or(list.len(), |mine| list.partition_point(|&r| r > mine));
+            (better as f64 + 0.5) / (teams * depth_slots(pos).starters).max(1) as f64
+        })
+        .collect()
+}
+
+/// The usual age a man of a standard career walks away at, and how much of
+/// the usual chance is his, by his `place` at his position (`places`). A man
+/// with a starting job goes on at every position alike: of 100 real regulars 10
+/// never play again at 29 or 30, 14 at 31 or 32 and 28 later, edge rushers 11,
+/// 16 and 28 (nflverse, 2013 to 2025). A man without one goes at his
+/// position's own age.
+///
+/// Until 2026-12-29 it was his rating, 78 and 85 at every position. A typical
+/// starting tackle rates 84 and a typical starting edge rusher 78, so good
+/// edge rushers walked away like men who couldn't find a job, 36 of 100 at 31
+/// or 32 and 74 later, and men of 31 and older took 10 of 100 snaps (real 13;
+/// `docs/trials/old-veterans.md`).
+pub(crate) fn walks_away(pos: Position, place: f64) -> (f64, f64) {
+    let own = retire_age(pos);
+    let starts = clamp((LOST_JOB - place) / (LOST_JOB - 1.0), 0.0, 1.0);
+    let usual = own + (own.max(STARTER_WALKS) - own) * starts;
+    let stays = if place <= STAR {
+        0.35
+    } else if place <= 1.0 {
+        0.35 + 0.25 * (place - STAR) / (1.0 - STAR)
+    } else {
+        1.0 - 0.4 * starts
+    };
+    (usual, stays)
+}
+
+/// The usual age a man with a starting job walks away at, where his position's
+/// own isn't later. Proposed, not confirmed.
+const STARTER_WALKS: f64 = 32.0;
+/// The best quarter of the starters hardly ever stop (`walks_away`), and a man
+/// half the league's jobs down the list has lost his. Proposed, not confirmed.
+const STAR: f64 = 0.25;
+const LOST_JOB: f64 = 1.5;
 
 /// The usual age a player walks away at each position (the class model's).
 fn retire_age(pos: Position) -> f64 {

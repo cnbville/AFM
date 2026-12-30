@@ -1770,8 +1770,14 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         }
         Role::Passer => {
             let mut v = Vec::new();
+            // How soon he feels the rush decides when he moves for it
+            // (`scrimmage::pocket_move`), before a man is near enough to
+            // count as pressure too.
+            if r.pressured || r.felt_rush {
+                v.push(PocketPresence);
+            }
             if r.pressured {
-                v.extend([PocketPresence, Composure]);
+                v.push(Composure);
             }
             if c.moving {
                 v.extend([ThrowOnMove, Agility]);
@@ -1836,6 +1842,12 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             }
             if r.complete {
                 v.extend([Elusiveness, BallCarrierVision, LowerBody, Balance]);
+            }
+            // A ball outside his frame: his jump and his body control say how
+            // far he had to go for it and whether he kept his feet
+            // (`scrimmage::after_reaching`).
+            if r.reached {
+                v.extend([BodyControl, Jumping]);
             }
             // His fight for the ball he won in a crowd: the engine reads his
             // Competitiveness only once he has it and is in a tackler's

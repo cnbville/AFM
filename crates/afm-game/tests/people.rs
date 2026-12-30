@@ -118,7 +118,13 @@ fn takeover(level: &str, seed: u64) {
     assert!(b["boss"]["link"].is_string(), "{b}");
     let staff = ok(&mut g, "people_staff", json!({}));
     if level != "hs" {
-        assert!(!staff["rows"].as_array().unwrap().is_empty(), "{level}: {staff}");
+        // Each coordinator's job has its man or is on the list of openings,
+        // never both. (A new coach can find both open.)
+        for job in ["oc", "dc"] {
+            let on = |list: &str, key: &str| staff[list].as_array().unwrap().iter().any(|r| r[key] == job);
+            assert!(on("rows", "roleKey") != on("openings", "key"), "{level}, {job}: {staff}");
+        }
+        assert!(level != "nfl" || !staff["support"].as_array().unwrap().is_empty(), "{level}: {staff}");
         let c = ok(&mut g, "people_candidates", json!({ "role": "oc" }));
         assert!(c["rows"].is_array(), "{c}");
     }
@@ -144,7 +150,17 @@ fn takeover(level: &str, seed: u64) {
     // An arrest the clock passed while you were away is the one meeting
     // the staff leaves open (hands-on J19): it holds the man out and the
     // ruling waits for you, first of your open decisions.
-    ok(&mut g, "holiday", json!({ "days": 30 }));
+    // (A huge moment of yours or a decision coming due brings you back
+    // early, so you go again until the month is over.)
+    let end = g.world.as_ref().unwrap().today.add(30);
+    for _ in 0..10 {
+        let left = g.world.as_ref().unwrap().today.days_to(end);
+        if left <= 0 {
+            break;
+        }
+        let back = ok(&mut g, "holiday", json!({ "days": left }));
+        println!("{level}: back with {} days to go: {}", g.world.as_ref().unwrap().today.days_to(end), back["why"]);
+    }
     let held: Vec<u64> = {
         use afm_engine::world::{decisions, folk::arrests};
         let w = g.world.as_ref().unwrap();

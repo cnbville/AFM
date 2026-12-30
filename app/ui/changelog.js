@@ -17,6 +17,123 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1464", date: "30 Dec", title: "College football at college speed",
+    notes: [
+      "College games now have as many plays, drives and points as real ones, and a fast offense really feels fast. Check how quickly your next opponent snaps the ball.",
+      "College teams run about three more plays a game, with one more point to show for it.",
+      "Every coordinator has his own tempo. The fastest teams snap it about eight seconds sooner than the slowest.",
+      "The clock starts again after a college player runs out of bounds, as it does in real life, except late in a half.",
+      "College teams with a lead drain the clock more and more as the fourth quarter goes on.",
+      "Seasons before 2008 play by the clock rules of their time.",
+    ],
+  },
+  {
+    v: "0.2.1463", date: "30 Dec", title: "His word on class counts",
+    notes: [
+      "When a college player tells you he'll go to class or see a tutor, he now really does it, or doesn't, and you can see which. His grades follow.",
+      "A yes to going to class gets him to class more, as far as he is a man who keeps his word.",
+      "A tutor lifts this term's grades, most for a player who is behind. Study hall counts too.",
+      "Your staff keeps the sheet: days of class, tutoring sessions, and whether he kept his word.",
+      "He remembers it in later talks, and what you promised him for it can hang on it.",
+      "Stopping to talk about his classes now gets him to class more.",
+    ],
+  },
+  {
+    v: "0.2.1462", date: "30 Dec", title: "The pocket holds like a real one",
+    notes: [
+      "NFL quarterbacks get a real one's time to throw, so deep routes have time to open and your line's work shows. Give your passer a deep concept and watch it develop.",
+      "Quarterbacks drop to a real depth and stand in the pocket instead of drifting into the rush.",
+      "Pass rushers have to win, get there and drag him down. A strong or slippery quarterback can fight on for a second and still get the ball out.",
+      "NFL sacks fall to the real number, and most of them now come late in the play instead of right after the snap.",
+      "Quarterbacks scramble about as often as real ones, and look downfield on the move before they check it down.",
+      "Defensive ends can stay home on a bootleg if they read it.",
+    ],
+  },
+  {
+    v: "0.2.1461", date: "30 Dec", title: "Make distance and the home state pull on recruits as in real life",
+    notes: [
+      "Distance now matters all the way across the country in recruiting. Stars from your own state are no longer yours by default, and a kid 2,000 miles away is a real long shot.",
+      "Interest keeps falling past 1,000 miles, so a Florida recruit no longer sees Oregon the way he sees Oklahoma.",
+      "Top recruits leave their home state about as often as in real life.",
+      "Your coaches build a bond faster with recruits they can drive to, wherever the state line runs.",
+      "Transfers care more about being near home again and less about which state it is.",
+      "The miles on recruit and portal screens now run from his town to your campus.",
+    ],
+  },
+  {
+    v: "0.2.1460", date: "29 Dec", title: "NFL veterans play as long as real ones at edge, and learn early at most positions",
+    notes: [
+      "Good veterans in the NFL now play on as long as real ones, so a star edge rusher of 32 stays a problem for your tackles.",
+      "A veteran decides whether to go on by where he stands at his position, so starters keep playing and men without a job hang it up.",
+      "Edge rushers of 31 and older play about half more than before, close to real ones.",
+      "Running backs, receivers, tight ends, linebackers, corners and safeties learn the pro game in their first two or three seasons, so your rookies pay off sooner.",
+      "Older players at those spots no longer keep learning like rookies.",
+    ],
+  },
+  {
+    v: "0.2.1459", date: "29 Dec", title: "College teams look like the places they recruit from",
+    notes: [
+      "College teams now look like the places they recruit from. A school in the Delta, one in Iowa and one in Utah no longer end up with the same locker room.",
+      "A player's background now fits his own hometown, not just his state.",
+      "Walk-ons mostly come from the school's own state and nearby, as they do in real life.",
+      "Scholarship recruiting works as before.",
+    ],
+  },
+  {
+    v: "0.2.1458", date: "29 Dec", title: "Passes get there in time",
+    notes: [
+      "Passing looks and feels right at every level: more throws are caught, short ones above all, and tight coverage finally makes a catch hard.",
+      "Quarterbacks complete about three more passes in every 100, right around real life in high school, college and the pros.",
+      "The ball leaves the hand and arrives as fast as it does on Sundays, so defenders have less time to close on an open receiver.",
+      "Flat routes are caught at the line again, so the quick game works as an easy completion.",
+      "A receiver with a man on him drops or loses far more balls, so separation and good route runners matter more.",
+      "Receivers tuck the ball before they run, and laying out for one costs them their feet unless they have great body control.",
+    ],
+  },
+  {
+    v: "0.2.1457", date: "29 Dec", title: "A class rule or a warning gets a player back to class",
+    notes: [
+      "You can now get a player back to class: a strict class rule, a warning or a punishment really changes how often he goes.",
+      "A stricter class rule keeps your players in class more, and a loose one lets them drift.",
+      "A warning works best on a coachable player who trusts you, and hardly at all on one who has stopped listening.",
+      "Words wear off: talk to him again and again with nothing behind it and he stops hearing it.",
+      "Sitting a starter gets his attention even when he doesn't care what you say.",
+      "Every other college team works the same way.",
+    ],
+  },
+  {
+    v: "0.2.1455", date: "29 Dec", title: "Tougher throws into the end zone",
+    notes: [
+      "Throws into the end zone are now a real fight: defenders hold the goal line, and your receivers have to win the ball.",
+      "Safeties near the goal line stay in front of your receivers and let the end line cover what is behind them.",
+      "Fades drop by the sideline, where only your man can get them, and passers lift the ball over a defender who stands in the way. Tall receivers and good jumpers win more of those.",
+      "A defender between the passer and the receiver now matters more than one trailing him, all over the field.",
+      "Throws to a covered man miss more often, and an open man gathers in more balls that are off target.",
+      "Fewer trips inside the 20 end in a touchdown, at every level.",
+    ],
+  },
+  {
+    v: "0.2.1454", date: "29 Dec", title: "Draft fewer first-round quarterbacks",
+    notes: [
+      "NFL clubs with a star quarterback stop drafting another one in the first round, so first-round picks go to clubs that need one.",
+      "Coaches now see every player on their club, those who left college early too. A quarter of the league was missing from their advice.",
+      "At your NFL club your staff's roster advice now covers those players as well.",
+      "A good quarterback of 31 to 34 no longer makes his club look for a new one. From 35 it does.",
+      "Clubs that are set at quarterback now draft a backup in the late rounds, as real clubs do.",
+    ],
+  },
+  {
+    v: "0.2.1453", date: "29 Dec", title: "Skipped classes cost a college player his grades",
+    notes: [
+      "Skipping class now has real consequences in college: a player who cuts class gets worse grades that term, on your team and on everyone else's.",
+      "Every college player has a class attendance record for the term, shown on his page.",
+      "Days he skips past what is normal for him pull his term's grades down, and a bad enough term can cost him eligibility.",
+      "Players with trouble at home, a low mood or a poor work ethic skip more, so checking in on them matters more.",
+      "When your academic adviser says a player skipped class or study hall, he really did.",
+      "Class and study hall rule breaks now only happen to players who skipped.",
+    ],
+  },
+  {
     v: "0.2.1452", date: "29 Dec", title: "A lift you see him skip is a lift his training doesn't have",
     notes: [
       "Attendance is real now. When you see a player skip a lift, his training really misses it, and so does a skip nobody noticed.",

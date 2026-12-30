@@ -154,7 +154,10 @@ fn going_early_costs_him_the_schools_he_has_not_seen() {
     let far = w
         .programs
         .iter()
-        .position(|q| q.division == w.programs[b].division && !crate::world::recruiting::knows_campus(&w.people[i], q))
+        .position(|q| {
+            q.division == w.programs[b].division
+                && !crate::world::recruiting::knows_campus(&w.high_schools, &w.people[i], q)
+        })
         .unwrap();
     let blind = {
         let p = &mut w.people[i];

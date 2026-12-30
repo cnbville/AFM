@@ -25,7 +25,7 @@ use crate::training::sports::Sport;
 use crate::world::folk::Team;
 use crate::world::pro::scouts::{self, Role, Scout};
 use crate::world::season::{key_normal, key_uniform};
-use crate::world::{Stage, World};
+use crate::world::{Stage, World, town_mix};
 
 /// Everything your seat keeps for lane 8 (stored on `Scouting::own`; every
 /// field fills in empty on an older file).
@@ -2600,6 +2600,7 @@ pub fn stay_or_go(w: &mut World, id: u32, say: u8) -> Result<String, String> {
     w.scouting.own.talks.push((id, year, say));
     // A plan made after the committee's grades is weighed again now.
     let factor = talk_factor(w, i, say);
+    let open = w.open_development();
     let p = &mut w.people[i];
     let name = p.name.clone();
     if let Some(plan) = p.cal.declare_plan {
@@ -2610,6 +2611,9 @@ pub fn stay_or_go(w: &mut World, id: u32, say: u8) -> Result<String, String> {
         };
         if flip {
             p.cal.declare_plan = Some(!plan);
+            if open {
+                p.cal.declare_why = Some(crate::world::early_entry::Why::Word.code());
+            }
         }
     }
     Ok(match say {
@@ -2707,7 +2711,11 @@ pub fn athletes(w: &World) -> Vec<Athlete> {
     let Some(Staff::School(h)) = readers::seat_staff(w) else { return Vec::new() };
     let eye = readers::you(w).map_or(10.0, |c| w.coaches[c].evaluation());
     let by = readers::you(w).map_or("You".into(), |c| w.coaches[c].name.clone());
-    spotted(w, h, eye, &by).into_iter().filter(|a| !w.scouting.own.athletes.iter().any(|t| t.key == a.key)).collect()
+    let towns = town_mix::state(&w.high_schools, &w.states, w.high_schools[h].state);
+    spotted(w, &towns, h, eye, &by)
+        .into_iter()
+        .filter(|a| !w.scouting.own.athletes.iter().any(|t| t.key == a.key))
+        .collect()
 }
 
 /// An athlete's talent draw as a football player, from the athlete he is.
@@ -2719,7 +2727,7 @@ fn talent(truth: f64) -> f64 {
 /// reads the talent and the spot he'd bring to football, as a new boy's
 /// does; until 2026-12-28 every one was drawn as an average boy with no
 /// spot, though the ones who come out are good enough for college football.
-fn spotted(w: &World, h: usize, eye: f64, by: &str) -> Vec<Athlete> {
+fn spotted(w: &World, towns: &town_mix::StateMix, h: usize, eye: f64, by: &str) -> Vec<Athlete> {
     let school = &w.high_schools[h];
     let season = w.dates.season;
     let n = (2.0 + school.enrollment as f64 / 450.0).round().clamp(2.0, 7.0) as usize;
@@ -2738,6 +2746,7 @@ fn spotted(w: &World, h: usize, eye: f64, by: &str) -> Vec<Athlete> {
             school.state,
             talent(tools_true),
             crate::world::ethnicity::Plays::At(SPORTS[sport].1),
+            towns.home(h),
             &mut rng,
         );
         let grade = (u(4) * 3.0) as i32; // 0 sophomore .. 2 senior
@@ -2773,12 +2782,13 @@ pub(crate) fn ai_athletes(w: &mut World) {
     };
     let scale = w.options.scale;
     let mut adds: Vec<(usize, Athlete)> = Vec::new();
+    let towns = town_mix::all(&w.high_schools, &w.states);
     for h in 0..w.high_schools.len() {
         if Some(h) == mine || key_uniform(0xA7F0 ^ (h as u64) << 20, season as u64) >= scale {
             continue;
         }
         let eye = w.high_schools[h].coach.map_or(8.0, |c| w.coaches[c].evaluation());
-        let best = spotted(w, h, eye, "Your staff")
+        let best = spotted(w, &towns[w.high_schools[h].state], h, eye, "Your staff")
             .into_iter()
             .filter(|a| a.truth >= 14.0)
             .max_by(|a, b| a.truth.same_cmp(&b.truth));

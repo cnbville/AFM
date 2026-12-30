@@ -4,7 +4,7 @@
 //! diversity report.
 //!
 //! Players get an ethnicity that matches who really plays at each level: the
-//! state's child population, how often each group plays high school football,
+//! state's child population, who goes to school in his own town (`town_mix`), how often each group plays high school football,
 //! and the real shares in FBS (NCAA 2023: 48.9% Black). Because those shares
 //! differ by level, the draw leans on how far the player will go; his ratings
 //! never depend on it. It also reads every spot he may end up at, by how he rates
@@ -369,43 +369,48 @@ pub fn takes_up_snapping(snapping: f64, talent_z: f64, roll: f64) -> bool {
 /// now means the men who end up there (`spot_chances`), which changed what
 /// the white and Black columns stand for, so those were set once more, on two
 /// full worlds together (188,000 FBS, FCS and NFL players on seeds 7, 859,
-/// 863, 877 and 887), so that no one world's luck is in them.
+/// 863, 877 and 887), so that no one world's luck is in them. On 2026-12-29
+/// walk-ons began to come from their school's own state, so fewer of them come
+/// from the South and FBS read half a point less Black at the same odds: one
+/// small step on the white and Black columns of the eight field spots (0.18
+/// in log odds at the most) from six full worlds of that day (seeds 7, 883,
+/// 937, 941, 947 and 953).
 /// Sizes proposed, not confirmed.
 const ODDS_LOW: [[f64; 4]; 11] = [
-    [1.39, 0.0993, 0.74, 0.74],
-    [0.812, 1.51, 0.377, 0.58],
-    [1.32, 0.507, 0.488, 0.53],
-    [3.61, 0.121, 0.136, 0.63],
-    [1.63, 0.237, 1.76, 1.53],
-    [0.558, 0.486, 0.324, 1.84],
-    [1.61, 0.413, 0.343, 1.11],
-    [0.273, 3.11, 0.308, 0.58],
+    [1.28, 0.0991, 0.74, 0.74],
+    [0.719, 1.77, 0.377, 0.58],
+    [1.25, 0.566, 0.488, 0.53],
+    [3.87, 0.116, 0.136, 0.63],
+    [1.77, 0.262, 1.76, 1.53],
+    [0.556, 0.562, 0.324, 1.84],
+    [1.47, 0.429, 0.343, 1.11],
+    [0.26, 3.66, 0.308, 0.58],
     [5.89, 0.00802, 9.04, 1.42],
     [2.95, 0.00828, 0.333, 0.11],
     [2.84, 0.00905, 0.682, 0.58],
 ];
 const ODDS_MID: [[f64; 4]; 11] = [
-    [3.97, 0.0473, 0.684, 0.74],
-    [0.483, 2.18, 0.408, 0.58],
-    [0.529, 0.894, 0.491, 0.53],
-    [6.77, 0.0714, 0.135, 0.63],
-    [2.02, 0.14, 1.61, 1.53],
-    [0.315, 0.477, 0.33, 1.84],
-    [2.87, 0.301, 0.33, 1.11],
-    [0.28, 1.68, 0.288, 0.58],
+    [3.76, 0.0462, 0.684, 0.74],
+    [0.42, 2.6, 0.408, 0.58],
+    [0.478, 1.02, 0.491, 0.53],
+    [7.67, 0.0662, 0.135, 0.63],
+    [2.1, 0.156, 1.61, 1.53],
+    [0.303, 0.565, 0.33, 1.84],
+    [2.62, 0.31, 0.33, 1.11],
+    [0.262, 2.01, 0.288, 0.58],
     [5.87, 0.00775, 9.92, 1.42],
     [2.93, 0.0081, 0.395, 0.11],
     [3.92, 0.00885, 0.698, 0.58],
 ];
 const ODDS_HIGH: [[f64; 4]; 11] = [
-    [2.08, 0.0907, 0.638, 0.74],
-    [0.831, 1.13, 0.438, 0.58],
-    [0.521, 0.916, 0.499, 0.53],
-    [3.68, 0.0942, 0.133, 0.63],
-    [2.21, 0.114, 1.6, 1.53],
-    [0.224, 0.383, 0.342, 1.84],
-    [1.25, 0.434, 0.324, 1.11],
-    [0.336, 1.81, 0.279, 0.58],
+    [2.14, 0.0829, 0.638, 0.74],
+    [0.74, 1.31, 0.438, 0.58],
+    [0.48, 1.03, 0.499, 0.53],
+    [4.05, 0.0889, 0.133, 0.63],
+    [2.37, 0.122, 1.6, 1.53],
+    [0.212, 0.456, 0.342, 1.84],
+    [1.17, 0.438, 0.324, 1.11],
+    [0.316, 2.13, 0.279, 0.58],
     [8.42, 0.00758, 8.96, 1.42],
     [3.32, 0.00732, 0.465, 0.11],
     [3.63, 0.00828, 0.716, 0.58],
@@ -518,24 +523,37 @@ fn shares(state: usize) -> [f64; ETHNICITY_COUNT] {
 /// A high school player's ethnicity. `talent_z` is his talent draw; the lean
 /// only reflects who reaches each level, and nothing about him is changed by
 /// it. `plays` says where he may end up, from ratings that are already built
-/// (A25). A later move keeps his ethnicity.
-pub fn player_ethnicity(state: usize, talent_z: f64, plays: Plays, rng: &mut Rng) -> Ethnicity {
+/// (A25). `home` is his high school, whose own boys tell his town from the
+/// rest of his state (`town_mix`); None where he has none. A later move keeps
+/// his ethnicity.
+pub fn player_ethnicity(
+    state: usize,
+    talent_z: f64,
+    plays: Plays,
+    home: Option<super::town_mix::Home>,
+    rng: &mut Rng,
+) -> Ethnicity {
     let s = shares(state);
     let up = ramp(talent_z, LEAN_RAMP);
     let (black, hispanic) = state_lean(state, talent_z);
-    let entries: Vec<(Ethnicity, f64)> = Ethnicity::ALL
-        .iter()
-        .enumerate()
-        .map(|(k, &e)| {
-            let odds = place_odds(plays, e, talent_z);
-            let home = match e {
-                Ethnicity::Black => black,
-                Ethnicity::Hispanic => hispanic,
-                _ => 0.0,
-            };
-            (e, s[k] * participation(e) * ((level_lean(e) + home) * up).same_exp() * odds)
-        })
-        .collect();
+    let mut w: [f64; ETHNICITY_COUNT] = std::array::from_fn(|k| {
+        let e = Ethnicity::ALL[k];
+        let odds = place_odds(plays, e, talent_z);
+        let home = match e {
+            Ethnicity::Black => black,
+            Ethnicity::Hispanic => hispanic,
+            _ => 0.0,
+        };
+        s[k] * participation(e) * ((level_lean(e) + home) * up).same_exp() * odds
+    });
+    if let Some(home) = home {
+        // The three Asian groups go to school together.
+        let lean = home.lean([w[0], w[1], w[2], w[3], w[4] + w[5] + w[6]]);
+        for (k, x) in w.iter_mut().enumerate() {
+            *x *= lean[k.min(super::town_mix::GROUPS - 1)];
+        }
+    }
+    let entries: [(Ethnicity, f64); ETHNICITY_COUNT] = std::array::from_fn(|k| (Ethnicity::ALL[k], w[k]));
     rng.weighted(&entries)
 }
 
@@ -706,7 +724,8 @@ mod tests {
         let black = |plays: Plays| {
             let mut rng = Rng::new(11);
             let n = 20_000;
-            (0..n).filter(|_| player_ethnicity(ga, 0.0, plays, &mut rng) == Ethnicity::Black).count() as f64 / n as f64
+            (0..n).filter(|_| player_ethnicity(ga, 0.0, plays, None, &mut rng) == Ethnicity::Black).count() as f64
+                / n as f64
         };
         let any = black(Plays::Anywhere);
         let (rb, cb, qb, te, k) = (
@@ -808,7 +827,7 @@ mod tests {
                 let z = (seed % 7) as f64 * 0.5;
                 let mut a = Rng::new(seed ^ ((state as u32) << 20));
                 let mut b = a.clone();
-                let new = player_ethnicity(state, z, Plays::Anywhere, &mut a);
+                let new = player_ethnicity(state, z, Plays::Anywhere, None, &mut a);
                 let up = ramp(z, LEAN_RAMP);
                 let (black, hispanic) = state_lean(state, z);
                 let home = |e: Ethnicity| match e {

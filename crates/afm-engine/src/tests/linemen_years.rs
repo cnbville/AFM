@@ -12,7 +12,7 @@ use crate::rng::Rng;
 use crate::same::Same;
 
 /// The overall of 500 starters as each season from 22 to 36 opens.
-fn years(position: Position) -> Vec<f64> {
+pub(super) fn years(position: Position) -> Vec<f64> {
     let mut rng = Rng::new("linemen-years");
     let men: Vec<Vec<f64>> = (1..=500)
         .map(|id| {
@@ -60,6 +60,8 @@ fn an_open_lineman_keeps_his_ages() {
             // A tight end's half year, not a year and a half.
             assert_eq!(usual_decline_age(position, a, false), usual + 0.5);
             assert_eq!(usual_decline_age(Position::TE, a, false), usual + 0.5);
+            assert_eq!(usual_decline_age(Position::EDGE, a, false), usual + 0.5);
+            assert_eq!(usual_decline_age(Position::EDGE, a, true), usual);
         }
     }
 }

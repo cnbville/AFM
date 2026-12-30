@@ -76,6 +76,16 @@ pub struct Rules {
     /// The clock stops briefly to set the chains after a first down: always in
     /// high school, in the last two minutes of each half in college.
     pub first_down_stop: FirstDownStop,
+    /// After a play that ends out of bounds the clock starts again on the
+    /// referee's ready signal, not on the snap, except late in a half (NFL
+    /// rule 4-3-2; NCAA rule 3-3-2 since 2008).
+    #[serde(default)]
+    pub oob_ready: bool,
+    /// The NCAA's rules of 2006, gone again in 2007: the clock starts on the
+    /// kick, not on the receiver's touch, and on the ready signal, not on
+    /// the snap, after the ball has changed hands (rules 3-2-5-a and e).
+    #[serde(default)]
+    pub quick_change: bool,
     pub overtime: Overtime,
     /// Running clock in blowouts (high school): lead and earliest quarter.
     pub mercy: Option<(i32, u8)>,
@@ -309,6 +319,8 @@ impl Rules {
                 two_point_from: 2.0,
                 two_minute_warning: true,
                 first_down_stop: FirstDownStop::Never,
+                oob_ready: true,
+                quick_change: false,
                 overtime: Overtime::NflPeriod,
                 mercy: None,
                 timeouts: 3,
@@ -337,6 +349,8 @@ impl Rules {
                 two_point_from: 3.0,
                 two_minute_warning: false,
                 first_down_stop: FirstDownStop::Always,
+                oob_ready: false,
+                quick_change: false,
                 overtime: Overtime::HighSchool,
                 mercy: Some((35, 3)),
                 timeouts: 3,
@@ -373,6 +387,8 @@ impl Rules {
                 // approved 19 April 2024).
                 two_minute_warning: true,
                 first_down_stop: FirstDownStop::LastTwoMinutes,
+                oob_ready: true,
+                quick_change: false,
                 overtime: Overtime::College,
                 mercy: None,
                 timeouts: 3,
@@ -450,6 +466,12 @@ impl Rules {
                 // minutes from 2023 (NCAA rule changes, April 2024 and 2023).
                 r.two_minute_warning = year >= 2024;
                 r.first_down_stop = if year <= 2022 { FirstDownStop::Always } else { FirstDownStop::LastTwoMinutes };
+                // Out of bounds the clock waited for the snap to 2007 and
+                // starts on the ready signal from 2008, with the 40-second
+                // play clock; 2006 had its own rules (NCAA rule changes,
+                // 2006, 2007 and 2008).
+                r.oob_ready = year >= 2008;
+                r.quick_change = year == 2006;
                 // The fair catch kick from 2026 (NCAA rule changes, 2026).
                 r.fair_catch_kick = year >= 2026;
                 // Targeting a 15-yard foul from 2008, with an ejection from

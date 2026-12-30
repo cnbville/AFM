@@ -1070,8 +1070,9 @@ fn stand_in(frame: &Frame, line: &str) -> Value {
     };
     let word = if low.contains("promise") { json!({ "quote": line, "terms": "" }) } else { Value::Null };
     let more = frame.own_work && low.contains("film");
-    // "Promise me you'll work on your upper body": he says yes to it.
-    let sworn = low.contains("promise") && low.contains("work on");
+    // "Promise me you'll work on your upper body", "you'll go to class": he
+    // says yes to it.
+    let sworn = low.contains("promise") && ["work on", "class", "tutor", "study hall"].iter().any(|x| low.contains(x));
     let v = json!({
         "line": if decision.is_null() { "Yes, Coach. I hear you." } else { "Alright, Coach. I'm staying." },
         "note": "He talked straight with me.",

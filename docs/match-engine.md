@@ -8146,10 +8146,278 @@ From the 6 to the 20 it is the throw into the end zone: as many go there as in r
 
 **Left.**
 
-- **Throws into the end zone from the 6 to the 20 are caught too often**: 48% to 50% from the 6 to the 10 (real 35%), 40% to 43% from the 11 to the 20 (31%). It is the largest part of the points over real.
+- **Throws into the end zone from the 6 to the 20 are caught too often**: 48% to 50% from the 6 to the 10 (real 35%), 40% to 43% from the 11 to the 20 (31%). It is the largest part of the points over real. Built 2026-12-29 (below, "Throws into the end zone, and throws to a covered man").
 - **The second cause, completions.** Too few throws go 0 to 4 yards (22%, real 27%) and too many 5 to 9 (27% to 30%, real 23%), and past the line 1.3 to 1.5 times as many are broken up as in real games (at 0 to 4 yards 12.9% against 8.0%). Too many receivers have a man within 0.75 yards as the ball arrives (16%, real 8.5%).
 - A tackled man is still down sooner than a real one (with his man 1.25 to 1.75 yards away half a second sooner at the middle), and falls forward for the yards in one go. So too many catches gain 2 to 4 after the catch (38%, real 25%) and too few nothing (22%, real 28%): real receivers go to the ground for the ball or step out, and the game's rarely do.
 - **Screens gain too much**, a little more than before: 11.2 yards after the catch at the NFL (10.6 before, real 9.5), and a receiver's screen off a fake 8 to 9.5 yards a play (7 to 8 before, real 5.5). The nightly test `screens` failed on this at FBS before; now it fails at the NFL first. The screens lane is queued.
 - NFL defenses show two deep safeties on 48% to 50% of dropbacks, real 41.5% (52% to 54% before the new call table).
 
 Every size is proposed, not confirmed. **Tool:** `catch_check`. **Test:** `crates/afm-tools-tests/tests/after_catch.rs`.
+
+## Throws into the end zone, and throws to a covered man (2026-12-29)
+
+**The question.** NFL throws into the end zone from the 6 to the 20 were caught too often. Red zone trips ended in touchdowns too often, and it was the largest part of the 1.3 points a team game over real.
+
+**How it is counted.** The game's end zone throws are those where the receiver is at the goal line or past it as the ball comes down, throwaways out on both sides. Counted so, real ones from the 6 to the 10 are caught 39% of the time. The 35% written before had throwaways in.
+
+**What real defenses do.** The end line is a twelfth defender. NFL safeties hold the goal line and let the end line take what is behind them, and everyone else stays between the receivers and the passer, since a ball over him runs out of room (coaches' own writing on red zone coverage: MatchQuarters on red zone Cover 2 man, American Football Monthly and Coaches Insider on goal-line zones). Passers answer with fades and corners thrown high and wide, which are caught about 3 times in 10 (PFF, and FTN's charting below). `data/real-world/end_zone.json` has it in numbers, from player tracking (2022) and FTN's charting (2022 to 2025).
+
+**Six causes, all at the player's level.** None is about the red zone alone. The end zone showed them because every throw there goes to a covered man.
+
+1. **The deep men backed up to the end line.** From the 6 to the 10 the deepest man in coverage stood 5.4 yards into the end zone at the snap and 7.9 at the throw. Real ones stand 0.6 and 2.6. He covered nobody, and nobody was in front of the receivers.
+2. **A man in front of the receiver counted no more than one behind him.** The catch read how near the ball a defender was and never which side he stood on. In real tracking, with a man within a yard and a half, throws in the field are caught 27% of the time when he is in front, 40% level and 53% behind. The game had 54%, 54% and 65%. In the end zone 64% of those defenders are in front (36% in the field).
+3. **Fades ran to the back line.** They came down 7.1 yards deep and 5.2 from the sideline. Real ones come down 3.7 deep and 2.1 from the sideline.
+4. **Nobody threw over a man in front.** The ball came in at the receiver's chest with a defender standing in the way.
+5. **A throw to a covered man was as accurate as one to an open man.** A short ball came down two and a quarter yards or more from the receiver 8% to 10% of the time whoever was on him; long ones missed nearly as real ones do. Real short ones: 32% with a man within 0.75 yards at the throw, 23% to 1.5 yards, 14% with nobody within 4. Real passers put it where only their man gets it, a small spot, and miss it more often.
+6. **An open man lost as much of a ball off target as a covered one.** Two to three yards off with nobody within 2.5 yards of him, a real receiver catches 75%; the game's caught 49%. With a man inside 1.5 yards real ones catch 27%, the game's 37%.
+
+**What was built** (`game/scrimmage.rs`; every size proposed, not confirmed):
+
+- **The end line covers what is behind them.** A deep man lines up and drops to at most halfway to the end line (`DEEP_LINEUP`). In coverage he stays over his man only as far back as he can still run while a lob hangs (`DEEP_ROOF`), and takes a man who goes past him there from underneath and on his side (`DEEP_UNDER`, `DEEP_CARRY`). It follows from where the end line is, so it fades out by itself as the ball moves away from the goal.
+- **The side he stands on counts** (`side_of`, `IN_FRONT`, `BEHIND`), for his hand on the ball and the contested catch, and the ball is read over its last 0.8 yards, since it passes the man in front before it gets there (`by_ball`, `BALL_IN`).
+- **The end zone fade** goes up the man and out to a spot by the sideline, and he waits for it there (`fade_spot`, `FADE_ROOM`, `FADE_SIDE`).
+- **The ball over the man in front** comes in just under the receiver's highest reach and can sail over him (`man_in_front`, `OVER_TOP`, `OVER_MISS`). Taller men and better jumpers get to more of them.
+- **The miss grows with a man on the receiver** (`TIGHT_MISS`), by a share of the passer's own miss, so an accurate one still misses less, and by the same yards at any range past 15 yards of flight (`TIGHT_FLIGHT`), since the spot is as small far away. Thrown to a man covered within 0.75 yards, short, medium and long balls now come down past two and a quarter yards 31%, 50% and 61% of the time (real 32%, 54%, 57%).
+- **An open man gathers a ball off target, a covered man goes through his man for it** (`LUNGE_FREE`, `STRETCH_FREE`, `STRETCH_COVERED`). Two to three yards off, open men now catch 55%. It pays for part of the completions the wider miss takes.
+- **Fewer breakups for that** (`TOUCH`, 2.1 to 0.9). A covered man's incompletions in the field were nearly all breakups, 13% of throws against a real 9%, because the ball always got there.
+
+**Throws into the end zone, NFL** (the same 6,000 test games, seed 3, before and after; throwaways out):
+
+| Thrown from | Caught before | Now | Real |
+|---|---|---|---|
+| The 1 to the 5 | 49.5% | 48.3% | 50.8% |
+| The 6 to the 10 | 47.0% | 43.2% | 38.9% |
+| The 11 to the 15 | 41.0% | 36.7% | 33.5% |
+| The 16 to the 20 | 35.7% | 30.3% | 34.5% |
+
+Passes short of the goal from the same spots are caught 66%, 69%, 70% and 68% of the time (66%, 71%, 71%, 69% before; real 70% to 74%).
+
+At FBS (1,500 games): 52%, 45%, 39% and 31% before, 46%, 39%, 35% and 27% now. High school: 49%, 43%, 34% and 29% before, 44%, 34%, 32% and 23% now, the last on 307 throws. There is no real count for either.
+
+**Whole games** (12 test leagues of 1,000 games a level, the same men and seeds on both sides, `docs/engine-baseline.md`):
+
+| A team game | NFL before | Now | Real | FBS before | Now | Real | FCS before | Now | Real | HS before | Now | Real |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Points | 23.7 | 23.4 | 22.5 | 26.8 | 26.8 | 27.0 | 27.5 | 27.3 | 26.3 | 25.5 | 25.4 | 25.2 |
+| Red zone trips that end in a touchdown | 61.6% | 59.5% | 56.2% | 67.7% | 65.8% | | 66.6% | 64.5% | | 68.9% | 67.2% | |
+| Completed | 61.7% | 61.0% | 64.9% | 57.2% | 56.1% | 60.6% | 56.3% | 55.2% | 59.4% | 53.9% | 53.2% | 56.3% |
+| Yards a pass | 6.93 | 6.89 | 7.09 | 7.33 | 7.32 | 7.29 | 7.23 | 7.24 | 7.04 | 7.52 | 7.54 | 7.85 |
+| Interceptions | 0.83 | 0.83 | 0.76 | 0.75 | 0.76 | 0.80 | 0.81 | 0.81 | 0.83 | 0.51 | 0.53 | 0.65 |
+
+The end zone is about half of the way to real and takes a third of the points over real. Completions fell by about one in a hundred at every level. They were short before, and the next lane's.
+
+**The tables.** What each call gains (`call_values.csv`) and the models behind completion, yards and pass rate over expected and the analysts' decisions were measured again. Not measured again: the roster table, the scheme fit and the usual man's jobs. The test of the usual man still passes, and the next engine lane (completions) moves all three.
+
+**Tried and not built.** A defender's hand in the catch at its real size (`HAND_IN` 0.55 for 0.32): a ball on target with a man within 0.75 yards is caught 60% of the time in the field and 54% in the end zone, real 42% and 38%, so the size is right, but the game throws twice as many of those as real passers do. It cost 1.1 completions in 100 at the NFL and 3 at high school for half a point in the end zone, so it belongs with the lane that thins out the covered throws. Open men gathering still more of what is off target: right by tracking too (49% caught, real 72%), and 1.4 points a team too many. A miss that grows by the same share at every range: long throws to a covered man came down off target 73% of the time (real 57%), and a second man on a receiver cost him nothing (the test `a_second_man_takes_something_away` caught it). More miss along the ball's line for every throw near a defender: caught as many. An aim farther off the defender: the same. Defenders who break to a point in front of the catch: more interceptions than real. A passer who trusts his arm less in the end zone (`END_ZONE_TRUST`): no change, since the throw comes before he looks elsewhere. The first sizes of cause 5 took NFL completions to 58.8% on the test's league and failed `match_engine`; the sizes came down, not the test, and cause 6 was found from what they left. A man defender who takes the inside away seven yards sooner: slants no harder to catch, everything else easier. Fades that come down farther from the lines: caught more often than real.
+
+**Left.**
+
+- **Slants into the end zone from the 6 to the 10 are still caught too often**: about 64%, real 49%. The man on him takes the inside away and the slant is still caught, so the cause is in the slant's own timing, not traced.
+- **Half of the end zone throws from the 6 to the 20 are fades and go routes** (real ones a quarter; corners and posts are a third of real throws and a seventh of the game's). That is the call and the read, not the catch.
+- **All over the field covered men still catch too many, open ones too few, and too many throws go to covered men** (16% come down with a man within 0.75 yards, real 8%). With a man within 0.75 yards as it comes down the game catches a little over half (real a third), with nobody within 2.5 yards 76% (real 84%). It is the same shape at every level, and the next lane's (completions).
+- The passer throws into the end zone from inside the 10 after 2.1 seconds, real 2.6, and throws it away half as often as real ones (4%, real 8%).
+- Breakups in the end zone fell under real (12% of throws, real 19%): what falls incomplete there now sails out or over more often than a hand gets to it.
+- From the 16 to the 20 they are now caught a little too seldom (30%, real 35%).
+
+**Test:** `crates/afm-tools-tests/tests/end_zone.rs`. **Real numbers:** `data/real-world/scripts/end_zone.py`.
+
+## The ball gets there in time (2026-12-29)
+
+The question: too few passes were completed at every level (NFL 61.0%, real 64.9; FBS 56.1, real 60.6; FCS 55.2, real 59.4; high school 53.2, real 56.3). Defenders broke up 1.3 to 1.5 times too many, twice as many throws as real came down with a man on the receiver, too few throws were short, open men caught too few and covered men too many. Every size below is proposed, not confirmed.
+
+**Two causes.**
+
+1. **The throwing motion was counted twice.** The passer winds up, and the ball leaves his hand at the end of it. The flight then had the same 0.28 seconds in it again. So every ball hung a quarter second too long, and every defender got a yard and a half more to close. That made the breakups and the throws to covered men. The size of a normal miss and how much a man's hand costs the receiver had been tuned to live with it, so open men caught too few and covered men too many. Real flight times are now in `data/real-world/ball_flight.json` (8,204 NFL throws, player tracking 2022).
+2. **Flat routes weren't flat.** They drifted 4 yards deep and turned up the sideline, and were caught 5 to 7 yards downfield. Real ones are caught at the line. That is where the missing throws of 0 to 4 yards were.
+
+**What came out once the ball flew right.** Each was hidden by the slow ball, and each is about how a man moves, reads or catches:
+
+- **A receiver was a runner the moment he caught it.** He was at 7 yards a second within a second; real ones run 4.5 to 5 for that whole second, however open. And one hit at the catch fell forward 2 to 4 yards like a runner. Now he tucks it and finds his feet first (`TUCK_TIME`, `TUCK_PUSH`, `UPFIELD_TIME`).
+- **He caught every ball in stride, even one he laid out for.** Now reaching costs him his feet, less with Body Control and Balance (`after_reaching`, `LAID_OUT`, `BROKE_STRIDE`). The film shows his body control and his jump on those catches (`PlayRecord::reached`).
+- **Go routes, fades, posts and corners were thrown before they got anywhere,** half of the corners before 2.4 seconds with the receiver 5 yards deep (real 3.2 seconds, 11 yards). The passer now wants more room until the route is there, a little sooner the better his Anticipation (`unripe`).
+- **The back's checkdown turned behind the line.** Real ones are caught just past it (`OUTLET_DEEP`).
+
+**The sizes that move with it** (`game/scrimmage.rs`): the flight (`ball_flight`), the normal miss smaller (`AIM_BASE` 1.18 to 0.93), a covered man's extra miss (`TIGHT_MISS` 1.1 to 0.8), a hand in the catch at its real size (`HAND_IN` 0.32 to 0.6, the size the end zone lane found and couldn't pay for), a defender's touch on the balls he is there for (`TOUCH` 0.9 to 1.6), his hold on an interception (`HOLD`), the window a passer wants (`READ_NEED` 0.25 to 0.6) and gives up for a deep ball (`DEEP_CHANCE`), and how often a staff calls a deep one (`SHOT_*`).
+
+**Throws at a receiver, by yards to the nearest defender as it gets there** (`throw_check`, 200 games; the NFL's real numbers, no level below has any):
+
+| Nearest | Share: NFL now | FBS | HS | Real | Caught: NFL now | FBS | HS | Real |
+|---|---|---|---|---|---|---|---|---|
+| Under 0.75 | 11.6% (18% before) | 12.6% | 15.1% | 8.5% | 41% (about 60%) | 39% | 31% | 32% |
+| 0.75 to 1.5 | 15.5% | 15.9% | 15.4% | 17.5% | 48% | 46% | 38% | 43% |
+| 1.5 to 2.25 | 13.7% | 14.9% | 13.4% | 13.7% | 61% | 58% | 55% | 63% |
+| 2.25 to 3 | 11.9% | 12.1% | 10.6% | 11.7% | 70% | 66% | 61% | 75% |
+| 3 to 4 | 13.3% | 12.9% | 12.2% | 13.4% | 76% | 74% | 71% | 76% |
+| 4 to 6 | 18.1% | 17.4% | 16.4% | 18.8% | 83% | 79% | 76% | 84% |
+| 6 and more | 15.9% | 14.2% | 16.9% | 16.4% | 88% | 84% | 84% | 88% |
+
+NFL flats are caught 0.3 yards past the line (real 0.0) and 82% of the time (real 82%). High school balls hang longer because the arms are weaker.
+
+**Whole games** (12 test leagues of 1,000 games a level, `docs/engine-baseline.md`):
+
+| A team game | NFL before | Now | Real | FBS before | Now | Real | FCS before | Now | Real | HS before | Now | Real |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Points | 23.4 | 22.9 | 22.5 | 26.8 | 25.7 | 27.0 | 27.3 | 26.2 | 26.3 | 25.4 | 24.6 | 25.2 |
+| Completed | 61.0% | 64.1% | 64.9% | 56.1% | 59.4% | 60.6% | 55.2% | 58.1% | 59.4% | 53.2% | 56.4% | 56.3% |
+| Yards a pass | 6.89 | 6.85 | 7.09 | 7.32 | 7.18 | 7.29 | 7.24 | 7.06 | 7.04 | 7.54 | 7.40 | 7.85 |
+| Yards after a catch | 5.43 | 5.05 | 5.19 | 6.59 | 5.84 |  | 6.73 | 5.95 |  | 8.51 | 7.78 |  |
+| Interceptions | 0.83 | 0.81 | 0.76 | 0.76 | 0.75 | 0.80 | 0.81 | 0.84 | 0.83 | 0.53 | 0.61 | 0.65 |
+| Sacks | 2.75 | 2.86 | 2.41 | 1.96 | 2.04 | 2.00 | 1.88 | 1.93 | 1.82 | 1.96 | 1.98 | 1.08 |
+| Third downs converted | 36.5% | 37.8% | 39.8% | 36.2% | 36.5% | 40.3% | 37.4% | 37.7% | 40.6% | 35.7% | 36.3% |  |
+| Plays | 61.6 | 60.9 | 61.7 | 64.6 | 63.2 | 66.6 | 65.8 | 64.6 | 63.1 | 52.6 | 52.0 | 45.8 |
+
+- **Completions are at real, or about a point short,** at every level, from three to four points short.
+- **NFL scoring came down half a point,** from 23.4 to 22.9 (real 22.5).
+- **FBS scoring is a point under real, and it isn't the passing.** What a drive is worth hardly moved (2.33 points to 2.30). More completions leave the clock running, and FBS teams already ran too few plays: 63.2 a game, real 66.6. High school runs too many.
+- **NFL sacks went up a tenth** (2.75 to 2.86, real 2.41), since a passer now waits for a deep route to get somewhere.
+
+**The tables.** All measured again: what each call gains, the roster's part, the scheme fit, the usual man's jobs, and the models behind completion, yards and pass rate over expected and the analysts' decisions.
+
+- **The call table is played by 250 casts now** (`call_values`, `casts`). One line-up in one set played each cell 2,000 times, so a tenth of a second on one break decided a whole cell, and the first new table had curl-flat losing yards to Cover 3. With men moved at random about the typical one and three sets, the table agrees better with what the same calls gain in the test league's own games (correlation 0.61, 0.48 before).
+- **The shells were sized again on it** (`shell_mix`), since staffs had left two-high for man: `docs/reference/how-it-works/play-calling.md`.
+
+**Tried and not built.** The flight alone: completions at real, 40% too many yards after the catch and too few deep balls, so the parts above belong with it. A passer who starts his reads later, at the real 2.77 seconds a throw: 3.4 sacks a team game (real 2.4), because the rush gets home too soon for him to wait.
+
+**Left.**
+
+- NFL passers still throw about a quarter second early (2.5 seconds, real 2.77). They can't wait longer until the rush takes as long as a real one.
+- Outs, corners and go routes are caught 14 to 15 yards from the sideline (real 5 to 7), so throws of 15 to 19 yards are caught 48% of the time (real 58%).
+- A few too many throws still leave with a man within a yard of the receiver (10%, real 6%).
+- High school passers are sacked twice as often as real and pros scramble a quarter too seldom, as before.
+- FBS staffs play two-high on 31% of dropbacks. The pros play it on 41.5%; there is no college number to size it on.
+
+**Test:** `crates/afm-tools-tests/tests/throws.rs`. **Tool:** `throw_check <nfl|fbs|fcs|hs>`. **Real numbers:** `data/real-world/scripts/ball_flight.py`.
+
+## The rush gets there when a real one does (2026-12-29)
+
+The question: the NFL's pass rush got home too soon. Passers threw after 2.49 seconds (real 2.69 by the same count), and just letting them wait made 3.4 sacks a team game (real 2.41). Every size below is proposed, not confirmed.
+
+**What real tracking shows** (`data/real-world/rush_timing.json`: 7,085 straight dropbacks, 2022 weeks 1 to 9). A real passer drops to 8 yards and stays there. The rush needs 2.5 seconds to get within 3 yards of him. The middle sack comes after 4.1 seconds and 7 in 100 before 3. Half of all sacks came by 2.4 seconds in the engine.
+
+**The causes, each where it starts.**
+
+1. **The passer sprinted to a drop two yards too shallow and drifted back at the rush.** Now he backpedals at a real pace to a real depth, by the length of his drop, and from under center he turns and gets there in the same time (`DROP_DEPTH`, `DROP_FROM`, `BACKPEDAL`, `BACKPEDAL_FAKE`, `drop_back`).
+2. **Rushers left at the snap at a sprint, and a man past his block closed at twice a real one's speed.** They now see the ball move first and come at a rusher's pace, reading the passer and the block (`RUSH_START`, `RUSH_PACE`, `RUSH_SEEN`, `rush_pace`).
+3. **An arm's length was a sack at once.** A real passer goes down 1.3 seconds after a rusher is within a yard and a half, and half the time he still throws. Now the rusher first gets hold of him, the passer's own strength and feel against the rusher's, then drags him down (`Grab`, `bring_down`, `GRAB_REACH`, `SPIN_OUT`, `DRAG_DOWN`).
+4. **A pass set hardly gave ground.** Real lines are 4 yards back after 2 seconds. The set now gives it, less for the man who is winning (`game/sim.rs`, `SET_BACK`, `SET_UNTIL`, `SET_ARC`, `POCKET_GIVE`).
+5. **A man in his space didn't bother the passer.** He now throws sooner, moves off his spot or takes the hit (`CROWD`, `PRESS_NEAR`, `HIT_REACH`, `HIT_WINDOW`).
+6. **Out of the pocket he got rid of it at once, and short.** He now looks downfield while the drill has time (`DRILL_CLOCK`, `DRILL_SHORT`, `DRILL_DEEP`, `AWAY_TRY`, `RUN_CHANCE`).
+7. **On play action the ends squeezed inside with the run and never came back for the bootleg.** An end now keeps the edge by his reading of it (`BOOT_HONOR`, `BOOT_SQUEEZE`).
+8. **A rusher's finish was read on one scale for every level,** so a college rusher finished too little and a pro too much. Half of it now reads against his own level (`FINISH_TYPICAL`, `FINISH_OWN`).
+
+**With the time real, the passer can wait.** His clock, his reads and what he takes deep were sized on it (`CLOCK`, `READ_TIME`, `READ_NEED_SET`, `DEEP_CHANCE`).
+
+**Straight dropbacks beside real** (`rush_check`, 200 games a level; the real numbers are the NFL's, no level below has any):
+
+| | NFL now | Real NFL | FBS | FCS | HS |
+|---|---|---|---|---|---|
+| Still has the ball after 2 s | 77% | 77% | 72% | 73% | 72% |
+| after 2.5 s | 52% | 51% | 49% | 46% | 55% |
+| after 3 s | 31% | 29% | 28% | 27% | 35% |
+| after 4 s | 11% | 12% | 10% | 11% | 18% |
+| Passer's depth after 2 s, yards | 7.7 | 7.5 | 7.7 | 7.7 | 7.7 |
+| Rushers' depth past the line after 2 s | 3.6 | 4.0 | 3.5 | 3.5 | 3.5 |
+| Nearest rusher after 2 s, yards | 4.0 | 4.0 | 4.2 | 4.3 | 4.2 |
+| after 2.5 s | 3.2 | 3.2 | 3.4 | 3.4 | 3.2 |
+| after 3 s | 2.8 | 2.6 | 2.8 | 2.7 | 2.5 |
+| Sacked | 6.7% | 6.5% | 6.8% | 5.8% | 8.7% |
+| The middle sack, seconds | 4.2 | 4.1 | 4.3 | 4.4 | 4.8 |
+| A rusher within a yard and a half | 14.9% | 15.5% | 13.0% | 11.8% | 17.4% |
+| then sacked | 41% | 39% | 48% | 45% | 47% |
+| then still thrown | 46% | 52% | 38% | 40% | 37% |
+
+**Whole games** (12 test leagues of 1,000 games a level, `docs/engine-baseline.md`):
+
+| A team game | NFL before | Now | Real | FBS before | Now | Real | FCS before | Now | Real | HS before | Now | Real |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Points | 22.9 | 23.4 | 22.5 | 25.7 | 25.3 | 27.0 | 26.2 | 26.0 | 26.3 | 24.6 | 24.3 | 25.2 |
+| Sacks | 2.86 | 2.35 | 2.41 | 2.04 | 1.99 | 2.00 | 1.93 | 1.87 | 1.82 | 1.98 | 1.84 | 1.08 |
+| Scrambles | 1.18 | 1.94 | 1.84 | 0.89 | 1.16 |  | 0.82 | 1.14 |  | 0.82 | 1.10 |  |
+| Completed | 64.1% | 64.6% | 64.9% | 59.4% | 59.0% | 60.6% | 58.1% | 58.3% | 59.4% | 56.4% | 56.9% | 56.3% |
+| Yards a pass | 6.85 | 6.88 | 7.09 | 7.18 | 7.09 | 7.29 | 7.06 | 7.00 | 7.04 | 7.40 | 7.21 | 7.85 |
+| Yards after a catch | 5.05 | 5.18 | 5.19 | 5.84 | 5.90 |  | 5.95 | 6.07 |  | 7.78 | 7.75 |  |
+| Interceptions | 0.81 | 0.80 | 0.76 | 0.75 | 0.77 | 0.80 | 0.84 | 0.85 | 0.83 | 0.61 | 0.60 | 0.65 |
+| Yards a carry | 4.50 | 4.68 | 4.51 | 5.12 | 5.17 | 5.12 | 5.49 | 5.51 | 5.10 | 6.34 | 6.37 |  |
+| Third downs converted | 37.8% | 39.1% | 39.8% | 36.5% | 36.6% | 40.3% | 37.7% | 37.7% | 40.6% | 36.3% | 36.6% |  |
+| Plays | 60.9 | 60.6 | 61.7 | 63.2 | 63.1 | 66.6 | 64.6 | 64.5 | 63.1 | 52.0 | 51.6 | 45.8 |
+
+- **NFL sacks are at real** without a cap on sacks or on the time to throw: 2.86 before, 2.35 now, real 2.41. Passers complete as many throws as real ones (64.6%, real 64.9%) and scramble 1.9 times a game (1.2 before, real 1.8).
+- **College sacks hardly moved** (FBS 2.04 to 1.99, real 2.00; FCS 1.93 to 1.87, real 1.82), since their causes pulled both ways: the later rush takes sacks away and a finish read against the level gives them back.
+- **NFL points went up half a point** (23.4, real 22.5), since drives that ended in a sack go on.
+- **High school sacks stay too many** (1.84, 1.98 before, real 1.08).
+
+**What the calls did with it.** The call and roster tables were measured again, and the old roster table had made a back's screen worse the calmer the passer, a fault of the early rush. With it gone staffs called too many deep balls and too few screens, so how often each is called was sized again (`game/calling.rs`, `SHOT_*`, `SHOT_FAKE`, `BOOT_CALL`, `screen_kind`). NFL staffs call a deep ball on 11.7 of 100 throws (real 11.2) and a screen on 8.2 of 100 dropbacks (8.8). Two effects that lean on sacks were read again too: how much a sack rattles the passer (`game/talk.rs`, `SACK_RATTLE`) and how much sooner defenders sit on a repeated play (`game/repeat.rs`, `SOONER`).
+
+**The tables.** All measured again: what each call gains, the roster's part, the scheme fit, the usual man's jobs, and the models behind completion, yards and pass rate over expected and the analysts' decisions.
+
+**Tried and not built.** Slowing the rush alone: passers then held the ball too long and were sacked late instead. Letting the passer wait alone: 3.4 sacks. The parts belong together.
+
+**Left.**
+
+- Straight deep dropbacks earn too little (about 0.3 expected points under a typical dropback, four verticals about 0.5): the passer is sacked on 15% of them.
+- Linebackers' and safeties' sacks are half of real (0.14 and 0.06 a team game, real 0.33 and 0.11).
+- High school passers are sacked twice as often as real.
+- NFL yards a carry read 4.68 (real 4.51), partly the extra scrambles.
+- Bootlegs are about 5% of play action (real about a fifth).
+- Passers who leave the pocket throw it away a little too often, and are seldom hit out there.
+- Pocket Presence pays a passer the wrong way, as it did before this: more of it slightly costs his team in five of the six systems (`data/fit_values.csv`; the value tables, measured before this, read the same).
+
+**Test:** `crates/afm-tools-tests/tests/rush_timing.rs`. **Tool:** `rush_check <nfl|fbs|fcs|hs>`. **Real numbers:** `data/real-world/scripts/rush_timing.py`.
+
+## College offenses play at college pace (2026-12-30)
+
+**The gap.** FBS teams ran 63.1 plays a game on main 98d38b6 (12 leagues of 1,000 games); real ones run 66.1 under today's clock rules (2023-26).
+
+**The cause.** College offenses had the NFL's huddle: 38 seconds from the end of a play to the next snap, so snaps with the clock running came 40 seconds apart. Real ones come 35 apart. The rule book hid part of it: after a man ran out of bounds the college clock waited for the snap, as in the 2007 rules, so those snaps cost 5 seconds; it has started again on the ready signal since 2008, and real ones cost 32. And every college team played at one pace: the fastest and the slowest were 3.5 seconds apart, in real life 9.
+
+**Real numbers** (`data/real-world/college_clock.json`, `scripts/college_clock.py`): since October 2025 the official text of most FBS games gives the clock at the snap, 1,083 games in all. Snaps come two ways, a usual one and a hurried one about 11 seconds sooner. Fast and slow teams have the same two; they differ in how often they hurry, from one snap in ten to three in four.
+
+**The fix**, where it starts:
+
+- **Each coordinator has his own tempo** (`Staff::tempo`, kept for his career, `world::guide::tempo`). It decides how often his offense hurries (`guide::habit_pace`), leaned by his system. Army, Navy and Air Force are slow whoever coaches them.
+- **A usual college snap comes 35.6 seconds after the play, a hurried one 24** (`COLLEGE_SNAP`, `COLLEGE_HURRY`). They hurry more after a first down and when two scores behind late.
+- **Leaders slow down as real ones do** (`Game::runs_down`): on a quarter of their snaps as the fourth quarter starts, on all of them in the last three minutes, sooner when two scores up. A big lead before that no longer slows a college team.
+- **The clock follows each season's book** (`game/rules.rs`): out of bounds from 2008 (`oob_ready`), and 2006's one-year rules, the clock from the kick and after every change of possession (`quick_change`).
+- **The whistle** takes 1.7 seconds in college (`COLLEGE_WHISTLE`): incompletions took 3.9 seconds of clock, real 5.8.
+- **Tempo by season** (`guide::tempo_era`): fastest in 2012-16, slower since, slowest from 2023.
+
+The NFL and high school draw and play exactly the same games as before (the play logs of 1,000 games a level are the same file).
+
+**What it does** (12 test leagues of 1,000 games a level, `docs/engine-baseline.md`; real FBS plays 2023-26, FCS 2025-26):
+
+| A team game | FBS before | Now | Real | FCS before | Now | Real |
+|---|---|---|---|---|---|---|
+| Plays | 63.1 | 66.2 | 66.1 | 64.5 | 67.0 | 65.7 |
+| Drives | 11.1 | 11.7 |  | 11.2 | 11.6 |  |
+| Points | 25.3 | 26.6 | 27.0 | 26.0 | 26.9 | 26.3 |
+| Points a drive | 2.27 | 2.28 |  | 2.32 | 2.32 |  |
+| Yards a pass | 7.09 | 7.11 | 7.29 | 7.00 | 7.02 | 7.04 |
+| Yards a carry | 5.17 | 5.13 | 5.12 | 5.51 | 5.51 | 5.10 |
+
+| FBS seconds from snap to snap, normal time | Before | Now | Real |
+|---|---|---|---|
+| Clock running, in bounds | 40.1 | 35.0 | 34.8 |
+| After a man ran out of bounds | 5.1 | 29.5 | 32.0 |
+| After an incompletion | 3.9 | 5.6 | 5.9 |
+| After a flag | 19.3 | 18.0 | 21.0 |
+| After a touchdown | 4.6 | 4.6 | 4.6 |
+| How far teams lie apart (one standard deviation) | 1.1 | 2.4 | 2.6 |
+| The fastest and the slowest twentieth of teams | 37.3 and 40.9 | 30.6 and 38.1 | 29.6 and 38.5 |
+
+| FBS plays a team game under the season's rules | 2005 | 2006 | 2007 | 2010 | 2013 | 2016 | 2019 | 2022 | 2023 | 2026 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Engine (one league, 480 games, today's teams) | 71.9 | 66.2 | 71.4 | 68.8 | 70.3 | 69.9 | 69.1 | 68.6 | 64.9 | 65.8 |
+| Real | 69.6 | 63.4 | 71.3 | 68.1 | 69.5 | 71.2 | 69.0 | 67.3 | 66.0 | 65.9 |
+
+**The FCS target was wrong.** `college_game_targets.json` has 63.1 plays an FCS team game, from the 2022-24 logs. One FCS log in seven of 2022 misses part of the game. The full logs of 2025 and 2026 have 65.7, the same as the FBS, and the baseline reads those now. The FCS's other counts a game in that file (carries, throws, yards) are about 4% low for the same reason; its rates are fine.
+
+**Left.**
+
+- FBS third downs are converted 36.4% of the time (real 40.3%), FCS ones 37.6% (40.6%), so drives end a little early.
+- FCS teams gain 5.5 yards a carry (real 5.1).
+- In a half's last two minutes college snaps with the clock running come 2.4 seconds sooner than real ones.
+- A save's college staffs play at the typical tempo until their next season's teams are built at fall camp.
+
+All sizes proposed, not confirmed.
+
+**Test:** `crates/afm-engine/src/tests/college_tempo.rs`. **Read-out:** `match_check <fbs|fcs>` sets its seconds from snap to snap beside the real college ones; `AFM_YEAR` plays another season's rules and tempo.

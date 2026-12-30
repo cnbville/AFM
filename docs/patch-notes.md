@@ -8,6 +8,105 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1464 (30 Dec, shipped): college football at college speed (PR #1735)
+**TLDR:** College games now have as many plays, drives and points as real ones, and a fast offense really feels fast. Check how quickly your next opponent snaps the ball.
+- College teams run about three more plays a game, with one more point to show for it. (PR #1735)
+- Every coordinator has his own tempo. The fastest teams snap it about eight seconds sooner than the slowest. (PR #1735)
+- The clock starts again after a college player runs out of bounds, as it does in real life, except late in a half. (PR #1735)
+- College teams with a lead drain the clock more and more as the fourth quarter goes on. (PR #1735)
+- Seasons before 2008 play by the clock rules of their time. (PR #1735)
+- Look at: the tempo line of a new coordinator before you hire him, and how many snaps a hurry-up team gets. (PR #1735)
+
+## 0.2.1463 (30 Dec, shipped): his word on class counts (PR #1732)
+**TLDR:** When a college player tells you he'll go to class or see a tutor, he now really does it, or doesn't, and you can see which. His grades follow.
+- A yes to going to class gets him to class more, as far as he is a man who keeps his word. (PR #1732)
+- A tutor lifts this term's grades, most for a player who is behind. Study hall counts too. (PR #1732)
+- Your staff keeps the sheet: days of class, tutoring sessions, and whether he kept his word. (PR #1732)
+- He remembers it in later talks, and what you promised him for it can hang on it. (PR #1732)
+- Stopping to talk about his classes now gets him to class more. (PR #1732)
+- Look at: a college player's Development tab, Progress, "His word to you", after you ask him to go to class. (PR #1732)
+
+## 0.2.1462 (30 Dec, shipped): the pocket holds like a real one (PR #1731)
+**TLDR:** NFL quarterbacks get a real one's time to throw, so deep routes have time to open and your line's work shows. Give your passer a deep concept and watch it develop.
+- Quarterbacks drop to a real depth and stand in the pocket instead of drifting into the rush. (PR #1731)
+- Pass rushers have to win, get there and drag him down. A strong or slippery quarterback can fight on for a second and still get the ball out. (PR #1731)
+- NFL sacks fall to the real number, and most of them now come late in the play instead of right after the snap. (PR #1731)
+- Quarterbacks scramble about as often as real ones, and look downfield on the move before they check it down. (PR #1731)
+- Defensive ends can stay home on a bootleg if they read it. (PR #1731)
+- Look at: an NFL game in the 2D view, with your line against a strong edge rusher. (PR #1731)
+
+## 0.2.1461 (30 Dec, shipped): make distance and the home state pull on recruits as in real life (PR #1730)
+**TLDR:** Distance now matters all the way across the country in recruiting. Stars from your own state are no longer yours by default, and a kid 2,000 miles away is a real long shot.
+- Interest keeps falling past 1,000 miles, so a Florida recruit no longer sees Oregon the way he sees Oklahoma. (PR #1730)
+- Top recruits leave their home state about as often as in real life. (PR #1730)
+- Your coaches build a bond faster with recruits they can drive to, wherever the state line runs. (PR #1730)
+- Transfers care more about being near home again and less about which state it is. (PR #1730)
+- The miles on recruit and portal screens now run from his town to your campus. (PR #1730)
+- Look at: a five-star from your state and one from across the country, side by side in Find recruits. (PR #1730)
+
+## 0.2.1460 (29 Dec, shipped): NFL veterans play as long as real ones at edge, and learn early at most positions (PR #1729)
+**TLDR:** Good veterans in the NFL now play on as long as real ones, so a star edge rusher of 32 stays a problem for your tackles.
+- A veteran decides whether to go on by where he stands at his position, so starters keep playing and men without a job hang it up. (PR #1729)
+- Edge rushers of 31 and older play about half more than before, close to real ones. (PR #1729)
+- Running backs, receivers, tight ends, linebackers, corners and safeties learn the pro game in their first two or three seasons, so your rookies pay off sooner. (PR #1729)
+- Older players at those spots no longer keep learning like rookies. (PR #1729)
+- Value tables measured again: FBS, FCS, NFL, HS on engine ce074fa [skip ci]
+- Look at: your club's edge rushers over 30 after the Super Bowl, and the growth of last year's draft picks. (PR #1729)
+
+## 0.2.1459 (29 Dec, shipped): college teams look like the places they recruit from (PR #1723)
+**TLDR:** College teams now look like the places they recruit from. A school in the Delta, one in Iowa and one in Utah no longer end up with the same locker room.
+- A player's background now fits his own hometown, not just his state. (PR #1723)
+- Walk-ons mostly come from the school's own state and nearby, as they do in real life. (PR #1723)
+- Scholarship recruiting works as before. (PR #1723)
+- Look at: the hometowns of the walk-ons on your roster. (PR #1723)
+
+## 0.2.1458 (29 Dec, shipped): passes get there in time (PR #1728)
+**TLDR:** Passing looks and feels right at every level: more throws are caught, short ones above all, and tight coverage finally makes a catch hard.
+- Quarterbacks complete about three more passes in every 100, right around real life in high school, college and the pros. (PR #1728)
+- The ball leaves the hand and arrives as fast as it does on Sundays, so defenders have less time to close on an open receiver. (PR #1728)
+- Flat routes are caught at the line again, so the quick game works as an easy completion. (PR #1728)
+- A receiver with a man on him drops or loses far more balls, so separation and good route runners matter more. (PR #1728)
+- Receivers tuck the ball before they run, and laying out for one costs them their feet unless they have great body control. (PR #1728)
+- Look at: your quarterback's completion percentage and short passing after a few games. (PR #1728)
+
+## 0.2.1457 (29 Dec, shipped): a class rule or a warning gets a player back to class (PR #1725)
+**TLDR:** You can now get a player back to class: a strict class rule, a warning or a punishment really changes how often he goes.
+- A stricter class rule keeps your players in class more, and a loose one lets them drift. (PR #1725)
+- A warning works best on a coachable player who trusts you, and hardly at all on one who has stopped listening. (PR #1725)
+- Words wear off: talk to him again and again with nothing behind it and he stops hearing it. (PR #1725)
+- Sitting a starter gets his attention even when he doesn't care what you say. (PR #1725)
+- Every other college team works the same way. (PR #1725)
+- Look at: the class rule under Team rules, which now shows how many days your players have skipped, and the "Going to class" line on a player's page after you warn him. (PR #1725)
+
+## 0.2.1456 (29 Dec, shipped): gen 2 fine-tuning: 40 worlds against real careers (tools and report, no size changes) (PR #1727)
+**TLDR:** Gen 2 fine-tuning: 40 worlds against real careers (tools and report, no size changes)
+
+## 0.2.1455 (29 Dec, shipped): tougher throws into the end zone (PR #1726)
+**TLDR:** Throws into the end zone are now a real fight: defenders hold the goal line, and your receivers have to win the ball.
+- Safeties near the goal line stay in front of your receivers and let the end line cover what is behind them. (PR #1726)
+- Fades drop by the sideline, where only your man can get them, and passers lift the ball over a defender who stands in the way. Tall receivers and good jumpers win more of those. (PR #1726)
+- A defender between the passer and the receiver now matters more than one trailing him, all over the field. (PR #1726)
+- Throws to a covered man miss more often, and an open man gathers in more balls that are off target. (PR #1726)
+- Fewer trips inside the 20 end in a touchdown, at every level. (PR #1726)
+- Look at: a drive that gets inside the 10 in the 2D view, and which receivers win the fades. (PR #1726)
+
+## 0.2.1454 (29 Dec, shipped): draft fewer first-round quarterbacks (PR #1718)
+**TLDR:** NFL clubs with a star quarterback stop drafting another one in the first round, so first-round picks go to clubs that need one.
+- Coaches now see every player on their club, those who left college early too. A quarter of the league was missing from their advice. (PR #1718)
+- At your NFL club your staff's roster advice now covers those players as well. (PR #1718)
+- A good quarterback of 31 to 34 no longer makes his club look for a new one. From 35 it does. (PR #1718)
+- Clubs that are set at quarterback now draft a backup in the late rounds, as real clubs do. (PR #1718)
+- Look at: the first round of an NFL draft, and your staff's roster calls at an NFL club. (PR #1718)
+
+## 0.2.1453 (29 Dec, shipped): skipped classes cost a college player his grades (PR #1724)
+**TLDR:** Skipping class now has real consequences in college: a player who cuts class gets worse grades that term, on your team and on everyone else's.
+- Every college player has a class attendance record for the term, shown on his page. (PR #1724)
+- Days he skips past what is normal for him pull his term's grades down, and a bad enough term can cost him eligibility. (PR #1724)
+- Players with trouble at home, a low mood or a poor work ethic skip more, so checking in on them matters more. (PR #1724)
+- When your academic adviser says a player skipped class or study hall, he really did. (PR #1724)
+- Class and study hall rule breaks now only happen to players who skipped. (PR #1724)
+- Look at: a player's grades on his page during a term, and the "Going to class" line. (PR #1724)
+
 ## 0.2.1452 (29 Dec, shipped): a lift you see him skip is a lift his training doesn't have (PR #1722)
 **TLDR:** Attendance is real now. When you see a player skip a lift, his training really misses it, and so does a skip nobody noticed.
 - Every player has one attendance record a week, and his strength, his readiness and what your staff sees all come from it. (PR #1722)

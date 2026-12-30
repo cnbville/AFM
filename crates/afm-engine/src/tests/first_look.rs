@@ -306,7 +306,7 @@ fn a_second_man_takes_something_away() {
     let plays = ["curl-flat", "Y-cross", "dagger", "mesh", "smash"].map(concept);
     // Alone and with two on him: throws, throws at him, what those earn.
     let mut sums = [[0.0f64; 3]; 2];
-    for seed in 0..2_400u64 {
+    for seed in 0..7_200u64 {
         let (a, b) = (seed as usize % 8, (seed as usize + 3) % 8);
         let man = receivers(&teams[a], level)[0];
         let c = call(plays[seed as usize % plays.len()], None);
