@@ -90,7 +90,7 @@ With PR 1739 alone, eight springs gave 27 by the draft and 75 on opening day. Ev
 **The arms not taken**, seeds 421 and 431:
 
 - *The prices without the depth chart.* Men of 31 or older rose to 14.7 of 100 snaps (12.7 before, real 11.2). Good old men signed early, and nothing held the jobs for younger ones.
-- *The depth chart without the prices.* The men still changed clubs in camp.
+- *The depth chart without the prices.* 12.7, as before, and even fewer of the jobs at 29 or older were held by the club's own starter (28 of 100). The men still changed clubs in camp.
 - *A club bidding only what its room holds* changed nothing.
 
 ## What is left
