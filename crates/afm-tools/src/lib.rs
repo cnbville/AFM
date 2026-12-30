@@ -115,6 +115,7 @@ pub mod free;
 pub mod infractions;
 pub mod league;
 mod league_men;
+pub mod lift_rule;
 pub mod pace;
 pub mod raw;
 pub mod rush_timing;

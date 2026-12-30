@@ -50,6 +50,7 @@ const COMMANDS: [&str; 53] = [
     "people_duty_preview",
     "people_talk",
     "people_check_in",
+    "people_rule_case",
     "people_subject",
     "people_subject_look",
     "people_team_talk",
@@ -308,6 +309,11 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             let id = num(args, "id")? as u32;
             let sid = folk::check_in::check_in(w, id)?;
             Ok(json!({ "scene": sid }))
+        })(),
+        // His skipped lift, taken up under your team rules from the stop.
+        "people_rule_case" => (|| {
+            let id = num(args, "id")? as u32;
+            Ok(json!({ "scene": folk::rules::take_up(w, id)? }))
         })(),
         "people_team_talk" => talks::start_team_talk(w).map(|sid| json!({ "scene": sid })),
         "people_line" => (|| {
@@ -1251,6 +1257,21 @@ fn class_line(w: &World, team: Team) -> Option<String> {
     ))
 }
 
+/// How your men are showing up to lifts, beside their level: what your rule
+/// on lifts and your rulings are doing.
+fn lifts_line(w: &World, team: Team) -> Option<String> {
+    let (n, own, all) = afm_engine::training::attend::rule::a_man(w, team)?;
+    let level = match team {
+        Team::College(c) => w.programs[c].division.name(),
+        Team::Nfl(_) => "the NFL",
+        _ => "high schools",
+    };
+    let lifts = afm_engine::world::news::count(n, "lift");
+    Some(format!(
+        "Your men have skipped {lifts} with no excuse in the last four weeks, {own:.2} a man. Across {level} it's {all:.2}."
+    ))
+}
+
 /// Your rulebook, the council, rituals and the rulings so far.
 fn rules(w: &World) -> Value {
     let Some(team) = Team::seat(w) else { return json!({ "none": true }) };
@@ -1260,7 +1281,11 @@ fn rules(w: &World) -> Value {
         .iter()
         .filter(|k| k.at(level))
         .map(|k| {
-            let now = class_line(w, team).filter(|_| *k == RuleKind::Class);
+            let now = match k {
+                RuleKind::Class => class_line(w, team),
+                RuleKind::Lifts => lifts_line(w, team),
+                _ => None,
+            };
             json!({ "key": k.key(), "name": k.name(), "about": k.about(), "strict": book.strict(*k), "now": now })
         })
         .collect();

@@ -115,7 +115,8 @@ fn every_sign_has_his_own_side_of_it() {
     ];
     causes.extend(events.map(Cause::Life));
     causes.extend(moods.map(Cause::Mood));
-    let away = [(true, true), (true, false), (false, true)].map(|(lift, room)| Miss::Away { lift, room });
+    let away = [(true, true, false), (true, false, true), (true, false, false), (false, true, true)]
+        .map(|(lift, room, excused)| Miss::Away { lift, room, excused });
     causes.extend(away.into_iter().chain([Miss::Late, Miss::Loose]).map(Cause::Skipped));
     let cuts = [Cut::Week, Cut::Both, Cut::Class, Cut::Hall];
     causes.extend(cuts.map(|c| Cause::Skipped(Miss::School(c))));

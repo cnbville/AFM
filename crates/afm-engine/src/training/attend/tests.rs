@@ -22,7 +22,7 @@ use crate::world::{Stage, World};
 const STRENGTH: usize = Family::Strength as usize;
 
 /// `n` new college men on program `j`, each with a year of work ahead.
-fn men(w: &mut World, j: usize, n: usize, open: bool) -> Vec<usize> {
+pub(super) fn men(w: &mut World, j: usize, n: usize, open: bool) -> Vec<usize> {
     let before = w.people.len();
     w.add_class_aged(19);
     let new: Vec<usize> = (before..w.people.len()).take(n).collect();
@@ -42,7 +42,7 @@ fn men(w: &mut World, j: usize, n: usize, open: bool) -> Vec<usize> {
     new
 }
 
-fn mine(w: &World) -> usize {
+pub(super) fn mine(w: &World) -> usize {
     let Some(Team::College(j)) = Team::seat(w) else { panic!("a college seat") };
     j
 }
@@ -88,7 +88,7 @@ fn his_makeup_is_paid_for_once() {
             for (d, b, s) in weeks.iter().filter(|x| x.2.lifts != 0) {
                 let c = chance(p, tier, *b, 0.0, 2026, *d);
                 assert_eq!(c.usual, c.now, "nothing at home");
-                let went = roll(p.player.id, c.now, s.on, s.lifts, prep::key(9, *d));
+                let went = roll(p.player.id, c, s.on, s.lifts, prep::key(9, *d));
                 let mut r = [1.0; FAMILIES];
                 s.charge(&mut r, went, c.usual);
                 assert!(r.iter().enumerate().all(|(f, x)| !prep::slows(f) || *x == 1.0), "his prep has those");
@@ -150,7 +150,7 @@ fn a_summers_missed_days_hardly_slow_technique() {
                 q.train.prep = 0;
                 for (d, b, s) in &weeks {
                     let c = if summer { chance(p, tier, *b, 0.0, 2026, *d) } else { ordinary(&q) };
-                    let went = roll(q.id, c.now, s.on, s.lifts, prep::key(9, *d));
+                    let went = roll(q.id, c, s.on, s.lifts, prep::key(9, *d));
                     let days = s.on.count_ones() as u8;
                     let pr = prep::read(&q, &[1.0; 7], false, false, days, prep::Status::Full, tier, 2026, 1.0, went);
                     prep::record(&mut q, pr.word, pr.mental);
@@ -205,8 +205,8 @@ fn the_monday_pass_charges_every_team_the_same() {
                 let rolled = |w: &World, i: usize| {
                     let p = &w.people[i];
                     let home = crate::training::hours::home_of(w, p.player.id, d);
-                    let c = chance(p, Tier::College, b, home, w.year, d);
-                    (roll(p.player.id, c.now, s.on, s.lifts, key), c.usual)
+                    let c = chance(p, Tier::College, b, home, w.year, d).led(rule::pull_one(w, p, d));
+                    (roll(p.player.id, c, s.on, s.lifts, key), c.usual)
                 };
                 for &i in teams.iter().flatten() {
                     let (went, usual) = rolled(&w, i);
@@ -287,7 +287,14 @@ fn you_only_see_a_lift_he_really_skipped() {
                     Miss::Late => assert!(m.sign.contains("late to the lift"), "{}", m.sign),
                     Miss::Loose => assert!(m.sign.contains("the motions"), "{}", m.sign),
                     Miss::School(_) => panic!("class isn't training's: {}", m.sign),
-                    Miss::Away { lift, room } => {
+                    Miss::Away { lift, room, excused } => {
+                        assert_eq!(m.skipped, lift && !excused, "{miss:?}: {}", m.sign);
+                        if m.sign.contains("no excuse") || m.sign.contains("nobody heard") {
+                            assert!(m.skipped, "{miss:?}: {}", m.sign);
+                        }
+                        if m.sign.contains("the staff") {
+                            assert!(excused, "{miss:?}: {}", m.sign);
+                        }
                         assert!(if m.sign.contains("meeting") { room } else { lift }, "{miss:?}: {}", m.sign)
                     }
                 }
@@ -309,7 +316,7 @@ fn the_record_saves_and_keeps_four_weeks() {
     let mut t = SeatTraining::default();
     let d = Date::ymd(2026, 9, 7);
     for k in 0..9 {
-        let went = Went { missed: 1 << (k % 7), late: 0, loose: 2 };
+        let went = Went { missed: 1 << (k % 7), skipped: 1 << (k % 7) & 0b10, late: 0, loose: 2 };
         let short = vec![Short { id: 7, went }];
         keep(&mut t.went, TeamWent { monday: d.add(7 * k), lifts: 0b11, room: 0b100, short });
     }
@@ -318,7 +325,12 @@ fn the_record_saves_and_keeps_four_weeks() {
     assert_eq!(t.week_of(7, last).unwrap().missed, 1 << 1);
     assert_eq!(t.week_of(8, last), Some(Went::default()), "he was there");
     assert_eq!(t.week_of(7, d), None, "long gone");
-    assert_eq!(t.missed_on(7, last.add(1)), Some(Miss::Away { lift: true, room: false }));
+    assert_eq!(t.missed_on(7, last.add(1)), Some(Miss::Away { lift: true, room: false, excused: false }));
+    assert_eq!(
+        t.lifts_skipped(7, last.add(6)),
+        [last.add(1)],
+        "the Tuesday lift; the one five weeks ago is off the list"
+    );
     assert_eq!(t.missed_on(7, last), None);
     let back: SeatTraining = rmp_serde::from_slice(&rmp_serde::to_vec_named(&t).unwrap()).unwrap();
     assert_eq!(back.went, t.went);

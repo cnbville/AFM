@@ -4049,6 +4049,13 @@ fn one_on_one_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
             {
                 crate::world::classes::heed::told(w, id, 0, you);
             }
+            // The same for the lifts he has skipped.
+            if topic == Topic::Subject(Subject::Behavior)
+                && crate::training::attend::rule::unanswered(w, id)
+                && let Some(you) = w.career.as_ref().map(|c| c.coach)
+            {
+                crate::training::attend::rule::told(w, id, 0, you);
+            }
         }
         // A challenge he rises to puts him in the film room; one that breaks
         // him keeps him out of it (open careers).

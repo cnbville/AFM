@@ -1489,6 +1489,9 @@ pub(crate) fn here_card(w: &World) -> Value {
                 "trusts_you": m.trusts_you,
                 // You stopped for him here (lane CD2, `people_check_in`).
                 "checked": m.checked,
+                // A lift he skipped with no excuse: yours to take up under
+                // your team rules (`people_rule_case`).
+                "rules": m.skipped && afm_engine::world::folk::rules::can_take_up(w, m.id).is_ok(),
                 // Next for you stops for it (lane CD3): a close man's hard
                 // moment you haven't been there for.
                 "yours": m.yours,

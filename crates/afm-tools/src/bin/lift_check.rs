@@ -16,7 +16,10 @@
 //! The usual man's year is the same whatever carries it: the yearly step
 //! without a calendar stands beside it (`at once`).
 //!
-//! Usage: lift_check [men a position] [seed] [open]
+//! Usage: lift_check [men a position] [seed] [open], or
+//! lift_check world [world file or scale] [history years] [seed] [days]
+//! [world file to write]: what head coaches' rules on lifts do in a world
+//! played on (`afm_tools::lift_rule`).
 
 use afm_engine::attributes::Attr;
 use afm_engine::calendar::{Date, Weekday, YearDates};
@@ -134,8 +137,8 @@ fn year(p: &Player, way: Way, weeks: &[Monday], luck: u32) -> [[f64; 2]; 2] {
         if matches!(way, Way::Missed | Way::One | Way::Home) {
             let shape = Shape::of(&m.week, role, camp, 1.0);
             let c = attend::ordinary(&p);
-            let now = if way == Way::Home { c.usual + attend::HOME * 0.3 } else { c.now };
-            let mut went = attend::roll(p.id, now, shape.on, shape.lifts, prep::key(u64::from(luck), m.day));
+            let c = attend::Chance { now: if way == Way::Home { c.usual + attend::HOME * 0.3 } else { c.now }, ..c };
+            let mut went = attend::roll(p.id, c, shape.on, shape.lifts, prep::key(u64::from(luck), m.day));
             if way == Way::One && k % 4 == 0 && shape.lifts != 0 {
                 went.missed |= 1 << shape.lifts.trailing_zeros();
             }
@@ -166,6 +169,9 @@ fn gain(p: &Player, was: [f64; 2]) -> [f64; 2] {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|s| s == "world") {
+        return afm_tools::lift_rule::run(&args[1..]);
+    }
     let men: u32 = args.first().and_then(|s| s.parse().ok()).unwrap_or(400);
     let seed: u32 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(97);
     let open = args.get(2).is_some_and(|s| s == "open");

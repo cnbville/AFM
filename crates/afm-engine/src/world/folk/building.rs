@@ -349,6 +349,9 @@ pub struct Moment {
     pub trusts_you: bool,
     /// You stopped for him at this stop (lane CD2, `check_in`).
     pub checked: bool,
+    /// He skipped a lift with no excuse: you can take it up under your team
+    /// rules (`rules::can_take_up`).
+    pub skipped: bool,
     /// Yours: Next for you stops for it (lane CD3, `for_you::here`). A hard
     /// moment of a man who trusts you or is closer that you haven't been
     /// there for yet: no check-in or one-on-one with you since it began
@@ -981,10 +984,19 @@ pub(crate) fn sayings(c: Cause, eye: Eye) -> &'static [Said] {
 /// What a session he skipped looks like to this eye.
 fn skipping(m: Miss, eye: Eye) -> &'static [Said] {
     match m {
-        Miss::Away { lift: true, .. } if eye == Eye::Strength => {
-            &[("missed the 6 AM lift", "you missed the 6 AM lift")]
+        Miss::Away { lift: true, excused: true, .. } if eye == Eye::Strength => &[(
+            "missed the 6 AM lift, he let the staff know ahead",
+            "you missed the 6 AM lift and had let the staff know",
+        )],
+        Miss::Away { lift: true, excused: true, .. } => {
+            &[("wasn't at the lift, the staff knew he'd be out", "you weren't at the lift and the staff knew")]
         }
-        Miss::Away { lift: true, .. } => &[("wasn't at the lift", "you weren't at the lift")],
+        Miss::Away { lift: true, .. } if eye == Eye::Strength => {
+            &[("missed the 6 AM lift with no excuse", "you missed the 6 AM lift and had no excuse")]
+        }
+        Miss::Away { lift: true, .. } => {
+            &[("wasn't at the lift and nobody heard from him", "you weren't at the lift and told nobody")]
+        }
         Miss::Away { .. } => &[("wasn't in his position meeting", "you weren't in your position meeting")],
         Miss::School(Cut::Week) => &[("hasn't been to class all week", "you hadn't been to class all week")],
         Miss::School(Cut::Both) => &[("skipped class and his study hall", "you skipped class and your study hall")],
@@ -994,6 +1006,18 @@ fn skipping(m: Miss, eye: Eye) -> &'static [Said] {
         Miss::Loose => {
             &[("went through the motions in the weight room", "you went through the motions in the weight room")]
         }
+    }
+}
+
+/// The same with something behind it in his life: only that he wasn't
+/// there. The rest comes out by talking.
+fn skipping_quietly(m: Miss, eye: Eye) -> &'static [Said] {
+    match m {
+        Miss::Away { lift: true, .. } if eye == Eye::Strength => {
+            &[("missed the 6 AM lift", "you missed the 6 AM lift")]
+        }
+        Miss::Away { lift: true, .. } => &[("wasn't at the lift", "you weren't at the lift")],
+        _ => skipping(m, eye),
     }
 }
 
@@ -1010,14 +1034,13 @@ fn skipped_at(m: Miss, eye: Eye, here: Place) -> Option<Miss> {
     match (eye, m) {
         (Eye::Strength, _) if lift => Some(m),
         (Eye::You | Eye::Coach, _) if lift && lifts => Some(m),
-        (Eye::Coach, Miss::Away { room: true, .. }) => Some(Miss::Away { lift: false, room: true }),
+        (Eye::Coach, Miss::Away { room: true, excused, .. }) => Some(Miss::Away { lift: false, room: true, excused }),
         _ => None,
     }
 }
 
 /// The sign one roll picks.
-fn sign(c: Cause, eye: Eye, k: u64) -> Said {
-    let all = sayings(c, eye);
+fn sign(all: &[Said], k: u64) -> Said {
     all[(k % all.len() as u64) as usize]
 }
 
@@ -1123,6 +1146,7 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
                     hard: false,
                     trusts_you,
                     checked,
+                    skipped: false,
                     yours: false,
                 };
                 moments.push((1.0 + roll(w, 0xB01D_0005, k) * 0.01, m));
@@ -1145,8 +1169,12 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
                 let years = today.parts().0 - w.people[i].born.parts().0;
                 (format!("{name} turns {years} today."), format!("you turned {years}"))
             } else {
-                let shown = miss.and_then(|m| skipped_at(m, e, here)).map_or(c, Cause::Skipped);
-                let (his, yours) = sign(shown, e, (roll(w, 0xB01D_0006, k) * 1e6) as u64);
+                let all = match miss.and_then(|m| skipped_at(m, e, here)) {
+                    Some(m) if matches!(c, Cause::Skipped(_)) => skipping(m, e),
+                    Some(m) => skipping_quietly(m, e),
+                    None => sayings(c, e),
+                };
+                let (his, yours) = sign(all, (roll(w, 0xB01D_0006, k) * 1e6) as u64);
                 (format!("{name} {his}."), yours.to_string())
             };
             let m = Moment {
@@ -1162,6 +1190,7 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
                 hard: hard(c),
                 trusts_you,
                 checked,
+                skipped: matches!(miss, Some(Miss::Away { lift: true, excused: false, .. })),
                 yours: hard(c) && trusts_you && !checked && talked.is_none_or(|t| t < since),
             };
             // Hard first, then the freshest; a session skipped for no reason

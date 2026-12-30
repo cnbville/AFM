@@ -320,9 +320,7 @@ fn fixed(w: &World, s: &Scene) -> Fixed {
         },
         Kind::Discipline => {
             let kind = rules::RuleKind::ALL[s.b as usize % rules::RuleKind::ALL.len()];
-            let strict = w.folk.rules.strict(kind);
-            let n = strict + s.c.max(0) as u8;
-            let resp = rules::staff_response(n, level);
+            let resp = rules::staff_standard(w, s.team, kind, s.c.max(0) as u8);
             let earlier = s.c.max(0);
             Fixed::new(
                 Tone::Standard,

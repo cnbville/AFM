@@ -529,7 +529,7 @@ fn an_average_week_leaves_the_two_deep_prepared() {
         for (k, p) in players.iter().enumerate() {
             let role = if k % 2 == 0 { Role::Starter } else { Role::Backup };
             let on = Shape::of(&nk, role, false, 1.0);
-            let went = attend::roll(p.id, attend::ordinary(p).now, on.on, on.lifts, key);
+            let went = attend::roll(p.id, attend::ordinary(p), on.on, on.lifts, key);
             let x =
                 read(p, &pw.r[role as usize], pw.game, pw.test, pw.days, Status::Full, Tier::College, 2024, 2.0, went);
             n[x.word as usize] += 1;
