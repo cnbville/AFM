@@ -1,6 +1,6 @@
-# Who leaves early for the draft in an open career
+# Who leaves early for the draft
 
-2026-12-30, for Cain ("yes, but depends on their personality", 2026-12-29, on pick 2 of [gen2-fine-tuning.md](gen2-fine-tuning.md)). Built, Open development careers only. **Every size is proposed, not confirmed.** How it works: [draft.md](../reference/how-it-works/draft.md), "Who leaves early in an open career".
+2026-12-30, for Cain ("yes, but depends on their personality", 2026-12-29, on pick 2 of [gen2-fine-tuning.md](gen2-fine-tuning.md)). Built for Open development careers first; standard careers follow at the end. **Every size is proposed, not confirmed.** How it works: [draft.md](../reference/how-it-works/draft.md), "Who leaves early in an open career".
 
 ## Root cause
 
@@ -56,7 +56,20 @@ The men held back leave as often as before; nearly all the new leavers are men i
 ## What is left
 
 - **Round 1 has too few third-year men, and it is not their choice.** 88 of 100 who would go in round 1 leave, and 80 in round 2. But only 37 of 100 men on the first 32 places of the board are three years out (48 in the first drafts of a career), because fifth-year men are ahead of them. A bigger push doesn't fix it: rounds 3 to 7 are at real already and would go past it. With rounds 1 and 2 at real the whole would be about 18 of 100.
-- **Standard careers have the same misread** (`recruiting.rs`, `class_reads`): the round counts everyone who could come out. Not changed.
-- **Standard careers' notes can name the wrong side's reason**: the note follows which way he leaned, not what he chose. Not changed.
+- Standard careers had the same misread, and their notes could name the wrong side's reason: both fixed the same day ("Standard careers", below).
 
 Tools: `open_check` writes `entry.csv`, `tools/gen2/young.py` reads it. Runs: before 52636149824, 52636152595, 52636154788, 52636156926; after 52651868078, 52651870856, 52651873722, 52651876337; reads 52689227249 (young) and 52689224934 (careers).
+
+## Standard careers
+
+2026-12-30, the same fault in the other kind of career. **No size changed.** How it works: [draft.md](../reference/how-it-works/draft.md), "The round he hears".
+
+**Root cause.** A junior was told his rank among everyone who could come out. Of December's best 257 men 71 in 100 have a year left, and 47 in 100 of those plan to stay. So the men who would go in round 5 heard round 6, those of round 6 heard 7 or later, and those of round 7 heard they wouldn't be drafted. Nobody told that asks for a grade, so hardly any of them came out.
+
+**The fix.** Each man ahead of him counts by the chance he is in the draft, the count Open development careers use (`early_entry::places`), now one piece of code for both.
+
+**Tried on paper first** (`entry_fit.py`, four finished worlds, 40 drafts, seeds 421, 431, 451 and 651): the model with the old round gives the shares the worlds had, and with the right round and today's sizes it gives the real ones but for round 1. So the sizes stay.
+
+RESULTS_HERE
+
+**His reason.** The note followed the side his odds leaned to: a man who went against them carried a reason for the other choice. And the rookie scale, which pulls everybody alike, stood in 46 of 100 leavers' notes as "his age". Now the reason is the biggest of his own on the side he chose, in the words Open development careers use.
