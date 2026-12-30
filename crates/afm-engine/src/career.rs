@@ -1483,20 +1483,7 @@ pub fn need_at(team: &Team, pos: Position, line: f64) -> f64 {
 /// took its quarterback of the future hardly ever takes another: 12 clubs'
 /// drafts in 830 took two, none in rounds 1-3, nflverse 2000-2025).
 pub fn need_planned(team: &Team, pos: Position, line: f64, planned: usize) -> f64 {
-    need_of(team, pos, line, planned, None)
-}
-
-/// [`need`] with one of its own men, `out` (his place among the world's
-/// people), gone: what a club's hole would be without the man whose deal it
-/// is weighing.
-pub fn need_without(team: &Team, pos: Position, out: u32) -> f64 {
-    need_of(team, pos, STARTER_LINE, 0, Some(out))
-}
-
-fn need_of(team: &Team, pos: Position, line: f64, planned: usize, out: Option<u32>) -> f64 {
-    let men = || team.depth[pos.index()].iter().filter(|m| out.is_none() || m.id != out);
-    let mut held: Vec<(f64, u32)> = men().filter(|m| m.on_roster()).map(|m| (m.rating, m.age)).collect();
-    held.sort_by(|a, b| b.0.same_cmp(&a.0));
+    let held = team.roster_ratings(pos);
     let starters = depth_slots(pos).starters;
     // A starting job with nobody in it is the biggest hole a club can have:
     // the weakest of the men it has is not that job's starter (a club with
@@ -1506,10 +1493,11 @@ fn need_of(team: &Team, pos: Position, line: f64, planned: usize, out: Option<u3
         return NEED_CAP;
     }
     if pos == Position::QB {
-        // A team with a young franchise quarterback doesn't spend a high pick on another.
-        if let Some(best) = men().max_by(|a, b| a.rating.same_cmp(&b.rating))
+        // A team with its franchise quarterback doesn't spend a high pick on
+        // another before his years are a need of their own (`old_at`).
+        if let Some(best) = team.depth[Position::QB.index()].iter().max_by(|a, b| a.rating.same_cmp(&b.rating))
             && best.rating >= FRANCHISE_QB
-            && best.age <= 30
+            && best.age < old_at(Position::QB)
         {
             return FRANCHISE_NEED;
         }
@@ -1602,7 +1590,7 @@ pub fn need_in_round(starter: f64, depth: f64, round: u32) -> f64 {
     FINDS_A_STARTER[r] * starter.max(0.0) + starter.min(0.0) + FINDS_DEPTH[r] * depth
 }
 
-/// A young franchise quarterback's mark (82, 30 or younger) and the need a
+/// A franchise quarterback's mark (82, before `old_at`) and the need a
 /// club with one reads at quarterback.
 pub const FRANCHISE_QB: f64 = 82.0;
 pub const FRANCHISE_NEED: f64 = -8.0;
@@ -1626,7 +1614,7 @@ pub const NEED_STEP: f64 = 2.5;
 /// passer in the league's better half aged 31 to 34 they took one in round
 /// one in 1 draft of 84, with one of 35 or more in 11 of 61 (2007-2026).
 /// Sizes proposed, not confirmed.
-fn old_at(pos: Position) -> u32 {
+pub(crate) fn old_at(pos: Position) -> u32 {
     if pos == Position::QB { 35 } else { 31 }
 }
 

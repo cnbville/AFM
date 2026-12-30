@@ -88,7 +88,16 @@ impl Proposal {
     }
 
     fn offer(&self, team: usize) -> Offer {
-        Offer { team, apy: self.apy, years: self.years, gtd: self.gtd, start: self.start, help: 0.0, front: false }
+        Offer {
+            team,
+            apy: self.apy,
+            years: self.years,
+            gtd: self.gtd,
+            start: self.start,
+            help: 0.0,
+            front: false,
+            low: false,
+        }
     }
 
     /// The deal's layout, the way `terms_for` lays out the AI's (roster

@@ -56,6 +56,7 @@ fn main() {
     let mut out = a.get(4).cloned();
     let mut rows = a.get(3).map(|f| std::fs::File::create(f).expect("rows"));
     w.options.engine_from = Some(2100);
+    w.options.nfl_engine = springs > 1;
     w.options.hs_engine_years = Some(-50_i32 as u32);
     afm_engine::debug::hs_stand_in(&mut w);
     let t0 = std::time::Instant::now();

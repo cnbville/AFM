@@ -17,6 +17,26 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1466", date: "30 Dec", title: "Who a junior is decides whether he leaves early",
+    notes: [
+      "In Open development careers more good juniors now leave early for the draft, and it depends on who they are. Get to know yours before December.",
+      "A junior now hears the round he would really go in, counting only the men who will be in the draft.",
+      "Ambition, ego and money pull a man toward the league. Loyalty, trust in his coaches, school and belief in another year hold him.",
+      "A competitor whose team just missed a title may come back to finish the job.",
+      "Ask him about the draft and he tells you his real reason. The news and his quotes give the same one.",
+      "Turn him in a stay-or-go talk and he says it was your word that decided it.",
+    ],
+  },
+  {
+    v: "0.2.1465", date: "30 Dec", title: "Let college coaches switch positions more in Open development",
+    notes: [
+      "In Open development careers, college coaches try players at new positions more often. Your staff tells you whom it moved.",
+      "A player who fits another position a little better now gets moved there.",
+      "Staffs still rarely send a man back to a spot he came from.",
+      "One inbox message names everyone your staff moved.",
+    ],
+  },
+  {
     v: "0.2.1464", date: "30 Dec", title: "College football at college speed",
     notes: [
       "College games now have as many plays, drives and points as real ones, and a fast offense really feels fast. Check how quickly your next opponent snaps the ball.",
