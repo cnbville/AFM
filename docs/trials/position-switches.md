@@ -35,6 +35,14 @@ The same August was played again and again on worlds that had settled (seed 451 
 | **0.20** | **5.7** | 6.5 | 3.2 | 5.2 | 5.3 | 7.5 |
 | Real | 4.6 to 6.3 | 4.8 to 6.8 | 4.0 | 6.3 | 7.8 | 12.1 |
 
+Then whole careers of 11 seasons, read from one 1 September to the next, seasons six to ten:
+
+| Worth of a starting place | FBS | FCS | Smaller colleges |
+| --- | --- | --- | --- |
+| 0.15 (seed 431) | 4.2 | 3.6 | 3.7 |
+| **0.20** (seeds 421 and 431) | 4.9 and 5.4 | 4.3 and 4.1 | 4.1 and 4.1 |
+| Real | 4.8 to 6.8 | 4.1 to 6.7 | not known |
+
 Moves from the defensive line to receiver, on the same Augusts: 8.5 to 10.2 of 100 before, 2.3 with his legs read at his size, 1.8 with the depth chart as well.
 
 Tried and left out:
