@@ -2,7 +2,7 @@
 
 What the match engine plays like today beside real football, and how sure each number is. Read this before sizing an engine lane: a number that sits inside "one league ±" on one test league says nothing.
 
-Measured 2026-12-29 with a rush that gets there when a real one does (`docs/match-engine.md`, "The rush gets there when a real one does"), over main a255554. The baselines before it are in this file's history.
+Measured 2026-12-29 with a rush that gets there when a real one does (`docs/match-engine.md`, "The rush gets there when a real one does"), over main a255554; FBS and FCS again on 2026-12-30 with college offenses at college pace ("College offenses play at college pace" there), over main 98d38b6, which leaves the NFL's and high school's games as they were. The baselines before it are in this file's history.
 
 **Read differently since:** until this measure `match_check` counted plays a flag had wiped out in some sums (yards after a catch, air yards, passes of 20 air yards and more, touchdowns, scrambles, the runs by length) and left them out of what it divided by. Those rows read up to a tenth too high before: NFL air yards 8.71, now 7.87, with next to no change on the field.
 
@@ -12,7 +12,7 @@ Measured 2026-12-29 with a rush that gets there when a real one does (`docs/matc
 - At the NFL each league has 8 national classes of its own, so no two leagues share a man. At the other levels all 12 draw from the same 4 classes, which moves little there (below).
 - **Sure to ±**: the 95% range of the mean. **One league ±**: how far a single league sits from the mean (one standard deviation).
 - Real NFL: nflverse, regular seasons 2021-25, counted as `match_check` counts the engine (`data/real-world/scripts/nfl_baseline.py`). "Real seasons" is the lowest and the highest of the five. A row reads "like real" when the engine lies inside those five seasons, give or take what it is sure to.
-- Real college: `college_game_targets.json` (one number, no seasons). Real high school: 11-man games on MaxPreps (`hs_games.json`). With one number and no seasons to compare, a row is "off" as soon as the gap is past luck, so read the last column's size.
+- Real college: `college_game_targets.json` (one number, no seasons), 2022-24; plays from `college_clock.json`, by season since the clock last changed in 2023 (FCS 2025-26). The FCS's other counts a game (carries, throws, yards, sacks) read about 4% low, as some of its 2022-24 logs miss plays; its rates are fine. Real high school: 11-man games on MaxPreps (`hs_games.json`). With one number and no seasons to compare, a row is "off" as soon as the gap is past luck, so read the last column's size.
 
 ## Every NFL league used to share its luck
 
@@ -89,48 +89,48 @@ What is off, in order of what it does to a game:
 
 | A team game | Engine | Sure to ± | One league ± | Real | Real seasons | Engine against real |
 |---|---|---|---|---|---|---|
-| Points | 25.3 | 0.58 | 1.02 | 27.0 |  | **off**, -6% |
-| Points, spread of a team's games | 16.1 | 0.78 | 1.37 |  |  |  |
-| Games decided by 8 or less | 25.4% | 1.8% | 3.2% |  |  |  |
-| Plays | 63.1 | 0.24 | 0.43 | 66.6 |  | **off**, -5% |
-| Drives | 11.1 | 0.10 | 0.18 |  |  |  |
-| Points per drive | 2.27 | 0.062 | 0.110 |  |  |  |
-| Pass attempts | 27.9 | 0.37 | 0.65 | 31.0 |  | **off**, -10% |
-| Completed | 59.0% | 0.6% | 1.1% | 60.6% |  | **off**, -3% |
-| Yards a pass | 7.09 | 0.062 | 0.110 | 7.29 |  | **off**, -3% |
-| Net pass yards | 184 | 4.0 | 7.0 |  |  |  |
-| Yards after a catch | 5.90 | 0.088 | 0.156 |  |  |  |
-| Air yards a pass | 8.51 | 0.189 | 0.334 |  |  |  |
-| Passes of 20 air yards and more | 12.3% | 0.6% | 1.1% |  |  |  |
-| Interceptions | 0.77 | 0.022 | 0.039 | 0.80 |  | **off**, -4% |
-| Sacks | 1.99 | 0.104 | 0.184 | 2.00 |  | like real, -0% |
+| Points | 26.6 | 0.55 | 0.97 | 27.0 |  | like real, -1% |
+| Points, spread of a team's games | 16.8 | 0.78 | 1.38 |  |  |  |
+| Games decided by 8 or less | 23.1% | 1.5% | 2.6% |  |  |  |
+| Plays | 66.2 | 0.60 | 1.06 | 66.1 | 65.9 to 66.4 | like real, +0% |
+| Drives | 11.7 | 0.16 | 0.28 |  |  |  |
+| Points per drive | 2.28 | 0.059 | 0.104 |  |  |  |
+| Pass attempts | 29.0 | 0.40 | 0.71 | 31.0 |  | **off**, -6% |
+| Completed | 59.1% | 0.6% | 1.0% | 60.6% |  | **off**, -3% |
+| Yards a pass | 7.11 | 0.046 | 0.081 | 7.29 |  | **off**, -2% |
+| Net pass yards | 192 | 3.5 | 6.1 |  |  |  |
+| Yards after a catch | 5.96 | 0.070 | 0.123 |  |  |  |
+| Air yards a pass | 8.49 | 0.186 | 0.328 |  |  |  |
+| Passes of 20 air yards and more | 12.2% | 0.6% | 1.0% |  |  |  |
+| Interceptions | 0.80 | 0.034 | 0.061 | 0.80 |  | like real, -0% |
+| Sacks | 2.07 | 0.118 | 0.209 | 2.00 |  | like real, +3% |
 | Sack rate | 6.4% | 0.4% | 0.7% |  |  |  |
-| Scrambles | 1.16 | 0.043 | 0.077 |  |  |  |
-| Carries | 33.2 | 0.18 | 0.33 | 33.5 |  | **off**, -1% |
-| Rush yards | 172 | 3.1 | 5.4 | 172 |  | like real, -0% |
-| Yards a carry | 5.17 | 0.089 | 0.158 | 5.12 |  | like real, +1% |
-| Runs for 0 or less | 20.6% | 0.4% | 0.6% |  |  |  |
-| Runs of 1 to 3 | 34.9% | 0.3% | 0.6% |  |  |  |
+| Scrambles | 1.20 | 0.035 | 0.061 |  |  |  |
+| Carries | 35.1 | 0.37 | 0.66 | 33.5 |  | **off**, +5% |
+| Rush yards | 180 | 3.9 | 6.9 | 172 |  | **off**, +5% |
+| Yards a carry | 5.13 | 0.084 | 0.149 | 5.12 |  | like real, +0% |
+| Runs for 0 or less | 20.8% | 0.4% | 0.7% |  |  |  |
+| Runs of 1 to 3 | 35.0% | 0.3% | 0.6% |  |  |  |
 | Runs of 4 to 6 | 19.2% | 0.2% | 0.3% |  |  |  |
-| Runs of 7 to 9 | 9.7% | 0.1% | 0.3% |  |  |  |
-| Runs of 10 to 19 | 11.8% | 0.3% | 0.5% |  |  |  |
-| Runs of 20 to 39 | 3.0% | 0.1% | 0.2% |  |  |  |
-| Runs of 40 and more | 0.7% | 0.1% | 0.1% |  |  |  |
-| Pass TD | 1.49 | 0.042 | 0.074 | 1.57 |  | **off**, -5% |
-| Rush TD | 1.49 | 0.053 | 0.093 | 1.58 |  | **off**, -6% |
-| Fumbles lost | 0.42 | 0.015 | 0.027 |  |  |  |
-| Penalties | 6.06 | 0.037 | 0.065 |  |  |  |
-| Penalty yards | 51 | 0.3 | 0.5 |  |  |  |
-| Third downs converted | 36.6% | 0.7% | 1.2% | 40.3% |  | **off**, -9% |
-| Fourth down tries | 2.05 | 0.033 | 0.058 |  |  |  |
-| Fourth downs converted | 49.0% | 0.7% | 1.2% |  |  |  |
-| Punts | 4.35 | 0.127 | 0.224 |  |  |  |
-| FG attempts | 1.38 | 0.022 | 0.038 |  |  |  |
-| Drives start, yards to goal | 70.6 | 0.11 | 0.19 |  |  |  |
-| Red zone trips | 3.41 | 0.065 | 0.114 |  |  |  |
-| Red zone TD rate | 66.3% | 0.9% | 1.6% |  |  |  |
+| Runs of 7 to 9 | 9.6% | 0.2% | 0.3% |  |  |  |
+| Runs of 10 to 19 | 11.6% | 0.3% | 0.5% |  |  |  |
+| Runs of 20 to 39 | 3.0% | 0.1% | 0.1% |  |  |  |
+| Runs of 40 and more | 0.8% | 0.0% | 0.1% |  |  |  |
+| Pass TD | 1.56 | 0.040 | 0.071 | 1.57 |  | like real, -1% |
+| Rush TD | 1.57 | 0.056 | 0.099 | 1.58 |  | like real, -1% |
+| Fumbles lost | 0.44 | 0.017 | 0.029 |  |  |  |
+| Penalties | 6.37 | 0.073 | 0.129 |  |  |  |
+| Penalty yards | 53 | 0.6 | 1.0 |  |  |  |
+| Third downs converted | 36.4% | 0.6% | 1.0% | 40.3% |  | **off**, -10% |
+| Fourth down tries | 2.17 | 0.044 | 0.077 |  |  |  |
+| Fourth downs converted | 48.9% | 0.9% | 1.7% |  |  |  |
+| Punts | 4.59 | 0.140 | 0.247 |  |  |  |
+| FG attempts | 1.44 | 0.032 | 0.057 |  |  |  |
+| Drives start, yards to goal | 70.6 | 0.12 | 0.22 |  |  |  |
+| Red zone trips | 3.57 | 0.063 | 0.111 |  |  |  |
+| Red zone TD rate | 66.5% | 0.9% | 1.5% |  |  |  |
 
-- Runs and sacks are at real, completions a point and a half short and a pass a quarter yard. **Points are 1.7 under real mostly because teams run too few plays** (63.1, real 66.6): the points of a drive didn't change when more passes were caught, the number of drives did, since the clock runs on after a catch. Third downs are short (36.5%, real 40.3%).
+- Plays, points, sacks, interceptions and yards a carry are at real. Plays were 63.1 and points 25.3 until 2026-12-30, when college offenses had the NFL's huddle (`docs/match-engine.md`, "College offenses play at college pace"); a drive scores as before, there are more of them. **Third downs are the largest gap left** (36%, real 40%). Completions are a point and a half short and a pass 0.2 yards.
 - Screens off a play fake gain about 10 yards at FBS (`screens` in `crates/afm-tools-tests`, seeds 21 to 23), where real NFL screens gain 5 to 7: the test fails on the old league too.
 
 ## High school
@@ -184,48 +184,48 @@ What is off, in order of what it does to a game:
 
 | A team game | Engine | Sure to ± | One league ± | Real | Real seasons | Engine against real |
 |---|---|---|---|---|---|---|
-| Points | 26.0 | 0.59 | 1.04 | 26.3 |  | like real, -1% |
-| Points, spread of a team's games | 12.9 | 0.34 | 0.60 |  |  |  |
-| Games decided by 8 or less | 35.8% | 1.7% | 3.0% |  |  |  |
-| Plays | 64.5 | 0.30 | 0.53 | 63.1 |  | **off**, +2% |
-| Drives | 11.2 | 0.07 | 0.13 |  |  |  |
-| Points per drive | 2.32 | 0.059 | 0.104 |  |  |  |
-| Pass attempts | 28.5 | 0.45 | 0.80 | 29.2 |  | **off**, -2% |
-| Completed | 58.3% | 0.7% | 1.2% | 59.4% |  | **off**, -2% |
-| Yards a pass | 7.00 | 0.102 | 0.180 | 7.04 |  | like real, -1% |
-| Net pass yards | 187 | 5.4 | 9.5 |  |  |  |
-| Yards after a catch | 6.07 | 0.082 | 0.145 |  |  |  |
-| Air yards a pass | 8.54 | 0.193 | 0.340 |  |  |  |
-| Passes of 20 air yards and more | 12.6% | 0.6% | 1.1% |  |  |  |
-| Interceptions | 0.85 | 0.020 | 0.035 | 0.83 |  | **off**, +2% |
-| Sacks | 1.87 | 0.104 | 0.184 | 1.82 |  | like real, +3% |
-| Sack rate | 5.9% | 0.4% | 0.7% |  |  |  |
-| Scrambles | 1.14 | 0.054 | 0.095 |  |  |  |
-| Carries | 34.1 | 0.22 | 0.39 | 32.1 |  | **off**, +6% |
-| Rush yards | 188 | 2.7 | 4.8 | 164 |  | **off**, +15% |
-| Yards a carry | 5.51 | 0.072 | 0.127 | 5.10 |  | **off**, +8% |
-| Runs for 0 or less | 19.4% | 0.3% | 0.5% |  |  |  |
-| Runs of 1 to 3 | 34.5% | 0.3% | 0.5% |  |  |  |
+| Points | 26.9 | 0.61 | 1.08 | 26.3 |  | **off**, +2% |
+| Points, spread of a team's games | 13.2 | 0.34 | 0.60 |  |  |  |
+| Games decided by 8 or less | 34.8% | 1.4% | 2.4% |  |  |  |
+| Plays | 67.0 | 0.58 | 1.03 | 65.7 | 65.6 to 65.8 | **off**, +2% |
+| Drives | 11.6 | 0.12 | 0.21 |  |  |  |
+| Points per drive | 2.32 | 0.063 | 0.110 |  |  |  |
+| Pass attempts | 29.4 | 0.49 | 0.87 | 29.2 |  | like real, +1% |
+| Completed | 58.2% | 0.7% | 1.2% | 59.4% |  | **off**, -2% |
+| Yards a pass | 7.02 | 0.102 | 0.180 | 7.04 |  | like real, -0% |
+| Net pass yards | 193 | 5.7 | 10.0 |  |  |  |
+| Yards after a catch | 6.14 | 0.094 | 0.165 |  |  |  |
+| Air yards a pass | 8.52 | 0.203 | 0.358 |  |  |  |
+| Passes of 20 air yards and more | 12.5% | 0.6% | 1.1% |  |  |  |
+| Interceptions | 0.85 | 0.024 | 0.042 | 0.83 |  | like real, +2% |
+| Sacks | 1.94 | 0.109 | 0.192 | 1.82 |  | **off**, +6% |
+| Sack rate | 6.0% | 0.4% | 0.7% |  |  |  |
+| Scrambles | 1.17 | 0.051 | 0.090 |  |  |  |
+| Carries | 35.7 | 0.44 | 0.77 | 32.1 |  | **off**, +11% |
+| Rush yards | 196 | 3.4 | 6.0 | 164 |  | **off**, +20% |
+| Yards a carry | 5.51 | 0.075 | 0.133 | 5.10 |  | **off**, +8% |
+| Runs for 0 or less | 19.5% | 0.3% | 0.5% |  |  |  |
+| Runs of 1 to 3 | 34.4% | 0.3% | 0.5% |  |  |  |
 | Runs of 4 to 6 | 19.2% | 0.1% | 0.2% |  |  |  |
-| Runs of 7 to 9 | 9.9% | 0.1% | 0.2% |  |  |  |
+| Runs of 7 to 9 | 9.9% | 0.2% | 0.3% |  |  |  |
 | Runs of 10 to 19 | 12.5% | 0.2% | 0.4% |  |  |  |
-| Runs of 20 to 39 | 3.5% | 0.1% | 0.1% |  |  |  |
+| Runs of 20 to 39 | 3.5% | 0.1% | 0.2% |  |  |  |
 | Runs of 40 and more | 0.9% | 0.1% | 0.1% |  |  |  |
-| Pass TD | 1.47 | 0.059 | 0.104 | 1.58 |  | **off**, -7% |
-| Rush TD | 1.63 | 0.036 | 0.064 | 1.53 |  | **off**, +6% |
-| Fumbles lost | 0.41 | 0.012 | 0.022 |  |  |  |
-| Penalties | 6.37 | 0.044 | 0.079 |  |  |  |
-| Penalty yards | 53 | 0.5 | 0.9 |  |  |  |
-| Third downs converted | 37.7% | 0.6% | 1.1% | 40.6% |  | **off**, -7% |
-| Fourth down tries | 2.09 | 0.025 | 0.044 |  |  |  |
-| Fourth downs converted | 49.9% | 0.5% | 0.9% |  |  |  |
-| Punts | 4.17 | 0.101 | 0.179 |  |  |  |
-| FG attempts | 1.43 | 0.022 | 0.039 |  |  |  |
-| Drives start, yards to goal | 70.5 | 0.09 | 0.16 |  |  |  |
-| Red zone trips | 3.57 | 0.049 | 0.086 |  |  |  |
-| Red zone TD rate | 65.2% | 0.7% | 1.3% |  |  |  |
+| Pass TD | 1.51 | 0.054 | 0.095 | 1.58 |  | **off**, -5% |
+| Rush TD | 1.70 | 0.048 | 0.084 | 1.53 |  | **off**, +11% |
+| Fumbles lost | 0.42 | 0.012 | 0.022 |  |  |  |
+| Penalties | 6.62 | 0.078 | 0.138 |  |  |  |
+| Penalty yards | 55 | 0.7 | 1.3 |  |  |  |
+| Third downs converted | 37.6% | 0.6% | 1.1% | 40.6% |  | **off**, -7% |
+| Fourth down tries | 2.16 | 0.020 | 0.036 |  |  |  |
+| Fourth downs converted | 50.3% | 0.6% | 1.0% |  |  |  |
+| Punts | 4.37 | 0.129 | 0.229 |  |  |  |
+| FG attempts | 1.49 | 0.027 | 0.048 |  |  |  |
+| Drives start, yards to goal | 70.6 | 0.09 | 0.15 |  |  |  |
+| Red zone trips | 3.69 | 0.063 | 0.111 |  |  |  |
+| Red zone TD rate | 65.1% | 0.7% | 1.2% |  |  |  |
 
-- Points, yards a pass and interceptions are at real, completions a point short. Teams run a play and a half more a game and gain 0.4 yards a carry too many.
+- Points, yards a pass, plays and interceptions are at real (a play more than real), completions a point short. Teams gain 0.4 yards a carry too many, and convert 38% of third downs (real 41%).
 
 ## How to use it in an engine lane
 

@@ -8363,3 +8363,61 @@ The question: the NFL's pass rush got home too soon. Passers threw after 2.49 se
 - Pocket Presence pays a passer the wrong way, as it did before this: more of it slightly costs his team in five of the six systems (`data/fit_values.csv`; the value tables, measured before this, read the same).
 
 **Test:** `crates/afm-tools-tests/tests/rush_timing.rs`. **Tool:** `rush_check <nfl|fbs|fcs|hs>`. **Real numbers:** `data/real-world/scripts/rush_timing.py`.
+
+## College offenses play at college pace (2026-12-30)
+
+**The gap.** FBS teams ran 63.1 plays a game on main 98d38b6 (12 leagues of 1,000 games); real ones run 66.1 under today's clock rules (2023-26).
+
+**The cause.** College offenses had the NFL's huddle: 38 seconds from the end of a play to the next snap, so snaps with the clock running came 40 seconds apart. Real ones come 35 apart. The rule book hid part of it: after a man ran out of bounds the college clock waited for the snap, as in the 2007 rules, so those snaps cost 5 seconds; it has started again on the ready signal since 2008, and real ones cost 32. And every college team played at one pace: the fastest and the slowest were 3.5 seconds apart, in real life 9.
+
+**Real numbers** (`data/real-world/college_clock.json`, `scripts/college_clock.py`): since October 2025 the official text of most FBS games gives the clock at the snap, 1,083 games in all. Snaps come two ways, a usual one and a hurried one about 11 seconds sooner. Fast and slow teams have the same two; they differ in how often they hurry, from one snap in ten to three in four.
+
+**The fix**, where it starts:
+
+- **Each coordinator has his own tempo** (`Staff::tempo`, kept for his career, `world::guide::tempo`). It decides how often his offense hurries (`guide::habit_pace`), leaned by his system. Army, Navy and Air Force are slow whoever coaches them.
+- **A usual college snap comes 35.6 seconds after the play, a hurried one 24** (`COLLEGE_SNAP`, `COLLEGE_HURRY`). They hurry more after a first down and when two scores behind late.
+- **Leaders slow down as real ones do** (`Game::runs_down`): on a quarter of their snaps as the fourth quarter starts, on all of them in the last three minutes, sooner when two scores up. A big lead before that no longer slows a college team.
+- **The clock follows each season's book** (`game/rules.rs`): out of bounds from 2008 (`oob_ready`), and 2006's one-year rules, the clock from the kick and after every change of possession (`quick_change`).
+- **The whistle** takes 1.7 seconds in college (`COLLEGE_WHISTLE`): incompletions took 3.9 seconds of clock, real 5.8.
+- **Tempo by season** (`guide::tempo_era`): fastest in 2012-16, slower since, slowest from 2023.
+
+The NFL and high school draw and play exactly the same games as before (the play logs of 1,000 games a level are the same file).
+
+**What it does** (12 test leagues of 1,000 games a level, `docs/engine-baseline.md`; real FBS plays 2023-26, FCS 2025-26):
+
+| A team game | FBS before | Now | Real | FCS before | Now | Real |
+|---|---|---|---|---|---|---|
+| Plays | 63.1 | 66.2 | 66.1 | 64.5 | 67.0 | 65.7 |
+| Drives | 11.1 | 11.7 |  | 11.2 | 11.6 |  |
+| Points | 25.3 | 26.6 | 27.0 | 26.0 | 26.9 | 26.3 |
+| Points a drive | 2.27 | 2.28 |  | 2.32 | 2.32 |  |
+| Yards a pass | 7.09 | 7.11 | 7.29 | 7.00 | 7.02 | 7.04 |
+| Yards a carry | 5.17 | 5.13 | 5.12 | 5.51 | 5.51 | 5.10 |
+
+| FBS seconds from snap to snap, normal time | Before | Now | Real |
+|---|---|---|---|
+| Clock running, in bounds | 40.1 | 35.0 | 34.8 |
+| After a man ran out of bounds | 5.1 | 29.5 | 32.0 |
+| After an incompletion | 3.9 | 5.6 | 5.9 |
+| After a flag | 19.3 | 18.0 | 21.0 |
+| After a touchdown | 4.6 | 4.6 | 4.6 |
+| How far teams lie apart (one standard deviation) | 1.1 | 2.4 | 2.6 |
+| The fastest and the slowest twentieth of teams | 37.3 and 40.9 | 30.6 and 38.1 | 29.6 and 38.5 |
+
+| FBS plays a team game under the season's rules | 2005 | 2006 | 2007 | 2010 | 2013 | 2016 | 2019 | 2022 | 2023 | 2026 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Engine (one league, 480 games, today's teams) | 71.9 | 66.2 | 71.4 | 68.8 | 70.3 | 69.9 | 69.1 | 68.6 | 64.9 | 65.8 |
+| Real | 69.6 | 63.4 | 71.3 | 68.1 | 69.5 | 71.2 | 69.0 | 67.3 | 66.0 | 65.9 |
+
+**The FCS target was wrong.** `college_game_targets.json` has 63.1 plays an FCS team game, from the 2022-24 logs. One FCS log in seven of 2022 misses part of the game. The full logs of 2025 and 2026 have 65.7, the same as the FBS, and the baseline reads those now. The FCS's other counts a game in that file (carries, throws, yards) are about 4% low for the same reason; its rates are fine.
+
+**Left.**
+
+- FBS third downs are converted 36.4% of the time (real 40.3%), FCS ones 37.6% (40.6%), so drives end a little early.
+- FCS teams gain 5.5 yards a carry (real 5.1).
+- In a half's last two minutes college snaps with the clock running come 2.4 seconds sooner than real ones.
+- A save's college staffs play at the typical tempo until their next season's teams are built at fall camp.
+
+All sizes proposed, not confirmed.
+
+**Test:** `crates/afm-engine/src/tests/college_tempo.rs`. **Read-out:** `match_check <fbs|fcs>` sets its seconds from snap to snap beside the real college ones; `AFM_YEAR` plays another season's rules and tempo.
