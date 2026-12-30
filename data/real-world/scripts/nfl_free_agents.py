@@ -167,10 +167,11 @@ def by_year(d, s):
     deal: what they count over their yearly average in the year of the
     signature and the three after it, and that year's cash, old salary in it:
     the middle deal, and the average under "mean" (what `signing_check` prints).
-    Apart, those with an option bonus in the second year (since 2018)."""
+    Apart, those with an option bonus in the second year (since 2018), and
+    men up to four years after their first deal beside the veterans."""
     d = d.sort_values(["id", "y"])
     prev = d.groupby("id")[["y", "yrs", "apy"]].shift()
-    old = d.assign(ends=prev.y + prev.yrs - 1, was=prev.apy / d.apy)
+    old = d.assign(ends=prev.y + prev.yrs - 1, was=prev.apy / d.apy, first=d.y - d.groupby("id").y.transform("min") <= 4)
     m = old[(old.type == "Extension") & (old.yrs >= 2) & (old.share >= 0.03) & (old.ends == old.y) & old.y.isin(CAP)]
     at = s.groupby(["id", "y"])[["hit", "cash", "option"]].sum()
     rows = []
@@ -179,7 +180,7 @@ def by_year(d, s):
         if x[0] is None or not 0 < x[0].hit < 3 or x[0].cash <= 0:
             continue
         hits = {f"hit_{k + 1}": v.hit if v is not None else np.nan for k, v in enumerate(x)}
-        rows.append({"y": r.y, "share": r.share, "was": r.was, "cash_1": x[0].cash, "option": x[1] is not None and x[1].option > 0.005, **hits})
+        rows.append({"y": r.y, "share": r.share, "first": r.first, "was": r.was, "cash_1": x[0].cash, "option": x[1] is not None and x[1].option > 0.005, **hits})
     b = pd.DataFrame(rows)
     b["era"] = pd.cut(b.y, [2010, 2015, 2017, 2020, 2026], labels=["2011-15", "2016-17", "2018-20", "2021-26"])
     b["size"] = pd.cut(b.share, [0.0299, 0.05, 0.08, 0.4], labels=["3-5%", "5-8%", "8%+"])
@@ -187,7 +188,7 @@ def by_year(d, s):
     line = lambda g: {"deals": len(g), "with_option": round(g.option.mean(), 2), **g[cols].median().round(2).to_dict(), "mean": g[cols].mean().round(2).to_dict()}
     out = {}
     for era, g in b.groupby("era", observed=True):
-        out[era] = {"all": line(g), "without_option": line(g[~g.option])}
+        out[era] = {"all": line(g), "without_option": line(g[~g.option]), "off_a_rookie_deal": line(g[g["first"]]), "veterans": line(g[~g["first"]])}
         out[era].update({size: line(q) for size, q in g.groupby("size", observed=True)})
     return out
 

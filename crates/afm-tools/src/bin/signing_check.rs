@@ -252,10 +252,11 @@ fn shapes(w: &World) {
                 })
                 .collect();
             println!(
-                "EXT {year} {} {:.1}% age {} {} years: {}",
+                "EXT {year} {} {:.1}% age {} season {} {} years: {}",
                 p.player.position.name(),
                 k.apy() / cap * 100.0,
                 p.player.age,
+                p.pro.as_ref().map_or(0, |c| c.credited) + 1,
                 k.real_years(),
                 rows.join(" | ")
             );
