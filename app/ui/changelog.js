@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1470", date: "30 Dec", title: "NFL clubs find the room for good starters in March",
+    notes: [
+      "NFL free agency moves in March now. Clubs write contracts the way real ones do, so they can afford good starters in the first days instead of in May.",
+      "New long deals come with a big signing bonus and a small first-year salary, so they count about half their yearly price on this year's cap.",
+      "Clubs restructure contracts in March to make room for a starter they want.",
+      "Clubs look at next year's cap before they sign a long deal.",
+      "An agent's first offer to you is written the same way.",
+    ],
+  },
+  {
     v: "0.2.1468", date: "30 Dec", title: "College teams convert third downs more like real ones",
     notes: [
       "College offenses stay on the field longer. Coaches throw on third and long the way real ones do, and a surprise run there finally finds room.",
