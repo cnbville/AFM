@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1468", date: "30 Dec", title: "College teams convert third downs more like real ones",
+    notes: [
+      "College offenses stay on the field longer. Coaches throw on third and long the way real ones do, and a surprise run there finally finds room.",
+      "College teams convert more third downs, close to the real rate, so drives last longer.",
+      "Coaches call far fewer hopeless runs on third and long.",
+      "A defense that is sure you will pass drops back first, so a draw or a handoff on third and long catches it leaving.",
+      "It works against you too: rush the passer and drop everyone, and a good back can punish it.",
+    ],
+  },
+  {
     v: "0.2.1467", date: "30 Dec", title: "Clubs keep and trust the good quarterback they have",
     notes: [
       "NFL clubs hold on to their good starters and stop drafting over a good quarterback. Every spring now looks more like a real one.",

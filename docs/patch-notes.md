@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1468 (30 Dec, shipped): college teams convert third downs more like real ones (PR #1737)
+**TLDR:** College offenses stay on the field longer. Coaches throw on third and long the way real ones do, and a surprise run there finally finds room.
+- College teams convert more third downs, close to the real rate, so drives last longer. (PR #1737)
+- Coaches call far fewer hopeless runs on third and long. (PR #1737)
+- A defense that is sure you will pass drops back first, so a draw or a handoff on third and long catches it leaving. (PR #1737)
+- It works against you too: rush the passer and drop everyone, and a good back can punish it. (PR #1737)
+- Look at: call a run on third and 8 and watch the linebackers. (PR #1737)
+
 ## 0.2.1467 (30 Dec, shipped): clubs keep and trust the good quarterback they have (PR #1736)
 **TLDR:** NFL clubs hold on to their good starters and stop drafting over a good quarterback. Every spring now looks more like a real one.
 - Clubs keep the starter they can't replace. More good players re-sign at every position, most of all at tackle, guard, corner and safety. (PR #1736)
