@@ -749,6 +749,8 @@ fn main() {
     std::fs::create_dir_all(&dir).expect("a folder");
     let mut g = Game::new(dir.clone());
     g.world = Some(afm_engine::save::read_world(world).unwrap_or_else(|e| panic!("{e}")));
+    // As the game does with every world it opens.
+    g.world.as_mut().unwrap().after_load();
     let job = g.call("jobs", &json!({"level": "hs"})).expect("jobs")["jobs"][0]["ref"].clone();
     // Another number plays the same world on with other luck.
     let luck: u64 =

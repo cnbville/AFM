@@ -51,6 +51,7 @@ fn start(w: &World) -> BTreeMap<u32, Man> {
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let mut w = afm_engine::save::read_world(Path::new(&a[1])).expect("read the world");
+    w.after_load();
     let springs: u32 = a[2].parse().expect("springs");
     let mut out = a.get(4).cloned();
     let mut rows = a.get(3).map(|f| std::fs::File::create(f).expect("rows"));

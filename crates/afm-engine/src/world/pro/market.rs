@@ -1964,7 +1964,11 @@ pub(crate) fn resign_talks(w: &mut World, d: Date, deadline: bool) {
         // test the market, and some come back from it (proposed, not
         // confirmed: a relative grade of 68).
         let (view, _) = worth(w, t, i);
-        let view = if w.open_development() { view } else { bid(w, t, i, &ideal(w, i, d), year).0 };
+        let view = if w.open_development() || knob("AFM_K_OWN", 1.0) <= 0.0 {
+            view
+        } else {
+            bid(w, t, i, &ideal(w, i, d), year).0
+        };
         let mg = market_grade(w, w.people[i].player.position, view);
         if mg < 68.0 {
             continue;
