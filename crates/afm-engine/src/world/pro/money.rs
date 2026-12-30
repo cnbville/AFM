@@ -290,9 +290,9 @@ pub struct Terms {
     pub void_years: u32,
     pub no_trade: bool,
     pub offsets: bool,
-    /// Year one's pay set low (real: a big signing bonus and a base near
-    /// the minimum in year one, the rest in the later years); 0 lays year
-    /// one out like the others.
+    /// Year one's pay outside the bonus (real: a big signing bonus and a base
+    /// near the minimum in year one, the rest in the later years,
+    /// `Terms::spread_first_year`); 0 lays year one out like the others.
     #[serde(default)]
     pub first_base: f64,
 }
@@ -324,6 +324,27 @@ impl Terms {
     /// Signing bonus plus guaranteed base: the practical guarantee.
     pub fn guaranteed(&self) -> f64 {
         self.total() * (self.bonus_share + self.base_guarantee)
+    }
+    /// Lays a veteran's long deal out as real clubs do. In year one he gets
+    /// about 1.1 times his yearly average (`FIRST_CASH`), nearly all of it as
+    /// a signing bonus the cap spreads over the deal, and a salary near the
+    /// minimum (`first_salary`); the other years carry the rest. So a deal at
+    /// 4% of the cap over three years counts about half its yearly average in
+    /// year one. The bonus is part of what he is guaranteed (`gtd`, a share of
+    /// the total): where that doesn't cover it, year one's salary does. `low`
+    /// takes that salary down to the minimum.
+    pub fn spread_first_year(&mut self, start: i32, gtd: f64, low: bool) {
+        let total = self.total();
+        if self.years < 2 || total <= 0.0 {
+            return;
+        }
+        let cash = self.apy * FIRST_CASH;
+        let salary = if low { minimum(start, 7) } else { first_salary(start, self.apy) };
+        let bonus = (cash - salary).clamp(0.0, total * gtd.clamp(0.0, 1.0));
+        self.bonus_share = bonus / total;
+        self.base_guarantee = (gtd - self.bonus_share).max(0.0);
+        self.first_base = cash - bonus;
+        self.ramp = LATER_RAISE;
     }
     /// Year one's share of the pay outside the bonus, as `build` ramps it.
     fn first_share(&self) -> f64 {
@@ -429,6 +450,28 @@ pub fn build(team: usize, kind: Kind, start: i32, t: &Terms) -> Contract {
         clauses: Vec::new(),
         paid: Default::default(),
     }
+}
+
+/// What a real veteran's deal of two years or more pays in its first year,
+/// bonus and salary, over its yearly average: 1.04 to 1.2 at every size and
+/// length since 2011 (2,771 deals at 1% of the cap or more, OverTheCap by way
+/// of nflverse; `data/real-world/nfl_deal_shape.json`).
+pub const FIRST_CASH: f64 = 1.1;
+
+/// How much each later year of a long deal pays over the one before: real
+/// four-year deals of 2025 and 2026 pay 0.61, 0.81 and 0.88 of their yearly
+/// average as salary in years two to four.
+const LATER_RAISE: f64 = 0.10;
+
+/// Year one's pay outside the bonus on a real veteran's long deal: a little
+/// over the minimum and a small part of the price. Until 2019 it rose with
+/// the deal (1.5% to 2% of the cap on a deal at 4%); since the cap fell in
+/// 2021 it hardly does (0.8% to 0.9%), as clubs moved the pay into the bonus
+/// (`data/real-world/nfl_deal_shape.json`). Before 2011 there is no year by
+/// year record: read as the years after it (proposed, not confirmed).
+pub fn first_salary(year: i32, apy: f64) -> f64 {
+    let part = 0.28 + (0.06 - 0.28) * clamp((year - 2019) as f64 / 2.0, 0.0, 1.0);
+    price_cap(year) * 0.0055 + apy * part
 }
 
 /// The most a deal pays in its first year, bonus and pay, as a share of
@@ -725,6 +768,51 @@ mod tests {
         assert!(real_top5(1999, Position::RB) > 0.11 && real_top5(2025, Position::RB) < 0.06);
         assert!(real_top5(1980, Position::QB) == real_top5(1994, Position::QB));
         assert!(real_top5(2040, Position::WR) == real_top5(2026, Position::WR));
+    }
+
+    /// Real veterans' deals signed 2023-2026 (`nfl_deal_shape.json`): what
+    /// year one counts and pays of the yearly average, by size and length.
+    #[test]
+    fn a_long_deal_counts_in_year_one_as_real_ones_do() {
+        // Share of the cap, years, void years, year one's hit over the average.
+        let real = [
+            (0.015, 2, 0, 0.75),
+            (0.025, 2, 0, 0.68),
+            (0.025, 3, 0, 0.52),
+            (0.04, 3, 0, 0.51),
+            (0.065, 3, 1, 0.44),
+            (0.065, 4, 0, 0.46),
+            (0.10, 4, 0, 0.37),
+            (0.10, 5, 0, 0.29),
+        ];
+        for (share, years, voids, hit) in real {
+            let apy = price_cap(2025) * share;
+            let mut t = Terms::flat(years, apy);
+            t.void_years = voids;
+            t.spread_first_year(2025, 0.5, false);
+            let k = build(0, Kind::Veteran, 2025, &t);
+            assert!((k.cap_hit(2025) / apy - hit).abs() < 0.09, "{share} over {years}: {:.2}", k.cap_hit(2025) / apy);
+            let cash = k.years[0].bonus_paid + k.years[0].base;
+            assert!((cash / apy - FIRST_CASH).abs() < 1e-9, "a year's pay in year one");
+            assert!((k.total() - t.total()).abs() < 1.0, "and the deal pays what it says");
+            assert!((k.guaranteed() - t.total() * 0.5).abs() < 1.0, "guaranteed as agreed");
+            assert!(k.years[1].base > k.years[0].base, "the pay comes later");
+        }
+    }
+
+    /// Where little is guaranteed the bonus is small, and the salary pays him
+    /// in year one; a one-year deal has nothing to spread.
+    #[test]
+    fn the_bonus_stays_inside_the_guarantee() {
+        let apy = price_cap(2025) * 0.04;
+        let mut t = Terms::flat(3, apy);
+        t.spread_first_year(2025, 0.1, false);
+        assert!((t.bonus_share - 0.1).abs() < 1e-9 && t.base_guarantee.abs() < 1e-9);
+        let k = build(0, Kind::Veteran, 2025, &t);
+        assert!((k.years[0].bonus_paid + k.years[0].base - apy * FIRST_CASH).abs() < 1.0);
+        let mut one = Terms::flat(1, apy);
+        one.spread_first_year(2025, 0.5, false);
+        assert!(one.bonus_share == 0.0 && one.first_base == 0.0);
     }
 
     #[test]

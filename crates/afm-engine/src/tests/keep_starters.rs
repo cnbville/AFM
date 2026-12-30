@@ -9,7 +9,7 @@ use crate::league::Member;
 use crate::positions::Position;
 use crate::same::Same;
 use crate::world::World;
-use crate::world::pro::{DeadWhy, Status, cap_room, market, money};
+use crate::world::pro::{self, DeadWhy, Status, cap_room, market, money};
 
 /// Your best man at `pos`, with a chart of his club that holds only him and
 /// men of the ratings in `behind`.
@@ -81,10 +81,9 @@ fn a_low_first_year_moves_the_money_and_keeps_the_deal() {
         let k = money::build(t, money::Kind::Veteran, year, &market::terms_for(&w, i, o, year));
         k.years.iter().map(|y| y.cap_hit()).sum()
     };
-    assert!(
-        market::first_hit(&w, i, &low, year) < 0.7 * market::first_hit(&w, i, &plain, year),
-        "the first year counts for much less"
-    );
+    let (usual, least) = (market::first_hit(&w, i, &plain, year), market::first_hit(&w, i, &low, year));
+    assert!(usual < 0.5 * plain.apy, "a long deal counts under half its yearly average in year one: {usual:.0}");
+    assert!(least < 0.95 * usual, "and less with the salary at the minimum: {least:.0} against {usual:.0}");
     assert!((total(&low) / total(&plain) - 1.0).abs() < 0.01, "and the deal pays the same");
 }
 
@@ -207,4 +206,61 @@ fn a_club_drafts_by_how_its_passer_has_played() {
     assert!(star < 0.0 && unseen > 0.5, "a year at the top: {star:.2}, unseen {unseen:.2}");
     assert!(month > star + 0.5 && month < unseen, "one month: {month:.2}");
     assert!(poor > unseen, "a poor year: {poor:.2}");
+}
+
+/// A club reads next year's books before it signs a man: with them full it
+/// lets another club have him, whatever room it has this year.
+#[test]
+fn a_club_signs_no_long_deal_next_years_books_cannot_hold() {
+    let (mut w, t) = nfl_world();
+    w.today = w.dates.league_year.date.add(1);
+    let year = w.year;
+    let o = (0..w.nfl.len()).find(|&o| o != t && crate::world::franchise::active_in(&w, o, w.year)).unwrap();
+    let i = starter(&mut w, t, Position::OT, &[62.0]);
+    w.today = w.dates.league_year.date.add(1);
+    w.nfl[o].depth[Position::OT.index()] = vec![Member::background(60.0, 27)];
+    w.clubs[o].office.gm.restructures = 0.0;
+    w.clubs[o].carryover += money::price_cap(year);
+    let ideal = market::ideal(&w, i, w.today);
+    assert!(ideal.years >= 2, "a long deal is what he wants");
+    let ask = |w: &World| market::make_offer(w, o, i, &ideal, 60, 0.0, year);
+    let free = ask(&w).expect("it has a hole and the room");
+    let left = cap_room(&w, o, year + 1);
+    w.clubs[o].add_dead(year + 1, left, 0, DeadWhy::CapCut);
+    let full = ask(&w);
+    assert!(full.is_none_or(|x| x.years < 2), "next year is full: {:?} after {:?}", full, free);
+}
+
+/// In March, as in the summer, a club out of room restructures for a man who
+/// would start: his good deal isn't put off to May.
+#[test]
+fn a_club_restructures_for_a_starter_in_the_first_days_of_free_agency() {
+    let (mut w, t) = nfl_world();
+    let o = (0..w.nfl.len()).find(|&o| o != t && crate::world::franchise::active_in(&w, o, w.year)).unwrap();
+    let star = starter(&mut w, o, Position::QB, &[62.0]);
+    let i = starter(&mut w, t, Position::OT, &[62.0]);
+    w.today = w.dates.league_year.date.add(1);
+    let (year, d) = (w.year, w.today);
+    let cap = money::price_cap(year);
+    w.nfl[o].depth[Position::OT.index()] = vec![Member::background(72.0, 27), Member::background(60.0, 27)];
+    w.clubs[o].office.gm.restructures = 0.6;
+    let (_, walk) = market::worth(&w, o, star);
+    let deal = money::build(o, money::Kind::Veteran, year - 1, &money::Terms::flat(4, walk * 0.6));
+    w.people[star].pro.as_mut().unwrap().contract = Some(deal);
+    // Next year's books are open; this year's are full.
+    let next = cap_room(&w, o, year + 1);
+    if next < cap * 0.5 {
+        w.clubs[o].dead.clear();
+    }
+    w.clubs[o].carryover -= cap_room(&w, o, year) - cap * 0.02;
+    let ideal = market::ideal(&w, i, d);
+    let offer = market::make_offer(&w, o, i, &ideal, 60, 0.0, year).expect("a club with a hole finds the room");
+    let hit = market::first_hit(&w, i, &offer, year);
+    assert!(hit > cap_room(&w, o, year), "more than it has: {:.1}% of the cap", hit / cap * 100.0);
+    pro::release_with(&mut w, i, d, "a test", false, false, DeadWhy::Released);
+    pro::late::close(&mut w, i, &offer, d, "a test");
+    assert_eq!(w.people[i].pro.as_ref().unwrap().team, Some(o));
+    assert!(cap_room(&w, o, year) >= 0.0, "and it is under the cap the same day");
+    // Your own club's restructures are yours to make.
+    assert!(!pro::late::stretches(&w, t, year));
 }
