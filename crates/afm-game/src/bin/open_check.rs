@@ -42,7 +42,10 @@
 //! (`careers`): `tools/gen2/undrafted.py` reads the undrafted from them, and
 //! `draft.csv`, everybody in each draft a few days before it, with what his
 //! draft grade is made of and what he hides (`draft_class`), for
-//! `tools/gen2/draft_order.py`. With
+//! `tools/gen2/draft_order.py`, and `entry.csv`, the best 700 men of every
+//! December's board on January 10 with where each would go, what he chose
+//! about the draft, what weighed most and who he is
+//! (`early_entry::COLUMNS`), for `tools/gen2/young.py`. With
 //! 0 seasons it writes both from the file as it stands. `keep` is a folder: the
 //! world as it stands on every fifth January 1 and on the last goes there
 //! (`<date>.afmworld`), for `match_check` to play its clubs on the engine

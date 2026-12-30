@@ -209,7 +209,6 @@ jobs:
               python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q pandas numpy
               "$RUNNER_TEMP/py/bin/python" -I tools/gen2/undrafted.py 2026 "$((2026 + DRAFTS - 5))" 5 2027 "$ARM=draft-check.pros" 2>&1 | tee -a draft-check.txt
             fi
-            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/scratch_entry.py draft-check.pros draft-check.men.csv.gz
             rm "$f"
             shopt -s nullglob
             for w in "$kept"/*.afmworld; do
