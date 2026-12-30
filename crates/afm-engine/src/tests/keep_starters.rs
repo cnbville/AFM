@@ -81,10 +81,9 @@ fn a_low_first_year_moves_the_money_and_keeps_the_deal() {
         let k = money::build(t, money::Kind::Veteran, year, &market::terms_for(&w, i, o, year));
         k.years.iter().map(|y| y.cap_hit()).sum()
     };
-    assert!(
-        market::first_hit(&w, i, &low, year) < 0.7 * market::first_hit(&w, i, &plain, year),
-        "the first year counts for much less"
-    );
+    let (usual, least) = (market::first_hit(&w, i, &plain, year), market::first_hit(&w, i, &low, year));
+    assert!(usual < 0.5 * plain.apy, "a long deal counts under half its yearly average in year one: {usual:.0}");
+    assert!(least < 0.95 * usual, "and less with the salary at the minimum: {least:.0} against {usual:.0}");
     assert!((total(&low) / total(&plain) - 1.0).abs() < 0.01, "and the deal pays the same");
 }
 
@@ -207,4 +206,27 @@ fn a_club_drafts_by_how_its_passer_has_played() {
     assert!(star < 0.0 && unseen > 0.5, "a year at the top: {star:.2}, unseen {unseen:.2}");
     assert!(month > star + 0.5 && month < unseen, "one month: {month:.2}");
     assert!(poor > unseen, "a poor year: {poor:.2}");
+}
+
+/// A club reads next year's books before it signs a man: with them full it
+/// lets another club have him, whatever room it has this year.
+#[test]
+fn a_club_signs_no_long_deal_next_years_books_cannot_hold() {
+    let (mut w, t) = nfl_world();
+    w.today = w.dates.league_year.date.add(1);
+    let year = w.year;
+    let o = (0..w.nfl.len()).find(|&o| o != t && crate::world::franchise::active_in(&w, o, w.year)).unwrap();
+    let i = starter(&mut w, t, Position::OT, &[62.0]);
+    w.today = w.dates.league_year.date.add(1);
+    w.nfl[o].depth[Position::OT.index()] = vec![Member::background(60.0, 27)];
+    w.clubs[o].office.gm.restructures = 0.0;
+    w.clubs[o].carryover += money::price_cap(year);
+    let ideal = market::ideal(&w, i, w.today);
+    assert!(ideal.years >= 2, "a long deal is what he wants");
+    let ask = |w: &World| market::make_offer(w, o, i, &ideal, 60, 0.0, year);
+    let free = ask(&w).expect("it has a hole and the room");
+    let left = cap_room(&w, o, year + 1);
+    w.clubs[o].add_dead(year + 1, left, 0, DeadWhy::CapCut);
+    let full = ask(&w);
+    assert!(full.is_none_or(|x| x.years < 2), "next year is full: {:?} after {:?}", full, free);
 }

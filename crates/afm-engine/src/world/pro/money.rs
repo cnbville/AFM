@@ -770,6 +770,51 @@ mod tests {
         assert!(real_top5(2040, Position::WR) == real_top5(2026, Position::WR));
     }
 
+    /// Real veterans' deals signed 2023-2026 (`nfl_deal_shape.json`): what
+    /// year one counts and pays of the yearly average, by size and length.
+    #[test]
+    fn a_long_deal_counts_in_year_one_as_real_ones_do() {
+        // Share of the cap, years, void years, year one's hit over the average.
+        let real = [
+            (0.015, 2, 0, 0.75),
+            (0.025, 2, 0, 0.68),
+            (0.025, 3, 0, 0.52),
+            (0.04, 3, 0, 0.51),
+            (0.065, 3, 1, 0.44),
+            (0.065, 4, 0, 0.46),
+            (0.10, 4, 0, 0.37),
+            (0.10, 5, 0, 0.29),
+        ];
+        for (share, years, voids, hit) in real {
+            let apy = price_cap(2025) * share;
+            let mut t = Terms::flat(years, apy);
+            t.void_years = voids;
+            t.spread_first_year(2025, 0.5, false);
+            let k = build(0, Kind::Veteran, 2025, &t);
+            assert!((k.cap_hit(2025) / apy - hit).abs() < 0.09, "{share} over {years}: {:.2}", k.cap_hit(2025) / apy);
+            let cash = k.years[0].bonus_paid + k.years[0].base;
+            assert!((cash / apy - FIRST_CASH).abs() < 1e-9, "a year's pay in year one");
+            assert!((k.total() - t.total()).abs() < 1.0, "and the deal pays what it says");
+            assert!((k.guaranteed() - t.total() * 0.5).abs() < 1.0, "guaranteed as agreed");
+            assert!(k.years[1].base > k.years[0].base, "the pay comes later");
+        }
+    }
+
+    /// Where little is guaranteed the bonus is small, and the salary pays him
+    /// in year one; a one-year deal has nothing to spread.
+    #[test]
+    fn the_bonus_stays_inside_the_guarantee() {
+        let apy = price_cap(2025) * 0.04;
+        let mut t = Terms::flat(3, apy);
+        t.spread_first_year(2025, 0.1, false);
+        assert!((t.bonus_share - 0.1).abs() < 1e-9 && t.base_guarantee.abs() < 1e-9);
+        let k = build(0, Kind::Veteran, 2025, &t);
+        assert!((k.years[0].bonus_paid + k.years[0].base - apy * FIRST_CASH).abs() < 1.0);
+        let mut one = Terms::flat(1, apy);
+        one.spread_first_year(2025, 0.5, false);
+        assert!(one.bonus_share == 0.0 && one.first_base == 0.0);
+    }
+
     #[test]
     fn deals_charge_the_cap_as_written() {
         let mut t = Terms::flat(4, 20.0e6);

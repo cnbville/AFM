@@ -1307,7 +1307,7 @@ fn offer_with(
         && !(ahead_fits
             && better < slots.starters
             && super::late::stretches(w, t, cap_year)
-            && super::late::reach(w, t) >= bill)
+            && super::late::reach(w, t, next_hit(w, i, &offer, cap_year)) >= bill)
     {
         return None;
     }
@@ -1824,7 +1824,13 @@ fn bid_up(
         .filter(|(o, _)| !fo::yours(w, o.team, Duty::FreeAgency) && !fo::nfl::talking(w, o.team, i))
         .map(|(o, _)| {
             let back = word_with(w, o.team, i, year);
-            let free = space(w, o.team, year) - super::late::class_money(w, o.team, year);
+            let mut free = space(w, o.team, year) - super::late::class_money(w, o.team, year);
+            // A man who would start is worth a restructure here too.
+            let starts =
+                || ahead(w, o.team, i, worth(w, o.team, i).0) < depth_slots(w.people[i].player.position).starters;
+            if super::late::stretches(w, o.team, year) && starts() {
+                free = free.max(super::late::reach(w, o.team, next_hit(w, i, o, year)));
+            }
             // His first year's share of the price stays about the same as
             // the price climbs.
             let share = first_hit(w, i, o, year) / o.apy;
@@ -3138,15 +3144,16 @@ fn carries(w: &World, t: usize, i: usize, keep: f64, voids: u32, habit: f64, lef
 
 /// The room club `t` could make today by restructuring as it does in the
 /// spring (`clear_room`), without filling next year's books
-/// (`next_books_limit`): what a summer signing can count on (`late::reach`).
-pub(crate) fn borrowable(w: &World, t: usize) -> f64 {
+/// (`next_books_limit`), a deal that takes `taken` of them signed beside it:
+/// what a signing can count on (`late::reach`).
+pub(crate) fn borrowable(w: &World, t: usize, taken: f64) -> f64 {
     let year = w.year;
     if !money::cap_books(year) {
         return 0.0;
     }
     let habit = w.clubs[t].office.gm.restructures;
     let voids = spring_voids(year, habit);
-    let mut left = next_books_limit(w, t, w.clubs[t].office.gm.restructures) - payroll(w, t, year + 1);
+    let mut left = next_books_limit(w, t, habit) - payroll(w, t, year + 1) - agreed(w, t, year + 1) - taken;
     let mut room = 0.0;
     for (i, _) in restructurable(w, t, true, &Default::default(), voids) {
         if let Some((saved, pushed)) = carries(w, t, i, money::minimum(year, 4), voids, habit, left) {
@@ -3163,7 +3170,7 @@ fn spring_voids(year: i32, habit: f64) -> u32 {
     if year >= 2016 && habit > 0.5 { 2 } else { 0 }
 }
 
-/// Restructures `short` of room at club `t` for a signing in the summer, as
+/// Restructures `short` of room at club `t` for a signing, as
 /// it does in the spring (`clear_room`), cutting nobody.
 pub(crate) fn restructure_for(w: &mut World, t: usize, d: Date, short: f64) {
     let target = money::price_cap(w.year) * spring_room(w.clubs[t].office.mode);

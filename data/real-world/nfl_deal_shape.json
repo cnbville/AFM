@@ -1,0 +1,395 @@
+{
+ "deals": 2770,
+ "new_deals": {
+  "2011-14": {
+   "1-2%": {
+    "deals": 74,
+    "cap_hit_over_apy": 0.78,
+    "cash_over_apy": 1.02,
+    "salary_over_cap": 0.0083
+   },
+   "2-3%": {
+    "deals": 114,
+    "cap_hit_over_apy": 0.71,
+    "cash_over_apy": 1.14,
+    "salary_over_cap": 0.0113
+   },
+   "3-5%": {
+    "deals": 140,
+    "cap_hit_over_apy": 0.65,
+    "cash_over_apy": 1.21,
+    "salary_over_cap": 0.015
+   },
+   "5-8%": {
+    "deals": 69,
+    "cap_hit_over_apy": 0.57,
+    "cash_over_apy": 1.38,
+    "salary_over_cap": 0.0188
+   },
+   "8%+": {
+    "deals": 15,
+    "cap_hit_over_apy": 0.6,
+    "cash_over_apy": 1.12,
+    "salary_over_cap": 0.0415
+   }
+  },
+  "2015-17": {
+   "1-2%": {
+    "deals": 128,
+    "cap_hit_over_apy": 0.85,
+    "cash_over_apy": 1.09,
+    "salary_over_cap": 0.0087
+   },
+   "2-3%": {
+    "deals": 93,
+    "cap_hit_over_apy": 0.75,
+    "cash_over_apy": 1.12,
+    "salary_over_cap": 0.0129
+   },
+   "3-5%": {
+    "deals": 110,
+    "cap_hit_over_apy": 0.79,
+    "cash_over_apy": 1.14,
+    "salary_over_cap": 0.0211
+   },
+   "5-8%": {
+    "deals": 57,
+    "cap_hit_over_apy": 0.69,
+    "cash_over_apy": 1.25,
+    "salary_over_cap": 0.0317
+   },
+   "8%+": {
+    "deals": 11,
+    "cap_hit_over_apy": 0.67,
+    "cash_over_apy": 1.17,
+    "salary_over_cap": 0.0515
+   }
+  },
+  "2018-20": {
+   "1-2%": {
+    "deals": 93,
+    "cap_hit_over_apy": 0.82,
+    "cash_over_apy": 1.08,
+    "salary_over_cap": 0.0085
+   },
+   "2-3%": {
+    "deals": 85,
+    "cap_hit_over_apy": 0.72,
+    "cash_over_apy": 1.1,
+    "salary_over_cap": 0.0113
+   },
+   "3-5%": {
+    "deals": 96,
+    "cap_hit_over_apy": 0.73,
+    "cash_over_apy": 1.12,
+    "salary_over_cap": 0.0176
+   },
+   "5-8%": {
+    "deals": 60,
+    "cap_hit_over_apy": 0.63,
+    "cash_over_apy": 1.16,
+    "salary_over_cap": 0.0219
+   },
+   "8%+": {
+    "deals": 21,
+    "cap_hit_over_apy": 0.76,
+    "cash_over_apy": 1.18,
+    "salary_over_cap": 0.0611
+   }
+  },
+  "2021-22": {
+   "1-2%": {
+    "deals": 86,
+    "cap_hit_over_apy": 0.77,
+    "cash_over_apy": 1.04,
+    "salary_over_cap": 0.0071
+   },
+   "2-3%": {
+    "deals": 56,
+    "cap_hit_over_apy": 0.61,
+    "cash_over_apy": 1.09,
+    "salary_over_cap": 0.0081
+   },
+   "3-5%": {
+    "deals": 64,
+    "cap_hit_over_apy": 0.57,
+    "cash_over_apy": 1.09,
+    "salary_over_cap": 0.0094
+   },
+   "5-8%": {
+    "deals": 41,
+    "cap_hit_over_apy": 0.42,
+    "cash_over_apy": 1.08,
+    "salary_over_cap": 0.0091
+   },
+   "8%+": {
+    "deals": 13,
+    "cap_hit_over_apy": 0.34,
+    "cash_over_apy": 1.13,
+    "salary_over_cap": 0.011
+   }
+  },
+  "2023-26": {
+   "1-2%": {
+    "deals": 175,
+    "cap_hit_over_apy": 0.75,
+    "cash_over_apy": 1.08,
+    "salary_over_cap": 0.0065
+   },
+   "2-3%": {
+    "deals": 115,
+    "cap_hit_over_apy": 0.59,
+    "cash_over_apy": 1.07,
+    "salary_over_cap": 0.0071
+   },
+   "3-5%": {
+    "deals": 123,
+    "cap_hit_over_apy": 0.5,
+    "cash_over_apy": 1.09,
+    "salary_over_cap": 0.0084
+   },
+   "5-8%": {
+    "deals": 72,
+    "cap_hit_over_apy": 0.44,
+    "cash_over_apy": 1.12,
+    "salary_over_cap": 0.0099
+   },
+   "8%+": {
+    "deals": 22,
+    "cap_hit_over_apy": 0.39,
+    "cash_over_apy": 1.13,
+    "salary_over_cap": 0.0163
+   }
+  }
+ },
+ "extensions": {
+  "2011-14": {
+   "1-2%": {
+    "deals": 18,
+    "cap_hit_over_apy": 0.65,
+    "cash_over_apy": 1.27,
+    "salary_over_cap": 0.0065
+   },
+   "2-3%": {
+    "deals": 22,
+    "cap_hit_over_apy": 0.58,
+    "cash_over_apy": 1.26,
+    "salary_over_cap": 0.0095
+   },
+   "3-5%": {
+    "deals": 34,
+    "cap_hit_over_apy": 0.6,
+    "cash_over_apy": 1.27,
+    "salary_over_cap": 0.0106
+   },
+   "5-8%": {
+    "deals": 41,
+    "cap_hit_over_apy": 0.55,
+    "cash_over_apy": 1.26,
+    "salary_over_cap": 0.0127
+   },
+   "8%+": {
+    "deals": 35,
+    "cap_hit_over_apy": 0.58,
+    "cash_over_apy": 1.16,
+    "salary_over_cap": 0.0287
+   }
+  },
+  "2015-17": {
+   "1-2%": {
+    "deals": 17,
+    "cap_hit_over_apy": 0.51,
+    "cash_over_apy": 0.92,
+    "salary_over_cap": 0.0046
+   },
+   "2-3%": {
+    "deals": 17,
+    "cap_hit_over_apy": 0.57,
+    "cash_over_apy": 1.17,
+    "salary_over_cap": 0.0075
+   },
+   "3-5%": {
+    "deals": 28,
+    "cap_hit_over_apy": 0.63,
+    "cash_over_apy": 1.08,
+    "salary_over_cap": 0.014
+   },
+   "5-8%": {
+    "deals": 58,
+    "cap_hit_over_apy": 0.56,
+    "cash_over_apy": 1.14,
+    "salary_over_cap": 0.0161
+   },
+   "8%+": {
+    "deals": 31,
+    "cap_hit_over_apy": 0.63,
+    "cash_over_apy": 1.43,
+    "salary_over_cap": 0.0258
+   }
+  },
+  "2018-20": {
+   "1-2%": {
+    "deals": 30,
+    "cap_hit_over_apy": 0.6,
+    "cash_over_apy": 0.98,
+    "salary_over_cap": 0.0056
+   },
+   "2-3%": {
+    "deals": 18,
+    "cap_hit_over_apy": 0.71,
+    "cash_over_apy": 1.18,
+    "salary_over_cap": 0.0099
+   },
+   "3-5%": {
+    "deals": 26,
+    "cap_hit_over_apy": 0.52,
+    "cash_over_apy": 1.1,
+    "salary_over_cap": 0.0095
+   },
+   "5-8%": {
+    "deals": 49,
+    "cap_hit_over_apy": 0.43,
+    "cash_over_apy": 1.04,
+    "salary_over_cap": 0.0129
+   },
+   "8%+": {
+    "deals": 45,
+    "cap_hit_over_apy": 0.5,
+    "cash_over_apy": 1.17,
+    "salary_over_cap": 0.0119
+   }
+  },
+  "2021-22": {
+   "1-2%": {
+    "deals": 7,
+    "cap_hit_over_apy": 0.54,
+    "cash_over_apy": 1.05,
+    "salary_over_cap": 0.0047
+   },
+   "2-3%": {
+    "deals": 9,
+    "cap_hit_over_apy": 0.76,
+    "cash_over_apy": 1.12,
+    "salary_over_cap": 0.0089
+   },
+   "3-5%": {
+    "deals": 9,
+    "cap_hit_over_apy": 0.43,
+    "cash_over_apy": 1.1,
+    "salary_over_cap": 0.0069
+   },
+   "5-8%": {
+    "deals": 21,
+    "cap_hit_over_apy": 0.34,
+    "cash_over_apy": 0.79,
+    "salary_over_cap": 0.0066
+   },
+   "8%+": {
+    "deals": 44,
+    "cap_hit_over_apy": 0.34,
+    "cash_over_apy": 1.04,
+    "salary_over_cap": 0.0075
+   }
+  },
+  "2023-26": {
+   "1-2%": {
+    "deals": 23,
+    "cap_hit_over_apy": 0.68,
+    "cash_over_apy": 1.01,
+    "salary_over_cap": 0.0053
+   },
+   "2-3%": {
+    "deals": 31,
+    "cap_hit_over_apy": 0.53,
+    "cash_over_apy": 1.12,
+    "salary_over_cap": 0.0049
+   },
+   "3-5%": {
+    "deals": 52,
+    "cap_hit_over_apy": 0.45,
+    "cash_over_apy": 0.94,
+    "salary_over_cap": 0.0082
+   },
+   "5-8%": {
+    "deals": 77,
+    "cap_hit_over_apy": 0.33,
+    "cash_over_apy": 0.91,
+    "salary_over_cap": 0.0074
+   },
+   "8%+": {
+    "deals": 94,
+    "cap_hit_over_apy": 0.32,
+    "cash_over_apy": 0.94,
+    "salary_over_cap": 0.0066
+   }
+  }
+ },
+ "books_over_cap_a_club": {
+  "2016": {
+   "yearly_averages": 0.982,
+   "hits": 0.858,
+   "cash": 0.946,
+   "bonus_shares": 0.223
+  },
+  "2017": {
+   "yearly_averages": 1.014,
+   "hits": 0.878,
+   "cash": 0.939,
+   "bonus_shares": 0.224
+  },
+  "2018": {
+   "yearly_averages": 1.024,
+   "hits": 0.883,
+   "cash": 0.977,
+   "bonus_shares": 0.23
+  },
+  "2019": {
+   "yearly_averages": 1.042,
+   "hits": 0.868,
+   "cash": 0.975,
+   "bonus_shares": 0.244
+  },
+  "2020": {
+   "yearly_averages": 1.083,
+   "hits": 0.871,
+   "cash": 0.994,
+   "bonus_shares": 0.246
+  },
+  "2021": {
+   "yearly_averages": 1.208,
+   "hits": 0.87,
+   "cash": 1.069,
+   "bonus_shares": 0.308
+  },
+  "2022": {
+   "yearly_averages": 1.131,
+   "hits": 0.803,
+   "cash": 1.033,
+   "bonus_shares": 0.291
+  },
+  "2023": {
+   "yearly_averages": 1.12,
+   "hits": 0.8,
+   "cash": 1.013,
+   "bonus_shares": 0.31
+  },
+  "2024": {
+   "yearly_averages": 1.086,
+   "hits": 0.782,
+   "cash": 1.001,
+   "bonus_shares": 0.294
+  },
+  "2025": {
+   "yearly_averages": 1.132,
+   "hits": 0.811,
+   "cash": 1.003,
+   "bonus_shares": 0.291
+  },
+  "2026": {
+   "yearly_averages": 1.154,
+   "hits": 0.81,
+   "cash": 1.038,
+   "bonus_shares": 0.301
+  }
+ }
+}

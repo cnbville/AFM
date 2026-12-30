@@ -5,7 +5,7 @@
 //! followed to opening day: by his grade and by his share of last season's
 //! snaps, how many are signed a week into the league year, by the draft, by
 //! June 1 and by opening day, beside the real NFL's
-//! (`data/real-world/free_agents.json`). Then each year's deals (what they
+//! (`data/real-world/nfl_free_agents.json`). Then each year's deals (what they
 //! count in their first year of their yearly average, by size), the clubs'
 //! books, pay at the top, the draft's first-round quarterbacks by whether the
 //! club's passer of last season is still there, and, with `nfl`, points a game.
@@ -35,8 +35,8 @@ struct Man {
     deal: Option<(i32, usize, f64, u32, f64, bool)>,
 }
 
-/// The real shares (Wikipedia's team pages, nflverse's snaps; `free_agents.json`).
-const REAL: &str = "real, 60% of the snaps: 68 a week in, 80 by the draft, 85 by June 1, 92 by opening day; 80% of the snaps: 75, 86, 90, 93";
+/// The real shares (Wikipedia's team pages, nflverse's snaps; `nfl_free_agents.json`).
+const REAL: &str = "real, of the men who reach the market with 60% of the snaps: 64 a week in, 74 two weeks, 78 by the draft, 83 by June 1, 90 by opening day; 80% of the snaps: 68, 79, 81, 87, 91; paid 2% of the cap or more: 88, 94, 95, 99, 99";
 
 fn runs_out(w: &World) -> Vec<Man> {
     let year = w.year;
@@ -99,14 +99,19 @@ fn table(w: &World, men: &[Man]) {
     let row = |name: &str, f: &dyn Fn(&Man) -> bool| {
         let v: Vec<&Man> = men.iter().filter(|m| f(m)).collect();
         let n = v.len().max(1) as f64;
-        let by = |d: i32| v.iter().filter(|m| m.deal.is_some_and(|x| x.0 < d)).count() as f64 / n * 100.0;
+        // Those his own club signed before the league year never reached it.
+        let kept = v.iter().filter(|m| m.deal.is_some_and(|x| x.0 < 0)).count() as f64;
+        let by = |d: i32| {
+            let k = v.iter().filter(|m| m.deal.is_some_and(|x| x.0 < d)).count() as f64;
+            (k - kept) / (n - kept).max(1.0) * 100.0
+        };
         let own = v.iter().filter(|m| m.deal.is_some_and(|x| x.1 == m.club)).count() as f64 / n * 100.0;
         let ratio: Vec<f64> = v.iter().filter_map(|m| m.deal.map(|x| x.2 / m.price)).collect();
         println!(
-            "SIGNED {} {name}: {} men | before the league year {:.0} | a week in {:.0} | two weeks {:.0} | draft {:.0} | June 1 {:.0} | opening day {:.0} | own club {own:.0} | paid of his price {:.0}%",
+            "SIGNED {} {name}: {} men, kept before the league year {:.0}% | of the rest signed a week in {:.0} | two weeks {:.0} | draft {:.0} | June 1 {:.0} | opening day {:.0} | own club {own:.0} | paid of his price {:.0}%",
             w.year,
             v.len(),
-            by(0),
+            kept / n * 100.0,
             by(8),
             by(16),
             by(draft),
