@@ -42,7 +42,7 @@ fn runs(teams: &[(GameTeam, GameTeam)], down: u8, togo: f64) -> (f64, f64) {
             let Some(frames) = frames.filter(|_| !play.nullified) else { continue };
             n += 1.0;
             yards += play.yards;
-            let Some(f): Option<&Frame> = frames.iter().find(|f| f64::from(f.t) >= 0.8) else { continue };
+            let Some(f): Option<&Frame> = frames.iter().find(|f| f.t >= 0.8) else { continue };
             for p in f.players.iter() {
                 let lb = def.players.iter().any(|x| x.id == p.0 && x.position == Position::LB);
                 if lb {
