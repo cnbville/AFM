@@ -162,3 +162,24 @@ fn a_first_pick_starts_over_a_better_man_and_a_late_one_waits() {
     let p = side.team.players.iter().find(|p| p.id == id).unwrap();
     assert!((p.impression - pro::held_for(&w, t, him)).abs() < 1e-9);
 }
+
+/// Last season's starter has a head start on anyone but the man his club has
+/// just taken in round one to follow him.
+#[test]
+fn the_old_starter_has_no_head_start_on_the_man_drafted_to_follow_him() {
+    let (mut w, t, vet, him) = room(3.0, 20);
+    let drafted = w.year - i32::from(w.today <= w.dates.draft[2].date);
+    let last = ProSeason { year: w.year, starts: 12, ..Default::default() };
+    w.people[vet].pro.as_mut().unwrap().seasons.push(last);
+    // His season started here against the same one started elsewhere.
+    let mut edge = |round: u32| {
+        w.people[him].pro.as_mut().unwrap().draft = Some((drafted, round, 20, t));
+        let [here, away] = [t, t + 1].map(|club| {
+            w.people[vet].pro.as_mut().unwrap().seasons[0].team = Some(club);
+            pro::held_for(&w, t, vet)
+        });
+        here - away
+    };
+    assert!((edge(2) - 3.0).abs() < 1e-9, "last season's starter");
+    assert!(edge(1).abs() < 1e-9, "the club has drafted the next one");
+}
