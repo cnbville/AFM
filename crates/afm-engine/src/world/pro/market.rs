@@ -1701,6 +1701,26 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
             offers.push(x);
         }
         let held = w.market.pending.iter().position(|p| p.person == i);
+        if std::env::var_os("AFM_TALK").is_some() && matches!((d.month(), d.day()), (3, 17) | (3, 25)) {
+            let pos = w.people[i].player.position;
+            let mg = market_grade(w, pos, consensus(w, i));
+            if mg >= 78.0 && held.is_none() {
+                let tops: Vec<(usize, f64, bool, f64, f64)> = teams.iter().map(|&t| {
+                    let wk = bid(w, t, i, &ideal, year).1;
+                    (t, most(w, t, i, &ideal, year), super::late::held(w, t) + coming_in[t] < limit, wk, space(w, t, year))
+                }).collect();
+                let place = tops.iter().filter(|x| x.2).count();
+                let top = tops.iter().filter(|x| x.2).map(|x| x.1).fold(0.0, f64::max);
+                let topall = tops.iter().map(|x| x.1).fold(0.0, f64::max);
+                let mut wk: Vec<f64> = tops.iter().map(|x| x.3).collect();
+                wk.sort_by(|a, b| b.same_cmp(a));
+                let b = offers.iter().map(|x| x.1).fold(0.0, f64::max);
+                let raw = offers.iter().max_by(|a, b| a.1.same_cmp(&b.1)).map(|x| raw_score(w, i, &x.0, &ideal, former));
+                let id0 = self::ideal(w, i, d);
+                eprintln!("TALK {}-{} {:?} age {} mg {:.0} ask0 {:.2} ask {:.2} top {:.2} topall {:.2} walks {:.2} {:.2} {:.2} place {} offers {} best {:.2} raw {:?} start {} gtd {:.2}",
+                    d.month(), d.day(), pos, w.people[i].player.age, mg, id0.apy / 1e6, ideal.apy / 1e6, top / 1e6, topall / 1e6, wk[0] / 1e6, wk[1] / 1e6, wk[7] / 1e6, place, offers.len(), b, raw, ideal.start, ideal.gtd);
+            }
+        }
         let Some(&(best, s)) = offers.iter().max_by(|a, b| a.1.same_cmp(&b.1)) else {
             if held.is_none() {
                 decay(w, i, d, None);
