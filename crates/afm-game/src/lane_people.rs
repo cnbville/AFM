@@ -34,7 +34,7 @@ pub(crate) mod holds;
 #[cfg(test)]
 mod ledger_tests;
 
-const COMMANDS: [&str; 53] = [
+const COMMANDS: [&str; 54] = [
     "people_agenda",
     "people_call_family",
     "people_pay_wait",
