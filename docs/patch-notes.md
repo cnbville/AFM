@@ -8,6 +8,9 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1471 (30 Dec, shipped): gen 2 fine-tuning, round two: the report and its tools (PR #1741)
+**TLDR:** Gen 2 fine-tuning, round two: the report and its tools
+
 ## 0.2.1470 (30 Dec, shipped): NFL clubs find the room for good starters in March (PR #1739)
 **TLDR:** NFL free agency moves in March now. Clubs write contracts the way real ones do, so they can afford good starters in the first days instead of in May.
 - New long deals come with a big signing bonus and a small first-year salary, so they count about half their yearly price on this year's cap. (PR #1739)
