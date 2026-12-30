@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1473", date: "30 Dec", title: "A new NFL expansion club starts with a normal cap; report on starters signed in March",
+    notes: [
+      "A new NFL expansion club now starts with a normal salary cap.",
+      "Before, it brought along two years of cap room from before it played, almost three times the cap.",
+      "It could outbid every other club in its first spring.",
+      "It now builds with the same cap as everyone else.",
+    ],
+  },
+  {
     v: "0.2.1472", date: "30 Dec", title: "Pocket Presence wins you games",
     notes: [
       "A quarterback with real pocket presence now makes your offense better. Look for one if your line leaks.",
