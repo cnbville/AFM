@@ -20,6 +20,7 @@ const PASS_YARDS_CSV: &str = include_str!("../../../../data/real-world/nfl_pass_
 // half their snaps, the NFL 58%; high school uses the college habit too
 // (no real table; proposed, not confirmed).
 const COLLEGE_PASS_CSV: &str = include_str!("../../../../data/real-world/college_pass_rate.csv");
+const COLLEGE_PASS_YARDS_CSV: &str = include_str!("../../../../data/real-world/college_pass_rate_yards.csv");
 /// Real fourth-down calls, NFL and FBS (`fourth_calls.py`).
 const GO_CALLS_CSV: &str = include_str!("../../../../data/real-world/fourth_go_calls.csv");
 const WP_CSV: &str = include_str!("../../../../data/real-world/nfl_win_prob.csv");
@@ -142,10 +143,34 @@ pub fn expected_points_in(college: bool, down: u8, togo: f64, yardline_100: f64)
 
 type PassTable = HashMap<(i32, i32, i32, u8), (f64, f64)>;
 
-static PASS: LazyLock<PassTable> = LazyLock::new(|| pass_table(PASS_CSV));
-static COLLEGE_PASS: LazyLock<PassTable> = LazyLock::new(|| pass_table(COLLEGE_PASS_CSV));
+static PASS: LazyLock<PassTable> = LazyLock::new(|| pass_table(PASS_CSV, 4));
+static COLLEGE_PASS: LazyLock<PassTable> = LazyLock::new(|| pass_table(COLLEGE_PASS_CSV, 4));
+static SCHOOL_PASS: LazyLock<PassTable> = LazyLock::new(|| pass_table(COLLEGE_PASS_CSV, 6));
 
-fn pass_table(csv: &str) -> PassTable {
+/// Whose real calls a pass rate is read from. All three count a scramble as
+/// the called pass it was, but high school's: it has no play-by-play of its
+/// own, and throws less than college does (36% of plays), so it keeps the
+/// college share as the feed writes the plays, every scramble a run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Book {
+    Nfl,
+    College,
+    School,
+}
+
+impl Book {
+    pub fn of(level: crate::player::Level) -> Book {
+        use crate::player::Level;
+        match level {
+            Level::NFL => Book::Nfl,
+            Level::HS => Book::School,
+            _ => Book::College,
+        }
+    }
+}
+
+/// A pass rate table's cells, the rate read from column `rate`.
+fn pass_table(csv: &str, rate: usize) -> PassTable {
     let mut m = HashMap::new();
     for r in rows(csv) {
         let time = match r[3] {
@@ -159,7 +184,7 @@ fn pass_table(csv: &str) -> PassTable {
         };
         m.insert(
             (r[0].parse().unwrap(), r[1].parse().unwrap(), r[2].parse().unwrap(), time),
-            (r[4].parse().unwrap(), r[5].parse().unwrap()),
+            (r[rate].parse().unwrap(), r[5].parse().unwrap()),
         );
     }
     m
@@ -185,20 +210,27 @@ pub enum Clock {
 /// deficit of 22 or more reads its own rows where real snaps fill them. A thin cell
 /// reads the nearest quarter (the late row the fourth's first part), then
 /// all of them together (`normal`).
-pub fn real_pass_rate(down: u8, togo: f64, score_diff: i32, quarter: u8, half_left: f64, college: bool) -> f64 {
+pub fn real_pass_rate(down: u8, togo: f64, score_diff: i32, quarter: u8, half_left: f64, book: Book) -> f64 {
     let togo = official(togo);
-    let rate = cell_pass_rate(down, togo, score_diff, quarter, half_left, college);
+    let rate = cell_pass_rate(down, togo, score_diff, quarter, half_left, book);
     let yard = (down.clamp(1, 3) as i32, togo as i32);
-    match PASS_YARDS.get(&yard) {
-        Some(&x) if !college && half_left > if quarter >= 4 { 420.0 } else { 120.0 } => {
-            super::calling::lean_odds(rate, x)
-        }
+    let leans = match book {
+        Book::Nfl => PASS_YARDS.get(&yard),
+        Book::College => COLLEGE_PASS_YARDS.get(&yard),
+        Book::School => None,
+    };
+    match leans {
+        Some(&x) if half_left > if quarter >= 4 { 420.0 } else { 120.0 } => super::calling::lean_odds(rate, x),
         _ => rate,
     }
 }
 
-fn cell_pass_rate(down: u8, togo: f64, score_diff: i32, quarter: u8, half_left: f64, college: bool) -> f64 {
-    let table = if college { &*COLLEGE_PASS } else { &*PASS };
+fn cell_pass_rate(down: u8, togo: f64, score_diff: i32, quarter: u8, half_left: f64, book: Book) -> f64 {
+    let table = match book {
+        Book::Nfl => &*PASS,
+        Book::College => &*COLLEGE_PASS,
+        Book::School => &*SCHOOL_PASS,
+    };
     let d = down.clamp(1, 3) as i32;
     let t = togo_bucket(togo);
     let s = score_bucket(score_diff);
@@ -232,7 +264,7 @@ fn cell_pass_rate(down: u8, togo: f64, score_diff: i32, quarter: u8, half_left: 
             return rate;
         }
     }
-    if college { 0.5 } else { 0.58 }
+    if book == Book::Nfl { 0.58 } else { 0.5 }
 }
 
 /// Yards to go as the scorer writes them, whole yards and never under one:
@@ -246,9 +278,14 @@ fn official(togo: f64) -> f64 {
 /// down, on the log odds: second and 9 is thrown more than the bucket of 7
 /// to 10 says, second and 10 less. Read before the clock takes over (not in
 /// the late or two-minute rows), as it was measured.
-static PASS_YARDS: LazyLock<HashMap<(i32, i32), f64>> = LazyLock::new(|| {
-    rows(PASS_YARDS_CSV).map(|r| ((r[0].parse().unwrap(), r[1].parse().unwrap()), r[2].parse().unwrap())).collect()
-});
+static PASS_YARDS: LazyLock<HashMap<(i32, i32), f64>> = LazyLock::new(|| pass_yards(PASS_YARDS_CSV));
+/// The same in college: third and 2 is a run far more often than third and
+/// 3, both in the bucket of two and three.
+static COLLEGE_PASS_YARDS: LazyLock<HashMap<(i32, i32), f64>> = LazyLock::new(|| pass_yards(COLLEGE_PASS_YARDS_CSV));
+
+fn pass_yards(csv: &str) -> HashMap<(i32, i32), f64> {
+    rows(csv).map(|r| ((r[0].parse().unwrap(), r[1].parse().unwrap()), r[2].parse().unwrap())).collect()
+}
 
 /// The play-action model's parts: log odds by (down, togo bucket), by
 /// (score bucket, clock) and by field zone (yards from the end zone: 5, 10,
