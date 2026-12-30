@@ -9324,6 +9324,20 @@
   "title": "Gen 2 fine-tuning, round two: the report and its tools",
   "tldr": ""
  },
+ "1742": {
+  "auto": false,
+  "bullets": [
+   "He reads how long he has before the rush gets there, so he stays in a good pocket and moves only when he must.",
+   "He slips the man who gets to him far more often than a passer who panics.",
+   "He no longer throws plays away he still had time for.",
+   "A passer with poor pocket presence bails from men who aren't coming and gets caught by those who are."
+  ],
+  "h": "77c763dbb77e",
+  "look": "your quarterback's Pocket Presence on the Attributes tab, and his sacks under pressure.",
+  "players": true,
+  "title": "Pocket Presence wins you games",
+  "tldr": "A quarterback with real pocket presence now makes your offense better. Look for one if your line leaks."
+ },
  "318": {
   "auto": true,
   "bullets": [],
