@@ -898,10 +898,13 @@ impl Acting for Asks {
             // His word on his own work: real sessions every week, done or
             // skipped by who he is, and your staff keeps count
             // (`training::word`).
-            (Them::Player(id), ask) if work_word(w, id, ask).is_some() => {
-                let on = work_word(w, id, ask).expect("just read");
-                ran.done.extend(crate::training::word::give(w, id, on, how));
-                ran.report.push("I'll put the time in.".into());
+            (Them::Player(id), ask) if !work_word(w, id, ask).is_empty() => {
+                let on = work_word(w, id, ask);
+                let there = on.iter().all(|x| x.school());
+                for on in on {
+                    ran.done.extend(crate::training::word::give(w, id, on, how));
+                }
+                ran.report.push(if there { "I'll be there, Coach." } else { "I'll put the time in." }.into());
             }
             (_, Request::KeepQuiet) => {
                 for s in w.folk.live.persona.secrets.iter_mut().filter(|s| s.yours && s.to == him && !s.out) {
@@ -963,10 +966,10 @@ impl Acting for Asks {
 }
 
 /// What your player gave you his word to work on, when the ask is work of
-/// his own (`training::word::on`).
-fn work_word(w: &World, id: u32, ask: &Request) -> Option<crate::training::word::On> {
-    let i = person(w, id).filter(|_| own(w, Them::Player(id)))?;
-    crate::training::word::on(&w.people[i].player, ask)
+/// his own (`training::word::all`).
+fn work_word(w: &World, id: u32, ask: &Request) -> Vec<crate::training::word::On> {
+    let i = person(w, id).filter(|_| own(w, Them::Player(id)));
+    i.map_or_else(Vec::new, |i| crate::training::word::all(w, i, ask))
 }
 
 /// An ask with nothing in it yet: "promise me one thing", "do me a favor".

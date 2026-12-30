@@ -54,6 +54,35 @@ fn a_yes_to_his_own_work_starts_real_sessions() {
     assert_eq!(page["list"][0]["state"], "Just started", "{page}");
 }
 
+/// A yes to class and to a tutor, read by the ear: two words of his, each on
+/// his sheet.
+#[test]
+fn a_yes_to_class_and_a_tutor_are_his_word() {
+    let (mut g, f, him) = game("class-word", true);
+    let f = f.unwrap();
+    let college = {
+        let w = g.world.as_mut().unwrap();
+        let i = person(w, him).unwrap();
+        w.people[i].trust = 0.8;
+        w.people[i].stage == afm_engine::world::Stage::College
+    };
+    assert!(college);
+    let id = talk(&mut g, him, "role");
+    let class = act("request", "class", "", "");
+    let mut tutor = act("request", "own_work", "", "");
+    tutor["words"] = "see the tutor twice a week".into();
+    f.push(EAR, Ok(ear(vec![class, tutor], vec![], false)));
+    f.push(VOICE, Ok(voice("Yes sir.", "")));
+    let v = say(&mut g, id, "I need you in class every day, and you see the tutor twice a week.").to_string();
+    assert!(v.contains("He gave you his word to go to class"), "{v}");
+    assert!(v.contains("He gave you his word to see a tutor for his classes"), "{v}");
+    assert!(!v.contains("holds him to it"), "{v}");
+    let w = g.world.as_ref().unwrap();
+    assert_eq!(w.training.words.iter().map(|x| x.on).collect::<Vec<_>>(), [On::Class, On::Tutor]);
+    let page = crate::lane_training::word::tab(w, person(w, him).unwrap());
+    assert!(page["list"][0]["first"].as_str().unwrap().contains("first full week of class"), "{page}");
+}
+
 /// On the ear and the voice your side of it is an offer: once you make it,
 /// more snaps than he plays now hang on the work he promised.
 #[test]

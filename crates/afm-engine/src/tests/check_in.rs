@@ -199,17 +199,29 @@ fn your_word_on_class_once_a_term() {
     let men = fill(&mut w, 1);
     let i = men[0];
     let id = w.people[i].player.id;
-    w.today = camp_day(&w);
-    w.people[i].player.personality.coachability = 14.0;
-    w.people[i].player.personality.work_ethic = 14.0;
+    let year = camp_day(&w).year();
+    // At college he goes to class more, and his level stays as it was.
     w.people[i].bg.gpa = 2.25;
-    let lift = check_in::class_word(&mut w, id).expect("a lift");
-    assert!(lift > 0.0 && lift <= check_in::CLASS_TOP, "{lift}");
-    assert!((w.people[i].bg.gpa - (2.25 + lift)).abs() < 1e-9);
-    assert_eq!(check_in::class_word(&mut w, id), None, "once a term");
+    w.today = Date::ymd(year, 8, 2);
+    assert!(!check_in::class_word(&mut w, id), "no class to go to in camp");
+    w.today = Date::ymd(year, 10, 6);
+    assert!(check_in::class_word(&mut w, id));
+    let told = w.people[i].cal.going.and_then(|g| g.told).expect("he was told");
+    assert_eq!((told.on, told.hard), (w.today, 0));
+    assert_eq!(w.people[i].bg.gpa, 2.25);
+    assert!(!check_in::class_word(&mut w, id), "once a term");
     // Next term it counts again.
-    w.today = Date::ymd(w.today.year() + 1, 2, 10);
-    assert!(check_in::class_word(&mut w, id).is_some());
+    w.today = Date::ymd(year + 1, 2, 10);
+    assert!(check_in::class_word(&mut w, id));
+    // A high school keeps no attendance record: it lifts his grades.
+    let p = &mut w.people[i];
+    p.stage = Stage::HighSchool;
+    p.player.personality.coachability = 14.0;
+    p.player.personality.work_ethic = 14.0;
+    w.today = Date::ymd(year + 1, 10, 6);
+    assert!(check_in::class_word(&mut w, id));
+    let lift = w.people[i].bg.gpa - 2.25;
+    assert!(lift > 0.0 && lift <= check_in::CLASS_TOP, "{lift}");
     // A man who doesn't take coaching gets nothing from it; a close one who
     // does gets the most.
     let p = &mut w.people[i];

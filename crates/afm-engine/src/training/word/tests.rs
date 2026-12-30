@@ -74,6 +74,81 @@ fn an_ask_is_read_for_the_work_in_it() {
     }
 }
 
+/// Class, a tutor and study hall are three things, and none is film; what
+/// he does for other men's classes is not his own.
+#[test]
+fn schoolwork_is_read_for_what_it_is() {
+    let (mut w, i) = one_man();
+    let own = |w: &World, s: &str| all(w, i, &Request::OwnWork(s.into()));
+    let ask = |w: &World, s: &str| all(w, i, &Request::Other(s.into()));
+    assert_eq!(all(&w, i, &Request::Class), [On::Class]);
+    for (s, on) in [
+        ("going to every class", vec![On::Class]),
+        ("a tutor for my chem class", vec![On::Tutor]),
+        ("getting help with my classes", vec![On::Tutor]),
+        ("study hall", vec![On::Hall]),
+        ("study for my midterms", vec![On::Hall]),
+        ("going to class and seeing my tutor twice a week", vec![On::Class, On::Tutor]),
+        ("lifting for my upper body and going to class", vec![On::Skill(Attr::Strength), On::Class]),
+        ("studying Georgia's fronts", vec![On::Film]),
+    ] {
+        assert_eq!(own(&w, s), on, "{s}");
+    }
+    assert_eq!(ask(&w, "be at study hall every night"), [On::Hall]);
+    assert_eq!(ask(&w, "stop skipping class"), [On::Class]);
+    for s in ["get the freshmen to class", "make sure the young guys go to class", "go to summer school"] {
+        assert_eq!(ask(&w, s), [], "{s}");
+    }
+    // A high school keeps no record of class, and a pro has none.
+    w.people[i].stage = Stage::HighSchool;
+    assert_eq!(all(&w, i, &Request::Class), []);
+    assert_eq!(own(&w, "see a tutor"), [On::Tutor]);
+    w.people[i].stage = Stage::Pro;
+    assert_eq!(own(&w, "see a tutor"), []);
+}
+
+/// A yes to class in a talk is his word, with your side hanging on it; a
+/// tutor you set him up with is a real one; neither is football work.
+#[test]
+fn a_yes_to_class_is_his_word() {
+    let (mut w, i) = one_man();
+    let id = w.people[i].player.id;
+    let him = Them::Player(id);
+    let snaps = Usage { n: 0.5, share: true, ..Usage::default() };
+    let offer = Offer { terms: vec![snaps], back: vec![Request::Class], ..Offer::default() };
+    deals::agree(&mut w, &Deals { wants: &People }, him, &offer);
+    let done = Asks.run(&mut w, him, &Request::Class).done;
+    assert!(done[0].starts_with("He gave you his word to go to class, every day of it"), "{done:?}");
+    assert_eq!(w.training.words[0].on, On::Class);
+    assert_eq!(stakes(&w, id).len(), 1);
+    let said = tutored(&mut w, id).unwrap();
+    assert!(
+        said.contains("gets a tutor. He gave you his word to see a tutor for his classes, 2 times a week"),
+        "{said}"
+    );
+    let d = w.today.add(7);
+    w.training.words.iter_mut().for_each(|x| x.weeks.push(Week { monday: d, done: 2, due: 2 }));
+    assert!(did(&w.training, id, d).is_empty(), "no load on his legs");
+    assert!(lifts(&w.training, &w.people[i].player, d, &[0.02; FAMILIES], None).is_empty());
+    assert_eq!(sworn(&w.training, id), 0.0);
+}
+
+/// Every man goes most days, so class has its own bar; a man who skipped a
+/// lot and halves it half kept his word.
+#[test]
+fn class_has_its_own_bar() {
+    let (mut w, i) = one_man();
+    let id = w.people[i].player.id;
+    give(&mut w, id, On::Class, Effort::Does).unwrap();
+    let x = &mut w.training.words[0];
+    let mut read = |then: Option<u16>, missed: u32| {
+        x.then = then;
+        x.grade(60 - missed, 60)
+    };
+    assert_eq!([3, 4, 6, 7].map(|m| read(None, m)), [End::Kept, End::Partly, End::Partly, End::Broken]);
+    assert_eq!([9, 10].map(|m| read(Some(30), m)), [End::Partly, End::Broken]);
+}
+
 #[test]
 fn your_words_are_told_of_him() {
     assert_eq!(request_words(&upper_body()), "work on his upper body tirelessly");
