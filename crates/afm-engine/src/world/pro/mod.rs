@@ -3356,8 +3356,9 @@ pub(crate) fn black_monday(w: &mut World) {
     let year = w.year;
     // Termination pay is claimed, or its room comes back.
     release::claim_day(w);
-    // The books close on the regular season: what is left carries over.
-    for t in 0..w.clubs.len() {
+    // The books close on the regular season: what is left carries over. A
+    // club awarded but not playing yet had no cap to leave unused.
+    for t in super::franchise::active_teams_in(w, year) {
         w.clubs[t].unused = Some((year, space(w, t, year).max(0.0)));
     }
     office::fan_year(w);
