@@ -655,7 +655,8 @@ fn standing(w: &World, t: usize, i: usize) -> f64 {
         {
             let snaps: u32 = pro.seasons.iter().map(|s| s.snaps[0] + s.snaps[1]).sum();
             let years = pro.seasons.iter().filter(|s| s.year < w.year).count() as f64;
-            let trust = size / (1.0 + f64::from(snaps) / QB_SHOWN_SNAPS + SHOWN_YEAR * years);
+            let full = crate::tune::get(if pos == Position::QB { "PROOF_QB" } else { "PROOF" }, QB_SHOWN_SNAPS);
+            let trust = size / (1.0 + f64::from(snaps) / full + SHOWN_YEAR * years);
             v = v.max(v + trust * (usual_starter(w, pos) + drafted_to_be(f64::from(pick)) - v));
         }
     }

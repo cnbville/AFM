@@ -99,12 +99,6 @@ const PACE: [f64; 12] = [1.06, 1.01, 0.89, 0.78, 0.69, 0.65, 0.62, 0.58, 0.53, 0
 /// stays where a standard career's does, once everyone in it grew up this
 /// way too.
 pub fn pace(age: u32, level: Level) -> f64 {
-    // Trial only: a young pro learns faster than a grown one.
-    let tilt = if level == Level::NFL {
-        1.0 + crate::tune::get("TILT", 0.0) * (24.5 - f64::from(age.clamp(21, 28))) / 3.5
-    } else {
-        1.0
-    };
     let level = match level {
         Level::HS => 0.835,
         Level::FBS => 1.12,
@@ -113,7 +107,19 @@ pub fn pace(age: u32, level: Level) -> f64 {
         Level::NFL => 1.02,
     };
     let at = (age.clamp(19, 30) - 19) as usize;
-    PACE[at] * level * tilt
+    PACE[at] * level
+}
+
+/// Trial only: how much faster a young pro at this spot learns than a grown
+/// one, by position (`TILT_OT` and the like, or `TILT` for all).
+pub(crate) fn pace_at(age: u32, level: Level, pos: Position) -> f64 {
+    let tilt = if level == Level::NFL {
+        let size = crate::tune::get(&format!("TILT_{pos}"), crate::tune::get("TILT", 0.0));
+        1.0 + size * (24.5 - f64::from(age.clamp(21, 28))) / 3.5
+    } else {
+        1.0
+    };
+    pace(age, level) * tilt
 }
 
 /// Reading the game keeps coming to a man for years after his hands and

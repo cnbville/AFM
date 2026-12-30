@@ -19,7 +19,7 @@ mod tests;
 use crate::attributes::{Attr, Attributes, RATING_BOUND};
 use crate::development::{level_growth, playing_time_growth};
 use crate::open_learning::{
-    FOCUS_YEAR, drilled, everyday, everyday_year, lived, pace, ripe_at, ripe_late, ripens, set_apart, stakes,
+    FOCUS_YEAR, drilled, everyday, everyday_year, lived, pace_at, ripe_at, ripe_late, ripens, set_apart, stakes,
 };
 use crate::player::{Level, Player};
 use crate::positions::{POSITION_COUNT, Position};
@@ -203,7 +203,7 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
         goes_hard: 0.0,
     };
     // His coaches and his snaps, as this year opened on them.
-    let staff = if open { g.learning(age) / (pace(age, g.level) * g.morale_mult).max(1e-9) } else { 1.0 };
+    let staff = if open { g.learning(age) / (pace_at(age, g.level, p.position) * g.morale_mult).max(1e-9) } else { 1.0 };
     if open {
         a.time = 1.0 - p.train.landed(lesson_family(p));
         a.now = a.time * g.learning(age) * own(now) * lately;
@@ -221,7 +221,7 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
         }
         let tier = tier_at(now, year);
         let level = level_at(tier);
-        let typical = pace(year, level);
+        let typical = pace_at(year, level, p.position);
         let mut units = typical;
         if k < HIS_YEARS {
             units *= own(tier) * lately * if tier == now { staff } else { 1.0 };
@@ -305,7 +305,7 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
         let then = if drilled(key) {
             let reps = if a.now > 0.0 { g.snaps(key) } else { 1.0 };
             let his = uses.lesson(key).practice;
-            let this = set_apart(a.now * reps, a.left * pace(age, g.level) * g.staff(), g.level) * his;
+            let this = set_apart(a.now * reps, a.left * pace_at(age, g.level, p.position) * g.staff(), g.level) * his;
             let years = this * ripens(key, age) + a.later + a.used * (his - 1.0);
             let work = years + key.profile().experience * a.snaps + ripe_late(key) * a.ripe;
             let work = everyday_year(p.position) * work;
