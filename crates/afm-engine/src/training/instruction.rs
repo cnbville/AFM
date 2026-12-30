@@ -465,7 +465,8 @@ pub(crate) fn skill_week(
         // Who is across changes what his plays teach, not the drills his
         // whole room does together.
         let plays = SAME + (lesson.practice - SAME) * days.across;
-        let practice = set_apart(year * days.worked[f] * days.own, usual, g.level) * plays;
+        let own = crate::open_learning::own_on(days.own, ratings.get(a), g.level);
+        let practice = set_apart(year * days.worked[f] * own, usual, g.level) * plays;
         let games = year * stakes(g.level) * games * lesson.games;
         let units = practice + games + past.catches_up(age) * days.worked[f];
         ratings.set(a, everyday(ratings.get(a), units, days.passed[f]));
@@ -479,9 +480,12 @@ pub(crate) fn usual_work(p: &mut Player, g: &GrowthCtx, age: u32, rest: &[f64; F
     let own = hours::usual_worth(&p.personality, g.level);
     everyday_work(p, g, age, &Days { passed: *rest, worked: *rest, own, around: Default::default(), across: 1.0 });
     let share = rest[lesson_family(p) as usize].clamp(0.0, 1.0);
-    let year = crate::open_learning::FOCUS_YEAR * g.learning(age) * own * share;
+    let year = crate::open_learning::FOCUS_YEAR * g.learning(age) * share;
     let (now, uses) = (p.attributes, Uses::read(p));
-    let mut give = |a: Attr, part: f64| p.attributes.set(a, everyday(now.get(a), year * part, 0.0));
+    let mut give = |a: Attr, part: f64| {
+        let own = crate::open_learning::own_on(own, now.get(a), g.level);
+        p.attributes.set(a, everyday(now.get(a), year * own * part, 0.0));
+    };
     match plan {
         Some(plan) => {
             for a in plan.attrs().filter(|&a| drilled(a)) {
@@ -594,7 +598,8 @@ pub(crate) fn apply(
             replacements[1] = (Some(m.target.rating()), m.lift);
         }
     }
-    let learning = g.learning(age) * days.own;
+    let on = p.attributes.get(first.skill);
+    let learning = g.learning(age) * crate::open_learning::own_on(days.own, on, g.level);
     let usual = if instruction.staff { usual_drill(g.level, p.position) } else { 1.0 };
     let fresh = fresh_pay(g.level) / usual;
     let verified = &evidence[..count];

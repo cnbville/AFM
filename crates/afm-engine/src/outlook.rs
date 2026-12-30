@@ -113,6 +113,8 @@ struct Ahead {
     now: f64,
     /// The years after it, at a rotation man's snaps.
     later: f64,
+    /// Trial: what of `now` and of `used` his own hours at college add.
+    extra: (f64, f64),
     /// Of those, the ones his staff's system and his plays are taken to
     /// last (`HIS_YEARS`): the skills he uses now learn faster through them
     /// (`training::jobs`).
@@ -191,6 +193,7 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
     let mut a = Ahead {
         now: 0.0,
         later: 0.0,
+        extra: (0.0, 0.0),
         used: 0.0,
         left: 0.0,
         drills: 0.0,
@@ -207,6 +210,9 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
     if open {
         a.time = 1.0 - p.train.landed(lesson_family(p));
         a.now = a.time * g.learning(age) * own(now) * lately;
+        if now == Tier::College {
+            a.extra.0 = a.time * g.learning(age) * (own(now) * lately - 1.0);
+        }
         a.left = a.time;
         a.his = a.time;
         a.catches_up = a.time * past.catches_up(age);
@@ -224,7 +230,11 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
         let typical = pace(year, level);
         let mut units = typical;
         if k < HIS_YEARS {
-            units *= own(tier) * lately * if tier == now { staff } else { 1.0 };
+            let taught = if tier == now { staff } else { 1.0 };
+            if now == Tier::College && tier == now {
+                a.extra.1 += units * taught * (own(tier) * lately - 1.0);
+            }
+            units *= own(tier) * lately * taught;
             a.his += 1.0;
         } else {
             // What a pro's makeup puts in counts for more (`stakes`) and is
@@ -307,6 +317,9 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
             let his = uses.lesson(key).practice;
             let this = set_apart(a.now * reps, a.left * pace(age, g.level) * g.staff(), g.level) * his;
             let years = this * ripens(key, age) + a.later + a.used * (his - 1.0);
+            // The better he already is, the less his own hours add.
+            let kept = crate::open_learning::own_on(2.0, now + slump, g.level) - 1.0;
+            let years = years - (1.0 - kept) * his * (a.extra.0 * reps + a.extra.1);
             let work = years + key.profile().experience * a.snaps + ripe_late(key) * a.ripe;
             let work = everyday_year(p.position) * work;
             everyday(now + slump, work + a.catches_up + again, a.time)
