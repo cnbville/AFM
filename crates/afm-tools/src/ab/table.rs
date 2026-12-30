@@ -416,7 +416,19 @@ pub fn all() -> Vec<Test> {
             .chain(&qb_reads)
             .real(&[("qb_int", "qb_int_rate"), ("qb_sack", "qb_sack_rate"), ("qb_ttt", "qb_ttt")]),
         t("qb_pocket", "qb", "Pocket Presence", qb, r(&[A::PocketPresence]))
-            .chain(&["qb_sack_press", "qb_sack", "qb_ttt", "qb_scr", "qb_press_epa", "qb_clean_epa", "qb_epa"])
+            .chain(&[
+                "qb_sack_press",
+                "qb_sack",
+                "qb_press",
+                "qb_ttt",
+                "qb_scr",
+                "qb_away",
+                "qb_press_cmp",
+                "qb_clean_cmp",
+                "qb_press_epa",
+                "qb_clean_epa",
+                "qb_epa",
+            ])
             .real(&[("qb_sack_press", "qb_sacks_per_pressure"), ("qb_sack", "qb_sack_rate")])
             .sign(-1.0),
         t("qb_release", "qb", "Quick Release", qb, r(&[A::QuickRelease]))

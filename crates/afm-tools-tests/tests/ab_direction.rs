@@ -43,8 +43,11 @@ const LIST: &[(&str, &str, f64)] = &[
 const GAMES: usize = 150;
 
 /// Rows whose effect is clear but small against a back's spread of runs,
-/// played on more games.
-const LONG: &[(&str, &str, f64)] = &[("rb_weight", "rb_yaco", 1.0)];
+/// played on more games. A passer's Pocket Presence has to pay his team, not
+/// only take his sacks away: until 2026-12-30 the more he had the more plays
+/// he gave up, and it paid nothing over the typical starter.
+const LONG: &[(&str, &str, f64)] =
+    &[("rb_weight", "rb_yaco", 1.0), ("qb_pocket", "qb_sack_press", -1.0), ("qb_pocket", "qb_epa", 1.0)];
 
 const LONG_GAMES: usize = 600;
 

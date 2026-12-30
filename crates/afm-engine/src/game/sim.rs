@@ -3344,11 +3344,6 @@ impl<'a> Sim<'a> {
         (g.a(a) - super::roster_fit::typical_defender(self.level, self.passer_league, g.label, a)) / 10.0
     }
 
-    /// The typical passer on a roster (`roster_fit::typical_passers`).
-    pub fn typical_passers(&self, a: Attr) -> f64 {
-        super::roster_fit::typical_passers(self.level, self.passer_league, a)
-    }
-
     /// Can `i` see point `p`? A cone of about 140 degrees in front, with
     /// peripheral vision widened by what he reads with (topic 2.1): a ball
     /// carrier his vision, a quarterback in the pocket his feel for it,
