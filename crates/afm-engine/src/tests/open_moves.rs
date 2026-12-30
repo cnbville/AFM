@@ -25,7 +25,13 @@ fn look(open: bool) -> (World, Vec<(usize, Position, Position)>) {
 }
 
 fn told(w: &World) -> Vec<&str> {
-    w.calendar.events.values().flatten().map(|e| e.text.as_str()).filter(|t| t.starts_with("Your staff moved players")).collect()
+    w.calendar
+        .events
+        .values()
+        .flatten()
+        .map(|e| e.text.as_str())
+        .filter(|t| t.starts_with("Your staff moved players"))
+        .collect()
 }
 
 #[test]
