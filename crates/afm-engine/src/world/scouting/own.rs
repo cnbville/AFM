@@ -1355,7 +1355,7 @@ fn answer_band(p: &crate::world::Person, t: Topic) -> u8 {
 pub(crate) fn interview_traits(w: &World, id: u32, traits: &mut [super::file::TraitRead]) {
     let Some(i) = super::place(w, id) else { return };
     let p = &w.people[i];
-    let rel = readers::you(w).map_or(10.0, |c| w.coaches[c].ability().relationships);
+    let rel = readers::you(w).map_or(10.0, |c| w.coaches[c].ability.relationships);
     // He tells it well: the room reads him a little better than he is.
     // A coached answer reads better still on the stock questions, less each
     // follow-up (live talks N5e, `persona::draft::coached`).
@@ -1570,7 +1570,7 @@ pub fn sources(w: &World, id: u32) -> Vec<Source> {
             role,
             kind,
             shade,
-            eye: w.coaches[c].ability().evaluation,
+            eye: w.coaches[c].measured().evaluation,
             coach: Some(c),
             warmth,
             record,
@@ -1747,7 +1747,7 @@ pub(crate) fn source_traits(w: &World, id: u32, traits: &mut [super::file::Trait
     let p = &w.people[i];
     let (rel, net) = readers::you(w).map_or((10.0, 10.0), |c| {
         let k = &w.coaches[c];
-        (k.ability().relationships, k.contacts)
+        (k.measured().relationships, k.contacts)
     });
     let see_through = clamp((rel + net - 16.0) / 24.0, 0.0, 0.85);
     for a in asks {
@@ -2621,7 +2621,7 @@ pub fn stay_or_go(w: &mut World, id: u32, say: u8) -> Result<String, String> {
 /// "go" pushes a little (proposed, not confirmed: at most a 45% cut).
 pub fn talk_factor(w: &World, i: usize, say: u8) -> f64 {
     let p = &w.people[i];
-    let rel = readers::you(w).map_or(10.0, |c| w.coaches[c].ability().relationships);
+    let rel = readers::you(w).map_or(10.0, |c| w.coaches[c].ability.relationships);
     let per = &p.player.personality;
     let trust = clamp(
         0.35 + 0.02 * (rel - 10.0)
@@ -2786,7 +2786,7 @@ pub(crate) fn ai_athletes(w: &mut World) {
             .filter(|a| a.truth >= 14.0)
             .max_by(|a, b| a.truth.same_cmp(&b.truth));
         let Some(a) = best else { continue };
-        let rel = w.high_schools[h].coach.map_or(10.0, |c| w.coaches[c].ability().relationships);
+        let rel = w.high_schools[h].coach.map_or(10.0, |c| w.coaches[c].measured().relationships);
         if key_uniform(a.key ^ 0x5A7, season as u64) < yes_chance(&a, rel, season) {
             adds.push((h, a));
         }
@@ -2820,7 +2820,7 @@ pub fn recruit_athlete(w: &mut World, key: u64) -> Result<String, String> {
         return Err("Only a high school coach recruits his own building.".into());
     };
     let a = athletes(w).into_iter().find(|a| a.key == key).ok_or("You've already talked to him this year.")?;
-    let rel = readers::you(w).map_or(10.0, |c| w.coaches[c].ability().relationships);
+    let rel = readers::you(w).map_or(10.0, |c| w.coaches[c].ability.relationships);
     let yes = key_uniform(key ^ 0x5A7, w.dates.season as u64) < yes_chance(&a, rel, w.dates.season);
     let d = w.today;
     if !yes {

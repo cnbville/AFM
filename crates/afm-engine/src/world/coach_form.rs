@@ -11,7 +11,7 @@ use std::collections::HashMap;
 
 use super::coach::*;
 use super::ethnicity::Ethnicity;
-use super::ten::{AbilityFile, OldYours};
+use super::ten::{AbilityFile, Attr, OldYours, sizes};
 
 /// A coach as world files hold him.
 #[derive(serde::Deserialize)]
@@ -106,7 +106,14 @@ impl From<File> for Coach {
         let contacts = f.contacts.or(f.ability.contacts()).unwrap_or(10.0);
         // A file written without the working part (a retired coach) gives
         // a coach without one.
-        let work = f.learning_ceiling.map(|learning_ceiling| {
+        let old = f.ability.old();
+        let work = f.learning_ceiling.map(|top| {
+            // A file from before the ten has it on the old scale.
+            let learning_ceiling = if old {
+                crate::rng::clamp(sizes::from_file(Attr::Development, top), 1.0, 20.0)
+            } else {
+                top
+            };
             Box::new(Work {
                 learning_ceiling,
                 recent: f.recent.unwrap_or_default(),

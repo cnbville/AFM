@@ -127,9 +127,9 @@ fn every_coach_has_the_ten() {
     let mut rng = Rng::new(5);
     let white = crate::world::ethnicity::Ethnicity::White;
     let mut c = generate_coach(0, "A".into(), white, CoachTier::Fbs, 45, &mut rng);
-    assert!(c.ability().parts().iter().all(|v| (1.0..=20.0).contains(v)));
+    assert!(c.measured().parts().iter().all(|v| (1.0..=20.0).contains(v)));
     c.age = 66;
-    let was = c.ability().get(Attr::Leadership);
+    let was = c.measured().get(Attr::Leadership);
     (0..6).for_each(|_| c.age_one_year(None, &mut rng));
-    assert!(c.ability().get(Attr::Leadership) < was);
+    assert!(c.measured().get(Attr::Leadership) < was);
 }

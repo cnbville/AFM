@@ -586,10 +586,10 @@ fn phase(w: &World, stage: Stage, d: Date) -> f32 {
 // --- How it grows ---------------------------------------------------------------------
 
 /// The coach's way with people: how fast trust in him grows
-/// (`ten::sizes::trust_speed`), against the level's usual coach, who is a
-/// little better than ordinary.
+/// (`ten::sizes::trust_speed`), a fifth
+/// quicker than the talks' own pace, as it was measured (`bond_check`).
 pub fn rel_factor(r: f64) -> f32 {
-    0.9 * crate::world::ten::sizes::trust_speed(r) as f32
+    1.2 * crate::world::ten::sizes::trust_speed(r) as f32
 }
 
 /// His need for a father figure, 0.9-1.5 (question 2), and whether his own
@@ -693,7 +693,7 @@ pub fn fit(w: &World, i: usize, c: usize) -> f32 {
     let p = &w.people[i];
     let co = &w.coaches[c];
     let t = &p.player.personality.traits;
-    let a = co.ability();
+    let a = co.measured();
     let mut f = 1.0f32;
     // How he talks: an AI coach's manner on this player (coach voice).
     if you(w) != Some(c) {
@@ -876,7 +876,7 @@ pub(crate) fn week(w: &mut World, d: Date) {
                         if p.trust_in == b.coach {
                             b.trust = p.trust;
                         } else {
-                            let r = co.ability().relationships as f32;
+                            let r = co.measured().relationships as f32;
                             let fair = if p.mood_why == crate::world::people::Why::Role as u8 { -0.1 } else { 0.03 };
                             // Time together earns it: up to +0.12 after two
                             // years with him (the world measure, 2026-11-18:
@@ -886,7 +886,7 @@ pub(crate) fn week(w: &mut World, d: Date) {
                             let target = (0.5 + 0.15 * (r - 10.0) / 10.0 + fair + together).clamp(0.2, 0.85);
                             b.trust += 0.02 * contact.min(1.5) * (target - b.trust);
                         }
-                        let rel = rel_factor(co.ability().relationships)
+                        let rel = rel_factor(co.ability.relationships)
                             * if Some(c) == me { you_effort(world) } else { 1.0 };
                         let gain = GAIN * contact * b.fit * need * rel * open * speed * (1.0 - b.close);
                         let top = if b.hard() { 1.0 } else { TIME_TOP };
@@ -974,7 +974,7 @@ pub(crate) fn hard_moment(w: &mut World, id: u32, there: What, alone: What, up: 
             w.folk.bonds.waiting.push(Waiting { id, coach: c as u32, on: today, there, alone, up, down });
             continue;
         }
-        let a = w.coaches[c].ability();
+        let a = w.coaches[c].measured();
         let shows =
             (0.35 + 0.05 * (a.relationships - 10.0) - 0.02 * (w.coaches[c].personality.temper - 10.0)).clamp(0.1, 0.9);
         let key = (id as u64) << 20 ^ today.0 as u64;
@@ -1157,7 +1157,7 @@ pub(crate) fn graduation(w: &mut World, ids: &[u32]) {
             }
             let shows = Some(c) == me
                 || super::roll(w, 0xB04D_0020 ^ c as u64, id as u64)
-                    < (0.4 + 0.04 * (w.coaches[c].ability().relationships - 10.0)).clamp(0.1, 0.85);
+                    < (0.4 + 0.04 * (w.coaches[c].measured().relationships - 10.0)).clamp(0.1, 0.85);
             if shows {
                 moment(w, id, c, What::Graduation, 0.05);
             }

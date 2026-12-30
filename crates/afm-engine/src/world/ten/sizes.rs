@@ -10,11 +10,48 @@
 //! the flags the real NFL draws; one more point is worth the same anywhere.
 
 use super::super::coach::Group;
-use super::ATTRS;
+use super::{ATTRS, Attr};
 use crate::rng::clamp;
 
 /// An ordinary coach.
 pub const ORDINARY: f64 = 10.0;
+
+// ---- Two scales -----------------------------------------------------------------
+
+/// How much higher the world's formulas read a coach than his ten say. They
+/// were measured on worlds whose head coaches sat around 15 to 17, so on
+/// that scale nearly every man in the NFL was "OP" and nothing told a good
+/// one from an ordinary one. The ten put the ordinary head coach at 10 to
+/// 12; `measured` gives the older formulas the number they were sized on.
+/// Evaluation sat lower there, so it moves less.
+pub const MEASURED_OVER: f64 = 5.0;
+pub const MEASURED_OVER_EVALUATION: f64 = 3.0;
+/// Under this the two scales run together to 1.
+const LOW: f64 = 3.0;
+
+fn over(a: Attr) -> f64 {
+    if a == Attr::Evaluation { MEASURED_OVER_EVALUATION } else { MEASURED_OVER }
+}
+
+/// One of the ten as the world's formulas read it.
+pub fn measured(a: Attr, v: f64) -> f64 {
+    let up = over(a);
+    if v >= LOW { v + up } else { 1.0 + (v - 1.0) * (LOW + up - 1.0) / (LOW - 1.0) }
+}
+
+/// The way back: one of the ten from a number on the formulas' scale.
+pub fn from_measured(a: Attr, m: f64) -> f64 {
+    let up = over(a);
+    if m >= LOW + up { m - up } else { 1.0 + (m - 1.0) * (LOW - 1.0) / (LOW + up - 1.0) }
+}
+
+/// The same from a file of before the ten, where 20 was a wall the best
+/// stood at: its last three points open up again.
+pub fn from_file(a: Attr, m: f64) -> f64 {
+    let v = from_measured(a, m);
+    let top = 17.0 - over(a);
+    if v > top { top + (v - top) * 4.0 / 3.0 } else { v }
+}
 
 // ---- What the ten add up to ------------------------------------------------
 
@@ -36,9 +73,10 @@ pub fn misread(evaluation: f64) -> f64 {
 }
 
 /// The reader of players who misses as he does (`scouting::file::sharp`): a
-/// scout's rating moves a read 4% a point, his Evaluation one point of ten.
+/// scout's rating moves a read 4% a point, his Evaluation 9%. An FBS
+/// staff's usual 11 reads as well as its coaches always did (14.5).
 pub fn reads_as(evaluation: f64) -> f64 {
-    (1.4 - misread(evaluation)) / 0.04
+    (1.4 - 0.9 * misread(evaluation)) / 0.04
 }
 
 // ---- Relationships --------------------------------------------------------------

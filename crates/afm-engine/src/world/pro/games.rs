@@ -280,7 +280,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
         })
         .count();
     let tm = &w.nfl[t];
-    let ab = |c: Option<usize>| c.map(|c| *w.coaches[c].ability());
+    let ab = |c: Option<usize>| c.map(|c| w.coaches[c].measured());
     let hc = ab(head);
     let bench = Bench { head, oc: tm.oc, dc: tm.dc, tier: crate::world::coach::CoachTier::Nfl };
     let caller = |c: Option<usize>, slot: usize| bench.caller(w, c, Some(slot));
@@ -313,9 +313,10 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
         GameStaff {
             offense: caller(oc_call, inst.slot(crate::world::systems::Kind::Offense)),
             defense: caller(dc_call, inst.slot(crate::world::systems::Kind::Shell)),
-            game_management: hc.map_or(10.0, |a| a.game_management),
+            game_management: bench.manages(w),
             strictness: hc.map_or(10.0, |a| a.discipline),
             flags: 1.0,
+            advice: bench.advice(w),
             off_scheme: inst.offense(),
             front: inst.front(),
             shell: inst.shell(),

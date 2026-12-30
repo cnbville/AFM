@@ -5,9 +5,10 @@
 //!
 //! `cargo run --release --bin ten_check -- weeks`
 //!   how long 10 to 16 takes by how much of a week goes into one attribute.
-//! `... -- grow [men a position]`
+//! `... -- grow [men a position] [times]`
 //!   two years under a head coach with Player Development 5, 10 and 16: how
-//!   far starters of every position come at each level, both kinds of career.
+//!   far starters of every position come at each level, both kinds of career;
+//!   `times` reads another size of `sizes::GROWS` without a build.
 //! `... -- world <world file>`
 //!   the ten by level: head coaches, coordinators and position coaches beside
 //!   the typical head coach each effect is read against.
@@ -30,7 +31,7 @@ use afm_engine::game::{GameTeam, quick_game};
 use afm_engine::development::{SeasonContext, develop_season};
 use afm_engine::player::{Level, ProspectOptions, generate_prospect};
 use afm_engine::same::Same;
-use afm_engine::world::coach::{CoachTier, Role, level_ability};
+use afm_engine::world::coach::{CoachTier, Role};
 use afm_engine::world::data::Division;
 use afm_engine::world::seat::{Job, You};
 use afm_engine::world::ten::{Ability, Attr, archetype, archetype::Archetype, growth, sizes};
@@ -45,7 +46,7 @@ fn main() {
     let at = |k: usize| args.get(k).map(String::as_str);
     match (at(0), at(1)) {
         (Some("weeks"), _) => weeks(),
-        (Some("grow"), n) => grow(n.and_then(|x| x.parse().ok()).unwrap_or(400)),
+        (Some("grow"), n) => grow(n.and_then(|x| x.parse().ok()).unwrap_or(400), at(2).and_then(|x| x.parse().ok()).unwrap_or(1.0)),
         (Some("world"), Some(f)) => world(&open(f)),
         (Some("field"), Some(f)) => field(open(f), at(2).and_then(|x| x.parse().ok()).unwrap_or(1000), at(3).unwrap_or("fbs")),
         (Some("pull"), Some(f)) => pull(open(f), at(2).unwrap_or("South Carolina")),
@@ -98,16 +99,20 @@ fn weeks() {
 
 // ---- What Player Development comes to ---------------------------------------------------
 
-fn grow(men: u32) {
+/// The head coach the growth is read against: an FBS or NFL head coach's
+/// usual Player Development (`world`).
+const USUAL: f64 = 11.5;
+
+fn grow(men: u32, by: f64) {
     println!("Two years under one head coach, the overall of starters ({men} a position, every position but kickers and punters)");
     for open in [false, true] {
         println!("\n{} career", if open { "An Open development" } else { "A standard" });
-        for (label, from, level, tier) in [
-            ("High school, 15 to 17", 15, Level::HS, CoachTier::HighSchool),
-            ("College, 18 to 20", 18, Level::FBS, CoachTier::Fbs),
-            ("College, 20 to 22", 20, Level::FBS, CoachTier::Fbs),
-            ("NFL, 22 to 24", 22, Level::NFL, CoachTier::Nfl),
-            ("NFL, 26 to 28", 26, Level::NFL, CoachTier::Nfl),
+        for (label, from, level) in [
+            ("High school, 15 to 17", 15, Level::HS),
+            ("College, 18 to 20", 18, Level::FBS),
+            ("College, 20 to 22", 20, Level::FBS),
+            ("NFL, 22 to 24", 22, Level::NFL),
+            ("NFL, 26 to 28", 26, Level::NFL),
         ] {
             let at = |age: u32| if age < 18 { Level::HS } else if age < 22 { Level::FBS } else { Level::NFL };
             let marks = [5.0, 10.0, 15.0, 16.0];
@@ -133,7 +138,7 @@ fn grow(men: u32) {
                         let mut q = p.clone();
                         for y in 0..2 {
                             let mut c = SeasonContext::new(level, 12.0, PlayingTime::Starter);
-                            c.head = d - afm_engine::debug::typical_head(tier);
+                            c.head = by * (d - USUAL);
                             develop_season(&mut q, &c, &mut Rng::new(id ^ (y + 1)));
                         }
                         row[k + 1] = q.overall();
@@ -169,16 +174,12 @@ fn world(w: &World) {
             if men.is_empty() {
                 continue;
             }
-            println!(
-                "\n{tier:?} {who} ({}); a typical head coach reads {:.1}, a man on his staff {:.1}",
-                men.len(),
-                afm_engine::debug::typical_head(tier),
-                level_ability(tier).0
-            );
+            println!("\n{tier:?} {who} ({}); beside each what its effects are read against", men.len());
             for a in Attr::ALL {
                 let v: Vec<f64> = men.iter().map(|m| m.get(a)).collect();
                 let top = v.iter().filter(|x| **x >= 16.0).count() as f64 / v.len() as f64;
-                println!("  {:<20} {:>5.1} ({:.1})  {:>3.0}%", a.name(), mean(&v), sd(&v), 100.0 * top);
+                let usual = afm_engine::debug::usual_head(w, tier, a);
+                println!("  {:<20} {:>5.1} ({:.1})  {:>3.0}%  {usual:>5.1}", a.name(), mean(&v), sd(&v), 100.0 * top);
             }
         }
     }

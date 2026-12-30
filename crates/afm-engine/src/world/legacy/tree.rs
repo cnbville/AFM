@@ -345,7 +345,7 @@ pub fn set_grow(w: &mut World, coach: usize, grow: Option<Grow>) {
 pub(crate) fn season(w: &mut World) {
     let Some((me, _)) = super::you(w) else { return };
     let job = w.coaches[me].job.map(|j| j.employer);
-    let mine = *w.coaches[me].ability();
+    let mine = w.coaches[me].ability;
     let circle = w.coaches[me].contacts;
     // A name made on your staff shows as far as the trade sees your level
     // (coach standing reads the résumé).
@@ -359,7 +359,7 @@ pub(crate) fn season(w: &mut World) {
         let co = &mut w.coaches[c];
         // Toward your strengths, faster with a better teacher (you) and a
         // younger learner, never past his ceiling.
-        let pace = 0.05 * (mine.development / 20.0) * if co.age < 40 { 1.2 } else { 0.8 };
+        let pace = 0.05 * (mine.development / 15.0) * if co.age < 40 { 1.2 } else { 0.8 };
         let cap = co.learning_ceiling;
         let pull = |x: &mut f64, to: f64, extra: f64| {
             let gain = pace * (to - *x).max(0.0) + extra;

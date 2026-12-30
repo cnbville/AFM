@@ -2578,7 +2578,7 @@ fn camp(w: &mut World, d: Date) {
             physical,
             medical,
             diet: team.map_or(0.0, |t| reads[t].2[tier]),
-            head: team.map_or(0.0, |t| super::ten::develops(&w.coaches, w.nfl[t].head_coach, super::coach::CoachTier::Nfl)),
+            head: team.map_or(0.0, |t| w.usual.develops(&w.coaches, w.nfl[t].head_coach, super::coach::CoachTier::Nfl)),
             physical_coaching,
             strength_dev,
             focus: focus.get(&i).map(|x| x.0),

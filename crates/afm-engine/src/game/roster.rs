@@ -540,6 +540,14 @@ pub struct Staff {
     /// (1): its head coach's Discipline (`world::ten::sizes::flags`).
     #[serde(default = "one")]
     pub flags: f64,
+    /// How often the advice on its sideline is right in a hard decision:
+    /// its head coach's Game Management (`world::ten::sizes::advice_right`).
+    #[serde(default = "advice")]
+    pub advice: f64,
+}
+
+pub(crate) fn advice() -> f64 {
+    crate::world::ten::sizes::advice_right(crate::world::ten::sizes::ORDINARY)
 }
 
 fn one() -> f64 {
@@ -589,6 +597,7 @@ impl Staff {
             option: Default::default(),
             head: None,
             flags: 1.0,
+            advice: advice(),
         }
     }
 

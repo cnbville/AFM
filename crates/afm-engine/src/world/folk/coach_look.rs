@@ -128,7 +128,7 @@ pub fn facet_index(key: &str) -> Option<usize> {
 /// A coach's true rating for a facet (the read's centre).
 pub(crate) fn truth(w: &World, c: usize, f: usize) -> f64 {
     let co = &w.coaches[c];
-    FACETS.get(f).map_or(co.personality.ambition, |&a| co.ability().get(a))
+    FACETS.get(f).map_or(co.personality.ambition, |&a| co.ability.get(a))
 }
 
 /// How much of his teaching his job shows on film: a position coach's room
@@ -306,7 +306,7 @@ fn ceiling_read(w: &World, x: &Ctx, c: usize) -> (f64, f64, f64) {
     let e = (0..FACETS.len()).map(|f| evidence(w, x, c, f).0).sum::<f64>() / FACETS.len() as f64 * 0.5;
     let half = width(e) / 2.0;
     let mid = co.ceiling() + lean(w, c, 40) * half * 0.6;
-    let a = co.ability();
+    let a = &co.ability;
     let best = {
         let mut t = a.parts();
         t.sort_by(|x, y| y.same_cmp(x));
@@ -446,7 +446,7 @@ pub fn ask_around(w: &mut World, c: usize) -> Result<String, String> {
     }
     look_mut(w, c).talk += 1.0;
     let co = &w.coaches[c];
-    let a = co.ability();
+    let a = co.measured();
     let n = super::roll(w, 0xA5C1 ^ w.today.0 as u64, c as u64);
     // What they say leans on the truth, through the usual noise of people.
     let rel = a.relationships + 3.0 * (n - 0.5);

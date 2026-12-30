@@ -3304,7 +3304,7 @@ pub(crate) fn expect_parts(w: &World, s: &Scene, code: u32) -> Option<Expected> 
 /// (`expect`; `stay_seen`).
 pub(crate) fn staff_eye(w: &World, i: usize) -> (f32, Option<usize>) {
     let adviser = position_coach_now(w, i);
-    let rel = adviser.map_or(9.0, |c| w.coaches[c].ability().relationships) as f32;
+    let rel = adviser.map_or(9.0, |c| w.coaches[c].measured().relationships) as f32;
     let you = w.your_ability().map_or(10.0, |a| a.relationships) as f32;
     let known = w.folk.mine.since.map_or(0, |d| d.days_to(w.today)) as f32 / 180.0;
     let q = (0.45 * rel / 20.0 + 0.35 * you / 20.0 + 0.2 * known.min(1.0)).clamp(0.1, 1.0);
@@ -6059,7 +6059,7 @@ pub(crate) fn hold_one(w: &World, s: &Scene) -> Option<HoldOne> {
 /// follow-up it read the last row of his `college_staff`, last season's
 /// coach (a transfer's old school's; nobody for a freshman).
 fn position_coach_rel(w: &World, i: usize) -> f64 {
-    position_coach_now(w, i).map_or(9.0, |c| w.coaches[c].ability().relationships)
+    position_coach_now(w, i).map_or(9.0, |c| w.coaches[c].measured().relationships)
 }
 
 /// The man covering an empty position coach's seat, when he isn't a

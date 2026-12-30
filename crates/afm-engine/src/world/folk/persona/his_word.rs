@@ -165,7 +165,7 @@ pub(crate) fn push(w: &World, coach: usize, kid: u32, i: usize) -> f64 {
     }) else {
         return 0.0;
     };
-    let skill = ((w.coaches[coach].ability().recruiting() - 1.0) / 19.0).clamp(0.0, 1.0);
+    let skill = ((w.coaches[coach].measured().recruiting() - 1.0) / 19.0).clamp(0.0, 1.0);
     let bond = if x.early {
         1.0
     } else {

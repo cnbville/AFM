@@ -27,7 +27,7 @@ fn an_analysts_standing_moves_with_his_staffs_seasons() {
     let mut rng = Rng::new(11);
     let mut c = generate_coach(0, "Test Analyst".into(), Ethnicity::White, CoachTier::Fbs, 28, &mut rng);
     c.reputation = 3.0;
-    let shown = c.ability().head_coach_value();
+    let shown = c.measured().head_coach_value();
     for _ in 0..8 {
         c.junior_reputation(0.0, crate::world::coach::Seen::TOP);
     }

@@ -1968,7 +1968,7 @@ pub(crate) fn squad_team(
     let level = crate::calendar::Level::HighSchool;
     let guide = super::guide::team_guidelines(w, coach, oc, dc, level, seat);
     let inst = stored.unwrap_or_else(|| school_install(w, h, seat));
-    let ab = coach.map(|c| *w.coaches[c].ability());
+    let ab = coach.map(|c| w.coaches[c].measured());
     let aware = players.iter().map(|p| p.a(crate::attributes::Attr::FootballIq)).sum::<f64>() / players.len() as f64;
     let bench = Bench { head: coach, oc, dc, tier: super::coach::CoachTier::HighSchool };
     let offense = bench.caller(w, oc, Some(inst.slot(super::systems::Kind::Offense)));
@@ -1979,9 +1979,10 @@ pub(crate) fn squad_team(
         crate::game::Staff {
             offense,
             defense: bench.caller(w, dc, Some(inst.slot(super::systems::Kind::Shell))),
-            game_management: ab.map_or(9.0, |a| a.game_management),
+            game_management: bench.manages(w),
             strictness: ab.map_or(10.0, |a| a.discipline),
             flags: 1.0,
+            advice: bench.advice(w),
             off_scheme: inst.offense(),
             front: inst.front(),
             shell: inst.shell(),

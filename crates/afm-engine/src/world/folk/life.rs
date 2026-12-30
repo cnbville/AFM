@@ -580,7 +580,7 @@ pub(crate) fn staff_hears(w: &mut World, i: usize, e: Event, d: Date, board: &st
         return;
     }
     let Some(man) = crate::world::scouting::dept::recruiter_for(w, j, i) else { return };
-    let ear = 0.25 + 0.03 * (w.coaches[man].ability().relationships - 10.0) + if committed { 0.3 } else { 0.0 };
+    let ear = 0.25 + 0.03 * (w.coaches[man].measured().relationships - 10.0) + if committed { 0.3 } else { 0.0 };
     if super::roll(w, 0x11FD ^ d.0 as u64, id as u64) >= ear.clamp(0.05, 0.9) {
         return;
     }

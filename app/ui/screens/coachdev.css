@@ -21,7 +21,7 @@
 
 /* The chart. */
 .cd-radar { --cd-gold: #f7c561; position: relative; width: 100%; max-width: 760px; margin: 0 auto; }
-.cd-radar svg:first-child { display: block; width: 100%; height: auto; overflow: visible; }
+.cd-radar > svg { display: block; width: 100%; height: auto; overflow: visible; }
 .cd-web { fill: none; stroke: var(--hair); stroke-width: 1; }
 .cd-web.mid { stroke: var(--fill-3); }
 .cd-axis { stroke: var(--hair); stroke-width: 1; }

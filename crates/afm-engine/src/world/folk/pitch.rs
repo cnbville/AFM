@@ -503,7 +503,7 @@ fn shown(w: &World, t: &Talk, g: Group, truth: Took) -> Took {
 /// people rating, or the coach's when your staff has the talk.
 fn catches(w: &World, coach: Option<usize>, salt: u64) -> bool {
     let r = match coach {
-        Some(c) => w.coaches[c].ability().relationships,
+        Some(c) => w.coaches[c].measured().relationships,
         None => w.your_ability().map_or(10.0, |a| a.relationships),
     };
     let p = CATCH.0 + (CATCH.1 - CATCH.0) * ((r - 1.0) / 19.0).clamp(0.0, 1.0);
@@ -2349,7 +2349,7 @@ pub(crate) fn hand_pitch(w: &World, s: &Scene) -> Option<HandPitch> {
     let read = |key: &str| {
         let c = caller?;
         if is_you {
-            let a = w.coaches[c].ability();
+            let a = w.coaches[c].measured();
             return Some(own(if key == "evaluation" { a.evaluation } else { a.relationships }));
         }
         crate::world::staff_read::coach_read(w, c, key)

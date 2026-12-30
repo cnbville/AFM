@@ -265,7 +265,7 @@ fn boarding_intake(
                 pull *= clamp(1.0 - p.family.decider_wants.close_to_home * miles / BOARDING_MILES, 0.3, 1.0);
                 if let Some(c) = cur.coach {
                     let coach = &w.coaches[c];
-                    if coach.ability().relationships >= 13.0 && super::staff::hs_standing(w, c) >= 11.0 {
+                    if coach.measured().relationships >= 13.0 && super::staff::hs_standing(w, c) >= 11.0 {
                         pull *= 0.35;
                     }
                 }
@@ -8958,7 +8958,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                             // who goes at the man.
                             + prog.head_coach.map_or(0.0, |c| super::folk::persona::manner::recruit_fit(w, c, p));
                         let pc_skill =
-                            prog.position_coaches[group as usize].map_or(9.0, |c| w.coaches[c].ability().relationships);
+                            prog.position_coaches[group as usize].map_or(9.0, |c| w.coaches[c].measured().relationships);
                         // Most of a staff's recruiting time goes to the kids
                         // it can drive to, its own state's first (fix list
                         // 2.5, lane RW4).
@@ -12180,7 +12180,7 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
             .iter()
             .map(|p| {
                 p.head_coach
-                    .map_or(1.0, |c| clamp(1.0 - 0.03 * (w.coaches[c].ability().relationships - 10.0), 0.75, 1.25))
+                    .map_or(1.0, |c| clamp(1.0 - 0.03 * (w.coaches[c].measured().relationships - 10.0), 0.75, 1.25))
             })
             .collect();
         // Your own program (lane 10): the players you sat down with get

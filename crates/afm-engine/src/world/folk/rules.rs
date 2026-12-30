@@ -393,7 +393,7 @@ pub fn standard(level: Level) -> Rulebook {
 /// rules and how strict; structure in his style adds more.
 pub fn ai_book(w: &World, coach: usize, level: Level) -> Rulebook {
     let co = &w.coaches[coach];
-    let d = co.ability().discipline;
+    let d = co.measured().discipline;
     let strict = if d >= 14.0 {
         3
     } else if d >= 9.0 {
@@ -626,7 +626,7 @@ fn team_week(w: &World, t: Team, d: Date, seat: Option<Team>, year: i32) -> Vec<
     if kinds.is_empty() {
         return acts;
     }
-    let disc = coach.map_or(10.0, |c| w.coaches[c].ability().discipline);
+    let disc = coach.map_or(10.0, |c| w.coaches[c].measured().discipline);
     let see = (0.45 + 0.025 * disc as f32).clamp(0.4, 0.95);
     let room = talks::team_mood(w, t);
     let base = rules_base(level);
@@ -790,7 +790,7 @@ fn your_week(w: &mut World, d: Date) {
     // How much your staff sees (topic 8): your discipline and the position
     // coaches' relationships.
     let you =
-        w.career.as_ref().map(|c| c.coach).and_then(|c| w.coaches.get(c)).map_or(10.0, |c| c.ability().discipline);
+        w.career.as_ref().map(|c| c.coach).and_then(|c| w.coaches.get(c)).map_or(10.0, |c| c.ability.discipline);
     let see = (0.45 + 0.025 * you as f32).clamp(0.4, 0.95);
     stranded(w, team, d);
     let open = w.folk.cases.len();

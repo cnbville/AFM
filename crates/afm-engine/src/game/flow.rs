@@ -12061,9 +12061,8 @@ impl<'a> Game<'a> {
     /// head coach's Game Management (`ten::sizes::advice_right`), one draw a
     /// play.
     fn advice_right(&self, team: usize) -> bool {
-        let gm = self.sides[team].team.staff.game_management;
         let mut nr = Rng::new((self.s.seed as u32) ^ self.n.wrapping_mul(0x2C1B_3C6D) ^ 0xA5A5);
-        nr.chance(crate::world::ten::sizes::advice_right(gm))
+        nr.chance(self.sides[team].team.staff.advice)
     }
 
     /// The win chances your staff hands you: the best choice first when its
@@ -12458,7 +12457,7 @@ impl<'a> Game<'a> {
         // On your sideline it is the advice on your screen, right as often as
         // every other (`ten::sizes::advice_right`).
         let acc = if self.user_is(against) {
-            crate::world::ten::sizes::advice_right(gm)
+            self.sides[against].team.staff.advice
         } else {
             clamp(0.80 + 0.025 * (gm - super::rules::coach_norm(self.rules().level)), 0.55, 0.92)
         };

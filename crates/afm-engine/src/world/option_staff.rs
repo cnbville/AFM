@@ -317,7 +317,7 @@ fn learned(w: &mut World, c: usize, f: Flavor) {
 /// A common offense as his own in the option's place, the one he knows
 /// best: he has run it all along.
 fn never_had(w: &mut World, c: usize) {
-    let (scheme, seed) = (w.coaches[c].ability().scheme, w.options.seed as u64);
+    let (scheme, seed) = (w.coaches[c].measured().scheme, w.options.seed as u64);
     let best = usual(&w.coaches[c].systems);
     let s = &mut w.coaches[c].systems;
     s.know[best] = s.know[best].max(s.know[OPTION_SLOT]);
@@ -577,7 +577,7 @@ pub(crate) fn after_load(w: &mut World) {
         if w.coaches[c].retired || w.coaches[c].systems.know[OPTION_SLOT] > 0.0 {
             continue;
         }
-        let scheme = w.coaches[c].ability().scheme;
+        let scheme = w.coaches[c].measured().scheme;
         w.coaches[c].systems.know[OPTION_SLOT] = a_little(c, scheme, seed);
     }
     let fresh = super::systems::system_norms(w);

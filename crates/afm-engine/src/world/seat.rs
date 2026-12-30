@@ -2114,7 +2114,7 @@ impl World {
     /// Your own ratings: you see them (people topic 15); nobody else's.
     pub fn your_ability(&self) -> Option<&super::coach::Ability> {
         let c = self.career.as_ref()?;
-        self.coaches.get(c.coach).map(|co| co.ability())
+        self.coaches.get(c.coach).map(|co| &co.ability)
     }
 
     /// The plays you call yourself.
@@ -2231,6 +2231,7 @@ impl World {
         super::room_read::after_load(self);
         // What a first college season adds to a kid's film (lane RR1).
         super::spot_room::after_load(self);
+        super::ten::usual::after_load(self);
         // A portal market from before lane RR2 reads its public rooms.
         super::recruiting::market_after_load(self);
         // A file from before lane RW2 reads each program's pipeline and head

@@ -629,7 +629,7 @@ pub fn generate_coach_as(
     let people = part(rng, 3.0);
     let mut contacts = clamp(core - 1.0 + rng.normal(0.0, 3.0), 1.0, 20.0);
     let relationships = clamp(0.5 * (part(rng, 2.5) + people), 1.0, 20.0);
-    let mut ability = Ability::from([
+    let drawn_ten = [
         // His eye is mostly his own, at any level.
         10.0 + 0.6 * (core - 10.0) + 2.9 * super::season::key_normal(0xE7A1, id as u64),
         relationships,
@@ -641,7 +641,10 @@ pub fn generate_coach_as(
         near(game_management, 0xAD15),
         game_management,
         discipline,
-    ]);
+    ];
+    // Drawn on the scale the levels were sized on.
+    let on_ten = |a: Attr, m: f64| clamp(super::ten::sizes::from_measured(a, m), 1.0, 20.0);
+    let mut ability = Ability::from(std::array::from_fn(|k| on_ten(Attr::ALL[k], drawn_ten[k])));
     if ex_pro {
         // A former pro knows people and the game, but teaching is its own skill.
         contacts = clamp(contacts + rng.range(3.0, 6.0), 1.0, 20.0);
@@ -652,10 +655,11 @@ pub fn generate_coach_as(
         loyalty: clamp(rng.normal(10.0, 3.5), 1.0, 20.0),
         temper: clamp(rng.normal(10.0, 3.5), 1.0, 20.0),
     };
-    let learning_ceiling = clamp(core + rng.normal(2.0, 2.0) - (age as f64 - 30.0).max(0.0) * 0.05, 1.0, 20.0);
+    let top = core + rng.normal(2.0, 2.0) - (age as f64 - 30.0).max(0.0) * 0.05;
+    let learning_ceiling = on_ten(Attr::Development, top);
     // Reputation starts near what he looks like on paper, with plenty of
     // error, as the trade sees work at his level (`Seen`).
-    let local = ability.head_coach_value() + rng.normal(0.0, 2.0) + if ex_pro { 1.0 } else { 0.0 };
+    let local = ability.measured().head_coach_value() + rng.normal(0.0, 2.0) + if ex_pro { 1.0 } else { 0.0 };
     let reputation = clamp(seen_at(tier).up(local), 1.0, 20.0);
     // Sharpness fades from the late 50s, earlier for some and later for
     // others, at his own pace (11.14; proposed, not confirmed: onset about
@@ -745,14 +749,17 @@ impl Coach {
         }
     }
 
-    /// Development quality he gives one position group, 1-20, as a head coach
-    /// who also teaches it himself (high school) or with coordinators.
+    /// Development quality he gives one position group, on the scale the
+    /// growth sums read (`measured`), as a head coach who also teaches it
+    /// himself (high school) or with coordinators.
     pub(crate) fn teaching(&self, g: Group) -> f64 {
-        clamp(self.ability.development + super::ten::sizes::familiar(self.came_up, g), 1.0, 20.0)
+        (self.measured().development + super::ten::sizes::familiar(self.came_up, g)).max(1.0)
     }
 
-    pub(crate) fn ability(&self) -> &Ability {
-        &self.ability
+    /// His ten as the world's formulas read a coach (`ten::sizes::measured`).
+    /// The numbers themselves, 1-20, are the field `ability`.
+    pub(crate) fn measured(&self) -> Ability {
+        self.ability.measured()
     }
 
     /// Whether he is the user's own coach.
@@ -771,13 +778,14 @@ impl Coach {
 
     /// Sets his Player Development so that he teaches a room this well.
     pub(crate) fn set_teaching(&mut self, g: Group, v: f64) {
-        self.ability.development = clamp(v - super::ten::sizes::familiar(self.came_up, g), 1.0, 20.0);
+        let m = v - super::ten::sizes::familiar(self.came_up, g);
+        self.ability.set(Attr::Development, super::ten::sizes::from_measured(Attr::Development, m));
     }
 
-    /// How well he calls plays, 1-20: his Scheme (`world/season.rs`,
-    /// `coach_caller`).
+    /// How well he calls plays: his Scheme as the formulas read it
+    /// (`measured`).
     pub fn calling(&self) -> f64 {
-        self.ability.calling()
+        self.measured().calling()
     }
 
     /// The junior post he holds now (C36).
@@ -797,9 +805,10 @@ impl Coach {
         self.systems.know
     }
 
-    /// His eye for players and coaches (section 7, topic 14): Evaluation.
+    /// His eye for players and coaches (section 7, topic 14): Evaluation as
+    /// the formulas read it (`measured`).
     pub fn evaluation(&self) -> f64 {
-        self.ability.evaluation
+        self.measured().evaluation
     }
 
     /// His coaching style (tendencies, "Your coaching style"). An AI coach's

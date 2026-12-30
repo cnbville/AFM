@@ -1122,7 +1122,7 @@ pub fn day(w: &mut World, d: Date) {
 /// schools. Proposed, not confirmed.
 pub fn ai(w: &World, c: usize) -> Manner {
     let co = &w.coaches[c];
-    let a = co.ability();
+    let a = co.measured();
     let (mean, _) = crate::world::coach::level_ability(level_of(w, co));
     let zl = |v: f64| ((v - mean) / 10.0) as f32;
     let t = z(co.personality.temper);

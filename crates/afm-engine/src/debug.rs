@@ -78,7 +78,7 @@ pub fn alumnus_visibility(a: &crate::world::Alumnus) -> f64 {
 
 /// A coach's hidden ability.
 pub fn coach_ability(c: &crate::world::coach::Coach) -> crate::world::coach::Ability {
-    *c.ability()
+    c.ability
 }
 
 /// How well he teaches a position group, 1-20.
@@ -101,10 +101,10 @@ pub fn job_tier(w: &World, j: &crate::world::coach::Job) -> crate::world::coach:
     crate::world::staff::employer_tier(w, j.employer)
 }
 
-/// The typical head coach a level's effects are read against
-/// (`ten::typical_head`).
-pub fn typical_head(t: crate::world::coach::CoachTier) -> f64 {
-    crate::world::ten::typical_head(t)
+/// What a level's head coaches usually are in one of the ten
+/// (`ten::usual`).
+pub fn usual_head(w: &World, t: crate::world::coach::CoachTier, a: crate::world::ten::Attr) -> f64 {
+    w.usual.head(t, a)
 }
 
 /// A coach's hidden sportsmanship (dynasty item 3), 1-20.

@@ -543,7 +543,7 @@ pub fn fire(w: &mut World, c: usize, why: &'static str) -> String {
         _ => None,
     };
     let off = job.role.offense();
-    let rel = w.coaches[c].ability().relationships;
+    let rel = w.coaches[c].measured().relationships;
     let grew = w.coaches[c].units.iter().map(|u| u.growth_read()).sum::<f64>() / 8.0;
     let liked = (rel - 10.0) / 10.0 + 0.5 * grew;
     let roster = team.roster(w);
@@ -932,7 +932,7 @@ pub fn role_from(code: u64) -> Role {
 /// he coaches. Returns the read the interview gives (1-20).
 fn interview_read(w: &World, c: usize, role: Role) -> f32 {
     let co = &w.coaches[c];
-    let a = co.ability();
+    let a = co.measured();
     let real = match role {
         Role::PositionCoach(g) => co.teaching(g),
         _ => 0.5 * a.scheme + 0.5 * a.development,
@@ -945,7 +945,7 @@ fn interview_read(w: &World, c: usize, role: Role) -> f32 {
 /// still reads better than he is, except on what he wants.
 fn interview_facet(w: &World, c: usize, f: usize) -> f32 {
     let co = &w.coaches[c];
-    let a = co.ability();
+    let a = co.measured();
     let talker = if f == super::coach_look::AMBITION {
         0.0
     } else {
@@ -1016,7 +1016,7 @@ fn interview_answer(w: &mut World, s: &mut Scene, code: u32) {
     let name = w.coaches[c].name.clone();
     let read = interview_read(w, c, role);
     let co = &w.coaches[c];
-    let a = *co.ability();
+    let a = co.measured();
     let text = match code {
         60 => {
             let mut t = if read >= 13.0 {

@@ -3384,7 +3384,7 @@ pub(crate) fn bowl_practices(w: &mut World, date: Date) {
         .iter()
         .map(|&(t, _)| {
             let prog = &w.programs[t];
-            let hc = prog.head_coach.map_or(9.0, |c| w.coaches[c].ability().head_coach_value());
+            let hc = prog.head_coach.map_or(9.0, |c| w.coaches[c].measured().head_coach_value());
             (t, hc)
         })
         .collect();

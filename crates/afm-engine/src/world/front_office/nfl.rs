@@ -417,7 +417,7 @@ fn offer_score(w: &World, i: usize, o: &Offer, ideal: &Ideal, own: Option<usize>
     if !visited {
         return s;
     }
-    let rel = w.career.as_ref().map_or(10.0, |c| w.coaches[c.coach].ability().relationships);
+    let rel = w.career.as_ref().map_or(10.0, |c| w.coaches[c.coach].ability.relationships);
     s * (1.0 + 0.03 * clamp((rel - 4.0) / 16.0, 0.0, 1.0))
 }
 

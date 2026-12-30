@@ -617,7 +617,7 @@ pub fn trust_part(w: &World, i: usize, h: Hearer) -> f64 {
                 .unwrap_or(0.0);
             // A family that runs it reads you warier than the boy does.
             let family = if ear == Ear::Decider { -0.03 } else { 0.0 };
-            let rel = you(w).map_or(10.0, |c| w.coaches[c].ability().relationships);
+            let rel = you(w).map_or(10.0, |c| w.coaches[c].ability.relationships);
             // The trail's name is what a stranger reads; a family that
             // knows you reads you from its own memory (Ground, GR62).
             let name = crate::world::ground::stores::family_name(w, i).unwrap_or_else(|| w.folk.mine.name(Name::Trail));

@@ -372,7 +372,7 @@ fn new_coach_for(w: &mut World, tier: CoachTier, age: u32, pool: CoachPool, want
     let c = &mut w.coaches[id];
     c.sportsmanship =
         clamp(10.0 + 3.5 * super::season::key_normal(w.options.seed as u64 ^ 0x5B0C, id as u64), 1.0, 20.0);
-    c.systems = super::systems::draw(id, c.came_up, c.ability.scheme, w.options.seed as u64);
+    c.systems = super::systems::draw(id, c.came_up, c.measured().scheme, w.options.seed as u64);
     super::option_staff::grew_up(w, id, want);
     id
 }
@@ -837,7 +837,7 @@ pub(crate) fn staff_everyone(w: &mut World) {
 
 /// How well a coach runs one side of the ball, 1-20: his teaching there and his scheme.
 pub(crate) fn side_quality(c: &Coach, offense: bool) -> f64 {
-    let a = c.ability();
+    let a = c.measured();
     let groups: Vec<f64> = Group::ALL
         .iter()
         .filter(|g| g.offense() == offense && **g != Group::Specialists)
@@ -848,10 +848,10 @@ pub(crate) fn side_quality(c: &Coach, offense: bool) -> f64 {
 
 /// What NFL team `t`'s staff teaches its players, 1-20: its staff rating
 /// with the head coach's own part at the league's typical man's, since his
-/// Player Development counts on its own (`ten::develops`).
+/// Player Development counts on its own (`ten::usual`).
 pub(crate) fn nfl_teaching(w: &World, t: usize) -> f64 {
     let own = w.nfl[t].head_coach.map_or(0.0, |h| {
-        w.coaches[h].ability().head_coach_value() - super::ten::typical_head(CoachTier::Nfl)
+        w.coaches[h].measured().head_coach_value() - super::ten::measured_head(CoachTier::Nfl)
     });
     clamp(w.nfl[t].coaching - 0.5 * own, 1.0, 20.0)
 }
@@ -866,7 +866,7 @@ pub(crate) fn set_nfl_coaching(w: &mut World) {
         let Some(h) = team.head_coach else { continue };
         let side = |c: Option<usize>, off: bool| c.map_or(11.0, |c| side_quality(&w.coaches[c], off));
         let q =
-            0.5 * w.coaches[h].ability().head_coach_value() + 0.25 * side(team.oc, true) + 0.25 * side(team.dc, false);
+            0.5 * w.coaches[h].measured().head_coach_value() + 0.25 * side(team.oc, true) + 0.25 * side(team.dc, false);
         let since = w.coaches[h].job.map_or(year, |j| j.since);
         w.nfl[t].coaching = clamp(q, 1.0, 20.0);
         w.nfl[t].staff_years = (year - since).max(0) as u32;
@@ -1467,7 +1467,7 @@ fn pull_parts(w: &World, c: usize, o: Opening, job: Job, offer: f64, eye: Eye) -
     parts.push((0.05 * (offer / now).same_ln(), say("a big raise")));
     // The NFL: the top of the profession for the ambitious. A gifted
     // recruiter gives up his edge there; an NFL man who hates recruiting stays.
-    let recruiter = (coach.ability().recruiting() - 10.0) / 10.0;
+    let recruiter = (coach.measured().recruiting() - 10.0) / 10.0;
     if to_nfl && !from_nfl {
         parts.push((0.04 * a - 0.02 * recruiter, say("the NFL, where he always wanted to coach")));
         // A national champion has nothing left to prove in college; the
@@ -3110,7 +3110,7 @@ const BRING_SHARE: f64 = 0.85;
 /// calling, a position coach his teaching of the room with his recruiting
 /// (proposed, not confirmed: 60/40 and 75/25).
 pub(crate) fn staff_worth(c: &Coach, role: Role) -> f64 {
-    let a = c.ability();
+    let a = c.measured();
     match role {
         Role::OffensiveCoordinator => 0.6 * side_quality(c, true) + 0.4 * c.calling(),
         Role::DefensiveCoordinator => 0.6 * side_quality(c, false) + 0.4 * c.calling(),
@@ -4277,7 +4277,7 @@ pub(crate) fn age_coaches(w: &mut World) {
             }),
             _ => None,
         };
-        let mentor = head.map(|h| (*w.coaches[h].ability(), w.coaches[h].contacts));
+        let mentor = head.map(|h| (w.coaches[h].measured(), w.coaches[h].contacts));
         let mut rng = w.rng.fork();
         w.coaches[c].age_one_year(mentor.as_ref().map(|m| (&m.0, m.1)), &mut rng);
         // His head coach's systems rub off on him (S2).
@@ -5676,7 +5676,7 @@ pub(crate) fn take_seat_with(
     if let Role::PositionCoach(g) = role {
         c.came_up = g;
     }
-    c.systems = super::systems::draw(id, c.came_up, c.ability.scheme, w.options.seed as u64);
+    c.systems = super::systems::draw(id, c.came_up, c.measured().scheme, w.options.seed as u64);
     w.coaches.push(c);
     if let Some(e) = employer {
         hire(w, id, e, role);

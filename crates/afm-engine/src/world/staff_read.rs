@@ -280,7 +280,7 @@ fn calls(w: &World, team: Team, c: usize) -> Option<bool> {
 
 /// A coach's rating by facet key (the read's truth): one of the ten.
 fn coach_truth(w: &World, c: usize, key: &str) -> Option<f64> {
-    Some(w.coaches.get(c)?.ability().get(Attr::by_key(key)?))
+    Some(w.coaches.get(c)?.ability.get(Attr::by_key(key)?))
 }
 
 /// The fixed code a coach's facet is snapshotted under. Codes below 32 are

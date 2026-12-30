@@ -164,8 +164,8 @@ pub fn keyed_personnel(w: &World, prog: usize) -> Vec<Personnel> {
 /// Relationships for the character side.
 fn coach_reader(w: &World, c: usize, job: String) -> Reader {
     let co = &w.coaches[c];
-    let a = co.ability();
-    let eye = crate::world::ten::sizes::reads_as(co.evaluation());
+    let a = co.measured();
+    let eye = crate::world::ten::sizes::reads_as(co.ability.evaluation);
     Reader {
         key: co.id as u64 ^ 0xC0AC_0000,
         name: co.name.clone(),

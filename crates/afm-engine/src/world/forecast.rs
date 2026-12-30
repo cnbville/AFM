@@ -160,7 +160,7 @@ fn coaching_now(w: &World, i: usize, kept: Option<&SeasonContext>) -> (Level, f6
         }
         Some(super::folk::Team::Nfl(t)) => (Level::NFL, if t < w.nfl.len() { super::staff::nfl_teaching(w, t) } else { 6.0 }),
         Some(super::folk::Team::High(h)) => {
-            let teach = super::ten::typical_head(super::coach::CoachTier::HighSchool);
+            let teach = super::ten::measured_head(super::coach::CoachTier::HighSchool);
             let c = match w.hs_staff_teaching(h, group) {
                 Some(staff) => 0.6 * teach + 0.4 * staff,
                 None => kept.map_or(teach, |k| k.coaching),
@@ -172,15 +172,15 @@ fn coaching_now(w: &World, i: usize, kept: Option<&SeasonContext>) -> (Level, f6
 }
 
 /// Your team's head coach's Player Development over the level's typical one
-/// (`ten::develops`).
+/// (`ten::usual`).
 fn head_now(w: &World) -> Option<f64> {
     use super::coach::CoachTier;
     Some(match super::folk::Team::seat(w)? {
         super::folk::Team::College(c) => {
-            super::ten::develops(&w.coaches, w.programs[c].head_coach, super::staff::tier_of(w.programs[c].division))
+            w.usual.develops(&w.coaches, w.programs[c].head_coach, super::staff::tier_of(w.programs[c].division))
         }
-        super::folk::Team::High(h) => super::ten::develops(&w.coaches, w.high_schools[h].coach, CoachTier::HighSchool),
-        super::folk::Team::Nfl(t) => super::ten::develops(&w.coaches, w.nfl.get(t)?.head_coach, CoachTier::Nfl),
+        super::folk::Team::High(h) => w.usual.develops(&w.coaches, w.high_schools[h].coach, CoachTier::HighSchool),
+        super::folk::Team::Nfl(t) => w.usual.develops(&w.coaches, w.nfl.get(t)?.head_coach, CoachTier::Nfl),
         _ => return None,
     })
 }

@@ -1369,8 +1369,9 @@ fn side(w: &World, k: u8, fr: usize, year: i32) -> Option<Side> {
     staff.offense = bench.caller(w, bench.oc, None);
     staff.defense = bench.caller(w, bench.dc, None);
     if let Some(h) = hc {
-        let a = w.coaches[h].ability();
-        staff.game_management = a.game_management;
+        let a = w.coaches[h].measured();
+        staff.game_management = bench.manages(w);
+        staff.advice = bench.advice(w);
         staff.strictness = a.discipline;
         staff.sportsmanship = w.coaches[h].sportsmanship;
         staff.style = w.coaches[h].style();

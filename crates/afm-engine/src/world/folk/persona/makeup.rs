@@ -309,7 +309,7 @@ fn kin(w: &World, him: Them, k: u8) -> Makeup {
 
 fn coach(w: &World, c: usize, him: Them) -> Makeup {
     let co = &w.coaches[c];
-    let a = co.ability();
+    let a = co.measured();
     let pe = &co.personality;
     Makeup {
         temper: pe.temper,

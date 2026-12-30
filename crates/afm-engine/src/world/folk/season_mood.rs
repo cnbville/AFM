@@ -230,7 +230,7 @@ pub(crate) fn played(w: &mut World, g: &Played, shares: Option<&Shares>) {
 /// The days until a team is over a loss: its head coach's Leadership. A
 /// team with nobody in charge takes as long as a weak one's.
 fn over_in(w: &World, team: Team) -> i32 {
-    sizes::days_over_a_loss(head(w, team).map_or(5.0, |c| w.coaches[c].ability().leadership)).round() as i32
+    sizes::days_over_a_loss(head(w, team).map_or(5.0, |c| w.coaches[c].ability.leadership)).round() as i32
 }
 
 /// Every day: the teams that are over their last loss.

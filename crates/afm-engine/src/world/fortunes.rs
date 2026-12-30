@@ -210,7 +210,7 @@ pub fn head_record(w: &World, c: usize, year: i32) -> f64 {
 /// How fast a head coach wins a recruit over: his Relationships (the name
 /// and the voice come on top where a recruit hears them).
 pub fn head_skill(w: &World, c: usize) -> f64 {
-    w.coaches[c].ability().relationships
+    w.coaches[c].measured().relationships
 }
 
 /// A transfer's bond with program `j`'s staff (item 4, Cain 2026-11-24),
@@ -225,7 +225,7 @@ pub fn transfer_bond(w: &World, i: usize, j: usize) -> (f64, f64) {
     let group = Group::of(p.player.position);
     let hc = prog.head_coach;
     let pc = prog.position_coaches[group as usize];
-    let pc_skill = |c: usize| w.coaches[c].ability().relationships;
+    let pc_skill = |c: usize| w.coaches[c].measured().relationships;
     let calls = PORTAL_HC_TIME * PORTAL_HC_BOND * portal_rate(hc.map_or(9.0, |c| head_skill(w, c)))
         + PORTAL_PC_TIME * PORTAL_PC_BOND * portal_rate(pc.map_or(9.0, pc_skill));
     // His recruiting fall: the season before his class enrolled.

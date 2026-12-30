@@ -76,7 +76,7 @@ fn the_morale_hand_off_lands_by_his_coach_and_is_reported() {
     // close to nobody.
     bond(&mut w, ids[0], coaches[0], 0.6);
     bond(&mut w, ids[1], me, 0.6);
-    let steps: Vec<f32> = coaches.iter().map(|&c| talks::hand_step(w.coaches[c].ability().relationships)).collect();
+    let steps: Vec<f32> = coaches.iter().map(|&c| talks::hand_step(w.coaches[c].measured().relationships)).collect();
     let want = [steps[0] + CLOSE_LIFT * 0.6, steps[1] - WANTED_YOU * 0.6, steps[2]];
     let before: Vec<f32> = men.iter().map(|&i| w.people[i].mood).collect();
 

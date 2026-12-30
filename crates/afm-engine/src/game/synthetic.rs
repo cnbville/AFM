@@ -193,6 +193,7 @@ pub fn finish_team(
     let norm = super::rules::coach_norm(level) - 1.0;
     let staff = Staff {
         flags: 1.0,
+        advice: super::roster::advice(),
         offense: Caller::new(
             clamp(rng.normal(norm, 2.5), 1.0, 20.0),
             clamp(rng.normal(norm, 2.5), 1.0, 20.0),

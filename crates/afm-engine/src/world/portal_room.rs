@@ -101,9 +101,9 @@ fn grade(w: &World, j: usize, p: &super::Person, eye: f64) -> f64 {
 
 /// How far the eye errs on what a recruit is now, by its evaluating.
 fn read_sd(eye: f64) -> f64 {
-    // At an FBS head coach's usual 12 as it was, one point of Evaluation a
+    // At an FBS head coach's usual 11 as it was, one point of Evaluation a
     // ninth of it (`ten::sizes::misread`).
-    (READ_SD * 0.9 * super::ten::sizes::misread(eye) / super::ten::sizes::misread(12.0)).clamp(0.3, 5.0)
+    (READ_SD * 0.9 * super::ten::sizes::misread(eye) / super::ten::sizes::misread(11.0)).clamp(0.3, 5.0)
 }
 
 /// How far a staff's whole grade of a recruit errs (`grade`): the error on
@@ -131,7 +131,7 @@ impl Held {
     pub(crate) fn of(w: &World, season: i32) -> Held {
         let pn = w.programs.len();
         let eyes: Vec<f64> =
-            w.programs.iter().map(|g| g.head_coach.map_or(10.0, |c| w.coaches[c].evaluation())).collect();
+            w.programs.iter().map(|g| g.head_coach.map_or(10.0, |c| w.coaches[c].ability.evaluation)).collect();
         let rows: Vec<(usize, f64, Option<Commit>)> = w
             .people
             .par_iter()
@@ -186,7 +186,7 @@ impl Held {
         // An interim staff doesn't break a commitment for a transfer.
         let head = w.programs[j].head_coach?;
         let (sum, n) = self.class[j];
-        let steps = (sum / n.max(1) as f64 - c.grade) / (CLEAR_GAP * grade_err(w.coaches[head].evaluation()));
+        let steps = (sum / n.max(1) as f64 - c.grade) / (CLEAR_GAP * grade_err(w.coaches[head].ability.evaluation));
         if steps < 1.0 {
             return None;
         }
@@ -260,7 +260,7 @@ pub(crate) const MOST_WORD: f64 = 5.0;
 /// staff's own board: a step is two of its board's errors on one recruit
 /// (`BOARD_ERR`, by the head coach's evaluating).
 fn upgrade_steps(w: &World, j: usize, gap: f64) -> f64 {
-    let eye = w.programs[j].head_coach.map_or(10.0, |c| w.coaches[c].evaluation());
+    let eye = w.programs[j].head_coach.map_or(10.0, |c| w.coaches[c].ability.evaluation);
     gap / (CLEAR_GAP * BOARD_ERR * read_sd(eye) / READ_SD)
 }
 

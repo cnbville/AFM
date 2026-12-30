@@ -40,7 +40,7 @@ fn coach_development_at_every_seat() {
     start(&mut g, "college", "headhunter");
     let page = ok(&mut g, "coach_dev", json!({}));
     assert_eq!(page["ten"].as_array().map(Vec::len), Some(10));
-    assert_eq!(page["archetype"]["name"], "The Headhunter");
+    assert_eq!(page["archetype"]["name"], "Headhunter");
     assert!(page["choices"].as_array().unwrap().is_empty() && page["archetype"]["waits"].is_null());
     assert!(value(&page, "evaluation") > 12.0 && value(&page, "scheme") < 9.0, "{page}");
     for t in page["ten"].as_array().unwrap() {
@@ -66,7 +66,7 @@ fn coach_development_at_every_seat() {
     assert!((value(&page, "scheme") - 10.0).abs() < 1e-9);
     ok(&mut g, "coach_archetype", json!({ "key": "headhunter" }));
     let page = ok(&mut g, "coach_dev", json!({}));
-    assert_eq!(page["archetype"]["name"], "The Headhunter");
+    assert_eq!(page["archetype"]["name"], "Headhunter");
     assert!((value(&page, "evaluation") - 10.0).abs() < 1e-9, "your ten stay where they are");
 
     // A high school signs nobody: the abilities wait, and the page says so.

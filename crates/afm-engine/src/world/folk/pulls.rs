@@ -339,7 +339,7 @@ pub fn guess(w: &World, i: usize) -> Option<(usize, Group)> {
     let care = super::claims::group_cares(p, deciding_ear(w, i));
     let mut rank: Vec<usize> = (0..7).collect();
     rank.sort_by(|&a, &b| care[b].same_cmp(&care[a]).then(a.cmp(&b)));
-    let r = w.coaches[coach].ability().evaluation;
+    let r = w.coaches[coach].measured().evaluation;
     let t = ((r - GUESS_RATINGS.0) / (GUESS_RATINGS.1 - GUESS_RATINGS.0)).clamp(0.0, 1.0);
     let right = GUESS_POOR + (GUESS_GOOD - GUESS_POOR) * t;
     let roll = super::roll(w, 0x9E55 ^ coach as u64, id as u64);

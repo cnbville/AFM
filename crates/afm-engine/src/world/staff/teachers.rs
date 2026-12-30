@@ -129,7 +129,7 @@ pub fn chances(w: &World, c: usize, s: usize, job: Job) -> [f64; 3] {
     // the people in it and the people he knows, against the typical high
     // school coach. A big school has more such posts. The man who wants a
     // college job isn't looking at them.
-    let ab = &co.ability;
+    let ab = co.measured();
     let typical = level_ability(CoachTier::HighSchool).0;
     let leads = (ab.discipline + ab.relationships + w.coaches[c].contacts) / 3.0 - typical;
     let age = (co.age as f64 - ADMIN_AGE) / ADMIN_SPREAD;

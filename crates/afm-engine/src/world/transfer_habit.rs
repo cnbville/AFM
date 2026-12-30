@@ -143,7 +143,7 @@ fn usual(level: usize, season: i32) -> Option<f64> {
 /// What a head coach's makeup is read on: recruiting, teaching, loyalty,
 /// ambition.
 fn makeup(c: &Coach) -> [f64; 4] {
-    [c.ability.recruiting(), c.ability.development, c.personality.loyalty, c.personality.ambition]
+    [c.measured().recruiting(), c.measured().development, c.personality.loyalty, c.personality.ambition]
 }
 
 /// How far one staff sits from its level's usual share.

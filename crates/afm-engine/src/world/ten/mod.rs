@@ -14,6 +14,7 @@ pub mod growth;
 pub mod headhunter;
 pub mod old;
 pub mod sizes;
+pub mod usual;
 pub mod words;
 
 use super::coach::{Group, Role};
@@ -162,6 +163,12 @@ impl Ability {
         }
     }
 
+    /// The ten as the world's formulas read a coach (`sizes::measured`).
+    pub(crate) fn measured(&self) -> Ability {
+        let p = self.parts();
+        Ability::exact(std::array::from_fn(|k| sizes::measured(Attr::ALL[k], p[k])))
+    }
+
     /// Overall coaching strength as a head coach would show it on Saturdays.
     pub fn head_coach_value(&self) -> f64 {
         sizes::HEAD_COACH.iter().zip(self.parts()).map(|(w, v)| w * v).sum()
@@ -183,8 +190,13 @@ impl Ability {
 
 impl From<[f64; ATTRS]> for Ability {
     fn from(p: [f64; ATTRS]) -> Ability {
-        let [evaluation, relationships, negotiation, development, leadership, scheme, preparation, adjustments, game_management, discipline] =
-            p.map(|v| clamp(v, 1.0, 20.0));
+        Ability::exact(p.map(|v| clamp(v, 1.0, 20.0)))
+    }
+}
+
+impl Ability {
+    fn exact(p: [f64; ATTRS]) -> Ability {
+        let [evaluation, relationships, negotiation, development, leadership, scheme, preparation, adjustments, game_management, discipline] = p;
         Ability {
             evaluation,
             relationships,
@@ -208,11 +220,9 @@ pub(crate) fn trust_won(w: &crate::world::World, d: f32) -> f32 {
     if d > 0.0 { d * sizes::trust_speed(r) as f32 } else { d }
 }
 
-/// The level's typical head coach, the same in each of the ten: the man the
-/// others of his level are read against, so no level's numbers move because
-/// its coaches are better. A little over the level's typical coach
-/// (`level_ability`), since the better ones get the job.
-pub(crate) fn typical_head(tier: crate::world::coach::CoachTier) -> f64 {
+/// The level's typical head coach on the formulas' scale (`sizes::measured`),
+/// as the match engine and the growth sums know him.
+pub(crate) fn measured_head(tier: crate::world::coach::CoachTier) -> f64 {
     use crate::player::Level;
     use crate::world::coach::CoachTier as T;
     crate::game::rules::coach_norm(match tier {
@@ -224,16 +234,10 @@ pub(crate) fn typical_head(tier: crate::world::coach::CoachTier) -> f64 {
     })
 }
 
-/// A head coach's Player Development over his level's typical one, in
-/// points; a team with nobody in charge counts one point under.
-pub(crate) fn develops(coaches: &[crate::world::coach::Coach], head: Option<usize>, tier: crate::world::coach::CoachTier) -> f64 {
-    head.map_or(-1.0, |c| coaches[c].ability.development - typical_head(tier))
-}
-
 /// What a dollar from program `j` is to a player: its head coach's
 /// Negotiation, so an offer of his does what a bigger one from another man
 /// would. Yours counts from an ordinary coach; every other head coach's
-/// from his level's typical one, so no level's money is worth more because
+/// from his level's usual one, so no level's money is worth more because
 /// its coaches are better.
 pub(crate) fn said(w: &crate::world::World, j: usize) -> f64 {
     let yours = crate::world::front_office::program(w) == Some(j);
@@ -241,7 +245,8 @@ pub(crate) fn said(w: &crate::world::World, j: usize) -> f64 {
         Some(a) => a.negotiation,
         None => match w.programs[j].head_coach {
             Some(c) => {
-                let mean = typical_head(crate::world::staff::tier_of(w.programs[j].division));
+                let tier = crate::world::staff::tier_of(w.programs[j].division);
+                let mean = w.usual.head(tier, Attr::Negotiation);
                 sizes::ORDINARY + w.coaches[c].ability.negotiation - mean
             }
             None => sizes::ORDINARY,
@@ -349,7 +354,7 @@ impl AbilityFile {
         let evaluation = y
             .evaluation
             .unwrap_or_else(|| 10.0 + 0.3 * (recruiting - 10.0) + 0.3 * (taught - 10.0) + 3.0 * n(0xE7A1));
-        Ability::from([
+        let m = [
             evaluation,
             0.5 * (v(self.relationships) + recruiting),
             y.negotiating.unwrap_or_else(|| near(recruiting, 0x4E60)),
@@ -360,7 +365,8 @@ impl AbilityFile {
             y.adaptation.unwrap_or_else(|| near(gm, 0xAD15)),
             gm,
             v(self.discipline),
-        ])
+        ];
+        Ability::from(std::array::from_fn(|k| sizes::from_file(Attr::ALL[k], m[k])))
     }
 }
 

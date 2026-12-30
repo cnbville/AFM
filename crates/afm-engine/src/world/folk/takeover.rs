@@ -3159,7 +3159,7 @@ fn flight_answer(w: &mut World, s: &mut Scene, team: Team, code: u32) {
 /// `college_staff`, who may have left with the old staff.
 pub(crate) fn position_coach_word(w: &mut World, i: usize) {
     let pc = super::talks::position_coach_now(w, i);
-    let rel = pc.map_or(10.0, |c| w.coaches[c].ability().relationships);
+    let rel = pc.map_or(10.0, |c| w.coaches[c].measured().relationships);
     let why = match super::talks::covering(w, pc) {
         Some(crate::world::coach::Role::OffensiveCoordinator) => "his offensive coordinator asked him to stay",
         Some(crate::world::coach::Role::DefensiveCoordinator) => "his defensive coordinator asked him to stay",

@@ -77,7 +77,7 @@ pub const STRAIGHT_MOST: u8 = 3;
 /// How well the man making a point sells it: how he is with people, his
 /// Relationships (0.3 to 1.5).
 pub fn skill(w: &World, coach: Option<usize>) -> f64 {
-    skill_of(coach.map_or(10.0, |c| w.coaches[c].ability().relationships))
+    skill_of(coach.map_or(10.0, |c| w.coaches[c].measured().relationships))
 }
 
 /// `skill` from his Relationships (a man's own, or the ends of your read of
@@ -292,7 +292,7 @@ fn backing_with(w: &World, i: usize, j: usize, playing: f64, money: f64) -> [f64
     let near = crate::world::recruiting::closeness(crate::world::recruiting::home_miles(&w.high_schools, p, prog));
     let people = prog.head_coach.map_or(0.3, |c| {
         let years = w.coaches[c].job.map_or(0, |jb| (w.year - jb.since).max(0)) as f64;
-        (0.25 + 0.06 * years.min(8.0) + 0.02 * (w.coaches[c].ability().relationships - 10.0)).clamp(0.1, 1.0)
+        (0.25 + 0.06 * years.min(8.0) + 0.02 * (w.coaches[c].measured().relationships - 10.0)).clamp(0.1, 1.0)
     });
     [
         playing,
@@ -328,7 +328,7 @@ pub(crate) fn transfer_backing(w: &World, i: usize, j: usize, role: PlayingTime,
 
 /// How far a man's read of what a recruit weighs strays, by his Evaluation (today's pick: 0.6 x (1.6 - 0.06 x rating), at least 0.12).
 pub(crate) fn read_noise(w: &World, coach: Option<usize>) -> f64 {
-    noise_of(coach.map_or(10.0, |c| w.coaches[c].ability().evaluation))
+    noise_of(coach.map_or(10.0, |c| w.coaches[c].measured().evaluation))
 }
 
 /// `read_noise` from an Evaluation.
