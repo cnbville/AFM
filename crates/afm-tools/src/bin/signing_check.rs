@@ -10,8 +10,9 @@
 //! books, pay at the top, the draft's first-round quarterbacks by whether the
 //! club's passer of last season is still there, and, with `nfl`, points a game.
 //! 0 springs stops on the first draft day. `AFM_SNAP=<file>` writes the world on
-//! each tag window's morning, `AFM_MEN=1` names the good men without a club.
-//! `stand-in` takes about 8 minutes a spring on a full-size world, `nfl` 20.
+//! each tag window's morning, `AFM_MEN=1` names the good men without a club and
+//! `AFM_EXTENSIONS=1` writes each big extension year by year. `stand-in` takes
+//! about 8 minutes a spring on a full-size world, `nfl` 20.
 
 use afm_engine::positions::Position;
 use afm_engine::same::Same;
@@ -227,6 +228,39 @@ fn shapes(w: &World) {
         }
     }
     println!("SHAPES {year}{s}");
+    // `AFM_EXTENSIONS=1`: every extension at 3% of the cap or more, year by
+    // year, as shares of its yearly price: salary and roster pay + the bonus
+    // counted, and the bonus paid that year.
+    if std::env::var_os("AFM_EXTENSIONS").is_some() {
+        for p in &w.people {
+            let Some(k) = p.pro.as_ref().and_then(|c| c.contract.as_ref()) else { continue };
+            if k.kind != money::Kind::Extension || k.new_from != year + 1 || k.apy() < cap * 0.03 {
+                continue;
+            }
+            let rows: Vec<String> = k
+                .years
+                .iter()
+                .filter(|y| y.year >= year)
+                .map(|y| {
+                    let part = |x: f64| x / k.apy();
+                    format!(
+                        "{:.2}+{:.2} ({:.2})",
+                        part(y.cap_hit() - y.proration),
+                        part(y.proration),
+                        part(y.bonus_paid)
+                    )
+                })
+                .collect();
+            println!(
+                "EXT {year} {} {:.1}% age {} {} years: {}",
+                p.player.position.name(),
+                k.apy() / cap * 100.0,
+                p.player.age,
+                k.real_years(),
+                rows.join(" | ")
+            );
+        }
+    }
 }
 
 /// The clubs' books, as shares of the cap: least, middle and most.

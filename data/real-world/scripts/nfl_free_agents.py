@@ -165,7 +165,8 @@ def shape(d, s):
 def by_year(d, s):
     """Extensions at 3% of the cap or more signed in the last year of the old
     deal: what they count over their yearly average in the year of the
-    signature and the three after it, and that year's cash, old salary in it.
+    signature and the three after it, and that year's cash, old salary in it:
+    the middle deal, and the average under "mean" (what `signing_check` prints).
     Apart, those with an option bonus in the second year (since 2018)."""
     d = d.sort_values(["id", "y"])
     prev = d.groupby("id")[["y", "yrs", "apy"]].shift()
@@ -183,7 +184,7 @@ def by_year(d, s):
     b["era"] = pd.cut(b.y, [2010, 2015, 2017, 2020, 2026], labels=["2011-15", "2016-17", "2018-20", "2021-26"])
     b["size"] = pd.cut(b.share, [0.0299, 0.05, 0.08, 0.4], labels=["3-5%", "5-8%", "8%+"])
     cols = ["was", "cash_1", "hit_1", "hit_2", "hit_3", "hit_4"]
-    line = lambda g: {"deals": len(g), "with_option": round(g.option.mean(), 2), **g[cols].median().round(2).to_dict()}
+    line = lambda g: {"deals": len(g), "with_option": round(g.option.mean(), 2), **g[cols].median().round(2).to_dict(), "mean": g[cols].mean().round(2).to_dict()}
     out = {}
     for era, g in b.groupby("era", observed=True):
         out[era] = {"all": line(g), "without_option": line(g[~g.option])}
