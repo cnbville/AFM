@@ -1269,8 +1269,8 @@ fn offer_with(
     // room a club keeps for the season (`space`) gives way to a starting job
     // with nobody in it: a club with no kicker in April signs one inside the
     // cap itself (`cap_room`).
-    // In the spring the draft class's money stays apart, and in the summer
-    // a man who would start is worth a restructure and the part of that
+    // Until the draft its class's money stays apart. From the first day of
+    // talks a man who would start is worth a restructure and the part of that
     // reserve kept for injuries (`late`).
     let fits = |bill: f64| {
         if bodies < slots.starters {

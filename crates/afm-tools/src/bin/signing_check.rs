@@ -120,6 +120,21 @@ fn table(w: &World, men: &[Man]) {
             ratio.iter().sum::<f64>() / ratio.len().max(1) as f64 * 100.0
         );
     };
+    if std::env::var("AFM_MEN").is_ok() {
+        for m in men.iter().filter(|m| m.deal.is_none() && (m.grade >= 80.0 || m.snaps >= 0.6)) {
+            let cap = money::price_cap(w.year);
+            let id = w.people[m.i].pro.as_ref().and_then(|c| c.ideal);
+            let ask = id.map_or(0.0, |k| k.apy) / cap * 100.0;
+            println!(
+                "  {:?} {} graded {:.0}, {:.0}% snaps, worth {:.1}, asks {ask:.2}",
+                m.pos,
+                m.age,
+                m.grade,
+                m.snaps * 100.0,
+                m.price * 100.0
+            );
+        }
+    }
     row("graded 80+", &|m| m.grade >= 80.0);
     row("graded 85+", &|m| m.grade >= 85.0);
     row("graded 72-80", &|m| (72.0..80.0).contains(&m.grade));
@@ -128,6 +143,38 @@ fn table(w: &World, men: &[Man]) {
     row("60% of the snaps, graded 80+", &|m| m.snaps >= 0.6 && m.grade >= 80.0);
     row("paid 2% of the cap", &|m| m.deal.is_some_and(|x| x.2 >= 0.02));
     row("everyone", &|_| true);
+}
+
+/// Why the men without a club today have none.
+fn why(w: &World, men: &[Man]) {
+    let row = |name: &str, f: &dyn Fn(&Man) -> bool| {
+        let mut why = [0u32; 5];
+        let (mut n, mut price) = (0, 0.0);
+        for m in men.iter().filter(|m| m.deal.is_none() && f(m)) {
+            if w.people.get(m.i).is_some_and(|p| p.player.id == m.id && p.pro.is_some()) {
+                let x = afm_engine::debug::market_read(w, m.i);
+                (0..5).for_each(|k| why[k] += x.2[k]);
+                n += 1;
+                price +=
+                    w.people[m.i].pro.as_ref().and_then(|c| c.ideal).map_or(x.1, |k| k.apy / money::price_cap(w.year));
+            }
+        }
+        let k = n.max(1) as f64;
+        let of = why.map(|x| format!("{:.1}", x as f64 / k));
+        println!(
+            "WHY {} {name}: {n} men without a club, asking {:.1}% of the cap; clubs a man: {} no place, {} price, {} no use, {} no room, {} would offer",
+            w.today,
+            price / k * 100.0,
+            of[0],
+            of[1],
+            of[2],
+            of[3],
+            of[4]
+        );
+    };
+    row("graded 80+", &|m| m.grade >= 80.0);
+    row("60% of the snaps, graded under 80", &|m| m.grade < 80.0 && m.snaps >= 0.6);
+    row("the others", &|m| m.grade < 80.0 && m.snaps < 0.6);
 }
 
 fn mean(v: &[f64]) -> f64 {
@@ -263,10 +310,14 @@ fn main() {
     let mut had: Vec<Option<bool>> = Vec::new();
     let first = w.today.year();
     let mut done = 0;
-    while done < springs {
+    while done < springs.max(1) {
         let y = w.dates.clone();
         let d = w.today;
         if d == y.tag_window_open {
+            // A world to start from again: this spring, in a few minutes.
+            if let Ok(f) = std::env::var("AFM_SNAP") {
+                afm_engine::save::write_world(&w, Path::new(&f), "signing_check", "signing_check", None).expect("snap");
+            }
             men = runs_out(&w);
         }
         if d == y.league_year.date {
@@ -275,21 +326,13 @@ fn main() {
         if d == y.draft[0].date {
             books(&w, "draft day");
             had = passers(&w);
-            // Why each good man without a club has none.
-            let mut why = [0u32; 5];
-            let mut n = 0;
-            for m in men.iter().filter(|m| m.deal.is_none() && m.grade >= 80.0) {
-                if w.people.get(m.i).is_some_and(|p| p.player.id == m.id && p.pro.is_some()) {
-                    let x = afm_engine::debug::market_read(&w, m.i).2;
-                    (0..5).for_each(|k| why[k] += x[k]);
-                    n += 1;
-                }
-            }
-            let of = why.map(|x| format!("{:.1}", x as f64 / n.max(1) as f64));
-            println!(
-                "WHY {}: {n} good men without a club; clubs a man: {} no place, {} price, {} no use, {} no room, {} would offer",
-                w.year, of[0], of[1], of[2], of[3], of[4]
-            );
+        }
+        if d == y.draft[0].date || d == y.league_year.date.add(8) {
+            why(&w, &men);
+        }
+        if d == y.draft[0].date && springs == 0 {
+            table(&w, &men);
+            return;
         }
         if d == y.draft[2].date.add(1) {
             let mut n = [0; 3];
