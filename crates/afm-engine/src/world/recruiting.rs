@@ -644,13 +644,7 @@ pub(crate) fn draft_reads(w: &mut World) {
         // be there (`early_entry::places`), as his agent and the public do.
         let mut men = class_reads(w, &rows, slots);
         men.sort_by(|a, b| a.2.cmp(&b.2).then(a.0.cmp(&b.0)));
-        let mut places = super::early_entry::places(w, men.iter().map(|m| m.0), draft_year, slots as f64);
-        // TRIAL ONLY, comes out before the merge: the round as it was.
-        if std::env::var("AFM_OLD_ROUND").is_ok_and(|v| v == "1") {
-            for (m, x) in men.iter().zip(&mut places) {
-                x.0 = 1.0 + 7.0 * (m.2 as f64 - 1.0) / slots as f64;
-            }
-        }
+        let places = super::early_entry::places(w, men.iter().map(|m| m.0), draft_year, slots as f64);
         men.into_iter()
             .zip(places)
             .map(|((i, read, _), (place, _))| {

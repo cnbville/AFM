@@ -530,8 +530,73 @@ mod tests {
     }
 
     #[test]
+    fn his_reason_is_for_the_choice_he_made() {
+        // Paid three times his slot, he most likely stays; the one in twenty
+        // like him who goes doesn't go for the pay he gives up.
+        let f = Facts { nil: 3.0, ambition: 0.4, ..junior(8.0) };
+        let x = weigh(&f);
+        assert!(x.chance < 0.1, "{x:?}");
+        assert_eq!((x.why_he(true), x.why_he(false)), (Why::Drive, Why::Slot));
+        let paid = weigh(&Facts { nil: 3.0, ambition: 0.4, ..junior(4.0) });
+        assert_eq!((paid.why_he(true), paid.why_he(false)), (Why::Drive, Why::Nil));
+        // A likely first-rounder who stays all the same: his ties, not the
+        // slot he turns down.
+        let star = weigh(&Facts { loyalty: 0.6, ..junior(1.2) });
+        assert!(star.chance > 0.8, "{star:?}");
+        assert_eq!((star.why_he(true), star.why_he(false)), (Why::Slot, Why::Loyal));
+        // The second contract's clock pulls everybody alike: it moves his
+        // odds and is never what he names.
+        let before = weigh(&Facts { scale: 0.0, ..f });
+        assert!(x.chance > before.chance);
+        assert_eq!(x.go, before.go);
+    }
+
+    #[test]
+    fn the_round_he_hears_counts_the_men_who_will_be_there() {
+        use crate::world::{Stage, recruiting};
+        for open in [false, true] {
+            let mut w = crate::tests::legacy::seat("college");
+            if open {
+                w.start_open_development();
+            }
+            recruiting::draft_reads(&mut w);
+            let draft_year = w.year + 1;
+            let slots = recruiting::read_slots(&w);
+            let mut men: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].cal.draft_read.is_some()).collect();
+            let score = |i: usize| w.people[i].cal.draft_read.unwrap().score;
+            men.sort_by(|&a, &b| score(b).same_cmp(&score(a)).then(a.cmp(&b)));
+            let left = |i: usize| !recruiting::exhausted(&w.people[i], &w.programs, draft_year);
+            assert!(men.iter().any(|&i| left(i)) && men.iter().any(|&i| !left(i)), "{}", men.len());
+            let places = places(&w, men.iter().copied(), draft_year, slots as f64);
+            let mut ahead = 0.0;
+            for (&i, &(place, there)) in men.iter().zip(&places) {
+                assert!((place - (1.0 + 7.0 * ahead / slots as f64)).abs() < 1e-9);
+                assert!(left(i) || there == 1.0);
+                ahead += there;
+                // He is told that round, and his reason is his own side's.
+                let p = &w.people[i];
+                assert_eq!(p.cal.draft_read.unwrap().round, round_of(place, slots));
+                if left(i) {
+                    let x = choice(&w, p, place, draft_year);
+                    let goes = p.cal.declare_plan.unwrap();
+                    assert_eq!(p.cal.declare_why, Some(x.why_he(goes).code()));
+                }
+            }
+            assert!(ahead < men.len() as f64, "nobody is expected back");
+            // Once everybody left on the list is in, each counts whole.
+            for &i in &men {
+                w.people[i].stage = Stage::Declared;
+            }
+            let set = super::places(&w, men.iter().copied(), draft_year, slots as f64);
+            for (k, x) in set.iter().enumerate() {
+                assert!((x.0 - (1.0 + 7.0 * k as f64 / slots as f64)).abs() < 1e-9);
+            }
+        }
+    }
+
+    #[test]
     fn reasons_round_trip() {
-        for c in 1..=10u8 {
+        for c in 1..=17u8 {
             assert_eq!(Why::from_code(c).unwrap().code(), c);
         }
         assert!(Why::from_code(0).is_none());

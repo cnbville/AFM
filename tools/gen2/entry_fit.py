@@ -111,7 +111,7 @@ def main():
         d = pathlib.Path(folder) / "draft-check.pros"
         e = pd.read_csv(d / "entry.csv")
         c = pd.read_csv(d / "careers.csv").drop_duplicates("id").set_index("id")
-        print(name, len(e), sorted(e.year.unique()), list(c.columns), flush=True)
+        print(name, len(e), sorted(e.year.unique()), flush=True)
         e["entered"], e["pick"] = e.id.map(c.entry if "entry" in c else c.iloc[:, 0]), e.id.map(c["pick"]).fillna(0)
         e = e[e.year.between(first, last)]
         for y, g in e.groupby("year"):
@@ -126,15 +126,15 @@ def main():
     print("real 2023-26", REAL)
     print("all worlds, as it happened", shares(t.out.to_numpy(), np.floor((t["pick"].to_numpy() - 1) / (SLOTS / 7)) + 1))
     a = pd.concat(sets)
-    a["told"] = np.clip(np.floor(1 + 7 * (a["rank"] - 1) / SLOTS), 1, 9)
+    a["by_rank"] = np.clip(np.floor(1 + 7 * (a["rank"] - 1) / SLOTS), 1, 9)
     a["real"] = np.clip(np.floor(a.place), 1, 9)
     top = a[(a["rank"] <= SLOTS)]
     print(f"of December's best {SLOTS}: with a year left {100*(top['left']==1).mean():.0f}, of those planning to stay {100*(top[top['left']==1].plan!=1).mean():.0f}")
     print("the first 32 places by years out", (100 * a[a["rank"] <= 32].out.clip(upper=5).value_counts(normalize=True)).round(0).to_dict())
     lf = a[(a["left"] == 1) & (a.out <= 4)]
-    print("told (rows) against the round he'd go in (columns), men a draft\n", (pd.crosstab(lf.told, lf.real) / len(sets)).round(1).to_string())
+    print("the round by bare rank, the rule before 2026-12-30 (rows), against the round he'd go in (columns), men a draft\n", (pd.crosstab(lf.by_rank, lf.real) / len(sets)).round(1).to_string())
     print("plan to go in 100 by the round he'd go in, 3 and 4 years out\n", (100 * lf.pivot_table(index="real", columns="out", values="plan", aggfunc="mean")).round(0).to_string())
-    print("reasons of those who go\n", lf[lf.plan == 1].why.value_counts(normalize=True).round(2).to_dict(), "stay, read in rounds 1-3\n", lf[(lf.plan == 0) & (lf.told <= 3)].why.value_counts(normalize=True).round(2).to_dict())
+    print("reasons of those who go\n", lf[lf.plan == 1].why.value_counts(normalize=True).round(2).to_dict(), "stay, read in rounds 1-3\n", lf[(lf.plan == 0) & (lf.by_rank <= 3)].why.value_counts(normalize=True).round(2).to_dict())
     print("why codes: 1 Slot 2 Age 3 Degree 4 Family 5 Coach 6 Position 7 Drive 8 Nil 9 Young 10 Loyal 11 Service")
     show("as it is (model)", run(sets, False, by=BY))
     show("right round", run(sets, True, by=BY))

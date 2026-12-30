@@ -3234,11 +3234,10 @@ pub(crate) fn opt_out_base(kind: GameKind, major: bool, round: u32) -> f64 {
 }
 
 /// The round each man leaving college is read in among the men who are really
-/// leaving: no season left, or a plan to declare. The December read ranks
-/// everyone who could enter, so juniors who stay in school push the seniors
-/// behind them down a round or two, and nearly half the men it reads in
-/// rounds 4 to 7 are not coming out. His agent counts only the class he will
-/// be drafted in, as the public does once the deadline has passed
+/// leaving: no season left, or a plan to declare. The December read counts a
+/// man who could stay by the chance he goes (`early_entry::places`). By now
+/// they have made their plans, so his agent counts only the class he will be
+/// drafted in, as the public does once the deadline has passed
 /// (`recruiting::class_is_set`). 8 is an undrafted read within half a draft
 /// of the last pick, the men clubs sign in May; anyone further down is left
 /// out.

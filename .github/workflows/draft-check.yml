@@ -42,6 +42,12 @@ name: Draft check (world)
 # - entry: who leaves college early (entry_check play): each draft's men by
 #   years out of high school and age beside real ones, and who went of those
 #   the December board read. Games on the stand-in, 15 minutes a draft.
+# - history: the same table for a small world's own past drafts (entry_check,
+#   scale 0.2, 14 seasons on the stand-in, `seasons` the world's seed), 2017
+#   on, before and after NIL. No world is downloaded.
+# - fit: the round a junior was told beside the one he went in, and who goes
+#   under other sizes, tried on the choices finished standard growth runs
+#   wrote down (tools/gen2/entry_fit.py).
 # - quarterbacks: who plays quarterback and tackle in the NFL, how good they are
 #   and how they grow (qb_check), beside real careers
 #   (tools/nfl/quarterbacks.py). A standard career's world is played on with
@@ -56,7 +62,7 @@ name: Draft check (world)
 #   (tools/gen2/order.py), playing time, the undrafted and late risers.
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
-run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }} ${{ inputs.runs }}"
+run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }}"
 on:
   workflow_dispatch:
     inputs:
@@ -159,7 +165,6 @@ jobs:
         arm: ${{ fromJSON(inputs.check != 'growth' && inputs.check != 'ageing' && inputs.check != 'signing' && '["draft"]' || inputs.rules == 'both' && '["standard", "open"]' || inputs.rules == 'playstyle' && '["open", "open-same"]' || format('["{0}"]', inputs.rules)) }}
     env:
       ARM: ${{ matrix.arm }}
-      AFM_OLD_ROUND: ${{ inputs.runs == 'old' && '1' || '' }}
     defaults:
       run:
         shell: bash
@@ -171,7 +176,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tool
         env:
-          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || contains(inputs.check, 'ry') && '-p afm-tools --bin entry_check' || inputs.check == 'signing' && '-p afm-tools --bin signing_check' || inputs.check == 'quarterbacks' && '-p afm-tools --bin qb_check --bin match_check' || '--bin draft_need_check' }}
+          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || (inputs.check == 'entry' || inputs.check == 'history') && '-p afm-tools --bin entry_check' || inputs.check == 'signing' && '-p afm-tools --bin signing_check' || inputs.check == 'quarterbacks' && '-p afm-tools --bin qb_check --bin match_check' || '--bin draft_need_check' }}
           # Same results, a faster build.
           CARGO_PROFILE_RELEASE_LTO: "off"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
