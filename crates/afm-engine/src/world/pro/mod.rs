@@ -622,8 +622,8 @@ fn unproven(pro: &ProCareer, year: i32) -> f64 {
     let round = pro.draft.map_or(0, |x| x.1 as usize).min(8);
     let snaps: u32 = pro.seasons.iter().map(|s| s.snaps[0] + s.snaps[1]).sum();
     let years = pro.seasons.iter().filter(|s| s.year < year).count() as f64;
-    let shown = f64::from(snaps) / crate::tune::get("SHOWN", SHOWN_SNAPS) + SHOWN_YEAR * years;
-    crate::tune::get("UNPROVEN", UNPROVEN) * PASSED_ON[round] * (1.0 - shown).max(0.0)
+    let shown = f64::from(snaps) / SHOWN_SNAPS + SHOWN_YEAR * years;
+    UNPROVEN * PASSED_ON[round] * (1.0 - shown).max(0.0)
 }
 
 /// How good team `t` holds player `i` for when it names its starters: its
@@ -647,19 +647,6 @@ fn standing(w: &World, t: usize, i: usize) -> f64 {
     }
     if believes {
         v = v.max(belief(w, t, i, v));
-    } else if w.open_development() && !pos.is_specialist() {
-        // Trial only: an open career's club holds its own pick for what it drafted him to be.
-        let size = crate::tune::get(if pos == Position::QB { "BELIEF_QB" } else { "BELIEF" }, 0.0);
-        let own = pro.draft.filter(|d| d.3 == t && d.2 > 0 && d.2 <= 105);
-        if size > 0.0
-            && let Some((_, _, pick, _)) = own
-        {
-            let snaps: u32 = pro.seasons.iter().map(|s| s.snaps[0] + s.snaps[1]).sum();
-            let years = pro.seasons.iter().filter(|s| s.year < w.year).count() as f64;
-            let full = crate::tune::get(if pos == Position::QB { "PROOF_QB" } else { "PROOF" }, QB_SHOWN_SNAPS);
-            let trust = size / (1.0 + f64::from(snaps) / full + SHOWN_YEAR * years);
-            v = v.max(v + trust * (usual_starter(w, pos) + drafted_to_be(f64::from(pick)) - v));
-        }
     }
     // Last season's starter here, his playoff starts counted. Where it says who
     // plays (`held_for`) it is read all season; elsewhere he loses it on
@@ -694,8 +681,7 @@ pub(crate) fn held_for(w: &World, t: usize, i: usize) -> f64 {
 /// his rating. An open career still reads the rating alone here, though its
 /// games don't.
 pub(crate) fn rated_qb(w: &World, t: usize, i: usize) -> f64 {
-    w.people[i].player.overall()
-        + if w.open_development() && crate::tune::get("BELIEF_QB", 0.0) <= 0.0 { 0.0 } else { held_for(w, t, i) }
+    w.people[i].player.overall() + if w.open_development() { 0.0 } else { held_for(w, t, i) }
 }
 
 /// What clubs draft a quarterback at a pick to be, in rating points beside
@@ -707,24 +693,6 @@ pub(crate) fn rated_qb(w: &World, t: usize, i: usize) -> f64 {
 /// (`data/real-world/qb_careers.json`). Proposed, not confirmed.
 pub(crate) fn drafted_to_be(pick: f64) -> f64 {
     1.0 - 2.0 * (pick / 10.0).max(1.0).same_log2()
-}
-
-/// Trial only: the league's usual starter at a position, the middle club's
-/// last man in the starting places.
-fn usual_starter(w: &World, pos: Position) -> f64 {
-    if pos == Position::QB {
-        return usual_quarterback(w);
-    }
-    let n = crate::league::depth_slots(pos).starters;
-    let last = |c: &Club| {
-        let men = c.roster.iter().map(|&i| &w.people[i].player).filter(|p| p.position == pos);
-        let mut v: Vec<f64> = men.map(|p| p.overall()).collect();
-        v.sort_by(|a, b| b.same_cmp(a));
-        v.get(n - 1).copied()
-    };
-    let mut all: Vec<f64> = w.clubs.iter().filter_map(last).collect();
-    all.sort_by(f64::same_cmp);
-    all.get(all.len() / 2).copied().unwrap_or(0.0)
 }
 
 /// The league's usual starting quarterback: the middle club's best man.

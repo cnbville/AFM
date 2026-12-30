@@ -51,7 +51,7 @@ name: Draft check (world)
 #   (tools/gen2/order.py), playing time, the undrafted and late risers.
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
-run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }} ${{ inputs.tune }}"
+run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }}"
 on:
   workflow_dispatch:
     inputs:
@@ -79,9 +79,6 @@ on:
       luck:
         description: "Other luck on the same world (growth): any number"
         default: "99"
-      tune:
-        description: "Trial sizes, NAME=VALUE ... (trial branch only)"
-        default: ""
       runs:
         description: "Finished growth runs to read, named (risers, undrafted, playing): a=123 b=456:open"
         default: ""
@@ -188,7 +185,6 @@ jobs:
           GAMES: ${{ inputs.games }}
           SEASONS: ${{ inputs.seasons }}
           AFM_LUCK: ${{ inputs.luck }}
-          AFM_TUNE: ${{ inputs.tune }}
         run: |
           f=$(realpath "$(ls out/*.afmworld | head -1)")
           if [ "$CHECK" = production ]; then

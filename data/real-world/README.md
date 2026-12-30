@@ -664,6 +664,12 @@ Checks that differ from the code (results-changing, so not changed here): Christ
 - Made by `scripts/playing_time.py` (its head names the downloads) on 2026-12-27: nflverse's players, draft picks, weekly rosters and snap counts, 2013-2025. Snaps on offense and defense and places on a roster by position and age, snaps by year in the league, a drafted man's share of his side's snaps in his first four years by pick, and how old the drafted are. Age is the season less the year he was born.
 - Read by `tools/gen2/playing_time.py` beside a world's pros (the Draft check workflow, `check` on `playing`).
 
+### filled_spots.json and starters_by_age.json (who keeps a starting place)
+
+- Made by `tools/gen2/filled.py real` and `tools/gen2/holds.py real` on 2026-12-29/30 from the nflverse files `scripts/career_order.py` names: snap counts, players and draft picks, 2013-2025. A man starts with half his side's snaps over a season. The first: starters back with the same club or starting there again, by position, age and year in the league, starters by age, and whether clubs draft where last season's starter is still there. The second: starting again the next season by position and age, and each position's snaps by age, guards and centers apart. Age is the season less the year he was born.
+- Read by the same two scripts beside a world's pros (the Draft check workflow, `check` on `misses`).
+- Gaps: a place on the field only; an injured year reads as a lost place, in real life and in the game alike.
+
 ### qb_careers.json (how quarterbacks play through a career)
 
 - Made by `scripts/qb_careers.py` (its head names the downloads) on 2026-12-28: nflverse's weekly player stats and players, regular seasons 2006-2025. Expected points a dropback less the league's that season, each man against himself: by NFL year beside his fourth, and by age beside 27, with standard errors; first-rounders and later picks by NFL year; quarterbacks drafted a year by round, and how soon a club that took one in round one took another early (draft picks, 1996-2025). Which clubs drafted one in round one, 2007-2026: by the rank of the man with their most dropbacks among the clubs' (points over the league's of his last three seasons, drawn to the middle) and his age, and with a first-rounder of their own from the last two drafts.

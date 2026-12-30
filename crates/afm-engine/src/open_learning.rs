@@ -110,18 +110,6 @@ pub fn pace(age: u32, level: Level) -> f64 {
     PACE[at] * level
 }
 
-/// Trial only: how much faster a young pro at this spot learns than a grown
-/// one, by position (`TILT_OT` and the like, or `TILT` for all).
-pub(crate) fn pace_at(age: u32, level: Level, pos: Position) -> f64 {
-    let tilt = if level == Level::NFL {
-        let size = crate::tune::get(&format!("TILT_{pos}"), crate::tune::get("TILT", 0.0));
-        1.0 + size * (24.5 - f64::from(age.clamp(21, 28))) / 3.5
-    } else {
-        1.0
-    };
-    pace(age, level) * tilt
-}
-
 /// Reading the game keeps coming to a man for years after his hands and
 /// feet have it, so a quarterback is at his best around 30 and a runner
 /// years before: what everyday work teaches a grown man of each skill

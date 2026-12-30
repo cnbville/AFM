@@ -175,8 +175,7 @@ impl Class {
                 let grade = super::formula::grade(&card, table).expect("weights at every position");
                 let sure = table.unsure(SEEN);
                 let unsure = if sure > 0.0 { grade.unsure / sure } else { 1.0 };
-                let shared =
-                    crate::tune::get("SHARED", SHARED) * unsure * key_normal(seed ^ 0x5EE4, p.player.id as u64);
+                let shared = super::size("SHARED", SHARED) * unsure * key_normal(seed ^ 0x5EE4, p.player.id as u64);
                 let [mut a, mut b] = [0.0; 2];
                 if let Some((first, second)) = ways(p.player.position) {
                     for (m, v) in points(&card, table) {

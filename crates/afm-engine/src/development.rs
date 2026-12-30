@@ -427,8 +427,6 @@ pub(crate) struct GrowthCtx {
     /// How much this year in the NFL teaches him (`pro_lesson`), and how
     /// much of it his elusiveness gets (`feet_lesson`).
     pub pro_lesson: f64,
-    /// Trial only: the spot he plays, for how fast a pro there learns.
-    pub spot: Position,
     pub feet_lesson: f64,
 }
 
@@ -542,8 +540,8 @@ impl GrowthCtx {
     /// level, his coaches and his mood. His own hours come on top where the
     /// work lands (`training::hours`).
     pub(crate) fn learning(&self, age: u32) -> f64 {
-        use crate::open_learning::{pace_at, teaching};
-        pace_at(age, self.level, self.spot) * teaching(self.coaching_boost, self.level) * self.morale_mult
+        use crate::open_learning::{pace, teaching};
+        pace(age, self.level) * teaching(self.coaching_boost, self.level) * self.morale_mult
     }
 
     /// What his coaches are worth to him in an open career.
@@ -635,10 +633,6 @@ pub(crate) fn later_years(position: Position, open: bool) -> (f64, f64) {
     match position {
         Position::QB if !open => (QB_CRAFT_AGES, at.body_aging_offset),
         Position::OT | Position::IOL | Position::EDGE if !open => (LINE_AGES, LINE_AGES),
-        _ if open => {
-            let one = |what: &str, today| crate::tune::get(&format!("{what}_{position}"), today);
-            (one("CRAFT", at.aging_offset), one("BODY", at.body_aging_offset))
-        }
         _ => (at.aging_offset, at.body_aging_offset),
     }
 }
@@ -1757,7 +1751,6 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         aptitude: aptitude_lean(personality.traits.aptitude),
         level: ctx.level,
         pro_lesson,
-        spot: position,
         feet_lesson: feet_lesson(position, pro_lesson),
     };
     // Speed and burst come with the body (S4): what his growing body has
