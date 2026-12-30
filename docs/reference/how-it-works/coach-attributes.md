@@ -57,7 +57,33 @@ He starts at Evaluation 14, Relationships 14, Negotiation 13, Player Development
 
 `cargo run --release --bin ten_check -- weeks | grow | world <file> | field <file> [games] [nfl|fbs] | pull <file> [program] | play <file> <days> <who> [program]`.
 
-@@MEASURED@@
+All read on 2026-12-30 on the summer 2025 world of seed 661 with South Carolina and a middle NFL club. Every size stays proposed, not confirmed.
+
+**Points of margin a game against the same coach at 10** (on the match engine, 200 to 700 games an arm, each read good to 0.6 to 1.2 points). Five is weak, 16 is rare.
+
+| Attribute | FBS at 5 | FBS at 16 | NFL at 5 | NFL at 16 |
+|---|---|---|---|---|
+| Scheme | −2.7 | +2.9 | −2.8 | +1.1 |
+| Preparation | −2.1 | +2.3 | −1.9 | +2.0 |
+| Adjustments (at `ANSWER_SOONER` 0.08; built at 0.12) | −2.0 | +1.5 | −1.3 | +0.5 |
+| Discipline | −2.5 (8.4 flags) | +4.7 (4.1 flags) | −1.6 (9.0 flags) | +3.1 (4.5 flags) |
+| Game Management | +0.2 | +1.6 | not read | not read |
+
+**Two years under one head coach**, overall of starters from 5 to 16 of his Player Development:
+
+| Who | Standard career | Open development |
+|---|---|---|
+| High school, 15 to 17 | 35.4 to 42.0 | 33.3 to 44.7 |
+| College, 18 to 20 | 43.7 to 51.0 | 41.2 to 51.7 |
+| College, 20 to 22 | 49.6 to 54.4 | 45.0 to 53.5 |
+| NFL, 22 to 24 | 53.8 to 57.1 | 47.0 to 49.7 |
+| NFL, 26 to 28 | 56.5 to 57.0 | 44.2 to 46.3 |
+
+A pro past 25 learns little from anybody, so the attribute is felt on an NFL club's young men.
+
+**First Call at South Carolina in July**, recruits of his state and the states around it, if he offers too: 3-stars who have him first 23.5% to 33.3%, in their top three 75% to 85%; 4-stars first 0% to 9%, in their top three 22% to 44%; 5-stars and the rest of the country unchanged on day one.
+
+**How the world's head coaches stand** (`ten_check world`): NFL about 12.2 on average, 0% to 9% of them at 16 or more in any attribute; FBS 11.7, FCS 9, below that 9.2, high school 5.9.
 
 ## Where the knobs are
 
