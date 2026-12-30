@@ -60,7 +60,7 @@ fn class(a: &[String]) {
 
 fn world(a: &[String]) {
     let t0 = Instant::now();
-    let mut w = afm_engine::save::read_world(Path::new(&a[1])).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(&a[1])).expect("read the world");
     let seasons: i32 = a[2].parse().expect("seasons");
     if a[3] == "open" {
         afm_engine::debug::open_career(&mut w);

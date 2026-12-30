@@ -46,7 +46,7 @@ fn line(label: &str, rows: &[(f64, f64, f64, f64)]) {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let world: World = afm_engine::save::read_world(Path::new(&args[1])).expect("read the world");
+    let world: World = afm_engine::save::open_world(Path::new(&args[1])).expect("read the world");
     let w = &world;
     println!("world {:?}, season {}", w.today, w.year);
     let row = |i: usize| {

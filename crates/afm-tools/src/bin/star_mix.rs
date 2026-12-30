@@ -34,7 +34,7 @@ fn main() {
             ..WorldOptions::default()
         })
     } else {
-        let mut w = afm_engine::save::read_world(std::path::Path::new(&args[1])).expect("read the world");
+        let mut w = afm_engine::save::open_world(std::path::Path::new(&args[1])).expect("read the world");
         for _ in 0..args.get(2).and_then(|s| s.parse::<u32>().ok()).unwrap_or(0) {
             w.advance_day();
         }

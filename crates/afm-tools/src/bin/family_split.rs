@@ -105,7 +105,7 @@ fn today(w: &World) {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).is_some_and(|a| a.ends_with(".afmworld")) {
-        let w = afm_engine::save::read_world(std::path::Path::new(&args[1])).expect("a world file");
+        let w = afm_engine::save::open_world(std::path::Path::new(&args[1])).expect("a world file");
         today(&w);
         return;
     }

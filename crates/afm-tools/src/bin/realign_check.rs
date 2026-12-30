@@ -33,7 +33,7 @@ fn main() {
     let scale: f64 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(0.02);
     let w = match std::env::var("AFM_LOAD") {
         Ok(path) => {
-            let mut w = afm_engine::save::read_world(std::path::Path::new(&path)).expect("read the world");
+            let mut w = afm_engine::save::open_world(std::path::Path::new(&path)).expect("read the world");
             // Read before anything moves.
             if std::env::var("AFM_READS").is_ok() {
                 afm_engine::debug::lower_years(&mut w, 0);

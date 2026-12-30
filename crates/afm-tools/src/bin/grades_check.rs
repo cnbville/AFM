@@ -22,7 +22,7 @@ use afm_engine::world::{Stage, World, WorldOptions};
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("world") {
-        let mut w = afm_engine::save::read_world(std::path::Path::new(&args[2])).expect("read the world");
+        let mut w = afm_engine::save::open_world(std::path::Path::new(&args[2])).expect("read the world");
         w.options.engine_from = Some(2100);
         afm_engine::debug::hs_stand_in(&mut w);
         let days: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(0);

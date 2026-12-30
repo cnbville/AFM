@@ -639,7 +639,7 @@ fn main() {
     let mut picks: HashMap<u32, (u32, i32)> = HashMap::new();
     let (teams, sched): (Vec<GameTeam>, Vec<(usize, usize)>) = match args.get(4) {
         Some(w) if level == Level::NFL => {
-            let w = afm_engine::save::read_world(std::path::Path::new(w)).expect("read the world file");
+            let w = afm_engine::save::open_world(std::path::Path::new(w)).expect("read the world file");
             for p in &w.people {
                 if let Some(c) = p.pro.as_ref()
                     && let Some(d) = c.draft

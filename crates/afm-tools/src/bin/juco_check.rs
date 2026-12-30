@@ -285,7 +285,7 @@ fn on_rosters(w: &World) -> std::collections::HashMap<u32, usize> {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let t = std::time::Instant::now();
-    let mut w = afm_engine::save::read_world(Path::new(&args[1])).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(&args[1])).expect("read the world");
     w.options.engine_from = Some(2100);
     // The season already dealt keeps its own mark.
     afm_engine::debug::hs_stand_in(&mut w);

@@ -47,8 +47,7 @@ fn date(s: &str) -> Date {
 
 fn read(path: &str) -> World {
     let t = std::time::Instant::now();
-    let mut w = afm_engine::save::read_world(Path::new(path)).expect("read the world");
-    w.after_load();
+    let w = afm_engine::save::open_world(Path::new(path)).expect("read the world");
     eprintln!("read {path} in {:.0}s: {}", t.elapsed().as_secs_f64(), date_text(w.today));
     w
 }

@@ -24,7 +24,7 @@ fn main() {
     let real: serde_json::Value =
         serde_json::from_str(include_str!("../../../../data/real-world/rest_starters.json")).unwrap();
     let t = Instant::now();
-    let mut w = afm_engine::save::read_world(std::path::Path::new(&a[1])).expect("read the world");
+    let mut w = afm_engine::save::open_world(std::path::Path::new(&a[1])).expect("read the world");
     // On to the season's second week, on the stand-in.
     let engine = w.options.engine_from;
     w.options.engine_from = Some(2100);
