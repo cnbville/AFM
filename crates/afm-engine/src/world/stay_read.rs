@@ -171,7 +171,7 @@ pub(crate) fn from_home(w: &World, i: usize) -> Option<(&'static str, f64)> {
         // A lost job weighs on his money, not on where he is.
         HomeNews::JobLoss | HomeNews::None => return None,
     };
-    let close = super::recruiting::closeness(super::folk::life::miles_from_home(w, p)?);
+    let close = super::recruiting::drive(super::folk::life::miles_from_home(w, p)?);
     let want = (6.0 * p.family.own_wants.close_to_home).clamp(0.5, 1.6);
     let f = 1.0 + want * (push - back * close);
     ((f - 1.0).abs() > 0.01).then_some((if f > 1.0 { far } else { near }, f))

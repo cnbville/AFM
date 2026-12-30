@@ -1,0 +1,165 @@
+{
+ "note": "FBS signees 2021-25 and transfers onto FBS rosters 2022-25 by miles from hometown to campus, the academies left out. Log odds against a school 500 to 700 miles off, each school's size taken out.",
+ "band_starts_miles": [
+  0,
+  50,
+  100,
+  175,
+  250,
+  350,
+  500,
+  700,
+  950,
+  1300,
+  1800
+ ],
+ "groups": {
+  "signees": {
+   "n": 12210,
+   "in_state": 0.343,
+   "under_250": 0.458,
+   "over_1000": 0.122,
+   "median_miles": 286,
+   "own_state_log_odds": 1.0,
+   "miles_log_odds": [
+    2.24,
+    2.06,
+    1.82,
+    1.51,
+    1.06,
+    0.54,
+    0.0,
+    -0.24,
+    -0.64,
+    -1.11,
+    -1.24
+   ]
+  },
+  "4 and 5 stars": {
+   "n": 1511,
+   "in_state": 0.388,
+   "under_250": 0.498,
+   "over_1000": 0.12,
+   "median_miles": 253,
+   "own_state_log_odds": 1.26,
+   "miles_log_odds": [
+    2.03,
+    2.1,
+    1.77,
+    1.52,
+    0.97,
+    0.67,
+    0.0,
+    -0.17,
+    -0.55,
+    -0.62,
+    -0.85
+   ]
+  },
+  "3 stars": {
+   "n": 8873,
+   "in_state": 0.337,
+   "under_250": 0.451,
+   "over_1000": 0.118,
+   "median_miles": 290,
+   "own_state_log_odds": 0.95,
+   "miles_log_odds": [
+    2.26,
+    2.08,
+    1.86,
+    1.51,
+    1.11,
+    0.56,
+    0.0,
+    -0.28,
+    -0.66,
+    -1.23,
+    -1.35
+   ]
+  },
+  "2 stars or fewer": {
+   "n": 1826,
+   "in_state": 0.339,
+   "under_250": 0.458,
+   "over_1000": 0.142,
+   "median_miles": 288,
+   "own_state_log_odds": 1.04,
+   "miles_log_odds": [
+    2.31,
+    2.07,
+    1.69,
+    1.53,
+    0.87,
+    0.32,
+    0.0,
+    -0.14,
+    -0.64,
+    -0.99,
+    -1.11
+   ]
+  },
+  "to power programs": {
+   "n": 6767,
+   "in_state": 0.344,
+   "under_250": 0.449,
+   "over_1000": 0.128,
+   "median_miles": 299,
+   "own_state_log_odds": 1.16,
+   "miles_log_odds": [
+    2.04,
+    1.91,
+    1.69,
+    1.36,
+    0.97,
+    0.54,
+    0.0,
+    -0.21,
+    -0.53,
+    -0.81,
+    -0.97
+   ]
+  },
+  "to other programs": {
+   "n": 5443,
+   "in_state": 0.343,
+   "under_250": 0.469,
+   "over_1000": 0.115,
+   "median_miles": 271,
+   "own_state_log_odds": 0.88,
+   "miles_log_odds": [
+    2.45,
+    2.26,
+    1.99,
+    1.65,
+    1.17,
+    0.55,
+    0.0,
+    -0.31,
+    -0.79,
+    -1.41,
+    -1.49
+   ]
+  },
+  "transfers": {
+   "n": 8102,
+   "in_state": 0.223,
+   "under_250": 0.296,
+   "over_1000": 0.215,
+   "median_miles": 492,
+   "own_state_log_odds": 0.82,
+   "miles_log_odds": [
+    1.53,
+    1.27,
+    0.92,
+    0.71,
+    0.5,
+    0.22,
+    0.0,
+    -0.21,
+    -0.41,
+    -0.74,
+    -0.89
+   ]
+  }
+ }
+}

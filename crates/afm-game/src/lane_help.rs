@@ -1130,12 +1130,13 @@ pub(crate) fn note_writer(w: &World, pos: Position) -> Option<(String, String)> 
 /// What a recruit's decider reads in a program, 0-1 per want: closeness,
 /// the name, the path to the field (the room at his spot as he weighs it,
 /// `spot_room::open`), academics, development and money.
-fn program_reads(w: &World, i: usize, home: usize, prog: usize) -> [f64; 6] {
+fn program_reads(w: &World, i: usize, prog: usize) -> [f64; 6] {
     let pr = &w.programs[prog];
     let g = |c: GradeCat| pr.grades[c as usize] / 100.0;
-    let miles = afm_engine::world::geo::miles(home, pr.state);
     [
-        1.0 / (1.0 + (miles / 300.0).same_powi(2)),
+        afm_engine::world::front_office::college::closeness(afm_engine::world::front_office::college::miles_to_campus(
+            w, i, prog,
+        )),
         (g(GradeCat::TitleChances)
             + g(GradeCat::StadiumAtmosphere)
             + g(GradeCat::Tradition)
@@ -1156,14 +1157,13 @@ pub(crate) fn pick_why(w: &World, i: usize, chosen: usize, versus: Option<usize>
     if let Some(v) = versus {
         return lost_why(w, i, chosen, v);
     }
-    let p = &w.people[i];
     let f = afm_engine::world::front_office::college::family_read(w, i);
     let wants = [f.close_to_home, f.prestige, f.playing_time, f.academics, f.development, f.money];
     let total: f64 = wants.iter().sum::<f64>().max(1e-9);
-    let a = program_reads(w, i, p.home_state, chosen);
-    let b = versus.map(|v| program_reads(w, i, p.home_state, v));
+    let a = program_reads(w, i, chosen);
+    let b = versus.map(|v| program_reads(w, i, v));
     let name = w.program_name(chosen).to_string();
-    let miles = |prog: usize| afm_engine::world::geo::miles(p.home_state, w.programs[prog].state);
+    let miles = |prog: usize| afm_engine::world::front_office::college::miles_to_campus(w, i, prog);
     let mut scored: Vec<(f64, String)> = (0..6)
         .map(|k| {
             let edge = match b {
@@ -1222,7 +1222,7 @@ fn lost_why(w: &World, i: usize, chosen: usize, yours: usize) -> Vec<String> {
         return vec![l.why.clone()];
     }
     let name = w.program_name(chosen).to_string();
-    let miles = |prog: usize| afm_engine::world::geo::miles(p.home_state, w.programs[prog].state);
+    let miles = |prog: usize| afm_engine::world::front_office::college::miles_to_campus(w, i, prog);
     let pos = p.player.position;
     let ahead = |prog: usize| {
         w.programs[prog]

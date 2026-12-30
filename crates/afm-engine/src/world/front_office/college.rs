@@ -47,7 +47,11 @@ use crate::calendar::{Date, Event, Kind, Level, Loudness, Period, Weekday, recru
 use crate::positions::Position;
 use crate::world::program::Admit;
 use crate::world::recruiting::{self as rec, recruiting_stars};
-use crate::world::{Stage, Visit, World, counts, data::Division, geo, ncaa};
+use crate::world::{Stage, Visit, World, counts, data::Division, ncaa};
+
+/// How near a school feels and the miles from his home to it, as his own
+/// choice reads them: the screens show the same.
+pub use crate::world::recruiting::{closeness, miles_to_campus};
 
 /// Who put a recruit on your board or made his offer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -2080,7 +2084,7 @@ fn answer(w: &World, i: usize, j: usize, kind: VisitKind, d: Date) -> Result<Str
             }
         }
         VisitKind::Unofficial => {
-            let miles = geo::miles(p.home_state, w.programs[j].state);
+            let miles = crate::world::recruiting::home_miles(&w.high_schools, p, &w.programs[j]);
             let money = p.bg.money;
             let far = (miles / 700.0) * (1.2 - money);
             if !firm && ahead.len() <= 5 && draw > far.min(0.95) {
