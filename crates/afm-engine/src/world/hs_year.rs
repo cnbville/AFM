@@ -1989,6 +1989,7 @@ pub(crate) fn squad_team(
             }),
             dime: coach.map_or(0.0, |c| key_normal(0x41C9, c as u64)),
             tight: coach.map_or(0.0, |c| key_normal(0x41CB, c as u64)),
+            tempo: coach.map_or(0.0, super::guide::tempo),
             // The head coach's kickoff habit, kept for his career.
             kick_lean: coach.map_or(0.0, |c| key_normal(0x41CA, c as u64)),
             option: Default::default(),

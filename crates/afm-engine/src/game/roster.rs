@@ -513,6 +513,12 @@ pub struct Staff {
     /// differ in it far more than the systems do (`groups::HABIT`).
     #[serde(default)]
     pub tight: f64,
+    /// The offensive coordinator's own tempo in college: how readily he
+    /// hurries to the next snap, in standard deviations about his system's
+    /// typical coordinator (0). Real college teams differ in it more than in
+    /// anything else they do between snaps (`guide::habit_pace`).
+    #[serde(default)]
+    pub tempo: f64,
     /// The head coach's kickoff habit (engine gaps item 19's follow-on): how
     /// readily his staff drops a kickoff short of the goal line with hang
     /// instead of kicking it through the end zone, in standard deviations
@@ -570,6 +576,7 @@ impl Staff {
             temper: 10.0,
             dime: 0.0,
             tight: 0.0,
+            tempo: 0.0,
             kick_lean: 0.0,
             option: Default::default(),
             head: None,

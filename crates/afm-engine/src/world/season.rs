@@ -2049,6 +2049,8 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
             dime: dc.map_or(0.0, |c| key_normal(0x41C9, c as u64)),
             // The play caller's habit with tight ends.
             tight: oc_call.map_or(0.0, |c| key_normal(0x41CB, c as u64)),
+            // And his tempo.
+            tempo: oc_call.map_or(0.0, super::guide::tempo),
             // The head coach's kickoff habit, kept for his career.
             kick_lean: head.map_or(0.0, |c| key_normal(0x41CA, c as u64)),
             // How his staff plays the option, when it runs it.
