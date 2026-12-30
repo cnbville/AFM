@@ -8,6 +8,7 @@ Raw research data for section 2 (the world). The first pass came from an outside
 |---|---|---|
 | `nfl_teams.csv` | 32 (32) | Usable. Market ranks, Bills surface and SoFi roof fixed 2026-10-11 with sources. |
 | `nfl_rules.json` | full | **Re-researched 2026-10-11.** 2026 cap, minimums, tags, option rules, practice squad, roster limits, calendar. |
+| `nfl_free_agents.json`, `nfl_deal_shape.json` | 1,339 men, 2,770 deals | **New 2026-12-30.** When real free agents sign, and what a veteran's long deal counts and pays in year one. Method below. |
 | `nfl_top5_shares.csv` | 462 (33 years x 14 positions) | **New 2026-11-15 (realism audit item 3).** Each NFL position's top five deals in force each league year 1994-2026 as a share of that year's cap, from OverTheCap's records (nflverse). Script and method below. The engine's copy is `money::REAL_TOP5`. |
 | `rookie_scale_2026.csv` | 257 (257) | **New.** Every 2026 pick's rookie contract. |
 | `fbs_classes_real.csv` | 18 (9 classes x 2 sets) | **New 2026-12-01.** Real FBS signees by class, 2018-2026 (the 138 programs of `colleges.csv`, and the 131 the audit used): total, a program, Power 4 and the rest, unrated, 2 stars or less. From 247Sports commits in the sportsdataverse `cfb_recruits` release (high school and junior college, scholarship players; preferred walk-ons are not listed). The class of 2026 is still gaining late signees. |
@@ -317,6 +318,12 @@ Gaps (exact):
 - Checks: the two schools' lists are set against each other. A game only one lists is dropped when the other's full league list or its newer list for that season lacks it. `CALLED_OFF` names the series called off since (Florida and Arizona State, 2028 and 2031).
 - League games: only from an announced format (the SEC 2027-2029, the Big Ten 2027-2028, the Big 12 and ACC 2027). The ACC lists for 2028 to 2030 date from before its nine-game season and are left out.
 - Gaps: a league list is there only where a school's page carries it. Some published dates exist but aren't read: opponents and sites only. In 2026 the Pac-12's second meetings and UTSA's game with UT Rio Grande Valley (not in the game) are left out.
+
+### nfl_free_agents.json and nfl_deal_shape.json
+
+- Added 2026-12-30 for good starters signed before the draft. Made by `scripts/nfl_free_agents.py <work folder>` from the free agency tables on the clubs' Wikipedia season pages (2017-2026, with the day each man signed), nflverse's contracts (OverTheCap) and its snap counts.
+- `nfl_free_agents.json`: when real unrestricted free agents signed, by their share of last season's snaps and by pay: before the league year, a week and two weeks in, by the draft, June 1 and the first game, and how many stayed with their own club.
+- `nfl_deal_shape.json`: 2,770 veterans' deals of two years or more since 2011, by size and period: what year one counts on the cap and pays in cash over the yearly average, and year one's salary over the cap. New deals and extensions apart.
 
 ### nfl_top5_shares.csv
 
