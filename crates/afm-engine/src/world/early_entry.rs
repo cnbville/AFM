@@ -179,13 +179,18 @@ fn slot_value(draft_year: i32, round: f64) -> f64 {
 /// The log-odds of going from the round he hears (1.0 = the top of round
 /// one, 8.0 = just past the last pick; continuous).
 fn by_round(round: f64) -> f64 {
+    along(&BY_ROUND, round)
+}
+
+/// The odds of `table` (one a round) at a round between two of its rows.
+fn along(table: &[f64; 8], round: f64) -> f64 {
     if round >= 8.0 {
-        return BY_ROUND[7] - PAST_DRAFT * (round - 8.0);
+        return table[7] - PAST_DRAFT * (round - 8.0);
     }
     let r = round.max(1.0);
     let k = (r.floor() as usize).clamp(1, 7);
     let f = r - k as f64;
-    BY_ROUND[k - 1] + (BY_ROUND[k] - BY_ROUND[k - 1]) * f
+    table[k - 1] + (table[k] - table[k - 1]) * f
 }
 
 /// What he weighs, before the weights: kept apart so a trial can dump
@@ -423,7 +428,7 @@ pub fn rows(w: &World) -> Vec<String> {
             ];
             let numbers: Vec<String> = numbers.iter().map(|v| format!("{v:.2}")).collect();
             format!(
-                "{draft_year},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+                "{draft_year},{},{},{},{},{},{},{place:.2},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
                 q.id,
                 q.position,
                 draft_year - p.class_of,
@@ -452,7 +457,7 @@ pub fn rows(w: &World) -> Vec<String> {
 }
 
 /// The columns of [`rows`].
-pub const COLUMNS: &str = "year,id,pos,out,division,left,rank,advisory,plan,why,wins,losses,hurt,snaps,new_coach,\
+pub const COLUMNS: &str = "year,id,pos,out,division,left,rank,place,advisory,plan,why,wins,losses,hurt,snaps,new_coach,\
     ambition,loyalty,greed,temper,ego,professionalism,adaptability,grade,overall,degree,need,nil,hardship,gpa,\
     stability,mood,trust,close,w_money,w_academics,w_development,w_prestige,work_ethic,coachability,\
     competitiveness,love";

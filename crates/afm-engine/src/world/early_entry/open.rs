@@ -16,11 +16,20 @@
 //! hardly how many. Every size is proposed, not confirmed.
 
 use super::super::{Person, World, folk};
-use super::{Facts, NIL_HALF, NIL_MOST, Why, by_round};
+use super::{Facts, NIL_HALF, NIL_MOST, Why, along};
 use crate::player::Trait;
 use crate::positions::Position;
 use crate::rng::clamp;
 use crate::same::Same;
+
+/// Log-odds of going by the round he hears, as `super::BY_ROUND`: here he
+/// hears where he would go among the men who will be there ([`places`]), and
+/// hardly anyone told the first two rounds goes back.
+const BY_ROUND: [f64; 8] = [3.5, 1.5, 0.5, -0.6, -1.5, -2.1, -2.8, -3.45];
+
+fn by_round(round: f64) -> f64 {
+    along(&BY_ROUND, round)
+}
 
 /// What his makeup is worth, on the log-odds of going, from an average man
 /// to one at the end of the scale (a usual man stands a third of that way).
@@ -48,12 +57,13 @@ const WIN: f64 = 0.025;
 /// Having lost a season to an injury.
 const HURT: f64 = 0.35;
 
-/// The usual good junior, where each read is centred.
-const USUAL_TIES: f64 = 0.45;
-const USUAL_SCHOOL: f64 = 0.0;
-const USUAL_LEARNER: f64 = 0.15;
-const USUAL_FIRE: f64 = 0.25;
-const USUAL_WINS: f64 = 7.0;
+/// The usual good junior, where each read is centred: the men on December's
+/// board with a year left in two worlds, 2025 to 2027.
+const USUAL_TIES: f64 = 0.34;
+const USUAL_SCHOOL: f64 = 0.28;
+const USUAL_LEARNER: f64 = 0.16;
+const USUAL_FIRE: f64 = 0.0;
+const USUAL_WINS: f64 = 8.4;
 
 /// What else he weighs: who he is and what his years here were.
 #[derive(Clone, Copy, Debug)]
@@ -268,7 +278,7 @@ mod tests {
         let sure = Facts { ambition: 0.35, ego: 0.35, greed: 0.35, loyalty: -0.35, ..told(3.5) };
         let tied = Facts { ambition: -0.35, ego: -0.35, greed: -0.35, loyalty: 0.35, ..told(3.5) };
         let (go, stay) = (weigh(&sure, &USUAL), weigh(&tied, &USUAL));
-        assert!(go.chance > 0.6 && stay.chance < 0.35, "{go:?} {stay:?}");
+        assert!(go.chance > 0.8 && stay.chance < 0.5, "{go:?} {stay:?}");
         assert_eq!((go.go, stay.stay), (Why::Drive, Why::Drive));
         // The top pick goes whoever he is, but for one man in ten.
         let top = Facts { round: 1.1, ..tied };
@@ -284,10 +294,10 @@ mod tests {
         // A new coach takes the tie with him.
         let new = Facts { new_coach: true, ..f };
         assert!(weigh(&new, &USUAL).chance - weigh(&new, &close).chance < usual - weigh(&f, &close).chance);
-        assert!(weigh(&f, &Man { school: 0.5, ..USUAL }).chance < usual);
+        assert!(weigh(&f, &Man { school: 0.8, ..USUAL }).chance < usual);
         // The degree in hand, school holds him no more.
         let done = Facts { degree: 1.0, ..f };
-        assert_eq!(weigh(&done, &Man { school: 0.5, ..USUAL }).chance, weigh(&done, &USUAL).chance);
+        assert_eq!(weigh(&done, &Man { school: 0.8, ..USUAL }).chance, weigh(&done, &USUAL).chance);
         assert!(weigh(&f, &Man { learner: 0.6, ..USUAL }).chance < usual);
         assert!(weigh(&f, &Man { wins: 12.0, ..USUAL }).chance > usual);
         assert!(weigh(&f, &Man { fire: 0.7, fell_short: true, ..USUAL }).chance < usual);
