@@ -78,6 +78,7 @@ pub mod lane_stories;
 pub mod lane_storylines;
 pub mod lane_training;
 pub mod lane_views;
+mod learn;
 pub mod live_talk;
 mod looks;
 pub mod memory;
@@ -291,6 +292,7 @@ impl Game {
         // The guided week's tasks tick when their change is made (H12).
         if r.is_ok() {
             lane_handbook::after_call(self, cmd);
+            learn::after_call(self, cmd, args);
             // Live talks: a box on a reply (the core fills this in).
             live_talk::after(self, cmd, args, &mut r);
         }

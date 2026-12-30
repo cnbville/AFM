@@ -11,6 +11,7 @@
 use super::{ATTRS, Ability, Attr, sizes};
 use crate::calendar::Date;
 use crate::world::World;
+use crate::world::folk::scene::Kind;
 
 /// This week's work, and what the last ones taught you.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -22,6 +23,8 @@ pub struct Learning {
     pub did: Vec<(Attr, String, u16)>,
     /// The weeks behind you, newest last.
     pub weeks: Vec<Week>,
+    /// The meetings already counted (`Scene::id`).
+    pub met: Vec<u32>,
     /// The season your last snapshot is of, and your ten when it began.
     pub season: Option<(i32, Ability)>,
 }
@@ -45,6 +48,11 @@ pub fn did(w: &mut World, a: Attr, what: &str) {
     count(w, a, what, 1.0);
 }
 
+/// Part of a stretch of work, for the small things you do often.
+pub fn part(w: &mut World, a: Attr, what: &str, size: f64) {
+    count(w, a, what, size);
+}
+
 /// Something bigger you lived through (a story you handled, a chase that
 /// paid), 0.25 to 1 by its size.
 pub(crate) fn lived(w: &mut World, a: Attr, size: f64) {
@@ -54,6 +62,10 @@ pub(crate) fn lived(w: &mut World, a: Attr, size: f64) {
 pub(crate) fn count(w: &mut World, a: Attr, what: &str, reps: f64) {
     let Some(c) = w.career.as_mut() else { return };
     let l = &mut c.you.path.learning;
+    let times = l.did.iter().find(|x| x.0 == a && x.1 == what).map_or(0, |x| x.2);
+    if times as f64 * reps >= sizes::WEEK_ONE {
+        return;
+    }
     // The tenth talk of a week teaches less than the first.
     let before = l.reps[a as usize] as f64;
     l.reps[a as usize] = (before + reps / (1.0 + before / sizes::WEEK_FULL)) as f32;
@@ -77,8 +89,62 @@ pub fn split(reps: [f32; ATTRS], now: &Ability) -> [f64; ATTRS] {
     std::array::from_fn(|k| sizes::WEEK_LEARNS * all[k] / sum * room(now.parts()[k]))
 }
 
+/// What holding a meeting yourself works, and what it is called.
+fn meeting(k: Kind) -> Option<(Attr, &'static str)> {
+    use Kind::*;
+    Some(match k {
+        TeamMeeting | TeamTalk | Leaders | Captains | PositionRoom | Council => {
+            (Attr::Leadership, "Meetings with your team")
+        }
+        OneOnOne | FlightRisks | ReachOut | StarPower | OfficialTalk | Sitdown => {
+            (Attr::Relationships, "Talks with your people")
+        }
+        Recruiting | HomeVisit | RecruitCall | RecruitMessage | CollegeCall | PortalCall | PortalVisit
+        | SigneeRelease | Ground | Feeder => (Attr::Relationships, "Talks with recruits and their coaches"),
+        FamilyCall | Parents | ParentCall => (Attr::Relationships, "Talks with families"),
+        Booster | Capital => (Attr::Relationships, "Talks with boosters"),
+        Interview | SecondOpinion | Reference | CombineTalk | DraftTalk => {
+            (Attr::Evaluation, "Interviews and second opinions")
+        }
+        Negotiation | Proposal | JobInterview | JobCall | Gm => (Attr::Negotiation, "Deals you talked out yourself"),
+        Discipline | Compliance | Academic => (Attr::Discipline, "Rulings and rules"),
+        StaffMeeting | Plan | InstallMeeting => (Attr::Scheme, "Meetings about what you run"),
+        Trainer => (Attr::Development, "Talks with your trainers"),
+        _ => return None,
+    })
+}
+
+/// The meetings you held yourself since the last count.
+fn meetings(w: &mut World) {
+    let Some(c) = w.career.as_ref() else { return };
+    let met = &c.you.path.learning.met;
+    // A meeting can wait for you past its day; older ones are history.
+    let since = w.today.add(-21);
+    let held: Vec<(u32, Kind)> = w
+        .folk
+        .scenes
+        .iter()
+        .filter(|s| s.done && s.date >= since && s.opened && s.handed.is_none() && !met.contains(&s.id))
+        .map(|s| (s.id, s.kind))
+        .collect();
+    for (id, k) in held {
+        if let Some((a, what)) = meeting(k) {
+            did(w, a, what);
+        }
+        if let Some(c) = w.career.as_mut() {
+            c.you.path.learning.met.push(id);
+        }
+    }
+    let here: std::collections::BTreeSet<u32> =
+        w.folk.scenes.iter().filter(|s| s.date >= since).map(|s| s.id).collect();
+    if let Some(c) = w.career.as_mut() {
+        c.you.path.learning.met.retain(|id| here.contains(id));
+    }
+}
+
 /// Every Monday of a career: the week behind you is learned.
 pub(crate) fn week(w: &mut World, d: Date) {
+    meetings(w);
     let year = w.year;
     let Some(c) = w.career.as_mut() else { return };
     let Some(co) = w.coaches.get_mut(c.coach) else { return };

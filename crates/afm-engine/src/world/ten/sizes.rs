@@ -155,6 +155,9 @@ pub const WEEK_LEARNS: f64 = 0.14;
 pub const WEEK_BASE: f64 = 1.0;
 /// Stretches of the same work after which another teaches half as much.
 pub const WEEK_FULL: f64 = 6.0;
+/// The most one kind of work counts in a week, in stretches: the same thing
+/// over and over stops teaching you.
+pub const WEEK_ONE: f64 = 8.0;
 /// The most a week's share is worth, far below 20.
 pub const ROOM_MOST: f64 = 1.3;
 /// A week without a job, against one with.
