@@ -666,6 +666,12 @@ Checks that differ from the code (results-changing, so not changed here): Christ
 - Red zone trips are 3.29 a team game, not `engine_targets.json`'s 3.98: that file counted a touchdown from outside the 20 as a trip, because the try after it starts at the 15.
 - Used by `match_check nfl` and `tools/engine-baseline/baseline.py` (`docs/engine-baseline.md`).
 
+### best_by_year.json (how far out of high school the best college men are)
+
+- Made by `scripts/best_by_year.py` (its head names the downloads) on 2026-12-30: 247Sports' signing classes 2012-2025 (sportsdataverse), nflverse's players and draft picks 2018-2026, and everybody a selector named to an All-America first team 2016-2025 on Wikipedia (CC BY-SA). In 100 men by years out of high school (two or fewer, three, four, five or more): the All-Americans and the first round, both by position, and the draft's rounds.
+- An All-American is found in a signing class by his name: 94 in 100 are, 453 men. The first rounds are 276 men.
+- Read by `tools/gen2/juniors.py` beside a world's college men (the Draft check workflow, `check` on `juniors`).
+
 ### playing_time.json (who plays in the NFL, by age and draft slot)
 
 - Made by `scripts/playing_time.py` (its head names the downloads) on 2026-12-27: nflverse's players, draft picks, weekly rosters and snap counts, 2013-2025. Snaps on offense and defense and places on a roster by position and age, snaps by year in the league, a drafted man's share of his side's snaps in his first four years by pick, and how old the drafted are. Age is the season less the year he was born.
