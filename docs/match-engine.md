@@ -8489,11 +8489,13 @@ High school calls are the same as before; its third downs rise through the lineb
 
 **Left.**
 
-- Third and 10 comes too often (11.2% of third downs, real 8.7%): college passes on first and ten are completed too seldom, and runs gain 4 to 6 yards too seldom. It costs 0.9 points of the FBS rate, all of what is left but the rest in the table.
+- Third and 10 comes too often (11.2% of third downs at the FBS, real 8.7%): passes on first and ten are completed too seldom, and runs gain 4 to 6 yards too seldom. Third downs that are too long cost the FBS 0.9 points, half of what is left.
 - College passers scramble half as often as real ones (1.3 a team game, real about 2.3).
 - On third and long the defense keeps too many men near the line (FBS seven or more on 38% of plays; NFL five or fewer on 7%, real 40%), and a light box hardly helps a run.
 - NFL runs on third and 4 to 6 now gain 0.45 yards more than real, and on third and 15 or more still 1.4 less.
 
 All sizes proposed, not confirmed.
+
+**Tables refitted on it:** the usual man's jobs for Open development (`job_mix fit`), and for the Data section the expected pass model (`xpass_fit 600`: FBS teams drop back on 52.3% of snaps, the old weights said 49.1%) and the fourth-down, kicking and win expectancy tables (`decide_fit 1500 1`: a third or fourth and 5 at the FBS converts 47%, the old table 45%).
 
 **Test:** `crates/afm-engine/src/tests/college_third_down.rs`. **Real numbers:** `college_scrambles.py`, `run_on_passing_downs.py`, `college_situations.py`.
