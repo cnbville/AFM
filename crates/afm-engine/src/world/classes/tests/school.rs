@@ -329,5 +329,6 @@ fn a_boys_word_on_class_is_judged_on_his_record() {
         100.0 * gave
     );
     assert!(gave < 0.85 * plain, "{plain} {gave}");
-    assert!(kept > 80 && broken > 40, "{kept} {broken}");
+    // About as usual college men do on their own bar (`his_word_gets_him_to_class`).
+    assert!((240..370).contains(&kept) && broken > 15, "{kept} {broken}");
 }
