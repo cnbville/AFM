@@ -640,8 +640,23 @@ pub(crate) fn draft_reads(w: &mut World) {
         }
         read.into_iter().map(|x| (x.i, x.read, x.place)).collect()
     } else {
-        let place = |rank: usize| 1.0 + 7.0 * (rank as f64 - 1.0) / slots as f64;
-        class_reads(w, &rows, slots).into_iter().map(|(i, read, rank)| (i, read, place(rank))).collect()
+        // Best first, each man's round counts the men ahead of him who will
+        // be there (`early_entry::places`), as his agent and the public do.
+        let mut men = class_reads(w, &rows, slots);
+        men.sort_by(|a, b| a.2.cmp(&b.2).then(a.0.cmp(&b.0)));
+        let mut places = super::early_entry::places(w, men.iter().map(|m| m.0), draft_year, slots as f64);
+        // TRIAL ONLY, comes out before the merge: the round as it was.
+        if std::env::var("AFM_OLD_ROUND").is_ok_and(|v| v == "1") {
+            for (m, x) in men.iter().zip(&mut places) {
+                x.0 = 1.0 + 7.0 * (m.2 as f64 - 1.0) / slots as f64;
+            }
+        }
+        men.into_iter()
+            .zip(places)
+            .map(|((i, read, _), (place, _))| {
+                (i, super::DraftRead { round: super::early_entry::round_of(place, slots), ..read }, place)
+            })
+            .collect()
     };
     w.scouting.public.reading = None;
     for &(i, read, place) in &class {
@@ -1041,7 +1056,6 @@ pub(crate) fn declarations(w: &mut World, phase: Declare) {
                 // He declared against his advisory grade; some think again.
                 let advisory = p.cal.advisory.map_or(read.round as f64, |a| a as f64);
                 if advisory >= 5.0 && key_uniform(seed ^ 0xAE, p.player.id as u64) < 0.3 {
-                    let open = w.open_development();
                     let p = &mut w.people[i];
                     p.stage = Stage::College;
                     if let Some(c) = p.college {
@@ -1049,9 +1063,7 @@ pub(crate) fn declarations(w: &mut World, phase: Declare) {
                     }
                     // He is back for next season: no second declaration this winter.
                     p.cal.declare_plan = Some(false);
-                    if open {
-                        p.cal.declare_why = Some(super::early_entry::Why::Slot.code());
-                    }
+                    p.cal.declare_why = Some(super::early_entry::Why::Slot.code());
                     // He has eligibility left again: no all-star game this winter.
                     p.cal.all_star = None;
                     let age = p.row_age();

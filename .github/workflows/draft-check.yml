@@ -56,7 +56,7 @@ name: Draft check (world)
 #   (tools/gen2/order.py), playing time, the undrafted and late risers.
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
-run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }}"
+run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }} ${{ inputs.runs }}"
 on:
   workflow_dispatch:
     inputs:
@@ -66,7 +66,7 @@ on:
       check:
         description: "What to read"
         type: choice
-        options: [demand, production, growth, risers, undrafted, playing, careers, ageing, entry, quarterbacks, signing, young, misses, fit]
+        options: [demand, production, growth, risers, undrafted, playing, careers, ageing, entry, quarterbacks, signing, young, misses, fit, history]
         default: demand
       drafts:
         description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth, ageing)"
@@ -159,6 +159,7 @@ jobs:
         arm: ${{ fromJSON(inputs.check != 'growth' && inputs.check != 'ageing' && inputs.check != 'signing' && '["draft"]' || inputs.rules == 'both' && '["standard", "open"]' || inputs.rules == 'playstyle' && '["open", "open-same"]' || format('["{0}"]', inputs.rules)) }}
     env:
       ARM: ${{ matrix.arm }}
+      AFM_OLD_ROUND: ${{ inputs.runs == 'old' && '1' || '' }}
     defaults:
       run:
         shell: bash
@@ -170,12 +171,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tool
         env:
-          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || inputs.check == 'entry' && '-p afm-tools --bin entry_check' || inputs.check == 'signing' && '-p afm-tools --bin signing_check' || inputs.check == 'quarterbacks' && '-p afm-tools --bin qb_check --bin match_check' || '--bin draft_need_check' }}
+          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || contains(inputs.check, 'ry') && '-p afm-tools --bin entry_check' || inputs.check == 'signing' && '-p afm-tools --bin signing_check' || inputs.check == 'quarterbacks' && '-p afm-tools --bin qb_check --bin match_check' || '--bin draft_need_check' }}
           # Same results, a faster build.
           CARGO_PROFILE_RELEASE_LTO: "off"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
         run: .github/scripts/compile_tools.sh $TOOL
       - name: Download the world
+        if: inputs.check != 'history'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
@@ -193,6 +195,10 @@ jobs:
           SEASONS: ${{ inputs.seasons }}
           AFM_LUCK: ${{ inputs.luck }}
         run: |
+          if [ "$CHECK" = history ]; then
+            target/release/entry_check 0.2 14 "$SEASONS" 2>&1 | tee draft-check.txt
+            exit 0
+          fi
           f=$(realpath "$(ls out/*.afmworld | head -1)")
           if [ "$CHECK" = production ]; then
             target/release/production_check "$f" "$DRAFTS" draft-check.csv 2>&1 | tee draft-check.txt
