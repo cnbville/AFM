@@ -392,10 +392,10 @@ pub(crate) fn had_official(p: &Person, j: usize) -> bool {
 
 /// What choosing now costs him with the school next on his list: the
 /// weekend there he hasn't had.
-fn unseen(p: &Person, next: &super::Program) -> f64 {
+fn unseen(w: &World, p: &Person, next: &super::Program) -> f64 {
     match had_official(p, next.id) {
         true => 0.0,
-        false if rec::knows_campus(p, next) => UNSEEN / 2.0,
+        false if rec::knows_campus(&w.high_schools, p, next) => UNSEEN / 2.0,
         false => UNSEEN,
     }
 }
@@ -545,7 +545,7 @@ pub(crate) fn weigh(w: &World, i: usize, x: &Deadline) -> Option<Weighed> {
 fn weighed(w: &World, i: usize, x: &Deadline, lead: f64, next: Option<usize>, bar: f64, extra: Option<f64>) -> Weighed {
     let p = &w.people[i];
     let push = Push {
-        unseen: next.map_or(0.0, |k| unseen(p, &w.programs[k])),
+        unseen: next.map_or(0.0, |k| unseen(w, p, &w.programs[k])),
         early: early(w, i, x.prog),
         ..push_of(p, x.set.days_to(x.by))
     };
@@ -900,7 +900,7 @@ fn why_time(w: &World, i: usize, r: &Weighed) -> String {
     match r.next.filter(|&k| !had_official(p, k)) {
         Some(k) if !home || key_uniform(seed ^ 0x72, id as u64) < 0.55 => {
             let o = w.program_name(k);
-            match (rec::knows_campus(p, &w.programs[k]), pick(seed, id, 3)) {
+            match (rec::knows_campus(&w.high_schools, p, &w.programs[k]), pick(seed, id, 3)) {
                 (false, 0) => format!("he hasn't seen {o} yet and wants to before he decides"),
                 (false, 1) => format!("he owes {o} a visit first"),
                 (false, _) => format!("he won't tell {o} no without having been there"),

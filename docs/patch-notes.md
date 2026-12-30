@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1460 (29 Dec, shipped): NFL veterans play as long as real ones at edge, and learn early at most positions (PR #1729)
+**TLDR:** Good veterans in the NFL now play on as long as real ones, so a star edge rusher of 32 stays a problem for your tackles.
+- A veteran decides whether to go on by where he stands at his position, so starters keep playing and men without a job hang it up. (PR #1729)
+- Edge rushers of 31 and older play about half more than before, close to real ones. (PR #1729)
+- Running backs, receivers, tight ends, linebackers, corners and safeties learn the pro game in their first two or three seasons, so your rookies pay off sooner. (PR #1729)
+- Older players at those spots no longer keep learning like rookies. (PR #1729)
+- Value tables measured again: FBS, FCS, NFL, HS on engine ce074fa [skip ci]
+- Look at: your club's edge rushers over 30 after the Super Bowl, and the growth of last year's draft picks. (PR #1729)
+
 ## 0.2.1459 (29 Dec, shipped): college teams look like the places they recruit from (PR #1723)
 **TLDR:** College teams now look like the places they recruit from. A school in the Delta, one in Iowa and one in Utah no longer end up with the same locker room.
 - A player's background now fits his own hometown, not just his state. (PR #1723)

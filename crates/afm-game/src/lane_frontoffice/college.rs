@@ -673,7 +673,7 @@ fn reason(w: &World, j: usize, i: usize, rival: Option<usize>) -> String {
     let p = &w.people[i];
     let file = super::pulls::file(w, i);
     let leans = |g: PullGroup| super::pulls::leans(&file, g);
-    let miles_you = geo::miles(p.home_state, w.programs[j].state);
+    let miles_you = desk::miles_to_campus(w, i, j);
     let decider = super::pulls::subject(w, i);
     let known = super::pulls::decider(w, i).is_some();
     let visited = |x: usize, v: Visit| p.cal.visits.iter().any(|e| e.0 == x && e.2 == v);
@@ -682,7 +682,7 @@ fn reason(w: &World, j: usize, i: usize, rival: Option<usize>) -> String {
         if visited(r, Visit::Official) && !visited(j, Visit::Official) {
             return format!("He took an official visit to {rn}; you haven't hosted him.");
         }
-        let miles_them = geo::miles(p.home_state, w.programs[r].state);
+        let miles_them = desk::miles_to_campus(w, i, r);
         if leans(PullGroup::Home) && miles_them + 150.0 < miles_you {
             return format!(
                 "{decider} want{} him close to home: {rn} is {:.0} miles away, you {:.0}.",
@@ -1498,7 +1498,7 @@ fn file(w: &World, j: usize, args: &Value) -> Reply {
     v["officials_used"] = json!(p.cal.visits.iter().filter(|e| e.2 == Visit::Official).count());
     // The NCAA's five to June 2023; no limit since (B1).
     v["official_cap"] = json!(desk::official_cap(w.today));
-    v["miles"] = json!(geo::miles(p.home_state, w.programs[j].state).round());
+    v["miles"] = json!(desk::miles_to_campus(w, i, j).round());
     v["followers"] = json!(p.followers);
     v["camera"] = json!(afm_engine::world::fame::aura_read(
         p,
@@ -2121,7 +2121,7 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
         "role": afm_engine::world::eligibility::label_role(w, p).map(views::role_words), "town": views::hometown(w, p),
         "ht": afm_engine::body::height_text(afm_engine::body::body_now(&p.player).height),
         "wt": afm_engine::body::body_now(&p.player).weight.round(),
-        "miles": geo::miles(p.home_state, w.programs[j].state).round(),
+        "miles": desk::miles_to_campus(w, i, j).round(),
         "read": read, "pot": pot, "yours": yours,
         "reader": reader_name(w, j, p.player.position), "reader_role": reader_role(w, j, p.player.position),
     });
