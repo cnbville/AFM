@@ -5,7 +5,8 @@
 //! Usage: keep_check <world file> <springs> [rows.csv] [world file to write on the Super Bowl's eve]
 
 use afm_engine::positions::Position;
-use afm_engine::world::pro::Status;
+use afm_engine::same::Same;
+use afm_engine::world::pro::{Status, money};
 use afm_engine::world::{Stage, World};
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -22,6 +23,8 @@ struct Man {
     ends: i32,
     ovr: f64,
     how: String,
+    /// The day he signed after he reached the market, and his pay a year (the cap as 1).
+    signed: Option<(afm_engine::calendar::Date, f64)>,
 }
 
 fn start(w: &World) -> BTreeMap<u32, Man> {
@@ -42,6 +45,7 @@ fn start(w: &World) -> BTreeMap<u32, Man> {
             ends,
             ovr: p.player.overall(),
             how: String::new(),
+            signed: None,
         };
         out.insert(p.player.id, m);
     }
@@ -105,6 +109,11 @@ fn main() {
                         Some(_) => "traded".into(),
                     };
                 }
+                if now.is_some() && m.signed.is_none() && (m.how.starts_with("expired") || m.how.starts_with("cut")) {
+                    let k = at.get(&id).and_then(|&i| w.people[i].pro.as_ref()).and_then(|c| c.contract.as_ref());
+                    let apy = k.map_or(0.0, |k| k.apy()) / money::price_cap(w.year);
+                    m.signed = Some((w.today, apy));
+                }
                 was.insert(id, now);
             }
             for (m, dd) in [(4, 1), (5, 1), (6, 1), (7, 15), (8, 25)] {
@@ -155,6 +164,32 @@ fn main() {
                 writeln!(f, "{season},{},{},{},{:.1},{how},{st}", p.player.id, m.pos, m.age, m.ovr).unwrap();
             }
             n.entry((k, how)).or_default()[0] += 1;
+        }
+        for (name, cut) in [("deal ran out", false), ("ran out or cut before March", true)] {
+            let of = |m: &Man| m.how.starts_with("expired") || cut && m.how == "cut before March";
+            let all: Vec<&Man> = men.values().filter(|m| of(m)).collect();
+            let y = &w.dates;
+            let by = |d: afm_engine::calendar::Date| {
+                100.0 * all.iter().filter(|m| m.signed.is_some_and(|s| s.0 <= d)).count() as f64
+                    / all.len().max(1) as f64
+            };
+            let lg = y.league_year.date;
+            let mut pay: Vec<f64> = all.iter().filter_map(|m| m.signed.map(|s| s.1 * 100.0)).collect();
+            pay.sort_by(|a, b| b.same_cmp(a));
+            let q = |x: f64| pay.get((pay.len() as f64 * x) as usize).copied().unwrap_or(0.0);
+            println!(
+                "  signed, {name} ({} men): week {:.0}, two {:.0}, draft {:.0}, 1 June {:.0}, opening day {:.0}; pay in % of the cap, top tenth {:.1}, quarter {:.1}, half {:.1}, three quarters {:.1}",
+                all.len(),
+                by(lg.add(7)),
+                by(lg.add(14)),
+                by(y.draft[0].date),
+                by(afm_engine::calendar::Date::ymd(w.today.year(), 6, 1)),
+                by(w.today),
+                q(0.1),
+                q(0.25),
+                q(0.5),
+                q(0.75)
+            );
         }
         println!("springs of {}: in 100 regulars of each age ({:?})", season + 1, AGES);
         let whole: Vec<u32> = (0..6).map(|k| n.iter().filter(|x| x.0.0 == k).map(|x| x.1[0]).sum()).collect();
