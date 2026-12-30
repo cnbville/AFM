@@ -1,6 +1,6 @@
 # Gen 2 fine-tuning, round two: picks who never play, and ageing position by position
 
-2026-12-29/30, for Cain. Open development careers only. **Nothing in the game changed: the sizes below are proposed, not confirmed, and wait for his yes or no.** Round one: [gen2-fine-tuning.md](gen2-fine-tuning.md).
+2026-12-29/30, for Cain. Open development careers only. **Cain agreed to all five sizes on 2026-12-30 ("agreed"), and they are built** (`world/pro/mod.rs`, `HELD_PICKS`; `open_learning.rs`, `PRO_TILT`; `development.rs`, `OPEN_LATER_YEARS`; how it works in `docs/reference/how-it-works/nfl.md`, `development.md` and `open-development.md`). Round one: [gen2-fine-tuning.md](gen2-fine-tuning.md).
 
 Cain on round one's one size for all pros: only if it "differs per position, a good safety can hold up longer than a corner, a good Wr can hold up longer than a Running back. QB's could be cool till 40". He doubted that ageing was the real cause: teams may draft for places better men already hold, or the players aren't good enough when they leave college. So both were measured first.
 
