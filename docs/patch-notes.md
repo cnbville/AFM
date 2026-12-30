@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1467 (30 Dec, shipped): clubs keep and trust the good quarterback they have (PR #1736)
+**TLDR:** NFL clubs hold on to their good starters and stop drafting over a good quarterback. Every spring now looks more like a real one.
+- Clubs keep the starter they can't replace. More good players re-sign at every position, most of all at tackle, guard, corner and safety. (PR #1736)
+- When cap room is tight, a club can give its own starter a deal with a low first year, as you already could. (PR #1736)
+- Clubs weigh a cut by the money it really saves, so fewer stars are let go for small change. (PR #1736)
+- A club looks at how its quarterback has played before it drafts another, not only at how good he is thought to be. The mock drafts do too. (PR #1736)
+- Clubs that need a quarterback now take one early about as often as real clubs do. (PR #1736)
+- Look at: who re-signs before free agency opens, and which clubs take a quarterback in round one. (PR #1736)
+
 ## 0.2.1466 (30 Dec, shipped): who a junior is decides whether he leaves early (PR #1734)
 **TLDR:** In Open development careers more good juniors now leave early for the draft, and it depends on who they are. Get to know yours before December.
 - A junior now hears the round he would really go in, counting only the men who will be in the draft. (PR #1734)

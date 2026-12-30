@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1467", date: "30 Dec", title: "Clubs keep and trust the good quarterback they have",
+    notes: [
+      "NFL clubs hold on to their good starters and stop drafting over a good quarterback. Every spring now looks more like a real one.",
+      "Clubs keep the starter they can't replace. More good players re-sign at every position, most of all at tackle, guard, corner and safety.",
+      "When cap room is tight, a club can give its own starter a deal with a low first year, as you already could.",
+      "Clubs weigh a cut by the money it really saves, so fewer stars are let go for small change.",
+      "A club looks at how its quarterback has played before it drafts another, not only at how good he is thought to be. The mock drafts do too.",
+      "Clubs that need a quarterback now take one early about as often as real clubs do.",
+    ],
+  },
+  {
     v: "0.2.1466", date: "30 Dec", title: "Who a junior is decides whether he leaves early",
     notes: [
       "In Open development careers more good juniors now leave early for the draft, and it depends on who they are. Get to know yours before December.",
