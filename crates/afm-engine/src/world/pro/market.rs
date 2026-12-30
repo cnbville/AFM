@@ -1362,12 +1362,13 @@ const CLIMBED: i32 = 30;
 
 /// How far over the best price he has heard the greediest man asks: a hope,
 /// by his greed. Proposed, not confirmed.
-const HOPE: f64 = 0.2;
+const HOPE: f64 = 0.1;
 
 /// How much a man nobody has made an offer comes down each market day, toward
-/// what the clubs would pay (`calls`): about half his ask by the draft.
+/// what the clubs would pay (`calls`) and never under it. At 3% a day 65 of
+/// 100 starters on the market have a deal by the draft, at 10% 71 (real 78).
 /// Proposed, not confirmed.
-const COMES_DOWN: f64 = 0.03;
+const COMES_DOWN: f64 = 0.1;
 
 /// What he asks when his agent has heard the clubs: his own price, or the
 /// best of theirs and a hope (`HOPE`) where that is less. Before, he asked

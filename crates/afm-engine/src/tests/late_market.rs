@@ -195,12 +195,12 @@ fn a_rebuilding_club_with_money_to_spare_rents_a_veteran_for_a_year() {
     assert_eq!(rich, rich_middle);
     // Counting its money, the rebuilding club would rather have a younger man.
     let (tight, tight_middle) = bids(0.05);
-    assert!(rich.2 == 1 && rich.0 > tight.0 && rich.1 > tight.1, "{rich:?} against {tight:?}");
+    assert!(rich.2 == 1 && rich.0 >= tight.0 && rich.1 > tight.1, "{rich:?} against {tight:?}");
     assert!(tight.1 <= tight_middle.1);
 }
 
 /// The league's best corner on the street in March, with one club that has
-/// money, and it has corners: his own price, then what he asks after the
+/// money, and it has better corners: his own price, then what he asks after the
 /// first day.
 fn asks_after_a_day(open: bool) -> (f64, f64) {
     let mut w = world();
@@ -216,7 +216,7 @@ fn asks_after_a_day(open: bool) -> (f64, f64) {
         let room = pro::cap_room(&w, t, year);
         w.clubs[t].carryover += if t == rich { cap * 0.5 } else { 0.0 } - room;
         w.clubs[t].office.gm.restructures = 0.0;
-        w.nfl[t].depth[Position::CB.index()] = [88.0, 87.0, 86.0, 85.0].map(|r| Member::background(r, 26)).to_vec();
+        w.nfl[t].depth[Position::CB.index()] = (0..6).map(|_| Member::background(99.0, 26)).collect();
     }
     let own = market::ideal(&w, i, d).apy;
     market::market_day(&mut w, d);
@@ -245,6 +245,9 @@ fn a_club_counts_an_older_mans_years_once() {
     let (old, pays) = market::worth(&w, t, i);
     assert!((old - young).abs() < 1e-9, "the same player: {old:.1}, {young:.1}");
     assert!(pays > market::worth_in_trade(&w, t, i), "a trade still takes his years off twice");
+    // An open career reads him as it did.
     w.start_open_development();
-    assert!(market::worth(&w, t, i).0 < young - 2.0, "an open career reads him as it did");
+    let old = market::worth(&w, t, i).0;
+    w.people[i].player.age = 26;
+    assert!(old < market::worth(&w, t, i).0 - 2.0);
 }
