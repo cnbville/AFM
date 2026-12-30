@@ -237,7 +237,10 @@ pub(crate) fn depth_chart(
 const MOVE_MARGIN: f64 = 0.015;
 /// The same in an open career: at `MOVE_MARGIN` four worlds settled at 2.7 of
 /// 100 returning men moved a year against real football's 4.4 to 6.3 (Cain,
-/// 2026-12-30; `docs/trials/gen2-fine-tuning.md`).
+/// 2026-12-30; `docs/trials/gen2-fine-tuning.md`). A move back to a spot he
+/// came from still takes what it does in every career (`athlete::BACK` times
+/// `MOVE_MARGIN`): at three times this one, 8 of 100 moves were undone the
+/// next fall.
 const OPEN_MOVE_MARGIN: f64 = 0.003;
 
 /// Staffs take a fresh look before each season (topic 5.2): a boy who grew,
@@ -322,7 +325,8 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
             let keeps = |pos: Position| {
                 two_deep(pos, if college { r.programs[t].installed.places(pos) } else { depth_slots(pos) })
             };
-            crate::athlete::settle_room(&players, &counts, eye, margin, open, keeps)
+            let back = crate::athlete::BACK * if college { MOVE_MARGIN } else { margin };
+            crate::athlete::settle_room(&players, &counts, eye, margin, back, open, keeps)
                 .into_iter()
                 .map(move |(k, to)| (men[k], to))
         })
