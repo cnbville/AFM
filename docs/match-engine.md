@@ -8554,3 +8554,36 @@ The level's own numbers were held with what every passer shares: when he gives i
 - High school passers are sacked 1.8 times a team game, real 1.1, as before.
 
 **Tests:** `qb_pocket` in `crates/afm-tools-tests/tests/ab_direction.rs`. **Tool:** `ab_check qb_pocket <nfl|fbs|hs>`. **Real numbers:** `data/real-world/scripts/sack_avoiders.py`.
+
+## The short field (2026-12-30)
+
+**The gap.** On main 128f256 FBS teams scored a touchdown on 67.1% of their trips inside the 20 (real 61.1%), FCS teams on 66.2% (60.8%) and NFL teams on 62.0% (56.7%), and kicked too few field goals there (12 leagues of 1,000 games a level; real cfbfastR 2022-24 and nflverse 2021-25).
+
+**The cause in one line.** Hardly anything read how little field was left: safeties, corners, routes, play calls and passers played the 12 as they play midfield. It reached all four levels.
+
+**The parts, each fixed where it starts** (sizes proposed, not confirmed):
+
+1. **Safeties waited too deep on runs.** From the 11 to the 20 they came up as from midfield, so 17.5% of FBS runs from the 11 to the 15 went 10 yards or more (real 14.1%), 13.4% of NFL runs (9.2%). A deep man now waits and starts by the field behind him (`FIT_ROOM`, `room_behind`).
+2. **The deep men and a zone's corners stood too deep**, and dropped as far as at midfield (`STAND_ROOM`). A man corner stands where he did.
+3. **Digs, outs and curls ran to their midfield depth.** From the 6 to the 10 a dig was caught 15 yards deep (real 6). They shorten toward the goal line now (`short_field`). A post, a corner or a go still runs on into the end zone.
+4. **One flat rule called the passes near the goal.** It doubled the quick game and the fades from the 20 in: 58 of 100 dropbacks inside the 10 were quick game, 32 in the field. Each concept is now worth what its routes are worth there, by how often real NFL passers throw each route (`near_goal`).
+5. **College staffs leaned to the run and the pass near the goal as NFL staffs do.** Real ones run more there on second and third down, where the NFL throws (`COLLEGE_RED_ZONE_PASS`).
+6. **Passers took the tight window at the first look.** The ball was out after 2.4 seconds, real 2.6 and 2.7 to 3.0 into the end zone, with half of the real sacks. Now they hold for something better first and take the tight window later (`TRUST_FROM` 2.2 s to `TRUST_FULL` 3.2 s; `END_ZONE_TRUST` and `RED_ZONE_TRUST` 0.8 to 1.2).
+
+**Snap by snap** (1,000 games a seed, FBS seeds 1 and 2, NFL seed 1; before > now (real)):
+
+| From the | FBS sacked | FBS yards a run | FBS run TD | FBS runs of 10+ | NFL sacked | NFL yards a run | NFL run TD | NFL runs of 10+ |
+|---|---|---|---|---|---|---|---|---|
+| 1 to 5 | 3.2 > 5.6% (4.8) | 1.42 > 1.42 (1.33) | 50.7 > 50.2% (48.1) | | 3.1 > 7.0% (5.4) | 1.14 > 1.22 (1.06) | 42.8 > 43.4% (41.0) | |
+| 6 to 10 | 3.3 > 5.0% (5.8) | 3.41 > 3.34 (3.32) | 20.1 > 17.7% (17.4) | 3.9 > 2.8% (2.9) | 3.2 > 5.0% (7.0) | 3.10 > 2.78 (2.85) | 14.3 > 11.9% (11.7) | 3.0 > 1.6% (1.6) |
+| 11 to 15 | 3.7 > 5.0% (6.0) | 4.56 > 4.33 (4.19) | 10.7 > 10.3% (9.2) | 17.5 > 15.9% (14.1) | 3.5 > 5.0% (6.3) | 3.99 > 3.50 (3.58) | 6.9 > 4.9% (5.6) | 13.4 > 8.4% (9.2) |
+| 16 to 20 | 3.7 > 4.4% (5.7) | 5.15 > 5.03 (4.76) | 6.3 > 6.7% (6.1) | 19.5 > 18.0% (16.2) | 3.6 > 4.0% (6.2) | 4.49 > 4.11 (3.96) | 3.7 > 3.2% (3.5) | 13.6 > 11.8% (10.7) |
+
+**Left.**
+
+- Throws from the 6 to the 20 are still caught 5 to 7 in 100 too often (FBS 57.7, 60.9 and 63.7%, real 51.3, 54.5 and 56.4%). Real passers miss more there even to open men, roll out on about 20% of dropbacks and throw 7.7% away; ours don't. This is most of what is left of the touchdowns.
+- College passers throw too few touchdowns from the 16 to the 35: 12.5 and 6.0% of throws, real 16.0 and 8.1%.
+- College teams still reach the red zone too often: FBS 3.8 trips a game (real 3.5), FCS 3.9 (3.4).
+- College staffs go for it on 38% of fourth downs inside the 20, real 35%.
+
+**Tests:** `crates/afm-engine/src/tests/red_zone.rs`. **Tool:** `safety_check <nfl|fbs|fcs|hs> [games] [seed]`, how deep safeties and corners stand and come. **Real numbers:** `data/real-world/red_zone.json` (`scripts/red_zone.py`).
