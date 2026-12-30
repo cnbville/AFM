@@ -147,7 +147,7 @@ impl RuleKind {
     fn weight(self) -> u8 {
         match self {
             RuleKind::Conduct | RuleKind::DrugTests => 3,
-            RuleKind::Curfew | RuleKind::Class | RuleKind::Lifts => 2,
+            RuleKind::Curfew | RuleKind::Class => 2,
             _ => 1,
         }
     }
@@ -615,9 +615,13 @@ fn ai_week(w: &mut World, d: Date) {
     for (t, i, kind, resp) in acts {
         let id = w.people[i].player.id;
         let level = t.level();
-        let e = w.folk.ai_priors.entry(id).or_insert((0, year));
-        e.0 = if e.1 >= year - 1 { e.0.saturating_add(1) } else { 1 };
-        e.1 = year;
+        // Lifts keep their own count (`rule::answers`), so they make no
+        // other break's answer harder.
+        if kind != RuleKind::Lifts {
+            let e = w.folk.ai_priors.entry(id).or_insert((0, year));
+            e.0 = if e.1 >= year - 1 { e.0.saturating_add(1) } else { 1 };
+            e.1 = year;
+        }
         let p = &mut w.people[i];
         p.mood = (p.mood - 0.05 * resp.severity() as f32 / 3.0).max(-1.0);
         if kind.school()
@@ -721,11 +725,16 @@ fn team_week(w: &World, t: Team, d: Date, seat: Option<Team>, year: i32) -> Vec<
 
 /// How an AI head coach answers a break: the fair line for the offense and
 /// his record, a notch harder for a strict coach and softer for a loose
-/// one, and a loose coach goes easier on a star.
+/// one, and a loose coach goes easier on a star. For a skipped lift his
+/// record is the times he has answered for lifts.
 fn ai_answer(w: &World, t: Team, i: usize, kind: RuleKind, year: i32) -> Response {
     let level = t.level();
     let disc = t.head_coach(w).and_then(|c| w.coaches.get(c)).map_or(10.0, |c| c.ability().discipline);
-    let prior = w.folk.ai_priors.get(&w.people[i].player.id).filter(|x| x.1 >= year - 1).map_or(0, |x| x.0);
+    let id = w.people[i].player.id;
+    let prior = match kind {
+        RuleKind::Lifts => rule::answers(w, id),
+        _ => w.folk.ai_priors.get(&id).filter(|x| x.1 >= year - 1).map_or(0, |x| x.0),
+    };
     let shift = if disc >= 14.0 {
         1
     } else if disc <= 6.0 {
@@ -752,10 +761,13 @@ fn ai_answer(w: &World, t: Team, i: usize, kind: RuleKind, year: i32) -> Respons
 }
 
 /// A lift skipped in the winter is run off in the winter: with no game near
-/// there is no start to take from him.
+/// there is no start or game to take from him. A man who keeps at it is
+/// suspended whatever the season.
 fn in_season(w: &World, t: Team, kind: RuleKind, resp: Response) -> Response {
     match resp {
-        Response::BenchStart if kind == RuleKind::Lifts && t.level() != Level::Nfl && !offfield::near(w, t) => {
+        Response::BenchStart | Response::BenchGame
+            if kind == RuleKind::Lifts && t.level() != Level::Nfl && !offfield::near(w, t) =>
+        {
             Response::Running
         }
         x => x,

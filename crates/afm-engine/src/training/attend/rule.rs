@@ -44,7 +44,7 @@ const WATCHED: i32 = 60;
 /// What is usual at each level (high school, college, the pros), over every
 /// man on a team: how strict its rule on lifts is, his trust in his head
 /// coach and his closeness to him (`lift_check world`).
-pub const TYPICAL: [(f64, f64, f64); 3] = [(2.5, 0.58, 0.13), (2.5, 0.58, 0.13), (2.5, 0.58, 0.13)];
+pub const TYPICAL: [(f64, f64, f64); 3] = [(1.65, 0.61, 0.0), (2.45, 0.58, 0.13), (2.95, 0.62, 0.09)];
 
 /// One man's skipped lifts, this week's first, and the last answer he got.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -56,6 +56,8 @@ pub struct Skips {
     pub told: Option<Told>,
     /// The day he last answered for them.
     pub answered: Option<Date>,
+    /// How many times in a row he has, each within a year of the last.
+    pub answers: u8,
 }
 
 impl Skips {
@@ -196,6 +198,16 @@ fn last(w: &World, p: &Person, t: Team) -> Option<Told> {
     (at == his).then_some(x)
 }
 
+/// How many times he has answered for skipped lifts to his team's staff of
+/// today in the last year.
+pub(crate) fn answers(w: &World, id: u32) -> u8 {
+    let Some(x) = w.training.skips.men.get(&id) else { return 0 };
+    let fresh = x.answered.is_some_and(|a| a.days_to(w.today) < heed::YEAR);
+    let p = folk::person(w, id).map(|i| &w.people[i]);
+    let his = p.is_some_and(|p| team(p).is_some_and(|(t, _)| last(w, p, t).is_some()));
+    if fresh && his { x.answers } else { 0 }
+}
+
 /// Whether what he skipped reaches his head coach on Monday `d`: he skipped
 /// one last week, and with the others he hasn't answered for it is as many
 /// as the rule takes.
@@ -250,6 +262,8 @@ pub(crate) fn told(w: &mut World, id: u32, hard: u8, by: usize) {
     let x = w.training.skips.men.entry(id).or_default();
     x.open = [0; WEEKS];
     x.open[0] = to_come;
+    let again = x.answered.is_some_and(|a| a.days_to(d) < heed::YEAR);
+    x.answers = if again { x.answers.saturating_add(1) } else { 1 };
     x.answered = Some(d);
     if new.is_some() {
         x.told = new;

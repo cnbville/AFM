@@ -186,7 +186,8 @@ fn skipper(w: &mut World, i: usize, d: Date, n: u8, today: bool) {
     let last = [0, 0b1, 0b11, 0b111][usize::from(n)];
     w.training.went = vec![week(d.add(-7), last), week(d, u8::from(today))];
     let now = u8::from(today);
-    let x = Skips { weeks: [now, n, 0, 0, 0], open: [now, n, 0, 0, 0], ..Default::default() };
+    let was = w.training.skips.men.get(&who).copied().unwrap_or_default();
+    let x = Skips { weeks: [now, n, 0, 0, 0], open: [now, n, 0, 0, 0], ..was };
     w.training.skips = Roll { monday: d, men: [(who, x)].into() };
 }
 
@@ -246,8 +247,26 @@ fn other_teams_answer_it_as_well() {
     skipper(&mut w, i, d, 3, false);
     rules::day(&mut w, d);
     let t = w.training.skips.men[&who].told.expect("an answer");
-    assert_eq!((t.by as usize, t.hard, t.on), (c, 1, d), "winter running");
-    assert_eq!(w.folk.ai_priors[&who].0, 1);
+    assert_eq!((t.by as usize, t.hard, t.on), (c, 0, d), "a talk first");
+    assert!(!w.folk.ai_priors.contains_key(&who), "no other rule reads it");
+    // He keeps at it: winter running, then a suspension.
+    let mut hard = Vec::new();
+    for k in 1..4 {
+        let d = d.add(7 * k);
+        w.today = d;
+        skipper(&mut w, i, d, 3, false);
+        rules::day(&mut w, d);
+        let x = w.training.skips.men[&who];
+        assert_eq!((x.answered, i32::from(x.answers)), (Some(d), k + 1));
+        hard.push(x.told.unwrap().hard);
+    }
+    assert_eq!(hard, [1, 1, 1]);
+    w.coaches[c].ability.discipline = 15.0;
+    let d = d.add(28);
+    w.today = d;
+    skipper(&mut w, i, d, 3, false);
+    rules::day(&mut w, d);
+    assert_eq!(w.training.skips.men[&who].told.unwrap().hard, 4, "a strict coach suspends him");
 }
 
 /// You don't have to wait for your staff: a lift he skipped today is yours
