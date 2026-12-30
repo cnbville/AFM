@@ -12,9 +12,32 @@
 use super::super::coach::Group;
 use super::{ATTRS, Attr};
 use crate::rng::clamp;
+use crate::same::Same;
 
 /// An ordinary coach.
 pub const ORDINARY: f64 = 10.0;
+
+/// A size, or what a check tries in its place without a build
+/// (`AFM_TEN_TRY="GROWS=0.1,FIRST_CALL=0.09"`; trial tooling only).
+pub(crate) fn tried(name: &str, as_is: f64) -> f64 {
+    #[cfg(feature = "debug")]
+    {
+        use std::collections::HashMap;
+        static TRIED: std::sync::OnceLock<HashMap<String, f64>> = std::sync::OnceLock::new();
+        let tried = TRIED.get_or_init(|| {
+            let v = std::env::var("AFM_TEN_TRY").unwrap_or_default();
+            v.split(',')
+                .filter_map(|x| x.split_once('='))
+                .filter_map(|(k, x)| Some((k.to_string(), x.parse().ok()?)))
+                .collect()
+        });
+        if let Some(&x) = tried.get(name) {
+            return x;
+        }
+    }
+    let _ = name;
+    as_is
+}
 
 // ---- Two scales -----------------------------------------------------------------
 
@@ -103,17 +126,23 @@ pub fn price(negotiation: f64) -> f64 {
 
 /// How much more of a year's learning a player keeps for each point of his
 /// head coach's Player Development.
-pub const GROWS: f64 = 0.08;
+pub const GROWS: f64 = 0.2;
 /// The year's learning under a head coach `points` better at it than the
-/// level's typical one (fewer than none for a worse one).
+/// level's usual one (fewer than none for a worse one, who holds his players
+/// back by a share a point: every point counts and nobody goes backward).
 pub fn growth(points: f64) -> f64 {
-    clamp(1.0 + GROWS * points, 0.3, 2.0)
+    let by = tried("GROWS", GROWS) * points;
+    if by > 0.0 { (1.0 + by).min(3.5) } else { by.same_exp() }
 }
 
-/// A starter rated 60 after two years with him, for the screens (what
-/// `GROWS` comes to; measured with `ten_check`).
+/// What a young college starter gains in two years under the usual FBS head
+/// coach, and that coach's Player Development (`ten_check grow`, `world`).
+pub const TWO_YEARS: f64 = 5.5;
+pub const TWO_YEARS_UNDER: f64 = 11.5;
+/// A young college starter rated 60 after two years with him, for the
+/// screens: what `GROWS` comes to.
 pub fn after_two_years(development: f64) -> f64 {
-    clamp(62.0 + development, 60.0, 82.0)
+    60.0 + TWO_YEARS * growth(development - TWO_YEARS_UNDER)
 }
 
 // ---- Game Management ------------------------------------------------------------
@@ -167,9 +196,17 @@ pub fn flags(discipline: f64, typical: f64) -> f64 {
 /// the Adjustments of the man calling a side add.
 pub const STAFF_PREPARES: f64 = 0.35;
 pub const STAFF_ADJUSTS: f64 = 0.35;
+/// A play the defense knows from the week's work it reads this much sooner,
+/// in seconds, and one it never saw coming as much later. It counts for the
+/// plays he knows past the level's usual staff, or short of it
+/// (`game::flow`, `reads_ahead`).
+pub const KNOWN_SOONER: f64 = 0.15;
+/// Once his staff has the answer his defense reads every play this much
+/// sooner, and his offense is read as much later. It counts from his minute
+/// to the level's usual one, or against him from the usual one to his.
+pub const ANSWER_SOONER: f64 = 0.08;
 /// The minute of the game he has the answer to what hurts him: the fourth
-/// quarter at 5, halftime at 10, after one drive at 16 (what the caller's
-/// adaptation comes to in the engine; measured with `ten_check`).
+/// quarter at 5, halftime at 10, after one drive at 16.
 pub fn answers_at(adjustments: f64) -> f64 {
     clamp(70.0 - 4.0 * adjustments, 2.0, 60.0)
 }

@@ -9571,6 +9571,7 @@ impl<'a> Game<'a> {
             pass_down: scrimmage::passing_down(pass_rate, book),
             pass_sure: scrimmage::pass_sure(pass_rate),
             watch: self.watching(d, call.formation.look()),
+            ahead: self.reads_ahead(o, d, call.kind),
         };
         let snap = Snap {
             teams: [&self.sides[o].team.players, &self.sides[d].team.players],
@@ -11575,6 +11576,36 @@ impl<'a> Game<'a> {
     fn watching(&self, team: usize, look: usize) -> [Option<super::repeat::Watch>; 2] {
         let side = &self.sides[team];
         super::repeat::watch(&super::repeat::expect(&side.mem, &side.team.staff.defense, look))
+    }
+
+    /// Seconds sooner the defense reads this play from what the two staffs
+    /// bring past their level's usual one (`world::ten`): it is one of the
+    /// opponent's 20 favorites that only the better prepared staff knows, or
+    /// one of the two has its answers and the usual staff doesn't yet.
+    fn reads_ahead(&self, o: usize, d: usize, kind: PlayKind) -> f64 {
+        use crate::world::ten::sizes::{ANSWER_SOONER, KNOWN_SOONER, tried};
+        let (off, def) = (&self.sides[o].team.staff, &self.sides[d].team.staff);
+        // Between the two, for the better one or against the worse.
+        let between = |[own, usual]: [f64; 2], at: f64| {
+            (at >= usual && at < own) as i8 as f64 - (at >= own && at < usual) as i8 as f64
+        };
+        let mut sooner = 0.0;
+        if def.knows[0] != def.knows[1] {
+            // Which of the 20 he knows is luck of the week, the same all game.
+            let play = match kind {
+                PlayKind::Run(r) | PlayKind::Rpo(r, _) => r as u32,
+                PlayKind::Pass(c) => 100 + super::playbook::film_concept(c) as u32,
+                _ => return 0.0,
+            };
+            let key = (self.s.seed as u32) ^ (self.s.seed >> 32) as u32 ^ (play * 2 + o as u32).wrapping_mul(0x9E37_79B9);
+            sooner += tried("KNOWN_SOONER", KNOWN_SOONER) * between(def.knows, 20.0 * Rng::new(key).next());
+        }
+        // The minute of the game, on an hour's clock at every level.
+        let quarter = self.rules().quarter;
+        let minute = 60.0 * (1.0 - self.game_left() / (4.0 * quarter)).max(0.0);
+        let minute = if self.ot { 60.0 } else { minute };
+        // `between` counts more plays known as better, an early minute too.
+        sooner - tried("ANSWER_SOONER", ANSWER_SOONER) * (between(def.answers, minute) - between(off.answers, minute))
     }
 
     /// What the defense sitting on a pass did to this one, for the play's

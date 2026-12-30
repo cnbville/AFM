@@ -104,12 +104,24 @@ impl Bench {
         }
     }
 
-    /// What the head coach's Scheme and Discipline make of a dressed team.
+    /// One attribute as the staff brings it, and as the level's usual one
+    /// does: his own, with a part of what each coordinator is over the usual
+    /// coordinator.
+    fn brings(&self, w: &World, a: Attr, part: f64) -> [f64; 2] {
+        let usual = w.usual.head(self.tier, a);
+        [usual + self.with(w, a, &[self.oc, self.dc], part) - measured_head(self.tier), usual]
+    }
+
+    /// What the head coach's Scheme and Discipline make of a dressed team,
+    /// how many of the opponent's plays his staff knows and when it has the
+    /// answers.
     /// Discipline: how many flags it draws. Scheme: how many of the 22
     /// starters fit what he runs. The level's typical coach leaves a team as
     /// it is; each point past him makes one more starter fit, the best fits
     /// first, and each point short costs one.
     pub(crate) fn coached(&self, w: &World, team: &mut GameTeam, inst: Option<&Installed>) {
+        team.staff.knows = self.brings(w, Attr::Preparation, sizes::STAFF_PREPARES);
+        team.staff.answers = self.brings(w, Attr::Adjustments, sizes::STAFF_ADJUSTS).map(sizes::answers_at);
         let Some(head) = self.head.map(|c| w.coaches[c].ability) else { return };
         team.staff.flags = sizes::flags(head.discipline, w.usual.head(self.tier, Attr::Discipline));
         let Some(inst) = inst else { return };
@@ -120,9 +132,10 @@ impl Bench {
         if had == have {
             return;
         }
+        let fits = sizes::tried("FIT_POINTS", sizes::FIT_POINTS);
         let men = by_fit(w, team, inst);
         let (from, to) = (had.min(have).min(men.len()), had.max(have).min(men.len()));
-        let by = if have > had { sizes::FIT_POINTS } else { -sizes::FIT_POINTS };
+        let by = if have > had { fits } else { -fits };
         for &k in &men[from..to] {
             let a = &mut team.players[k].attrs;
             for x in Skill::ALL {

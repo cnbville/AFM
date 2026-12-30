@@ -2039,6 +2039,9 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
             strictness: hc.map_or(10.0, |a| a.discipline),
             flags: 1.0,
             advice: bench.advice(w),
+            // `Bench::coached` below.
+            knows: [0.0; 2],
+            answers: [0.0; 2],
             off_scheme: inst.offense(),
             front: inst.front(),
             shell: inst.shell(),

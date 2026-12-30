@@ -268,13 +268,13 @@ pub(crate) fn lean(w: &World, p: &Person, j: usize, word: f64) -> f64 {
     }
     let mut u = brought(h, p.player.id);
     if reaches(w, h, role, j, p) {
-        u += sizes::FIRST_CALL;
+        u += sizes::tried("FIRST_CALL", sizes::FIRST_CALL);
     }
     if h.spot.is_some_and(|s| s.1 == p.player.id) {
         u += sizes::ON_THE_SPOT;
     }
     if word > 0.0 && listens_there(h, role, p, j) {
-        u += sizes::LISTENS * word;
+        u += sizes::tried("LISTENS", sizes::LISTENS) * word;
     }
     u
 }
@@ -285,11 +285,11 @@ pub(crate) fn transfer_lean(w: &World, p: &Person, j: usize) -> f64 {
     if q != j {
         return 0.0;
     }
-    brought(h, p.player.id) + if reaches(w, h, role, j, p) { sizes::FIRST_CALL } else { 0.0 }
+    brought(h, p.player.id) + if reaches(w, h, role, j, p) { sizes::tried("FIRST_CALL", sizes::FIRST_CALL) } else { 0.0 }
 }
 
 fn brought(h: &Hunter, id: u32) -> f64 {
-    if h.mates.iter().any(|m| m.0 == id) { sizes::BRINGS } else { 0.0 }
+    if h.mates.iter().any(|m| m.0 == id) { sizes::tried("BRINGS", sizes::BRINGS) } else { 0.0 }
 }
 
 /// Whether First Call reaches this pro: a man who started last season and
@@ -309,7 +309,7 @@ fn reaches_pro(w: &World, h: &Hunter, role: Role, p: &Person) -> bool {
 /// What First Call adds to your club `t`'s offer in his eyes, as a share.
 pub(crate) fn offer_lean(w: &World, i: usize, t: usize) -> f64 {
     match seat(w) {
-        Some((Seat::Nfl(u), role, h)) if u == t && reaches_pro(w, h, role, &w.people[i]) => sizes::FIRST_CALL_NFL,
+        Some((Seat::Nfl(u), role, h)) if u == t && reaches_pro(w, h, role, &w.people[i]) => sizes::tried("FIRST_CALL_NFL", sizes::FIRST_CALL_NFL),
         _ => 0.0,
     }
 }
@@ -347,7 +347,7 @@ pub(crate) fn sways(w: &World, i: usize, t: usize, score: f64) -> f64 {
     let pos = w.people[i].player.position;
     let day = w.today.add(-14);
     let listens = h.second() >= 1 || shaken(h, false, held.offer.team, pos, day).is_some();
-    if u == t && score >= 0.85 && mine(role, pos) && listens { sizes::LISTENS_NFL } else { 0.0 }
+    if u == t && score >= 0.85 && mine(role, pos) && listens { sizes::tried("LISTENS_NFL", sizes::LISTENS_NFL) } else { 0.0 }
 }
 
 /// Notes what went wrong at a team, while you are one who hears of it.

@@ -12,11 +12,12 @@
 //! `... -- world <world file>`
 //!   the ten by level: head coaches, coordinators and position coaches beside
 //!   the typical head coach each effect is read against.
-//! `... -- field <world file> [games] [nfl|fbs]`
+//! `... -- field <world file> [games] [nfl|fbs] [attribute,...|slant]`
 //!   your team dressed with one attribute at 5, 10 and 16 on the same games
-//!   against the sixteen teams nearest it: points, flags, starters that fit,
-//!   plays known, and the minute the defense has the answer to a pass the
-//!   other side keeps calling.
+//!   against the sixteen teams nearest it: points, flags, starters that fit
+//!   and plays known; `slant`: what a pass the other side keeps calling gains
+//!   against each Adjustments, by the minute. 2,000 games an arm tell half a
+//!   point; one attribute at a time takes a minute or two.
 //! `... -- pull <world file> [program]`
 //!   where a program stands with every recruit on its board or in reach,
 //!   with and without First Call.
@@ -34,7 +35,7 @@ use afm_engine::same::Same;
 use afm_engine::world::coach::{CoachTier, Role};
 use afm_engine::world::data::Division;
 use afm_engine::world::seat::{Job, You};
-use afm_engine::world::ten::{Ability, Attr, archetype, archetype::Archetype, growth, sizes};
+use afm_engine::world::ten::{Ability, Attr, archetype, archetype::Archetype, growth, headhunter, sizes};
 use afm_engine::world::{Stage, World};
 use afm_engine::{PlayingTime, Position, Rng};
 use rayon::prelude::*;
@@ -48,13 +49,13 @@ fn main() {
         (Some("weeks"), _) => weeks(),
         (Some("grow"), n) => grow(n.and_then(|x| x.parse().ok()).unwrap_or(400), at(2).and_then(|x| x.parse().ok()).unwrap_or(1.0)),
         (Some("world"), Some(f)) => world(&open(f)),
-        (Some("field"), Some(f)) => field(open(f), at(2).and_then(|x| x.parse().ok()).unwrap_or(1000), at(3).unwrap_or("fbs")),
+        (Some("field"), Some(f)) => field(open(f), at(2).and_then(|x| x.parse().ok()).unwrap_or(1000), at(3).unwrap_or("fbs"), at(4).unwrap_or("all")),
         (Some("pull"), Some(f)) => pull(open(f), at(2).unwrap_or("South Carolina")),
         (Some("play"), Some(f)) => {
             let days = at(2).and_then(|x| x.parse().ok()).expect("days");
             play(open(f), days, at(3).unwrap_or("none"), at(4).unwrap_or("South Carolina"), at(5));
         }
-        _ => eprintln!("ten_check weeks | grow [men] | world <file> | field <file> [games] [nfl|fbs] | pull <file> [program] | play <file> <days> <who> [program] [out]"),
+        _ => eprintln!("ten_check weeks | grow [men] | world <file> | field <file> [games] [nfl|fbs] [which] | pull <file> [program] | play <file> <days> <who> [program] [out]"),
     }
 }
 
@@ -278,7 +279,7 @@ fn answers(me: &GameTeam, opp: &[GameTeam], level: Level, n: usize) -> [f64; 10]
     })
 }
 
-fn field(mut w: World, n: usize, level: &str) {
+fn field(mut w: World, n: usize, level: &str, which: &str) {
     let nfl = level == "nfl";
     let (job, opp): (Job, Vec<GameTeam>) = if nfl {
         let on: Vec<usize> = (0..w.clubs.len()).filter(|&t| afm_engine::world::franchise::active_in(&w, t, w.year)).collect();
@@ -305,9 +306,12 @@ fn field(mut w: World, n: usize, level: &str) {
     let (ten, lv) = dress(Attr::Discipline, 10.0);
     let base = games(&ten, &opp, lv, n);
     let col = |v: &[[f64; 4]], k: usize| mean(&v.iter().map(|x| x[k]).collect::<Vec<_>>());
-    println!("all ten at 10: {:.1} to {:.1}, {:.2} flags, knows {:.1} of 20 plays", col(&base, 1), col(&base, 2), col(&base, 3), ten.staff.film_study);
+    println!("all ten at 10: {:.1} to {:.1}, {:.2} flags, knows {:.1} of 20 plays (the usual staff {:.1}), answers at {:.0}' ({:.0}')", col(&base, 1), col(&base, 2), col(&base, 3), ten.staff.knows[0], ten.staff.knows[1], ten.staff.answers[0], ten.staff.answers[1]);
     println!("{:<16} {:>4} {:>16} {:>14} {:>14} {:>7} {:>7} {:>9}", "attribute", "at", "margin, points", "scored", "allowed", "flags", "plays", "better by");
     for a in [Attr::Scheme, Attr::Preparation, Attr::Adjustments, Attr::GameManagement, Attr::Discipline, Attr::Leadership, Attr::Development] {
+        if which != "all" && !which.split(',').any(|x| x == a.key()) {
+            continue;
+        }
         for v in [5.0, 16.0] {
             let (t, _) = dress(a, v);
             let g = games(&t, &opp, lv, n);
@@ -327,25 +331,26 @@ fn field(mut w: World, n: usize, level: &str) {
                 col(&g, 1) - col(&base, 1),
                 col(&g, 2) - col(&base, 2),
                 col(&g, 3),
-                t.staff.film_study,
+                t.staff.knows[0],
                 moved
             );
         }
+    }
+    if which != "slant" {
+        return;
     }
     println!("\nSlant-flat on seven of ten dropbacks: what each gains against you (EPA), by six minutes of the game");
     print!("{:<16}", "Adjustments");
     for k in 0..10 {
         print!("{:>7}", format!("{}'", k * 6));
     }
-    println!("{:>9} {:>8}", "halved at", "the page");
+    println!("{:>9}", "answer at");
     for v in [1.0, 5.0, 10.0, 16.0, 20.0] {
         let (t, _) = dress(Attr::Adjustments, v);
         let e = answers(&t, &opp, lv, n);
         print!("{:<16}", format!("{v} ({:.1})", t.staff.defense.adaptation));
         e.iter().for_each(|x| print!("{x:>7.3}"));
-        let half = 0.5 * (e[0] + e[9].min(e[8]));
-        let at = e.iter().position(|x| *x <= half).map_or("never".into(), |k| format!("{}'", k * 6));
-        println!("{at:>9} {:>7.0}'", sizes::answers_at(v));
+        println!("{:>8.0}'", t.staff.answers[0]);
     }
 }
 
@@ -370,9 +375,15 @@ fn schools(w: &World, i: usize, j: usize) -> Vec<usize> {
     v
 }
 
+/// Whether he is from the program's state or one around it.
+fn around(w: &World, j: usize, p: &afm_engine::world::Person) -> bool {
+    let code = |s: usize| w.states.get(s).map_or("", |x| x.code.as_str());
+    headhunter::near(code(w.programs[j].state), code(p.home_state))
+}
+
 /// Every open 3- to 5-star's place for program `j`, by id: (stars, first,
 /// among his first three, his state's distance group).
-fn places(w: &World, j: usize) -> BTreeMap<u32, (u8, usize, usize)> {
+fn places(w: &World, j: usize) -> BTreeMap<u32, (u8, usize, usize, bool)> {
     w.people
         .par_iter()
         .enumerate()
@@ -381,7 +392,7 @@ fn places(w: &World, j: usize) -> BTreeMap<u32, (u8, usize, usize)> {
             let v = schools(w, i, j);
             let u = afm_engine::debug::recruit_appeals(w, i, &v, None);
             let mine = u[v.iter().position(|&x| x == j).unwrap()];
-            (p.player.id, (p.stars, u.iter().filter(|x| **x > mine).count(), v.len()))
+            (p.player.id, (p.stars, u.iter().filter(|x| **x > mine).count(), v.len(), around(w, j, p)))
         })
         .collect()
 }
@@ -389,7 +400,7 @@ fn places(w: &World, j: usize) -> BTreeMap<u32, (u8, usize, usize)> {
 fn pull(mut w: World, name: &str) {
     let j = program(&w, name);
     println!("{} on {}: open 3- to 5-stars with an offer somewhere, and where you stand with each if you offer too", w.program_name(j), date_text(w.today));
-    let mut arms: Vec<(&str, BTreeMap<u32, (u8, usize, usize)>)> = Vec::new();
+    let mut arms: Vec<(&str, BTreeMap<u32, (u8, usize, usize, bool)>)> = Vec::new();
     let me = w.start_career(&you("headhunter"), Job::College(j), 7);
     arms.push(("Headhunter", places(&w, j)));
     w.career.as_mut().expect("career").you.path.archetype = None;
@@ -397,9 +408,10 @@ fn pull(mut w: World, name: &str) {
     afm_engine::debug::set_coach(&mut w, me, |a| *a = archetype::plain_start());
     arms.push(("all ten at 10", places(&w, j)));
     println!("{:<22} {:>6} {:>8} {:>8} {:>9} {:>10}", "", "stars", "men", "first", "top 3", "place");
-    for (name, m) in &arms {
+    for (name, m, close) in arms.iter().flat_map(|(n, m)| [(n, m, true), (n, m, false)]) {
+        println!("{}", if close { "  his state and the states around it" } else { "  everywhere else" });
         for s in [3u8, 4, 5] {
-            let v: Vec<_> = m.values().filter(|x| x.0 == s && x.2 >= 4).collect();
+            let v: Vec<_> = m.values().filter(|x| x.0 == s && x.2 >= 4 && x.3 == close).collect();
             let n = v.len().max(1) as f64;
             println!(
                 "{name:<22} {s:>6} {:>8} {:>7.1}% {:>8.1}% {:>10.1}",

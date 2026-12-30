@@ -544,6 +544,14 @@ pub struct Staff {
     /// its head coach's Game Management (`world::ten::sizes::advice_right`).
     #[serde(default = "advice")]
     pub advice: f64,
+    /// How many of the opponent's 20 favorite plays the staff knows before
+    /// the kickoff, and how many its level's usual staff does.
+    #[serde(default)]
+    pub knows: [f64; 2],
+    /// The minute it has the answer to what hurts it, and its level's usual
+    /// staff's.
+    #[serde(default)]
+    pub answers: [f64; 2],
 }
 
 pub(crate) fn advice() -> f64 {
@@ -598,6 +606,8 @@ impl Staff {
             head: None,
             flags: 1.0,
             advice: advice(),
+            knows: [0.0; 2],
+            answers: [0.0; 2],
         }
     }
 

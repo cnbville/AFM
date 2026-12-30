@@ -363,6 +363,11 @@ pub struct Tactics {
     /// The passes the defense was told to expect (`repeat::watch`).
     #[serde(default)]
     pub watch: [Option<super::repeat::Watch>; 2],
+    /// Seconds sooner (below nothing, later) the defense reads this play
+    /// from its staff's Preparation and Adjustments, and the offense's
+    /// (`flow`, `reads_ahead`).
+    #[serde(default)]
+    pub ahead: f64,
     /// The staff teaches the low block (option offense OP1): only an option
     /// staff does (`option::cut`).
     #[serde(default)]
@@ -409,6 +414,7 @@ impl Default for Tactics {
             pass_down: 0.0,
             pass_sure: 0.0,
             watch: [None; 2],
+            ahead: 0.0,
             cut: false,
         }
     }
@@ -1151,7 +1157,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             (_, true) => SURE_READ.0 * tac.pass_sure,
             (_, false) => -SURE_READ.1 * tac.pass_sure,
         };
-        sim.agents[i].read_at = (base + extra + tend + slow + prep + freeze + fresh + new_job + sure).max(0.12);
+        sim.agents[i].read_at = (base + extra + tend + slow + prep + freeze + fresh + new_job + sure - tac.ahead).max(0.12);
         // A drill is a throw and everyone knows it: no run to read.
         if s.drill != Drill::Team {
             sim.agents[i].read_at = 0.12;
@@ -12690,14 +12696,14 @@ fn read_told(sim: &Sim, trail: &Trails, r: usize, lead: f64, told: f64) -> (V2, 
 fn sit_on_play(sim: &mut Sim, s: &Snap, roles: &[Option<ORole>], off_n: usize) {
     use super::repeat::{HELP_DEEP, HELP_NEAR, HELP_UNDER, sooner};
     let (PlayKind::Pass(c) | PlayKind::Rpo(_, c)) = s.call.kind else { return };
-    if s.tac.watch.iter().all(|w| w.is_none()) {
+    if s.tac.watch.iter().all(|w| w.is_none()) && s.tac.ahead == 0.0 {
         return;
     }
     let f = s.call.formation;
     let concept = super::playbook::drawn(c, s.call.inside);
     for i in 0..off_n {
         if let Some(r) = roles[i] {
-            sim.sooner[i] = sooner(&s.tac.watch, &f, r, route_in(concept, &f, r), s.call.inside);
+            sim.sooner[i] = s.tac.ahead + sooner(&s.tac.watch, &f, r, route_in(concept, &f, r), s.call.inside);
         }
     }
     for w in s.tac.watch.iter().flatten() {
