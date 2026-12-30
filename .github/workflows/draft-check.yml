@@ -56,7 +56,7 @@ name: Draft check (world)
 #   (tools/gen2/order.py), playing time, the undrafted and late risers.
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
-run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }}"
+run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }} ${{ inputs.tune }}"
 on:
   workflow_dispatch:
     inputs:
@@ -66,7 +66,7 @@ on:
       check:
         description: "What to read"
         type: choice
-        options: [demand, production, growth, risers, undrafted, playing, careers, ageing, entry, quarterbacks, signing, young, misses]
+        options: [demand, production, growth, risers, undrafted, playing, careers, ageing, entry, quarterbacks, signing, young, misses, specs]
         default: demand
       drafts:
         description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth, ageing)"
@@ -84,6 +84,9 @@ on:
       luck:
         description: "Other luck on the same world (growth): any number"
         default: "99"
+      tune:
+        description: "Trial sizes, NAME=VALUE ... (trial branch only)"
+        default: ""
       runs:
         description: "Finished growth runs to read, named (risers, undrafted, playing): a=123 b=456:open"
         default: ""
@@ -96,7 +99,7 @@ jobs:
   # go to the job's log and summary in about two minutes. `playing` reads who
   # plays in the NFL by age and draft slot (tools/gen2/playing_time.py).
   risers:
-    if: contains(fromJSON('["risers", "undrafted", "playing", "careers", "young", "misses"]'), inputs.check)
+    if: contains(fromJSON('["risers", "undrafted", "playing", "careers", "young", "misses", "specs"]'), inputs.check)
     runs-on: ubuntu-latest
     permissions: { contents: read, actions: read }
     steps:
@@ -134,6 +137,8 @@ jobs:
             wait
             $py/risers.py "${men[@]}" > "$out/5" 2>&1 || true
             cat "$out"/* | tee risers.txt
+          elif [ "$CHECK" = specs ]; then
+            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/specs.py $SEASONS "${whole[@]}" 2>&1 | tee risers.txt
           elif [ "$CHECK" = young ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/order.py $SEASONS $SEASONS "${pros[@]}" | tee risers.txt
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/young.py $SEASONS "${arms[@]}" | tee -a risers.txt
@@ -148,7 +153,7 @@ jobs:
           fi
           { echo '```'; cat risers.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
   run:
-    if: ${{ !contains(fromJSON('["risers", "undrafted", "playing", "careers", "young", "misses"]'), inputs.check) }}
+    if: ${{ !contains(fromJSON('["risers", "undrafted", "playing", "careers", "young", "misses", "specs"]'), inputs.check) }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
@@ -190,6 +195,7 @@ jobs:
           GAMES: ${{ inputs.games }}
           SEASONS: ${{ inputs.seasons }}
           AFM_LUCK: ${{ inputs.luck }}
+          AFM_TUNE: ${{ inputs.tune }}
         run: |
           f=$(realpath "$(ls out/*.afmworld | head -1)")
           if [ "$CHECK" = production ]; then

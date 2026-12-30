@@ -336,6 +336,7 @@ impl Train {
             aptitude: crate::development::aptitude_lean(personality.traits.aptitude),
             level: self.level(),
             pro_lesson,
+            spot: self.position(),
             feet_lesson: crate::development::feet_lesson(self.position(), pro_lesson),
             cost_mask: project.map_or(0, |a| crate::progression::cost_mask(self.position(), a)),
             coaching_boost: 0.5 + y.coach as f64 / 250.0,
