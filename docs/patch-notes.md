@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1461 (30 Dec, shipped): make distance and the home state pull on recruits as in real life (PR #1730)
+**TLDR:** Distance now matters all the way across the country in recruiting. Stars from your own state are no longer yours by default, and a kid 2,000 miles away is a real long shot.
+- Interest keeps falling past 1,000 miles, so a Florida recruit no longer sees Oregon the way he sees Oklahoma. (PR #1730)
+- Top recruits leave their home state about as often as in real life. (PR #1730)
+- Your coaches build a bond faster with recruits they can drive to, wherever the state line runs. (PR #1730)
+- Transfers care more about being near home again and less about which state it is. (PR #1730)
+- The miles on recruit and portal screens now run from his town to your campus. (PR #1730)
+- Look at: a five-star from your state and one from across the country, side by side in Find recruits. (PR #1730)
+
 ## 0.2.1460 (29 Dec, shipped): NFL veterans play as long as real ones at edge, and learn early at most positions (PR #1729)
 **TLDR:** Good veterans in the NFL now play on as long as real ones, so a star edge rusher of 32 stays a problem for your tackles.
 - A veteran decides whether to go on by where he stands at his position, so starters keep playing and men without a job hang it up. (PR #1729)

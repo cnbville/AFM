@@ -9175,6 +9175,21 @@
   "title": "NFL veterans play as long as real ones at edge, and learn early at most positions",
   "tldr": "Good veterans in the NFL now play on as long as real ones, so a star edge rusher of 32 stays a problem for your tackles."
  },
+ "1730": {
+  "auto": false,
+  "bullets": [
+   "Interest keeps falling past 1,000 miles, so a Florida recruit no longer sees Oregon the way he sees Oklahoma.",
+   "Top recruits leave their home state about as often as in real life.",
+   "Your coaches build a bond faster with recruits they can drive to, wherever the state line runs.",
+   "Transfers care more about being near home again and less about which state it is.",
+   "The miles on recruit and portal screens now run from his town to your campus."
+  ],
+  "h": "a4a73479145c",
+  "look": "a five-star from your state and one from across the country, side by side in Find recruits.",
+  "players": true,
+  "title": "Make distance and the home state pull on recruits as in real life",
+  "tldr": "Distance now matters all the way across the country in recruiting. Stars from your own state are no longer yours by default, and a kid 2,000 miles away is a real long shot."
+ },
  "318": {
   "auto": true,
   "bullets": [],

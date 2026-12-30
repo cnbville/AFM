@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1461", date: "30 Dec", title: "Make distance and the home state pull on recruits as in real life",
+    notes: [
+      "Distance now matters all the way across the country in recruiting. Stars from your own state are no longer yours by default, and a kid 2,000 miles away is a real long shot.",
+      "Interest keeps falling past 1,000 miles, so a Florida recruit no longer sees Oregon the way he sees Oklahoma.",
+      "Top recruits leave their home state about as often as in real life.",
+      "Your coaches build a bond faster with recruits they can drive to, wherever the state line runs.",
+      "Transfers care more about being near home again and less about which state it is.",
+      "The miles on recruit and portal screens now run from his town to your campus.",
+    ],
+  },
+  {
     v: "0.2.1460", date: "29 Dec", title: "NFL veterans play as long as real ones at edge, and learn early at most positions",
     notes: [
       "Good veterans in the NFL now play on as long as real ones, so a star edge rusher of 32 stays a problem for your tackles.",
