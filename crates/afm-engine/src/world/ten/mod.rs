@@ -199,6 +199,47 @@ impl From<[f64; ATTRS]> for Ability {
     }
 }
 
+/// What a man's trust in you moves by when a talk of yours moves it by `d`:
+/// your Relationships make every gain come sooner. What you break breaks as
+/// fast for anybody.
+pub(crate) fn trust_won(w: &crate::world::World, d: f32) -> f32 {
+    let r = w.your_ability().map_or(sizes::ORDINARY, |a| a.relationships);
+    if d > 0.0 { d * sizes::trust_speed(r) as f32 } else { d }
+}
+
+/// A head coach's Player Development over his level's typical one, in
+/// points; a team with nobody in charge counts one point under.
+pub(crate) fn develops(coaches: &[crate::world::coach::Coach], head: Option<usize>, tier: crate::world::coach::CoachTier) -> f64 {
+    head.map_or(-1.0, |c| coaches[c].ability.development - crate::world::coach::level_ability(tier).0)
+}
+
+/// What a dollar from program `j` is to a player: its head coach's
+/// Negotiation, so an offer of his does what a bigger one from another man
+/// would. Yours counts from an ordinary coach; every other head coach's
+/// from his level's typical one, so no level's money is worth more because
+/// its coaches are better.
+pub(crate) fn said(w: &crate::world::World, j: usize) -> f64 {
+    let yours = crate::world::front_office::program(w) == Some(j);
+    let n = match w.your_ability().filter(|_| yours) {
+        Some(a) => a.negotiation,
+        None => match w.programs[j].head_coach {
+            Some(c) => {
+                let mean = crate::world::coach::level_ability(crate::world::staff::tier_of(w.programs[j].division)).0;
+                sizes::ORDINARY + w.coaches[c].ability.negotiation - mean
+            }
+            None => sizes::ORDINARY,
+        },
+    };
+    1.0 / sizes::price(n)
+}
+
+/// [`said`] for NFL club `t`: yours at the club you run. The other clubs'
+/// general managers bargain by their own skill (`pro::market`).
+pub(crate) fn said_pro(w: &crate::world::World, t: usize) -> f64 {
+    let yours = w.seat.is_some_and(|s| s.nfl_team == Some(t));
+    w.your_ability().filter(|_| yours).map_or(1.0, |a| 1.0 / sizes::price(a.negotiation))
+}
+
 /// Ratings as any world file holds them: the ten, or what a file from
 /// before them had (teaching by position group, motivation, recruiting,
 /// network and, for your own coach, four numbers kept apart). Only the load

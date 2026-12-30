@@ -315,6 +315,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
             defense: caller(dc_call, inst.slot(crate::world::systems::Kind::Shell)),
             game_management: hc.map_or(10.0, |a| a.game_management),
             strictness: hc.map_or(10.0, |a| a.discipline),
+            flags: 1.0,
             off_scheme: inst.offense(),
             front: inst.front(),
             shell: inst.shell(),
@@ -350,6 +351,8 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
         crate::training::seat::sit_hurt(w, &mut team);
         crate::training::seat::prepare(w, &mut team);
     }
+    // The head coach's Scheme and Discipline.
+    bench.coached(w, &mut team, Some(&inst));
     // The man who took the quarterback's job after a benching.
     crate::world::qb_job::apply(w, crate::world::stories::TeamKey::Nfl(t as u16), &mut team);
     team.film = club.film.clone();

@@ -131,6 +131,10 @@ pub struct GrowthYear {
     /// (`Level as u8`).
     #[serde(default)]
     pub form_tested: u8,
+    /// His head coach's Player Development: v / 100, 0 as 1 in an older
+    /// save.
+    #[serde(default)]
+    pub head: u8,
 }
 
 /// A player's training store (section 6b, about 34 bytes): the year's
@@ -244,6 +248,7 @@ impl Train {
                 form: clamp((g.form * g.growth_multiplier * 4000.0).round(), 0.0, 65535.0) as u16,
                 pcoach: q(g.physical_boost, 0.5, 250.0).max(1),
                 form_tested: 0,
+                head: q(g.head, 0.0, 100.0).max(1),
             },
             covered: [0; FAMILIES],
             due: [0; FAMILIES],
@@ -346,6 +351,7 @@ impl Train {
             growth_multiplier: 1.0,
             morale_mult: 0.8 + y.morale as f64 / 600.0,
             physical_mult: 0.9 + y.physical as f64 / 1200.0,
+            head: if y.head == 0 { 1.0 } else { y.head as f64 / 100.0 },
             hs: y.flags & 1 != 0,
             college: y.flags & 2 != 0,
             redshirt: y.flags & 4 != 0,

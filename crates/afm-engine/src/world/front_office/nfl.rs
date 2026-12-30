@@ -549,7 +549,9 @@ fn round_q(x: f64) -> f64 {
 fn agent_ask(w: &World, i: usize, ideal: &Ideal, want: f64) -> Proposal {
     let g = market::goals(w, i);
     let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
-    let apy = round_q(ideal.apy * (1.02 + 0.06 * g.greed) * want).max(money::minimum(w.year, credited));
+    // Your Negotiation takes its part off the number he opens at too.
+    let price = crate::world::ten::sizes::price(negotiating(w));
+    let apy = round_q(ideal.apy * (1.02 + 0.06 * g.greed) * want * price).max(money::minimum(w.year, credited));
     let gtd = ((ideal.gtd + 0.03).min(0.95) * 20.0).round() / 20.0;
     // Agents write the deal as every club does (`Terms::spread_first_year`):
     // about a year's pay in year one, as a bonus over a minimum salary.

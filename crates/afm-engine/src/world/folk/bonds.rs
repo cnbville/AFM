@@ -585,11 +585,11 @@ fn phase(w: &World, stage: Stage, d: Date) -> f32 {
 
 // --- How it grows ---------------------------------------------------------------------
 
-/// The coach's way with people (his hidden relationships rating): 0.6 at
-/// 1, 1.0 at 10, 1.4 at 20.
+/// The coach's way with people: how fast trust in him grows
+/// (`ten::sizes::trust_speed`), against the level's usual coach, who is a
+/// little better than ordinary.
 pub fn rel_factor(r: f64) -> f32 {
-    let r = r.clamp(1.0, 20.0) as f32;
-    if r <= 10.0 { 0.6 + 0.4 * (r - 1.0) / 9.0 } else { 1.0 + 0.04 * (r - 10.0) }
+    0.9 * crate::world::ten::sizes::trust_speed(r) as f32
 }
 
 /// His need for a father figure, 0.9-1.5 (question 2), and whether his own

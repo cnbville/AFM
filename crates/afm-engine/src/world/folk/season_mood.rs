@@ -31,6 +31,7 @@ use crate::calendar::Date;
 use crate::game::GameResult;
 use crate::player::{PlayingTime, Trait};
 use crate::world::people::{self, Why};
+use crate::world::ten::sizes;
 use crate::world::{Stage, World};
 
 /// How much of the season's feel one game is worth: about the last month of
@@ -99,6 +100,10 @@ pub struct Room {
     level: f32,
     /// The room's mood as its men last took it in.
     taken: f32,
+    /// What the last loss still weighs on the feel, and the day the team is
+    /// over it (its head coach's Leadership).
+    sting: f32,
+    over: Option<Date>,
     /// Games this season.
     games: u8,
     /// College and NFL: each man's place, by id.
@@ -201,8 +206,14 @@ pub(crate) fn played(w: &mut World, g: &Played, shares: Option<&Shares>) {
         let rate = if g.big { BIG_GAME } else { GAME };
         let team = g.teams[side];
         let mut room = take(w, team);
-        let to = (room.feel + rate * (x - room.feel)).clamp(-1.0, 1.0);
-        room.before.push((w.today, room.feel));
+        // A loss the team wasn't over yet was with it in this game; the
+        // season itself goes on from where it stood without it.
+        let stood = room.feel + room.sting;
+        let to = (stood + rate * (x - stood)).clamp(-1.0, 1.0);
+        room.sting = if won == Some(false) { sizes::LOSS_WEIGHS as f32 } else { 0.0 };
+        let to = to - room.sting;
+        room.over = (room.sting > 0.0).then(|| w.today.add(over_in(w, team)));
+        room.before.push((w.today, stood));
         if room.before.len() > 3 {
             room.before.remove(0);
         }
@@ -213,6 +224,27 @@ pub(crate) fn played(w: &mut World, g: &Played, shares: Option<&Shares>) {
         }
         settle(w, team, &mut room, &roster, to, 1.0);
         w.folk.season.0.insert(team.key(), room);
+    }
+}
+
+/// The days until a team is over a loss: its head coach's Leadership. A
+/// team with nobody in charge takes as long as a weak one's.
+fn over_in(w: &World, team: Team) -> i32 {
+    sizes::days_over_a_loss(head(w, team).map_or(5.0, |c| w.coaches[c].ability().leadership)).round() as i32
+}
+
+/// Every day: the teams that are over their last loss.
+pub(crate) fn over_it(w: &mut World, d: Date) {
+    let done: Vec<u64> =
+        w.folk.season.0.iter().filter(|(_, r)| r.over.is_some_and(|x| x <= d)).map(|(&k, _)| k).collect();
+    for k in done {
+        let team = team_of(k);
+        let mut room = take(w, team);
+        let to = room.feel + std::mem::take(&mut room.sting);
+        room.over = None;
+        let roster = team.roster(w);
+        settle(w, team, &mut room, &roster, to, 1.0);
+        w.folk.season.0.insert(k, room);
     }
 }
 

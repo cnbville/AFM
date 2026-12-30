@@ -538,7 +538,7 @@ pub fn offense(pos: Position) -> bool {
 }
 
 /// Which kinds of system a position plays in.
-fn kinds(pos: Position) -> &'static [Kind] {
+pub(crate) fn kinds(pos: Position) -> &'static [Kind] {
     use Position as P;
     match pos {
         P::QB | P::RB | P::WR | P::TE | P::OT | P::IOL => &[Kind::Offense],

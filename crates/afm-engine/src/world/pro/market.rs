@@ -1131,7 +1131,8 @@ pub fn lowest(w: &World, i: usize, t: usize, ideal: &Ideal, own: bool) -> f64 {
 pub fn lowest_with(w: &World, i: usize, t: usize, ideal: &Ideal, own: bool, extra: f64) -> f64 {
     let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
     let d = (discount(w, i, t, own).total + extra).clamp(0.0, FLOOR_MAX);
-    (market_apy(w, i, ideal) * (1.0 - d)).max(money::minimum(w.year, credited))
+    // Your Negotiation: he signs with you for less (`ten::said_pro`).
+    (market_apy(w, i, ideal) * (1.0 - d) / super::super::ten::said_pro(w, t)).max(money::minimum(w.year, credited))
 }
 
 /// How close an offer comes to his ideal, 0 to about 1.1: each part met
@@ -1154,7 +1155,8 @@ pub(crate) fn raw_score(w: &World, i: usize, o: &Offer, ideal: &Ideal, own: Opti
     let year = w.year;
     let g = goals(w, i);
     let p = &w.people[i];
-    let take = o.apy * (1.0 - state_tax(w, o.team, year)) / (ideal.apy * 0.95).max(1.0);
+    let take =
+        o.apy * super::super::ten::said_pro(w, o.team) * (1.0 - state_tax(w, o.team, year)) / (ideal.apy * 0.95).max(1.0);
     let money_q = take.min(1.2);
     let gtd_q = if ideal.gtd < 0.05 { 1.0 } else { (o.gtd / ideal.gtd).min(1.2) };
     let years_q = 1.0 - 0.12 * (o.years as f64 - ideal.years as f64).abs();

@@ -536,6 +536,14 @@ pub struct Staff {
     /// How it plays the option, when that is its offense.
     #[serde(default)]
     pub option: super::option::Mix,
+    /// How many flags the team draws against a typical coach's at its level
+    /// (1): its head coach's Discipline (`world::ten::sizes::flags`).
+    #[serde(default = "one")]
+    pub flags: f64,
+}
+
+fn one() -> f64 {
+    1.0
 }
 
 fn ten() -> f64 {
@@ -580,6 +588,7 @@ impl Staff {
             kick_lean: 0.0,
             option: Default::default(),
             head: None,
+            flags: 1.0,
         }
     }
 
@@ -949,10 +958,6 @@ pub struct Teams {
     /// at the first chance (once).
     pub fake: u8,
     pub onside: u8,
-}
-
-fn one() -> f64 {
-    1.0
 }
 
 impl Default for Prep {

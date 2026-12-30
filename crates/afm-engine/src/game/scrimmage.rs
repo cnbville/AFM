@@ -6777,7 +6777,7 @@ pub(crate) fn escort(sim: &mut Sim, i: usize) {
         Some(d)
             if sim.closest(i, d) < 1.3 && sim.lands_block(i, d, cp) && (!from_behind(sim, d) || throws_it(sim, d)) =>
         {
-            if from_behind(sim, d) && sim.rng.chance(IBB_SEEN * sim.crew.holding) {
+            if from_behind(sim, d) && sim.rng.chance(IBB_SEEN * sim.crew.holding * sim.mood.flags[side as usize]) {
                 let (id, side, at) = (sim.agents[i].id, side, me.x);
                 sim.notes.fouls.push(Foul { kind: FoulKind::IllegalBlock, side, player: id, at });
             }
@@ -10778,7 +10778,7 @@ fn throw(
         // team game on scrimmage plays, FBS about 0.10 (it was 0.1 and
         // 0.015 at every level; proposed, not confirmed).
         let base = if contact > 0.4 { 0.082 } else { 0.0123 };
-        if sim.rng.chance(base * (1.5 - disc / 20.0) * sim.crew.personal * super::fouls::roughing_share(sim.fouls)) {
+        if sim.rng.chance(base * (1.5 - disc / 20.0) * sim.crew.personal * super::fouls::roughing_share(sim.fouls) * sim.mood.flags[1]) {
             sim.notes.fouls.push(Foul { kind: FoulKind::RoughingPasser, side: 1, player: id, at: q.x });
         }
     }
@@ -13315,6 +13315,7 @@ fn hand_fight(sim: &mut Sim, i: usize, target: usize, s: &Snap, pass: &Option<Pa
         && sim.rng.chance(
             HAND_FIGHT
                 * sim.crew.holding
+                * sim.mood.flags[1]
                 * (0.886 + 0.7 * (10.0 - sim.trait20(i, Attr::Discipline)) / 14.0).max(0.1)
                 * hold_body(sim, i),
         )
@@ -14094,13 +14095,16 @@ fn pi_contact(
     let p = base
         * (1.35 - disc / 20.0)
         * sim.crew.pass_interference
+        * sim.mood.flags[1]
         * if broke_up { 1.2 } else { 0.7 }
         * (PI_DEPTH.0 + air / PI_DEPTH.1)
         * tall
         * pi_level(sim, d);
     if sim.rng.chance(p) {
         Some(FoulKind::PassInterference)
-    } else if sim.rng.chance(OPI_BASE * (1.3 - sim.trait20(r, Attr::Discipline) / 20.0) * sim.crew.pass_interference) {
+    } else if sim.rng.chance(
+        OPI_BASE * (1.3 - sim.trait20(r, Attr::Discipline) / 20.0) * sim.crew.pass_interference * sim.mood.flags[0],
+    ) {
         Some(FoulKind::OffensivePassInterference)
     } else {
         None

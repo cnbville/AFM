@@ -1379,6 +1379,7 @@ fn side(w: &World, k: u8, fr: usize, year: i32) -> Option<Side> {
     staff.year = year;
     let mut t = GameTeam::new(name(fr, year).to_string(), players, staff);
     t.give_orders(crate::player::Level::NFL);
+    bench.coached(w, &mut t, None);
     // The parts still healing (engine gaps item 17).
     w.training.mark_weak(&mut t, w.today);
     w.battered.mark(&mut t, w.today);

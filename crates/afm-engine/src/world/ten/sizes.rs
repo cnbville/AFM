@@ -35,6 +35,71 @@ pub fn misread(evaluation: f64) -> f64 {
     clamp((20.0 - evaluation) / 10.0, 0.1, 1.9)
 }
 
+// ---- Relationships --------------------------------------------------------------
+
+/// The weeks until a man trusts him: 8.5 at 5, 6 at 10, 3 at 16.
+pub fn weeks_to_trust(relationships: f64) -> f64 {
+    clamp(11.0 - 0.5 * relationships, 1.0, 10.5)
+}
+/// How fast trust in him grows, against an ordinary coach's: 0.7 at 5, 1 at
+/// 10, 2 at 16.
+pub fn trust_speed(relationships: f64) -> f64 {
+    clamp(weeks_to_trust(ORDINARY) / weeks_to_trust(relationships), 0.5, 4.0)
+}
+
+// ---- Negotiation ----------------------------------------------------------------
+
+/// What he pays for a man against the market: 10% more at 5, the market at
+/// 10, 12% less at 16.
+pub fn price(negotiation: f64) -> f64 {
+    clamp(1.0 - 0.02 * (negotiation - ORDINARY), 0.6, 1.3)
+}
+
+// ---- Player Development ---------------------------------------------------------
+
+/// How much more of a year's learning a player keeps for each point of his
+/// head coach's Player Development.
+pub const GROWS: f64 = 0.08;
+/// The year's learning under a head coach `points` better at it than the
+/// level's typical one (fewer than none for a worse one).
+pub fn growth(points: f64) -> f64 {
+    clamp(1.0 + GROWS * points, 0.3, 2.0)
+}
+
+// ---- Leadership ----------------------------------------------------------------
+
+/// The days a team carries a loss: 12 at 5, 7 at 10, 1 at 16.
+pub fn days_over_a_loss(leadership: f64) -> f64 {
+    clamp(17.0 - leadership, 1.0, 16.0)
+}
+/// What a loss weighs on the team until then, on the season's feel (-1 to 1).
+pub const LOSS_WEIGHS: f64 = 0.25;
+
+// ---- Scheme --------------------------------------------------------------------
+
+/// How many of his 22 starters fit what he runs: 7 at 5, 12 at 10, 18 at 16.
+pub fn starters_that_fit(scheme: f64) -> f64 {
+    clamp(2.0 + scheme, 3.0, 22.0)
+}
+/// What fitting is worth to a man on the field, in rating points on his
+/// skills and his reads (never his body).
+pub const FIT_POINTS: f64 = 3.0;
+
+// ---- Discipline ----------------------------------------------------------------
+
+/// The flags his team draws a game: 8.5 at 5, 6 at 10, 3 at 16.
+pub fn flags_a_game(discipline: f64) -> f64 {
+    clamp(11.0 - 0.5 * discipline, 1.0, 10.5)
+}
+/// The flags a team draws at its level's typical coach, in every league of
+/// the real game (NFL and FBS both about 6 accepted a game).
+pub const FLAGS_TYPICAL: f64 = 6.0;
+/// The share of a typical team's flags his team draws: half a flag a game a
+/// point about his level's typical coach.
+pub fn flags(discipline: f64, typical: f64) -> f64 {
+    clamp(1.0 - 0.5 * (discipline - typical) / FLAGS_TYPICAL, 0.2, 1.9)
+}
+
 // ---- Preparation and Adjustments ----------------------------------------------
 
 /// What each coordinator's Preparation adds to his head coach's, and what

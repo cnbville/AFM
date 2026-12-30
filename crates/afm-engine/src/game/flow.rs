@@ -2873,6 +2873,7 @@ impl<'a> Game<'a> {
             gamble: [gamble(a), gamble(1 - a)],
             stakes: [stakes; 2],
             strict: [self.sides[a].team.staff.strictness, self.sides[1 - a].team.staff.strictness],
+            flags: [self.sides[a].team.staff.flags, self.sides[1 - a].team.staff.flags],
             line: None,
             snap_y: self.ball_y,
         }
@@ -8666,8 +8667,8 @@ impl<'a> Game<'a> {
         let o = self.poss;
         let d = 1 - o;
         let crowd = self.home_crowd(o);
-        let crew = self.crew.pre_snap * self.sides[o].team.prep.rules;
-        let def_crew = self.crew.pre_snap * self.sides[d].team.prep.rules;
+        let crew = self.crew.pre_snap * self.sides[o].team.prep.rules * self.sides[o].team.staff.flags;
+        let def_crew = self.crew.pre_snap * self.sides[d].team.prep.rules * self.sides[d].team.staff.flags;
         let (share, jumps, delay) = match kick {
             KickSnap::Punt => (KICK_FALSE_PUNT, KICK_JUMP_PUNT, KICK_DELAY_PUNT),
             KickSnap::FieldGoal => (KICK_FALSE_FG, KICK_JUMP_FG, KICK_DELAY_FG),
@@ -8729,8 +8730,8 @@ impl<'a> Game<'a> {
         let d = 1 - o;
         let crowd = self.home_crowd(o);
         let silent = 0.5 * crowd.min(1.0);
-        let crew = self.crew.pre_snap * self.sides[o].team.prep.rules;
-        let def_crew = self.crew.pre_snap * self.sides[d].team.prep.rules;
+        let crew = self.crew.pre_snap * self.sides[o].team.prep.rules * self.sides[o].team.staff.flags;
+        let def_crew = self.crew.pre_snap * self.sides[d].team.prep.rules * self.sides[d].team.staff.flags;
         let mut used = Vec::new();
         let line: Vec<usize> = self.sides[o]
             .pick(Position::OT, 2, &mut used)
@@ -8804,8 +8805,8 @@ impl<'a> Game<'a> {
         let crowd = self.home_crowd(o);
         let book = self.s.rules.foul_book();
         // The week's rules clinic (TR29) on each side.
-        let crew = self.crew.pre_snap * self.sides[o].team.prep.rules;
-        let def_crew = self.crew.pre_snap * self.sides[1 - o].team.prep.rules;
+        let crew = self.crew.pre_snap * self.sides[o].team.prep.rules * self.sides[o].team.staff.flags;
+        let def_crew = self.crew.pre_snap * self.sides[1 - o].team.prep.rules * self.sides[1 - o].team.staff.flags;
         // The snap count on third and fourth down (EG5): the quarterback
         // varies it to draw the defense, and his own line jumps with it.
         // Real NFL 2021-25 false starts a snap: 0.013 on first and second

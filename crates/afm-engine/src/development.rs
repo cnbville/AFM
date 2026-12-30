@@ -63,6 +63,10 @@ pub struct SeasonContext {
     /// weight room's pace toward his weight, never a ceiling.
     #[serde(default)]
     pub diet: f64,
+    /// His head coach's Player Development over the level's typical head
+    /// coach, in points (`world::ten::sizes::growth`).
+    #[serde(default)]
+    pub head: f64,
     /// Section 6b topic 5: his plan's main focus, set by you. The focus
     /// grows faster the more minutes he spends on it, his position's other
     /// key skills pay a quarter of the gain, and a veteran's decline in it
@@ -245,6 +249,7 @@ impl SeasonContext {
             physical: 0.0,
             medical: 0.0,
             diet: 0.0,
+            head: 0.0,
             focus: None,
             focus2: None,
             seat_plan: false,
@@ -405,6 +410,9 @@ pub(crate) struct GrowthCtx {
     pub growth_multiplier: f64,
     pub morale_mult: f64,
     pub physical_mult: f64,
+    /// What his head coach's Player Development makes of every skill's
+    /// growth, the body's aside (`world::ten::sizes::growth`).
+    pub head: f64,
     pub hs: bool,
     pub college: bool,
     pub redshirt: bool,
@@ -521,7 +529,7 @@ impl GrowthCtx {
                 * redshirt_lift
                 * hs_lag
                 * self.morale_mult
-                * if profile.group == AttributeGroup::Physical { self.physical_mult } else { 1.0 }
+                * if profile.group == AttributeGroup::Physical { self.physical_mult } else { self.head }
                 * aptitude_mult(key, self.aptitude)
                 * match profile.group {
                     AttributeGroup::Physical => 1.0,
@@ -541,12 +549,12 @@ impl GrowthCtx {
     /// work lands (`training::hours`).
     pub(crate) fn learning(&self, age: u32) -> f64 {
         use crate::open_learning::{pace, teaching};
-        pace(age, self.level) * teaching(self.coaching_boost, self.level) * self.morale_mult
+        pace(age, self.level) * teaching(self.coaching_boost, self.level) * self.head * self.morale_mult
     }
 
     /// What his coaches are worth to him in an open career.
     pub(crate) fn staff(&self) -> f64 {
-        crate::open_learning::teaching(self.coaching_boost, self.level)
+        crate::open_learning::teaching(self.coaching_boost, self.level) * self.head
     }
 
     /// The share of a starter's season this year opened on: last season's
@@ -1739,6 +1747,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         growth_multiplier,
         morale_mult,
         physical_mult,
+        head: crate::world::ten::sizes::growth(ctx.head),
         hs,
         college,
         redshirt: pt == PlayingTime::Redshirt,

@@ -10,11 +10,17 @@
 //! and no level's games drift because its coaches are better.
 
 use super::{Attr, sizes};
+use crate::attributes::{Attr as Skill, AttributeGroup};
+use crate::game::GameTeam;
 use crate::game::roster::Caller;
+use crate::positions::Position;
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{CoachTier, level_ability};
 use crate::world::season::key_normal;
+use crate::world::stories::person_index;
+use crate::world::systems::{Installed, fit_to, fits_of, kinds};
 
 /// The staff around one game: the head coach on the sideline, his two
 /// coordinators and the level they coach at.
@@ -73,4 +79,61 @@ impl Bench {
             nerve: clamp(0.04 * (ambition - 10.0) + own(0x4E4E, 0.4), -1.0, 1.0),
         }
     }
+
+    /// What the head coach's Scheme and Discipline make of a dressed team.
+    /// Discipline: how many flags it draws. Scheme: how many of the 22
+    /// starters fit what he runs. The level's typical coach leaves a team as
+    /// it is; each point past him makes one more starter fit, the best fits
+    /// first, and each point short costs one.
+    pub(crate) fn coached(&self, w: &World, team: &mut GameTeam, inst: Option<&Installed>) {
+        let typical = level_ability(self.tier).0;
+        let Some(head) = self.head.map(|c| w.coaches[c].ability) else { return };
+        team.staff.flags = sizes::flags(head.discipline, typical);
+        let Some(inst) = inst else { return };
+        let (had, have) = (
+            sizes::starters_that_fit(typical).round() as usize,
+            sizes::starters_that_fit(head.scheme).round() as usize,
+        );
+        if had == have {
+            return;
+        }
+        let men = by_fit(w, team, inst);
+        let (from, to) = (had.min(have).min(men.len()), had.max(have).min(men.len()));
+        let by = if have > had { sizes::FIT_POINTS } else { -sizes::FIT_POINTS };
+        for &k in &men[from..to] {
+            let a = &mut team.players[k].attrs;
+            for x in Skill::ALL {
+                if x.profile().group != AttributeGroup::Physical {
+                    a.set(x, clamp(a.get(x) + by, 1.0, 99.0));
+                }
+            }
+        }
+    }
+}
+
+/// The team's 22 starters, the best fits to its systems first.
+fn by_fit(w: &World, team: &GameTeam, inst: &Installed) -> Vec<usize> {
+    let mut men: Vec<(f64, u32, usize)> = Vec::with_capacity(24);
+    for pos in Position::ALL {
+        if kinds(pos).is_empty() {
+            continue;
+        }
+        let mut at: Vec<usize> = match team.order.iter().find(|x| x.0 == pos) {
+            Some((_, ids)) => ids.iter().filter_map(|id| team.players.iter().position(|p| p.id == *id)).collect(),
+            None => (0..team.players.len()).filter(|&k| team.players[k].position == pos).collect(),
+        };
+        if !team.order.iter().any(|x| x.0 == pos) {
+            at.sort_by(|&a, &b| {
+                let (a, b) = (&team.players[a], &team.players[b]);
+                b.overall_at(pos).same_cmp(&a.overall_at(pos)).then(a.id.cmp(&b.id))
+            });
+        }
+        for k in at.into_iter().take(inst.places(pos).starters) {
+            let id = team.players[k].id;
+            let fit = person_index(w, id).map_or(0.0, |i| fit_to(&fits_of(w, i), pos, inst));
+            men.push((fit, id, k));
+        }
+    }
+    men.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
+    men.into_iter().map(|m| m.2).collect()
 }

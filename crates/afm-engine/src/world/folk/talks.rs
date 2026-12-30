@@ -3868,6 +3868,7 @@ fn one_on_one_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
         super::persona::Them::Player(w.people[i].player.id),
         super::persona::manner::Manner::of_talk(t),
     );
+    let dt = crate::world::ten::trust_won(w, dt);
     s.f[0] += dt;
     s.f[1] += dm;
     let p = &mut w.people[i];
@@ -4996,6 +4997,7 @@ fn answer_question(w: &mut World, s: &mut Scene, i: usize, a: Answer, picked: &P
         s.c |= used_bit(m);
     }
     let (dt, dm) = answer_landing(w, i, a, subject, rest, s.id as u64 ^ (s.step as u64) << 8);
+    let dt = crate::world::ten::trust_won(w, dt);
     s.f[0] += dt;
     s.f[1] += dm;
     let p = &mut w.people[i];
@@ -5844,6 +5846,7 @@ fn parent_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     }
     let said = scene::bank_line(w, s, 2, key, &spk, &f, line);
     s.them(parent_word(w, i), said, None);
+    let dtrust = crate::world::ten::trust_won(w, dtrust);
     let p = &mut w.people[i];
     p.trust = (p.trust + dtrust).clamp(0.0, 1.0);
     if above && let Some(team) = s.team {

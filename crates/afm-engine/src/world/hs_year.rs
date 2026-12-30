@@ -1981,6 +1981,7 @@ pub(crate) fn squad_team(
             defense: bench.caller(w, dc, Some(inst.slot(super::systems::Kind::Shell))),
             game_management: ab.map_or(9.0, |a| a.game_management),
             strictness: ab.map_or(10.0, |a| a.discipline),
+            flags: 1.0,
             off_scheme: inst.offense(),
             front: inst.front(),
             shell: inst.shell(),
@@ -2022,6 +2023,8 @@ pub(crate) fn squad_team(
         crate::training::seat::sit_hurt(w, &mut team);
         crate::training::seat::prepare(w, &mut team);
     }
+    // The head coach's Scheme and Discipline.
+    bench.coached(w, &mut team, Some(&inst));
     // The man who took the quarterback's job after a benching.
     if varsity {
         super::qb_job::apply(w, super::stories::TeamKey::Hs(h as u32), &mut team);

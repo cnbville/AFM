@@ -1609,8 +1609,9 @@ pub(crate) fn team_effect(
             1.0
         };
         let id = p.player.id;
+        let won = crate::world::ten::trust_won(w, dt);
         let p = &mut w.people[i];
-        p.trust = (p.trust + dt).clamp(0.0, 1.0);
+        p.trust = (p.trust + won).clamp(0.0, 1.0);
         match why {
             Some(why) if (0.6 * dt).abs() >= 0.005 => super::talks::room_mood(w, id, why, 0.6 * dt),
             _ => {
@@ -4333,6 +4334,7 @@ fn parents_answer(w: &mut World, s: &mut Scene, team: Team, code: u32) {
                 }
             }
         };
+        let d = crate::world::ten::trust_won(w, d);
         let p = &mut w.people[i];
         p.trust = (p.trust + d).clamp(0.0, 1.0);
         if code == 142 && loud {

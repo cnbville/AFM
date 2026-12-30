@@ -844,6 +844,16 @@ pub(crate) fn side_quality(c: &Coach, offense: bool) -> f64 {
     0.7 * groups.iter().sum::<f64>() / groups.len() as f64 + 0.3 * a.scheme
 }
 
+/// What NFL team `t`'s staff teaches its players, 1-20: its staff rating
+/// with the head coach's own part at the league's typical man's, since his
+/// Player Development counts on its own (`ten::develops`).
+pub(crate) fn nfl_teaching(w: &World, t: usize) -> f64 {
+    let own = w.nfl[t].head_coach.map_or(0.0, |h| {
+        w.coaches[h].ability().head_coach_value() - super::coach::level_ability(CoachTier::Nfl).0
+    });
+    clamp(w.nfl[t].coaching - 0.5 * own, 1.0, 20.0)
+}
+
 /// The pro league's staff rating for each world team, 1-20, from its named
 /// coaches (11.12): the head coach counts half, each coordinator a quarter on
 /// his side of the ball (proposed, not confirmed).

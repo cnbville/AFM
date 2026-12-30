@@ -824,7 +824,9 @@ pub(crate) fn hurt_for_step(
 /// every group; with none, the head coach runs it) and his room's teaching
 /// (`room_teaching`).
 fn college_parts(prog: &super::program::Program, coaches: &[super::coach::Coach], group: Group) -> (f64, f64, f64) {
-    let hc = prog.head_coach.map_or(9.0, |c| coaches[c].teaching(group));
+    // The head coach teaches through his Player Development, on top of all of
+    // this (`ten::develops`), so his part here is the level's typical man's.
+    let hc = super::coach::level_ability(super::staff::tier_of(prog.division)).0;
     let coord = if group.offense() { prog.oc } else { prog.dc };
     let off = group.offense();
     let unit = coord.or(prog.head_coach).map_or(9.0, |c| super::staff::side_quality(&coaches[c], off));
@@ -1261,10 +1263,12 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
         let mut scheme = None;
         let mut physical_coaching = None;
         let mut strength_dev = 0.0;
+        let mut head = 0.0;
         let (level, coaching, team_situation) = match p.stage {
             Stage::HighSchool => {
                 let s = &schools[p.hs];
-                let teach = s.coach.map_or(7.0, |c| coaches[c].teaching(group));
+                let teach = super::coach::level_ability(super::coach::CoachTier::HighSchool).0;
+                head = super::ten::develops(coaches, s.coach, super::coach::CoachTier::HighSchool);
                 style = s.coach.map(|c| coaches[c].style());
                 // Bigger, richer staffs add position coaches beside the head
                 // coach; your own school's are people you can see. An AI
@@ -1290,6 +1294,7 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
                 p.college_staff.reserve_exact(1);
                 p.college_staff.push((year as i32, prog.id, prog.head_coach, prog.position_coaches[group as usize]));
                 let (hc, unit, _) = college_parts(prog, coaches, group);
+                head = super::ten::develops(coaches, prog.head_coach, super::staff::tier_of(prog.division));
                 let coord = if group.offense() { prog.oc } else { prog.dc };
                 let hs = prog.head_coach.map(|c| coaches[c].style());
                 let cs = coord.map(|c| coaches[c].style());
@@ -1407,6 +1412,7 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
             physical,
             medical,
             diet: dep.map_or(0.0, |d| d.diet[tier]),
+            head,
             physical_coaching,
             strength_dev,
             focus: focus.get(&i).map(|x| x.0),
@@ -2033,6 +2039,7 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
             defense: caller(dc_call, inst.slot(super::systems::Kind::Shell)),
             game_management: hc.map_or(9.0, |a| a.game_management),
             strictness: hc.map_or(10.0, |a| a.discipline),
+            flags: 1.0,
             off_scheme: inst.offense(),
             front: inst.front(),
             shell: inst.shell(),
@@ -2088,6 +2095,8 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
     // His division's own typical men this season (realism audit, the run
     // lean), once the season has worked them out.
     team.league = w.college.as_ref().and_then(|c| super::college::league_of(w, c, prog.id));
+    // The head coach's Scheme and Discipline.
+    bench.coached(w, &mut team, Some(&inst));
     // The man who took the quarterback's job after a benching.
     super::qb_job::apply(w, super::stories::TeamKey::College(prog.id as u32), &mut team);
     Some(team)
