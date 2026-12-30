@@ -221,7 +221,7 @@ screens.fo_talk = async (a) => {
           ${t.voids_ok ? `<label>Void years${stMenu('data-fo-d="void_years"', [0, 1, 2, 3, 4], d.void_years)}</label>` : ""}
           <label>Shape${stMenu('data-fo-d="ramp"', [[0, "Even"], [0.06, "Rising (6% a year)"], [0.15, "Back-loaded (15%)"], [0.25, "Steeply back-loaded (25%)"]], (v) => Math.abs(v - d.ramp) < 0.001)}</label>
           <label>Incentives a year ($M)<input type="number" step="0.25" min="0" data-fo-d="incentives" value="${(d.incentives / 1e6).toFixed(2)}"></label>
-          <label class="fo-check" title="Real deals keep year one low: a big bonus and a base near the minimum"><input type="checkbox" data-fo-d="low_first" ${d.low_first ? "checked" : ""}> Year one's base at the minimum</label>
+          <label class="fo-check" title="${t.kind === "Extension" ? "Real extensions turn most of this year's salary into bonus, so the cap spreads it over the new deal" : "Real deals keep year one low: a big bonus and a base near the minimum"}"><input type="checkbox" data-fo-d="low_first" ${d.low_first ? "checked" : ""}> ${t.kind === "Extension" ? "This year's salary into bonus, down to the minimum" : "Year one's base at the minimum"}</label>
           <label class="fo-check"><input type="checkbox" data-fo-d="no_trade" ${d.no_trade ? "checked" : ""}> No-trade clause</label>
           <label class="fo-check"><input type="checkbox" data-fo-d="start" ${d.start ? "checked" : ""}> Promise him a starting job</label>
         </div>

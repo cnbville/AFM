@@ -1262,8 +1262,17 @@ fn offer_with(
     // What he has agreed with this club already is his own money, back on the
     // table (`agreed` is in `space`).
     let committed = committed - word_with(w, t, i, cap_year);
-    let front = up_front(w, t, apy, years, committed, cap_year);
-    let mut offer = Offer { team: t, apy, years, gtd, start, help: 0.0, front, low: false };
+    // His own club's extension counts from the day it is signed, so this
+    // year's books must carry it beside next year's (`extension_deal`).
+    let own =
+        cap_year > year && w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).is_some_and(|k| k.team == t);
+    let mut offer = Offer { team: t, apy, years, gtd, start, help: 0.0, front: false, low: false };
+    if own {
+        let o = Offer { front: true, ..offer };
+        offer.front = up_front(w, t, apy, years, extension_adds(w, i, &o, year) - apy, year);
+    } else {
+        offer.front = up_front(w, t, apy, years, committed, cap_year);
+    }
     // Year one's cap hit, as the deal would be written (`first_hit`), has to
     // fit in the year the new money starts (next year for an extension). The
     // room a club keeps for the season (`space`) gives way to a starting job
@@ -1280,12 +1289,28 @@ fn offer_with(
             room >= bill && room - super::late::class_money(w, t, cap_year) >= bill
         }
     };
-    let mut bill = committed + first_hit(w, i, &offer, cap_year);
+    let counts = |o: &Offer| {
+        if own { extension_deal(w, i, o).map_or(0.0, |k| k.cap_hit(cap_year)) } else { first_hit(w, i, o, cap_year) }
+    };
+    // What an extension adds this year: the club has that room, or finds it
+    // for a man who starts.
+    let carries_now = |o: &Offer| {
+        if !own {
+            return true;
+        }
+        let adds = extension_adds(w, i, o, year);
+        adds <= 0.0
+            || space(w, t, year) - super::late::class_money(w, t, year) >= adds
+            || (better < slots.starters
+                && super::late::stretches(w, t, year)
+                && super::late::reach(w, t, extension_adds(w, i, o, cap_year)) >= adds)
+    };
+    let mut bill = committed + counts(&offer);
     // Most of a long deal lands in its later years, so a club looks at next
     // year's books too before it writes one (`next_year_left`).
     let habit = o.gm.restructures;
     let later = |o: &Offer, habit: f64| next_hit(w, i, o, cap_year) <= next_year_left(w, t, i, habit, cap_year);
-    let mut ahead_fits = later(&offer, habit);
+    let mut ahead_fits = later(&offer, habit) && carries_now(&offer);
     if !(fits(bill) && ahead_fits)
         && years >= 2
         && better < slots.starters
@@ -1293,10 +1318,12 @@ fn offer_with(
         && hole_without(w, t, i, view).is_some()
     {
         let lean = Offer { low: true, front: false, ..offer };
-        let k = money::build(t, money::Kind::Veteran, cap_year, &terms_for(w, i, &lean, cap_year));
+        let k = extension_deal(w, i, &lean)
+            .filter(|_| own)
+            .unwrap_or_else(|| money::build(t, money::Kind::Veteran, cap_year, &terms_for(w, i, &lean, cap_year)));
         if k.years.iter().all(|y| y.cap_hit() <= money::price_cap(y.year) * money::CAP_HIT_MAX) {
             // A man it can't replace is worth filling next year's books for.
-            ahead_fits = later(&lean, 1.0);
+            ahead_fits = later(&lean, 1.0) && carries_now(&lean);
             offer = lean;
             bill = committed + k.cap_hit(cap_year);
         }
@@ -1456,8 +1483,14 @@ fn promised_starts(w: &World, t: usize, i: usize) -> usize {
 /// deal (A8), void years for a GM who uses them (from 2016), a no-trade
 /// clause for an elite quarterback now and then.
 pub(crate) fn terms_for(w: &World, i: usize, o: &Offer, start: i32) -> money::Terms {
+    lay_out(w, i, o, start, None)
+}
+
+/// [`terms_for`], and for an extension the league year it is signed in and
+/// what his old deal pays him that year (`Terms::spread_extension`).
+fn lay_out(w: &World, i: usize, o: &Offer, start: i32, extends: Option<(i32, f64)>) -> money::Terms {
     // A deal you negotiated keeps the terms you agreed (lane 10).
-    if let Some(t) = fo::nfl::seat_terms(w, i, o, start) {
+    if let Some(t) = fo::nfl::seat_terms(w, i, o, start, extends.map(|x| x.0)) {
         return t;
     }
     let year = w.year;
@@ -1486,7 +1519,21 @@ pub(crate) fn terms_for(w: &World, i: usize, o: &Offer, start: i32) -> money::Te
     if o.front {
         t.ramp = -0.10;
         t.void_years = 0;
-    } else if big {
+    }
+    if let Some((signed, now)) = extends {
+        if big {
+            t.spread_extension(signed, now, o.gtd, o.low);
+        }
+        if o.front {
+            t.ramp = -0.10;
+            t.up_front = true;
+        }
+        if o.low && signed >= 2016 {
+            t.void_years = t.void_years.max(4u32.saturating_sub(o.years));
+        }
+        return t;
+    }
+    if big && !o.front {
         t.spread_first_year(start, o.gtd, o.low);
     }
     if o.low && year >= 2016 {
@@ -2702,9 +2749,11 @@ pub(crate) fn extend_talk(w: &mut World, d: Date, deadline: bool, t: usize, i: u
     if s < bar {
         return false;
     }
-    if start == year && super::late::stretches(w, t, year) {
-        let hit = first_hit(w, i, &o, start) - freed;
-        super::late::make_room(w, t, d, hit);
+    if super::late::stretches(w, t, year) {
+        let adds = if start == year { first_hit(w, i, &o, start) - freed } else { extension_adds(w, i, &o, year) };
+        if adds > 0.0 {
+            super::late::make_room(w, t, d, adds);
+        }
     }
     extend(w, i, &o, d);
     let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
@@ -2742,8 +2791,53 @@ pub fn extension_start(w: &World, i: usize) -> i32 {
     if tagged { year } else { year + 1 }
 }
 
-/// An extension: this year's pay stays, the new deal starts next league
-/// year, and the old deal's later bonus money rides along. A tagged
+/// The whole deal man `i` would be on once he signs extension `o` today, this
+/// year's row and his old bonus with it (`money::extend`); None without a
+/// deal to extend. A club that doesn't hold him yet (a trade with an
+/// extension) takes his pay and leaves the old bonus behind.
+pub fn extension_deal(w: &World, i: usize, o: &Offer) -> Option<money::Contract> {
+    extension_from(w, i, o, w.year)
+}
+
+/// [`extension_deal`], signed in league year `year` (a trade agreed for the
+/// next one).
+fn extension_from(w: &World, i: usize, o: &Offer, year: i32) -> Option<money::Contract> {
+    let k = w.people[i].pro.as_ref()?.contract.as_ref()?;
+    if extension_start(w, i) == w.year && year == w.year {
+        return Some(money::extend(k, o.team, year, year, &terms_for(w, i, o, year)));
+    }
+    let now = k.year(year).map_or(0.0, money::Year::pay);
+    let terms = lay_out(w, i, o, year + 1, Some((year, now)));
+    let left = (k.team != o.team).then(|| {
+        let mut k = k.clone();
+        k.years.iter_mut().for_each(|y| y.proration = 0.0);
+        k
+    });
+    Some(money::extend(left.as_ref().unwrap_or(k), o.team, year, year + 1, &terms))
+}
+
+/// What extension `o` adds to the club's books in league year `y`: under
+/// nothing when this year's old salary turned into bonus is more than the new
+/// bonus counts.
+pub(crate) fn extension_adds(w: &World, i: usize, o: &Offer, y: i32) -> f64 {
+    let old = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).map_or(0.0, |k| k.cap_hit(y));
+    extension_deal(w, i, o).map_or(0.0, |k| k.cap_hit(y)) - old
+}
+
+/// What a trade's extension adds to the buyer's books in the league year it is
+/// signed (`year`), beside the pay it takes on.
+pub(crate) fn trade_extension_adds(w: &World, i: usize, o: &Offer, year: i32) -> f64 {
+    let pay = w.people[i]
+        .pro
+        .as_ref()
+        .and_then(|c| c.contract.as_ref())
+        .and_then(|k| k.year(year))
+        .map_or(0.0, |y| y.cap_hit() - y.proration);
+    extension_from(w, i, o, year).map_or(0.0, |k| k.cap_hit(year)) - pay
+}
+
+/// An extension: the new deal's years follow this one, its bonus is paid and
+/// starts to count now (`money::extend`). A tagged
 /// player's long-term deal replaces the tag instead and starts this
 /// season (real: the tender is withdrawn; the bug check of build 9
 /// found the tag's salary paid on top of the new deal's bonus, 51% of
@@ -2753,39 +2847,13 @@ pub(crate) fn extend(w: &mut World, i: usize, o: &Offer, d: Date) {
     note_heat(w, i, o.apy);
     let start = extension_start(w, i);
     let tagged = start == year;
-    let terms = terms_for(w, i, o, start);
     if tagged {
         super::pay::replaced(w, i, d);
     }
-    let mut new = money::build(o.team, money::Kind::Extension, start, &terms);
+    let Some(new) = extension_deal(w, i, o) else { return };
     let name = w.nfl[o.team].name;
     let p = &mut w.people[i];
     let c = p.pro.as_mut().unwrap();
-    let old = c.contract.take().unwrap();
-    let mut years: Vec<money::Year> = old.years.iter().copied().filter(|y| y.year < start).collect();
-    // The old bonus keeps counting in the years it was spread over (a year
-    // past the new deal's end lands on its last year).
-    for oy in old.years.iter().filter(|y| y.year >= start) {
-        if let Some(ny) = new.years.iter_mut().find(|n| n.year == oy.year) {
-            ny.proration += oy.proration;
-        } else if let Some(last) = new.years.last_mut() {
-            last.proration += oy.proration;
-        }
-    }
-    // The new bonus is paid now, at signing, in this league year (fix list
-    // S6.3: the old deal's bonuses were paid already and are not paid again).
-    let bonus = new.years.first().map_or(0.0, |y| y.bonus_paid);
-    if let Some(now) = years.iter_mut().rev().find(|y| y.year == year && !y.void) {
-        now.bonus_paid += bonus;
-        if let Some(y1) = new.years.first_mut() {
-            y1.bonus_paid = 0.0;
-        }
-    }
-    years.append(&mut new.years);
-    new.years = years;
-    new.option = old.option;
-    // This year goes on as it was: what it has paid is paid.
-    new.paid = old.paid;
     let apy = o.apy;
     c.contract = Some(new);
     c.paid = true;

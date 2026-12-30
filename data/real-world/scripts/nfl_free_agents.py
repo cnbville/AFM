@@ -7,7 +7,8 @@ share signed a week and two weeks into the league year, by the draft, by June
 1 and by the first game, by their share of last season's snaps and by what
 they were paid.
 Writes `nfl_deal_shape.json`: what real veterans' deals of two years or more
-count and pay in year one, by size, since 2011, and what the clubs' books hold
+count and pay in year one, by size, since 2011, what extensions count in the
+year they are signed and the three after it, and what the clubs' books hold
 beside the cap.
 
   python3 -I nfl_free_agents.py <work folder>
@@ -61,14 +62,14 @@ def deals(path):
             continue
         for y in r.season_history:
             if str(y["year"]).isdigit() and y["team"] != "Total" and y["cap_number"] is not None:
-                seasons.append((r.otc_id, int(y["year"]), y["team"], y["prorated_bonus"], y["cap_number"], y["cash_paid"]))
+                seasons.append((r.otc_id, int(y["year"]), y["team"], y["prorated_bonus"], y["cap_number"], y["cash_paid"], y["option_bonus"] or 0))
         for c in r.contract_history:
             y = c["year_signed"]
             if y is not None and not np.isnan(y) and y > 0:
                 rows.append((r.otc_id, r.player, c["contract_type"], c["team"], int(y), c["yrs"], c["apy"], c["guarantees"]))
     d = pd.DataFrame(rows, columns="id player type team y yrs apy gtd".split())
     d["share"] = d.apy / d.y.map(CAP)
-    return d, pd.DataFrame(seasons, columns="id y team pro hit cash".split())
+    return d, pd.DataFrame(seasons, columns="id y team pro hit cash option".split())
 
 
 def tables(work):
@@ -146,6 +147,7 @@ def shape(d, s):
         out[name] = {}
         for (era, size), g in m[q].groupby(["era", "size"], observed=True):
             out[name].setdefault(era, {})[size] = {"deals": len(g), "cap_hit_over_apy": round(g.hit_1.median(), 2), "cash_over_apy": round(g.cash_1.median(), 2), "salary_over_cap": round(g.salary_1.median(), 4)}
+    out["extensions_by_year"] = by_year(d, s)
     # The books: every man listed with his club that season, on his deal of the time.
     by = {i: g.sort_values("y") for i, g in d[d.type != "Practice"].groupby("id")}
     rows = []
@@ -157,6 +159,35 @@ def shape(d, s):
     b = pd.DataFrame(rows, columns=["y", "yearly_averages", "hits", "cash", "bonus_shares"])
     b = (b.groupby("y").sum().div(pd.Series(CAP), axis=0) / 32).round(3)
     out["books_over_cap_a_club"] = {int(y): v for y, v in b.loc[2016:].to_dict("index").items()}
+    return out
+
+
+def by_year(d, s):
+    """Extensions at 3% of the cap or more signed in the last year of the old
+    deal: what they count over their yearly average in the year of the
+    signature and the three after it, and that year's cash, old salary in it.
+    Apart, those with an option bonus in the second year (since 2018)."""
+    d = d.sort_values(["id", "y"])
+    prev = d.groupby("id")[["y", "yrs", "apy"]].shift()
+    old = d.assign(ends=prev.y + prev.yrs - 1, was=prev.apy / d.apy)
+    m = old[(old.type == "Extension") & (old.yrs >= 2) & (old.share >= 0.03) & (old.ends == old.y) & old.y.isin(CAP)]
+    at = s.groupby(["id", "y"])[["hit", "cash", "option"]].sum()
+    rows = []
+    for r in m.itertuples():
+        x = [at.loc[(r.id, r.y + k)] / r.apy if (r.id, r.y + k) in at.index else None for k in range(4)]
+        if x[0] is None or not 0 < x[0].hit < 3 or x[0].cash <= 0:
+            continue
+        hits = {f"hit_{k + 1}": v.hit if v is not None else np.nan for k, v in enumerate(x)}
+        rows.append({"y": r.y, "share": r.share, "was": r.was, "cash_1": x[0].cash, "option": x[1] is not None and x[1].option > 0.005, **hits})
+    b = pd.DataFrame(rows)
+    b["era"] = pd.cut(b.y, [2010, 2015, 2017, 2020, 2026], labels=["2011-15", "2016-17", "2018-20", "2021-26"])
+    b["size"] = pd.cut(b.share, [0.0299, 0.05, 0.08, 0.4], labels=["3-5%", "5-8%", "8%+"])
+    cols = ["was", "cash_1", "hit_1", "hit_2", "hit_3", "hit_4"]
+    line = lambda g: {"deals": len(g), "with_option": round(g.option.mean(), 2), **g[cols].median().round(2).to_dict()}
+    out = {}
+    for era, g in b.groupby("era", observed=True):
+        out[era] = {"all": line(g), "without_option": line(g[~g.option])}
+        out[era].update({size: line(q) for size, q in g.groupby("size", observed=True)})
     return out
 
 

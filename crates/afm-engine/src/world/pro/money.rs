@@ -295,6 +295,10 @@ pub struct Terms {
     /// `Terms::spread_first_year`); 0 lays year one out like the others.
     #[serde(default)]
     pub first_base: f64,
+    /// An extension whose bonus counts all in the year it is signed, as a
+    /// club with room to spare writes it.
+    #[serde(default)]
+    pub up_front: bool,
 }
 
 impl Terms {
@@ -315,6 +319,7 @@ impl Terms {
             no_trade: false,
             offsets: false,
             first_base: 0.0,
+            up_front: false,
         }
     }
 
@@ -344,6 +349,23 @@ impl Terms {
         self.bonus_share = bonus / total;
         self.base_guarantee = (gtd - self.bonus_share).max(0.0);
         self.first_base = cash - bonus;
+        self.ramp = LATER_RAISE;
+    }
+    /// The same for an extension signed in league year `year` by a man his
+    /// old deal pays `now` this year (`extend`). Real clubs pay him about
+    /// `extension_cash` of the new yearly price that year, his old salary in
+    /// it: that salary drops to about the minimum (`first_base`), the rest is
+    /// a bonus the cap spreads from this year on. The new deal's own years
+    /// carry what is left.
+    pub fn spread_extension(&mut self, year: i32, now: f64, gtd: f64, low: bool) {
+        let total = self.total();
+        if total <= 0.0 {
+            return;
+        }
+        let bonus = (self.apy * extension_cash(year) - now * (1.0 - OLD_PAY)).clamp(0.0, total * gtd.clamp(0.0, 1.0));
+        self.bonus_share = bonus / total;
+        self.base_guarantee = (gtd - self.bonus_share).max(0.0);
+        self.first_base = if low { minimum(year, 7) } else { first_salary(year, self.apy) };
         self.ramp = LATER_RAISE;
     }
     /// Year one's share of the pay outside the bonus, as `build` ramps it.
@@ -452,6 +474,75 @@ pub fn build(team: usize, kind: Kind, start: i32, t: &Terms) -> Contract {
     }
 }
 
+/// The deal an extension leaves: his `old` one up to league year `start`, the
+/// first of the new money, and the new years after it. Signed in `year`, its
+/// bonus is paid that day and counts from that day, over at most five league
+/// years with this one the first, and the salary he still has coming this
+/// year above `Terms::first_base` turns into bonus with it. That is the
+/// league's rule for any bonus. Before, the new bonus was paid in the year of
+/// the signature and counted from the next one, so a club paid a star early
+/// for nothing and the later years carried it all. The old bonus stays in the
+/// years it was spread over (a year past the new deal's end lands on its last
+/// one). A tagged man's long-term deal starts this season and replaces the
+/// tag (`start` is `year`).
+pub fn extend(old: &Contract, team: usize, year: i32, start: i32, t: &Terms) -> Contract {
+    let mut t = *t;
+    let keep = t.first_base;
+    let early = start > year;
+    if early {
+        // No year pays more than real top deals have (`FIRST_YEAR_MAX`): the
+        // rest of the bonus becomes guaranteed salary in the later years.
+        t.first_base = 0.0;
+        let total = t.total();
+        let most = (price_cap(year) * FIRST_YEAR_MAX - old.year(year).map_or(0.0, Year::pay)).max(0.0);
+        if total * t.bonus_share > most {
+            t.base_guarantee += t.bonus_share - most / total;
+            t.bonus_share = most / total;
+        }
+    }
+    let mut new = build(team, Kind::Extension, start, &t);
+    let mut years: Vec<Year> = old.years.iter().copied().filter(|y| y.year < start).collect();
+    if early && let Some(now) = years.iter().position(|y| y.year == year && !y.void) {
+        for y in &mut new.years {
+            (y.proration, y.bonus_paid) = (0.0, 0.0);
+        }
+        years[now].bonus_paid += new.signing_bonus;
+        years.append(&mut new.years);
+        let over = if t.up_front { 1 } else { (years.len() - now).min(5) };
+        for y in years.iter_mut().skip(now).take(over) {
+            y.proration += new.signing_bonus / over as f64;
+        }
+    } else {
+        years.append(&mut new.years);
+    }
+    new.years = years;
+    for oy in old.years.iter().filter(|y| y.year >= start) {
+        let at = new.years.iter().position(|n| n.year == oy.year).unwrap_or(new.years.len() - 1);
+        new.years[at].proration += oy.proration;
+    }
+    new.option = old.option;
+    // This year goes on as it was: what it has paid is paid.
+    new.paid = old.paid;
+    if early && keep > 0.0 && !t.up_front {
+        restructure(&mut new, year, keep, 0);
+    }
+    new
+}
+
+/// What a man earns in the year he signs an extension over the deal's yearly
+/// average, before what his old deal paid him that year (`OLD_PAY`): 1.16 to
+/// 2015, falling to 0.86 from 2021 (370 real extensions of 2011-2026 at 3% of
+/// the cap or more, signed in the last year of the old deal, without an option
+/// bonus; `data/real-world/nfl_deal_shape.json`).
+pub fn extension_cash(year: i32) -> f64 {
+    1.16 - 0.05 * (year - 2015).clamp(0, 6) as f64
+}
+
+/// The part of his old pay that comes on top of it: a man on $18M a year who
+/// signs for $30M gets more that year than one on a rookie deal, by about a
+/// third of the difference (the same deals).
+const OLD_PAY: f64 = 1.0 / 3.0;
+
 /// What a real veteran's deal of two years or more pays in its first year,
 /// bonus and salary, over its yearly average: 1.04 to 1.2 at every size and
 /// length since 2011 (2,771 deals at 1% of the cap or more, OverTheCap by way
@@ -512,7 +603,10 @@ pub fn restructure(c: &mut Contract, y: i32, keep: f64, add_void: u32) -> f64 {
     for &j in &spread {
         c.years[j].proration += amount / spread.len() as f64;
     }
-    c.signing_bonus += amount;
+    // This year's old salary is no part of an extension's new money.
+    if y >= c.new_from {
+        c.signing_bonus += amount;
+    }
     let saved = amount - amount / spread.len() as f64;
     saved.max(0.0)
 }
