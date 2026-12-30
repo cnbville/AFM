@@ -153,6 +153,16 @@ fn support_staff_read_their_job_and_the_rules() {
     assert!(card.contains("a coach can't overrule a medical hold"), "{card}");
     assert!(card.contains("This is the rules' call"), "{card}");
     assert_eq!(leverage::respect(&w, trainer), Respect::Deep);
+    // A week off he asks for a man who can play is yours to decide: no
+    // medical hold comes into it (2026-12-30: told "He plays", he answered
+    // that the call was medical).
+    let mut ask = Scene::new(Kind::Proposal, w.today, "Your trainer wants a player rested");
+    (ask.b, ask.c) = (w.people[0].player.id as u64, 2);
+    let l = read(&w, Some(&ask), trainer);
+    assert_eq!((l.frame, l.decides), (Frame::After, Decides::You));
+    let card = card_of(&w, &l);
+    assert!(card.contains("the week off you're asking for") && card.contains("he decides it"), "{card}");
+    assert!(!card.contains("can't overrule"), "{card}");
 
     // Academic support works the eligibility rules for the athletic
     // department; communications answers above you.
