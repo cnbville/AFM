@@ -309,7 +309,7 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
             let this = set_apart(a.now * reps, a.left * pace_at(age, g.level, p.position) * g.staff(), g.level) * his;
             let years = this * ripens(key, age) + a.later + a.used * (his - 1.0);
             let work = years + key.profile().experience * a.snaps + ripe_late(key) * a.ripe;
-            let work = everyday_year(p.position) * work;
+            let work = everyday_year(p.position, key) * work;
             everyday(now + slump, work + a.catches_up + again, a.time)
         } else if lived(key) {
             let years = if key == Attr::Motor { a.goes_hard } else { a.settles };

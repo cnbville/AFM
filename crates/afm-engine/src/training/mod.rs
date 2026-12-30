@@ -515,7 +515,7 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
     };
     let (mut attrs, mut ceil) = (p.attributes, p.ceilings);
     let mut gave: Vec<(Attr, f64)> = Vec::new();
-    let played = p.learning.map(|_| crate::open_learning::everyday_year(p.position) * g.learning(p.train.age_now()));
+    let played = p.learning.map(|_| g.learning(p.train.age_now()));
     let uses = jobs::Uses::read(p);
     let learns = |a: Attr| crate::open_learning::ripens(a, p.train.age_now()) * g.snaps(a);
     for a in Attr::ALL {
@@ -528,7 +528,11 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
             continue;
         }
         if let Some(year) = lesson {
-            let year = year * learns(a) * uses.of(a) * crate::open_learning::stakes(g.level);
+            let year = crate::open_learning::everyday_year(p.position, a)
+                * year
+                * learns(a)
+                * uses.of(a)
+                * crate::open_learning::stakes(g.level);
             attrs.set(a, crate::open_learning::everyday(attrs.get(a), year * extra, 0.0));
             continue;
         }
@@ -546,8 +550,8 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
         focus_cost(p.position, &p.attributes, &mut attrs, a, x);
     }
     for there in &seconds {
-        let year = crate::open_learning::everyday_year(there.pos) * g.learning(p.train.age_now());
         for (a, lesson) in there.lessons(p.position) {
+            let year = crate::open_learning::everyday_year(there.pos, a) * g.learning(p.train.age_now());
             let units = year * learns(a) * lesson.games * ratio(there.games, a.profile().experience).max(0.0);
             attrs.set(a, crate::open_learning::everyday(attrs.get(a), units, 0.0));
         }

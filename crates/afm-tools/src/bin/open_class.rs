@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use afm_engine::attributes::{Attr, AttributeGroup, Attributes};
 use afm_engine::career::{CohortOptions, CohortResult, watch_cohort};
-use afm_engine::open_learning::{drilled, lived};
+use afm_engine::open_learning::{drilled, lived, taught_at};
 use afm_engine::player::Level;
 use afm_engine::positions::{Position, weight};
 use afm_tools::stats::{correlation, is_drafted, mean, quantile, summarize};
@@ -55,8 +55,26 @@ fn average(position: Position, ratings: &Attributes, of: fn(Attr) -> bool) -> f6
 
 type Rows = BTreeMap<(usize, u32), Vec<Row>>;
 
-fn play(opts: CohortOptions) -> (Rows, CohortResult) {
+/// Where a class's single skills are read: high school seniors, FBS men of
+/// 21 and pros in their middle years.
+const READ: [&str; 3] = ["HS 17", "FBS 21", "NFL 24-28"];
+
+/// The men of a spot at one of `READ`: how many, and the sum of each rating
+/// and of its square.
+type Skills = BTreeMap<(usize, Position), (f64, Vec<(f64, f64)>)>;
+
+fn place(level: Level, age: u32) -> Option<usize> {
+    match level {
+        Level::HS if age == 17 => Some(0),
+        Level::FBS if age == 21 => Some(1),
+        Level::NFL if (24..=28).contains(&age) => Some(2),
+        _ => None,
+    }
+}
+
+fn play(opts: CohortOptions) -> (Rows, CohortResult, Skills) {
     let mut rows = Rows::new();
+    let mut skills = Skills::new();
     let mut last: HashMap<u32, f64> = HashMap::new();
     let mut was: HashMap<u32, (Level, Position, f64)> = HashMap::new();
     let mut senior: HashMap<u32, Position> = HashMap::new();
@@ -70,6 +88,14 @@ fn play(opts: CohortOptions) -> (Rows, CohortResult) {
         let prime = afm_engine::debug::expected(p);
         if (level, p.age) == (0, 17) {
             senior.insert(p.id, p.position);
+        }
+        if let Some(k) = place(look.level, p.age) {
+            let (n, sums) = skills.entry((k, p.position)).or_insert_with(|| (0.0, vec![(0.0, 0.0); Attr::ALL.len()]));
+            *n += 1.0;
+            for (s, &a) in sums.iter_mut().zip(Attr::ALL.iter()) {
+                let x = p.attributes.get(a);
+                *s = (s.0 + x, s.1 + x * x);
+            }
         }
         let now = (look.level, p.position, p.overall());
         let before = was.insert(p.id, now).filter(|b| (b.0, b.1) == (now.0, now.1));
@@ -87,7 +113,34 @@ fn play(opts: CohortOptions) -> (Rows, CohortResult) {
             began: p.learning.map(|l| l.past()).filter(|x| x.known()).map(|x| x.began()),
         });
     });
-    (rows, result)
+    (rows, result, skills)
+}
+
+/// Every skill a spot is taught, standard and open: how good the men there
+/// are at it and how far apart. A row a skill for `AFM_SKILLS=<file.csv>`,
+/// else only the ones four points or more off.
+fn skills(standard: &Skills, open: &Skills) {
+    let mut out = String::from("where,pos,skill,standard,open,standard_apart,open_apart\n");
+    println!("\nSingle skills four points or more off a standard class (standard > open)");
+    for (&(k, pos), a) in standard {
+        let Some(b) = open.get(&(k, pos)) else { continue };
+        let read = |(n, sums): &(f64, Vec<(f64, f64)>), i: usize| {
+            let m = sums[i].0 / n;
+            (m, (sums[i].1 / n - m * m).max(0.0).sqrt())
+        };
+        let mut off = Vec::new();
+        for (i, &skill) in Attr::ALL.iter().enumerate().filter(|(_, a)| taught_at(pos, **a)) {
+            let (x, y) = (read(a, i), read(b, i));
+            out += &format!("{},{pos},{},{:.2},{:.2},{:.2},{:.2}\n", READ[k], skill.key(), x.0, y.0, x.1, y.1);
+            if (y.0 - x.0).abs() >= 4.0 {
+                off.push(format!("{} {:.0} > {:.0}", skill.key(), x.0, y.0));
+            }
+        }
+        println!("{:<10}{:<5}{}", READ[k], format!("{pos}"), off.join(", "));
+    }
+    if let Ok(to) = std::env::var("AFM_SKILLS") {
+        std::fs::write(to, out).expect("the skills' csv");
+    }
 }
 
 fn column(rows: &[Row], of: impl Fn(&Row) -> f64) -> Vec<f64> {
@@ -302,6 +355,7 @@ fn main() {
     let seed = args.next().unwrap_or_else(|| "open-class".to_string());
     let standard = play(CohortOptions::new(size, seed.clone()));
     let open = play(CohortOptions::new(size, seed).open());
+    skills(&standard.2, &open.2);
     let arms = [("standard", standard.0, standard.1), ("open", open.0, open.1)];
     ages(&arms);
     expected(&arms);

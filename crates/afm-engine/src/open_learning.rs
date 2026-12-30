@@ -70,8 +70,32 @@ const SPOT_YEAR: [f64; POSITION_COUNT] =
 
 /// What practice, meetings and film teach in a year at a spot
 /// (`EVERYDAY_YEAR`).
-pub(crate) fn everyday_year(pos: Position) -> f64 {
-    EVERYDAY_YEAR + SPOT_YEAR[pos.index()]
+pub(crate) fn everyday_year(pos: Position, a: Attr) -> f64 {
+    (EVERYDAY_YEAR + SPOT_YEAR[pos.index()] + skill_year(pos, a)).max(0.0)
+}
+
+/// Trial only: what a year of everyday work gives one skill of a spot over
+/// the spot's others (`AFM_SKILL_YEAR`: a file of `pos,skill,units` lines, or
+/// `SKILL=1` in `AFM_TUNE` for the repo's trial file).
+fn skill_year(pos: Position, a: Attr) -> f64 {
+    static OFF: std::sync::LazyLock<Vec<[f64; ATTRIBUTE_COUNT]>> = std::sync::LazyLock::new(|| {
+        let mut t = vec![[0.0; ATTRIBUTE_COUNT]; POSITION_COUNT];
+        let size = crate::tune::get("SKILL", 0.0);
+        let rows = match std::env::var("AFM_SKILL_YEAR").ok().filter(|f| !f.is_empty()) {
+            Some(f) => std::fs::read_to_string(f).expect("AFM_SKILL_YEAR"),
+            None if size > 0.0 => include_str!("../data/trial_skill_year.csv").to_string(),
+            None => return t,
+        };
+        let size = if size > 0.0 { size } else { 1.0 };
+        for line in rows.lines().filter(|l| !l.is_empty()) {
+            let c: Vec<&str> = line.split(',').collect();
+            let pos = Position::ALL.iter().position(|p| p.name() == c[0]).expect("a position");
+            let a = Attr::ALL.iter().find(|a| a.key() == c[1]).expect("a skill");
+            t[pos][a.index()] = size * c[2].parse::<f64>().expect("a number");
+        }
+        t
+    });
+    OFF[pos.index()][a.index()]
 }
 
 /// What a skill loses in a year when nobody works on it. The last points
