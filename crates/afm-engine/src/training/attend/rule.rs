@@ -10,7 +10,8 @@
 //! - **Who hears of it** (`due`): the strength staff has the roll and deals
 //!   with the odd one itself. A strict rule brings the head coach a man's
 //!   second in about a month, a firm one his third, a lenient one his
-//!   fourth, and one sooner for a man he answered in the last two months.
+//!   fourth, and one sooner (never his first) for a man he answered in the
+//!   last two months.
 //!   The lifts he has answered for don't come up again.
 //! - **What it changes** (`pull`): how strict the rule is against his
 //!   level's typical program, and his coach's last answer, move the lifts he
@@ -38,8 +39,11 @@ const WEEKS: usize = 5;
 /// Skipped lifts in the last four weeks before the head coach hears of him,
 /// by the rule's strictness.
 const HEARS: [u32; 4] = [0, 4, 3, 2];
-/// One sooner for this long after an answer.
+/// One sooner for this long after an answer, but never the odd one
+/// (`ODD`): without that a strict coach sat the same few men again and
+/// again, about nine games a year on a college team.
 const WATCHED: i32 = 60;
+const ODD: u32 = 2;
 
 /// What is usual at each level (high school, college, the pros), over every
 /// man on a team: how strict its rule on lifts is, his trust in his head
@@ -215,7 +219,7 @@ pub fn due(x: &Skips, strict: u8, d: Date) -> bool {
     let need = HEARS[usize::from(strict.min(3))];
     let watched = x.told.is_some_and(|t| t.on.days_to(d) < WATCHED);
     let open: u32 = x.open[1..].iter().map(|&n| u32::from(n)).sum();
-    strict > 0 && x.open[1] > 0 && open >= need - u32::from(watched)
+    strict > 0 && x.open[1] > 0 && open >= (need - u32::from(watched)).max(ODD)
 }
 
 /// The men whose skipped lifts reach their head coach on Monday `d`, in the

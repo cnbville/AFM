@@ -96,7 +96,7 @@ impl RuleKind {
                 "Behind in class, he sits practice until academic support clears him at the weekly grade check. The time goes to class and tutoring."
             }
             RuleKind::Lifts => {
-                "The strength staff takes the roll. Strict brings you a man's second skipped lift in four weeks, firm his third, lenient his fourth, and one sooner if you answered him for it lately. Sick, excused and voluntary lifts never count."
+                "The strength staff takes the roll. Strict brings you a man's second skipped lift in four weeks, firm his third, lenient his fourth, and one sooner (never his first) if you answered him for it lately. Sick, excused and voluntary lifts never count."
             }
         }
     }

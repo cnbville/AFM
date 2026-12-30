@@ -165,6 +165,8 @@ fn the_rule_says_when_the_coach_hears() {
     let y = Skips { weeks: [0, 2, 0, 1, 2], open: [0, 2, 0, 0, 0], told: Some(t), ..Default::default() };
     assert_eq!(hears(&y), [false, false, true, true]);
     assert_eq!(hears(&Skips { told: Some(Told { on: d.add(-61), ..t }), ..y }), [false, false, false, true]);
+    let one = Skips { weeks: [0, 1, 0, 0, 0], open: [0, 1, 0, 0, 0], ..y };
+    assert_eq!(hears(&one), [false; 4], "never the odd one");
     // A month later nothing is left of a man with no answer.
     let mut roll = Roll { monday: d, men: [(7, x([2, 0, 0, 0, 0])), (8, y)].into() };
     roll.turn(d);
