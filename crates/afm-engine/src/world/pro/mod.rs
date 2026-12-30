@@ -28,6 +28,7 @@ pub mod owners;
 pub(crate) mod passed_over;
 pub mod passers;
 pub mod pay;
+pub mod pay_cut;
 pub mod playoff_pay;
 pub mod release;
 pub mod reopen;

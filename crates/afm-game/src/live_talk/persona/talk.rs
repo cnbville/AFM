@@ -1093,6 +1093,10 @@ mod fact_tests;
 mod stay_tests;
 
 #[cfg(test)]
+#[path = "cut_tests.rs"]
+mod cut_tests;
+
+#[cfg(test)]
 #[path = "n7_tests.rs"]
 pub(crate) mod n7_tests;
 

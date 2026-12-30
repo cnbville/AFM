@@ -29,9 +29,10 @@ use afm_engine::world::World;
 use afm_engine::world::folk::persona::Them;
 use afm_engine::world::folk::persona::ear::{ActKind, Action, Confirm, Turn};
 use afm_engine::world::folk::persona::mind_player;
+use afm_engine::world::folk::persona::negotiate::pay_cut;
 use afm_engine::world::folk::persona::talk::dates::Dated;
 use afm_engine::world::folk::persona::talk::wrap;
-use afm_engine::world::folk::persona::terms::{Decision, Request};
+use afm_engine::world::folk::persona::terms::{Decision, Request, money_words};
 use afm_engine::world::folk::{self as folk, arrests, talks};
 use afm_engine::world::front_office::{Duty, Owner, redshirt, reserve, walk_ons};
 use serde_json::{Value, json};
@@ -608,6 +609,25 @@ pub fn of_request(w: &World, him: Them, r: &Request) -> Option<Action> {
         }
         _ => None,
     }
+}
+
+/// Less pay your college player agreed to in a talk his own mind plays: a
+/// card that writes it on his deal. None when it isn't less.
+pub fn less_pay(w: &World, id: u32, to: f64) -> Result<Option<Action>, String> {
+    let Some(now) = pay_cut::cuttable(w, id)?.filter(|now| to < now - 0.5) else { return Ok(None) };
+    let i = folk::person(w, id).ok_or("No such player.")?;
+    Ok(Some(Action {
+        key: "nil_agreed".into(),
+        about: Some(id),
+        card: format!(
+            "Cut {}'s pay from {} to {} a year, from the next 1 July?",
+            w.people[i].name,
+            money_words(now),
+            money_words(to)
+        ),
+        steps: vec![("nil_agreed".into(), json!({ "id": id, "amount": to.round() }))],
+        word: None,
+    }))
 }
 
 /// A decision you told him that a screen makes real (talk replies item

@@ -454,6 +454,12 @@ impl Resolving for Conversation<'_> {
         // takes it off the table. With no counter of his on the table, a yes
         // takes up the ask his last line raised.
         let (acts, accepted) = answers(w, him, &open, reading, &mut t);
+        // Less pay, asked of a man you pay, is an offer on the deal he has:
+        // his desk weighs it and writes it (`negotiate::pay_cut`).
+        let acts = match s.filter(|_| !in_group) {
+            Some(s) => super::negotiate::pay_cut::read_acts(w, s, him, acts),
+            None => acts,
+        };
         // A man of ours this line names: a staff man who sees his deal has
         // it on hand to speak to (NIL item 3, Cain 2026-12-12), whatever
         // the line asks about him. Asked about his money outright, the

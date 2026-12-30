@@ -379,6 +379,9 @@ pub struct Record {
     /// upper body"): it starts real sessions (`training::word`). Only your
     /// players have it on their record.
     pub work_word: Option<String>,
+    /// The pay a year he agreed to in place of what the program pays him
+    /// now: yours to confirm (`negotiate::pay_cut::set_college`).
+    pub less_pay: Option<f64>,
     pub claims: Vec<String>,
     pub standing: Standing,
     pub motive: Option<String>,

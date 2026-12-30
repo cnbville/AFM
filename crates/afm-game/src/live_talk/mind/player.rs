@@ -32,6 +32,7 @@ use afm_engine::world::folk::persona::Them;
 use afm_engine::world::folk::persona::home::{self, Layer};
 use afm_engine::world::folk::persona::mind::{Frame, Move, Source, WordState, spoken};
 use afm_engine::world::folk::persona::mind_player as mp;
+use afm_engine::world::folk::persona::negotiate::pay_cut;
 use afm_engine::world::folk::persona::room::{Channel, Room};
 use afm_engine::world::folk::persona::speech;
 use afm_engine::world::folk::persona::talk::{self, between, channels, leverage, standing, who};
@@ -257,6 +258,7 @@ fn rules(w: &World, id: u32) -> String {
     }
     if let Some(i) = folk::person(w, id) {
         out.extend(afm_engine::world::folk::persona::own_pay::card(w, Them::Player(w.people[i].player.id)));
+        out.extend(pay_cut::card(w, i));
     }
     if afm_engine::world::bowl_talk::doubt(w, id).is_some() {
         out.push(
@@ -526,6 +528,7 @@ fn land(g: &mut Game, line: Line, ready: Ready) -> Step {
         marks,
         plan,
         agreed: answer.filter(|a| a.yes).map(|a| a.to),
+        less_pay: ready.checked.rec.less_pay.filter(|_| !turn.stale),
     };
     match (quote, does) {
         (Some(q), does) => {
@@ -575,6 +578,8 @@ struct Said {
     plan: Option<String>,
     /// The new position he said yes to in this line.
     agreed: Option<Position>,
+    /// The lower pay he said yes to in this line.
+    less_pay: Option<f64>,
 }
 
 /// Whether one quote's words sit inside another's.
@@ -703,6 +708,14 @@ fn finish(
         && let Some(a) = actions::of_request(w, Them::Player(said.pid), &Ask::Position(to as u8))
     {
         acts.push(Ok(a));
+    }
+    // Less pay he said yes to is written on his deal once you confirm.
+    if let (Some(x), Some(w)) = (said.less_pay, g.world.as_ref()) {
+        match actions::less_pay(w, said.pid, x) {
+            Ok(Some(a)) => acts.push(Ok(a)),
+            Ok(None) => {}
+            Err(why) => acts.push(Err(("nil_agreed".into(), why))),
+        }
     }
     let marks = match (said.word, read) {
         (Some(wk), Some(read)) => word_onto_ledger(g, said.id, wk, read, &said.condition, acting, &mut heard),

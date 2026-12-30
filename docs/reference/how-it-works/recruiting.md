@@ -1,5 +1,7 @@
 # Recruiting: how it works today
 
+A college player's own yes to less money (`negotiate::pay_cut::set_college`) over main 6b4fbc5 on 2026-12-30, before it merged.
+
 What a player's own word on class, a tutor and study hall does to his attendance and his term's grades (`training/word.rs`, `classes::Going::help`) over main 2844009a on 2026-12-29, before it merged.
 
 The pull of miles and of the home state (`closeness`, `drive`, `staff_time`, `TRANSFER_HOME`, `lives_near`, `miles_to_campus`; recruit weights lane RW4) built over main d375d8d on 2026-12-29, before it merged.
@@ -889,6 +891,7 @@ An offer with a day on it: his place, or something added on top, is his only if 
 
 Cain asked for it on 2026-12-19 (a backup quarterback on $2.5M: the money off the books at once for recruits, the player told before the portal) and said yes to all ten items. Sizes are proposed, not confirmed. The code is `world/front_office/quiet_cut.rs`; the NIL desk's Quiet cut column (`app/ui/screens/fo-college.js`, `quietCell`) and the commands `nil_quiet` and `nil_quiet_off` (`crates/afm-game/src/lane_frontoffice/college.rs`).
 
+- Can he agree to it himself? Yes, since 2026-12-30: ask him in a talk to play for less and his yes is written on his deal from the next 1 July, and any quiet plan for him ends (`negotiate::pay_cut::set_college`; live-talks.md, "A pay cut").
 - Why was this needed? A cut set on the desk was heard the moment you set it: `college::set_deal` fires his answer, and the stay read reads the desk's number for next July (`next_year_pay`), so the push toward the portal landed in the middle of the season. The desk held one number, read alike by your staff and by him. A quiet plan keeps the number he knows (`Quiet::was`) beside the desk's (`Quiet::to`) until he is told.
 - What does it set? His deal for next July, a number in each pot, $0 by default (`plan`). Cut quietly on a row takes the boxes you changed as the plan's numbers and the rest as $0, and the game's question names both deals before anything moves (`big/said.rs`, `nil_quiet`).
 - When is the money mine? The day you file it: the desk's deal is set through the same door as Set (`college::put_deal`), so the budget reads the new number at once and recruit and portal offers spend the room.
