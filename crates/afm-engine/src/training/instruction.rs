@@ -458,7 +458,7 @@ pub(crate) fn skill_week(
     let f = family_of(a) as usize;
     if (days.passed[f] > 0.0 || games > 0.0) && taught_at(pos, a) {
         let year = everyday_year(pos) * g.learning(age) * ripens(a, age) * g.snaps(a);
-        let usual = everyday_year(pos) * pace_at(age, g.level, pos) * g.staff() * ripens(a, age);
+        let usual = everyday_year(pos) * pace_at(age, g.level, g.spot) * g.staff() * ripens(a, age);
         // The usual man's work over the same days under his coaches: what he
         // does beside it counts for more in the NFL (`stakes`).
         let usual = usual * USUAL_PRO * days.passed[f];
