@@ -431,7 +431,7 @@ fn everyday_work(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
 /// of them as he plays there: what only that spot teaches (`jobs::Second`).
 fn second_spots(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
     for there in Second::read(p) {
-        let year = everyday_year(there.pos) * g.learning(age) * days.own;
+        let year = everyday_year(there.pos) * g.learning(age) * crate::open_learning::own_on(days.own, age, g.level);
         for (a, lesson) in there.lessons(p.position) {
             let f = family_of(a) as usize;
             let units = year * ripens(a, age) * g.snaps(a) * days.worked[f] * lesson.practice;
@@ -465,7 +465,7 @@ pub(crate) fn skill_week(
         // Who is across changes what his plays teach, not the drills his
         // whole room does together.
         let plays = SAME + (lesson.practice - SAME) * days.across;
-        let own = crate::open_learning::own_on(days.own, ratings.get(a), g.level);
+        let own = crate::open_learning::own_on(days.own, age, g.level);
         let practice = set_apart(year * days.worked[f] * own, usual, g.level) * plays;
         let games = year * stakes(g.level) * games * lesson.games;
         let units = practice + games + past.catches_up(age) * days.worked[f];
@@ -483,7 +483,7 @@ pub(crate) fn usual_work(p: &mut Player, g: &GrowthCtx, age: u32, rest: &[f64; F
     let year = crate::open_learning::FOCUS_YEAR * g.learning(age) * share;
     let (now, uses) = (p.attributes, Uses::read(p));
     let mut give = |a: Attr, part: f64| {
-        let own = crate::open_learning::own_on(own, now.get(a), g.level);
+        let own = crate::open_learning::own_on(own, age, g.level);
         p.attributes.set(a, everyday(now.get(a), year * own * part, 0.0));
     };
     match plan {
@@ -598,8 +598,7 @@ pub(crate) fn apply(
             replacements[1] = (Some(m.target.rating()), m.lift);
         }
     }
-    let on = p.attributes.get(first.skill);
-    let learning = g.learning(age) * crate::open_learning::own_on(days.own, on, g.level);
+    let learning = g.learning(age) * crate::open_learning::own_on(days.own, age, g.level);
     let usual = if instruction.staff { usual_drill(g.level, p.position) } else { 1.0 };
     let fresh = fresh_pay(g.level) / usual;
     let verified = &evidence[..count];

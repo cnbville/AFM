@@ -119,17 +119,19 @@ pub fn pace(age: u32, level: Level) -> f64 {
     PACE[at] * level * tilt
 }
 
-/// Trial: what his own hours are worth to a skill once it is this good.
-pub(crate) fn own_on(own: f64, rating: f64, level: Level) -> f64 {
+/// Trial: what his own hours are worth to what he learns at his age.
+pub(crate) fn own_on(own: f64, age: u32, level: Level) -> f64 {
     use crate::tune::get;
-    let (from, to) = match level {
-        Level::FBS | Level::FCS | Level::SmallCollege => (get("FROM", 55.0), get("TO", 75.0)),
-        _ => return own,
+    let e = match (level, age) {
+        (Level::HS | Level::NFL, _) => return own,
+        (_, ..=18) => get("E18", 1.0),
+        (_, 19) => get("E19", 1.0),
+        (_, 20) => get("E20", 1.0),
+        (_, 21) => get("E21", 1.0),
+        (_, 22) => get("E22", 1.0),
+        _ => get("E23", 1.0),
     };
-    if get("LESS", 0.0) == 0.0 {
-        return own;
-    }
-    1.0 + (own - 1.0) * (1.0 - get("LESS", 0.0) * ((rating - from) / (to - from)).clamp(0.0, 1.0))
+    if e == 1.0 { own } else { own.same_powf(e) }
 }
 
 /// Reading the game keeps coming to a man for years after his hands and
