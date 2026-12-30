@@ -599,6 +599,8 @@ struct Pass {
     /// His move in the pocket against the rush (`pocket_move`): the spot
     /// he is moving to and the kind of move (`POCKET`'s first three).
     dodge: Option<(V2, u8)>,
+    /// His misread of each defender's time to him, in spreads (`read_time`).
+    misread: [Option<f64>; 22],
     /// Where he sets up once a move in the pocket is done (else the top of
     /// his drop and its hitch).
     hang: Option<V2>,
@@ -1462,6 +1464,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 broken: false,
                 fake: None,
                 dodge: None,
+                misread: [None; 22],
                 hang: None,
                 escape_until: 0.0,
                 eyes_down: false,
@@ -2245,6 +2248,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                                     broken: false,
                                     fake: None,
                                     dodge: None,
+                                    misread: [None; 22],
                                     hang: None,
                                     escape_until: 0.0,
                                     eyes_down: false,
@@ -7483,7 +7487,7 @@ const AWAY_TRY: (f64, f64) = (0.2, 0.6);
 /// How much likelier than before he takes the open lane and runs, now that
 /// the rush leaves him the time to see it (proposed, not confirmed; NFL
 /// scrambles 1.8 a team game, real 1.84).
-const RUN_CHANCE: f64 = 2.0;
+const RUN_CHANCE: f64 = 2.4;
 
 /// A passing down (realism audit item 11, lane D3): how sure a defense is
 /// of a pass from the down, distance, score and clock, read as the level's
@@ -7789,15 +7793,17 @@ const THROW_AWAY_DECIDE: f64 = 0.004;
 /// Seeing the sack coming (the throwaway lane, 2026-12-20; proposed, not
 /// confirmed): he gets rid of a dead play once the first man who can bring
 /// him down (a free rusher he sees or feels, or one through his block) will
-/// be on him within `AWAY_SEE` seconds for his level's typical starter,
-/// `AWAY_SEE_PP` sooner a 10 points of Pocket Presence over his. A man
+/// be on him within `AWAY_SEE` seconds, as he reads it (`read_time`). A man
 /// still on his block can drag him down once he is this far through it
 /// (`sack_check`'s `through`). It read a rusher 2.2 yards off, and a free
 /// man closing at full speed stops the flick from about 4 yards
 /// (`flicked`), so in 94% of the sacks on a pressured pocket on the NFL
 /// test league he never had a moment to throw it away.
-const AWAY_SEE: f64 = 0.35;
-const AWAY_SEE_PP: f64 = 0.2;
+/// The same moment for every passer (the Pocket Presence lane, 2026-12-30):
+/// it came 0.2 s sooner a 10 points of Pocket Presence, so a passer who felt
+/// the rush gave up on plays he still had time for (thrown away on 8% of
+/// dropbacks 15 points over the typical starter, 1% under him; 0.35 then).
+const AWAY_SEE: f64 = 0.45;
 const THROUGH_W: f64 = 0.45;
 
 /// Intentional grounding (EG5): the share of throwaways inside the pocket a
@@ -8644,9 +8650,10 @@ fn big_base(level: crate::player::Level) -> f64 {
 }
 
 /// Pocket Presence in the sack escape, logit a 10 points over his level's
-/// typical passer (minor bug 283; it moved sacks 0.09 of real starters'
-/// spread).
-const POCKET_ESCAPE: f64 = 0.5;
+/// typical starter (minor bug 283; it moved sacks 0.09 of real starters'
+/// spread; 0.5 and read about every passer on the rosters, backups too, until
+/// the Pocket Presence lane, 2026-12-30).
+const POCKET_ESCAPE: f64 = 2.0;
 
 /// When a quarterback is pressured (minor bug 284): the nearest rusher
 /// within this many yards (an engaged one counts 1.5 yards farther unless
@@ -8682,16 +8689,25 @@ struct Rusher {
     free: bool,
     /// How far he is winning his block (1 for a free man).
     w: f64,
+    /// How the passer misreads the time he takes to get there (`read_time`):
+    /// under 1 he looks nearer than he is, over 1 farther off.
+    misread: f64,
 }
 
 /// The pocket lane (2026-12-08; every size proposed, not confirmed). How
 /// far ahead he moves against the rush, seconds of the first man's time to
-/// him, for his level's typical starter, and how much sooner a 10 points of
-/// Pocket Presence over his (at 0.5 a passer 15 under the typical starter
-/// moves only once the rush is on him; at 0.1 Pocket Presence moved sacks
-/// under pressure no more than before the lane).
+/// him as he reads it (`read_time`). The same for every passer since the
+/// Pocket Presence lane (2026-12-30): it came 0.5 s sooner a 10 points of
+/// Pocket Presence, so a passer 15 over the typical starter left his spot
+/// for a man almost two seconds away and gave up a good pocket for it.
 const POCKET_SEE: f64 = 1.1;
-const POCKET_SEE_PP: f64 = 0.5;
+/// How far off he reads the time a rusher needs to get to him (the Pocket
+/// Presence lane, 2026-12-30; proposed, not confirmed): the spread of his
+/// misread of one man, log scale, for his level's typical starter, and how
+/// fast it shrinks a 10 points of Pocket Presence over his. A poor one
+/// bails from a man who is not coming and stands there for one who is.
+const TIME_MISREAD: f64 = 0.3;
+const TIME_FEEL: f64 = 0.5;
 /// A free rusher carries on as he is going this long before he can turn to
 /// a new spot, seconds; a man still on his block comes no faster than the
 /// pocket gives, yards a second.
@@ -8759,20 +8775,36 @@ fn pocket_count(k: usize) {
 /// How soon a rusher can be on the passer at `p`, seconds, as the passer
 /// reads him: a free man carries on as he is going for `RUSH_CARRY`, then
 /// comes at his top speed to within reach; a man on his block comes at the
-/// pace the pocket gives (`PUSH_PACE`).
+/// pace the pocket gives (`PUSH_PACE`). Off by his misread of that man.
 fn rush_eta(r: &Rusher, p: V2) -> f64 {
-    if r.free {
-        let carry = RUSH_CARRY;
-        let at = r.pos + r.vel.scale(carry);
-        carry + ((p - at).len() - 1.25).max(0.0) / r.top.max(1.0)
-    } else {
-        ((p - r.pos).len() - 1.2).max(0.0) / PUSH_PACE
-    }
+    r.misread
+        * if r.free {
+            let carry = RUSH_CARRY;
+            let at = r.pos + r.vel.scale(carry);
+            carry + ((p - at).len() - 1.25).max(0.0) / r.top.max(1.0)
+        } else {
+            ((p - r.pos).len() - 1.2).max(0.0) / PUSH_PACE
+        }
+}
+
+/// How he reads the time rusher `d` needs to get to him (Pocket Presence,
+/// the Pocket Presence lane): one misread a man a play, `spread` wide, drawn
+/// the first time he counts on that man.
+fn read_time(sim: &mut Sim, ps: &mut Pass, d: usize, spread: f64) -> f64 {
+    let z = match ps.misread[d] {
+        Some(z) => z,
+        None => {
+            let z = gauss(sim.rng);
+            ps.misread[d] = Some(z);
+            z
+        }
+    };
+    (spread * z).same_exp()
 }
 
 /// The passer's move in the pocket (the pocket lane), as passers are
 /// coached to read the rusher's angle: once the first man of the rush he
-/// sees or feels is within `horizon` of him (his Pocket Presence), he steps
+/// sees or feels is within `POCKET_SEE` of him, as he reads it, he steps
 /// up under a man coming from outside or behind him (the edge's arc carries
 /// him past) and slides away from a man coming at him from in front (up the
 /// middle). When the rush would be on him at that spot as soon as he got
@@ -8781,14 +8813,7 @@ fn rush_eta(r: &Rusher, p: V2) -> f64 {
 /// than the move he would make, or when neither move buys him any; with no
 /// side open and no move he sets up where he is. Returns the spot and his
 /// pace, or `None` to set up where he is.
-fn pocket_move(
-    sim: &mut Sim,
-    ps: &mut Pass,
-    qb: usize,
-    s: &Snap,
-    rushers: &[Rusher],
-    horizon: f64,
-) -> Option<(V2, f64)> {
+fn pocket_move(sim: &mut Sim, ps: &mut Pass, qb: usize, s: &Snap, rushers: &[Rusher]) -> Option<(V2, f64)> {
     let t = sim.t;
     let me = sim.agents[qb].pos;
     let eta = |p: V2| rushers.iter().map(|r| rush_eta(r, p)).fold(f64::INFINITY, f64::min);
@@ -8805,7 +8830,7 @@ fn pocket_move(
         if p.dist(me) > 0.3 {
             // On his way there: he goes on unless the rush will be on him
             // there as soon as he gets there.
-            if here >= horizon || margin(p) >= break_at {
+            if here >= POCKET_SEE || margin(p) >= break_at {
                 return Some((p, pace));
             }
         } else {
@@ -8814,7 +8839,7 @@ fn pocket_move(
             ps.eyes_down = false;
         }
     }
-    if here >= horizon {
+    if here >= POCKET_SEE {
         return None;
     }
     sim.notes.felt_rush = true;
@@ -8963,6 +8988,7 @@ fn quarterback(
     // The rush he reads for his move in the pocket (`pocket_move`): the
     // free men he sees or feels and the men winning their blocks close by.
     let mut rushers = [Rusher::default(); POCKET_MEN];
+    let mut coming = [0; POCKET_MEN];
     let mut n_rush = 0;
     for d in 0..sim.agents.len() {
         let a = &sim.agents[d];
@@ -9002,7 +9028,9 @@ fn quarterback(
                 pressure += (4.5 - dist) / 4.5;
             }
             if seen && n_rush < POCKET_MEN {
-                rushers[n_rush] = Rusher { pos: a.pos, vel: a.vel, top: RUSH_SEEN * a.vmax, free: true, w: 1.0 };
+                rushers[n_rush] =
+                    Rusher { pos: a.pos, vel: a.vel, top: RUSH_SEEN * a.vmax, free: true, w: 1.0, misread: 1.0 };
+                coming[n_rush] = d;
                 n_rush += 1;
             }
             if seen {
@@ -9022,10 +9050,18 @@ fn quarterback(
                     top: a.vmax,
                     free: false,
                     w: a.engaged.map_or(0.0, |k| sim.eng[k].w),
+                    misread: 1.0,
                 };
+                coming[n_rush] = d;
                 n_rush += 1;
             }
         }
+    }
+    // How long he has: a passer who feels the pocket reads it more truly, not
+    // sooner (the Pocket Presence lane).
+    let spread = TIME_MISREAD * (-TIME_FEEL * (feel - ts_feel) / 10.0).same_exp();
+    for (r, &d) in rushers[..n_rush].iter_mut().zip(&coming) {
+        r.misread = read_time(sim, ps, d, spread);
     }
     // A pressure (minor bug 284): the nearest rusher within 3.2 yards once
     // the snap and the first punch are past (0.6 s). Before that a tackle
@@ -9053,8 +9089,7 @@ fn quarterback(
     // set, off a dropback that keeps him in the pocket.
     let rolling = matches!(ps.concept.drop, Drop::Screen | Drop::Bubble | Drop::Boot);
     let moved = if t >= ps.set_at && ps.extend.is_none() && !rolling {
-        let horizon = clamp(POCKET_SEE + POCKET_SEE_PP * (feel - ts_feel) / 10.0, 0.2, 2.5);
-        pocket_move(sim, ps, qb, s, &rushers[..n_rush], horizon)
+        pocket_move(sim, ps, qb, s, &rushers[..n_rush])
     } else {
         None
     };
@@ -9803,14 +9838,13 @@ fn quarterback(
     }
     // The sack coming (the throwaway lane): when the first man who can
     // bring him down will be on him, as he reads the rush for his move in
-    // the pocket, against how soon he sees it coming (his feel).
+    // the pocket.
     let on_him = rushers[..n_rush]
         .iter()
         .filter(|r| r.free || r.w > THROUGH_W)
         .map(|r| rush_eta(r, me))
         .fold(f64::INFINITY, f64::min);
-    let see = clamp(AWAY_SEE + AWAY_SEE_PP * (feel - ts_feel) / 10.0, 0.1, 1.5);
-    let dead = on_him < see;
+    let dead = on_him < AWAY_SEE;
     let imminent = urgent || dead;
     let away = s.drill != Drill::Routes
         && (ps.give_up && (outside || !flicked)
@@ -11598,10 +11632,10 @@ fn bag_touch(sim: &mut Sim, qb: usize) {
 /// from this far, yards, the full of it once the rep is won and nothing at
 /// `GRAB_W`: a blocker on him doesn't take his arms away. It took a rep
 /// nearly won (0.45) and 1.2 yards, so a blocked man never got there.
-const GRAB_REACH: f64 = 2.1;
+const GRAB_REACH: f64 = 2.2;
 const GRAB_W: f64 = -0.8;
 /// The log-odds he slips the first man who gets to him, evenly matched.
-const SPIN_OUT: f64 = -2.9;
+const SPIN_OUT: f64 = -3.4;
 /// Having hold of him isn't a sack yet: the passer fights on, at this share
 /// of his top speed at most and with no throw in him, until he is dragged
 /// down `DRAG_DOWN` seconds later, longer by `DRAG_BY` a point his Agility,
@@ -11736,7 +11770,7 @@ fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
         + if seen { 0.0 } else { -1.0 }
         + if grabbing { 1.2 } else { 0.0 }
         + ANGLE_ESC * angle
-        + POCKET_ESCAPE * (q.a(Attr::PocketPresence) - sim.typical_passers(Attr::PocketPresence)) / 10.0;
+        + POCKET_ESCAPE * (q.a(Attr::PocketPresence) - sim.typical_passer(Attr::PocketPresence)) / 10.0;
     pocket_count(4);
     if sim.rng.chance(1.0 / (1.0 + (-logit).same_exp())) {
         let (rid, qid) = (r.id, q.id);
