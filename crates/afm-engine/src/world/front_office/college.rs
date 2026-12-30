@@ -4684,7 +4684,7 @@ pub fn official_cap(d: crate::calendar::Date) -> Option<usize> {
     rec::official_cap(d)
 }
 
-pub use rec::{PortalReasons, multi_transfers_free, sits_there};
+pub use rec::{PortalReasons, multi_transfers_free, would_sit};
 
 pub fn next_class(w: &World) -> i32 {
     rec::next_class(w)

@@ -1741,7 +1741,7 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
             continue;
         }
         let t = d.portal.iter().find(|t| t.id == p.player.id && !t.settled);
-        let sits = desk::sits_there(w, p, mine_div, one_time);
+        let sits = desk::would_sit(w, p, mine_div);
         let read = views::person_index(w, p.player.id).map_or(reads::Read::NotSeen, |k| reads::overall(w, k));
         let key = p.last_performance.get().unwrap_or(p.player.overall()) * 0.0
             + stars_of(p) as f64 * 10.0
@@ -2042,8 +2042,7 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
         })
         .collect();
     let meter = t.filter(|t| t.offered.is_some() && shopping).and_then(|_| portal::meter(w, i));
-    let one_time = w.changes.rules(w.year + 1).one_time_transfer;
-    let sits = c.is_some() && desk::sits_there(w, p, w.programs[j].division, one_time);
+    let sits = c.is_some() && desk::would_sit(w, p, w.programs[j].division);
     let talks: Vec<Value> = t
         .map(|t| {
             t.talks
