@@ -184,7 +184,10 @@ fn mean(v: &[f64]) -> f64 {
 }
 
 /// The deals signed this league year: what they count in their first years of
-/// their yearly average, by its share of the cap.
+/// their yearly average, by its share of the cap. An extension's first year is
+/// the one it is signed in, as real ones are read
+/// (`data/real-world/nfl_deal_shape.json`, `extensions`): its new money starts
+/// in the league year after (a tagged man's long-term deal is left out).
 fn shapes(w: &World) {
     let year = w.year;
     let cap = money::price_cap(year);
@@ -195,27 +198,31 @@ fn shapes(w: &World) {
                 .people
                 .iter()
                 .filter_map(|p| p.pro.as_ref()?.contract.as_ref())
-                .filter(|k| k.signed == year && kinds.contains(&k.kind) && k.real_years() >= 2)
+                .filter(|k| kinds.contains(&k.kind) && k.real_years() >= 2)
+                .filter(|k| k.new_from == year + (k.kind == money::Kind::Extension) as i32)
                 .filter(|k| (lo..hi).contains(&(k.apy() / cap)))
                 .collect();
             let h = |n: i32| {
                 mean(
                     &v.iter()
-                        .filter(|k| k.real_years() as i32 > n)
-                        .map(|k| k.cap_hit(k.new_from + n) / k.apy())
+                        .filter(|k| k.last_year() >= year + n)
+                        .map(|k| k.cap_hit(year + n) / k.apy())
                         .collect::<Vec<_>>(),
                 )
             };
+            let cash: Vec<f64> = v.iter().map(|k| k.year(year).map_or(0.0, money::Year::cash) / k.apy()).collect();
             let _ = write!(
                 s,
-                " | {name} {:.0}-{:.0}%: {} deals, {:.1} years, {:.2} {:.2} {:.2}",
+                " | {name} {:.0}-{:.0}%: {} deals, {:.1} years, {:.2} {:.2} {:.2} {:.2} (cash {:.2})",
                 lo * 100.0,
                 hi * 100.0,
                 v.len(),
                 mean(&v.iter().map(|k| k.real_years() as f64).collect::<Vec<_>>()),
                 h(0),
                 h(1),
-                h(2)
+                h(2),
+                h(3),
+                mean(&cash)
             );
         }
     }
