@@ -54,4 +54,33 @@ Tried and left out:
 
 ## Result
 
-Being measured on four full worlds of 11 seasons each.
+Six full worlds of 11 seasons from 1 January 2026 with every college and NFL game played, all on new luck (403): seeds 421 and 651 before the fix, 421, 431, 451 and 651 after it. Read from one 1 September to the next, in 100 returning men.
+
+| | Before | Now (four worlds) | Real |
+| --- | --- | --- | --- |
+| FBS, falls 2027-31 | 4.1 | 6.3 to 6.6 | 4.8 to 6.8 |
+| FBS, falls 2032-36 | 3.4 | 5.2 to 5.3 | 4.8 to 6.8 |
+| FCS, falls 2027-31 | 3.6 | 5.8 to 6.0 | 4.1 to 6.7 |
+| FCS, falls 2032-36 | 2.7 | 4.5 to 4.9 | 4.1 to 6.7 |
+| Smaller colleges, falls 2032-36 | 2.9 | 4.8 to 4.9 | |
+| Switches undone the next fall, in 100 | 2.1 and 2.4 | 5.8 to 6.1 | 14.9 |
+| Edge rusher to receiver, in 100 moves between spots | 4.1 and 3.7 | 0.9 to 1.0 | about 0.1 |
+| Moves into running back, in 100 switches | 12 | 7 | 7 |
+| Defensive back to linebacker | 8 | 16 | 10 |
+| Linebacker to the defensive line | 9 | 12 | 13 |
+| Receiver to tight end | about 3 | 8 | 3 |
+| Average FBS player | 54.8 | 54.6 to 54.7 | |
+| Average NFL player | 74.6 and 75.3 | 74.8 to 75.1 | |
+
+- The level of the game stayed where it was at every college level and in the NFL, and so did points a game.
+- FBS rosters hold 7.5 backs of 100 (7.9 before, real 6.8 to 7.1).
+- A standard career played from 1 January to 23 August 2026 on the old and the new code ends the same in every one of its 127 stores.
+
+## What is left
+
+- **Too many heavy receivers become tight ends and too many safeties become linebackers** (8 and 16 in 100, real 3 and 10). A high school coach still reads a heavy boy's Speed as it stands, so those boys probably arrive at college at a spot they are too big for. Reading it right there needs `OPEN_FIT` set again. Not tested.
+- **Defensive linemen hardly ever become linebackers** (under 2 in 100 switches, real 8), the other side of the same lean toward heavier spots.
+- **Quarterbacks almost never become receivers** (under 1 in 100 switches, real 3.5).
+- **Few switches are undone**: 6 in 100, real 15.
+- **Standard careers have the same two causes.** Not changed.
+- **Open development numbers from before 2026-12-30** that lean on a career's first fall were read on worlds without the repair.
