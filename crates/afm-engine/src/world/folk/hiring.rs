@@ -456,7 +456,6 @@ pub fn weigh(w: &World, c: usize, role: Role, t: &Terms, now: f64) -> Weigh {
 fn weigh_in(w: &World, c: usize, role: Role, t: &Terms, now: f64, family: bool) -> Weigh {
     let co = &w.coaches[c];
     let mut parts: Vec<(f64, String)> = Vec::new();
-    let a = co.ability();
     let ambition = co.personality.ambition;
     let loyal = (co.personality.loyalty - 10.0) / 10.0;
     // The step (C22, C28, C29, C44).

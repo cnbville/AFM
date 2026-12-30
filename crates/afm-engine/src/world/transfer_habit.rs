@@ -38,7 +38,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::OnceLock;
 
 use super::World;
-use super::coach::{Coach, GROUP_COUNT};
+use super::coach::Coach;
 use super::data::{DIVISION_COUNT, Division};
 use super::program::Program;
 use super::season::key_normal;

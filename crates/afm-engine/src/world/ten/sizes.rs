@@ -72,6 +72,12 @@ pub fn growth(points: f64) -> f64 {
     clamp(1.0 + GROWS * points, 0.3, 2.0)
 }
 
+/// A starter rated 60 after two years with him, for the screens (what
+/// `GROWS` comes to; measured with `ten_check`).
+pub fn after_two_years(development: f64) -> f64 {
+    clamp(62.0 + development, 60.0, 82.0)
+}
+
 // ---- Game Management ------------------------------------------------------------
 
 /// How often the advice on your screen is right in a hard decision: 8 of 20
@@ -123,6 +129,12 @@ pub fn flags(discipline: f64, typical: f64) -> f64 {
 /// the Adjustments of the man calling a side add.
 pub const STAFF_PREPARES: f64 = 0.35;
 pub const STAFF_ADJUSTS: f64 = 0.35;
+/// The minute of the game he has the answer to what hurts him: the fourth
+/// quarter at 5, halftime at 10, after one drive at 16 (what the caller's
+/// adaptation comes to in the engine; measured with `ten_check`).
+pub fn answers_at(adjustments: f64) -> f64 {
+    clamp(70.0 - 4.0 * adjustments, 2.0, 60.0)
+}
 
 // ---- A man's own room --------------------------------------------------------
 
@@ -162,6 +174,10 @@ pub const WEEK_ONE: f64 = 8.0;
 pub const ROOM_MOST: f64 = 1.3;
 /// A week without a job, against one with.
 pub const OUT_OF_WORK: f64 = 0.33;
+/// The week the Coach development page looks ahead with: this much work on
+/// the attribute, and as much on everything else.
+pub const FORECAST_ON: f64 = 12.0;
+pub const FORECAST_REST: f64 = 12.0;
 /// What a big story or a chase that paid is worth, in stretches of work.
 pub const LIVED: f64 = 8.0;
 

@@ -16,11 +16,11 @@
 //! Sizes are Claude's picks (proposed, not confirmed).
 
 use super::{BeatKind, Family, Part, Phase, Story};
-use crate::calendar::{Date, Weekday};
+use crate::calendar::Date;
 use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::Employer;
-use crate::world::desk::{Answer, Head, Mail};
+use crate::world::desk::{Head, Mail};
 use crate::world::stories::TeamKey;
 use crate::world::stories::lines::Fill;
 

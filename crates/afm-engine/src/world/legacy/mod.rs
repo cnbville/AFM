@@ -20,7 +20,7 @@
 
 use crate::calendar::{Date, Level, Weekday};
 use crate::world::World;
-use crate::world::coach::{Employer, GROUP_COUNT, Role};
+use crate::world::coach::{Employer, Role};
 use crate::world::stories::TeamKey;
 use crate::world::storylines::catalogue::K;
 

@@ -18,7 +18,7 @@ use super::super::ear::{Act, Reading, Turn};
 use super::super::knows::{Answer, Known, Source, Topic};
 use crate::same::Same;
 use crate::world::World;
-use crate::world::coach::{Employer, GROUP_COUNT};
+use crate::world::coach::Employer;
 use crate::world::folk::cast::{self, CastRef, Role as CastRole};
 use crate::world::folk::coach_look::{self, AMBITION, Asked};
 use crate::world::ten::Attr;

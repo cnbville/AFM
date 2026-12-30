@@ -2570,7 +2570,6 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
             };
             let mut s = candidate_score(&w.coaches[c], buzz, needs, rng);
             let coach = &w.coaches[c];
-            let a = *coach.ability();
             let seen = |g: Group, rng: &mut Rng| {
                 let u = coach.units[g as usize];
                 coach.teaching(g) - 10.0

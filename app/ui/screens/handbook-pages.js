@@ -447,6 +447,25 @@ hbAdd({
   rel: ["staff", "yourlife", "news"],
 });
 hbAdd({
+  id: "coachdev", group: "You and the world", title: "Coach development",
+  lede: "Every coach in the world has the same ten attributes from 1 to 20: 5 is weak, 10 ordinary, 16 one of the best. Yours grow by what you do yourself.",
+  how: [
+    ["Build your team", "Evaluation is how close your read of a man is. Relationships is how soon he trusts you. Negotiation is what he signs for. Player Development is how fast your players get better. Leadership is how soon your team is over a loss."],
+    ["Win you games", "Scheme is how many of your starters fit what you run. Preparation is how many of their favorite plays you know. Adjustments is how soon you find the answer. Game Management is how often the advice on your screen is right. Discipline is how many flags you draw."],
+    ["You grow by doing", "Film works on Evaluation, talks on Relationships, your own play calls on Adjustments. It counts every Monday. A week is too short to grow all ten, and what your staff does for you teaches you less."],
+    ["Your archetype", "It sets where you start and gives you two abilities nobody else can learn, each better twice as you use it. The Headhunter wins players away from bigger names."],
+    ["First Call", "Good players want to play for you before you have called, and some call you every week. It never takes anybody away from you."],
+    ["Not Signed Yet", "A player who said yes to somebody else listens to you until he has signed: first when something goes wrong there, later any time."],
+  ],
+  lv: {
+    hs: "All ten count. Both abilities wait, because a high school signs nobody.",
+    college: "First Call works on 3- and 4-star players near you, Not Signed Yet on commitments.",
+    nfl: "First Call works on good starters other clubs let go, Not Signed Yet in the days between a yes and a signature.",
+  },
+  where: [["Coach development", "coachdev"], ["Your career", "you"]],
+  rel: ["career", "staff", "recruiting"],
+});
+hbAdd({
   id: "yourlife", group: "You and the world", title: "Your own life",
   lede: "You are a person too, with stress, energy and a home. Your evenings are one pool: what the job takes, home doesn't get.",
   how: [

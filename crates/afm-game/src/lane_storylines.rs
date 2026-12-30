@@ -1175,6 +1175,17 @@ fn word_index(word: &str) -> u8 {
     }
 }
 
+/// The attributes a job's stories teach, each once, in the stories' order.
+fn taught(read: &afm_engine::world::storylines::credit::JobRead) -> String {
+    let mut names: Vec<&str> = Vec::new();
+    for t in read.stories.iter().flat_map(|s| s.tests.iter()) {
+        if !names.contains(t) {
+            names.push(t);
+        }
+    }
+    if names.is_empty() { "nothing: no story to handle".into() } else { names.join(", ") }
+}
+
 /// Each job you could take, read the way S8 reads it: the stories it
 /// carries, the word, the premium a hot job pays, what handling it pays
 /// and costs.
@@ -1251,7 +1262,7 @@ fn jobs(w: &mut World) -> Value {
             .stories
             .iter()
             .take(4)
-            .map(|s| json!({ "id": s.id, "q": s.question, "heat": s.heat, "phase": s.phase, "public": s.public, "spin": s.spin, "lesson": format!("{:.2}", s.lesson), "tests": s.tests.join(", ") }))
+            .map(|s| json!({ "id": s.id, "q": s.question, "heat": s.heat, "phase": s.phase, "public": s.public, "spin": s.spin, "tests": s.tests.join(", ") }))
             .collect();
         out.push(json!({
             "k": k,
@@ -1270,11 +1281,7 @@ fn jobs(w: &mut World) -> Value {
             "premium": read.premium,
             "rewards": read.rewards,
             "rep": if read.rep_up >= 0.005 { format!("up to +{:.2}", read.rep_up) } else { "none: no story to handle".into() },
-            // A fold from 0.0: an empty f32 sum is -0.0 ("-0.00").
-            "lessons": match read.stories.iter().fold(0.0f32, |a, s| a + s.lesson) {
-                x if x >= 0.005 => format!("+{x:.2}"),
-                _ => "none yet".into(),
-            },
+            "lessons": taught(&read),
             "ties": if read.ties.is_empty() { "none yet".to_string() } else { read.ties.join(", ") },
             "chapter": read.chapter,
             "memento": read.memento,

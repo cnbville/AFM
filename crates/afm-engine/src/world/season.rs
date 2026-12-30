@@ -18,7 +18,7 @@ use crate::athlete::Eye;
 use crate::attributes::Attr;
 use crate::development::{SeasonContext, develop_season};
 use crate::game::playbook::{FAMILY_COUNT, Family};
-use crate::game::{Caller, GamePlayer, GameTeam, Staff as GameStaff};
+use crate::game::{GamePlayer, GameTeam, Staff as GameStaff};
 use crate::league::{DepthSlots, depth_slots};
 use crate::player::{Level, PlayingTime};
 use crate::positions::{POSITION_COUNT, Position};

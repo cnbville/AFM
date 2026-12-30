@@ -178,8 +178,7 @@ fn a_coach_who_recruited_him_out_of_high_school_starts_ahead_in_the_portal() {
     let (_, none) = fortunes::transfer_bond(&w, i, j);
     assert_eq!(none, 0.0);
     // A better recruiter's calls build more.
-    w.coaches[c].ability.recruiting = 18.0;
-    w.coaches[c].ability.relationships = 18.0;
+    w.coaches[c].ability = crate::world::ten::Ability::all(18.0);
     let (better, _) = fortunes::transfer_bond(&w, i, j);
     assert!(better > calls);
 }

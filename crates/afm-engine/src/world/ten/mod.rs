@@ -14,6 +14,7 @@ pub mod growth;
 pub mod headhunter;
 pub mod old;
 pub mod sizes;
+pub mod words;
 
 use super::coach::{Group, Role};
 use crate::rng::clamp;

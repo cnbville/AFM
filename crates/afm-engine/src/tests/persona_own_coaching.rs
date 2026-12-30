@@ -7,6 +7,7 @@
 //! and your staff's read of what he named goes under his answer.
 
 use super::legacy::seat;
+use crate::world::ten::Attr;
 use crate::world::World;
 use crate::world::coach::Role;
 use crate::world::data::Division;
@@ -49,10 +50,10 @@ fn a_coach_knows_his_two_best_and_two_worst_at_his_job_and_level() {
         assert_eq!(r.best().len(), 2);
         assert_eq!(r.worst().len(), 2);
         assert!(r.best().iter().all(|b| !r.worst().contains(b)), "his best and worst never overlap");
-        // A recruiting coach's job has recruiting on it at a college, and
-        // nobody's does in the NFL.
-        let has = |f: usize| r.gaps.iter().any(|x| x.0 == f);
-        assert_eq!(has(14), matches!(r.level, Level::College(_)), "{:?} {:?}", r.role, r.level);
+        // A college coach's job has his eye for players on it; an NFL
+        // coach's leaves that to the scouts.
+        let has = |a: Attr| r.gaps.iter().any(|x| x.0 == a as usize);
+        assert_eq!(has(Attr::Evaluation), matches!(r.level, Level::College(_)), "{:?} {:?}", r.role, r.level);
         // The same man reads himself the same way every time.
         assert_eq!(oc::read(&w, c), Some(r));
     }
@@ -62,15 +63,14 @@ fn a_coach_knows_his_two_best_and_two_worst_at_his_job_and_level() {
 fn a_real_strength_and_a_real_weak_spot_are_named_as_such() {
     let mut w = seat("college");
     let c = yours(&w);
-    let Some(Role::PositionCoach(g)) = w.coaches[c].job.map(|j| j.role) else { unreachable!() };
-    w.coaches[c].ability.teaching[g as usize] = 20.0;
-    w.coaches[c].ability.recruiting = 1.0;
+    w.coaches[c].ability.development = 20.0;
+    w.coaches[c].ability.evaluation = 1.0;
     let r = oc::read(&w, c).unwrap();
-    assert_eq!(r.best()[0].0, g as usize, "{:?}", r.gaps);
-    assert_eq!(r.worst()[0].0, 14, "{:?}", r.gaps);
+    assert_eq!(r.best()[0].0, Attr::Development as usize, "{:?}", r.gaps);
+    assert_eq!(r.worst()[0].0, Attr::Evaluation as usize, "{:?}", r.gaps);
     let words = oc::words(&w, Them::Coach(c)).join(" | ");
-    assert!(words.contains(&format!("{} (a real strength)", oc::facet_words(g as usize))), "{words}");
-    assert!(words.contains("recruiting (a real weak spot)"), "{words}");
+    assert!(words.contains(&format!("{} (a real strength)", oc::facet_words(Attr::Development as usize))), "{words}");
+    assert!(words.contains("judging players (a real weak spot)"), "{words}");
     assert!(words.contains("you measure yourself against the "), "{words}");
     assert!(!words.chars().any(|ch| ch.is_ascii_digit()), "words only, never a number: {words}");
 }

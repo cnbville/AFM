@@ -292,11 +292,10 @@ pub fn forget_coach_profile(home: &Path, args: &Value) -> Result<Value, String> 
     Ok(coach_profiles(home))
 }
 
-/// A road into coaching (people topic 15; coaching C3-C7, C10): its
-/// starting reputation (1-20), its name and standing (C10's agreed values,
-/// shown on the roads screen; how they work comes with the coaching people
-/// lane), whether you played pro football, the strengths it locks in (C3,
-/// C6) and the level everything else starts at (C4).
+/// A road into coaching (people topic 15; coaching C10): its starting
+/// reputation (1-20), its name and standing, whether you played pro
+/// football, who it lets you know and the room you know best. Where you
+/// start in the ten attributes is your archetype's, not the road's.
 struct Background {
     key: &'static str,
     name: &'static str,
@@ -478,6 +477,7 @@ pub fn options(w: &World) -> Value {
         "attributes": crate::lane_coach::attributes(),
         "archetypes": crate::lane_coach::archetypes(),
         "plain": archetype::plain_start().parts(),
+        "plain_says": crate::lane_coach::says(&archetype::plain_start()),
         "states": w.states.iter().map(|s| json!({ "code": s.code, "name": crate::views::state_name(&s.code) })).collect::<Vec<_>>(),
         "programs": programs,
         "style": [

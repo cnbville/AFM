@@ -83,7 +83,7 @@ screens.fo_office = async () => {
     ${alerts.length ? `<div class="fo-alerts">${alerts.map(([t, s, g, id]) => `<button class="st-banner" data-go="${g}"${id != null ? ` data-id="${id}"` : ""}><span class="st-mark" style="background:var(--gold);color:#000">!</span><span><b>${esc(t)}</b><small>${esc(s)}</small></span></button>`).join("")}</div>` : ""}
     <div class="grid2">
       <div style="display:grid;gap:18px">
-        <div class="panel"><h2>Who handles what <small title="Your own rating: it reads agents' claims and sets how far you can push">${linkTo("you", {}, `Your negotiating ${x.gm ? x.gm.negotiating : "-"}/20`)}</small></h2>
+        <div class="panel"><h2>Who handles what <small title="Your own attribute: each point signs a man for 2% less">${linkTo("coachdev", {}, `Your Negotiation ${x.gm ? x.gm.negotiating : "-"}/20`)}</small></h2>
           ${stTable("", `<tr><th class="l">Duty</th><th class="l">What your staff does with it</th><th>Decides</th></tr>`, duties)}</div>
         ${foActs(x.report)}
       </div>
@@ -233,11 +233,11 @@ screens.fo_talk = async (a) => {
       </div>
       <div style="display:grid;gap:18px">
         ${aiSayBox(t, "fo:" + t.id, { wrap: "panel", hand: true, preset: { cmd: "fo_say", args: { desk: "contract", id: t.id }, limit: 400 }, words: { title: t.agent ? "Say it to his agent" : "Say it to him", ph: `Type your offer and your reasons. It goes on a call, where ${pronoun(t.agent).he} answers.`, foot: "The boxes on the left still work.", btn: "Call and say it" } })}
-        <div class="panel"><h2>What you know <small title="Your own rating: it reads agents' claims and sets how far you can push">${linkTo("you", {}, `Your negotiating ${t.negotiating}/20`)}</small></h2>
+        <div class="panel"><h2>What you know <small title="Your own attribute: each point signs a man for 2% less">${linkTo("coachdev", {}, `Your Negotiation ${t.negotiating}/20`)}</small></h2>
           <div class="kv"><dt>His market</dt><dd>${foM(t.market[0])} to ${foM(t.market[1])} a year <small class="sub">· your cap manager's read</small></dd>
           ${ask ? `<dt>His agent asks</dt><dd><b>${ask.years} ${ask.years === 1 ? "yr" : "yrs"}, ${foM(ask.apy)} a year</b>, ${foPct(ask.gtd)} guaranteed${ask.start ? ", a starting job" : ""}</dd>` : ""}
           ${t.talk ? `<dt>The talks</dt><dd>${foTalkChip(t.talk)} <span class="fo-patience" title="How much patience his side has left"><i style="width:${Math.round(t.talk.patience * 100)}%"></i></span></dd>` : ""}
-          <dt>What he wants</dt><dd>${t.wants ? esc(t.wants) : '<span class="muted">A visit, or a few rounds of talks, would tell you.</span>'}</dd></div></div>
+          <dt>What he wants</dt><dd>${t.wants ? esc(t.wants) : '<span class="muted">A visit, or a few rounds of talks, would tell you.</span>'}</dd></div>${cdOnHim(t.archetype, t.id)}</div>
         <div class="panel"><h2>His agent</h2>${ag ? `<div class="kv"><dt>Agent</dt><dd><b>${esc(ag.name)}</b>, ${esc(ag.agency)}</dd><dt>Agency</dt><dd>${esc(ag.size)}, ${ag.clients} client${ag.clients === 1 ? "" : "s"}</dd><dt>With your club</dt><dd>${esc(ag.history)}</dd></div>` : '<div class="sub">He represents himself.</div>'}</div>
         <div class="panel"><h2>The talks</h2><div class="fo-lines">${lines}</div></div>
       </div>

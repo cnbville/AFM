@@ -19,9 +19,8 @@
 //! man (Relationships, Discipline, Leadership, Evaluation, ambition); a graduate assistant's or analyst's film shows little.
 
 use super::persona::office::refs;
-use super::{Team, coach_link, network, talks};
+use super::{coach_link, network, talks};
 use crate::calendar::Date;
-use crate::rng::clamp;
 use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::World;

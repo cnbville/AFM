@@ -22,7 +22,7 @@ use super::Status;
 use super::leagues::{LEAGUES, USFL_2022};
 use crate::calendar::{Date, Kind, Loudness, Moment, Weekday};
 use crate::game::books::Book;
-use crate::game::roster::{Caller, OffScheme, Staff as GameStaff};
+use crate::game::roster::{OffScheme, Staff as GameStaff};
 use crate::game::{GamePlayer, GameResult, GameTeam, Venue};
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};

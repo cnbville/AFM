@@ -17,7 +17,7 @@ use crate::calendar::data::et_offset;
 use crate::calendar::sky::{self, Sky, Slot};
 use crate::calendar::weather::weather_in;
 use crate::game::playbook::{FAMILY_COUNT, Family};
-use crate::game::{Caller, Conditions, GamePlayer, GameResult, GameTeam, Staff as GameStaff, Venue, quick_game_in};
+use crate::game::{Conditions, GamePlayer, GameResult, GameTeam, Staff as GameStaff, Venue, quick_game_in};
 use crate::positions::Position;
 use crate::rng::clamp;
 use crate::world::season::{key_normal, key_uniform};

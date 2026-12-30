@@ -364,6 +364,20 @@ pub fn recruit_force(w: &World, a: &Value) -> Option<Said> {
     )
 }
 
+/// Not Signed Yet's yes on the spot (`headhunter::on_the_spot`): one a
+/// season, so it says which season it uses up.
+pub fn coach_spot(w: &World, a: &Value) -> Option<Said> {
+    // Nothing to ask when he can't be asked: the command says why.
+    afm_engine::world::ten::headhunter::spot_open(w, id(a)?).ok()?;
+    said(
+        format!("Ask {} for a yes on the spot?", name(w, id(a))),
+        "He says yes today, on the offer he has from you, whoever else is after him.",
+        "Not Signed Yet gives you one of these a season.",
+        "Once he says yes, your next one is a season away.",
+        "Get his yes",
+    )
+}
+
 /// Whether an offer you'd pull is the old staff's, free in your fresh start.
 fn free(w: &World, id: u32) -> bool {
     w.front_office.college.board.iter().find(|t| t.id == id).is_some_and(|t| fc::free_pull(w, t))

@@ -1106,9 +1106,9 @@ impl You {
 ///
 /// Your ratings, reputation, name and style are **not** here. They live on
 /// your coach record (`World::coaches[career.coach]`) and nowhere else, so
-/// what you earn and what you lose reaches everything that reads you
-/// (coach ratings lane RE-bug). Read them with `World::your_ability`,
-/// `World::your_extra` and `World::your_coach`.
+/// what you earn and what you lose reaches everything that reads you.
+/// Read them with `World::your_ability`, `World::your_extra` and
+/// `World::your_coach`.
 ///
 /// On disk this is still the setup form (`You`), so files from before the
 /// one store load unchanged.
@@ -2106,7 +2106,7 @@ impl World {
 
 impl World {
     /// Your coach record: the one place your ratings, reputation, name and
-    /// style live (coach ratings lane RE-bug).
+    /// style live.
     pub fn your_coach(&self) -> Option<&super::coach::Coach> {
         self.coaches.get(self.career.as_ref()?.coach)
     }

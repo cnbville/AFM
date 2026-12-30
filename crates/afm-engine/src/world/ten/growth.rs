@@ -166,3 +166,21 @@ pub(crate) fn week(w: &mut World, d: Date) {
     }
     l.reps = [0.0; ATTRS];
 }
+
+/// Where a value stands after `weeks` weeks in which `reps` stretches of a
+/// week's work go to it and `rest` to the other nine.
+pub fn after(v: f64, weeks: u32, reps: f64, rest: f64) -> f64 {
+    let sum = reps + rest + ATTRS as f64 * sizes::WEEK_BASE;
+    (0..weeks).fold(v, |v, _| v + sizes::WEEK_LEARNS * (reps + sizes::WEEK_BASE) / sum * room(v))
+}
+
+/// Your ten on a day behind you, from the weeks kept.
+pub fn back_on(l: &Learning, now: &Ability, d: Date) -> Ability {
+    let mut a = *now;
+    for w in l.weeks.iter().filter(|w| w.to > d) {
+        for (k, g) in Attr::ALL.into_iter().zip(w.gains) {
+            a.set(k, a.get(k) - g as f64);
+        }
+    }
+    a
+}

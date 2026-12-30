@@ -160,7 +160,6 @@ fn coaching_now(w: &World, i: usize, kept: Option<&SeasonContext>) -> (Level, f6
         }
         Some(super::folk::Team::Nfl(t)) => (Level::NFL, if t < w.nfl.len() { super::staff::nfl_teaching(w, t) } else { 6.0 }),
         Some(super::folk::Team::High(h)) => {
-            let s = &w.high_schools[h];
             let teach = super::ten::typical_head(super::coach::CoachTier::HighSchool);
             let c = match w.hs_staff_teaching(h, group) {
                 Some(staff) => 0.6 * teach + 0.4 * staff,

@@ -154,7 +154,7 @@ fn surname(name: &str) -> &str {
 /// The last thing a system paid, in words: "+0.75 into Evaluation in 2026".
 fn last_paid(w: &World, sys: &str) -> Option<String> {
     let p = w.legacy.log.iter().rev().find(|p| p.sys == sys && p.lesson > 0.0)?;
-    Some(format!("{}: +{:.2} into {}, {}", p.what, p.lesson, p.into, p.date.year()))
+    Some(format!("{}: it taught you {}, {}", p.what, p.into, p.date.year()))
 }
 
 // ---------------------------------------------------------------------------
@@ -603,7 +603,7 @@ fn l6(w: &World, p: usize) -> Chase {
                 0,
             ),
             kv("Lost", lost, 2),
-            kv("Pays", "Recruiting lesson points and the boosters' pride, each class you hold".into(), 0),
+            kv("Pays", "The boosters' pride and a lesson in judging players, each class you hold".into(), 0),
         ],
     }
 }
@@ -820,7 +820,7 @@ fn l8(w: &World, p: usize) -> Chase {
                 1,
             ),
             kv("Next", next, 0),
-            kv("Pays", format!("Top {one} recruits weigh it; teaching lesson points when you claim it"), 0),
+            kv("Pays", format!("Top {one} recruits weigh it, and claiming it teaches you Player Development"), 0),
         ],
     }
 }

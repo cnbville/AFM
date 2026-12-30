@@ -49,13 +49,13 @@ fn a_head_coach_promotes_his_own_man_when_he_rates_him_ready() {
     // His fellow off-field men in that room are far from ready.
     for k in 0..w.coaches.len() {
         if k != c && w.coaches[k].junior_now().is_some_and(|j| j.employer == Employer::College(p) && j.group == g) {
-            w.coaches[k].ability.teaching[g as usize] = 1.0;
+            w.coaches[k].set_teaching(g, 1.0);
         }
     }
-    w.coaches[c].ability.teaching[g as usize] = 20.0;
+    w.coaches[c].set_teaching(g, 20.0);
     assert_eq!(ready_at_home(&mut w, p, g, &HashSet::new()), Some(c));
     // A man well below the room's bar waits.
-    w.coaches[c].ability.teaching[g as usize] = 3.0;
+    w.coaches[c].set_teaching(g, 3.0);
     assert_eq!(ready_at_home(&mut w, p, g, &HashSet::new()), None);
 }
 

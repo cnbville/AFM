@@ -74,7 +74,7 @@ pub enum Kind {
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Step {
     pub label: String,
-    /// Lesson points it pays (said out loud adds a fifth).
+    /// How much it teaches you, 0.25 to 1 (said out loud adds a fifth).
     pub pay: f32,
     pub done: Option<Date>,
 }

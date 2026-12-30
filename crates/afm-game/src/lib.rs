@@ -680,6 +680,7 @@ impl Game {
                 type Lane = fn(&mut Game, &str, &Value) -> Option<Reply>;
                 const LANES: &[Lane] = &[
                     lane_core::call,
+                    lane_coach::call,
                     lane_gameday::call,
                     lane_money::call,
                     lane_people::call,
