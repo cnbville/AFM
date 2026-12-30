@@ -39,6 +39,7 @@ use super::playbook::{Coverage, Personnel};
 use super::roster::{Caller, Staff};
 use super::roster_fit::DefFit;
 use super::stats::{PlayRecord, PlayType};
+use super::tables::Book;
 use crate::rng::{Rng, clamp};
 use crate::same::Same;
 
@@ -99,12 +100,12 @@ impl WeekPlan {
     /// The plan `staff` makes for an opponent: its film this season, and
     /// its defense's men as the roster table prices them (`them`). The read
     /// is as good as his staff's film study.
-    pub fn make(staff: &Staff, film: &Film, them: &DefFit, nfl: bool, rng: &mut Rng) -> WeekPlan {
-        WeekPlan::reasoned(staff, film, them, nfl, rng).0
+    pub fn make(staff: &Staff, film: &Film, them: &DefFit, book: Book, rng: &mut Rng) -> WeekPlan {
+        WeekPlan::reasoned(staff, film, them, book, rng).0
     }
 
     /// The same plan with what each part of it comes from.
-    pub fn reasoned(staff: &Staff, film: &Film, them: &DefFit, nfl: bool, rng: &mut Rng) -> (WeekPlan, Why) {
+    pub fn reasoned(staff: &Staff, film: &Film, them: &DefFit, book: Book, rng: &mut Rng) -> (WeekPlan, Why) {
         let (o, d) = (own(&staff.offense), own(&staff.defense));
         let study = clamp(staff.film_study / 20.0, 0.05, 1.0);
         let off = |seen: f64, usual: f64, n: f64| study * (seen - usual * n) / (n + PRIOR);
@@ -113,7 +114,7 @@ impl WeekPlan {
         let man_calls = Coverage::ALL.iter().filter(|c| c.is_man()).map(|&c| film.cov[c as usize] as f64).sum::<f64>();
         let man = off(man_calls, TYPICAL_MAN, dn);
         let thrown = film.by_down.iter().map(|x| x[0] as f64).sum::<f64>();
-        let pass = study * (thrown - film_pass_expected(film, !nfl)) / (film.off_snaps as f64 + PRIOR);
+        let pass = study * (thrown - film_pass_expected(film, book)) / (film.off_snaps as f64 + PRIOR);
         // How much more they give up to the pass than to the run.
         let soft = study * them.dpers.iter().map(|x| (x[1] - x[0]) as f64).sum::<f64>() / them.dpers.len() as f64;
         // The week's five ideas, each new, with the two that go together.

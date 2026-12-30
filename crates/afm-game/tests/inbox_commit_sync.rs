@@ -18,6 +18,19 @@ fn ok(g: &mut Game, cmd: &str, args: Value) -> Value {
     }
 }
 
+/// The subjects of the commitment letters that name him: his own, or the
+/// day's list. The world's own recruits may give us their word that day too,
+/// and which it is then is the seed's luck.
+fn letters_about(g: &mut Game, name: &str) -> Vec<String> {
+    let mail = ok(g, "mail", json!({}));
+    let rows = mail["rows"].as_array().unwrap();
+    let commits = rows.iter().filter(|r| r["subject"].as_str().is_some_and(|s| s.starts_with("Commitment")));
+    commits
+        .filter(|r| ok(g, "letter", json!({ "id": r["id"] })).to_string().contains(name))
+        .map(|r| r["subject"].as_str().unwrap().to_string())
+        .collect()
+}
+
 #[test]
 fn a_commitment_pop_up_and_its_letter_arrive_at_the_same_stop() {
     let dir = std::env::temp_dir().join(format!("afm-inbox-commit-sync-{}", std::process::id()));
@@ -59,13 +72,8 @@ fn a_commitment_pop_up_and_its_letter_arrive_at_the_same_stop() {
     }
     let reveals = ok(&mut g, "reveals", json!({}))["moments"].clone();
     let popped = reveals.as_array().unwrap().iter().any(|r| r["name"] == name.as_str() && r["kind"] == "commit");
-    let mail = ok(&mut g, "mail", json!({}));
-    let lettered = mail["rows"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|r| r["subject"].as_str().is_some_and(|s| s.starts_with("Commitment:") && s.ends_with(&name)));
-    assert!(lettered, "the commitment is in the inbox at the stop that shows it (id {id}): {mail}");
+    let letters = letters_about(&mut g, &name);
+    assert_eq!(letters.len(), 1, "one letter with the commitment at the stop that shows it (id {id}): {letters:?}");
     assert!(popped, "the pop-up shows with it: {reveals}");
 
     // Told once: another stop writes neither again.
@@ -74,14 +82,8 @@ fn a_commitment_pop_up_and_its_letter_arrive_at_the_same_stop() {
         !ok(&mut g, "reveals", json!({}))["moments"].as_array().unwrap().iter().any(|r| r["name"] == name.as_str()),
         "the pop-up is not shown twice"
     );
-    let mail = ok(&mut g, "mail", json!({}));
-    let n = mail["rows"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|r| r["subject"].as_str().is_some_and(|s| s.starts_with("Commitment:") && s.ends_with(&name)))
-        .count();
-    assert_eq!(n, 1, "one letter, not two: {mail}");
+    let letters = letters_about(&mut g, &name);
+    assert_eq!(letters.len(), 1, "one letter, not two: {letters:?}");
 
     // Two more on one day: one list, not a letter each.
     let names: Vec<String> = {
@@ -110,17 +112,10 @@ fn a_commitment_pop_up_and_its_letter_arrive_at_the_same_stop() {
             "each still has his pop-up: {reveals}"
         );
     }
-    let mail = ok(&mut g, "mail", json!({}));
-    let rows = mail["rows"].as_array().unwrap();
-    let lists: Vec<&Value> = rows.iter().filter(|r| r["subject"].as_str() == Some("Commitments: 2 players")).collect();
-    assert_eq!(lists.len(), 1, "one list for the two: {mail}");
-    for name in &names {
-        assert!(
-            !rows
-                .iter()
-                .any(|r| r["subject"].as_str().is_some_and(|s| s.starts_with("Commitment:") && s.ends_with(name))),
-            "no letter of his own: {mail}"
-        );
-    }
+    let lists: Vec<Vec<String>> = names.iter().map(|n| letters_about(&mut g, n)).collect();
+    assert!(
+        lists[0].len() == 1 && lists[0][0].starts_with("Commitments: ") && lists[0] == lists[1],
+        "one list for the two, no letter of his own: {lists:?}"
+    );
     std::fs::remove_dir_all(dir).ok();
 }

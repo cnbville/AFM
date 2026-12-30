@@ -177,6 +177,6 @@ pub(super) fn situation(sit: &Situation) -> f64 {
         let p = p.clamp(0.02, 0.98);
         (p / (1.0 - p)).same_ln()
     };
-    let usual = tables::real_pass_rate(1, 10.0, 0, 1, 1200.0, sit.college);
+    let usual = tables::real_pass_rate(1, 10.0, 0, 1, 1200.0, sit.book());
     (SITUATION * (odds(usual) - odds(league_pass(&here)))).same_exp()
 }

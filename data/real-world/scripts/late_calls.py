@@ -30,8 +30,11 @@ pass flags, so lost fumbles count).
 Usage: python3 -I late_calls.py NFL_DIR CFB_DIR OUT_DIR
 (NFL 2021-2025 and FBS 2023-2024, the tables' own seasons.)
 """
-import csv, gzip, json, sys
+import csv, gzip, json, os, sys
 from collections import defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from college_scrambles import his_run, quarterbacks, share
 
 csv.field_size_limit(10**8)
 NFL_YEARS = [2021, 2022, 2023, 2024, 2025]
@@ -154,15 +157,14 @@ PASSES = {"Pass Reception", "Pass Incompletion", "Passing Touchdown", "Sack", "I
 
 
 def cfb(folder):
-    rows = defaultdict(lambda: [0, 0])
+    rows = defaultdict(lambda: [0.0, 0, 0])
     tgt = defaultdict(lambda: [0, 0, 0, 0])
     for y in CFB_YEARS:
         with open(f"{folder}/cfb_{y}.csv", newline="") as fh:
-            for r in csv.DictReader(fh):
-                if r["season_type"] != "regular":
-                    continue
-                if r["home_team_division"] != "fbs" or r["away_team_division"] != "fbs":
-                    continue
+            plays = [r for r in csv.DictReader(fh) if r["season_type"] == "regular"
+                     and r["home_team_division"] == "fbs" and r["away_team_division"] == "fbs"]
+            qbs = quarterbacks(plays)
+            for r in plays:
                 text = r["play_text"].lower()
                 if "kneel" in text or "spike" in text:
                     continue
@@ -173,14 +175,18 @@ def cfb(folder):
                 pt = r["play_type"]
                 run, passing = pt in RUNS, pt in PASSES
                 fb = fine_b(hs, q)
+                # cfbfastR writes a scramble as a rush; it was a pass call
+                # (college_scrambles.py).
+                mine = share(down, togo) if his_run(r, qbs) else 0.0
                 for k in keys(down, togo, sd, hs, q, fb) if run or passing else ():
-                    rows[k][0] += passing
+                    rows[k][0] += 1 if passing else mine
                     rows[k][1] += 1
+                    rows[k][2] += passing
                 w = window(hs, q)
                 rush_f, pass_f = f(r["rush"]) or 0, f(r["pass"]) or 0
                 if w and down <= 2 and (rush_f or pass_f):
                     t = tgt[(w, margin_b(int(sd)))]
-                    t[0] += pass_f > 0
+                    t[0] += 1 if pass_f > 0 else mine
                     t[1] += (f(r["turnover"]) or 0) > 0
                     t[2] += 1
                     t[3] += pt in INTS
@@ -196,7 +202,8 @@ def write_rows(path, rows):
     new = []
     for k, v in rows.items():
         if v[1] >= 30:
-            new.append([str(k[0]), str(k[1]), str(k[2]), k[3], str(round(v[0] / v[1], 4)), str(v[1])])
+            new.append([str(k[0]), str(k[1]), str(k[2]), k[3], str(round(v[0] / v[1], 4)), str(v[1])]
+                       + [str(round(x / v[1], 4)) for x in v[2:]])
     new.sort(key=lambda r: (int(r[0]), int(r[1]), int(r[2]), r[3]))
     with open(path, "w", newline="") as fh:
         w = csv.writer(fh, lineterminator="\n")
@@ -236,4 +243,5 @@ def main():
         fh.write("\n")
 
 
-main()
+if __name__ == "__main__":
+    main()
