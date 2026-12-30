@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1462 (30 Dec, shipped): the pocket holds like a real one (PR #1731)
+**TLDR:** NFL quarterbacks get a real one's time to throw, so deep routes have time to open and your line's work shows. Give your passer a deep concept and watch it develop.
+- Quarterbacks drop to a real depth and stand in the pocket instead of drifting into the rush. (PR #1731)
+- Pass rushers have to win, get there and drag him down. A strong or slippery quarterback can fight on for a second and still get the ball out. (PR #1731)
+- NFL sacks fall to the real number, and most of them now come late in the play instead of right after the snap. (PR #1731)
+- Quarterbacks scramble about as often as real ones, and look downfield on the move before they check it down. (PR #1731)
+- Defensive ends can stay home on a bootleg if they read it. (PR #1731)
+- Look at: an NFL game in the 2D view, with your line against a strong edge rusher. (PR #1731)
+
 ## 0.2.1461 (30 Dec, shipped): make distance and the home state pull on recruits as in real life (PR #1730)
 **TLDR:** Distance now matters all the way across the country in recruiting. Stars from your own state are no longer yours by default, and a kid 2,000 miles away is a real long shot.
 - Interest keeps falling past 1,000 miles, so a Florida recruit no longer sees Oregon the way he sees Oklahoma. (PR #1730)

@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1462", date: "30 Dec", title: "The pocket holds like a real one",
+    notes: [
+      "NFL quarterbacks get a real one's time to throw, so deep routes have time to open and your line's work shows. Give your passer a deep concept and watch it develop.",
+      "Quarterbacks drop to a real depth and stand in the pocket instead of drifting into the rush.",
+      "Pass rushers have to win, get there and drag him down. A strong or slippery quarterback can fight on for a second and still get the ball out.",
+      "NFL sacks fall to the real number, and most of them now come late in the play instead of right after the snap.",
+      "Quarterbacks scramble about as often as real ones, and look downfield on the move before they check it down.",
+      "Defensive ends can stay home on a bootleg if they read it.",
+    ],
+  },
+  {
     v: "0.2.1461", date: "30 Dec", title: "Make distance and the home state pull on recruits as in real life",
     notes: [
       "Distance now matters all the way across the country in recruiting. Stars from your own state are no longer yours by default, and a kid 2,000 miles away is a real long shot.",
