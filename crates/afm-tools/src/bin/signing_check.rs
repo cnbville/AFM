@@ -9,6 +9,8 @@
 //! count in their first year of their yearly average, by size), the clubs'
 //! books, pay at the top, the draft's first-round quarterbacks by whether the
 //! club's passer of last season is still there, and, with `nfl`, points a game.
+//! 0 springs stops on the first draft day. `AFM_SNAP=<file>` writes the world on
+//! each tag window's morning, `AFM_MEN=1` names the good men without a club.
 //! `stand-in` takes about 8 minutes a spring on a full-size world, `nfl` 20.
 
 use afm_engine::positions::Position;
@@ -47,9 +49,9 @@ fn runs_out(w: &World) -> Vec<Man> {
         if let Some(s) = last(i)
             && let Some(t) = s.team
         {
-            for side in 0..2 {
+            for (side, &n) in s.snaps.iter().enumerate().take(2) {
                 let m = most.entry((t, side)).or_default();
-                *m = (*m).max(s.snaps[side]);
+                *m = (*m).max(n);
             }
         }
     }
