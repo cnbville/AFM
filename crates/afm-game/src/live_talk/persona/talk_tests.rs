@@ -18,6 +18,7 @@ use afm_engine::world::folk::persona::memory::Memory;
 use afm_engine::world::folk::persona::talk::{Parts, channels, hits, store};
 use afm_engine::world::folk::scene::Scene;
 use afm_engine::world::folk::talks::Topic;
+use afm_engine::world::program::Program;
 use afm_engine::world::seat::{Job, You};
 use afm_engine::world::{Stage, World, WorldOptions};
 use serde_json::{Value, json};
@@ -26,9 +27,10 @@ use super::super::{cards, ear::EAR, voice::VOICE};
 use crate::Game;
 
 pub(super) fn you() -> You {
+    // An ordinary coach: trust in him moves at its plain pace.
     serde_json::from_value(json!({
         "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 60.0,
-        "ability": afm_engine::world::ten::Ability::all(12.0), "contacts": 12.0,
+        "ability": afm_engine::world::ten::Ability::all(10.0), "contacts": 12.0,
         "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 }
     }))
     .unwrap()
@@ -36,12 +38,14 @@ pub(super) fn you() -> You {
 
 /// The tiny world with your career at a college and a backup of yours.
 pub(super) fn world() -> (World, u32) {
+    world_at(|_| true)
+}
+
+/// The same at the first FBS program `pick` takes.
+fn world_at(pick: impl Fn(&Program) -> bool) -> (World, u32) {
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
-    let job = Job::College(w.programs.iter().position(|p| p.division == Division::FBS).unwrap());
+    let job = Job::College(w.programs.iter().position(|p| p.division == Division::FBS && pick(p)).unwrap());
     w.start_career(&you(), job, 7);
-    // An ordinary man with people: trust in him moves at its plain pace.
-    let me = w.career.as_ref().unwrap().coach;
-    w.coaches[me].ability.relationships = 10.0;
     let p = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(19);
     let year = w.year;
@@ -59,11 +63,19 @@ pub(super) fn world() -> (World, u32) {
 }
 
 pub(super) fn game(name: &str, fake: bool) -> (Game, Option<Arc<Fake>>, u32) {
+    game_in(name, fake, world())
+}
+
+/// The same at a school that pays its players (the academies can't).
+pub(super) fn paying_game(name: &str, fake: bool) -> (Game, Option<Arc<Fake>>, u32) {
+    game_in(name, fake, world_at(|p| !afm_engine::world::ncaa::service_academy(p)))
+}
+
+fn game_in(name: &str, fake: bool, (w, him): (World, u32)) -> (Game, Option<Arc<Fake>>, u32) {
     let p: PathBuf = std::env::temp_dir().join(format!("afm-live-n4-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&p);
     std::fs::create_dir_all(&p).unwrap();
     let mut g = Game::new(p);
-    let (w, him) = world();
     g.world = Some(w);
     let f = fake.then(|| {
         let f = Arc::new(Fake::new());

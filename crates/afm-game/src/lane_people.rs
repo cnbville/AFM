@@ -1205,7 +1205,6 @@ fn room(w: &World) -> Value {
     let Some(team) = Team::seat(w) else { return json!({ "none": true }) };
     let you = w.career.as_ref().map(|c| c.coach as u32);
     let seer = Seer::new(w);
-    let caps: Vec<u32> = folk::takeover::captains_of(w, team).iter().map(|&i| w.people[i].player.id).collect();
     let rows: Vec<Value> = team
         .roster(w)
         .into_iter()
@@ -1225,7 +1224,7 @@ fn room(w: &World) -> Value {
                 "trust": if Some(p.trust_in) == you { Some(p.trust) } else { None },
                 "why": why.unwrap_or_else(|| upper_first(&talks::concern_seen(w, i, &seer).1)),
                 "friends": friends,
-                "captain": caps.contains(&id),
+                "captain": folk::captain::is_captain(w, team, i),
                 "council": w.folk.rules.council.contains(&id),
                 "line": w.folk.lines.iter().find(|x| x.0 == id).map(|x| x.1.words()),
                 "out": folk::rules::sitting(w, id, w.today),
@@ -1239,13 +1238,16 @@ fn room(w: &World) -> Value {
 }
 
 /// How your men are going to class this term, beside their level: what your
-/// class rule and your rulings are doing (college).
+/// class rule and your rulings are doing (college and high school).
 fn class_line(w: &World, team: Team) -> Option<String> {
-    let Team::College(c) = team else { return None };
-    let (own, all) = afm_engine::world::classes::skipped(w, c)?;
-    let level = w.programs[c].division.name();
+    let (own, all) = afm_engine::world::classes::skipped(w, team)?;
+    let (level, term) = match team {
+        Team::College(c) => (w.programs[c].division.name(), "term"),
+        Team::High(h) => (crate::views::state_name(&w.states[w.high_schools[h].state].code), "semester"),
+        _ => return None,
+    };
     Some(format!(
-        "Your men have skipped {:.1}% of their days of class this term. Across {level} it's {:.1}%.",
+        "Your men have skipped {:.1}% of their days of class this {term}. Across {level} it's {:.1}%.",
         100.0 * own,
         100.0 * all
     ))
@@ -1353,7 +1355,7 @@ fn rules(w: &World) -> Value {
         "setting": folk::grades_rule::setting(w),
         "flagged": book.flagged.iter().filter_map(|&id| grade_row(id, None)).collect::<Vec<_>>(),
         "held": book.held.iter().filter_map(|&(id, d)| grade_row(id, Some(d))).collect::<Vec<_>>(),
-        "inTerm": folk::grades_rule::school_on(level, w.today).is_some(),
+        "inTerm": folk::grades_rule::school_on(w, team, w.today).is_some(),
     });
     json!({
         "level": level_key(level),

@@ -603,6 +603,9 @@ pub struct Folk {
     pub ai_out: std::collections::BTreeMap<u32, Date>,
     /// Other teams' rule breaks their staffs saw: id, (count, last season).
     pub ai_priors: std::collections::BTreeMap<u32, (u8, i32)>,
+    /// What high schoolers were last told for skipping class, by id
+    /// (`classes::heed`): a college man's is on his own record.
+    pub school_told: std::collections::BTreeMap<u32, crate::world::classes::heed::Told>,
     /// Players you brought back early from an injury (P3), and when.
     pub rushed: Vec<(u32, Date)>,
     /// Bulletin-board material you handed a rival: who and when.
@@ -691,6 +694,7 @@ pub fn ensure_base(w: &mut World) {
 pub fn after_load(w: &mut World) {
     ensure_base(w);
     offfield::after_load(w);
+    captain::after_load(w);
     staffing::ensure(w);
     // A save from before minor bug 326 may owe past the limit.
     for x in &mut w.folk.network.contacts {

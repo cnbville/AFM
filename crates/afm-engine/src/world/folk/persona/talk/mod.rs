@@ -61,7 +61,7 @@ use super::knows::{Answer, Known, Knows, TellParts, Tells, Topic};
 use super::memory::{HisLie, Line, Secret, Treated};
 use super::negotiate::points;
 use super::room::{Room, Seat};
-use super::terms::{Give, Offer, Request, Valuing, Weighed};
+use super::terms::{DealKind, Give, Offer, Request, Valuing, Weighed};
 use super::wants::{Acting, Boil, Want, WantKind, Wanting, Willing};
 use crate::player::Trait;
 use crate::same::Same;
@@ -455,6 +455,12 @@ impl Resolving for Conversation<'_> {
         // takes it off the table. With no counter of his on the table, a yes
         // takes up the ask his last line raised.
         let (acts, accepted) = answers(w, him, &open, reading, &mut t);
+        // Less pay, asked of a man you pay, is an offer on the deal he has:
+        // his desk weighs it and writes it (`negotiate::pay_cut`).
+        let acts = match s.filter(|_| !in_group) {
+            Some(s) => super::negotiate::pay_cut::read_acts(w, s, him, acts),
+            None => acts,
+        };
         // A man of ours this line names: a staff man who sees his deal has
         // it on hand to speak to (NIL item 3, Cain 2026-12-12), whatever
         // the line asks about him. Asked about his money outright, the
@@ -2301,7 +2307,17 @@ fn answers(w: &World, him: Them, open: &store::Open, reading: &Reading, t: &mut 
         match a {
             Act::Answer(Reply::Counter(o)) => {
                 t.answered = true;
-                acts.push(Act::Offer(o.clone()));
+                let mut o = o.clone();
+                // A number named against his is on the deal he countered
+                // ("How about 320?"); said beside an offer, the offer has it.
+                if o.kind == DealKind::Promise && o.gives.iter().any(|g| matches!(g, Give::Money(_))) {
+                    let on = open.counter.as_ref().and_then(|c| c.offer.as_ref()).map(|c| c.kind);
+                    match on.filter(|_| !reading.acts.iter().any(|a| matches!(a, Act::Offer(_)))) {
+                        Some(k) => o.kind = k,
+                        None => o.gives.retain(|g| !matches!(g, Give::Money(_))),
+                    }
+                }
+                acts.push(Act::Offer(o));
             }
             Act::Answer(Reply::Accept) => {
                 t.answered = true;

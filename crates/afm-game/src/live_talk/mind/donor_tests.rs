@@ -24,9 +24,10 @@ use super::super::MIND;
 use crate::Game;
 
 fn you() -> You {
+    // An ordinary coach: trust in him moves at its plain pace.
     serde_json::from_value(json!({
         "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 60.0,
-        "ability": afm_engine::world::ten::Ability::all(12.0), "contacts": 12.0,
+        "ability": afm_engine::world::ten::Ability::all(10.0), "contacts": 12.0,
         "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 }
     }))
     .unwrap()
@@ -39,9 +40,6 @@ fn world() -> (World, usize, u32, Them, String) {
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
     let job = Job::College(w.programs.iter().position(|p| p.division == Division::FBS).unwrap());
     w.start_career(&you(), job, 7);
-    // An ordinary man with people: trust in him moves at its plain pace.
-    let me = w.career.as_ref().unwrap().coach;
-    w.coaches[me].ability.relationships = 10.0;
     // A day of the world draws the program's donors.
     if w.capital.donors.is_empty() {
         w.advance_day();

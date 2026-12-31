@@ -168,3 +168,42 @@ fn a_finished_season_has_nothing_to_wait_for() {
     let no = quiet::plan(&mut w, id, None, None, None).unwrap_err();
     assert!(no.contains("season is over"), "{no}");
 }
+
+/// A cut he agreed to in a talk is written on his deal for July, and no cut
+/// you made on him: the money is yours at once, he answers nothing twice,
+/// and your word to take care of him stands (2026-12-30).
+#[test]
+fn a_cut_he_agreed_to_is_on_his_deal_and_breaks_no_word() {
+    use crate::world::folk::persona::deals::agreed_money;
+    use crate::world::folk::persona::negotiate::{Facet, make_real, pay_cut};
+    use crate::world::folk::persona::terms::{DealKind, Give, Offer, Weighed};
+    let (mut w, j, i, _) = two_men();
+    let id = w.people[i].player.id;
+    let left = desk::budget(&w, j).left;
+    let answers = w.front_office.college.reactions.len();
+    w.people[i].cal.lean = 0.0;
+    let ask = Offer { kind: DealKind::PayCut, ..Offer::default() };
+    let (now, low, named) = pay_cut::college_numbers(&w, i).unwrap();
+    assert!((now - 70_000.0).abs() < 1.0 && low < named && named < now, "{now} {low} {named}");
+    let Weighed::Counter(c) = pay_cut::college(&w, i, &ask) else { panic!("he names his number") };
+    let mut taken = ask.clone();
+    taken.gives = c.gives.clone();
+    assert_eq!(pay_cut::college(&w, i, &taken), Weighed::Yes);
+    let lines = make_real(&mut w, Facet::Nil { i }, Them::Player(id), &taken).unwrap();
+    assert!(lines[0].contains("took a pay cut"), "{lines:?}");
+    let (s, k) = desk::deal_of(&w, id).unwrap();
+    assert!((s + k - named.round()).abs() < 1.0, "{s} + {k} is his number {named}");
+    assert!((k - 20_000.0).abs() < 1.0 || s == 0.0, "the school's money comes off first");
+    assert!(desk::budget(&w, j).left > left, "the school's money is free");
+    assert_eq!(w.front_office.college.reactions.len(), answers, "nobody answers a cut he took himself");
+    assert!(agreed_money(&w, id, w.today.add(-1)));
+    // The same number said again is what he makes now, no second cut.
+    assert_eq!(pay_cut::college(&w, i, &taken), Weighed::No);
+    // On his way out, or guaranteed for years, he won't.
+    w.people[i].cal.lean = 0.6;
+    assert_eq!(pay_cut::college(&w, i, &ask), Weighed::No);
+    // No deal of his is raised by a "cut".
+    w.people[i].cal.lean = 0.0;
+    let up = Offer { gives: vec![Give::Money(90_000.0)], ..ask };
+    assert_ne!(pay_cut::college(&w, i, &up), Weighed::Yes);
+}

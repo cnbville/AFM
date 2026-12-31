@@ -35,6 +35,7 @@ pub mod contract;
 pub mod day;
 pub mod knows;
 pub mod leverage;
+pub mod pay_cut;
 pub mod points;
 pub mod rush;
 pub mod trade;
@@ -400,7 +401,7 @@ impl Played {
 /// rest of a deal, or a restructure.
 pub fn is_contract(o: &Offer) -> bool {
     o.kind == DealKind::Contract
-        || o.kind == DealKind::Restructure
+        || matches!(o.kind, DealKind::Restructure | DealKind::PayCut)
         || o.gives.iter().any(|g| {
             matches!(
                 g,
@@ -433,6 +434,7 @@ impl Valuing for Market<'_> {
             }
             Facet::Gm { club, .. } => trade::weigh(w, club, offer).0,
             Facet::Rush { prospect } => rush::weigh(w, prospect, offer).0,
+            Facet::Nil { i } if offer.kind == DealKind::PayCut => pay_cut::college(w, i, offer),
             _ => self.base.weigh(w, him, offer),
         }
     }
@@ -460,6 +462,7 @@ pub fn said(w: &World, f: Facet, t: &mut Turn) -> Vec<String> {
             Facet::Pro { i } if is_contract(o) => contract::words_through(w, i, o, t, &mut notes),
             Facet::Gm { club, .. } => trade::words(w, club, o, &mut notes),
             Facet::Rush { prospect } => rush::words(w, prospect, o, &mut notes),
+            Facet::Nil { i } if o.kind == DealKind::PayCut => pay_cut::college_words(w, i, o),
             _ => Vec::new(),
         });
     }
@@ -523,6 +526,9 @@ pub fn applied(w: &mut World, f: Facet, scene: u32, t: &Turn, promises: &[crate:
 /// agent's terms, a NIL deal. Then lane N3's `agree` logs its promises and
 /// keeps it with your words. None when it isn't a negotiation's deal.
 pub fn make_real(w: &mut World, f: Facet, him: Them, offer: &Offer) -> Option<Vec<String>> {
+    if offer.kind == DealKind::PayCut {
+        return pay_cut::make_real(w, f, offer);
+    }
     let (lines, with) = match f {
         Facet::Agent { client: i, .. } | Facet::Pro { i } if is_contract(offer) => {
             let (lines, signed) = contract::sign(w, i, offer);
@@ -555,6 +561,9 @@ pub fn make_real(w: &mut World, f: Facet, him: Them, offer: &Offer) -> Option<Ve
 /// The confirm card's line for a negotiation's deal: the contract, the
 /// trade or the rush terms in full. None for any other deal.
 pub fn confirm_words(w: &World, f: Facet, o: &Offer) -> Option<String> {
+    if o.kind == DealKind::PayCut {
+        return pay_cut::confirm_words(w, f, o);
+    }
     match f {
         Facet::Agent { client: i, .. } | Facet::Pro { i } if is_contract(o) => {
             if o.kind == DealKind::Restructure {
