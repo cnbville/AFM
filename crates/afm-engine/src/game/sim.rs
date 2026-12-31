@@ -2339,9 +2339,9 @@ const SHED_RUNNER: f64 = 1.0;
 /// runners pick up speed as real ones do (`PUSH_CARRY`): a slower runner is
 /// beside each blocked man for longer, and with the line holding even
 /// (`RUN_EVEN`, first downs) twice as many of them are still at the line
-/// when he comes; 1.9 once he no longer held back for blocked men
-/// (`open_field`). Proposed, not confirmed.
-const SHED_LINE: f64 = 1.9;
+/// when he comes. 1.5 with linebackers who come at him (`LB_COMES`): the
+/// line had been ending their runs. Proposed, not confirmed.
+const SHED_LINE: f64 = 1.5;
 /// Where a run block starts, w (minor bug 253; -0.4 before): the blocker
 /// further ahead, so a lineman who makes the stop does it 2.3 yards on
 /// (real 2.5; 2.0 before). On the NFL test rosters with the force fit

@@ -12553,7 +12553,7 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     }
                 } else if sim.agents[i].label == "LB"
                     && (s.los - cp.x) * sim.goal > 0.0
-                    && me.dist(cp) > 1.8 + 1.5 * sim.lean(i, Tend::Downhill)
+                    && me.dist(cp) > LB_COMES + 1.5 * sim.lean(i, Tend::Downhill)
                 {
                     // A linebacker fills his gap: downhill to the line on the
                     // runner's side, where the blocks meet him, and he takes
@@ -12562,7 +12562,7 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     // nearly on him, from farther if he flies downhill (he
                     // went from four yards, and with backs at the real pace
                     // linebackers made 9.6 tackles for loss a season, real
-                    // 5.3; proposed, not confirmed). His keys give him his
+                    // 5.3; `LB_COMES`). His keys give him his
                     // own gap (`key_gaps`): he fills it at the line, or
                     // waits behind it for the cutback, until he sees the
                     // back leave it (`Sim::lane_at`, `Sim::read_lag`), and
@@ -12807,9 +12807,14 @@ const MISFIT_GAP: f64 = 2.5;
 /// longer driven back a linebacker a yard past it stood among the linemen
 /// and was run past; real ones are 2.2 yards past it two seconds into a run.
 /// 1.5 still met the runner within a yard of the line on 21% of the runs he
-/// was tackled on and 1 to 3 yards past it on 18%; at 2.5 15% and 22% (real
+/// was tackled on and 1 to 3 yards past it on 18%; at 2.5 18% and 20% (real
 /// 17% and 26%, `run_tracking.json`).
 const LB_FILL: f64 = 2.5;
+/// How near the runner is, in yards, when a linebacker leaves his fill for
+/// him. 1.8 while he filled to a yard past the line; from 2.5 yards he came
+/// too late, so linebackers ended 24% of the backs' runs and the line 47%
+/// (real 28% and 41%). 28% now. Proposed, not confirmed.
+const LB_COMES: f64 = 3.0;
 const LB_HOLD: f64 = 0.5;
 const LB_CUTBACK: f64 = 2.6;
 const LB_FLOW: f64 = 2.0;
