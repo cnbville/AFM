@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1474", date: "30 Dec", title: "College staffs weigh who is ahead of a player before they move him",
+    notes: [
+      "College players in Open development careers now change position when it gets them on the field, all career long.",
+      "College coaches look at who is ahead of a player before they move him, so buried players get a new spot and starters stay put.",
+      "The moves keep coming in later seasons instead of drying up after five years.",
+      "Edge rushers no longer turn into slow, heavy receivers.",
+      "A player who moves keeps his weight that day, and his new position's program changes it over the years.",
+    ],
+  },
+  {
     v: "0.2.1473", date: "30 Dec", title: "A new NFL expansion club starts with a normal cap; report on starters signed in March",
     notes: [
       "A new NFL expansion club now starts with a normal salary cap.",

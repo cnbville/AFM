@@ -1,5 +1,7 @@
 # The NFL draft: how it works today
 
+The draft room's character line (`lane_draftroom/room.rs`) checked over main 6b4fbc58 on 2026-12-30, before it merged.
+
 Trouble in college on the boards (`world/red_flags.rs`) checked over main 7b8ce4fa on 2026-12-28, before it merged.
 
 The combined grade's playing-time weights learned again on growth by playstyle (`data/draft_grade/grade_table.json`, `golden.json`) over main af367e9 on 2026-12-28, before it merged.
@@ -322,6 +324,7 @@ One read of his public record for every board, in both kinds of career (`world/r
 - Your pick: the best need-fit (top three needs) with a chance of 50%+, else the best man with 50%+.
 - Your needs: your club's starting jobs (`scouting/jobs.rs`; [scouting.md](scouting.md), "Your open jobs") on the needs map, Hole 100, Thin 75, Average 45, Solid 20, Strength 5; 0.6 × the fall still to come + 0.4 × the one after; the job that asks most at a position decides; the kicker and punter left out (`own_needs`). A job you closed, or drafted a man for in rounds 1-3 of this draft, asks for 5 (NFL Ground lane NF2, over main 28eef41 on 2026-12-25; before that a job stayed on the list after you had drafted a man for it).
 - Cards: your top 40 on a board that keeps the men taken (their grade from your club's board), so the numbers don't move. Flags: V on your top-30 visit list, M your doctors' medical grade 2+ (a major concern; `readers::read`), C your board's character risk 1.0+.
+- Character line on his card (`lane_draftroom/room.rs`, `character_word`): your board's character risk 1.0+ reads "Concern", 0.5+ "Some questions", however your club came by it. Under that it reads "No concerns" only if somebody asked about him (`asked`: a school call, interview, visit or director's or GM's look, or your staff has been told of his temper or professionalism, as by a background check or a call). Film and workouts ask nobody, so it reads "Not read yet" (until 2026-12-30 every man on file with a low number read "No concerns", asked or not).
 - Trade calls: values on your GM's chart (`trades::chart`, classic or surplus); a later draft's pick as the same pick a round later for each draft ahead (`climb::future_points`). Analytics speaks when 6+ of 10 mocks keep one of your top 15 need-fits there at the caller's pick, else your director.
 - Picks so far: amber when a man went 4+ picks before your board had him.
 
