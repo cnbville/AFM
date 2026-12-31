@@ -225,6 +225,7 @@ pub const HALF: &str = "afmworld.half";
 /// asked after every season, the last too, so it can print progress). A
 /// world with its log never pauses (the log is written as the history
 /// plays and cannot move machines).
+#[allow(clippy::too_many_arguments)]
 pub fn build_world_in_parts(
     worlds: &Path,
     start: i32,
