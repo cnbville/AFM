@@ -8601,3 +8601,53 @@ The level's own numbers were held with what every passer shares: when he gives i
 - High school teams score 23.8 points, real 25.2: the shorter field took 0.7 off. No open data says how real high school trips inside the 20 end.
 
 **Tests:** `crates/afm-engine/src/tests/red_zone.rs`. **Tool:** `safety_check <nfl|fbs|fcs|hs> [games] [seed]`, how deep safeties and corners stand and come. **Real numbers:** `data/real-world/red_zone.json` (`scripts/red_zone.py`).
+
+## High school teams run the ball (2026-12-31)
+
+The question: high school passers were sacked 1.8 to 1.9 times a team game, real 1.08. Every size below is proposed, not confirmed.
+
+**What the 1.08 counted.** On MaxPreps a sack is only on the defense's sheet, and the read (`hs_games.json`) took an empty box as no sacks. One school in five types in no defense at all. The same seeded teams read again, with how much of each defense was kept (`data/real-world/hs_sacks.json`):
+
+| The defense opposite | Team games | Sacked a game | 95% | Of throws and sacks |
+|---|---|---|---|---|
+| Every line | 227 | 1.13 | 0.90 to 1.38 | 5.8% |
+| Typed in nothing | 48 | 0.00 | | |
+| Tackles on 7 plays in 10 or more | 173 | 1.49 | 1.20 to 1.80 | 7.5% |
+| Tackles on 9 in 10, losses kept | 160 | **1.59** | 1.28 to 1.93 | 7.9% |
+
+So the rush was never twice too good: the engine's passers went down on 7.4% of throws and sacks. They threw too often.
+
+**The cause.** High school coaches called from the college pass table, since there is no high school play-by-play to build one from. Counted as MaxPreps counts them, 41.9% of plays were passes, real 36.3%.
+
+**The fix.**
+
+- `SCHOOL_LEAN` (`game/tables.rs`): a high school coach's odds of a pass sit 0.4 (log odds) under the college table's on every down, distance, score and clock. The defense's guess, the groups on the field and the film read the same table, so everybody expects the same game.
+- `guide::usual_pass`: a high school caller's own habit is 41% called passes, where it was college's 50%, so a head coach's run or pass guideline and the Identity screen measure from the right place. AI high school head coaches may ask for up to 74% runs (`most_run`; 65% before).
+- `Memory::prepare`: a high school defense starts its week expecting a high school offense, not the NFL's 58% passes.
+
+**Whole games** (12 test leagues of 1,000 games, `docs/engine-baseline.md`; the same seeds; before is main with the red zones of the same night, its shares from the build just before them):
+
+| A team game | Before | Now | Real | Winners now | Real | Losers now | Real |
+|---|---|---|---|---|---|---|---|
+| Passes, of all plays | 41.9% | 36.0% | 36.3% | 32.5% | 32.6% | 39.7% | 40.0% |
+| Passes | 22.1 | 18.5 | 16.6 | | | | |
+| Sacked | 1.86 | 1.56 | 1.59 | 0.89 | 1.10 | 2.24 | 2.06 |
+| Plays | 51.9 | 50.6 | 45.8 | 52.3 | 46.0 | 50.7 | 45.7 |
+| Yards a carry, sacks in | 5.47 | 5.55 | 5.99 | 6.63 | 7.49 | 4.29 | 4.30 |
+| Points | 23.8 | 22.9 | 25.2 | 32.5 | 39.4 | 13.2 | 13.4 |
+
+- One lean lands the winners' and the losers' share both, which it wasn't fitted to.
+- **It costs 0.9 points a game**: fewer passes stop the clock less, so there are 0.4 fewer drives, and points a drive hold (2.52 to 2.53). The losers now score what real ones do. What is missing is the winners', who don't pull away as real ones do.
+- The NFL, FBS and FCS play every game the same (the same games on both builds, every number equal).
+
+**Tried and not built.** Going for it more on fourth down (points a game moved 0.1 at most).
+
+**Fitted again:** high school's expected pass model (`XPASS`) and what the usual high school man does on the field (`job_mix.csv`; `AFM_LEVEL=HS job_mix fit` reads one level and keeps the others).
+
+**Left.**
+
+- High school winners score 32.5 points a game, real 39: 0.62 points a play against 0.86.
+- A tenth too many plays, half again as many punts and about four times the field goals tried (1.00, MaxPreps 0.23).
+- Picks on 2.7% of high school passes, MaxPreps 3.9%.
+
+**Tests:** `college_third_down`. **Real numbers:** `data/real-world/scripts/hs_sacks.py`.

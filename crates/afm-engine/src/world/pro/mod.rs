@@ -3867,3 +3867,17 @@ fn post(w: &mut World, d: Date, team: Option<usize>, loud: Loudness, text: Strin
     }
     w.calendar.post(e);
 }
+
+/// What the league's clubs draft for (`league::demand_past`): each
+/// position's share of the places they have to fill, past the men on no
+/// club's books, the ones who have agreed to a deal and not signed it too.
+pub fn demand(w: &World) -> [f64; POSITION_COUNT] {
+    let free: Vec<(Position, f64, u32)> = (0..w.people.len())
+        .filter(|&i| {
+            let p = &w.people[i];
+            p.stage == Stage::Pro && p.pro.as_ref().is_some_and(|c| c.status == Status::FreeAgent)
+        })
+        .map(|i| (w.people[i].player.position, kicks::seen(w, i), w.people[i].player.age))
+        .collect();
+    crate::league::demand_past(&w.nfl, &free)
+}

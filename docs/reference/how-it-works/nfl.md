@@ -1,7 +1,5 @@
 # The living NFL: how it works today
 
-How a man works, when a club picks who stays (`world/character.rs`, `stays`; `pro::desk_scores`, `squad.rs`, `market::futures`, `club_takes`) over main 50ebfca on 2026-12-31, before it merged.
-
 What a veteran of each rank costs by position (`market::going_share`, `rank_pay`) and what an offer adds to the books (`pushed_off`, `place_kept`) over main 76ed275 on 2026-12-31, before it merged.
 
 Which of its own picks an Open career's club holds a man for (`pro::belief`, `HELD_PICKS`) over main 5192168 on 2026-12-30, before it merged.
@@ -13,6 +11,8 @@ A pay cut a man agrees to on the deal he has (`pro/pay_cut.rs`) over main 6b4fbc
 How a club writes a long deal (`money::Terms::spread_first_year`) and finds room for a starter from the first day of free agency (`late::stretches`) over main e7dd5e4 on 2026-12-30, before it merged.
 
 How a club keeps the starter it can't replace (`market::hole_without`, `make_room`) over main 6f1377d on 2026-12-29, before it merged.
+
+How a man works, when a club picks who stays (`world/character.rs`, `stays`; `pro::desk_scores`, `squad.rs`, `market::futures`, `club_takes`) over main 50ebfca on 2026-12-31, before it merged.
 
 Who walks away at the Super Bowl (`pro::walks_away`) over main 9e58360 on 2026-12-29, before it merged.
 

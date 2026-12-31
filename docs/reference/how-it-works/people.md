@@ -1,7 +1,5 @@
 # People: how it works today
 
-How a man works in his college staff's roster call (`roster_call::calls_by`, `Call::unasked`, `work_words`; `character::stays_at_college`) over main 50ebfca on 2026-12-31, before it merged.
-
 The calm first month in a college job (`folk/calm.rs`; `scene.rs`, `with_staff`; "The calm first month", below) added over main 505f23c on 2026-12-31, before it merged.
 
 High schoolers' skipped classes on the stop card, under team rules, in the grade check and at a check-in (`building.rs`, `skipped_at`; `rules.rs`, `which`, `ai_week`; `grades_rule.rs`, `standing`, `school_on`; `check_in.rs`, `class_word`) checked over main 6b4fbc52 on 2026-12-30, before it merged.
@@ -13,6 +11,8 @@ A class rule, a warning and a ruling on a skipped class change how he goes to cl
 A class or a study hall a man skipped, on the stop card and under team rules, from his attendance record (`building.rs`, `Miss::School`; `rules.rs`, `which`; `world/classes.rs`) checked over main e7dd5e4c on 2026-12-29, before it merged.
 
 A lift or a meeting a man skipped, on the stop card, from the team's attendance record (`building.rs`, `Cause::Skipped`, `skipped_at`; `training/attend.rs`) checked over main 6fcfbe6 on 2026-12-29, before it merged.
+
+How a man works in his college staff's roster call (`roster_call::calls_by`, `Call::unasked`, `work_words`; `character::stays_at_college`) over main 50ebfca on 2026-12-31, before it merged.
 
 The growth table the roster calls and the Needs map read is this world's and today's (`growth::cached`) checked over main 0bc974ea on 2026-12-27, before it merged.
 

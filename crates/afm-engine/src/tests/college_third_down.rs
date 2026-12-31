@@ -1,6 +1,6 @@
 //! College third downs: the real college table counts a scramble as the
 //! called pass it was, and linebackers who are sure of a pass drop before
-//! they read the run.
+//! they read the run. High school coaches throw less than college ones.
 
 use crate::game::flow::{PracticeSnap, practice_film};
 use crate::game::roster::{GameTeam, OffScheme};
@@ -19,15 +19,24 @@ fn rate(down: u8, togo: f64, book: Book) -> f64 {
 }
 
 /// A college coach calls the pass on third and long as often as real ones
-/// do, the passer's scrambles counted with the passes they started as. The
-/// high schools' table stays as the scorer writes it.
+/// do, the passer's scrambles counted with the passes they started as. A high
+/// school coach throws less than a college one on every down (high school
+/// sacks lane: real ones on 36% of plays, and on the college table alone they
+/// threw a third too often and were sacked for it).
 #[test]
 fn a_scramble_was_a_called_pass_in_college_too() {
     let [col, hs] = [Book::College, Book::School].map(|b| [2.0, 3.0, 5.0, 8.0, 12.0].map(|g| rate(3, g, b)));
     println!("third down, college {col:.2?}, high school {hs:.2?}");
     assert!(col[3] > 0.86 && hs[3] < 0.83, "third and 8 is a throw: {:.2}, {:.2}", col[3], hs[3]);
     assert!(col[1] > col[0] + 0.1, "third and 3 is thrown more than third and 2");
-    assert!((rate(1, 10.0, Book::College) - rate(1, 10.0, Book::School)).abs() < 0.04, "first and ten hardly moves");
+    for down in 1..=3 {
+        for togo in [1.0, 3.0, 6.0, 10.0, 15.0] {
+            let [col, hs] = [Book::College, Book::School].map(|b| rate(down, togo, b));
+            assert!(hs < col - 0.01, "down {down} and {togo}: high school {hs:.2}, college {col:.2}");
+        }
+    }
+    let first = [Book::College, Book::School].map(|b| rate(1, 10.0, b));
+    assert!(first[1] > first[0] - 0.13, "a lean, not another game: {first:.2?}");
 }
 
 /// Runs called on this down, with their frames: the yards a run, and how
