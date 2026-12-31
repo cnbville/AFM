@@ -1091,21 +1091,7 @@ pub fn hand_with(w: &mut World, id: u32, aim: Option<super::aim::Aim>) -> Result
     if s.done {
         return Err("That meeting is over.".into());
     }
-    s.aim = super::aim::for_hand(w, &s, aim);
-    if !s.opened {
-        s.opened = true;
-        // A recruit talk you never opened is your staff's alone: opening it
-        // would put his first question and the news on your own file.
-        if !s.kind.is_pitch() {
-            dispatch_open(w, &mut s);
-        }
-    }
-    // What he would have said as it opened is on the record of how your
-    // staff played it.
-    s.release_held();
-    dispatch_hand(w, &mut s);
-    // Your staff's meeting teaches you nothing.
-    crate::world::ten::growth::handed(w, id);
+    hand_away(w, &mut s, aim);
     // He asked for you: handed on, he was left waiting.
     super::persona::coming::handed(w, &mut s);
     s.done = true;
@@ -1116,6 +1102,105 @@ pub fn hand_with(w: &mut World, id: u32, aim: Option<super::aim::Aim>) -> Result
         *slot = s.clone();
     }
     Ok(s)
+}
+
+/// Meetings that stay yours on your doctor's orders: your home, your own
+/// career and the calls you choose to make. Everything else on your calendar
+/// is your acting head coach's while you're out.
+fn yours_when_out(kind: Kind) -> bool {
+    matches!(
+        kind,
+        Kind::Family
+            | Kind::Date
+            | Kind::JobInterview
+            | Kind::JobCall
+            | Kind::Backchannel
+            | Kind::ReachOut
+            | Kind::Negotiation
+            | Kind::Interview
+            | Kind::Firing
+            | Kind::Reference
+            | Kind::Sitdown
+            | Kind::Compliance
+    )
+}
+
+/// Out on your doctor's orders (coach life CL1), today's meetings are your
+/// acting head coach's: he meets the press and runs the rest, and nobody
+/// holds it against you. Your boss can't be stood in for: he waits until
+/// you're back. Run at the end of every clock step.
+pub(crate) fn cover(w: &mut World) {
+    let Some(out) = super::you::out_now(w) else { return };
+    let due: Vec<(u32, Kind, Option<u16>)> = w
+        .folk
+        .scenes
+        .iter()
+        .filter(|s| !s.done && s.date <= w.today && !yours_when_out(s.kind))
+        .map(|s| (s.id, s.kind, s.minute))
+        .collect();
+    if due.is_empty() {
+        return;
+    }
+    let who = super::you::your_stand_in(w)
+        .map_or_else(|| "your staff".to_string(), |c| format!("{}, your acting head coach", w.coaches[c].name));
+    for (id, kind, minute) in due {
+        if matches!(kind, Kind::BossFirst | Kind::BossMeeting) {
+            reschedule(w, id, out.back, minute);
+        } else {
+            take_while_out(w, id, &who);
+        }
+    }
+}
+
+/// `who` takes meeting `id` for you. Where your staff's ordinary hand would
+/// cost you somebody's trust or mood for not being there, nothing is
+/// charged: you're home on your doctor's orders.
+fn take_while_out(w: &mut World, id: u32, who: &str) {
+    let Some(k) = w.folk.scenes.iter().position(|s| s.id == id) else { return };
+    let mut s = w.folk.scenes[k].clone();
+    let by = crate::text::upper_first(who);
+    s.handed = Some(who.to_string());
+    match s.kind {
+        Kind::Press | Kind::PressIntro => s.outcome.push(format!("{by} met the press.")),
+        Kind::Booster if super::backers::is_pass_test(&s) => hand_away(w, &mut s, None),
+        Kind::Booster
+        | Kind::Parents
+        | Kind::ParentCall
+        | Kind::OldCoach
+        | Kind::StarPower
+        | Kind::Proposal
+        | Kind::TeamMeeting => s.outcome.push(format!("{by} covered it while you're out.")),
+        // Your staff's own routine, at no cost.
+        Kind::Recruiting | Kind::FlightRisks | Kind::Trainer => super::takeover::settle(w, &mut s),
+        _ => hand_away(w, &mut s, None),
+    }
+    s.done = true;
+    s.picks.clear();
+    clear_mark(w, &s);
+    log_scene(w, &s);
+    if let Some(slot) = w.folk.scenes.iter_mut().find(|x| x.id == id) {
+        *slot = s;
+    }
+}
+
+/// Your staff plays a meeting the way they would: with `aim` when you
+/// picked one, else your standing order.
+fn hand_away(w: &mut World, s: &mut Scene, aim: Option<super::aim::Aim>) {
+    s.aim = super::aim::for_hand(w, s, aim);
+    if !s.opened {
+        s.opened = true;
+        // A recruit talk you never opened is your staff's alone: opening it
+        // would put his first question and the news on your own file.
+        if !s.kind.is_pitch() {
+            dispatch_open(w, s);
+        }
+    }
+    // What he would have said as it opened is on the record of how your
+    // staff played it.
+    s.release_held();
+    dispatch_hand(w, s);
+    // Your staff's meeting teaches you nothing.
+    crate::world::ten::growth::handed(w, s.id);
 }
 
 /// Takes a meeting's line off the calendar: it moved, or it won't be held.
