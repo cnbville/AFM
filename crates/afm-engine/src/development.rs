@@ -704,23 +704,41 @@ pub(crate) fn pro_lesson(p: &Player, position: Position, level: Level, opened: b
 /// and 1.2 of 100 Pro Bowlers went undrafted, real 6.2
 /// (`data/real-world/undrafted_breakouts.json`,
 /// `docs/trials/undrafted-stars-standard.md`). Proposed, not confirmed.
-const PRO_STAKES: f64 = 2.0;
+const PRO_STAKES: f64 = 1.4;
 
 /// The usual pro's work ethic, which `pro_year` reads a man against.
 /// Measured over the pros of six classes.
 pub(crate) const USUAL_PRO_ETHIC: f64 = 13.3;
 
+/// The usual pro's competitiveness, measured with it.
+const USUAL_PRO_FIGHT: f64 = 10.2;
+
 /// How much a knack for a kind of craft (`progression::knack`) counts in a
 /// pro's year: the hidden gift that only shows once he works at it with
 /// pros, for that craft alone.
-const PRO_KNACK: f64 = 0.5;
+const PRO_KNACK: f64 = 0.35;
 
 /// The spread of what a year does to a pro that nobody could have told.
-const PRO_LUCK: f64 = 0.6;
+const PRO_LUCK: f64 = 0.4;
 
-/// What the usual pro gives back of it a year. The men who rise stay and the
-/// men who fall leave, so without it the league gets better than it was.
-const PRO_KEEPS_UP: f64 = 0.2;
+/// The chance a year that the game slows down for a pro: he gets it, and is
+/// another player from then on. Stars out of the late rounds and from the
+/// street are made this way, not by a little more each year: with even
+/// years alone they start as often as real ones and never reach the top.
+/// The dice of `develop_season` had such years, and results took them from
+/// the skills they test (`results::Dice::Replaced`). His work and how he
+/// competes move it as they move a breakout's chance.
+const PRO_CLICK: f64 = 0.0165;
+
+/// What it is worth to him in all, on `pro_year`'s scale, give or take 40%,
+/// and how it comes over that year and the two after it.
+const PRO_CLICK_SIZE: f64 = 8.0;
+const PRO_CLICK_COMES: [f64; 3] = [0.5, 0.3, 0.2];
+
+/// What the usual pro gives back of it a year: what the clicks come to for
+/// everybody, and what keeps the league as good as it was, since the men who
+/// rise stay and the men who fall leave.
+const PRO_KEEPS_UP: f64 = 0.6;
 
 /// The share of an overall that is craft and reads at the usual position
 /// (`craft_share`).
@@ -738,17 +756,38 @@ pub(crate) fn craft_share(position: Position) -> f64 {
 /// is (`craft_open`).
 const PRO_SETTLES: f64 = 4.0;
 
-/// A pro's year in a standard career beside the usual pro's: what sets him
-/// apart, and luck. It moves his craft and his reads both ways, never his
-/// body. His snaps already count in how fast he grows. On its own stream:
-/// no other draw moves.
-fn pro_year(p: &Player, ctx: &SeasonContext, takes: f64, situation: f64) -> (f64, f64) {
+/// A pro's year in a standard career beside the usual pro's.
+struct ProYear {
+    /// What sets him apart from the usual one.
+    own: f64,
+    /// The year's luck.
+    luck: f64,
+    /// What the game slowing down for him brings this year (`PRO_CLICK`).
+    click: f64,
+    /// Whether this is the year it happened.
+    clicked: bool,
+}
+
+/// A pro's year in a standard career. It moves his craft and his reads both
+/// ways, never his body. His snaps already count in how fast he grows. On
+/// its own streams: no other draw moves.
+fn pro_year(p: &Player, ctx: &SeasonContext, takes: f64, situation: f64) -> ProYear {
     let work = (p.personality.work_ethic - USUAL_PRO_ETHIC) / 10.0 * 0.75;
     let coached = (takes - 10.0) / 10.0 * 0.25 * ((ctx.coaching - 10.0) / 10.0 + 0.5);
     let mood = 0.1 * clamp(ctx.morale, -1.5, 1.5);
     let own = PRO_STAKES * (work + coached + 0.25 * situation + mood) - PRO_KEEPS_UP;
     let mut r = Rng::new(p.id.wrapping_mul(0x9E37_79B9) ^ p.age.wrapping_mul(0x0100_0193) ^ 0x50_52_4F);
-    (own, r.normal(0.0, PRO_LUCK))
+    let seasons = p.history.iter().filter(|h| h.level == Level::NFL).count();
+    let click = (0..=seasons as u32).zip(PRO_CLICK_COMES).map(|(ago, share)| pro_click(p, p.age - ago) * share).sum();
+    ProYear { own, luck: r.normal(0.0, PRO_LUCK), click, clicked: pro_click(p, p.age) > 0.0 }
+}
+
+/// What it is worth in all if the game slows down for him at this age, else 0:
+/// the same answer whenever it is asked, so a year can read the ones before.
+fn pro_click(p: &Player, age: u32) -> f64 {
+    let mut r = Rng::new(p.id.wrapping_mul(0x85EB_CA6B) ^ age.wrapping_mul(0x0100_0193) ^ 0x434C_4B);
+    let lean = (p.personality.work_ethic - USUAL_PRO_ETHIC + p.personality.competitiveness - USUAL_PRO_FIGHT) * 0.05;
+    if r.chance(PRO_CLICK * clamp(1.0 + lean, 0.3, 2.0)) { PRO_CLICK_SIZE * r.range(0.6, 1.4) } else { 0.0 }
 }
 
 /// What his knack for a skill's kind of craft adds to his pro year, on the
@@ -1130,9 +1169,11 @@ pub struct GrowthWhy {
     /// Ceiling points earned by veteran learning (summed).
     pub veteran_learned: f64,
     /// A standard career's pro: what sets him apart from the usual one this
-    /// year, and the year's luck (`pro_year`).
+    /// year, the year's luck, and what the game slowing down for him
+    /// brought (`pro_year`).
     pub pro_own: f64,
     pub pro_luck: f64,
+    pub pro_click: f64,
     pub coaching_boost: f64,
     /// The strength staff's boost on the physical attributes' growth, and
     /// its extra move on their ceilings (minor bug 302).
@@ -1737,16 +1778,19 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             player.attributes.add(key, learned * 0.8);
         }
     }
+    let mut clicked = false;
     if ctx.level == Level::NFL && !open && ctx.trouble.is_none() {
-        let (own, luck) = pro_year(player, ctx, takes, situation);
-        why.pro_own = own;
-        why.pro_luck = luck;
+        let year = pro_year(player, ctx, takes, situation);
+        why.pro_own = year.own;
+        why.pro_luck = year.luck;
+        why.pro_click = year.click;
+        clicked = year.clicked && craft_open(position, player.longevity, Attr::FootballIq, age) >= 0.5;
         let by_craft = USUAL_CRAFT / craft_share(position);
         for key in Attr::ALL {
             if key.fades_with_body() || unrelated(position, key, false) {
                 continue;
             }
-            let moved = (own + pro_knack(player, key) + luck)
+            let moved = (year.own + pro_knack(player, key) + year.luck + year.click)
                 * 1.7
                 * by_craft
                 * craft_open(position, player.longevity, key, age);
@@ -1784,6 +1828,10 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     why.room_closed = crate::progression::everyday(player, room_coaching, ctx.level, pt, ctx.trouble.is_some());
     why.room_breakout =
         crate::progression::breakout(player, ctx.level, events.has(Ev::Breakout), breakout_mean, tested);
+    // The year the game slowed down for a pro reads as what it is on his page.
+    if clicked {
+        events.add(Ev::Breakout);
+    }
     // His skill project's year (design items 9-11): its ceiling, a click.
     let project = crate::progression::project_year(player, ctx.coaching, ctx.level, ctx.trouble.is_some());
     why.project_lift = project.lift;

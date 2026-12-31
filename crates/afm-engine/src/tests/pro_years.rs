@@ -92,3 +92,32 @@ fn craft_stays_open_by_position() {
     let at = |p| craft_open(p, 0.0, Attr::FootballIq, 29.0);
     assert!(at(Position::RB) <= at(Position::WR) && at(Position::WR) <= at(Position::OT));
 }
+
+#[test]
+fn for_some_the_game_slows_down() {
+    let men: Vec<Player> =
+        [Position::WR, Position::CB, Position::IOL].into_iter().flat_map(|p| rookies(p, 400)).collect();
+    let (mut seasons, mut years, mut late) = (0, 0, 0);
+    let mut leaps = Vec::new();
+    for p in &men {
+        let (mut p, mut rng) = (p.clone(), Rng::new(p.id));
+        let mut last = 0.0;
+        for n in 0..5 {
+            let before = p.overall();
+            develop_season(&mut p, &SeasonContext::new(Level::NFL, 12.0, PlayingTime::Backup), &mut rng);
+            let why = take_why().unwrap();
+            seasons += 1;
+            if why.pro_click > last + 1.0 {
+                years += 1;
+                late += usize::from(n > 0);
+                leaps.push(p.overall() - before);
+            }
+            last = why.pro_click;
+        }
+    }
+    let share = 100.0 * years as f64 / seasons as f64;
+    println!("{share:.1} of 100 seasons, {:+.1} that year", mean(&leaps));
+    assert!((0.8..3.0).contains(&share), "one or two of 100 pros a year: {share:.1}");
+    assert!(late > years / 2, "in any of his first seasons");
+    assert!(mean(&leaps) > 2.5, "{:.1}", mean(&leaps));
+}

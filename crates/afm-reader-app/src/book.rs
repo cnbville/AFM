@@ -225,6 +225,7 @@ const PACKED_COLS: &[(&str, &[Packed])] = &[(
         ("drew.drive_setback", "setback", "The drive's setback part (injury, trouble)."),
         ("drew.pro_own", "pro_own", "A pro's year in a standard career: what sets him apart from the usual pro."),
         ("drew.pro_luck", "pro_luck", "A pro's year in a standard career: its luck."),
+        ("drew.pro_click", "pro_click", "A pro's year in a standard career: the game slowing down for him."),
         ("drew.injury", "injury", "An injury rolled in this step, if any."),
     ],
 )];
