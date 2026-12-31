@@ -1,0 +1,31 @@
+{
+ "source": "nflverse player stats and players, 1999-2025, regular season; written by scripts/best_season.py",
+ "QB": {
+  "read": "expected points a dropback, 150 or more a season",
+  "men": 101,
+  "age in the best season, mean": 26.5,
+  "median": 26.0,
+  "middle of those seasons": 26.9
+ },
+ "RB": {
+  "read": "yards a carry, 80 or more a season",
+  "men": 181,
+  "age in the best season, mean": 24.3,
+  "median": 24.0,
+  "middle of those seasons": 25.2
+ },
+ "WR": {
+  "read": "receiving yards, 30 or more a season",
+  "men": 276,
+  "age in the best season, mean": 25.4,
+  "median": 25.0,
+  "middle of those seasons": 25.7
+ },
+ "TE": {
+  "read": "receiving yards, 20 or more a season",
+  "men": 146,
+  "age in the best season, mean": 25.9,
+  "median": 25.0,
+  "middle of those seasons": 26.3
+ }
+}

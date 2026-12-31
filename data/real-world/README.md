@@ -694,6 +694,13 @@ Checks that differ from the code (results-changing, so not changed here): Christ
 - Read by `tools/nfl/quarterbacks.py` beside a world's quarterbacks (the Draft check workflow, `check` on `quarterbacks`).
 - Gaps: men who lose their job stop throwing, so the fade is read on the ones who kept it.
 
+### best_season.json (at what age men have their best season)
+
+- Made by `scripts/best_season.py` (its head names the downloads) on 2026-12-31: nflverse's player stats and players, regular seasons 1999-2025. Quarterbacks, backs, receivers and tight ends who came in from 1999 on, played four seasons or more and have three with enough work: the age on 1 September of the season furthest over the league's average.
+- What it shows: quarterbacks 26.5 on average, backs 24.3, receivers 25.4, tight ends 25.9, each a little before the middle of those seasons.
+- Read by `national_class.rs`, `peaks_at_realistic_ages_by_position`.
+- Gaps: one season's numbers carry luck, which pulls the best season toward the middle of a career. Active men are in it. No linemen or defenders, who have no such number.
+
 ### draft_years_out.json (how long after high school men are drafted)
 
 - Made by `scripts/draft_years_out.py` on 2026-12-27: nflverse's draft picks and birth dates matched to 247Sports' signing classes of 2013-2024 (sportsdataverse). About 90 in 100 drafted men are found from the 2018 draft on, 64 in 2017, whose fifth-year men left high school before the first class read.
