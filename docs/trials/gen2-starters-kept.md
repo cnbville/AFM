@@ -2,6 +2,8 @@
 
 2026-12-31, by Claude under Cain's proxy. Every size here is the standard careers' own and **proposed, not confirmed**.
 
+**In short:** NFL clubs in open careers now keep 68.4 of 100 starters a season, 66.1 before, real 71.6. The gap was men of 30 and older, and they are close to real now: 30 to 32 went from 39 to 53 (real 55), 33 and up from 27 to 46 (real 52). The cause was a club taking an older man's years off his price twice. What is left of the gap is young starters who change clubs after three seasons. Standard careers don't change.
+
 ## The question
 In an open (Gen 2) career NFL clubs kept 66 of 100 starters from one season to the next. Real clubs keep 72 (`docs/trials/gen2-fine-tuning-2.md`). A starter is a man on the field for half of his side's snaps or more. Kept means he is with the same club next season.
 
@@ -62,14 +64,64 @@ The same spring (2029) played again with each rule changed, kept in 100 (seed 42
 | real | 72 | 55 | 52 |
 
 ## The fix
-Nothing new was built. An open career now runs the standard careers' three rules:
+Nothing new was built. An open career now runs two of the standard careers' three rules:
 - `market::worth_clean`: an older man's years count once.
 - `market::agent_read`, `market_day`, `resign_talks`: his agent asks what the other clubs would pay.
-- `pro::goes_on`: he walks away by his place in the league. In an open career quarterbacks do too. A standard career's quarterback still goes by his rating, as before.
+
+Retirement stays as it was. It was tried first and taken out again, see below.
 
 A standard career doesn't change: one spring with NFL games on the old and the new build gave the same 703 starters, line for line.
 
 ## Full worlds
+Four worlds each (seeds 421, 431, 451, 651, luck 203, twelve drafts, college and NFL games played), read over 2031 to 2037. "First try" is all three rules, "built" is the two that stayed.
 
-Four full worlds are playing; their read comes before this merges.
+| Kept with the same club, in 100 | Real | Before | First try | Built |
+|---|---|---|---|---|
+| All starters | 71.6 | 66.1 | 68.3 | **68.4** |
+| ... to 26 | 80.7 | 80.5 | 78.3 | 78.7 |
+| ... 27 to 29 | 66.7 | 64.5 | 64.8 | 64.5 |
+| ... 30 to 32 | 54.7 | 38.9 | 55.9 | **53.3** |
+| ... 33 and up | 52.3 | 26.8 | 48.0 | **45.8** |
+| With another club instead | 21.5 | 26.2 | 25.8 | 24.0 |
+| With no club | 7.0 | 7.7 | 6.0 | 7.6 |
 
+The four built worlds gave 68.3, 68.8, 68.3 and 68.2, so the gain is not luck.
+
+By position, real / before / built: QB 75 / 64 / 69, RB 78 / 65 / 67, WR 70 / 74 / 75, TE 78 / 65 / 73, OT 77 / 65 / 68, IOL 68 / 69 / 70, front seven 73 / 64 / 66, CB 69 / 64 / 64, S 67 / 66 / 67.
+
+**Why retirement stays as it was.** The first try kept the most old men, but put too many of them on the field. Snaps by men of 31 and older, in 100:
+
+| | Real | Before | First try | Built |
+|---|---|---|---|---|
+| QB | 32.3 | 31.5 | 29.3 | 29.5 |
+| RB | 4.9 | 3.2 | 6.5 | 4.1 |
+| WR | 8.6 | 8.0 | 11.8 | 9.0 |
+| TE | 13.4 | 11.3 | 14.5 | 12.5 |
+| OT | 15.3 | 14.0 | 15.2 | 15.3 |
+| IOL | 13.8 | 15.0 | 16.2 | 16.2 |
+| EDGE | 11.9 | 12.7 | 18.0 | 12.9 |
+| DT | 12.6 | 12.1 | 14.9 | 12.7 |
+| LB | 11.3 | 10.9 | 15.7 | 12.7 |
+| CB | 7.2 | 7.7 | 12.6 | 9.5 |
+| S | 11.0 | 9.9 | 15.0 | 11.5 |
+
+At edge, linebacker, corner, safety and receiver a man past 31 is too good beside a man of 26 to 28. Early retirement hides that. The learning and fading there has to be right first; then he can retire by his job.
+
+What else moved, real / before / built:
+- NFL points a game 22.5 / 23.3 / 22.6. The average NFL man stays at 75 overall.
+- First-rounders who never start, in 100: 7.3 / 10.9 / 11.9 (896 men, so about 1 either way is luck).
+- Undrafted men among the starters, in 100: 13.3 / 15.5 / 16.3.
+- First-rounders drafted at a place that is already filled, in 100: 21.7 / 25.9 / 29.9. This got worse: a club that keeps its veteran still drafts over him.
+
+## What is left
+- **Young starters change clubs too often after three seasons.** 78 of 100 are kept from year three to four, real 86. It was 81 before.
+- **Men past 31 are too good at five positions**, see above. Until that is right, a man of 33 and up still ends without a club a little too often (29 of 100, real 24).
+- **Round one at filled places**, 30 of 100, real 22.
+- **Corners past 31** play 9.5 of 100 snaps, real 7.2, and the inside line 16.2, real 13.8.
+- **Open careers still have one pay scale for every man at a position.** #1780 changed that for standard careers only.
+
+## Runs
+- Before: the built runs of `gen2-fine-tuning-2.md` (52814451470, 52814454869, 52814458601, 52814461815), read by 52865211506.
+- First try: 52895202411, 52895204384, 52895206482, 52895208438, read by 52976343142.
+- Built: 52940101296, 52940103957, 52940106766, 52940109448, read by 52990430265.
+- The "before" worlds are a few merges older than the others (#1740, #1742 and #1743 came in between). All of them were played before today's later merges, among them #1757 (big extensions), #1795 (juniors) and #1782 (who lasts).
