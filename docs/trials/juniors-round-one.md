@@ -30,12 +30,12 @@ One rule was moved: how much his own hours count, by college year. It is a power
 | College year | 1 | 2 | 3 | 4 | 5 |
 | --- | --- | --- | --- | --- | --- |
 | Today | 1 | 1 | 1 | 1 | 1 |
-| First size | 1.3 | 1.3 | 1 | 0.4 | 0.2 |
-| **Second size, proposed** | **1.6** | **1.6** | **1.2** | **0.5** | **0.2** |
+| First size | 1.3 | 1 | 0.4 | 0.2 | 0.2 |
+| **Second size, proposed** | **1.6** | **1.2** | **0.5** | **0.2** | **0.2** |
 
-For a man whose hours are worth 1.4 times the usual man's: 1.71 times in his first two years, 1.50 in the third, 1.18 in the fourth, 1.07 in the fifth. In football words: extra work makes the most of a raw freshman, and a fifth-year senior has most of what extra work can give.
+For a man whose hours are worth 1.4 times the usual man's: 1.71 times in his first year, 1.50 in the second, 1.18 in the third, 1.07 after it. In football words: extra work makes the most of a raw freshman, and an upperclassman has most of what extra work can give.
 
-**D17 (his own plays are the main source of growth) holds.** Which skills grow is still set by what he plays, in games and in practice, and what games teach him never counted his own hours (`training/instruction.rs`, `skill_week`). The hours only speed up what he learns in practice. In his fourth and fifth year his plays decide more than today, because the hours decide less; in his first two the hours decide more.
+**D17 (his own plays are the main source of growth) holds.** Which skills grow is still set by what he plays, in games and in practice, and what games teach him never counted his own hours (`training/instruction.rs`, `skill_week`). The hours only speed up what he learns in practice. From his third year on his plays decide more than today, because the hours decide less; in his first two the hours decide more.
 
 Ten sizes ran on whole classes first (250,000 boys, three seeds each). Taking the hours down late without giving more early cost the NFL's level and the rookies. A lift by rating (less for the already good) did nearly nothing.
 
@@ -92,7 +92,7 @@ By position, third-year men in 100 first-rounders (a position is 7 to 60 men a w
 
 ## Proposed, not confirmed
 
-**In Open development careers, a man's own extra work counts more in his first college years and less in his last ones: 1.6, 1.6, 1.2, 0.5, 0.2 by college year.** Two attempts were made, as agreed, and this is the better one.
+**In Open development careers, a man's own extra work counts more in his first college years and less from his third on: 1.6, 1.2, 0.5, 0.2, 0.2 by college year.** (The first version of this report named the years one too early: the code counts a man's age while the year plays, 19 for a true freshman. The worlds and their numbers are the same.) Two attempts were made, as agreed, and this is the better one.
 
 The code of both trials is kept as a patch in the project folder (`afm/gen2/finetune/juniors/trial.patch`: one function, `own_on` in `training/hours.rs`, read where practice, second spots and the forecast use his hours). The worlds ran before PR 1744 came in, so a build plays them once more on that day's main.
 

@@ -7,7 +7,8 @@
 //!
 //! Twice the typical man's hours teach him 41% more and half of them 29%
 //! less (`worth`), which puts about 20% between two typical pros, 30%
-//! in college and about 6% in high school (`SHOWS`). The
+//! in college and about 6% in high school (`SHOWS`); at college they count
+//! for more in his first years and less in his last (`pays`). The
 //! NCAA's 2025 GOALS study has FBS players at 45 hours a week on their
 //! sport against the 20 a staff may run, most of the rest games, travel and
 //! treatment; Kyler Murray's 2022 contract asked for four hours of film on
@@ -24,7 +25,7 @@ use crate::attributes::Attr;
 use crate::calendar::Date;
 use crate::calendar::text::date_text;
 use crate::game::rules::{TRAIT_STEP, trait_norm};
-use crate::player::{Level, Personality, Trait};
+use crate::player::{Level, Personality, Player, Trait};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::same::Same;
 use crate::world::folk::Team;
@@ -53,6 +54,37 @@ const LEAST: f64 = 0.1;
 /// own), into what they are worth to what he learns.
 pub fn worth(hours: f64) -> f64 {
     (hours.clamp(LEAST.same_ln(), MOST.same_ln()) / 2.0).same_exp()
+}
+
+/// How much his own hours count at college, by his age while the year plays
+/// (18 or younger to 23 or older; a true freshman's is 19): the power on what
+/// they are worth, 1 as they stand. So 1.6 in his first college year, 1.2 in
+/// his second, 0.5 in his third and 0.2 after it. A raw freshman has the most
+/// to win from extra work, and an old hand has most of what it can give. In
+/// high school and in the NFL they count as they stand, and what his games
+/// teach him never counts them.
+///
+/// At 1 every year the hardest workers' edge was paid again each year and
+/// never closed: the best 15 men at a spot still gained 3.0 points in their
+/// fourth year and 2.5 in their fifth (2.3 and 2.0 in a standard career), so
+/// older men filled the first round (`docs/trials/juniors-round-one.md`).
+/// The coordinator's pick on the night of 2026-12-31 in Cain's place, his to
+/// change: proposed, not confirmed. All 1 takes it back.
+const PAYS: [f64; 6] = [1.6, 1.6, 1.2, 0.5, 0.2, 0.2];
+
+/// What his own hours, worth `own` beside the usual man's, add to what he
+/// learns at `age` and `level` (`PAYS`). The usual man's stay at 1.
+pub fn pays(own: f64, age: u32, level: Level) -> f64 {
+    match tier_of(level) {
+        Tier::College => own.same_powf(PAYS[(age.clamp(18, 23) - 18) as usize]),
+        Tier::High | Tier::Pro => own,
+    }
+}
+
+/// What a man's own hours are worth to what he learns this year, for his
+/// page.
+pub fn teaches(p: &Player, own: &Own) -> f64 {
+    pays(own.worth(), p.train.age_now(), p.train.level())
 }
 
 /// How far his makeup shows in his hours, by `Tier`. A boy lives at home, his
