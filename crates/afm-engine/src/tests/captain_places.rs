@@ -13,7 +13,7 @@ use crate::world::{Stage, World, college};
 
 /// Your program at camp with its captains voted, then the season's third
 /// Monday, with its schedule in front of it.
-fn season(strict: bool) -> (World, usize, Vec<usize>) {
+pub(super) fn season(strict: bool) -> (World, usize, Vec<usize>) {
     let (mut w, p, v) = room(12, strict);
     // Both sides of the ball: even men defend, odd men play receiver.
     for (k, &i) in v.iter().enumerate() {
@@ -32,21 +32,21 @@ fn season(strict: bool) -> (World, usize, Vec<usize>) {
 }
 
 /// He leaves the team.
-fn go(w: &mut World, p: usize, i: usize) {
+pub(super) fn go(w: &mut World, p: usize, i: usize) {
     w.programs[p].roster.retain(|&j| j != i);
     w.people[i].college = None;
 }
 
-fn caps(w: &World, p: usize) -> Vec<usize> {
+pub(super) fn caps(w: &World, p: usize) -> Vec<usize> {
     w.programs[p].captains.clone()
 }
 
 /// Another program's room: the seat moves off it.
-fn not_mine(w: &mut World) {
+pub(super) fn not_mine(w: &mut World) {
     w.seat = None;
 }
 
-fn meeting(w: &World) -> Option<u32> {
+pub(super) fn meeting(w: &World) -> Option<u32> {
     w.folk.scenes.iter().find(|s| s.kind == Kind::Captains && !s.done).map(|s| s.id)
 }
 

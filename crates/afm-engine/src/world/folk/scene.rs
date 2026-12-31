@@ -931,7 +931,7 @@ pub fn takes_typed(s: &Scene) -> bool {
 /// Whether landing on this pick from a typed line asks first: the pick is
 /// marked final, or the core's table lists it (`finals`).
 pub fn asks_first(s: &Scene, p: &Pick) -> bool {
-    p.kind == PickKind::Final || super::finals::is_final(s.kind, p.code)
+    p.kind == PickKind::Final || super::finals::is_final(s.kind, p.code) || super::captain::taken::armed(s, p.code)
 }
 
 /// A typed line (live talks, the core): it lands on one of the options the

@@ -842,8 +842,16 @@ fn land(w: &mut World, k: usize, verdict: super::promise::Verdict, d: Date) {
                 w.folk.promises[k].released = true;
                 if holds <= 0.0 {
                     w.folk.promises[k].kept = Some(true);
+                    let lost = matches!(p.to, PromiseTo::Player(id) if p.kind == PromiseKind::Captain
+                        && p.terms.cond == super::promise::Cond::None
+                        && super::captain::taken::fair(w, id));
+                    let why = if lost {
+                        "lost the captaincy over what he did, which ends"
+                    } else {
+                        "missed the condition on"
+                    };
                     let text = format!(
-                        "{} missed the condition on the promise of {} you made on {}: you're released.",
+                        "{} {why} the promise of {} you made on {}: you're released.",
                         p.who,
                         p.words(),
                         date_text(p.made)

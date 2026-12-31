@@ -665,6 +665,10 @@ pub struct Folk {
     /// Your team's captain places that opened this season (`captain::day`).
     #[serde(default, skip_serializing_if = "captain::Book::is_empty")]
     pub captains: captain::Book,
+    /// Captaincies taken away for misconduct and not back yet
+    /// (`captain::taken`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub taken: Vec<captain::taken::Taken>,
     /// Your standing order for a stay-or-go talk handed on without the
     /// sheet (sanity check J12, `aim`): keep him unless you set another.
     #[serde(default, skip_serializing_if = "aim::Aim::is_keep")]

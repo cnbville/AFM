@@ -197,6 +197,7 @@ fn the_same_cut_lands_by_the_reasons_each_person_sees() {
         response: Response::Running,
         star: false,
         held: 0,
+        captain: 0,
     });
     w.today = today.add(5);
     let quiet = reasons::weigh(&w, &p, i, w.today);

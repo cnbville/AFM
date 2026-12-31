@@ -17,6 +17,7 @@
 //! Which meetings and answers are listed is Claude's call, proposed, not
 //! confirmed.
 
+use crate::world::folk::captain::taken;
 use crate::world::folk::scene::{Kind, Pick, Scene};
 
 /// The ear's action that gives one of the meeting's own answers (its value
@@ -26,7 +27,7 @@ pub const CALL: &str = "meeting_call";
 /// Each meeting's own answers that no other word of the ear reaches. Picks
 /// that only file the meeting ("Noted.") are left out: ending the talk does
 /// the same. The codes repeat across kinds, so a code alone is never enough.
-const CALLS: [(Kind, &[u32]); 12] = [
+const CALLS: [(Kind, &[u32]); 14] = [
     // A young starter (do it, a rotation, no), a man to rest (rest him, he
     // plays), who plays in the last game (rest them, a series or two, play
     // to win).
@@ -51,6 +52,11 @@ const CALLS: [(Kind, &[u32]); 12] = [
     (Kind::SecondOpinion, &[701]),
     // The veterans' rookie rituals.
     (Kind::Ritual, &[600, 601, 602]),
+    // A captain who broke a rule: his captaincy for a game or the season,
+    // that alone, or leave it to him.
+    (Kind::Discipline, &[taken::GAME, taken::SEASON, taken::ALONE, taken::LEAVE]),
+    // The captains ask for a man who lost it.
+    (Kind::Captains, &[taken::BACK, taken::NOT_YET, taken::NOT_THIS_SEASON]),
 ];
 
 /// The meeting's own answers your line can give now, in the meeting's order:
