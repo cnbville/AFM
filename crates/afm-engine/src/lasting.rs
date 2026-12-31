@@ -106,6 +106,14 @@ pub fn build(p: &Player) -> f64 {
     HEAVY[p.position.index()] * (p.body.weight - usual) / spread
 }
 
+/// A boy who stands in for the usual man at his position, whatever he weighs
+/// (`progression::fit_drift`): his luck takes up what his build gives. Most
+/// boys never weigh what a pro does, and read as they are they would last
+/// longer than the pros the fit is for.
+pub(crate) fn stand_in(p: &mut Player, luck: f64) {
+    p.longevity = luck - build(p) / BORN;
+}
+
 /// His major injuries since high school.
 pub fn major_injuries(p: &Player) -> usize {
     p.history.iter().filter(|h| h.level != Level::HS && h.events.has(DevelopmentEvent::MajorInjury)).count()

@@ -34,6 +34,8 @@ Six national classes (250,000 boys each) in each kind of career, read the same w
 
 **Tried and changed.** At first a man's habits were read beside the usual man of his level, college included, and he took what they gave him into the NFL. In Open careers only hard workers get that far, so every pro lasted 0.3 years longer than before. Read beside other pros it was still 0.2 at 27 and more later, since careless men wash out young. Now a man is read beside the pros of 26 and older at his position.
 
+**A side effect, fixed.** A standard career's skill limits are read beside how the usual man's body changes to 30 (`limit_tables.csv`), and that table was drawn from boys who mostly never weigh what a pro does. Light men last longer now, so the table's safeties of 28 were 2 points of speed fresher than before and every real one read as slow for his age. The table's boys now stand in for the usual pro, and it is back within a tenth of a point on average.
+
 ## Classes after
 
 24 national classes of 250,000 boys each, the old rules beside the new, the same boys' luck.
