@@ -1,6 +1,6 @@
 # Match engine: how it works today
 
-A safety's gain on the league's third corners in an Open career's fight for the fifth and sixth back's job (`flow::thirds_ahead`, `lineup`) over main 7b332159 on 2026-12-31, before it merged.
+A safety's gain on the league's third corners in an Open career's fight for a corner's place (`flow::thirds_ahead`, `lineup`, `staff_depth_chart`) over main c1496fa on 2026-12-31, before it merged.
 Throws near the goal (routes run to the goal line, `to_goal_line`; the end line's sit in zone too, `END_LINE_SIT`; giving a play up sooner there, `POINTS_SAFE`, `POINTS_AWAY`; and the boot's passer, `BOOT_EYES`; the red zone throws lane) checked over main 2c01c16 on 2026-12-31, before it merged.
 
 The short field (how deep safeties, zone corners and deep zones stand and come near the goal, routes that shorten there, and the passer's wait before a tight window; `game/scrimmage.rs`, `room_behind`, `STAND_ROOM`, `FIT_ROOM`, `short_field`, `TRUST_FROM`; the red zone lane) checked over main 128f256 on 2026-12-30, before it merged.

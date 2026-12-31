@@ -12,6 +12,7 @@ use crate::game::{GameSetup, league_men, play_game, third_backs};
 use crate::player::Level;
 use crate::positions::Position;
 use crate::same::Same;
+use crate::spots::base_spots;
 
 const LEVEL: Level = Level::NFL;
 
@@ -75,6 +76,10 @@ fn safeties_who_all_grew_dont_take_the_corners_place() {
         for v in &mut p.spot_r {
             *v += 5.0;
         }
+        // Years behind the corners: he is on their list at no cost.
+        for s in base_spots(Position::CB) {
+            p.spots_played |= s.bit();
+        }
     }
     let refs: Vec<&GameTeam> = teams.iter().collect();
     let now = third_backs(&refs);
@@ -89,7 +94,7 @@ fn safeties_who_all_grew_dont_take_the_corners_place() {
     let own = with(men);
     assert!(raw > before + 0.1, "by the ratings alone they take more places: {before:.2} then {raw:.2}");
     assert!(
-        own - before < 0.4 * (raw - before),
+        own - before < 0.25 * (raw - before),
         "beside their own league they don't: {before:.2}, {raw:.2} then {own:.2}"
     );
 }

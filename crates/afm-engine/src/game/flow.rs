@@ -12751,7 +12751,7 @@ pub fn third_backs(teams: &[&GameTeam]) -> [f64; 3] {
 /// career starts (`third_backs`): the league `FLEX_COVER` keeps at the real
 /// number of safeties and corners on the field (2.15 and 2.70 a club, real
 /// 2.14 and 2.69). The mean of four full worlds. Proposed, not confirmed.
-const THIRDS_SIZED: [f64; 3] = [-1.7, 2.5, -99.0];
+const THIRDS_SIZED: [f64; 3] = [-1.7, 2.5, -6.1];
 
 /// What a league's third safeties have gained on its third corners since the
 /// packages were sized (`LeagueMen::thirds`). The bare ratings put a third
