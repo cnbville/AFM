@@ -2283,9 +2283,12 @@ const SHED_RUNNER: f64 = 1.0;
 /// (`scrimmage.rs`, `FIT_BACK`). Sized with the backs' fits so runs gain
 /// what they did: at 3.0 world seed 659's NFL clubs gain 4.44 a carry on
 /// their backs' designed runs with linemen and edges making 36.9% of the
-/// first tackles, at 4.0 4.35 and 37.5% (real 4.36 and 41.1%). Proposed,
-/// not confirmed.
-const SHED_LINE: f64 = 3.0;
+/// first tackles, at 4.0 4.35 and 37.5% (real 4.36 and 41.1%). 1.6 since
+/// runners pick up speed as real ones do (`PUSH_CARRY`): a slower runner is
+/// beside each blocked man for longer, so at 3.0 the line took him down for
+/// 1 to 3 yards too often (39.4% of NFL runs, real 37.1; 4.43 yards a
+/// carry, real 4.51). Proposed, not confirmed.
+const SHED_LINE: f64 = 1.6;
 /// Where a run block starts, w (minor bug 253; -0.4 before): the blocker
 /// further ahead, so a lineman who makes the stop does it 2.3 yards on
 /// (real 2.5; 2.0 before). On the NFL test rosters with the force fit
@@ -2518,9 +2521,8 @@ const PUSH_UNDER_AT: (f64, f64) = (4.0, 14.0);
 /// and behind him.
 const PUSH_COVER: (f64, f64) = (0.85, 0.6);
 /// The tackler's miss before anything about the two men and the angle, on
-/// the logit, on a scrimmage down and on a kick (-3.0 for both while runners
-/// came at him faster than real ones do). Proposed, not confirmed.
-const MISS: (f64, f64) = (-2.75, -2.9);
+/// the logit, on a scrimmage down and on a kick. Proposed, not confirmed.
+const MISS: (f64, f64) = (-3.0, -2.9);
 /// Both men's momentum to the hit's force: 0.5 before runners and tacklers
 /// came at real speeds, a little more now, so the typical hit weighs what
 /// `hit_scale`, `FUMBLE_FORCE` and the injuries were sized on.
