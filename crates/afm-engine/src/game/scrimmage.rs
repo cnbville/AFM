@@ -820,14 +820,14 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         slot_of.push(None);
     }
     let off_n = agents.len();
-    // The motion man is moving at the snap (topic 3): a jet man flat out
+    // The motion man is moving at the snap (topic 3): a jet man running
     // across the formation, an orbit man looping back the other way.
     let motion_man = f.motion_man().and_then(|r| role_of.iter().position(|x| *x == Some(r)));
     if let Some(m) = motion_man {
         let sgn = if f.strength > 0.0 { 1.0 } else { -1.0 };
         let vm = agents[m].vmax;
         agents[m].vel = match f.motion {
-            Motion::Jet => v2(0.0, -sgn * 0.85 * vm),
+            Motion::Jet => v2(0.0, -sgn * JET_SNAP * vm),
             Motion::Orbit => v2(0.0, sgn * 0.6 * vm),
             Motion::Across => v2(0.0, -sgn * 0.35 * vm),
             // The option's slotback runs at the play from his side.
@@ -1644,18 +1644,19 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 (RunConcept::TripleOption, _) => v2(los - 4.0, by + 1.3 * dir),
                 (RunConcept::Midline, _) => v2(los - 4.0, by + 0.6 * dir),
                 (RunConcept::RocketToss, _) => v2(los - 5.0, by + 2.0 * dir),
+                (RunConcept::Toss, _) => v2(los - TOSS_BACK, by + TOSS_OUT * dir),
                 (_, Backfield::UnderCenter) => v2(los - 4.0, by + 0.6 * dir),
                 (_, Backfield::Pistol) => v2(los - 4.6, by + 0.5 * dir),
                 (_, Backfield::Shotgun) => v2(los - 5.2, by + 0.4 * dir),
             };
             // When the ball is handed off. (Each was 0.4 s sooner: with the
             // press it put backs on the line 0.7 s before the real Next Gen
-            // time; the toss is still pitched at once. Proposed, not
+            // time; the toss, `TOSS_TIME`. Proposed, not
             // confirmed.)
             let mesh_t = match rc {
                 RunConcept::Sneak => 0.0,
                 RunConcept::Draw => 1.5,
-                RunConcept::Toss => 0.45,
+                RunConcept::Toss => TOSS_TIME,
                 RunConcept::RocketToss => 0.4,
                 // The fullback in the flexbone lines up right behind the
                 // quarterback and hits it at once.
@@ -1708,6 +1709,10 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     }
                 }
                 sim.agents[i].job = match r {
+                    ORole::QB if rc == RunConcept::Toss => {
+                        let q = sim.agents[qb].pos;
+                        Job::Fake { to: v2(q.x - 0.5, q.y + 0.8 * dir) }
+                    }
                     ORole::QB => Job::Fake { to: mesh },
                     ORole::RB => Job::Handoff { aim: aim_pt, mesh, at: mesh_t },
                     ORole::FB => Job::RunBlock { target: None, pull: false },
@@ -1784,6 +1789,11 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             }
             res.in_man = in_man(&sim, off_n);
             note_manned(&mut sim, off_n);
+            if rc == RunConcept::Toss
+                && let Some(rb) = find(ORole::RB)
+            {
+                sim.press = TOSS_PACE * sim.agents[rb].vmax;
+            }
             // The jet sweep: the motion man takes it on the run at the
             // quarterback; the back fakes the other way.
             if rc == RunConcept::JetSweep
@@ -1792,7 +1802,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 // The mesh sits on his path in front of the quarterback, who
                 // steps to meet him.
                 let (q, jp) = (sim.agents[qb].pos, sim.agents[m].pos);
-                sim.agents[m].job = Job::Handoff { aim: aim_pt, mesh: v2(jp.x + 0.2, q.y), at: 0.25 };
+                sim.agents[m].job = Job::Handoff { aim: aim_pt, mesh: v2(jp.x + 0.2, q.y), at: JET_TIME };
+                sim.press = JET_PACE * sim.agents[m].vmax;
                 sim.agents[qb].job = Job::Fake { to: v2(jp.x + 0.7, q.y) };
                 if let Some(rb) = find(ORole::RB) {
                     sim.agents[rb].job = Job::RunBlock { target: None, pull: false };
@@ -2188,22 +2199,42 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     // He times his path through the mesh and keeps moving.
                     let me = sim.agents[i].pos;
                     let d = me.dist(mesh);
-                    // A jet man arrives at full speed; a back times the mesh.
+                    // The jet man and the tail man arrive running; a back times
+                    // the mesh.
                     let jet_man = Some(i) == motion_man && matches!(f.motion, Motion::Jet | Motion::Tail);
                     let cap = if jet_man { 1.0 } else { 0.7 };
                     if t < at && d > 0.3 {
-                        let speed = (d / (at - t).max(DT)).min(sim.agents[i].vmax * cap);
-                        sim.steer(i, (mesh - me).norm().scale(if jet_man { sim.agents[i].vmax } else { speed }));
+                        let vm = sim.agents[i].vmax;
+                        let speed = if jet_man && f.motion == Motion::Jet {
+                            vm * (JET_SNAP + (JET_HAND - JET_SNAP) * t / at)
+                        } else if jet_man {
+                            vm
+                        } else if s.call.kind == PlayKind::Run(RunConcept::Toss) {
+                            (TOSS_CATCH * t / at).min(vm * 0.7).max((d / (at - t).max(DT)).min(3.0))
+                        } else {
+                            (d / (at - t).max(DT)).min(vm * cap)
+                        };
+                        sim.steer(i, (mesh - me).norm().scale(speed));
                     } else {
                         // Slow through the mesh (individual practice): his
                         // press to the line starts the flaw slower.
                         let slow = if jet_man { 0.0 } else { 0.012 * sim.craft_at(i, crate::craft::Craft::SlowMesh) };
                         sim.steer(
                             i,
-                            (hole - me).norm().scale(sim.agents[i].vmax * if jet_man { 1.0 } else { 0.55 + slow }),
+                            (hole - me).norm().scale(
+                                sim.agents[i].vmax
+                                    * if jet_man && f.motion == Motion::Jet {
+                                        JET_HAND
+                                    } else if jet_man {
+                                        1.0
+                                    } else {
+                                        0.55 + slow
+                                    },
+                            ),
                         );
                     }
-                    if (t >= at || jet_man && t > 0.1) && d < 1.3 && !handoff_done {
+                    let near = if jet_man && f.motion == Motion::Jet { 0.7 } else { 1.3 };
+                    if (t >= at || jet_man && t > 0.1) && d < near && !handoff_done {
                         handoff_done = true;
                         // The RPO read at the mesh: the quarterback pulls it
                         // and throws when the defender in conflict plays the
@@ -2946,6 +2977,19 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 sim.steer(qb, to.norm().scale(vm));
             } else if s.hurry && sim.agents[c].side == 0 {
                 hurry_run(&mut sim, c);
+            } else if a.is_some() && s.call.kind == PlayKind::Run(RunConcept::JetSweep) {
+                let (me, dir) = (sim.agents[c].pos, s.call.dir);
+                let edge = |out: f64| clamp(by + out * dir, 3.0, super::geom::width() - 3.0);
+                let free =
+                    |d: &super::sim::Agent| d.side == 1 && d.up(t) && d.engaged.is_none() && d.pos.dist(me) < JET_FREE;
+                if (me.y - by) * dir < JET_TURN && !sim.agents.iter().any(free) {
+                    let to = v2(los - JET_DEEP, edge(JET_TURN + 3.0)) - me;
+                    let pace = sim.press;
+                    sim.steer(c, to.norm().scale(pace));
+                } else {
+                    sim.press = JET_UP * sim.agents[c].vmax;
+                    sim.run_carrier(c, Some(v2(los + 1.0, edge(JET_TURN + 5.0))));
+                }
             } else {
                 sim.run_carrier(c, a);
             }
@@ -7141,6 +7185,36 @@ fn late_on_slide(sim: &mut Sim, c: usize) {
         sim.injury_check(d, force, super::sim::TACKLER_SHARE, Cause::Tackling);
     }
 }
+
+/// The jet sweep at a real one's speed (`data/real-world/wide_runs.json`:
+/// 98 of them, NFL 2022): he is on his way across at `JET_SNAP` of his top
+/// speed (real 5.8 yards a second), takes the ball at `JET_TIME` seconds at
+/// `JET_HAND` (7.3), runs on at `JET_PACE` (7.9) and `JET_DEEP` yards behind
+/// the line until he is `JET_TURN` yards outside the ball or a free defender
+/// is within `JET_FREE`, and turns up at `JET_UP`. He had it at 0.25 seconds
+/// at a full sprint and crossed the line at 1.7 seconds (real 3.1).
+/// (Proposed, not confirmed; the open-field speed lane, 2026-12-31.)
+const JET_SNAP: f64 = 0.55;
+const JET_HAND: f64 = 0.71;
+const JET_TIME: f64 = 0.8;
+const JET_PACE: f64 = 0.77;
+const JET_DEEP: f64 = 3.6;
+const JET_TURN: f64 = 10.0;
+const JET_FREE: f64 = 3.0;
+const JET_UP: f64 = 0.9;
+
+/// The toss at a real one's speed (291 of them): the back runs out and
+/// catches it at `TOSS_TIME` seconds, `TOSS_BACK` yards behind the line and
+/// `TOSS_OUT` outside the ball, at `TOSS_CATCH` yards a second (never over
+/// 0.7 of his top speed), then runs for the edge at `TOSS_PACE` of his top
+/// speed until the line (real 6.6 yards a second). A fast back gets there
+/// sooner. He took it behind the center at 0.6 seconds and was over the line
+/// at 1.9 (real 3.4). (Proposed, not confirmed; the same lane.)
+const TOSS_TIME: f64 = 1.5;
+const TOSS_BACK: f64 = 6.5;
+const TOSS_OUT: f64 = 4.2;
+const TOSS_CATCH: f64 = 5.9;
+const TOSS_PACE: f64 = 0.72;
 
 /// The zone read's read key (realism audit item 3, college quarterback runs,
 /// 2026-11-27): how often he crashes on the back with a typical runner at

@@ -74,6 +74,14 @@ pub const GAINS: [&str; 14] = [
     "after a catch, defenders behind",
 ];
 pub const SPEEDS: [f64; 6] = [3.0, 5.0, 6.0, 7.0, 8.0, 9.0];
+/// Jet sweeps and tosses (`wide_runs.json`): the seconds until the man with
+/// the ball is over the line, and his speed 1.5 seconds after the snap.
+pub const WIDE: [&str; 4] = [
+    "jet sweep, seconds to the line",
+    "jet sweep, speed at 1.5 s",
+    "toss, seconds to the line",
+    "toss, speed at 1.5 s",
+];
 const NEAREST: [f64; 6] = [0.0, 2.0, 3.0, 5.0, 8.0, 60.0];
 
 pub struct Read {
@@ -87,6 +95,8 @@ pub struct Read {
     pub men: BTreeMap<&'static str, Men>,
     /// Top speeds: the middle and the top tenth, and how many.
     pub tops: Vec<(String, (f64, f64, usize))>,
+    /// `WIDE`, the same way.
+    pub wide: Vec<(String, (f64, f64, usize))>,
     /// Seconds to the throw, air yards, the shares 20 and 30 yards and more.
     pub throw: (f64, f64, f64, f64),
     /// Round the catch by yards in the air (`BANDS`): the means of
@@ -213,6 +223,13 @@ pub fn read(level: Level, games: usize, seed: u32) -> Read {
                     }
                 };
                 let runs = p.kind == PlayType::Run;
+                let wide = ["jet sweep", "toss"].iter().position(|w| p.call.to_lowercase().contains(w));
+                if let Some((id, w)) = p.carrier.filter(|_| runs).zip(wide) {
+                    if let Some(f) = (5..frames.len()).find(|&f| at(f, id).is_some_and(|a| a.0 >= line)) {
+                        tops.push((WIDE[2 * w], frames[f].t));
+                    }
+                    tops.extend(speed(15, id).map(|v| (WIDE[2 * w + 1], v)));
+                }
                 if let Some(id) = p.carrier.filter(|_| runs) {
                     gained(id, 0, 0);
                 }
@@ -372,6 +389,10 @@ pub fn read(level: Level, games: usize, seed: u32) -> Read {
             .map(|g| g.into_iter().map(|mut v| (v.len(), quantile(&mut v, 0.5), quantile(&mut v, 0.9))).collect())
             .collect()
     };
+    let (wide, tops): (Vec<_>, Vec<_>) = tops
+        .into_iter()
+        .map(|(k, mut v)| (k.to_string(), (quantile(&mut v, 0.5), quantile(&mut v, 0.9), v.len())))
+        .partition(|t| WIDE.contains(&t.0.as_str()));
     let mean = |(n, sum): (usize, f64)| (n, if n < 20 { f64::NAN } else { sum / n as f64 });
     Read {
         gains: gains.into_iter().map(|g| g.into_iter().map(mean).collect()).collect(),
@@ -390,10 +411,8 @@ pub fn read(level: Level, games: usize, seed: u32) -> Read {
                 (name, m)
             })
             .collect(),
-        tops: tops
-            .into_iter()
-            .map(|(k, mut v)| (k.to_string(), (quantile(&mut v, 0.5), quantile(&mut v, 0.9), v.len())))
-            .collect(),
+        tops,
+        wide,
         throw: (
             throws.iter().map(|t| t.0).sum::<f64>() / n,
             throws.iter().map(|t| t.1).sum::<f64>() / n,

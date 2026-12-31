@@ -5,7 +5,7 @@
 //! seconds on 4 cores).
 
 use afm_engine::player::Level;
-use afm_tools::pace::{BANDS, CARRIES, CATCH, CHASERS, GAINS, ROUTES, SPEEDS, STEPS, YARDS, read};
+use afm_tools::pace::{BANDS, CARRIES, CATCH, CHASERS, GAINS, ROUTES, SPEEDS, STEPS, WIDE, YARDS, read};
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
@@ -39,6 +39,18 @@ fn main() {
         ] {
             println!("  {what:<20} game {}\n  {:<20} real {}", line(engine), "", line(&of(&w[key])));
         }
+    }
+    let wide: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../data/real-world/wide_runs.json")).expect("real numbers");
+    println!("\njet sweeps and tosses, the middle one");
+    for (name, v) in &r.wide {
+        let w = &wide[if name.starts_with("jet") { "jet sweep" } else { "toss" }];
+        let (speed, behind) = (of(&w["speed"]), of(&w["behind"]));
+        // A step is three tenths; over the line where `behind` turns negative.
+        let over = behind.windows(2).position(|p| p[0] >= 0.0 && p[1] < 0.0).unwrap_or(0);
+        let line = 0.3 * (over as f64 + behind[over] / (behind[over] - behind[over + 1]));
+        let real = if name == WIDE[0] || name == WIDE[2] { line } else { speed[5] };
+        println!("{name:<34} game {:>5.2} ({:>4} runs)   real {real:>5.2}", v.0, v.2);
     }
     println!("\nmiddle man and fastest tenth, yards a second");
     for (name, v) in &r.tops {

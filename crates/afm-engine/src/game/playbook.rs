@@ -291,17 +291,24 @@ fn wide_y(side: f64, ball_y: f64, from_sideline: f64) -> f64 {
     if side > 0.0 { y.max(ball_y + 7.0) } else { y.min(ball_y - 7.0) }
 }
 
+/// Where a jet man is at the snap: this far behind the line and short of the
+/// ball. Real, the ones who get the ball are 2.6 back and 5.3 out, the ones
+/// who fake it 2.9 and 4.2 (`data/real-world/wide_runs.json`; he was 1.6 and
+/// 2.2, so he had the ball half a second too soon). Proposed, not confirmed.
+const JET_BACK: f64 = 2.7;
+const JET_OUT: f64 = 4.7;
+
 /// Alignment of every spot: offsets from the ball, x back from the line.
 /// Motion is settled before this: an "across" man already stands on his new
 /// side, a jet man is caught mid-motion behind the line.
 pub fn align(f: &Formation, role: ORole, los: f64, ball_y: f64) -> V2 {
     let s = f.strength;
     let at = |dx: f64, dy: f64| v2(los + dx, ball_y + dy);
-    // The jet man at the snap: a step behind the line, just short of the
-    // ball, at full speed across (an orbit man is behind the quarterback).
+    // The jet man at the snap: behind the line, short of the ball and on his
+    // way across (an orbit man is behind the quarterback).
     if f.motion_man() == Some(role) {
         match f.motion {
-            Motion::Jet => return at(-1.6, 2.2 * s),
+            Motion::Jet => return at(-JET_BACK, JET_OUT * s),
             Motion::Orbit if role != ORole::TE => return at(-6.5, -1.5 * s),
             // The tail man at the snap: behind the tackle he came from, on
             // his way across behind the quarterback.
@@ -1560,12 +1567,12 @@ impl RunConcept {
             RunConcept::Counter => (3.0, 2),
             RunConcept::Draw => (0.8, 0),
             RunConcept::Sneak => (0.4, 0),
-            RunConcept::Toss => (8.0, 0),
+            RunConcept::Toss => (12.0, 0),
             RunConcept::BuckSweep => (6.5, 2),
             RunConcept::Duo => (1.2, 0),
             RunConcept::Trap => (0.9, 1),
             RunConcept::Iso => (1.0, 0),
-            RunConcept::JetSweep => (11.0, 0),
+            RunConcept::JetSweep => (14.0, 0),
             RunConcept::QbPower => (2.6, 1),
             RunConcept::SpeedOption => (7.5, 0),
             RunConcept::TripleOption => (DIVE_AIM, 0),
