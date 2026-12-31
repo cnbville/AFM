@@ -2454,7 +2454,7 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
     // it added 1.4 points of runs stuffed at or behind the line (a run is
     // stuffed by the one block that loses) and widened the score spread.
     for side in sides.iter_mut() {
-        side.inside = side.team.players.iter().map(|p| inside_rush(setup.rules.level, p) + p.held).collect();
+        side.inside = side.team.players.iter().map(|p| inside_rush(setup.rules.level, p)).collect();
         for (i, p) in side.team.players.iter().enumerate() {
             let mut r = Rng::new(((setup.seed >> 21) as u32) ^ (setup.seed as u32).rotate_left(9) ^ p.id ^ 0x0F0E_2870);
             let steady = clamp(1.0 + 0.6 * (10.0 - p.traits.consistency) / 10.0, 0.2, 2.0);
@@ -8569,7 +8569,7 @@ impl<'a> Game<'a> {
             && d.team.prep.package(b).is_none()
         {
             let wr = call.formation.personnel.wide_receivers();
-            let [nb, ss] = d.team.league.as_deref().map_or([0.0; 2], |l| l.thirds.map(f64::from));
+            let [nb, ss, _] = d.team.league.as_deref().map_or([0.0; 3], |l| l.thirds.map(f64::from));
             let mut spare: Option<usize> = None;
             for slot in [DSlot::NCB, DSlot::DCB] {
                 let Some(k) = def.iter().position(|x| x.0 == slot) else { continue };
@@ -12667,27 +12667,31 @@ pub fn league_men(teams: &[&GameTeam], level: Level) -> roster_fit::LeagueMen {
 }
 
 /// How far a league's third safeties are ahead of its third corners as their
-/// staffs see them, at the nickel's job and at the strong safety's: the mean
-/// over the teams that dress both.
-pub fn third_backs(teams: &[&GameTeam], level: Level) -> [f64; 2] {
+/// staffs see them, at the nickel's job, at the strong safety's and on the
+/// corners' own list, where a safety pays for a spot he never played: the
+/// mean over the teams that dress both.
+pub fn third_backs(teams: &[&GameTeam], level: Level) -> [f64; 3] {
     use rayon::prelude::*;
-    let of = |t: &&GameTeam| -> Option<[f64; 2]> {
-        let depth = depth_chart(t, two_way_margin(level));
-        let third = |pos: Position| depth.list(pos).iter().map(|&i| &t.players[i]).filter(|p| p.position == pos).nth(2);
+    let of = |t: &&GameTeam| -> Option<[f64; 3]> {
+        let third = |pos: Position| {
+            let mut men: Vec<&GamePlayer> = t.players.iter().filter(|p| p.position == pos).collect();
+            men.sort_by(|a, b| seen_at(b, pos).same_cmp(&seen_at(a, pos)));
+            men.get(2).copied()
+        };
         let (s, c) = (third(Position::S)?, third(Position::CB)?);
-        Some([Spot::NB, Spot::SS].map(|x| s.spot_r[x.index()] + s.held - c.spot_r[x.index()] - c.held))
+        let [nb, ss] = [Spot::NB, Spot::SS].map(|x| s.spot_r[x.index()] + s.held - c.spot_r[x.index()] - c.held);
+        Some([nb, ss, seen_at(s, Position::CB) - s.cross_cost(Position::CB) - seen_at(c, Position::CB)])
     };
-    let all: Vec<[f64; 2]> = teams.par_iter().filter_map(of).collect();
+    let all: Vec<[f64; 3]> = teams.par_iter().filter_map(of).collect();
     let n = all.len().max(1) as f64;
-    [0, 1].map(|k| all.iter().map(|x| x[k]).sum::<f64>() / n)
+    [0, 1, 2].map(|k| all.iter().map(|x| x[k]).sum::<f64>() / n)
 }
 
 /// How far the third safeties were ahead of the third corners when an open
-/// career starts, at the nickel's job and at the strong safety's: the league
-/// `FLEX_COVER` keeps at the real number of safeties and corners on the field
-/// (2.15 and 2.70 a club, real 2.14 and 2.69). The mean of four full worlds,
-/// -2.8 to -0.5 and 1.0 to 3.8. Proposed, not confirmed.
-const THIRDS_SIZED: [f64; 2] = [-1.7, 2.5];
+/// career starts (`third_backs`): the league `FLEX_COVER` keeps at the real
+/// number of safeties and corners on the field (2.15 and 2.70 a club, real
+/// 2.14 and 2.69). The mean of four full worlds. Proposed, not confirmed.
+const THIRDS_SIZED: [f64; 3] = [-1.7, 2.5, -99.0];
 
 /// What a league's third safeties have gained on its third corners since the
 /// packages were sized (`LeagueMen::thirds`). The bare ratings put a third
@@ -12695,9 +12699,9 @@ const THIRDS_SIZED: [f64; 2] = [-1.7, 2.5];
 /// in an open career a man grows by what he plays: the safeties learned the
 /// corner's work and the corners stopped, from 0.7 points between them to 5.4
 /// in twelve seasons.
-pub fn thirds_ahead(teams: &[&GameTeam], level: Level) -> [f32; 2] {
+pub fn thirds_ahead(teams: &[&GameTeam], level: Level) -> [f32; 3] {
     let now = third_backs(teams, level);
-    [0, 1].map(|k| (now[k] - THIRDS_SIZED[k]) as f32)
+    [0, 1, 2].map(|k| (now[k] - THIRDS_SIZED[k]) as f32)
 }
 
 /// Adds a batch of a league's teams to its sum, in order: each read on all

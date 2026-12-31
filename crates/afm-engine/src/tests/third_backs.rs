@@ -85,7 +85,7 @@ fn safeties_who_all_grew_dont_take_the_corners_place() {
         safety(&t)
     };
     let raw = with(men.clone());
-    men.thirds = [0, 1].map(|k| (now[k] - first[k]) as f32);
+    men.thirds = [0, 1, 2].map(|k| (now[k] - first[k]) as f32);
     let own = with(men);
     assert!(raw > before + 0.1, "by the ratings alone they take more places: {before:.2} then {raw:.2}");
     assert!(
