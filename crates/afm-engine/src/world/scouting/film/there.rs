@@ -321,7 +321,7 @@ pub(crate) fn watch(w: &mut World, id: u32, attrs: &[Attr], salt: u64) -> Vec<St
         }
         catch_one(w, i, a, k, salt);
         lines.push(
-            words::cue(pos, a, words::band_at(super::super::effort::stands(w, &w.people[i], a, yours(w, i, a))))
+            words::cue(pos, a, words::band_at(super::super::usual::stands(w, &w.people[i], a, yours(w, i, a))))
                 .to_string(),
         );
     }

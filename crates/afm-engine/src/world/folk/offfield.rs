@@ -64,7 +64,7 @@ const ON_FILE: i32 = 365;
 /// A dismissed high schooler is off his team this long (`rules::dismiss`).
 const DISMISSED_DAYS: i32 = 200;
 /// Games owed at camp that make a season one he mostly misses.
-const LONG: u8 = 6;
+pub(crate) const LONG: u8 = 6;
 /// A rule broken in the spring or the summer costs no game at another
 /// team: its next one is further off than this.
 const NEAR_DAYS: i32 = 45;
@@ -323,6 +323,12 @@ pub(crate) fn handover(w: &World, id: u32) -> Option<String> {
         }
     };
     Some(format!("{what} on {}: {ruled}", crate::calendar::text::date_words_year(m.day)))
+}
+
+/// Whether he is off the team or has half a season or more still to sit
+/// (`long_sits`).
+pub(crate) fn sits_long(w: &World, id: u32) -> bool {
+    w.folk.offfield.owed.iter().any(|x| x.id == id && (x.off || x.left() >= LONG))
 }
 
 /// What a season at camp costs him: off the team, or half of it or more

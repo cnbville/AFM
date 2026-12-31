@@ -3989,13 +3989,21 @@ fn align_defense(s: &Snap, agents: &[Agent], roles: &[Option<ORole>], travel: bo
                 _ => p,
             }
         })
-        .map(|p: V2| {
+        .zip(s.defense.iter())
+        .map(|(p, (d, _)): (V2, _)| {
             // Near the goal line the defense tightens: corners and
             // linebackers come up, and safeties line up around the goal line,
             // halfway to the end line at most (`DEEP_LINEUP`).
             let room = end_line() - los;
             let depth = p.x - los;
             let cap = if depth < 9.0 { 1.0 + 0.25 * room } else { DEEP_LINEUP * room };
+            // The deep men and a zone's corners stand as deep as the field
+            // behind them is worth (`room_behind`). A man corner stands on
+            // his man, wherever the ball is.
+            let off = matches!(d, DSlot::CBL | DSlot::CBR | DSlot::NCB | DSlot::DCB)
+                && !s.dcall.coverage.is_man()
+                && depth > PRESS_DEPTH;
+            let depth = if depth >= 9.0 || off { depth * room_behind(&STAND_ROOM, los) } else { depth };
             v2(los + depth.min(cap), p.y)
         })
         .collect()
@@ -4012,6 +4020,31 @@ fn route_job(a: &Agent, route: Route, los: f64, by: f64, hurry: bool) -> Job {
 /// 2022). At 4 he turned a yard and a half behind it (the completions lane,
 /// 2026-12-29; proposed, not confirmed).
 const OUTLET_DEEP: f64 = 6.5;
+
+/// The stem of a route that breaks in, out or back, on a short field (the red
+/// zone lane, 2026-12-30): it shortens as the goal line comes nearer, as
+/// receivers are coached to run these to the goal line and not to their
+/// midfield depth, down to `SHORT_BREAK` yards for one that breaks across and
+/// `SHORT_CURL` for one that comes back. NFL targets on digs are 12.0 yards
+/// deep as the ball gets there outside the 35, 10.4 from the 16 to the 35, 7.6
+/// from the 11 to the 15 and 5.9 from the 6 to the 10 (player tracking 2023-25,
+/// `data/real-world/red_zone.json`, `route_depth`, only 8 and 12 throws in the
+/// last two); the engine's stayed at 15 down to the 6. A post, a corner or a go
+/// runs on into it and only the end line shortens it. Proposed, not confirmed.
+pub(crate) fn short_field(route: Route, los: f64) -> Route {
+    let left = (goal() - los).max(0.5);
+    let stem = |d: f64, least: f64| (d / (1.0 + (d / left) * (d / left)).sqrt()).max(d.min(least));
+    match route {
+        Route::In(d) => Route::In(stem(d, SHORT_BREAK)),
+        Route::Out(d) => Route::Out(stem(d, SHORT_BREAK)),
+        Route::Curl(d) => Route::Curl(stem(d, SHORT_CURL)),
+        Route::Hitch(d) => Route::Hitch(stem(d, SHORT_CURL)),
+        Route::Comeback(d) => Route::Comeback(stem(d, SHORT_CURL)),
+        r => r,
+    }
+}
+const SHORT_BREAK: f64 = 7.0;
+const SHORT_CURL: f64 = 9.0;
 
 /// A route job with its outside named (+1 the offense's left), else the
 /// side of the ball he lines up on.
@@ -4034,6 +4067,7 @@ fn route_job_to(a: &Agent, route: Route, los: f64, by: f64, hurry: bool, out: Op
             r => r,
         };
     }
+    let route = short_field(route, los);
     let (mut pts, settle) = match route {
         Route::CheckRelease => (vec![a.pos + v2(1.5, 3.5 * out), a.pos + v2(OUTLET_DEEP, 5.0 * out)], true),
         // The back from where he stands; a tight end from the line drops
@@ -4222,7 +4256,8 @@ fn assign_defense(
         let back = end_line() - 2.0;
         let room = back - los;
         let x = if deep {
-            spot.x.min(back).min(los + DEEP_LINEUP * (end_line() - los))
+            let landmark = los + (spot.x - los) * room_behind(&STAND_ROOM, los);
+            landmark.min(back).min(los + DEEP_LINEUP * (end_line() - los))
         } else {
             spot.x.min(los + 0.55 * room)
         };
@@ -7661,6 +7696,30 @@ const DEEP_ROOF: f64 = 7.5;
 const DEEP_UNDER: f64 = 1.2;
 const DEEP_CARRY: f64 = 0.8;
 
+/// The field behind the defense (the red zone lane, 2026-12-30): how much of
+/// his midfield depth a man keeps with this much field left behind him, a share
+/// at the goal line and more a yard from it, all of it from about the 22.
+/// `STAND_ROOM`: where the deep men and a zone's corners line up and drop to.
+/// Real safeties stand 11.6 yards deep at midfield, 10.3 from the 16 to the 20,
+/// 9.8, 7.9 and 6.2 in the bands inside it, and zone corners 5.3, 4.9, 4.7, 4.1
+/// and 2.6. `FIT_ROOM`: how deep a deep man waits and from where he comes on a
+/// run: two and a half seconds after the snap real ones are 5.75 yards deep
+/// from the 6 to the 10 and 8.8 from the 16 to the 20, 10.8 at midfield (player
+/// tracking of the 2023-25 NFL seasons, `data/real-world/red_zone.json`,
+/// `safeties` and `zone_corners`; read the engine's with `safety_check`).
+/// Nothing but the end line itself read how little field was left, so from the
+/// 11 to the 20 they stood and waited as at midfield, and a run there broke 10
+/// yards a third more often than real ones. Proposed, not confirmed.
+pub(crate) const STAND_ROOM: (f64, f64) = (0.53, 0.0215);
+pub(crate) const FIT_ROOM: (f64, f64) = (0.35, 0.027);
+
+/// A corner this near the line is up on his man and stays there.
+const PRESS_DEPTH: f64 = 3.0;
+
+pub(crate) fn room_behind(share: &(f64, f64), los: f64) -> f64 {
+    (share.0 + share.1 * (goal() - los)).min(1.0)
+}
+
 /// The end zone fade (end zone throws lane, 2026-12-28): it ends `FADE_ROOM`
 /// yards short of the end line and `FADE_SIDE` in from the sideline, after a
 /// stem of `FADE_STEM` of the way there, for a man split `FADE_SPLIT` yards or
@@ -7692,9 +7751,18 @@ const OVER_NEAR: f64 = 4.5;
 /// contested ball on 22.7% of throws inside the 5, 20.0% from 6 to 10 and
 /// 13.4% outside the 20 (FTN charting 2022-25); the engine's, a catch point
 /// with under a yard of separation, was 13.5%, 13.1% and 12.1% on main.
-/// Proposed, not confirmed.
-const END_ZONE_TRUST: f64 = 0.8;
-const RED_ZONE_TRUST: f64 = 0.8;
+///
+/// He takes it only once nothing better has come open (the red zone lane,
+/// 2026-12-30): none of it until `TRUST_FROM` seconds after the snap, all of it
+/// at `TRUST_FULL`. Real passers hold the ball as long there as anywhere, 2.6
+/// seconds, and 2.7 to 3.0 for a throw into the end zone (nflverse
+/// participation data 2022-25), and are sacked as often; taking the tight
+/// window from the first look had the ball out at 2.4 with two thirds of the
+/// real sacks. Both trusts 0.8 before. Proposed, not confirmed.
+const END_ZONE_TRUST: f64 = 1.2;
+const RED_ZONE_TRUST: f64 = 1.2;
+const TRUST_FROM: f64 = 2.2;
+const TRUST_FULL: f64 = 3.2;
 
 /// The hot read: a free blitzer this early, seconds from the snap, makes
 /// the hot man his first read (on play action as much later as the fake
@@ -9461,9 +9529,11 @@ fn quarterback(
         // Near the goal he takes a tighter window (lane EG6): a catch in the
         // end zone is a touchdown and a miss only a down, and the short
         // field leaves no open grass to wait for (`END_ZONE_TRUST`,
-        // `RED_ZONE_TRUST`).
+        // `RED_ZONE_TRUST`), once he has waited for a better one
+        // (`TRUST_FROM`).
         // A deep route isn't there yet (`unripe`).
         let wait = if over || urgent { 0.0 } else { UNRIPE_NEED * unripe(sim, r, s.los, antic) };
+        let waited = clamp((t - TRUST_FROM) / (TRUST_FULL - TRUST_FROM), 0.0, 1.0);
         let need = thresh
             + wait
             + if ps.extend.is_some() && t < clock_out && !urgent {
@@ -9476,8 +9546,8 @@ fn quarterback(
             - big
             - contest * (DEEP_CHANCE * (depth - 12.0).max(0.0)).min(DEEP_CHANCE_MOST)
             - if alone { contest * MAN_CHANCE } else { 0.0 }
-            - if s.los + depth >= goal() { END_ZONE_TRUST } else { 0.0 }
-            - RED_ZONE_TRUST * clamp((20.0 - (goal() - s.los)) / 20.0, 0.0, 1.0)
+            - waited * if s.los + depth >= goal() { END_ZONE_TRUST } else { 0.0 }
+            - waited * RED_ZONE_TRUST * clamp((20.0 - (goal() - s.los)) / 20.0, 0.0, 1.0)
             - 1.0 * sling
             - if depth > 12.0 { 0.4 * sling } else { 0.0 }
             + if over { 0.0 } else { 0.5 * hold + if depth < 10.0 { 0.9 * hold } else { 0.0 } }
@@ -12266,6 +12336,11 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     // it, he meets the runner short of it (goal-line runs,
                     // `goal_short`), and a man in the box short of the
                     // sticks too.
+                    // A deep man has less field behind him the nearer the
+                    // goal, so he waits shallower and comes sooner
+                    // (`room_behind`).
+                    let room = if boxed { 1.0 } else { room_behind(&FIT_ROOM, s.los) };
+                    let (wait, fill) = (wait * room, fill * room);
                     let short = if boxed { stop_short(s) } else { goal_short(s) };
                     let (wait, fill) = (wait.min(short), fill.min(short));
                     let through = (cp.x - s.los) * sim.goal > wait - 0.02 * (pr - 50.0);
@@ -12717,8 +12792,8 @@ fn sit_on_play(sim: &mut Sim, s: &Snap, roles: &[Option<ORole>], off_n: usize) {
         let Some(role) = roles[b] else { continue };
         let at = sim.agents[b].pos;
         let out = if at.y >= s.ball_y { 1.0 } else { -1.0 };
-        let (pts, _) =
-            route_in(super::playbook::drawn(w.concept as usize, s.call.inside), &f, role).points(at, s.los, out);
+        let route = route_in(super::playbook::drawn(w.concept as usize, s.call.inside), &f, role);
+        let (pts, _) = short_field(route, s.los).points(at, s.los, out);
         let Some(&brk) = pts.first() else { continue };
         let near = |sim: &Sim, is_deep: bool, to: V2| {
             (off_n..sim.agents.len())

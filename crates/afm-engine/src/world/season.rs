@@ -532,7 +532,7 @@ pub(crate) fn camp_chart(
         },
         &|i| {
             let p = &people[i];
-            p.academic_redshirt || p.cal.spring_ineligible || p.cal.transfer_sit
+            sits_fall(p)
         },
         &|pos| prog.installed.places(pos),
     );
@@ -540,6 +540,14 @@ pub(crate) fn camp_chart(
         your_order(&mut chart, &entries, order, &|i| people[i].player.id, &|pos| prog.installed.places(pos));
     }
     chart
+}
+
+/// Whether he sits this fall, as camp already knows: an academic redshirt,
+/// short at the spring term's check, or a transfer sitting out his year.
+/// The chart and the captains' vote read it before `develop` writes it on
+/// him.
+pub(crate) fn sits_fall(p: &super::Person) -> bool {
+    p.academic_redshirt || p.cal.spring_ineligible || p.cal.transfer_sit
 }
 
 /// Your depth chart on your own team (minor bug 247): the roles the

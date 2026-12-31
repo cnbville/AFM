@@ -166,16 +166,16 @@ pub(crate) fn who_phrase(w: &World, m: &Marks, k: usize, at: Position) -> String
     }
 }
 
-type Key = (u32, (i32, u64), usize, Pool, Position, Rated);
+type Key = (afm_engine::world::DayKey, Pool, Position, Rated);
 
-/// The season's marks for a pool, read once and kept.
+/// The marks for a pool, read once a day and kept.
 pub(crate) fn marks_cached(w: &World, pool: Pool, pos: Position, rated: Rated) -> Option<Marks> {
     static CACHE: Mutex<Option<HashMap<Key, Option<Marks>>>> = Mutex::new(None);
-    let key: Key = (w.options.seed, (w.year, w.people_edited), w.people.len() / 4096, pool, pos, rated);
+    let key: Key = (w.moment(), pool, pos, rated);
     let mut g = CACHE.lock().unwrap_or_else(|e| e.into_inner());
     let map = g.get_or_insert_with(HashMap::new);
-    // A new season or another world: read again.
-    map.retain(|k, _| k.0 == key.0 && k.1 == key.1);
+    // A new day or another world: read again.
+    map.retain(|k, _| k.0 == key.0);
     if let Some(m) = map.get(&key) {
         return m.clone();
     }

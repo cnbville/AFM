@@ -230,6 +230,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
     let head = w.nfl_head(t);
     let seat = w.seat_club(t);
     let mut who = HashMap::new();
+    let usual = super::Usual::default();
     let mut players: Vec<GamePlayer> = Vec::with_capacity(list.len());
     for &(i, starter) in &list {
         let p = &w.people[i];
@@ -246,7 +247,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
         let experience =
             p.college_snaps as f64 / crate::world::season::SEASON_SNAPS as f64 + pro_snaps(p) / NFL_SEASON_SNAPS as f64;
         let mut g = GamePlayer::from_player(&p.player, know, experience);
-        g.impression += super::held_for(w, t, i);
+        g.impression += super::held_beside(w, t, i, &usual);
         (g.mood, g.belief) = crate::world::season::game_mind(p, seat, head);
         crate::world::season::bond_mind(w, p.player.id, head, &mut g);
         let iq = 0.5 * (p.player.attributes.get(Attr::FootballIq) + p.player.attributes.get(Attr::PlayRecognition));

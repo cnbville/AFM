@@ -12,9 +12,9 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use afm_engine::world::World;
 use afm_engine::world::forecast::{self, Forecast, Input};
 use afm_engine::world::norms::Rated;
+use afm_engine::world::{DayKey, World};
 use serde_json::{Value, json};
 
 use crate::{Game, Reply};
@@ -24,7 +24,7 @@ use crate::{Game, Reply};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Key {
     career: (u32, i32),
-    day: (i32, u64),
+    day: DayKey,
     roster: u64,
 }
 

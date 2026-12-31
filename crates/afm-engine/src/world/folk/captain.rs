@@ -7,6 +7,11 @@
 //! its captains (`people::settle_room`: college fall camp, the NFL's
 //! veterans report), never on games.
 //!
+//! - The room names men who play the season (`plays`): not a man sitting it
+//!   for grades or as a transfer, hurt or shut down past its last game, or
+//!   with half of it or more still to sit (2026-12-30: before, camp's vote
+//!   asked only his year in school, so rooms named men who couldn't play).
+//!   A short injury or suspension keeps nobody off.
 //! - The room votes as it always does. Voted in, the promise is kept.
 //! - Not voted in, you keep your word: a head coach has the last say on
 //!   his captains, so you name him one more captain beside the men the
@@ -142,6 +147,7 @@ fn open_promises(w: &World, team: Team) -> Vec<(usize, usize)> {
 /// added. The room's costs land here.
 pub(crate) fn name(w: &mut World, team: Team, votes: &[(usize, f64)], strict: bool, captains: &mut Vec<usize>) {
     let n = captains.len();
+    let last = season_end(w, team);
     for (k, i) in open_promises(w, team) {
         if captains.contains(&i) {
             continue;
@@ -153,13 +159,19 @@ pub(crate) fn name(w: &mut World, team: Team, votes: &[(usize, f64)], strict: bo
         // The men the room put ahead of him who aren't captains: all of the
         // rest for a man it couldn't vote (a first-year).
         let rank = votes.iter().position(|v| v.0 == i).unwrap_or(votes.len());
-        let passed: Vec<usize> =
-            votes[n.min(rank)..rank].iter().map(|v| v.0).filter(|j| !captains.contains(j)).collect();
+        let passed: Vec<usize> = votes[n.min(rank)..rank]
+            .iter()
+            .map(|v| v.0)
+            .filter(|&j| !captains.contains(&j) && plays(w, team, j, last))
+            .collect();
         let over = if rank >= votes.len() { PASSED_MAX } else { passed.len().min(PASSED_MAX) };
         pass_over(w, &passed, over, strict);
         captains.push(i);
         let who = super::player_link(w, i);
-        let how = if strict {
+        let how = if !plays(w, team, i, last) {
+            "He can't play this season, so the room passed over him; you named him a captain anyway, as you told him."
+                .to_string()
+        } else if strict {
             "You named your captains, and he is one of them, as you told him.".to_string()
         } else if over == 0 {
             "The room's vote left him just outside; you named him a captain beside the men it voted, as you told him."
@@ -244,6 +256,9 @@ pub(crate) fn heard(w: &mut World, name: &str) -> String {
 /// The games a team must still have to play for a captain's place to be
 /// filled: with one left, nobody holds a vote.
 pub const GAMES_LEFT: usize = 2;
+
+/// A season's length from camp, where no schedule says.
+const SEASON_DAYS: i32 = 120;
 
 /// What being named in season does to his mood.
 pub const NAMED_MOOD: f32 = 0.05;
@@ -361,6 +376,27 @@ fn games_left(w: &World, team: Team) -> Vec<Date> {
     v
 }
 
+/// Whether he plays this season, which ends on `last`, as the room knows
+/// it the day it names a captain: a man sitting it for grades or as a
+/// transfer, cut, hurt or shut down past its last game, or with
+/// `offfield::LONG` games or more still to sit isn't named.
+pub(crate) fn plays(w: &World, team: Team, i: usize, last: Date) -> bool {
+    let p = &w.people[i];
+    if matches!(team, Team::College(_))
+        && (p.stage != Stage::College || crate::world::season::sits_fall(p) || p.cut_here().is_some())
+    {
+        return false;
+    }
+    let banned = p.pro.as_ref().is_some_and(|c| c.suspended >= super::offfield::LONG as u32);
+    !banned && !super::offfield::sits_long(w, p.player.id) && lost(w, i, last).is_none()
+}
+
+/// The last game on the schedule of the season coming or under way; with no
+/// games scheduled, `SEASON_DAYS` from today.
+pub(crate) fn season_end(w: &World, team: Team) -> Date {
+    games_left(w, team).last().copied().unwrap_or_else(|| w.today.add(SEASON_DAYS))
+}
+
 /// The last game of a season worth naming a captain for: this year's
 /// captains are named and enough games are left.
 fn season(w: &World, team: Team) -> Option<Date> {
@@ -408,7 +444,7 @@ fn bare(w: &World, team: Team, last: Date) -> Option<bool> {
 fn order(w: &World, team: Team, last: Date, strict: bool, ballots: bool) -> Vec<usize> {
     let caps = list(w, team);
     let mut v = people::room_vote(w, team, strict, ballots);
-    v.retain(|&i| !caps.contains(&i) && !left(w, team, i) && lost(w, i, last).is_none());
+    v.retain(|&i| !caps.contains(&i) && !left(w, team, i) && plays(w, team, i, last));
     if let Some(o) = bare(w, team, last) {
         v.sort_by_key(|&i| side(w, i) != Some(o));
     }

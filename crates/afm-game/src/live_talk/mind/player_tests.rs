@@ -261,6 +261,24 @@ fn his_word_on_class_is_kept() {
     assert_eq!(w.training.words.iter().map(|x| x.on).collect::<Vec<_>>(), [On::Class, On::Tutor]);
 }
 
+/// And for summer school, by the ear too when it calls summer classes class.
+#[test]
+fn his_word_on_summer_school_is_kept() {
+    use afm_engine::training::word::On;
+    let (mut g, f, him) = game("summer-word");
+    let id = talk(&mut g, him);
+    let mut rec = record("Yes sir. I'll be here.", Value::Null, Value::Null, ("same", "none"));
+    rec["work_word"] = json!("going to summer school");
+    push(&f, &rec);
+    let v = say(&mut g, id, "I want you in summer school. Bank some credits.");
+    assert!(v["heard"].as_str().unwrap_or_default().contains("his word to go to summer school"), "{v}");
+    let w = g.world.as_ref().unwrap();
+    assert_eq!(w.training.words.iter().map(|x| x.on).collect::<Vec<_>>(), [On::Summer]);
+    let i = w.person_at(him).unwrap();
+    let page = crate::lane_training::word::tab(w, i);
+    assert_eq!(page["list"][0]["state"], "Not started yet", "{page}");
+}
+
 /// "More snaps" for that work, with no number, is on the ledger as ten
 /// points over the share he plays now and hangs on his work, also when the
 /// ear names no promise in your words.
@@ -1011,6 +1029,16 @@ fn real_class_word() {
         "Your grades are slipping and I hear you've been missing class. I need you in every class from now on. Can I count on you?",
         "Good. And I want you with a tutor for that chem class, twice a week. You'll do that for me?",
         "I also want you watching more film at night.",
+    ]);
+}
+
+/// His word on summer school on the real model, both ways a talk is played.
+#[test]
+#[ignore]
+fn real_summer_word() {
+    real_words(&[
+        "You're a little behind on your credits. I want you in summer school this year, taking classes here with us. Will you do that?",
+        "Good. So I've got your word: two classes this summer?",
     ]);
 }
 

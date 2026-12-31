@@ -1422,10 +1422,7 @@ pub fn flagged_worries(w: &World, id: u32) -> Vec<usize> {
         .iter()
         .enumerate()
         .filter(|(_, t)| t.seen)
-        .filter_map(|(k, t)| {
-            let depth = if super::file::trait_good_high(k) { 8.0 - t.centre } else { t.centre - 12.0 };
-            (depth > 0.0).then_some((depth, k))
-        })
+        .filter_map(|(k, t)| super::file::worry_depth(k, t.centre).map(|d| (d, k)))
         .collect();
     v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.into_iter().take(WORRIES).map(|x| x.1).collect()

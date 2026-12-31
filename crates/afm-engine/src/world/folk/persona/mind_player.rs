@@ -233,10 +233,11 @@ pub fn weight_word(w: &mut World, id: u32, lbs: f32) -> Option<String> {
 }
 
 fn his_word(w: &mut World, id: u32, ask: &Request) -> Option<String> {
-    let on = crate::training::word::all(w, w.person_at(id)?, ask);
+    let i = w.person_at(id)?;
+    let on = crate::training::word::all(w, i, ask);
     let how = asks::effort(w, Them::Player(id), ask);
     let said: Vec<String> = on.into_iter().filter_map(|on| crate::training::word::give(w, id, on, how)).collect();
-    (!said.is_empty()).then(|| said.join(" "))
+    if said.is_empty() { crate::training::word::no_summer(w, i, ask) } else { Some(said.join(" ")) }
 }
 
 /// His answer to playing another position, kept where every talk keeps it

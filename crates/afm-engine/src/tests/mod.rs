@@ -322,6 +322,7 @@ mod recruit_case;
 mod recruit_reach;
 mod recruit_risk;
 mod red_flags;
+mod red_zone;
 mod reinjury;
 mod repeat;
 mod rest;
