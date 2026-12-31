@@ -1055,6 +1055,11 @@ pub struct RecruitingLog {
     pub transfer_seasons: Vec<(i32, PlayingTime, PlayingTime, Division)>,
 }
 
+/// `World::moment`: the world, the day and your edits.
+pub type DayKey = (u64, i32, u64);
+/// `World::records_key`: the world, your edits and the seasons on record.
+pub type RecordsKey = (u64, u64, u64);
+
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct World {
     pub options: WorldOptions,
@@ -2388,12 +2393,24 @@ impl World {
         self.names_changed += 1;
     }
 
-    /// What a reading kept for the day is keyed by: the day, and how many
-    /// times you changed someone's numbers since the world began
-    /// (`people_edited`). The world's own steps only run as the day moves,
-    /// so between them only your edits change a man's numbers.
-    pub fn moment(&self) -> (i32, u64) {
-        (self.today.0, self.people_edited)
+    /// What a reading kept for the day is keyed by: which world this is (its
+    /// people list's own number, so another career or an earlier save on the
+    /// same seed never reads this one's), the day, and how many times you
+    /// changed someone's numbers since the world began (`people_edited`). The
+    /// world's own steps only run as the day moves, so between them only your
+    /// edits change a man's numbers.
+    pub fn moment(&self) -> DayKey {
+        (self.people.stamp().0, self.today.0, self.people_edited)
+    }
+
+    /// What a reading of the players' season records is kept by: this world,
+    /// your edits and how many seasons are on record. A season's row is
+    /// written at each development checkpoint, so this moves when a year's
+    /// growth lands and stands still the rest of the year. It walks every
+    /// person: look once a day (`moment`), not at every read.
+    pub fn records_key(&self) -> RecordsKey {
+        let rows = self.people.par_iter().map(|p| p.player.history.len() as u64).sum();
+        (self.people.stamp().0, self.people_edited, rows)
     }
 
     /// Memory tooling: the people list's spare capacity, then drops one

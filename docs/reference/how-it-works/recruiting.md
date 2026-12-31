@@ -1,7 +1,5 @@
 # Recruiting: how it works today
 
-How a man works, and what a staff pays for it (`world/character.rs`) over main ac2b913 on 2026-12-31, before it merged.
-
 Summer school on a player's word (`grades::summer`, `extra`, `session`; `classes::summer`) over main 05f7eee4 on 2026-12-30, before it merged.
 
 What a player's own word on class, a tutor and study hall does to his attendance and his term's grades (`training/word.rs`, `classes::Going::help`) over main 2844009a on 2026-12-29, before it merged.
@@ -15,6 +13,8 @@ Going to class in college (`world/classes.rs`) and what it does to a term's grad
 The linebacker spots on the Needs map (`world/needs.rs`, `best_fill`) checked over main 188d9cb3 on 2026-12-27, before it merged.
 
 How a new world's rosters fill (`ncaa::opening_share`): built over main 07d6aee2 on 2026-12-27, before it merged.
+
+How a man works, and what a staff pays for it (`world/character.rs`) over main e4f349a on 2026-12-31, before it merged.
 
 What keeps a signing evening quick (`recruiting.rs`, `Glance`, `Fixed`, `Kept`, `fit_ends`; `kept.rs`, `offers_reach`), with the same results as before: built over main 62ff8156 on 2026-12-26, before it merged.
 
