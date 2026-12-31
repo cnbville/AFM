@@ -300,6 +300,7 @@ mod prizes;
 mod pro_pay;
 mod pro_role;
 mod pro_street;
+mod pro_years;
 mod program_bar;
 mod program_family;
 mod program_heat;
