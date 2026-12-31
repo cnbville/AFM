@@ -64,7 +64,7 @@ fn memory_round_trips_in_live() {
         ..Default::default()
     };
     assert!(!live.is_empty());
-    let back: Live = rmp_serde::from_slice(&named(&live)).unwrap();
+    let back: Live = crate::save::from_bytes(&named(&live)).unwrap();
     assert_eq!(back.persona, live.persona);
     assert_eq!(back.persona.talks[0].lines[0].reading.acts[1].kind(), ActKind::Promise);
 }

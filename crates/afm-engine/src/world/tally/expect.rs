@@ -72,7 +72,7 @@ pub fn xrush_features(box_count: u8, outside: bool, to_goal: f64, togo: f64) -> 
 /// carry, the old weights 5.28; the NFL's 4.28 against 4.46).
 pub const XRUSH: [[f64; XRUSH_TERMS]; 5] = [
     // High school.
-    [7.0417, -0.3343, -0.7257, -1.1076, 2.0788, -3.6586, -1.4558, -0.7601],
+    [5.9877, 0.6176, 0.1945, -0.3907, 2.2028, -3.5205, -1.4094, -0.6409],
     // FBS.
     [5.8024, -0.2810, -0.4512, -1.1243, 1.4606, -2.8402, -0.8076, -0.3228],
     // FCS.
@@ -131,7 +131,7 @@ pub fn xyac_features(air: f64, sep: f64, man: bool, middle: bool) -> [f64; XYAC_
 /// catches 6.60, the old weights 6.47).
 pub const XYAC: [[f64; XYAC_TERMS]; 5] = [
     // High school.
-    [-0.8536, 3.3472, -0.1113, 1.9565, 2.1122, 1.0713, 1.2786],
+    [-1.2263, 3.5375, 0.0751, 1.8222, 2.1749, 1.3516, 0.8478],
     // FBS.
     [-1.4302, 3.5333, 0.1370, 2.1883, 1.9429, 1.1512, 0.9191],
     // FCS.
@@ -256,10 +256,11 @@ pub fn xpass_features(
 /// real pace, and 2026-12-29 with throws into the end zone and to covered
 /// men, and 2026-12-30 with college coaches who pass where real ones pass or
 /// scramble (FBS teams dropped back on 52.3% of snaps, the old weights 49.1%),
-/// and 2026-12-31 with first downs (FBS teams dropped back on 52.3%).
+/// and 2026-12-31 with first downs (FBS teams dropped back on 52.3%) and high
+/// school coaches who run as often as real ones (41.4%; 48.2% before).
 pub const XPASS: [[f64; XPASS_TERMS]; 5] = [
     // High school.
-    [-1.5072, 0.4381, 1.3109, 1.1514, 0.5279, -0.0445, -0.1192, -0.0627, 0.3463, -0.3315, 1.0014, -1.3575, -0.9396],
+    [-1.8296, 0.4301, 1.3128, 1.1955, 0.5552, -0.0229, -0.2809, -0.2244, 0.2965, -0.2740, 1.1469, -1.2601, -0.9312],
     // FBS.
     [-1.7292, 0.5407, 1.7538, 1.4990, 0.6502, 0.0665, -0.0404, -0.1663, 0.3783, -0.3522, 1.1481, -1.2457, -1.2773],
     // FCS.

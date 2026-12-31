@@ -1291,8 +1291,8 @@ pub fn fg_band(d: f64) -> usize {
 // Fitted weights: a refit can land one near a named constant.
 #[allow(clippy::approx_constant)]
 pub const XCOMP: [[f64; XCOMP_TERMS]; 5] = [
-    // High school: 25,290 throws, 60.3% complete.
-    [1.9509, -0.5626, -1.0807, -1.4149, -2.1609, -2.3984, -2.7591, -4.0087, -1.6096, -1.3765, -0.9066, -0.6352],
+    // High school: 20,602 throws, 60.4% complete.
+    [1.9491, -0.5195, -1.0865, -1.3422, -2.1059, -2.2819, -2.6627, -2.8108, -1.6346, -1.4617, -0.9664, -0.7112],
     // FBS: 36,429 throws, 64.8%.
     [1.8789, -0.5046, -0.7828, -1.1943, -1.6863, -2.0562, -2.7793, -3.1674, -1.0762, -1.1375, -0.8680, -0.6803],
     // FCS: 37,064 throws, 64.0%.

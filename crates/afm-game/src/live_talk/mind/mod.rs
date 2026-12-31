@@ -96,7 +96,12 @@ pub const OWN_WORK_RULE: &str = "How much you work on your own is yours to decid
 /// The rule for any player of yours on his word about his own work, after
 /// `MIND_RULES`: what he names here he really does or skips, week by week
 /// (`afm_engine::training::word`).
-pub const WORK_WORD_RULE: &str = "Work_word is null unless in this line you give the coach your word on work of your own that he asked of you or that you offer: your upper body, your weight, a skill, film, extra work after practice, going to class, seeing a tutor, study hall, summer school. Then it says in a few plain words what you gave your word to do (\"going to class\" and \"seeing a tutor\" are two things: name each one you gave your word on and no other), not how you feel about it. Giving your word to something the coach hasn't named yet is not a word on work, and nor is what you do in practice anyway. A condition of \"work\" on the coach's word means it depends on you doing that work; \"practice\" means it depends on what you show in practice.";
+pub const WORK_WORD_RULE: &str = "Work_word is null unless in this line you give the coach your word on work of your own that he asked of you or that you offer: your upper body, your weight, a skill, film, extra work after practice, going to class, seeing a tutor, study hall, summer school; or on one of three things he asks of you with the team: playing special teams, playing through an injury, being there for the voluntary workouts and reporting to camp. Then it says in a few plain words what you gave your word to do (\"going to class\" and \"seeing a tutor\" are two things: name each one you gave your word on and no other), not how you feel about it. Giving your word to something the coach hasn't named yet is not a word on work, and nor is what you do in practice anyway. A condition of \"work\" on the coach's word means it depends on you doing that work; \"practice\" means it depends on what you show in practice.";
+
+/// The rule for any player of yours on playing for less, after
+/// `MIND_RULES`: the pay he agrees to here is what the school then pays him
+/// (`afm_engine::world::folk::persona::negotiate::pay_cut`).
+pub const LESS_PAY_RULE: &str = "Less_pay is -1 unless in this line you clearly agree to take less money from this program than it pays you now, at a number the coach named or you name yourself. Then it is what you would make a year after it, in dollars, never the amount that comes off. Being asked, thinking about it, or a yes only if you get something first is not agreeing.";
 
 /// Whose mind a talk plays: the record's form differs (a donor's decision
 /// carries his money, lane MT1).
@@ -124,8 +129,8 @@ impl Kind {
     /// The fixed rules he is given, the same for everyone of his kind.
     fn rules(self) -> String {
         match self {
-            Kind::OpenPlayer => format!("{MIND_RULES}\n\n{WORK_WORD_RULE}\n\n{OWN_WORK_RULE}"),
-            Kind::Player => format!("{MIND_RULES}\n\n{WORK_WORD_RULE}"),
+            Kind::OpenPlayer => format!("{MIND_RULES}\n\n{WORK_WORD_RULE}\n\n{LESS_PAY_RULE}\n\n{OWN_WORK_RULE}"),
+            Kind::Player => format!("{MIND_RULES}\n\n{WORK_WORD_RULE}\n\n{LESS_PAY_RULE}"),
             Kind::Donor => MIND_RULES.to_string(),
         }
     }
@@ -146,8 +151,10 @@ pub fn schema_for(kind: Kind) -> Value {
              "properties": {"position": {"type": "string", "enum": spots},
                 "answer": {"type": "string", "enum": ["yes", "no"]}}},
             {"type": "null"}]});
+        // A plain number, -1 for none: the form's nullable fields are few.
+        v["properties"]["less_pay"] = json!({"type": "number"});
         let need = v["required"].as_array_mut().expect("required");
-        need.extend([json!("coach_plan"), json!("new_position"), json!("work_word")]);
+        need.extend([json!("coach_plan"), json!("new_position"), json!("work_word"), json!("less_pay")]);
     }
     if kind == Kind::OpenPlayer {
         v["properties"]["own_work"] =
@@ -411,6 +418,7 @@ pub fn parse(v: &Value) -> Option<Record> {
         }),
         my_word: opt_text(v, "my_word"),
         work_word: opt_text(v, "work_word"),
+        less_pay: v.get("less_pay").and_then(Value::as_f64).filter(|x| *x >= 0.0),
         claims: v
             .get("claims")
             .and_then(Value::as_array)
@@ -497,13 +505,40 @@ fn allowed(picture: &str, frame: &Frame, notes: &[String], rec: &Record) -> Stri
     out
 }
 
+/// Whether a number he said is a figure on his own pay: the coach is
+/// talking money with him, and it is no more than he makes, in dollars or
+/// said in thousands ("350", "80 less"). What he would play for is his to
+/// name (2026-12-30); before, his own counter was a number he didn't know,
+/// and the line was lost.
+fn own_figure(frame: &Frame, n: &str) -> bool {
+    let (Some(pay), Ok(x)) = (frame.pay, n.parse::<f64>()) else { return false };
+    let money = frame.coach_lines.iter().any(|l| {
+        let l = l.to_lowercase();
+        ["money", "pay", "$", "thousand", "grand", "million"].iter().any(|k| l.contains(k))
+    });
+    money && ((1_000.0..=pay).contains(&x) || (10.0..=pay / 1_000.0).contains(&x))
+}
+
+/// The reply filter's word on his line, his own figures on his pay let by.
+fn shown(frame: &Frame, line: &str, mut allowed: String) -> Result<String, filter::Dropped> {
+    loop {
+        match filter::check(line, &allowed) {
+            Err(filter::Dropped::Number(n)) if own_figure(frame, &n) => {
+                allowed.push('\n');
+                allowed.push_str(&n);
+            }
+            r => return r,
+        }
+    }
+}
+
 /// The checks on one reply: the engine's on what he decided, then the
 /// reply filter's on his words. Each failure as he is told it.
 fn problems(frame: &Frame, picture: &str, notes: &[String], rec: &Record, wake: bool) -> (Checked, Vec<String>) {
     let checked = check(frame, rec);
     let mut told: Vec<String> = checked.conflicts.iter().map(|c| c.told(frame)).collect();
     if !(wake && rec.line.trim().is_empty())
-        && let Err(d) = filter::check(&rec.line, &allowed(picture, frame, notes, rec))
+        && let Err(d) = shown(frame, &rec.line, allowed(picture, frame, notes, rec))
     {
         told.push(match d {
             filter::Dropped::Number(n) => format!("You said {n}, a number you don't know. Say it without it."),

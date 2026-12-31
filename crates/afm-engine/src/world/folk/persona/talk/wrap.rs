@@ -352,12 +352,16 @@ pub const BACK: &str = "reinstate";
 /// The ear's action that moves a man on your depth chart.
 pub const DEPTH: &str = "depth";
 
+/// The ear's action that pulls a recruit's offer.
+pub const PULL: &str = "pull_offer";
+
 /// The meeting's own answer that a move you confirm in its talk is: letting
 /// the coach across go in his firing meeting or a holdover's, a second
 /// opinion or clearing him in the trainer's meeting about his injury, a
 /// punishment in a discipline meeting (sitting him a game for "suspended",
 /// the start for "benched", dismissal or release for "cut"; telling him he's
-/// back lets him play on his arrest's or his court day's). Only a pick the
+/// back lets him play on his arrest's or his court day's), a signee's offer
+/// pulled (he goes) or his visit (he comes before he decides). Only a pick the
 /// meeting still offers, and only on the man the meeting is about. None
 /// leaves the move to run as it always has. Proposed, not confirmed.
 pub fn own_answer(s: &Scene, him: Them, c: &Confirm) -> Option<u32> {
@@ -377,15 +381,30 @@ pub fn own_answer(s: &Scene, him: Them, c: &Confirm) -> Option<u32> {
             Request::Clear(id) if *id == player => &[702],
             _ => &[],
         },
+        // A signee who asks out: pulling his offer or cutting him loose is
+        // letting him go.
+        (Kind::SigneeRelease, Confirm::Decision(Decision::OfferPulled | Decision::Cut)) => &[70],
+        (Kind::SigneeRelease, Confirm::Action(a)) if a.key == PULL && a.about == Some(player) => &[70],
+        (Kind::SigneeRelease, Confirm::Request(Request::Other(x))) if x == super::recruit::VISIT => &[71],
         (Kind::Discipline, Confirm::Decision(d)) if him == Them::Player(player) => match (s.b, d) {
-            (arrests::ARREST, Decision::Suspended) => &[521],
+            (arrests::ARREST, Decision::Suspended | Decision::Benched) => &[521],
             (arrests::ARREST, Decision::Cut) => &[524],
+            (arrests::ARREST, Decision::Starting) => &[523],
+            (arrests::COURT, Decision::Starting) => &[530, 534, 533, 537],
             (arrests::COURT, Decision::Cut) => &[536],
+            (arrests::COURT, Decision::Suspended | Decision::Benched) => &[535, 531],
             (b, Decision::Suspended) if b < arrests::ARREST => &[503],
             (b, Decision::Benched) if b < arrests::ARREST => &[506],
             (b, Decision::Cut) if b < arrests::ARREST => &[505],
             _ => &[],
         },
+        // A scholarship said to the one family on your campus is the offer on
+        // the spot; with more of them there, whose son it is for is on the
+        // answer you give.
+        (Kind::Ground, Confirm::Offer(_)) => {
+            let mut on = s.picks.iter().filter(|p| your_call::on_the_spot(s, p));
+            return on.next().map(|p| p.code).filter(|_| on.next().is_none());
+        }
         // A coach argued for a young starter and you put him ahead of the
         // man he'd replace: that is your yes to his proposal.
         (Kind::Proposal, Confirm::Action(a)) if a.key == DEPTH && matches!(s.c, 1 | 5) => {

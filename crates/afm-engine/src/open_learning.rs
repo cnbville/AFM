@@ -110,6 +110,29 @@ pub fn pace(age: u32, level: Level) -> f64 {
     PACE[at] * level
 }
 
+/// How much more of a pro's learning comes before 24 and a half and less
+/// after it at a spot, on top of `PACE`: at 0.30 a man of 21 learns 30 in
+/// 100 more than there and one of 28 or older 30 in 100 less. Every spot
+/// left out ages like the real one without it (Cain, 2026-12-30: "agreed",
+/// each spot its own yes; `docs/trials/gen2-fine-tuning-2.md`). Sized
+/// together with `development::OPEN_LATER_YEARS` by the snaps men of 31 and
+/// older play, in 100 at their spot:
+///
+/// | | real | before | with both |
+/// | tackle | 15.3 | 27.1 | 14.7 |
+/// | guard and center | 13.8 | 22.3 | 14.3 |
+/// | tight end | 13.4 | 15.4 | 12.2 |
+/// | corner | 7.2 | 11.1 | 8.4 |
+const PRO_TILT: [(Position, f64); 4] =
+    [(Position::OT, 0.30), (Position::IOL, 0.15), (Position::TE, 0.15), (Position::CB, 0.25)];
+
+/// How fast he learns at his age, level and spot: `pace`, and in the NFL the
+/// spot's own years (`PRO_TILT`).
+pub(crate) fn pace_at(age: u32, level: Level, pos: Position) -> f64 {
+    let tilt = PRO_TILT.iter().find(|(p, _)| *p == pos && level == Level::NFL).map_or(0.0, |x| x.1);
+    pace(age, level) * (1.0 + tilt * (24.5 - f64::from(age.clamp(21, 28))) / 3.5)
+}
+
 /// Reading the game keeps coming to a man for years after his hands and
 /// feet have it, so a quarterback is at his best around 30 and a runner
 /// years before: what everyday work teaches a grown man of each skill
@@ -861,6 +884,28 @@ mod tests {
         assert!(pace(24, Level::NFL) < pace(24, Level::FBS));
     }
 
+    /// Cain, 2026-12-30: tackles, the inside line, corners and tight ends
+    /// have their own years in the NFL, and nobody else.
+    #[test]
+    fn four_spots_learn_early_in_the_nfl() {
+        for pos in Position::ALL {
+            let at = |age| pace_at(age, Level::NFL, pos) / pace(age, Level::NFL);
+            let own = PRO_TILT.iter().find(|x| x.0 == pos).map_or(0.0, |x| x.1);
+            assert!((at(21) - 1.0 - own).abs() < 1e-9 && (at(28) - 1.0 + own).abs() < 1e-9, "{pos:?}");
+            assert_eq!((at(19), at(35)), (at(21), at(28)), "{pos:?}");
+            if own > 0.0 {
+                assert!(at(24) > 1.0 && at(25) < 1.0, "{pos:?}");
+            }
+            for level in [Level::HS, Level::SmallCollege, Level::FCS, Level::FBS] {
+                for age in 14..30 {
+                    assert_eq!(pace_at(age, level, pos), pace(age, level), "{pos:?} {level:?} {age}");
+                }
+            }
+        }
+        let tilted: Vec<Position> = Position::ALL.into_iter().filter(|p| PRO_TILT.iter().any(|x| x.0 == *p)).collect();
+        assert_eq!(tilted, [Position::TE, Position::OT, Position::IOL, Position::CB]);
+    }
+
     #[test]
     fn reading_the_game_comes_to_a_man_late() {
         for a in Attr::ALL.into_iter().filter(|&a| drilled(a)) {
@@ -1072,7 +1117,7 @@ mod tests {
     #[test]
     fn an_older_career_still_loads() {
         let past = crate::roots::Past::default();
-        let read = |bytes: Vec<u8>| rmp_serde::from_slice::<FocusHistory>(&bytes).unwrap();
+        let read = |bytes: Vec<u8>| crate::save::from_bytes::<FocusHistory>(&bytes).unwrap();
         let first = read(rmp_serde::to_vec_named(&11).unwrap());
         assert_eq!((first.monday, first.own(), first.system()), (11, None, 0));
         let before = read(rmp_serde::to_vec_named(&(18, 1250u16, past)).unwrap());

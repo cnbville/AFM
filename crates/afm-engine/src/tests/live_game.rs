@@ -101,6 +101,38 @@ fn your_calls_and_choices_change_the_game() {
     same(&r, &again.run().result);
 }
 
+/// Your answer goes in where the last run stopped, without playing the game
+/// up to it again: the same as in a game just loaded, which has to. Another
+/// setting since then, and it finds the new stop first.
+#[test]
+fn an_answer_goes_in_where_the_game_waits() {
+    let level = Level::FBS;
+    let (home, away) = teams(level, 22);
+    let setup = GameSetup::new(&home, &away, level, 22);
+    let mut live = LiveGame::new(home.clone(), away.clone(), Params::of(&setup), 0, Settings::default());
+    let loaded = |g: &LiveGame| crate::save::from_bytes::<LiveGame>(&rmp_serde::to_vec_named(g).unwrap()).unwrap();
+    let mut step = live.run();
+    let mut stops = 0;
+    while step.pending.is_some() {
+        stops += 1;
+        match stops {
+            // Every snap from here, then the third downs and the rest again.
+            4 => live.ctl.settings.stop = StopMode::EverySnap,
+            9 => live.ctl.settings.stop = StopMode::Situations,
+            12 => live.ctl.take_next = true,
+            _ => {}
+        }
+        let mut cold = loaded(&live);
+        step = live.answer(Input::Staff);
+        let other = cold.answer(Input::Staff);
+        same(&step.result, &other.result);
+        assert_eq!(live.ctl.inputs.len(), cold.ctl.inputs.len());
+        assert_eq!(live.ctl.record_from, cold.ctl.record_from, "stop {stops}");
+        assert_eq!(live.ctl.frontier, cold.ctl.frontier, "stop {stops}");
+    }
+    assert!(stops > 12, "{stops}");
+}
+
 /// Their foul on your touchdown stops the game for you in any quarter, and
 /// goes where you say: on the try or on the kickoff.
 #[test]

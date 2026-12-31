@@ -1305,7 +1305,9 @@ impl EarCard {
             }
         }
         if !self.calls.is_empty() {
-            out.push_str("The answers this meeting waits on from the coach (do meeting_call, value its tag):\n");
+            out.push_str(
+                "The answers this meeting waits on from the coach (meeting_answer is the one his line gives):\n",
+            );
             for x in &self.calls {
                 out.push_str(&format!("- {x}\n"));
             }

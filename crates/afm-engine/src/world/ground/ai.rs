@@ -1046,7 +1046,7 @@ mod tests {
         let mut t = Ties::default();
         t.0.insert(tie_key(5, Holder::Program(9)), new_tie(30.0, Date::ymd(2026, 5, 1)));
         let b = rmp_serde::to_vec_named(&t).expect("save");
-        let back: Ties = rmp_serde::from_slice(&b).expect("load");
+        let back: Ties = crate::save::from_bytes(&b).expect("load");
         assert_eq!(back, t);
     }
 }

@@ -398,7 +398,7 @@ fn a_save_keeps_the_pools_and_an_old_one_starts_with_none() {
     jobs::settle(&mut w, "LT", Some(false), 60.0).unwrap();
     jobs::set_luxury(&mut w, ids[0], true).unwrap();
     let bytes = rmp_serde::to_vec_named(&w.scouting).unwrap();
-    let back: Scouting = rmp_serde::from_slice(&bytes).unwrap();
+    let back: Scouting = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back.pools.list, w.scouting.pools.list);
     assert_eq!(rmp_serde::to_vec_named(&back.jobs).unwrap(), rmp_serde::to_vec_named(&w.scouting.jobs).unwrap());
     // A file from before the pools.

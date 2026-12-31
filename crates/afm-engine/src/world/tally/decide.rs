@@ -100,7 +100,7 @@ pub fn fg_band(dist: f64) -> usize {
 /// that last refit.
 pub const CONV: [[f64; TOGO_BANDS]; 5] = [
     // High school.
-    [0.791, 0.659, 0.559, 0.493, 0.433, 0.381, 0.291, 0.198, 0.098],
+    [0.812, 0.683, 0.580, 0.476, 0.410, 0.366, 0.295, 0.209, 0.091],
     // FBS.
     [0.796, 0.690, 0.567, 0.504, 0.475, 0.401, 0.304, 0.208, 0.097],
     // FCS.
@@ -115,7 +115,7 @@ pub const CONV: [[f64; TOGO_BANDS]; 5] = [
 /// conversion is a touchdown.
 pub const CONV_GOAL: [[f64; TOGO_BANDS]; 5] = [
     // High school.
-    [0.698, 0.528, 0.489, 0.399, 0.385, 0.290, 0.223, 0.148, 0.079],
+    [0.647, 0.536, 0.423, 0.346, 0.360, 0.325, 0.252, 0.199, 0.143],
     // FBS.
     [0.659, 0.561, 0.488, 0.404, 0.407, 0.305, 0.233, 0.120, 0.093],
     // FCS.
@@ -130,7 +130,7 @@ pub const CONV_GOAL: [[f64; TOGO_BANDS]; 5] = [
 /// go (at least the distance itself).
 pub const GAIN: [[f64; TOGO_BANDS]; 5] = [
     // High school.
-    [6.3, 7.3, 10.3, 11.9, 13.8, 15.2, 18.4, 22.1, 30.8],
+    [6.1, 7.4, 9.8, 11.1, 13.4, 15.2, 18.3, 21.6, 31.1],
     // FBS.
     [6.0, 7.6, 9.3, 11.6, 12.7, 14.3, 17.7, 21.4, 28.4],
     // FCS.
@@ -149,7 +149,7 @@ pub const GAIN: [[f64; TOGO_BANDS]; 5] = [
 /// `decide_fit -- 1500 1`.
 pub const PUNT: [[f64; PUNT_BANDS]; 5] = [
     // High school.
-    [88.4, 86.7, 85.1, 81.7, 77.6, 72.1, 68.9, 64.7, 59.1, 55.0, 50.0, 44.1, 40.2, 36.0],
+    [88.3, 87.0, 84.8, 82.5, 77.6, 72.6, 68.9, 64.9, 59.6, 54.8, 49.0, 45.2, 39.3, 35.4],
     // FBS.
     [89.4, 89.4, 88.5, 88.2, 86.4, 82.4, 79.5, 74.4, 69.8, 65.2, 59.4, 54.8, 50.3, 44.4],
     // FCS.
@@ -163,7 +163,7 @@ pub const PUNT: [[f64; PUNT_BANDS]; 5] = [
 /// Field goals made, by distance (`fg_band`).
 pub const FG: [[f64; FG_BANDS]; 5] = [
     // High school.
-    [0.830, 0.701, 0.584, 0.540, 0.405, 0.333],
+    [0.836, 0.694, 0.623, 0.545, 0.440, 0.440],
     // FBS.
     [0.925, 0.885, 0.784, 0.711, 0.634, 0.555],
     // FCS.
@@ -175,8 +175,8 @@ pub const FG: [[f64; FG_BANDS]; 5] = [
 ];
 
 /// Extra points made and two-point tries converted.
-pub const XP: [f64; 5] = [0.929, 0.979, 0.957, 0.944, 0.949];
-pub const TWO: [f64; 5] = [0.387, 0.466, 0.444, 0.470, 0.459];
+pub const XP: [f64; 5] = [0.930, 0.979, 0.957, 0.944, 0.949];
+pub const TWO: [f64; 5] = [0.382, 0.466, 0.444, 0.470, 0.459];
 
 /// How many terms post-game win expectancy reads.
 pub const PGWE_TERMS: usize = 6;
@@ -210,7 +210,7 @@ pub fn five(a: &Adv) -> [f64; 4] {
 /// Post-game win expectancy's weights by level, from `decide_fit`.
 pub const PGWE: [[f64; PGWE_TERMS]; 5] = [
     // High school.
-    [-0.1730, 0.3300, 5.4564, 0.1516, 0.4375, 0.6275],
+    [0.2489, 0.2902, 4.9411, 0.1375, 0.5548, 0.6086],
     // FBS.
     [-0.0124, 0.3606, 6.2597, 0.2037, 0.6686, 0.6218],
     // FCS.

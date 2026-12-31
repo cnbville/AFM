@@ -29,9 +29,10 @@ use afm_engine::world::World;
 use afm_engine::world::folk::persona::Them;
 use afm_engine::world::folk::persona::ear::{ActKind, Action, Confirm, Turn};
 use afm_engine::world::folk::persona::mind_player;
+use afm_engine::world::folk::persona::negotiate::pay_cut;
 use afm_engine::world::folk::persona::talk::dates::Dated;
 use afm_engine::world::folk::persona::talk::{wrap, your_call};
-use afm_engine::world::folk::persona::terms::{Decision, Request};
+use afm_engine::world::folk::persona::terms::{Decision, Request, money_words};
 use afm_engine::world::folk::scene::Scene;
 use afm_engine::world::folk::{self as folk, arrests, talks};
 use afm_engine::world::front_office::{Duty, Owner, redshirt, reserve, walk_ons};
@@ -528,20 +529,32 @@ pub fn said(w: &World, s: &Scene, er: &EarReply, keys: &EarKeys, t: &mut Turn, n
 
 /// Your answer to what the meeting waits on, said in your words
 /// (`your_call`): one waits on your confirm, and the meeting lands it as its
-/// own pick (`wrap::own_answer`). A line that already holds the same answer
-/// by another word (the young man first on the depth chart, a plan change
-/// you put in yourself) brings no second card.
+/// own pick (`wrap::own_answer`). A line brings one card for it: a word that
+/// reaches the same meeting's answers (benched, cut, the young man first on
+/// the depth chart) gives way to the answer itself, whose card says what it
+/// does. "Sit him two games" is a suspension the ear also names as a plain
+/// "suspended", which alone is one game.
 fn meeting_call(s: &Scene, er: &EarReply, keys: &EarKeys, t: &mut Turn) {
-    // A do with no key that says one of the answers is that answer (the
-    // real ear, "Yes, rest him": a do, "rest him", its key left empty).
-    let said = er.acts.iter().filter(|a| a.act == ActKind::Do && ["", your_call::CALL].contains(&a.what.trim()));
-    let Some(p) = said.filter_map(|a| your_call::named(s, &a.value, &a.words)).next() else { return };
+    // The form asks for it on every line (`ear::request_waiting`). A do that
+    // names one of the answers is that answer too (the real ear, "Yes, rest
+    // him": a do, "rest him", its key left empty or "other").
+    let screens = |k: &str| k != your_call::CALL && ROWS.iter().any(|r| r.0 == k);
+    let said = er.acts.iter().filter(|a| a.act == ActKind::Do && !screens(a.what.trim()));
+    let Some(p) = your_call::named(s, &er.meeting_answer, "")
+        .or_else(|| said.filter_map(|a| your_call::named(s, &a.value, &a.words)).next())
+    else {
+        return;
+    };
     let Some(him) = keys.people.first().map(|x| x.1) else { return };
-    let twice =
-        |c: &Confirm| matches!(c, Confirm::Request(Request::Plan(_))) || wrap::own_answer(s, him, c) == Some(p.code);
-    if t.confirm.iter().any(twice) {
+    // A plan change you put in yourself is your answer to a coach's case;
+    // to a player it is something else you do beside it.
+    if matches!(him, Them::Coach(_) | Them::Cast(..))
+        && t.confirm.iter().any(|c| matches!(c, Confirm::Request(Request::Plan(_))))
+    {
         return;
     }
+    let spot = your_call::on_the_spot(s, p);
+    t.confirm.retain(|c| wrap::own_answer(s, him, c).is_none() && !(spot && matches!(c, Confirm::Offer(_))));
     let what = your_call::words(p);
     t.say.heard.push(format!(
         "The coach's answer to what this meeting is about: \"{what}\". It was his to decide and he has: it stands."
@@ -647,6 +660,25 @@ pub fn of_request(w: &World, him: Them, r: &Request) -> Option<Action> {
         }
         _ => None,
     }
+}
+
+/// Less pay your college player agreed to in a talk his own mind plays: a
+/// card that writes it on his deal. None when it isn't less.
+pub fn less_pay(w: &World, id: u32, to: f64) -> Result<Option<Action>, String> {
+    let Some(now) = pay_cut::cuttable(w, id)?.filter(|now| to < now - 0.5) else { return Ok(None) };
+    let i = folk::person(w, id).ok_or("No such player.")?;
+    Ok(Some(Action {
+        key: "nil_agreed".into(),
+        about: Some(id),
+        card: format!(
+            "Cut {}'s pay from {} to {} a year, from the next 1 July?",
+            w.people[i].name,
+            money_words(now),
+            money_words(to)
+        ),
+        steps: vec![("nil_agreed".into(), json!({ "id": id, "amount": to.round() }))],
+        word: None,
+    }))
 }
 
 /// A decision you told him that a screen makes real (talk replies item

@@ -874,7 +874,13 @@ pub(super) fn open_announcement(w: &mut World, prog: usize, s: &mut Scene) {
     } else if flip {
         s.them(&fst, format!("Coach, this is hard. I'm flipping to {school}, and it goes out tonight. I wanted you to hear it from me."), None);
         s.pick(GRACE, "Wish him well", "Gracious", "calm", "His coach and family remember how you took it");
-        s.pick(DOOR, "Tell him the door stays open until he signs", "Keep the door open", "firm", "You keep calling");
+        s.pick(
+            DOOR,
+            "Tell him the door stays open and you'll keep calling until he signs",
+            "Keep the door open",
+            "firm",
+            "You keep calling",
+        );
     } else {
         let line = match &from {
             Some(old) => format!("Coach, I'm flipping from {old} to {school} tonight. I wanted you to know first."),
@@ -882,7 +888,13 @@ pub(super) fn open_announcement(w: &mut World, prog: usize, s: &mut Scene) {
         };
         s.them(&fst, line, None);
         s.pick(GRACE, "Wish him well", "Gracious", "calm", "His coach and family remember how you took it");
-        s.pick(DOOR, "Tell him the door stays open until he signs", "Keep the door open", "firm", "You keep calling");
+        s.pick(
+            DOOR,
+            "Tell him the door stays open and you'll keep calling until he signs",
+            "Keep the door open",
+            "firm",
+            "You keep calling",
+        );
     }
 }
 

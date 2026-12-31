@@ -185,7 +185,7 @@ fn a_skipped_lift_is_kept_on_him_from_the_stop() {
     assert!(w.folk.checks.noticed.iter().all(|n| n.date.days_to(last) <= noticed::KEEP_DAYS), "older ones go");
     // It saves and loads, and a file from before it loads empty.
     let c = w.folk.checks.clone();
-    let back: check_in::Checks = rmp_serde::from_slice(&rmp_serde::to_vec_named(&c).unwrap()).unwrap();
+    let back: check_in::Checks = crate::save::from_bytes(&rmp_serde::to_vec_named(&c).unwrap()).unwrap();
     assert_eq!(back, c);
     let before: check_in::Checks = serde_json::from_str("{}").unwrap();
     assert!(before.noticed.is_empty());
