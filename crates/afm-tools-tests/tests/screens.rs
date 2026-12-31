@@ -44,6 +44,8 @@ fn screens_are_called_and_gain_like_the_real_ones() {
         let (mut all, mut screens) = (0.0, 0.0);
         // To a back, a tight end and a receiver; straight, off a fake.
         let mut kinds = [[Kind::default(); 2]; 3];
+        // Caught, caught for nothing or less, caught for 20 or more.
+        let (mut caught, mut nothing, mut long) = (0.0, 0.0, 0.0);
         for r in games(level, 640) {
             for p in &r.stats.plays {
                 if p.nullified || p.down == 0 || !matches!(p.kind, PlayType::Pass | PlayType::Sack | PlayType::Scramble)
@@ -64,6 +66,11 @@ fn screens_are_called_and_gain_like_the_real_ones() {
                     "TE screen" => 1,
                     _ => 2,
                 };
+                if p.complete {
+                    caught += 1.0;
+                    nothing += (p.yards <= 0.0) as u8 as f64;
+                    long += (p.yards >= 20.0) as u8 as f64;
+                }
                 kinds[to][p.call.contains("play-action") as usize].add(p.yards);
             }
         }
@@ -79,6 +86,13 @@ fn screens_are_called_and_gain_like_the_real_ones() {
             // Real: 3.3 and 1.1 without the ones tagged on runs.
             assert!((2.5..=4.2).contains(&to(0)) && (0.7..=1.6).contains(&to(1)), "{} and {}", to(0), to(1));
         }
+        // Real: 18 of 100 catches go for nothing or less and 5 for 20 or more
+        // (`screen_timing.json` for why). The rush and the men in coverage
+        // were no part of a screen until 2026-12-31: 15 and 8 in FBS games.
+        // (Counted on yards that aren't rounded, about 3 fewer go for nothing.)
+        let (nothing, long) = (100.0 * nothing / caught, 100.0 * long / caught);
+        println!("  {nothing:.0} of 100 catches for nothing or less, {long:.0} for 20 or more");
+        assert!((13.0..=26.0).contains(&nothing) && long <= 8.0, "{level:?}: {nothing} and {long}");
         // No screen is the best play in the game: the real ones gain 5.0 to
         // 7.4 yards. A bubble off a fake gained 9.0 in FBS games.
         for k in kinds.iter().flatten() {

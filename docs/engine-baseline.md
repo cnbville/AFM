@@ -2,7 +2,7 @@
 
 What the match engine plays like today beside real football, and how sure each number is. Read this before sizing an engine lane: a number that sits inside "one league ±" on one test league says nothing.
 
-Measured 2026-12-31 at all four levels, with men running in the open field as real ones do (`docs/match-engine.md`, "Nobody runs a forty with the ball"), over main 6b4fbc5. The baselines before it are in this file's history.
+Measured 2026-12-31 at all four levels, with men running in the open field as real ones do (`docs/match-engine.md`, "Nobody runs a forty with the ball"), over main 6b4fbc5. The baselines before it are in this file's history. The screens lane the same day (`docs/match-engine.md`, "Screens from the throw to the tackle") came after these tables and takes the screens' extra yards out: points NFL 21.6, FBS 26.3, FCS 26.8 and high school 24.7, yards a pass 6.68, 6.87, 6.75 and 6.82; third downs are converted about half a point less often, and carries, sacks and completions hold.
 
 **Read differently since:** until this measure `match_check` counted plays a flag had wiped out in some sums (yards after a catch, air yards, passes of 20 air yards and more, touchdowns, scrambles, the runs by length) and left them out of what it divided by. Those rows read up to a tenth too high before: NFL air yards 8.71, now 7.87, with next to no change on the field.
 
@@ -133,7 +133,7 @@ What is off, in order of what it does to a game:
 
 - Points, plays, throws and carries are at real or within 2% of it. **A carry gains 0.2 yards too much** (5.30, real 5.12): a few more runs of 20 yards and more than before 2026-12-31. **A pass gains 0.3 too little** (7.01, real 7.29); by depth, yards after the catch are at real or above it, and throws of 31 yards and more are completed far too seldom (1 catch in 200, real 1 in 40). **Third downs are converted 37.6% of the time** (real 39.7%; 36.4% until 2026-12-30): most of what is left is that third downs are too long, since first downs gain 4 to 6 yards too seldom. Completions are a point and a half short.
 - **Red zone trips end in a touchdown a little too often**: 64.7%, real 61.1% (cfbfastR 2022-24; 67.1% until 2026-12-30), with 1.49 field goals tried a team game against 1.58. Throws from the 6 to the 20 are caught 5 to 7 in 100 too often.
-- Screens off a play fake gain about 10 yards at FBS (`screens` in `crates/afm-tools-tests`, seeds 21 to 23), where real NFL screens gain 5 to 7: the test fails on the old league too.
+- Screens gain what real ones do since 2026-12-31 (`docs/match-engine.md`, "Screens from the throw to the tackle"), except a college tight end's, about a yard long; the test `screens` passes again.
 
 ## High school
 

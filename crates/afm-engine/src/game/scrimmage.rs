@@ -894,6 +894,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         fight: Vec::new(),
         fight_since: 0.0,
         screen: None,
+        convoy: None,
         screen_from: 0.0,
         hold_edge: None,
         hold_slip: [0.0; super::sim::MAX_AGENTS],
@@ -1476,6 +1477,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 ftn: None,
                 first: None,
             });
+            if c.depth == PassDepth::Screen {
+                sim.convoy = pass.as_ref().and_then(|ps| ps.reads.first().copied());
+            }
             if c.drop == Drop::Screen {
                 sim.screen = pass.as_ref().and_then(|ps| ps.reads.first().copied());
                 sim.screen_from = if c.reads == [ORole::Z] { TUNNEL_FROM } else { SCREEN_FROM }
@@ -1781,6 +1785,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                         && pass_concept(k).depth == PassDepth::Screen
                     {
                         sim.tagged = Some(tgt);
+                        sim.convoy = Some(tgt);
                     }
                 }
             }
@@ -5706,8 +5711,20 @@ const PA_TIME: f64 = 0.45;
 const SCREEN_FAKE_WAIT: f64 = 0.6;
 /// Seconds after the snap that the line lets the rush go and leaks out in
 /// front of a back or a tight end, and of a receiver on a tunnel screen. A
-/// play fake puts both later by its own time.
-const SCREEN_FROM: f64 = 1.2;
+/// play fake puts both later by its own time. (1.2 until 2026-12-31: three
+/// linemen were out in front as the ball left, where one or two real ones
+/// are by the catch; `data/real-world/screen_timing.json`.)
+const SCREEN_FROM: f64 = 1.6;
+/// How much longer a screen is in the air than another throw of its length,
+/// in seconds, to a man the line lets the rush go for and to a receiver
+/// behind his blockers: a soft ball over the rush, 0.9 seconds on its 11
+/// yards and 1.0 on its 15 (`screen_timing.json`).
+const SCREEN_LOFT: (f64, f64) = (0.15, 0.25);
+/// Yards past the line that a man in coverage keeps while the man he covers
+/// is still behind it. He ran through the line at a back who had only just
+/// slipped out, and was on 45 of 100 screens against man before they gained
+/// a yard (real 24).
+const MAN_HOLD: f64 = 1.0;
 const TUNNEL_FROM: f64 = 0.85;
 /// Seconds to the top of the drop on a tunnel screen and on a bubble.
 const TUNNEL_SET: f64 = 1.05;
@@ -5727,16 +5744,18 @@ const SCREEN_PACE: f64 = 0.6;
 /// who block for it.
 const SCREEN_CATCH: f64 = 1.3;
 /// Yards from the receiver within which a man in coverage reads him and not
-/// the back's fake.
-const SCREEN_NEAR: f64 = 5.0;
+/// the back's fake: the man over the next receiver sees it too (5 until
+/// 2026-12-31: the nearest zone defender was 8 yards from a bubble caught
+/// off a fake, real 3.5).
+const SCREEN_NEAR: f64 = 8.0;
 /// The chance a tick that a defender within 13 yards reads the screen, by
 /// the square of his Play Recognition against his level's typical starter's
 /// (it was read against 70 at every level, so a high school linebacker read
-/// a high school screen a third as often as a pro read a pro's); how much
-/// oftener the man covering him does, and everyone when it is a bubble
-/// tagged on a run, which the receiver shows at the snap.
+/// a high school screen a third as often as a pro read a pro's); and how
+/// much oftener when it is a bubble tagged on a run, which the receiver
+/// shows at the snap. (Until 2026-12-31 the man covering him read it four
+/// times as often.)
 const SCREEN_READ: f64 = 0.16;
-const SCREEN_ON_HIM: f64 = 4.0;
 const TAG_READ: f64 = 1.7;
 
 const PA_MESH_UC: f64 = 0.8;
@@ -10270,9 +10289,14 @@ fn window_by(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64, Option<usize>) {
     // The look-ahead's spots go in this thread's buffer from the last call
     // (`PREDICT_SPOTS`), emptied first: only its room is reused.
     let mut ahead = Predict::new(sim, r, q, PREDICT_SPOTS.take());
+    let loft = match (sim.screen == Some(r), sim.convoy == Some(r)) {
+        (true, _) => SCREEN_LOFT.0,
+        (_, true) => SCREEN_LOFT.1,
+        _ => 0.0,
+    };
     for _ in 0..3 {
         let dist = q.dist(p);
-        flight = ball_flight(power, dist);
+        flight = ball_flight(power, dist) + loft;
         p = ahead.at(flight);
     }
     PREDICT_SPOTS.set(ahead.spots);
@@ -12085,6 +12109,16 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
     // A bubble tagged on a run is read the same way, by everyone but the man
     // the passer reads.
     let shown = sim.screen.or(if sim.rpo_key == Some(i) { None } else { sim.tagged });
+    // Once he has read it he keeps coming while the ball is in the air: a
+    // rusher who had turned for the back went on to the passer again as the
+    // ball left, and was no part of the play.
+    if let Some(r) = shown
+        && in_air
+        && sim.agents[i].smell
+    {
+        sim.pursue(i, r);
+        return;
+    }
     if let (Some(r), Some(c)) = (shown, carrier)
         && c == qb
         && t > sim.screen_from + 0.35
@@ -12096,13 +12130,11 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
         // a pro's.
         let typ = super::synthetic::typical_starter(sim.level, sim.player(i).position, Attr::PlayRecognition);
         let pr = sim.agents[i].a(Attr::PlayRecognition);
-        // The man on him has his eyes on him.
-        let eyes = if matches!(job, Job::Man { target, .. } if target == r) { SCREEN_ON_HIM } else { 1.0 };
         if !sim.agents[i].smell
             && near
-            && sim.rng.chance(
-                SCREEN_READ * (if sim.tagged.is_some() { TAG_READ } else { 1.0 }) * eyes * (pr / typ).same_powi(2),
-            )
+            && sim
+                .rng
+                .chance(SCREEN_READ * (if sim.tagged.is_some() { TAG_READ } else { 1.0 }) * (pr / typ).same_powi(2))
         {
             sim.agents[i].smell = true;
         }
@@ -13048,6 +13080,14 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
             // man, so he gives up the cushion and plays from underneath
             // (lane EG6).
             let spot = v2(est.x + cush * open - if deep { 0.3 } else { 0.0 } - END_LINE_UNDER * shut, est.y + inside);
+            // A man still behind the line isn't running at anybody: he stays
+            // over him on his own side of it until the ball is thrown there
+            // or he reads the screen (`MAN_HOLD`).
+            let spot = if (est.x - s.los) * sim.goal < 0.0 && !matches!(sim.ball, Ball::Held(h) if h == target) {
+                v2(spot.x.max(s.los + MAN_HOLD), spot.y)
+            } else {
+                spot
+            };
             // His man jogs: he has his eyes on the passer and cheats toward
             // the man the passer looks at.
             let spot = match pass.as_ref().and_then(|p| p.eyes()) {
