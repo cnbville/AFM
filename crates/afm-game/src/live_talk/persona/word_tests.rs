@@ -173,3 +173,45 @@ fn a_high_schoolers_yes_to_summer_school_is_his_word() {
     assert!(v.contains("He gave you his word to go to summer school"), "{v}");
     assert_eq!(g.world.as_ref().unwrap().training.words.iter().map(|x| x.on).collect::<Vec<_>>(), [On::Summer]);
 }
+
+/// Your lines to a recruit said on the real model: whether the ear files
+/// them as summer school and what is on his sheet after. `AFM_AI_KEY` holds
+/// a key; without one it does nothing.
+#[test]
+#[ignore = "calls the real model"]
+fn real_recruit_summer_word() {
+    use afm_engine::world::background::Decider;
+    use afm_engine::world::folk::scene::Kind;
+    let raw = std::env::var("AFM_AI_KEY").unwrap_or_default();
+    if raw.trim().is_empty() {
+        println!("skipped: AFM_AI_KEY is empty");
+        return;
+    }
+    for line in [
+        "Your core GPA is a little low for the NCAA. I want you in summer school this year to get it up. Will you do that for me?",
+        "Go take a class this summer, get that math grade fixed. Can I count on you?",
+    ] {
+        let (mut g, _, sid, i, ..) =
+            super::recruit_tests::recruit_talk("real-summer", Kind::RecruitCall, Decider::Himself);
+        let w = g.world.as_mut().unwrap();
+        let you = w.career.as_ref().unwrap().coach as u32;
+        (w.people[i].class_of, w.people[i].trust, w.people[i].trust_in) = (w.year + 1, 0.9, you);
+        let real = afm_ai::Real::new(afm_ai::Key::parse(&raw).expect("an Anthropic key"));
+        let proxy = std::env::var("AFM_AI_PROXY").is_ok_and(|v| v == "1");
+        g.ai.use_real_for_tests(std::sync::Arc::new(if proxy { real.with_proxy_from_env() } else { real }));
+        let t = ok(&mut g, "people_say", serde_json::json!({ "id": sid, "text": line }))["ticket"].as_u64().unwrap();
+        let start = std::time::Instant::now();
+        let v = loop {
+            let v = ok(&mut g, "ai_poll", serde_json::json!({ "ticket": t }));
+            if v["state"] != "wait" || start.elapsed().as_secs() > 120 {
+                break v;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        };
+        let w = g.world.as_ref().unwrap();
+        let s = w.folk.scenes.iter().find(|s| s.id == sid).unwrap();
+        println!("COACH: {line}\nHIM:   {}", s.lines.last().map(|x| x.text.clone()).unwrap_or_default());
+        println!("heard: {} done: {}", v["heard"], v["reply"]["outcome"]);
+        println!("words: {:?}\n", w.training.words.iter().map(|x| (x.on, x.meant)).collect::<Vec<_>>());
+    }
+}
