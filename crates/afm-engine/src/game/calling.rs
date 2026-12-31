@@ -1271,9 +1271,12 @@ pub fn call_offense_memo(
         // teams up 28+ passed 32% in the fourth quarter, real 28%; minor
         // bug 142, proposed, not confirmed).
         let pc = pass_concept(concept);
+        // How often one takes a pass's place depends on how much he is
+        // passing (`rpo_for_pass`).
         if !call.play_action()
             && pc.depth != PassDepth::Screen
-            && let Some(i) = pick_rpo(staff, sit, &formation, RunConcept::InsideZone, ctx, short, rng)
+            && let Some(i) =
+                pick_rpo(staff, sit, &formation, RunConcept::InsideZone, ctx, short, rpo_for_pass(p_pass), rng)
         {
             call.kind = PlayKind::Rpo(RunConcept::InsideZone, i);
             run_away(&mut call);
@@ -1295,7 +1298,7 @@ pub fn call_offense_memo(
         let mut call = OffCall::new(formation, PlayKind::Run(rc), dir, hurry);
         option_look(&mut call);
         // An RPO (topic 1): the same run with a quick throw attached.
-        if let Some(i) = pick_rpo(staff, sit, &call.formation, rc, ctx, short, rng) {
+        if let Some(i) = pick_rpo(staff, sit, &call.formation, rc, ctx, short, 1.0, rng) {
             call.kind = PlayKind::Rpo(rc, i);
             run_away(&mut call);
             why = "a run with a throw tagged on for the defender in conflict";
@@ -2358,6 +2361,21 @@ fn rpo_throws() -> [(usize, f64); 3] {
     *THROWS.get_or_init(|| [(concept("RPO glance"), 0.06), (concept("RPO bubble"), 0.74), (concept("RPO slant"), 0.2)])
 }
 
+/// How often an RPO takes a pass's place, against a run's, so that RPOs leave
+/// his pass rate where the score and the down put it: the throws they make of
+/// called runs replace the handoffs they make of called passes. Taken at one
+/// rate from both, each point more of RPOs cost passes, and most of all where
+/// a staff throws most: with college's share of RPOs an FBS team down 17 or
+/// more late threw on 50% of its early downs (53% before, real 64%). Three
+/// runs in five can take a tag, and about as many of the passes
+/// (first downs, 2026-12-31; proposed, not confirmed).
+fn rpo_for_pass(p_pass: f64) -> f64 {
+    (RPO_THROWN / (1.0 - RPO_THROWN) * (1.0 - p_pass) / p_pass.max(0.05)).min(1.5)
+}
+
+/// RPOs that end in a throw: 0.42 of them in FBS games, real NFL 0.32.
+const RPO_THROWN: f64 = 0.42;
+
 /// The throw tagged onto the call, if he tags one (`rpo_chance`): among the
 /// RPO throws the group can run as the rule book fields it (`readable`, one
 /// of its reads on the field). Before, 12 and 21 personnel drew the bubble,
@@ -2370,9 +2388,10 @@ fn pick_rpo(
     rc: RunConcept,
     ctx: &OffCtx,
     short: bool,
+    side: f64,
     rng: &mut Rng,
 ) -> Option<usize> {
-    let p = rpo_chance(staff, sit, formation, rc, ctx, short)?;
+    let p = (rpo_chance(staff, sit, formation, rc, ctx, short)? * side).min(1.0);
     if !rng.chance(p) {
         return None;
     }
@@ -2534,7 +2553,7 @@ fn screen_down(sit: &Situation) -> f64 {
 
 /// College staffs throw more of them than the pros, receivers' screens most,
 /// a back's and a tight end's a little (first downs, 2026-12-31). With their
-/// RPOs (`rpo_chance`) FBS teams throw 21% of their first-and-10 passes at
+/// RPOs (`rpo_chance`) FBS teams throw 20% of their first-and-10 passes at
 /// or behind the line (16% before, real 24%, cfbfastR 2023-25), so fewer
 /// fall incomplete and leave second and 10. Proposed, not confirmed.
 const COLLEGE_SCREENS: (f64, f64) = (1.4, 1.2);

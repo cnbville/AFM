@@ -1,8 +1,10 @@
 //! First downs ("First downs gain what real ones do" in
 //! `docs/match-engine.md`): a line that holds its ground, a runner who
-//! churns on after he is hit, and tosses that take their time.
+//! churns on after he is hit, tosses that take their time, and options that
+//! leave the pass rate alone.
 
 use crate::game::flow::{PracticeSnap, practice_film};
+use crate::game::quick_game;
 use crate::game::roster::OffScheme;
 use crate::game::scrimmage::Drill;
 use crate::game::sim::Frame;
@@ -88,4 +90,25 @@ fn a_toss_is_caught_on_the_way_outside() {
     println!("{} tosses, caught {at:.2} s after the snap", r.tosses.len());
     assert!(r.tosses.len() > 20, "{} tosses", r.tosses.len());
     assert!((1.2..2.0).contains(&at), "caught {at:.2} s after the snap");
+}
+
+/// Run-pass options leave a staff's pass rate where the score puts it: the
+/// throws they make of called runs replace the handoffs they make of called
+/// passes. They took both at one rate, so college's share of them cost an FBS
+/// team two points of passes on early downs and three when it trailed late.
+#[test]
+fn run_pass_options_keep_the_pass_rate() {
+    let team = |name, seed| synthetic_team(name, Level::FBS, 0.0, OffScheme::SpreadOption, seed);
+    let (mut thrown, mut handed) = (0.0, 0.0);
+    for k in 0..60 {
+        let r = quick_game(&team("A", 11 + k), &team("B", 91 + k), Level::FBS, 500 + u64::from(k));
+        for p in &r.stats.plays {
+            let ran = p.kind == PlayType::Run;
+            thrown += f64::from(u8::from(!ran && p.call_why.contains("a run with a throw tagged on")));
+            handed += f64::from(u8::from(ran && p.call_why.contains("a quick throw with a run tagged on")));
+        }
+    }
+    println!("{thrown} throws off called runs, {handed} handoffs off called passes");
+    assert!(thrown + handed > 300.0, "{thrown} and {handed}");
+    assert!((0.75..1.33).contains(&(thrown / handed)), "{thrown} throws for {handed} handoffs");
 }
