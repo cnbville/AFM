@@ -392,7 +392,7 @@ fn saves_from_before_the_boards_load() {
     let m = v.as_object_mut().unwrap();
     assert!(m.remove("timeouts").is_some() && m.remove("line").is_some());
     let old = rmp_serde::to_vec_named(&v).unwrap();
-    let back: PlayRecord = rmp_serde::from_slice(&old).expect("an old play reads");
+    let back: PlayRecord = crate::save::from_bytes(&old).expect("an old play reads");
     assert!(back.timeouts.is_none() && back.line.is_none());
     assert_eq!(back.yards, rec.yards);
     // Old film: no throws.
@@ -407,11 +407,11 @@ fn saves_from_before_the_boards_load() {
     let snap = tape.snaps.iter().find(|x| x.throw.is_some()).expect("a throw on film");
     let mut v = serde_json::to_value(snap).unwrap();
     v.as_object_mut().unwrap().remove("throw");
-    let back: Snap = rmp_serde::from_slice(&rmp_serde::to_vec_named(&v).unwrap()).expect("an old snap reads");
+    let back: Snap = crate::save::from_bytes(&rmp_serde::to_vec_named(&v).unwrap()).expect("an old snap reads");
     assert!(back.throw.is_none());
     // A world without charts reads them empty.
     let empty = rmp_serde::to_vec_named(&serde_json::json!({})).unwrap();
-    let c: Charts = rmp_serde::from_slice(&empty).expect("empty charts read");
+    let c: Charts = crate::save::from_bytes(&empty).expect("empty charts read");
     assert!(c.get(2026, 1).is_none() && c.state_polls.is_empty());
 }
 
@@ -446,7 +446,7 @@ fn your_games_keep_the_names_of_players_who_leave() {
     // empty box score, as JSON keys a box score's ids as text).
     let mut v = serde_json::to_value(SeatGame { stats: Default::default(), ..g.clone() }).unwrap();
     v.as_object_mut().unwrap().remove("gone");
-    let old: SeatGame = rmp_serde::from_slice(&rmp_serde::to_vec_named(&v).unwrap()).expect("an old game reads");
+    let old: SeatGame = crate::save::from_bytes(&rmp_serde::to_vec_named(&v).unwrap()).expect("an old game reads");
     assert!(old.gone.is_empty());
     w.seat_games.push(g);
     // The first man leaves football, the second stays.

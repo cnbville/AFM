@@ -151,6 +151,8 @@ fn every_waiting_meeting_is_on_one_list() {
 #[test]
 fn todays_routine_meetings_go_to_the_staff_in_one_press() {
     let (mut g, dir) = college_career("routine");
+    // In a calm first month your staff has these already (`folk::calm`).
+    ok(&mut g, "calm_set", json!({ "pace": "full" }));
     let (mine, routine, now) = {
         let w = g.world.as_mut().unwrap();
         let mut add = |kind: Kind, title: &str, minute: u16| {
@@ -576,5 +578,77 @@ fn force_sign_takes_a_waiting_yes_past_a_full_class() {
     assert!(w.people.iter().any(|p| p.player.id == id && p.cal.commit.is_some()), "he committed today");
     assert!(class_places::over(w).is_empty(), "nobody is without a place for him");
     assert!(!has(&g), "nothing left to force");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The calm first month (`folk::calm`): the men who may leave are one page
+/// with your staff's suggestion, one staff note a day tells you what they
+/// took, and the switch turns any day.
+#[test]
+fn a_calm_first_month_is_one_page_and_one_note() {
+    let dir = std::env::temp_dir().join(format!("afm-calm-{}", std::process::id()));
+    let mut g = Game::new(dir.clone());
+    common::build_world(&mut g, json!({ "seed": 12, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
+    let jobs = ok(&mut g, "jobs", json!({ "level": "college" }));
+    let job = jobs["jobs"][0]["ref"].clone();
+    let start = json!({ "name": "Test Coach", "job": job, "seed": 3, "pace": "slow" });
+    assert!(g.call("start_career", &start).is_err(), "only Calm or Full");
+    ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3 }));
+    let c = ok(&mut g, "calm", json!({}));
+    assert_eq!((&c["pace"], &c["on"]), (&json!("calm"), &json!(true)), "Calm unless you choose: {c}");
+
+    // Your staff holds what is its own; your days stop for the page.
+    let mut page = None;
+    for _ in 0..80 {
+        let w = g.world.as_ref().unwrap();
+        page = scene::waiting(w).into_iter().find(|s| afm_engine::world::folk::calm::is_page(s)).map(|s| s.id);
+        if page.is_some() {
+            break;
+        }
+        let ids: Vec<u32> = scene::waiting(w).iter().map(|s| s.id).collect();
+        for id in ids {
+            ok(&mut g, "people_hand", json!({ "id": id }));
+        }
+        ok(&mut g, "continue", json!({}));
+    }
+    let page = page.expect("the page of the men who may leave");
+    let s = ok(&mut g, "people_scene", json!({ "id": page }));
+    let men = s["leavers"]["men"].as_array().unwrap().clone();
+    assert!(!men.is_empty(), "{s}");
+    let see = men.iter().filter(|m| m["see"] == json!(true)).count();
+    assert!(see <= afm_engine::world::folk::calm::SEE_YOURSELF, "{men:?}");
+    let first = men[0]["id"].clone();
+    // Letting a man go asks first; a page with nobody let go doesn't.
+    if let Some(m) = men.iter().find(|m| m["asked"].is_object()) {
+        let e = g.call("calm_leavers", &json!({ "scene": page, "see": [], "go": [m["id"]] })).unwrap_err();
+        assert!(e.contains("\"confirm\""), "{e}");
+    }
+    let r = ok(&mut g, "calm_leavers", json!({ "scene": page, "see": [first], "go": [] }));
+    assert!(r["say"].as_str().unwrap().contains("You see 1 man yourself"), "{r}");
+
+    // The note is in the inbox with what they took; the letters behind it
+    // have no row of their own and are still found.
+    let mail = ok(&mut g, "mail", json!({}));
+    let rows = mail["rows"].as_array().unwrap();
+    let notes: Vec<_> =
+        rows.iter().filter(|m| m["subject"].as_str().unwrap().starts_with("Staff note, ")).cloned().collect();
+    assert!(!notes.is_empty(), "{mail:#}");
+    let subjects: std::collections::BTreeSet<_> = notes.iter().map(|m| m["subject"].to_string()).collect();
+    assert_eq!(subjects.len(), notes.len(), "one note a day");
+    let mut behind = 0;
+    for n in &notes {
+        let l = ok(&mut g, "letter", json!({ "id": n["id"] }));
+        for b in l["behind"].as_array().into_iter().flatten() {
+            behind += 1;
+            assert!(rows.iter().all(|m| m["id"] != b["id"]), "behind the note, not beside it");
+            let back = ok(&mut g, "letter", json!({ "id": b["id"] }));
+            assert_eq!(back["note"], n["id"], "the way back to the note");
+        }
+    }
+    assert!(behind > 0, "letters that ask nothing are behind the notes");
+
+    // Full, and what your staff still had is yours.
+    assert_eq!(ok(&mut g, "calm_set", json!({ "pace": "full" }))["on"], json!(false));
+    assert!(g.world.as_ref().unwrap().folk.scenes.iter().all(|s| s.done || !s.with_staff));
     let _ = std::fs::remove_dir_all(dir);
 }

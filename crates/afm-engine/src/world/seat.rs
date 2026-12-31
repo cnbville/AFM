@@ -1378,6 +1378,8 @@ impl World {
         let today = self.today;
         self.career = Some(Career {
             open_development: false,
+            // The game sorts the month by the page's choice (`calm::set`).
+            pace: super::folk::calm::Pace::Full,
             open_sessions: Vec::new(),
             last_instruction: None,
             usual_drive: None,
@@ -1554,6 +1556,10 @@ pub struct Career {
     /// Chosen at the start of this career. Earlier saves keep legacy growth.
     #[serde(default)]
     pub open_development: bool,
+    /// How your first month in a new college job plays (`folk::calm`),
+    /// changeable any day in Settings.
+    #[serde(default)]
+    pub pace: super::folk::calm::Pace,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub open_sessions: Vec<crate::training::instruction::Receipt>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -1117,7 +1117,7 @@ mod tests {
     #[test]
     fn an_older_career_still_loads() {
         let past = crate::roots::Past::default();
-        let read = |bytes: Vec<u8>| rmp_serde::from_slice::<FocusHistory>(&bytes).unwrap();
+        let read = |bytes: Vec<u8>| crate::save::from_bytes::<FocusHistory>(&bytes).unwrap();
         let first = read(rmp_serde::to_vec_named(&11).unwrap());
         assert_eq!((first.monday, first.own(), first.system()), (11, None, 0));
         let before = read(rmp_serde::to_vec_named(&(18, 1250u16, past)).unwrap());

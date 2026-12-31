@@ -960,7 +960,9 @@ impl StaffRead {
         // The rivals price the season they watched. His own staff sees
         // him every day, and pays for the player it reads.
         let k = p.player.position.index();
-        let read = super::folk::roster_call::ai_read(w, i) - self.levels[w.programs[p.college?].division as usize][k];
+        let c = p.college?;
+        let read = super::folk::roster_call::ai_read(w, i) + super::character::college_money(w, c, p)
+            - self.levels[w.programs[c].division as usize][k];
         let (keep, rival, edge) = market.bid_read(w, i, false, Some((plan, read)))?;
         Some((keep, rival, edge, plan))
     }

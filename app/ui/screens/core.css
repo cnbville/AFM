@@ -5,12 +5,41 @@
    news, the calendar, brackets, history and settings. Everything reads
    Showtime's tokens, so the light theme follows by itself. */
 
-/* ---------- the top bar: the trail gives way, the date never wraps ---------- */
-.topbar .crumb { flex: 1; min-width: 0; }
+/* ---------- the top bar: the page's name stays, the rest gives way ----------
+   In this order: the search box, the next event's line, the steps behind
+   the page. The name is cut only when nothing else is left to give. The
+   huge shrink numbers are that order: each takes all of a squeeze until it
+   reaches its floor. */
+.topbar .crumb { flex: 0 1 auto; min-width: 0; display: flex; align-items: baseline; margin-right: auto; }
+.crumb .steps { flex: 0 1000000 auto; min-width: 22px; overflow: hidden; text-overflow: ellipsis; }
+.crumb > .sep { flex: none; }
+.crumb b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .crumb .sep { margin: 0 7px; opacity: .55; }
-.topbar .search { margin-left: 0; }
+.topbar .search { margin-left: 0; flex: 0 1000000000 270px; min-width: 172px; }
+.topbar .search input { box-sizing: border-box; width: 100%; padding-right: 44px; }
+.datebox { flex: 0 1000000 auto; min-width: 150px; }
 .datebox, .datebox small { white-space: nowrap; }
 .datebox small { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+/* A small window: search folds to its icon (a click or ⌘K opens it). */
+@media (max-width: 1160px) {
+  .topbar .search { flex: none; min-width: 0; width: 34px; height: 34px; }
+  .topbar .search input { height: 34px; padding: 0; color: transparent; cursor: pointer; }
+  .topbar .search input::placeholder { color: transparent; }
+  .topbar .search .sicon { display: grid; place-items: center; position: absolute; inset: 0; color: var(--fg2); pointer-events: none; }
+  .topbar .search .sicon svg { width: 16px; height: 16px; }
+  .topbar .search kbd { display: none; }
+}
+@media (max-width: 1080px) {
+  .topbar { gap: 8px; padding: 0 12px; }
+  .topbar .continue { padding-left: 14px; padding-right: 14px; }
+  .topbar .datebox { min-width: 140px; }
+}
+/* Smaller still: the day over its hour, without the next event. */
+@media (max-width: 960px) {
+  .topbar .datebox { flex: none; min-width: 0; max-width: 96px; }
+  .topbar .datebox b { white-space: normal; }
+  .topbar .datebox small { display: none; }
+}
 
 /* ---------- must-answer items pinned under Continue (S10) ---------- */
 .pinned { padding: 10px 26px 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
@@ -335,6 +364,10 @@ st-table.lt-table { --st-table-fg: var(--ink); --st-table-fg2: var(--ink2); --st
 .clip { border-top: 1px solid var(--ink); padding-top: 8px; font-size: 14px; line-height: 1.5; }
 .clips .clip:first-of-type > p::first-letter { font-size: 2.6em; float: left; line-height: .9; padding: 4px 6px 0 0; font-weight: 700; }
 .clip-src { display: block; font-family: system-ui, sans-serif; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink2); margin-bottom: 4px; }
+/* What needs you over the day's staff note, and the letters under it. */
+.lt-list { display: grid; gap: 5px; border-left: 3px solid var(--ink2); padding-left: 12px; }
+.lt-list a { color: var(--ink); }
+.lt-list small { color: var(--ink2); }
 .lt-attach { display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px dashed rgba(0,0,0,.2); padding-top: 10px; }
 .att { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; padding: 4px 10px; border-radius: 8px; background: rgba(0,0,0,.05); }
 .att svg { width: 14px; height: 14px; }

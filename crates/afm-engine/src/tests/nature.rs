@@ -9,10 +9,12 @@ use crate::attributes::Attr;
 use crate::positions::Position;
 use crate::same::Same;
 use crate::training::deals;
+use crate::world::norms;
 use crate::world::pro::scouts;
 use crate::world::scouting::file::{self, Evidence, FileRead, Link, Reader, TraitRead, WORK};
 use crate::world::scouting::film::{session, words};
 use crate::world::scouting::nature::{self, Nature};
+use crate::world::scouting::usual::Yard;
 use crate::world::scouting::{Kind, dept, readers, usual};
 use crate::world::{Stage, World};
 
@@ -320,21 +322,104 @@ fn what_he_is_like_reads_beside_men_as_good_as_he_is() {
         }
     }
     // One grade, two men: the one with more of it reads higher, in the file
-    // and on the tape. A skill still says how good he is.
+    // and on the tape.
     let p = w.people.iter().find(|p| p.stage == Stage::Pro && p.player.position == Position::WR).unwrap();
     for a in like {
         let has = p.player.attributes.get(a);
         let up = |by: f64| usual::stands(&w, p, a, has + by);
         assert!(up(-15.0) < up(0.0) - 0.8 && up(0.0) < up(15.0) - 0.8, "{a:?}");
-        assert!(usual::usual(&w, p, 80.0, a) > usual::usual(&w, p, 50.0, a), "{a:?}");
+        // His own rating is less of a surprise in a better man.
+        assert!(usual::beside(&w, p, 80.0, a, has) < usual::beside(&w, p, 50.0, a, has), "{a:?}");
     }
-    let routes = Attr::RouteRunning;
-    assert!(usual::usual(&w, p, 80.0, routes).is_none());
-    assert_eq!(usual::stands(&w, p, routes, words::level_mark(Stage::Pro)), 0.0);
 }
 
-/// A film question reads his skills over our level's bar and what he is like
-/// over the usual man as good as he is, the same on every road to an answer.
+/// Each position has its own yardstick: the starters at every position spread
+/// over the tape's five lines in every rating that matters there, a tackle's
+/// feet beside tackles' and a receiver's beside receivers'. One mark a level
+/// told every tackle his feet were the worst there are. What a report calls a
+/// man's best and worst says something about him, not where he lines up.
+#[test]
+fn a_skill_reads_beside_the_starters_at_his_position() {
+    let w = seat("college");
+    for (name, pool) in [("NFL", norms::Pool::Nfl), ("FBS", norms::Pool::College(0))] {
+        for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
+            let men = norms::starters_in(&w, pool, pos);
+            assert!(men.len() >= 12, "{name} {pos} {}", men.len());
+            let n = men.len() as f64;
+            let matter: Vec<Attr> = Attr::ALL.into_iter().filter(|&a| file::matters_here(pos, a)).collect();
+            for &a in &matter {
+                let mut share = [0.0; 5];
+                for &i in &men {
+                    let p = &w.people[i];
+                    share[words::band_at(usual::stands(&w, p, a, p.player.attributes.get(a)))] += 1.0 / n;
+                }
+                let (low, high) = (share[0] + share[1], share[3] + share[4]);
+                assert!(
+                    share[0] < 0.4 && share[4] < 0.4 && low < 0.75 && high < 0.75,
+                    "{name} {pos} {a:?} {share:.2?}"
+                );
+            }
+            // The worst of him, as a report picks it.
+            let mut worst = [0usize; crate::attributes::ATTRIBUTE_COUNT];
+            for &i in &men {
+                let p = &w.people[i];
+                let over = |a: Attr| {
+                    let r = p.player.attributes.get(a);
+                    crate::positions::weight(pos, a) * usual::beside(&w, p, p.player.overall(), a, r)
+                };
+                let low = matter.iter().copied().min_by(|&a, &b| over(a).same_cmp(&over(b))).unwrap();
+                worst[low.index()] += 1;
+            }
+            let most = *worst.iter().max().unwrap() as f64 / n;
+            assert!(most < 0.7, "{name} {pos} {most:.2}");
+        }
+    }
+}
+
+/// A staff reads a boy it could sign beside the class its level signs, not
+/// beside the usual boy who plays: the best of a class spread over the
+/// tape's lines at a college, and at a high school they are standouts.
+#[test]
+fn a_recruit_reads_beside_the_class_a_level_signs() {
+    let mut w = seat("college");
+    // Six FBS schools sign a handful at each spot out of a class.
+    let year = w.year;
+    let own = w.seat.unwrap().program;
+    let fbs = (0..w.programs.len()).filter(|&k| w.programs[k].division == crate::world::data::Division::FBS);
+    let stay: Vec<usize> = fbs.filter(|&k| Some(k) != own).take(5).chain(own).collect();
+    for (k, p) in w.programs.iter_mut().enumerate() {
+        if !stay.contains(&k) {
+            p.dark.push((year, year));
+        }
+    }
+    let from = w.people.len();
+    (0..80).for_each(|_| w.add_class_aged(17));
+    for i in from..w.people.len() {
+        let h = w.people[i].hs;
+        w.high_schools[h].roster.push(i);
+    }
+    // The yardsticks are read each week.
+    w.today = w.today.add(7);
+    let pos = Position::WR;
+    let mut men: Vec<usize> = (from..w.people.len()).filter(|&i| w.people[i].player.position == pos).collect();
+    men.sort_by(|&a, &b| w.people[b].player.overall().same_cmp(&w.people[a].player.overall()));
+    let mean = |w: &World| {
+        let z = |&i: &usize| {
+            let p = &w.people[i];
+            usual::stands(w, p, Attr::RouteRunning, p.player.attributes.get(Attr::RouteRunning))
+        };
+        men[..12].iter().map(z).sum::<f64>() / 12.0
+    };
+    let college = mean(&w);
+    w.seat = seat("hs").seat;
+    let school = mean(&w);
+    println!("{} WR: {college:.2} from a college, {school:.2} from a high school", men.len());
+    assert!(college.abs() < 0.7 && school > college + 0.5);
+}
+
+/// A film question reads his skills over the usual starter at his position at
+/// our level and what he is like over the usual man as good as he is, the
+/// same on every road to an answer.
 #[test]
 fn a_question_asks_his_nerve_beside_men_as_good_as_he_is() {
     let w = seat("nfl");
@@ -344,13 +429,36 @@ fn a_question_asks_his_nerve_beside_men_as_good_as_he_is() {
     let p = &w.people[i];
     let qs = session::questions(&w, p.player.id);
     let pocket = qs.iter().find(|q| q.key == "qb_pocket").expect("the pocket question");
-    let nerve = usual::usual(&w, p, p.player.overall(), Attr::Composure).unwrap();
-    let bar = pocket.bar as f64;
+    assert_eq!(pocket.yard(), Yard::Nfl);
+    let nerve = -usual::beside(&w, p, p.player.overall(), Attr::Composure, 0.0);
+    // The usual NFL starting quarterback's feel for the pocket.
+    let men = norms::starters_in(&w, norms::Pool::Nfl, Position::QB);
+    let feels = men.iter().map(|&k| w.people[k].player.attributes.get(Attr::PocketPresence));
+    let bar = feels.sum::<f64>() / men.len() as f64;
     // The usual nerve and a starter's feel for the pocket: right on the bar.
     let of =
         |feel: f64, calm: f64| session::over_bar(&w, i, pocket, |a| if a == Attr::Composure { calm } else { feel });
     assert!(of(bar, nerve).abs() < 1e-9);
     assert!((of(bar, nerve + 10.0) - 5.0).abs() < 1e-9 && (of(bar - 10.0, nerve) + 5.0).abs() < 1e-9);
+}
+
+/// A report saved before each position had its bar kept one number: it still
+/// says which level asked, so the look-back three years on settles it on that
+/// level's starters.
+#[test]
+fn an_old_question_keeps_its_level() {
+    for (bar, yard) in [
+        (70.0, Yard::Nfl),
+        (62.0, Yard::Fbs),
+        (60.0, Yard::League(crate::world::pro::other::CFL)),
+        (57.0, Yard::Fcs),
+        (52.0, Yard::Small),
+        (46.0, Yard::School),
+    ] {
+        let old = serde_json::json!({ "key": "k", "text": "t", "why": "w", "attrs": [1], "bar": bar });
+        let q: session::Question = serde_json::from_value(old).unwrap();
+        assert_eq!(q.yard(), yard);
+    }
 }
 
 /// A coach who likes him doesn't glow about skipped workouts.
@@ -361,11 +469,51 @@ fn a_note_leads_with_what_it_goes_on_to_say() {
     let good = ["He'll tell", "Glowing", "Sold", "The family says", "Defended", "His mother"];
     for shade in [Shade::Warm, Shade::Defends] {
         for id in 0..60 {
-            let says = |k: usize, centre: f64| trait_note(k, centre, shade, 0x51, id);
+            let says = |k: usize, centre: f64| trait_note(k, centre, shade, Stage::HighSchool, 0x51, id);
             let glows = |n: String| good.iter().any(|g| n.starts_with(g));
             assert!(glows(says(WORK, 17.0)) && !glows(says(WORK, 3.0)));
             // A short fuse (temper) reads bad high.
             assert!(!glows(says(7, 17.0)) && glows(says(7, 3.0)));
+        }
+    }
+}
+
+/// A grown pro's file says nothing that belongs to a boy (bug: a 31-year-old
+/// free agent whose mother posts every offer).
+#[test]
+fn a_pros_file_says_nothing_of_a_boys() {
+    use crate::world::background::{Decider, ParentStyle};
+    use crate::world::scouting::file::Shade;
+    use crate::world::scouting::lines::{family_notes, trait_note};
+    let boys =
+        ["school", "NIL", "campus", "every offer", "class", "junior", "seniors", "recruit", "at 16", "first year away"];
+    let styles = [ParentStyle::CalmPrivate, ParentStyle::LoudAtGames, ParentStyle::SocialMedia, ParentStyle::Absent];
+    let deciders = [Decider::Himself, Decider::Parent, Decider::Grandparent, Decider::Handler];
+    let mut w = seat("nfl");
+    w.add_class_aged(21);
+    let i = w.people.len() - 1;
+    for shade in [Shade::Warm, Shade::Defends, Shade::Cold, Shade::True] {
+        for id in 0..60 {
+            for k in 0..13 {
+                for centre in [3.0, 17.0] {
+                    let n = trait_note(k, centre, shade, Stage::Pro, 0x51, id);
+                    assert!(boys.iter().all(|b| !n.contains(b)), "{n}");
+                }
+            }
+        }
+    }
+    for style in styles {
+        for decider in deciders {
+            w.people[i].family.parent_style = style;
+            w.people[i].family.decider = decider;
+            w.people[i].stage = Stage::HighSchool;
+            let boy = family_notes(&w, &w.people[i], 0x51);
+            w.people[i].stage = Stage::Pro;
+            let man = family_notes(&w, &w.people[i], 0x51);
+            assert!(man.len() + 2 == boy.len(), "{man:?} {boy:?}");
+            w.people[i].stage = Stage::College;
+            let college = family_notes(&w, &w.people[i], 0x51);
+            assert!(college.iter().all(|n| !n.contains("offer") && !n.contains("recruitment")), "{college:?}");
         }
     }
 }

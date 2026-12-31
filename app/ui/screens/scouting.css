@@ -71,7 +71,10 @@
 .sc-hint:last-child { border-bottom: 0; }
 .sc-hint p { margin: 0; font-size: 13px; line-height: 1.45; }
 .sc-hint small { grid-column: 2; color: var(--fg3); font-size: 11.5px; }
-.sc-comp { width: 100%; text-align: left; }
+/* The shared row has a rank column; this card has none. */
+.st-row.sc-comp { width: 100%; text-align: left; grid-template-columns: auto minmax(0, 1fr); }
+.st-row.sc-comp b { white-space: normal; }
+.st-row.sc-gone:hover { background: var(--fill-1); transform: none; }
 .sc-thumb { display: grid; place-items: center; font-weight: 800; font-size: 13px; background: var(--fill-2); }
 .sc-voice { display: grid; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--hair); }
 .sc-voice:last-child { border-bottom: 0; }

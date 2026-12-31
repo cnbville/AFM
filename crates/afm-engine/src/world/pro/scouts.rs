@@ -699,7 +699,7 @@ pub(crate) fn area_scout(scouts: &[Scout], region: u8) -> Option<u8> {
     scouts.iter().position(|s| s.role == Role::Area && s.region == region % areas).map(|k| k as u8)
 }
 
-pub(super) fn director(scouts: &[Scout]) -> u8 {
+pub(crate) fn director(scouts: &[Scout]) -> u8 {
     scouts.iter().position(|s| s.role == Role::Director).unwrap_or(0) as u8
 }
 

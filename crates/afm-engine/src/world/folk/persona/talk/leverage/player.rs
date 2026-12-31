@@ -687,7 +687,7 @@ fn your_way_out(w: &World, i: usize, team: Team, road: Road, starter: bool, shee
 /// friends on the team, a commit who is close to him.
 fn cost(w: &World, i: usize, team: Team, f: &mut Vec<Factor>) {
     let id = w.people[i].player.id;
-    if crate::world::folk::takeover::captains_of(w, team).contains(&i) {
+    if crate::world::folk::captain::is_captain(w, team, i) {
         push(f, Part::Cost, CAPTAIN_BY, "you're a captain: the room listens to you");
     } else if w.folk.rules.council.contains(&id) {
         push(f, Part::Cost, COUNCIL_BY, "you sit on the leadership council");

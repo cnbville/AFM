@@ -1023,6 +1023,40 @@ pub struct LiveGame {
     pub away: GameTeam,
     pub params: Params,
     pub ctl: Control,
+    /// Where the last run stopped for you, so that your answer there doesn't
+    /// play the game up to it a second time (`LiveGame::answer`).
+    #[serde(skip)]
+    stands: Option<Stands>,
+}
+
+/// The stop a run left the game at: the plays before it, and everything of
+/// yours that settles where a game stops. Another setting since then, and
+/// the game may wait somewhere else.
+#[derive(Clone, Debug, PartialEq)]
+struct Stands {
+    plays: u32,
+    team: usize,
+    settings: Settings,
+    answers: usize,
+    frontier: u32,
+    through: bool,
+    take_next: bool,
+    job: Option<Job>,
+}
+
+impl Stands {
+    fn of(c: &Control, plays: u32) -> Stands {
+        Stands {
+            plays,
+            team: c.team,
+            settings: c.settings,
+            answers: c.inputs.len(),
+            frontier: c.frontier,
+            through: c.through,
+            take_next: c.take_next,
+            job: c.job.clone(),
+        }
+    }
 }
 
 /// Who the passer looks at on a call, as the snap would settle it (lane D06,
@@ -1087,7 +1121,7 @@ pub struct Step {
 
 impl LiveGame {
     pub fn new(home: GameTeam, away: GameTeam, params: Params, team: usize, settings: Settings) -> LiveGame {
-        LiveGame { home, away, params, ctl: Control::new(team, settings) }
+        LiveGame { home, away, params, ctl: Control::new(team, settings), stands: None }
     }
 
     /// Play from the kickoff with every answer so far, to the next point
@@ -1109,8 +1143,17 @@ impl LiveGame {
                 self.ctl.frontier = a;
                 continue;
             }
+            self.stands = self.ctl.pending.as_ref().map(|_| Stands::of(&self.ctl, view.plays));
             return Step { result, pending: self.ctl.pending.clone(), view };
         }
+    }
+
+    /// How many plays came before the stop the game waits at, when the last
+    /// run left it there and nothing of yours has changed since.
+    fn waiting(&self) -> Option<u32> {
+        let s = self.stands.as_ref()?;
+        (self.ctl.pause_at.is_some() && self.ctl.pending.is_some() && *s == Stands::of(&self.ctl, s.plays))
+            .then_some(s.plays)
     }
 
     /// The card of a call you are putting together at a snap of your offense
@@ -1124,12 +1167,18 @@ impl LiveGame {
 
     /// Answer the waiting decision and play on to the next one.
     pub fn answer(&mut self, input: Input) -> Step {
-        let first = self.run();
-        if first.pending.is_none() {
-            return first;
-        }
+        let plays = match self.waiting() {
+            Some(n) => n,
+            None => {
+                let first = self.run();
+                if first.pending.is_none() {
+                    return first;
+                }
+                first.view.plays
+            }
+        };
         self.ctl.answer(input);
-        self.ctl.record_from = first.view.plays + 1;
+        self.ctl.record_from = plays + 1;
         self.run()
     }
 
