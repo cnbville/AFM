@@ -1313,6 +1313,11 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         Kind::Trip => s.outcome.push("You didn't go.".into()),
         Kind::ReachOut => {
             let c = s.a as usize;
+            // He knows what a first month is.
+            if super::calm::waits(w) {
+                s.outcome.push("You didn't get to him in your first month. He'll try you again.".into());
+                return;
+            }
             touch(w, c, -0.05);
             s.outcome.push("You never called him back.".into());
             if s.b != 3 && s.f[3] > 0.0 {

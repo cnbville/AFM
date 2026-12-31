@@ -1082,6 +1082,10 @@ function stepStyle(st) {
         <div class="pg-pad"><div class="pg-clean"><div><b>Open development</b>
           <small>Skills have no hidden ceiling, and a player becomes what he does: the plays he runs in games and practice decide which skills grow. Good coaches, the hours he puts in on his own and a focus take them further, and what nobody works on fades. Scouts judge him by what he shows. His body keeps its limits, and every team plays by the same rules.${st.openDevelopment ? " This choice lasts for the career. Older versions of AFM cannot open its saves." : ""}</small></div>
           ${stToggle(`data-pg="development" data-k="${st.openDevelopment ? 0 : 1}" aria-label="Open development"`, !!st.openDevelopment, "")}</div></div></div>
+      <div class="pg-panel"><div class="pg-ph"><span>Your first month</span></div>
+        <div class="pg-pad"><div class="pg-clean pg-month"><div><b>${st.pace === "full" ? "Full" : "Calm"}</b>
+          <small>${CM_WORDS[st.pace === "full" ? "full" : "calm"]} It counts in a college head coaching job, and you can change it in Settings any day.</small></div>
+          ${stSwitch('aria-label="Your first month"', CM_PACES, st.pace === "full" ? "full" : "calm", (v) => `data-pg="pace" data-k="${v}"`)}</div></div></div>
       <div class="pg-panel"><div class="pg-ph"><span>Also shaping your team</span></div><div class="pg-kv">
         <span>Your schemes</span><span>Set in your playbook once you have the job. A timing offense or an attacking front pulls habits as much as one of these settings.</span>
         <span>Coordinators</span><span>Each brings his own style to his side of the ball. The unit lands two-thirds of the way toward yours.</span>
@@ -1526,7 +1530,7 @@ function startArgs(st) {
     name: fullName(st), she: st.pro === "she", age: ageOn(st.born, o.today_iso) || 42, home_state: st.state, ethnicity: st.eth, background: st.bg,
     position: rdPick(st, o.backgrounds.find((b) => b.key === st.bg) || o.backgrounds[0]),
     ratings: st.ratings, style, job: st.job, calls: callsOf(st), coach: coachRecord(st),
-    open_development: !!st.openDevelopment,
+    open_development: !!st.openDevelopment, pace: st.pace === "full" ? "full" : "calm",
     profile: {
       born: st.born, hometown: st.hometown, high_school: st.high_school, alma_mater: st.alma_mater, college_years: st.college_years, degree: st.degree,
       status: st.status, spouse: st.status === "Married" ? st.spouse : "", spouse_she: st.status === "Married" ? spouseShe(st) === "she" : null, roots: st.roots, raised: st.raised || "",
@@ -1730,6 +1734,7 @@ document.addEventListener("click", async (ev) => {
       case "pick-job": st.job = { kind: d.kind, id: Number(d.id) }; render(); break;
       case "calls": st.calls = d.k; render(); break;
       case "development": st.openDevelopment = d.k === "1"; render(); break;
+      case "pace": st.pace = d.k; render(); break;
       case "nooffers": st.noOffers = d.k === "1"; render(); break;
       // Lane 10: the seat you start in, and your last stops.
       case "mode": st.mode = d.k; st.sort = { k: null, desc: true }; render(); break;
