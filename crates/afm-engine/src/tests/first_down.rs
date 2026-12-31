@@ -100,7 +100,7 @@ fn a_toss_is_caught_on_the_way_outside() {
 fn run_pass_options_keep_the_pass_rate() {
     let team = |name, seed| synthetic_team(name, Level::FBS, 0.0, OffScheme::SpreadOption, seed);
     let (mut thrown, mut handed) = (0.0, 0.0);
-    for k in 0..60 {
+    for k in 0..360 {
         let r = quick_game(&team("A", 11 + k), &team("B", 91 + k), Level::FBS, 500 + u64::from(k));
         for p in &r.stats.plays {
             let ran = p.kind == PlayType::Run;
@@ -109,6 +109,6 @@ fn run_pass_options_keep_the_pass_rate() {
         }
     }
     println!("{thrown} throws off called runs, {handed} handoffs off called passes");
-    assert!(thrown + handed > 300.0, "{thrown} and {handed}");
+    assert!(thrown + handed > 600.0, "{thrown} and {handed}");
     assert!((0.75..1.33).contains(&(thrown / handed)), "{thrown} throws for {handed} handoffs");
 }
