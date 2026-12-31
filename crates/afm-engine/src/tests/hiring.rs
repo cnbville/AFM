@@ -6,12 +6,13 @@
 
 use super::legacy::seat;
 use crate::rng::Rng;
-use crate::world::coach::{CoachTier, Employer, GROUP_COUNT, Group, Job, Junior, Post, Role, generate_coach};
+use crate::world::coach::{CoachTier, Employer, Group, Job, Junior, Post, Role, generate_coach};
 use crate::world::ethnicity::Ethnicity;
 use crate::world::folk::coach_look::{self, width};
 use crate::world::folk::hiring::promotion_worth;
 use crate::world::folk::persona::office::refs;
 use crate::world::folk::talks;
+use crate::world::ten::Attr;
 
 fn coach(up: Group, role: Option<Role>) -> crate::world::coach::Coach {
     let mut rng = Rng::new(7);
@@ -21,41 +22,35 @@ fn coach(up: Group, role: Option<Role>) -> crate::world::coach::Coach {
     c
 }
 
+fn pace(c: &crate::world::coach::Coach, a: Attr) -> f64 {
+    c.pace()[a as usize]
+}
+
 #[test]
-fn a_position_coach_grows_fastest_in_his_own_room() {
+fn a_position_coach_learns_to_teach_and_recruit() {
     let c = coach(Group::DL, Some(Role::PositionCoach(Group::DL)));
-    let p = c.pace();
-    assert_eq!(p[Group::DL as usize], 1.0);
-    for g in Group::ALL.iter().filter(|g| **g != Group::DL) {
-        assert!(p[*g as usize] < 0.5, "{g:?}: {}", p[*g as usize]);
+    assert_eq!(pace(&c, Attr::Development), 1.0);
+    assert_eq!(pace(&c, Attr::Relationships), 1.0, "a college staff recruits");
+    // What he doesn't do yet comes at half pace or slower.
+    assert_eq!(pace(&c, Attr::Scheme), 0.5);
+    assert!(pace(&c, Attr::GameManagement) < 0.5);
+    // He knows his own room best.
+    for g in Group::ALL.into_iter().filter(|g| *g != Group::DL) {
+        assert!(c.teaching(Group::DL) > c.teaching(g), "{g:?}");
     }
-    // Scheme and game management at half pace; recruiting full at a college.
-    assert_eq!(p[GROUP_COUNT], 0.5);
-    assert_eq!(p[GROUP_COUNT + 1], 0.5);
-    assert_eq!(p[GROUP_COUNT + 4], 1.0);
 }
 
 #[test]
-fn a_coordinator_grows_across_his_side_and_most_in_the_group_he_coaches() {
-    let c = coach(Group::DB, Some(Role::DefensiveCoordinator));
-    let p = c.pace();
-    assert_eq!(p[Group::DB as usize], 1.5);
-    for g in [Group::DL, Group::LB] {
-        let v = p[g as usize];
-        assert!(v > 0.55 && v < 1.45, "{g:?}: {v}");
+fn a_coordinator_learns_what_he_runs_and_a_head_coach_the_game() {
+    let dc = coach(Group::DB, Some(Role::DefensiveCoordinator));
+    for a in [Attr::Scheme, Attr::Preparation, Attr::Adjustments] {
+        assert_eq!(pace(&dc, a), 1.0, "{a:?}");
     }
-    assert!(p[Group::QB as usize] < 0.5);
-    assert_eq!(p[GROUP_COUNT], 1.0);
-}
-
-#[test]
-fn a_head_coach_grows_at_two_thirds_everywhere() {
-    let c = coach(Group::QB, Some(Role::HeadCoach));
-    let p = c.pace();
-    assert!((p[Group::QB as usize] - 2.0 / 3.0).abs() < 1e-9);
-    // Groups he didn't come up in: two thirds times his adaptability (0.6-1.4).
-    let db = p[Group::DB as usize];
-    assert!((0.4 - 1e-9..=0.94).contains(&db), "{db}");
+    let hc = coach(Group::QB, Some(Role::HeadCoach));
+    for a in [Attr::GameManagement, Attr::Leadership, Attr::Discipline, Attr::Negotiation] {
+        assert_eq!(pace(&hc, a), 1.0, "{a:?}");
+        assert!(pace(&dc, a) < 1.0, "{a:?} is the head coach's work");
+    }
 }
 
 #[test]
@@ -68,9 +63,8 @@ fn an_analyst_grows_his_scheme_at_full_pace() {
         since: 2025,
         until: None,
     });
-    let p = c.pace();
-    assert_eq!(p[GROUP_COUNT], 1.0);
-    assert_eq!(p[Group::OL as usize], 1.0);
+    assert_eq!(pace(&c, Attr::Scheme), 1.0);
+    assert_eq!(pace(&c, Attr::Development), 1.0);
 }
 
 #[test]
@@ -198,16 +192,24 @@ fn people_who_know_a_coach_tell_you_what_they_saw_of_him() {
     assert!(said.len() * 10 >= n * 8, "{} different of {n}: {:?}", said.len(), &said[..said.len().min(8)]);
     // Most name a side of the man.
     let sides = [
-        "coaching ",
-        "putting a scheme",
-        "managing a game",
-        "calling plays",
+        "judging players",
+        "connecting with players",
+        "getting deals done",
+        "making players better",
         "play hard",
-        "in line",
-        "connecting with",
-        "recruiting",
-        "the phones",
-        "adjusting",
+        "scheme",
+        "preparing a team",
+        "adjusting when",
+        "managing a game",
+        "keeping a room in line",
+        "knowing what he wants",
+        "how he is with players",
+        "getting a deal done",
+        "making his players better",
+        "ready for the next opponent",
+        "changing with the game",
+        "running a game",
+        "discipline",
     ];
     let named = said.iter().filter(|x| sides.iter().any(|s| x.contains(s))).count();
     assert!(named * 3 >= said.len(), "{named} of {}", said.len());

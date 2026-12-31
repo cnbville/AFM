@@ -192,6 +192,10 @@ pub fn finish_team(
     // coaches' table of what beats what half as much (minor bug 135).
     let norm = super::rules::coach_norm(level) - 1.0;
     let staff = Staff {
+        flags: 1.0,
+        knows: [0.0; 2],
+        answers: [0.0; 2],
+        advice: super::roster::advice(),
         offense: Caller::new(
             clamp(rng.normal(norm, 2.5), 1.0, 20.0),
             clamp(rng.normal(norm, 2.5), 1.0, 20.0),

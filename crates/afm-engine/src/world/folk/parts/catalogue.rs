@@ -177,6 +177,17 @@ impl Control {
     }
 }
 
+/// Who controls a part: its fact's own control, but a coach you said would
+/// be gone is all yours, since nobody else keeps him on your staff.
+pub fn control(p: &Part) -> Control {
+    if p.fact == Fact::CoachJob && p.mark == Mark::Isnt { Control::You } else { entry(p.fact).control }
+}
+
+/// How likely it looks that you let a coach go, or run something else, once
+/// you've given your word on it: yours to do, and hard to do (proposed, not
+/// confirmed).
+const YOUR_CHANGE: f64 = 0.8;
+
 /// One catalogue entry.
 pub struct Entry {
     pub fact: Fact,
@@ -1046,6 +1057,7 @@ pub fn likely(w: &World, to: PromiseTo, team: Option<Team>, p: &Part) -> f64 {
         Fact::Graduates | Fact::Eligible => i.map_or(0.7, |i| ((w.people[i].bg.gpa - 1.8) / 1.4).clamp(0.15, 0.97)),
         Fact::Clean => 0.85,
         Fact::Drafted => i.map_or(0.5, |i| promise::likely_own(w, i, PromiseKind::Draft(p.n as u8), &plain)),
+        Fact::CoachJob | Fact::System if p.mark == Mark::Isnt => YOUR_CHANGE,
         Fact::CoachJob => match p.about {
             About::Coach(c) => stay(w, c as usize).same_powf(years) * if you_hot { 0.8 } else { 1.0 },
             _ => 0.5,
@@ -1234,6 +1246,9 @@ pub fn part_words(w: &World, to: PromiseTo, p: &Part) -> String {
             let About::Coach(c) = p.about else { return String::new() };
             let name = w.coaches.get(c as usize).map_or_else(|| "the coach".into(), |x| x.name.clone());
             let role = role_of(p.arg).map_or("coach", |r| r.name());
+            if p.mark == Mark::Isnt {
+                return format!("{name} is no longer your {role} {win}");
+            }
             if to == PromiseTo::Coach(c as usize) {
                 format!("he stays your {role} {win}")
             } else {
@@ -1241,6 +1256,9 @@ pub fn part_words(w: &World, to: PromiseTo, p: &Part) -> String {
             }
         }
         Fact::YouStay => format!("you stay head coach here {win}"),
+        Fact::System if p.mark == Mark::Isnt => {
+            format!("your team stops running {} {win}", system_words(p.arg).unwrap_or_default())
+        }
         Fact::System => format!("your team runs {} {win}", system_words(p.arg).unwrap_or_default()),
         Fact::Signings => {
             let pos = spot(p.arg);

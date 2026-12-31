@@ -1,0 +1,156 @@
+//! While you're suspended your acting head coach has the duties you're
+//! barred from.
+
+use super::legacy::seat;
+use crate::calendar::Date;
+use crate::world::folk::press;
+use crate::world::folk::scene::{self, Kind, Scene};
+use crate::world::infractions::association::Out;
+use crate::world::infractions::sitting;
+use crate::world::infractions::suspension::By;
+use crate::world::infractions::{self as inf, Channel, Forum, Org, Penalty};
+use crate::world::{World, college};
+
+/// Your next game's day in a season under way, with you in the job long
+/// enough for the press, suspended for `games` of them.
+fn suspended(games: u8) -> (World, Vec<Date>) {
+    let mut w = seat("college");
+    let p = w.seat.and_then(|s| s.program).unwrap();
+    let mut cs = college::new_season(&w);
+    cs.started = true;
+    let mut days: Vec<Date> = cs.games.iter().filter(|g| g.involves(p)).map(|g| g.date).collect();
+    days.sort_unstable();
+    w.college = Some(cs);
+    w.folk.mine.since = Some(days[0].add(-60));
+    let me = w.career.as_ref().unwrap().coach;
+    let forum = Forum::Rules(crate::calendar::infractions::Body::Ncaa);
+    let mut c = inf::Case::new(&w, forum, Org::Program(p), Channel::Paper);
+    c.ruled = true;
+    c.penalties.push(Penalty::Suspension {
+        program: p,
+        season: w.dates.season,
+        interim: None,
+        games,
+        coach: Some(me),
+        from: None,
+        served: 0,
+        by: By::Ruling,
+    });
+    w.infractions.cases.push(c);
+    (w, days)
+}
+
+fn pressers(w: &World) -> Vec<&str> {
+    w.folk.scenes.iter().filter(|s| s.kind == Kind::Press && !s.done).map(|s| s.title.as_str()).collect()
+}
+
+#[test]
+fn a_suspended_head_coach_gets_no_postgame_press_conference() {
+    let (mut w, days) = suspended(1);
+    w.today = days[0];
+    crate::world::folk::backchannel::day(&mut w, days[0]);
+    press::podium(&mut w, days[0]);
+    scene::cover(&mut w);
+    assert_eq!(pressers(&w), Vec::<&str>::new(), "the man on your sideline meets the press");
+}
+
+fn filed(w: &mut World, kind: Kind, title: &str) -> u32 {
+    let mut s = Scene::new(kind, w.today, title);
+    s.stops = true;
+    scene::add(w, s)
+}
+
+fn get(w: &World, id: u32) -> Scene {
+    w.folk.scenes.iter().find(|s| s.id == id).unwrap().clone()
+}
+
+/// The world on day `d`, the man on your sideline seated, your press
+/// conference and what was on your calendar dealt with.
+fn on(w: &mut World, d: Date) {
+    w.today = d;
+    crate::world::folk::backchannel::day(w, d);
+}
+
+#[test]
+fn a_one_game_suspension_takes_game_day_and_leaves_the_week() {
+    let (mut w, days) = suspended(1);
+    // The practice week before it is still his (the NCAA's ban starts at
+    // 12:01 a.m. on game day).
+    on(&mut w, days[0].add(-2));
+    assert!(!sitting::barred(&w, w.today));
+    let booster = filed(&mut w, Kind::Booster, "A booster's lunch");
+    scene::cover(&mut w);
+    assert!(!get(&w, booster).done, "his week is his own");
+    on(&mut w, days[0]);
+    assert!(sitting::barred(&w, days[0]) && !sitting::barred(&w, days[0].add(1)));
+    let boss = filed(&mut w, Kind::BossMeeting, "You asked for a meeting");
+    let trainer = filed(&mut w, Kind::Trainer, "The trainer's report");
+    let parents = filed(&mut w, Kind::Parents, "Parents at the door");
+    scene::cover(&mut w);
+    let p = get(&w, parents);
+    let by = p.handed.expect("your acting head coach has it");
+    assert!(p.done && by.ends_with("your acting head coach"), "{by}");
+    assert!(get(&w, trainer).done);
+    assert!(!get(&w, boss).done, "an athletic director is neither staff nor a player");
+    assert!(
+        crate::world::scouting::film::time::can_watch(&w, crate::world::scouting::film::session::Mode::Quick).is_err()
+    );
+}
+
+#[test]
+fn a_two_game_suspension_takes_the_days_between_too() {
+    let (mut w, days) = suspended(2);
+    let between = days[0].add(3);
+    on(&mut w, between);
+    assert!(between < days[1] && sitting::barred(&w, between));
+    let sit = filed(&mut w, Kind::Sitdown, "A sit-down with an assistant");
+    scene::cover(&mut w);
+    let s = get(&w, sit);
+    assert!(!s.done && s.date == days[1].add(1), "it waits until he is back: {:?}", s.date);
+    // No weekly press conference of his on any day between.
+    for k in 1..7 {
+        press::day(&mut w, days[0].add(k));
+    }
+    assert_eq!(pressers(&w), Vec::<&str>::new());
+    assert!(!sitting::barred(&w, days[1].add(1)));
+}
+
+#[test]
+fn a_conferences_suspension_takes_only_the_games() {
+    let (mut w, days) = suspended(2);
+    let Penalty::Suspension { by, .. } = &mut w.infractions.cases[0].penalties[0] else { unreachable!() };
+    *by = By::Conference;
+    on(&mut w, days[0].add(3));
+    assert!(!sitting::barred(&w, w.today), "he runs practice");
+    assert!(sitting::barred(&w, days[0]) && sitting::barred(&w, days[1]));
+}
+
+/// Your coach held off the job from today, `games` games, for 30 days.
+fn held(w: &mut World, games: u8) {
+    let me = w.career.as_ref().unwrap().coach;
+    let (from, until) = (w.today, w.today.add(30));
+    w.infractions.held.coaches.push(Out { coach: me, from, until, games, case: 0 });
+}
+
+#[test]
+fn an_nfl_suspension_takes_the_whole_club() {
+    let mut w = seat("nfl");
+    w.nfl_season = Some(crate::world::nfl_year::new_season(&w));
+    held(&mut w, 4);
+    let boss = filed(&mut w, Kind::BossMeeting, "You asked for a meeting");
+    let booster = filed(&mut w, Kind::Media, "A sit-down with a network");
+    scene::cover(&mut w);
+    let b = get(&w, boss);
+    assert!(!b.done && b.date == w.today.add(30), "the owner waits too: {:?}", b.date);
+    assert!(get(&w, booster).done);
+}
+
+#[test]
+fn a_high_school_suspension_of_a_few_games_leaves_practice() {
+    let mut w = seat("hs");
+    held(&mut w, 2);
+    assert!(!sitting::barred(&w, w.today), "no game today: practice is his");
+    w.infractions.held.coaches.clear();
+    held(&mut w, 10);
+    assert!(sitting::barred(&w, w.today), "a year takes everything");
+}

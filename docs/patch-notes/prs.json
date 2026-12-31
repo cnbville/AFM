@@ -9576,6 +9576,21 @@
   "title": "Draft room: the character line agrees with what your staff noticed",
   "tldr": "A prospect's character line in the draft room now agrees with what your staff noticed about him."
  },
+ "1762": {
+  "auto": false,
+  "bullets": [
+   "A starter who agrees to play special teams shows up on your kick units, and comes off them in a week he coasts.",
+   "A hurt player who promised to play through it goes if your medical staff clears him and he's tough enough. He won't be all the way himself.",
+   "Nobody plays on a concussion or a torn knee, whatever he promised.",
+   "A pro who gives you his word to report skips fewer voluntary workouts and is less likely to hold out.",
+   "His Development tab keeps count, and he remembers it in later talks."
+  ],
+  "h": "6333bf953550",
+  "look": "a player's Development tab, \"His word to you\", after a talk.",
+  "players": true,
+  "title": "A yes to special teams now means something",
+  "tldr": "When a player says he'll cover kicks, play through an injury or be at camp, he now really does it, if he's the kind of man who keeps his word."
+ },
  "1763": {
   "auto": false,
   "bullets": [
@@ -9604,6 +9619,63 @@
   "title": "Live talk: keep it readable in narrow windows",
   "tldr": "Live talks stay readable in a small window: the conversation keeps a wide column of its own."
  },
+ "1766": {
+  "auto": false,
+  "bullets": [
+   "High school coaches call about 36 passes in every 100 plays, down from 42.",
+   "Passers go down about 1.6 times a game, down from 1.9.",
+   "Teams that fall behind still throw more, as real ones do.",
+   "High school defenses now start the week expecting the run."
+  ],
+  "h": "67ba58b4b8d4",
+  "look": "a high school box score, and the run and pass split on your Identity screen.",
+  "players": true,
+  "title": "High school teams run as often as real ones, so passers are sacked as often as real",
+  "tldr": "High school teams now run the ball as often as real ones, so your quarterback gets sacked about as often as a real high school passer."
+ },
+ "1767": {
+  "auto": false,
+  "bullets": [
+   "A player goes to catch up on his degree, to join the summer workouts, or just to get ahead.",
+   "Freshmen and transfers on scholarship usually start in the summer.",
+   "Walk-ons pay their own way, so it depends on what the family can afford.",
+   "A player with trouble at home is more likely to stay away.",
+   "His School tab says how many classes he signed up for and why."
+  ],
+  "h": "2c888b95889a",
+  "look": "a player's School tab in June.",
+  "players": true,
+  "title": "Players take summer classes",
+  "tldr": "College players on every team now decide for themselves whether to take summer classes, so more of your men stay on track for their degree without you asking."
+ },
+ "1769": {
+  "auto": false,
+  "bullets": [
+   "The first look at a player's projected test numbers after a start no longer makes you wait for a couple of seconds.",
+   "Your squad, squad needs, plays and plans and a player's Worth tab open just as quickly the first time.",
+   "Every projected number is exactly what it was before.",
+   "The projections still update after every change in your season."
+  ],
+  "h": "7dbeda7bbab6",
+  "look": "load a career, open a player and switch his Body and testing tab to the projected numbers.",
+  "players": true,
+  "title": "Faster first screens after a start",
+  "tldr": "The first player page, squad or game plan you open after starting the game appears about two seconds sooner. Nothing about the numbers changes."
+ },
+ "1770": {
+  "auto": false,
+  "bullets": [
+   "Every skill on tape is read beside players at the same position, not one mark for everybody.",
+   "Recruits are read beside the class your level signs, and draft prospects beside the draft class.",
+   "Film questions about \"our level\" compare him with starters at his spot on your level.",
+   "Scouts' letters and reports name what truly stands out in him, good and bad."
+  ],
+  "h": "ad45916a4f3a",
+  "look": "watch a tackle or a safety in the film room, then a five-star and a three-star side by side.",
+  "players": true,
+  "title": "Film that knows the position",
+  "tldr": "Film now judges every player against others at his own position, so a good tackle's feet finally look good and a scout's praise tells you something about the man."
+ },
  "1771": {
   "auto": false,
   "bullets": [
@@ -9617,6 +9689,190 @@
   "players": true,
   "title": "Player files that fit the man",
   "tldr": "A player's file now reads like the man in front of you, from high school kid to grown pro, and his comparison shows the whole name."
+ },
+ "1772": {
+  "auto": false,
+  "bullets": [
+   "Tell a signee \"I'll let you go\" and he's free, or tell him no and he stays signed.",
+   "Answer your star's ask, name a captain or rule on a player in trouble by typing it.",
+   "Say \"two games\" and it's two games.",
+   "Offer a scholarship out loud to a family visiting campus.",
+   "A card always shows what your answer does first, and nothing happens until you confirm."
+  ],
+  "h": "4f608e3fd70e",
+  "look": "the next time a player asks you for something, type your answer.",
+  "players": true,
+  "title": "Make typed answers count when a player, a recruit or a family waits on you",
+  "tldr": "Say it in your own words. When a player, a recruit or a family waits on your answer, what you type now counts just like the button."
+ },
+ "1773": {
+  "auto": false,
+  "bullets": [
+   "More receivers get drafted, and fewer players go early just because their position was graded high.",
+   "Every club weighs the positions by its own scouts' grades, so a run on one position means clubs really need it.",
+   "Clubs count the free agents still on the market before they decide what the draft has to fill.",
+   "Careers with Open development draft as before."
+  ],
+  "h": "e9a1f70ed25c",
+  "look": "your draft board and the round-by-round results in April.",
+  "players": true,
+  "title": "NFL clubs draft each position like real ones",
+  "tldr": "NFL clubs now draft each position about as often as real clubs do, so more receivers hear their name called. Your draft board is lined up the same way."
+ },
+ "1774": {
+  "auto": false,
+  "bullets": [
+   "No press conferences to answer while you're out.",
+   "Your staff takes the team's meetings, and nobody thinks less of you for being home.",
+   "A meeting with your boss waits until you're back."
+  ],
+  "h": "95f855badd46",
+  "look": "the days after your doctor sends you home.",
+  "players": true,
+  "title": "Your acting head coach meets the press while you're out",
+  "tldr": "While you're home on doctor's orders, your acting head coach runs the team's day, press conferences included."
+ },
+ "1775": {
+  "auto": false,
+  "bullets": [
+   "Players who may leave are on one page. Your staff suggests who to see yourself, and you decide who gets his position coach.",
+   "Your staff takes the small meetings and calls, and writes you one note a day about them.",
+   "Nobody loses trust in you for having to wait in the first month. Your boss still expects you on time.",
+   "You can take any meeting back from your staff by opening it.",
+   "Prefer it all on your own desk? Choose Full when you start a career, or switch any day in Settings."
+  ],
+  "h": "6529cb597439",
+  "look": "the switch on the career start page, then the page of players who may leave in your first days.",
+  "players": true,
+  "title": "A calmer first month",
+  "tldr": "Your first month in a new college job is calmer. You spend it on the people who matter most, and your staff takes the rest and tells you about it."
+ },
+ "1776": {
+  "auto": false,
+  "bullets": [
+   "The path, search box and next event shrink before the page's name does.",
+   "In a small window, search becomes an icon; click it or press ⌘K.",
+   "The buttons on the right no longer run off the edge."
+  ],
+  "h": "2aba0307a865",
+  "look": "any player page with the window made narrow.",
+  "players": true,
+  "title": "Keep the page name readable in the top bar",
+  "tldr": "The top bar now keeps the name of the page you're on readable, also in a small window."
+ },
+ "1778": {
+  "auto": false,
+  "bullets": [
+   "An NFL contract talk shows your offer beside the agent's counter, line by line, with the rows you still disagree on in gold.",
+   "Below it you see what your offer costs against the cap each year and the room it leaves.",
+   "Trades, recruits' offers and staff deals get the same table once an offer is made.",
+   "When you talk with a player about his role, you see what you can promise a man at his position, and which promises he already has from you.",
+   "Click a promise to put the words in your box, then change the number to yours."
+  ],
+  "h": "cc134f79c036",
+  "look": "call an agent from a player's contract page and make an offer.",
+  "players": true,
+  "title": "Show the deal on the table and what you can promise in live talks",
+  "tldr": "Negotiating by talking is easier to follow: your offer and his counter now sit side by side on the talk page. Try calling an agent and naming a number."
+ },
+ "1779": {
+  "auto": false,
+  "bullets": [
+   "See whether it is his record, his temper, how he carries himself, or only talk.",
+   "A prospect's scouting file now marks only real worries.",
+   "Ordinary reads are no longer shown as warnings."
+  ],
+  "h": "088882f989e6",
+  "look": "the Medical tab of a prospect's file in the draft room.",
+  "players": true,
+  "title": "Draft card: say what is behind a character concern",
+  "tldr": "A character \"Concern\" in the draft room now tells you what is behind it."
+ },
+ "1780": {
+  "auto": false,
+  "bullets": [
+   "Every position has its own pay scale. A second receiver, a guard or a safety no longer costs like an edge rusher.",
+   "Clubs keep money for more than the first few signings, so the middle of the market moves in March.",
+   "Clubs with little room for next year can still sign a man for one season.",
+   "The biggest stars cost what they did.",
+   "Gen 2 careers play as before."
+  ],
+  "h": "1478b51a30de",
+  "look": "the free agent list on the first days of the new league year.",
+  "players": true,
+  "title": "Middling starters find a club in March",
+  "tldr": "Solid NFL starters now sign in the first weeks of free agency at real prices, so there are more useful men to bid on and fewer good ones left over in May."
+ },
+ "1781": {
+  "auto": false,
+  "bullets": [
+   "Every state or school board has its own limit. In Texas it is a tenth of the days.",
+   "Your academic office writes to you when a boy gets close to the limit and again when he is past it.",
+   "He can make the hours up after school and on Saturdays, and a firm class rule or a word from you helps.",
+   "A boy who loses credit can take the class again at night or in the summer. Until then it can cost him games, his graduation or his place at college.",
+   "College coaches hear it about their own signees too."
+  ],
+  "h": "ada9074b35d9",
+  "look": "a high school player's School tab, \"Class credit\".",
+  "players": true,
+  "title": "Missed class can cost credit",
+  "tldr": "High schoolers who miss too much class can lose credit for it, and you hear about it while there is still time to help. Check your boys' School tab."
+ },
+ "1785": {
+  "auto": false,
+  "bullets": [
+   "Your answer at a stop now takes about half the work it did.",
+   "It counts for every stop: play calls, fourth downs, tries and the coin toss.",
+   "Every game still plays out exactly as before."
+  ],
+  "h": "2ac0747a0291",
+  "look": "a live game with every snap stopping for you, in the fourth quarter.",
+  "players": true,
+  "title": "Quicker answers during live games",
+  "tldr": "When you call plays yourself, the game gets to the next snap a little faster, most of all late in the game."
+ },
+ "1787": {
+  "auto": false,
+  "bullets": [
+   "No press conference for you while you are suspended.",
+   "Your acting head coach takes the meetings you are barred from.",
+   "Film and recruiting trips wait until you are back.",
+   "College, pro and high school suspensions each follow their own real rules."
+  ],
+  "h": "60750d2e4316",
+  "look": "your inbox and calendar while you serve a suspension.",
+  "players": true,
+  "title": "Keep suspended coaches off the podium",
+  "tldr": "A suspension now keeps your head coach away from the job, and your acting head coach steps in for the press and the meetings."
+ },
+ "1788": {
+  "auto": false,
+  "bullets": [
+   "Coaches look at who is ahead of a player. Men who don't play are the ones who move; starters mostly stay put.",
+   "An edge rusher is no longer taken for a fast receiver: his speed is read for his size.",
+   "A player who moves keeps his weight that day, and his new position's program changes it over the years.",
+   "Your college staff's moves come to your inbox in one message each fall camp."
+  ],
+  "h": "a409209f59fc",
+  "look": "your inbox when fall camp opens, and the history on a moved player's page.",
+  "players": true,
+  "title": "College coaches switch positions more in standard careers",
+  "tldr": "College coaches in standard careers now move players to new positions about as often as real ones, and your own staff tells you whom it moved. A man stuck behind better players gets a new chance."
+ },
+ "1796": {
+  "auto": false,
+  "bullets": [
+   "\"Report it\", \"we'll cooperate\" or \"we fight this\" now count, in college, high school and NFL cases.",
+   "Say something unclear, like \"I'll take care of it\", and they ask what you mean. Nothing is decided on a guess.",
+   "The answers are beside the box too, each with what it leads to before you say it.",
+   "End the talk without an answer and they come back tomorrow, once.",
+   "Your class goals, a booster in the locker room, clinic invites and a few more meetings take your own words as well."
+  ],
+  "h": "88d44b4a39d5",
+  "look": "the next meeting your director of compliance asks for.",
+  "players": true,
+  "title": "Answer the NCAA in your own words",
+  "tldr": "When your compliance director or an investigator needs an answer, you can now simply say it. One card shows what it does, and nothing happens until you confirm."
  },
  "318": {
   "auto": true,

@@ -132,3 +132,36 @@ fn the_end_line_covers_what_is_behind_the_defense() {
         );
     }
 }
+
+/// Near the goal receivers run to the goal line and staffs call them there, so
+/// throws go over it and passers leave the pocket and throw balls away more than
+/// in the field (`docs/match-engine.md`, "Throws near the goal"; real:
+/// `data/real-world/goal_passing.json`: 45% of FBS throws from the 6 to the 15
+/// go into the end zone and 53% are caught).
+#[test]
+fn college_throws_near_the_goal_go_over_the_line() {
+    let teams = test_league(Level::FBS, 32, 1);
+    let plays: Vec<_> = (0..400usize)
+        .into_par_iter()
+        .flat_map_iter(|g| {
+            let (h, v) = league_pair(g, teams.len());
+            play_game(&GameSetup::new(&teams[h], &teams[v], Level::FBS, 21_000 + g as u64)).stats.plays
+        })
+        .filter(|p| {
+            p.down > 0 && !p.nullified && matches!(p.kind, PlayType::Pass | PlayType::Sack | PlayType::Scramble)
+        })
+        .collect();
+    let share = |from: f64, to: f64, hit: &dyn Fn(&afm_engine::game::stats::PlayRecord) -> bool, throws: bool| {
+        let band = plays.iter().filter(|p| p.yardline_100 > from && p.yardline_100 <= to);
+        let band: Vec<_> = band.filter(|p| !throws || p.kind == PlayType::Pass && !p.throw_away).collect();
+        band.iter().filter(|p| hit(p)).count() as f64 / band.len() as f64
+    };
+    let over = share(5.0, 15.0, &|p| p.air_yards >= p.yardline_100, true);
+    let caught = share(5.0, 15.0, &|p| p.complete, true);
+    let out = (share(0.0, 10.0, &|p| p.out_of_pocket, false), share(20.0, 80.0, &|p| p.out_of_pocket, false));
+    let away = (share(0.0, 10.0, &|p| p.throw_away, false), share(20.0, 80.0, &|p| p.throw_away, false));
+    println!("over the line {over:.3}, caught {caught:.3}, out of the pocket {out:?}, thrown away {away:?}");
+    assert!((0.36..0.56).contains(&over), "{over:.3} of throws from the 6 to the 15 go into the end zone");
+    assert!(caught < 0.61, "{caught:.3} of them are caught");
+    assert!(out.0 > out.1 && away.0 > away.1, "near the goal and in the field: {out:?}, {away:?}");
+}

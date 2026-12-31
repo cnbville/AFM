@@ -63,6 +63,10 @@ pub struct SeasonContext {
     /// weight room's pace toward his weight, never a ceiling.
     #[serde(default)]
     pub diet: f64,
+    /// His head coach's Player Development over the level's typical head
+    /// coach, in points (`world::ten::sizes::growth`).
+    #[serde(default)]
+    pub head: f64,
     /// Section 6b topic 5: his plan's main focus, set by you. The focus
     /// grows faster the more minutes he spends on it, his position's other
     /// key skills pay a quarter of the gain, and a veteran's decline in it
@@ -245,6 +249,7 @@ impl SeasonContext {
             physical: 0.0,
             medical: 0.0,
             diet: 0.0,
+            head: 0.0,
             focus: None,
             focus2: None,
             seat_plan: false,
@@ -405,6 +410,9 @@ pub(crate) struct GrowthCtx {
     pub growth_multiplier: f64,
     pub morale_mult: f64,
     pub physical_mult: f64,
+    /// What his head coach's Player Development makes of every skill's
+    /// growth, the body's aside (`world::ten::sizes::growth`).
+    pub head: f64,
     pub hs: bool,
     pub college: bool,
     pub redshirt: bool,
@@ -524,7 +532,7 @@ impl GrowthCtx {
                 * redshirt_lift
                 * hs_lag
                 * self.morale_mult
-                * if profile.group == AttributeGroup::Physical { self.physical_mult } else { 1.0 }
+                * if profile.group == AttributeGroup::Physical { self.physical_mult } else { self.head }
                 * aptitude_mult(key, self.aptitude)
                 * match profile.group {
                     AttributeGroup::Physical => 1.0,
@@ -544,12 +552,12 @@ impl GrowthCtx {
     /// work lands (`training::hours`).
     pub(crate) fn learning(&self, age: u32) -> f64 {
         use crate::open_learning::{pace_at, teaching};
-        pace_at(age, self.level, self.spot) * teaching(self.coaching_boost, self.level) * self.morale_mult
+        pace_at(age, self.level, self.spot) * teaching(self.coaching_boost, self.level) * self.head * self.morale_mult
     }
 
     /// What his coaches are worth to him in an open career.
     pub(crate) fn staff(&self) -> f64 {
-        crate::open_learning::teaching(self.coaching_boost, self.level)
+        crate::open_learning::teaching(self.coaching_boost, self.level) * self.head
     }
 
     /// The share of a starter's season this year opened on: last season's
@@ -593,6 +601,13 @@ pub fn frame_from(position: crate::positions::Position, potential: f64, age: f64
     let left = (1.0 - weight_room_pace(true, 10.0, 0.0)).same_powf(hs)
         * (1.0 - weight_room_pace(false, 10.0, 0.0)).same_powf(past);
     crate::athlete::frame_behind(position, potential, left, adult)
+}
+
+/// A standard career's yearly rate by how he works: three quarters of the usual
+/// man's come with the team's year, the rest is what he puts in himself, by
+/// his work ethic. `own` is his own hours beside his usual ones.
+pub(crate) fn own_work(work_ethic: f64, own: f64) -> f64 {
+    0.75 + work_ethic * 0.025 * own
 }
 
 /// The share of the way to `weight_room_room` a year closes: a third in
@@ -1718,7 +1733,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     // How much of coaching sticks, a close bond with his teacher adding up
     // to 3 points of coachability (coach and player bonds, question 4).
     let coachability_lean = 0.6 + (takes + ctx.bond.clamp(0.0, 3.0)) * 0.04;
-    let work_mult = 0.75 + personality.work_ethic * 0.025;
+    let work_mult = own_work(personality.work_ethic, 1.0);
     let snaps_mult =
         ctx.snaps.map_or(playing_time_growth(pt), snaps_growth) * (0.7 + 0.3 * snaps_factor) * level_growth(ctx.level);
     let hs = ctx.level == Level::HS;
@@ -1755,6 +1770,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         growth_multiplier,
         morale_mult,
         physical_mult,
+        head: crate::world::ten::sizes::growth(ctx.head),
         hs,
         college,
         redshirt: pt == PlayingTime::Redshirt,

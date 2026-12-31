@@ -3,7 +3,8 @@
 //! and last term's grades on the morning the world stops, the players the
 //! academic report lists for each FBS roster and why, the term checks'
 //! yearly counts against the NCAA's eligibility rates, and the high
-//! schools' grades, days of class skipped and grade-outs.
+//! schools' grades, days of class skipped, credit lost for it and
+//! grade-outs.
 //! The last term on the record and the report's own rows come from
 //! `world::grades`.
 //! Usage: grades_check [scale] [history_years] [seed] [world file to write]
@@ -12,11 +13,17 @@
 //! grades_check world <world or save file> [days] [days] ...: that world played
 //! on, with its grades, who took summer classes and why (stop between fall
 //! camp and the end of the fall term: 230 days from January 1) and the
-//! Academic Progress Rate (`world::apr`) beside the NCAA's report each time.
+//! Academic Progress Rate (`world::apr`) beside the NCAA's report each time, or
+//! grades_check hours <world file> <standard|open> [days after fall camp]: what
+//! summer classes take from the college men's own work (`training::study`): a
+//! world played to its next June, then to fall camp and on, with what each man's
+//! film and field skills gained by how many weeks he was in class. Run it twice,
+//! once with `AFM_SUMMER_HOURS=off`, and set the two beside each other.
 
 use afm_engine::same::Same;
 use std::collections::BTreeMap;
 
+use afm_engine::Attr;
 use afm_engine::player::Trait;
 use afm_engine::world::data::Division;
 use afm_engine::world::{Stage, World, WorldOptions};
@@ -37,6 +44,7 @@ fn main() {
             usual(&w);
             going(&w);
             school(&w);
+            credit(&w);
             college(&w);
             terms(&w);
             yearly(&w);
@@ -44,6 +52,9 @@ fn main() {
             progress(&w);
         }
         return;
+    }
+    if args.get(1).map(String::as_str) == Some("hours") {
+        return hours(&args[2], &args[3], args.get(4).and_then(|s| s.parse().ok()).unwrap_or(0));
     }
     let scale: f64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0.05);
     let years: u32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(4);
@@ -69,6 +80,7 @@ fn main() {
     usual(&w);
     going(&w);
     school(&w);
+    credit(&w);
     college(&w);
     signing(&w);
     terms(&w);
@@ -273,6 +285,61 @@ fn school(w: &World) {
         sd(&last),
         w.folk.school_told.len()
     );
+}
+
+/// Credit lost for missing too much class (`classes::school::credit`): the
+/// year's counts beside the boys in high school, and who owes credit today
+/// by class and by whose rule it is.
+fn credit(w: &World) {
+    use afm_engine::world::classes::school::{self, credit};
+    println!("\n## Class credit in high school");
+    println!(
+        "year | past the line | the committee let off | lost credit | won some back | sat a season's start | seniors not graduating on time"
+    );
+    for h in w.log_history.iter().chain(std::iter::once(&w.log)) {
+        println!(
+            "{} | {} | {} | {} | {} | {} | {}",
+            h.year,
+            h.hs_credit_over,
+            h.hs_credit_let,
+            h.hs_credit_lost,
+            h.hs_credit_back,
+            h.hs_credit_outs,
+            h.hs_not_graduated
+        );
+    }
+    // boys, a rule at his school, close to the line, past it, owes, classes
+    let mut t: BTreeMap<String, [f64; 6]> = BTreeMap::new();
+    for p in w.people.iter().filter(|p| p.stage == Stage::HighSchool) {
+        let code = school::code(w, p.hs).unwrap_or("");
+        let owed = credit::owed(w, p.player.id).map_or(0.0, |c| f64::from(c.owes()));
+        let letter = credit::look(w, p).map_or(0, |l| l.letter());
+        let row = [
+            1.0,
+            f64::from(u8::from(credit::rule(w, p.hs).is_some())),
+            f64::from(u8::from(letter == 1)),
+            f64::from(u8::from(letter == 2)),
+            f64::from(u8::from(owed > 0.0)),
+            owed,
+        ];
+        let state = if ["TX", "LA", "SC"].contains(&code) { code } else { "boards decide" };
+        for k in [format!("class of {}", p.class_of), format!("rule {state}")] {
+            t.entry(k).or_default().iter_mut().zip(row).for_each(|(a, b)| *a += b);
+        }
+    }
+    println!("who | boys | under a rule | close to the line | past it | owes credit | classes a boy who owes");
+    for (k, r) in &t {
+        let pct = |x: f64| 100.0 * x / r[0];
+        println!(
+            "{k} | {:.0} | {:.0}% | {:.2}% | {:.2}% | {:.2}% | {:.1}",
+            r[0],
+            pct(r[1]),
+            pct(r[2]),
+            pct(r[3]),
+            pct(r[4]),
+            r[5] / r[4].max(1.0)
+        );
+    }
 }
 
 /// The Academic Progress Rate (`world::apr`): each closed year's points by
@@ -860,5 +927,80 @@ fn goal(w: &World) {
             100.0 * met as f64 / n.len() as f64,
             within.join(" ")
         );
+    }
+}
+
+/// What a college man's own work moves: his technique, his kicking and his
+/// mental side, as his spot weighs them.
+fn skills(p: &afm_engine::Player) -> f64 {
+    use afm_engine::{positions::weight, training};
+    let mine = Attr::ALL.into_iter().filter(|&a| training::prep::slows(training::family_of(a) as usize));
+    let (sum, all) = mine.fold((0.0, 0.0), |(sum, all), a| {
+        let w = weight(p.position, a);
+        (sum + w * p.attributes.get(a), all + w)
+    });
+    sum / f64::max(all, 1e-9)
+}
+
+/// `grades_check hours`.
+fn hours(file: &str, rule: &str, after: u32) {
+    let mut w = afm_engine::save::open_world(std::path::Path::new(file)).expect("read the world");
+    w.options.engine_from = Some(2100);
+    afm_engine::debug::hs_stand_in(&mut w);
+    if rule == "open" {
+        afm_engine::debug::open_career(&mut w);
+    }
+    while (w.today.month(), w.today.day()) != (6, 1) {
+        w.advance_day();
+    }
+    // Skills on 1 June, class weeks and hours, by man.
+    let mut men: BTreeMap<u32, (f64, u32, f64)> = w
+        .people
+        .iter()
+        .filter(|p| p.stage == Stage::College)
+        .map(|p| (p.player.id, (skills(&p.player), 0, 0.0)))
+        .collect();
+    let gains = |w: &World, men: &BTreeMap<u32, (f64, u32, f64)>, when: &str| {
+        let mut by: BTreeMap<(String, &str), [f64; 4]> = BTreeMap::new();
+        for p in w.people.iter().filter(|p| p.stage == Stage::College) {
+            let (Some(c), Some(&(then, weeks, took))) = (p.college, men.get(&p.player.id)) else { continue };
+            let gain = skills(&p.player) - then;
+            let kind = match weeks {
+                0 => "none",
+                1..=4 => "one session",
+                _ => "both",
+            };
+            for k in [kind, "everybody"] {
+                let r = by.entry((format!("{:?}", w.programs[c].division), k)).or_default();
+                for (x, y) in r.iter_mut().zip([1.0, gain, gain * gain, took]) {
+                    *x += y;
+                }
+            }
+        }
+        println!("\n{when}, {:?}: skill points since 1 June by summer class", w.today);
+        for ((level, kind), [n, sum, sq, took]) in by {
+            let (mean, h) = (sum / n, took / n);
+            let se = ((sq / n - mean * mean).max(0.0) / n).sqrt();
+            println!("  {level:5} {kind:12} {n:6.0} men  {mean:+.4} (se {se:.4})  {h:5.0} hours of class");
+        }
+    };
+    while (w.today.month(), w.today.day()) != (8, 1) {
+        w.advance_day();
+        if w.today.weekday() == afm_engine::calendar::Weekday::Tue {
+            let monday = w.today.add(-1);
+            for p in w.people.iter().filter(|p| p.stage == Stage::College) {
+                let (Some(c), Some(m)) = (p.college, men.get_mut(&p.player.id)) else { continue };
+                let h = afm_engine::training::study::class_hours(p, &w.programs[c], monday);
+                (m.1, m.2) = (m.1 + u32::from(h > 0.0), m.2 + h);
+            }
+        }
+    }
+    println!("{file}, {rule}, AFM_SUMMER_HOURS {:?}", std::env::var("AFM_SUMMER_HOURS"));
+    gains(&w, &men, "Fall camp");
+    if after > 0 {
+        for _ in 0..after {
+            w.advance_day();
+        }
+        gains(&w, &men, "Later");
     }
 }

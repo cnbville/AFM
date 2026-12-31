@@ -5,9 +5,9 @@
 //! film, talking to the people around him, an interview (each question
 //! reads its own ratings, C25), an honest word from someone who knows him
 //! for a favour (C43), and how well you know him yourself (your network,
-//! the Hiring tab's widths, C24). A coordinator on your staff who is
-//! strong in a group halves the width of your read of that group's
-//! teaching at 18 (C58). Your read of his potential (C35) is words from
+//! the Hiring tab's widths, C24). Your own Evaluation says how wrong the
+//! same work leaves you, for coaches as for players
+//! (`ten::sizes::misread`). Your read of his potential (C35) is words from
 //! your read of his hidden learning ceiling, slower to narrow.
 //!
 //! Your own staff keep the season-by-season read of `staff_read`.
@@ -15,18 +15,17 @@
 //! Sizes are Claude's picks (proposed, not confirmed) where the list gives
 //! none: a read is 20 / (1 + 0.9 × evidence) wide, so ten hours on the
 //! things that show it make it about 2 wide; film shows what his unit does
-//! (his group's teaching, scheme, calling, game management), talk shows the
-//! man (relationships, discipline, motivation, recruiting, adaptability,
-//! ambition); a graduate assistant's or analyst's film shows little.
+//! (his players' growth, his scheme, his game management), talk shows the
+//! man (Relationships, Discipline, Leadership, Evaluation, ambition); a graduate assistant's or analyst's film shows little.
 
 use super::persona::office::refs;
-use super::{Team, coach_link, network, talks};
+use super::{coach_link, network, talks};
 use crate::calendar::Date;
-use crate::rng::clamp;
 use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::World;
-use crate::world::coach::{Employer, GROUP_COUNT, Group, Role};
+use crate::world::coach::{Employer, Role};
+use crate::world::ten::{ATTRS, Attr, sizes};
 use std::collections::HashMap;
 
 /// What you've put into one coach.
@@ -41,7 +40,11 @@ pub struct Look {
     /// Honest reads you asked for (C43).
     pub asked: Vec<Asked>,
     /// Interview answers (C25): facet code and the read it gave, 1-20.
+    #[serde(rename = "reads")]
     pub said: Vec<(u8, f32)>,
+    /// The same in a file from before the ten attributes, by its codes.
+    #[serde(rename = "said", skip_serializing)]
+    old_said: Vec<(u8, f32)>,
     pub last: Option<Date>,
 }
 
@@ -57,8 +60,11 @@ pub struct Asked {
     pub words: String,
     /// The one facet it was about (a reference asked in words, live talks
     /// lane N5c); None reads every facet, as an honest read does (C43).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, rename = "about", skip_serializing_if = "Option::is_none")]
     pub facet: Option<u8>,
+    /// The same in a file from before the ten attributes.
+    #[serde(default, rename = "facet", skip_serializing)]
+    pub(crate) old_facet: Option<u8>,
     /// Who gave it (`Source::code`). Empty in saves from before it was
     /// kept, where his label stands in for him.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -83,14 +89,16 @@ pub struct Looks {
 pub struct Ctx<'a> {
     warm: HashMap<usize, f32>,
     looks: HashMap<usize, &'a Look>,
-    eye: [f64; GROUP_COUNT],
+    /// How sharp you are at judging coaches (your Evaluation), as a part of
+    /// a read's width.
+    eye: f64,
 }
 
 impl<'a> Ctx<'a> {
     pub fn new(w: &'a World) -> Ctx<'a> {
         let warm = w.folk.network.contacts.iter().filter_map(|x| x.coach_id().map(|c| (c, x.warmth))).collect();
         let looks = w.folk.looks.list.iter().map(|l| (l.coach, l)).collect();
-        let eye = std::array::from_fn(|g| staff_eye(w, Group::ALL[g]));
+        let eye = sizes::misread(w.your_ability().map_or(sizes::ORDINARY, |a| a.evaluation));
         Ctx { warm, looks, eye }
     }
 
@@ -104,26 +112,9 @@ impl<'a> Ctx<'a> {
     }
 }
 
-/// The facets of any coach's read, in their order on his page.
-pub const FACETS: [(&str, &str, &str); 17] = [
-    ("teach:0", "Teaching, quarterbacks", "Teaching"),
-    ("teach:1", "Teaching, running backs", "Teaching"),
-    ("teach:2", "Teaching, receivers", "Teaching"),
-    ("teach:3", "Teaching, offensive line", "Teaching"),
-    ("teach:4", "Teaching, defensive line", "Teaching"),
-    ("teach:5", "Teaching, linebackers", "Teaching"),
-    ("teach:6", "Teaching, defensive backs", "Teaching"),
-    ("teach:7", "Teaching, special teams", "Teaching"),
-    ("scheme", "Scheme", "Coaching"),
-    ("gm", "Game management", "Game day"),
-    ("calling", "Calling", "Game day"),
-    ("motivation", "Motivation", "Coaching"),
-    ("discipline", "Discipline", "Coaching"),
-    ("relationships", "Relationships", "Recruiting"),
-    ("recruiting", "Recruiting", "Recruiting"),
-    ("network", "Network", "Recruiting"),
-    ("adapt", "Adaptability", "Coaching"),
-];
+/// The facets of any coach's read, in their order on his page: the ten
+/// attributes (`Attr::ALL`).
+pub const FACETS: [Attr; ATTRS] = Attr::ALL;
 /// Ambition is read too (the interview's "what he wants"), shown as words.
 pub const AMBITION: usize = FACETS.len();
 
@@ -131,54 +122,63 @@ pub fn facet_index(key: &str) -> Option<usize> {
     if key == "ambition" {
         return Some(AMBITION);
     }
-    FACETS.iter().position(|f| f.0 == key)
+    FACETS.iter().position(|f| f.key() == key)
 }
 
 /// A coach's true rating for a facet (the read's centre).
 pub(crate) fn truth(w: &World, c: usize, f: usize) -> f64 {
     let co = &w.coaches[c];
-    let a = co.ability();
-    match f {
-        0..=7 => a.teaching[f],
-        8 => a.scheme,
-        9 => a.game_management,
-        10 => co.calling(),
-        11 => a.motivation,
-        12 => a.discipline,
-        13 => a.relationships,
-        14 => a.recruiting,
-        15 => a.network,
-        16 => co.adaptability(),
-        _ => co.personality.ambition,
+    FACETS.get(f).map_or(co.personality.ambition, |&a| co.ability.get(a))
+}
+
+/// How much of his teaching his job shows on film: a position coach's room
+/// is his, a coordinator's side less so, a head coach's whole team thinly
+/// (a high school head coach coaches every group himself), a junior's room
+/// barely.
+fn on_film(w: &World, c: usize) -> f64 {
+    let co = &w.coaches[c];
+    match co.job {
+        Some(j) => match (j.role, j.employer) {
+            (Role::PositionCoach(_), _) => 1.0,
+            (Role::HeadCoach, Employer::HighSchool(_)) => 0.9,
+            (Role::HeadCoach, _) => 0.6,
+            _ => 0.8,
+        },
+        None if co.junior_now().is_some() => 0.2,
+        None => 0.0,
     }
 }
 
-/// The groups his job shows on film: his own room, a coordinator's side, a
-/// head coach's whole team (thinly), a junior's room (barely).
-fn on_film(w: &World, c: usize) -> [f64; GROUP_COUNT] {
-    let co = &w.coaches[c];
-    let mut v = [0.0; GROUP_COUNT];
-    match co.job.map(|j| j.role) {
-        Some(Role::PositionCoach(g)) => v[g as usize] = 1.0,
-        Some(r @ (Role::OffensiveCoordinator | Role::DefensiveCoordinator)) => {
-            let off = r == Role::OffensiveCoordinator;
-            for g in Group::ALL.iter().filter(|g| g.offense() == off && **g != Group::Specialists) {
-                v[*g as usize] = if *g == co.came_up { 0.8 } else { 0.5 };
-            }
-        }
-        Some(Role::HeadCoach) => {
-            // A high school head coach coaches every group himself.
-            let k = if matches!(co.job.map(|j| j.employer), Some(Employer::HighSchool(_))) { 0.6 } else { 0.3 };
-            v = [k; GROUP_COUNT];
-            v[co.came_up as usize] = k + 0.3;
-        }
-        None => {
-            if let Some(j) = co.junior_now() {
-                v[j.group as usize] = 0.2;
+/// A facet's code in a file from before the ten attributes (eight rooms of
+/// teaching, scheme, game management, calling, motivation, discipline,
+/// relationships, recruiting, network, adaptability, ambition).
+fn from_old(code: u8) -> u8 {
+    let a = match code {
+        0..=7 => Attr::Development,
+        8 | 10 => Attr::Scheme,
+        9 => Attr::GameManagement,
+        11 => Attr::Leadership,
+        12 => Attr::Discipline,
+        13 | 15 => Attr::Relationships,
+        14 => Attr::Evaluation,
+        16 => Attr::Adjustments,
+        _ => return AMBITION as u8,
+    };
+    a as u8
+}
+
+/// What you had heard of coaches in a career from before the ten, on the
+/// ten (`ten::old::settle`).
+pub(crate) fn settle(w: &mut World) {
+    for l in w.folk.looks.list.iter_mut() {
+        let old = std::mem::take(&mut l.old_said);
+        l.said.extend(old.into_iter().map(|(f, r)| (from_old(f), r)));
+        for a in l.asked.iter_mut() {
+            if let Some(f) = a.old_facet.take() {
+                a.facet = Some(from_old(f));
             }
         }
     }
-    v
 }
 
 /// Evidence units for one facet of one coach, and the bias the sources put
@@ -189,29 +189,24 @@ fn evidence(w: &World, x: &Ctx, c: usize, f: usize) -> (f64, f64) {
     let known = x.warm.contains_key(&c);
     // Your network (C24): the Hiring tab's widths, 5.5 - 4 x warmth wide.
     let net = if known { (20.0 / (5.5 - 4.0 * warm).max(1.2) - 1.0) / 0.9 } else { 0.0 };
-    let teach_seen = |g: usize| {
-        g == co.came_up as usize
-            || co.job.is_some_and(|j| j.role == Role::PositionCoach(Group::ALL[g]))
-            || co.history.iter().any(|s| s.role == Role::PositionCoach(Group::ALL[g]))
-    };
-    let film_k = on_film(w, c);
     let calls = matches!(
         co.job.map(|j| j.role),
         Some(Role::HeadCoach | Role::OffensiveCoordinator | Role::DefensiveCoordinator)
     );
-    let (film_w, talk_w) = match f {
-        0..=7 => (film_k[f], if teach_seen(f) { 0.5 } else { 0.15 }),
-        8 => (if co.junior_now().is_some() { 0.3 } else { 0.8 }, 0.3),
-        9 | 10 => (if calls { 0.9 } else { 0.1 }, 0.15),
-        11 | 12 => (0.3, 1.0),
-        13 => (0.1, 1.0),
-        14 | 15 => (0.05, 0.8),
-        16 => (0.1, 0.8),
-        _ => (0.0, 0.8),
+    // What two hours of his film and an hour with the people around him
+    // show of it.
+    let (film_w, talk_w) = match FACETS.get(f) {
+        Some(Attr::Development) => (on_film(w, c), 0.5),
+        Some(Attr::Scheme) => (if co.junior_now().is_some() { 0.3 } else { 0.8 }, 0.3),
+        Some(Attr::Preparation | Attr::Adjustments) => (if calls { 0.6 } else { 0.1 }, 0.3),
+        Some(Attr::GameManagement) => (if calls { 0.9 } else { 0.1 }, 0.15),
+        Some(Attr::Leadership | Attr::Discipline) => (0.3, 1.0),
+        Some(Attr::Relationships) => (0.1, 1.0),
+        Some(Attr::Evaluation | Attr::Negotiation) => (0.05, 0.8),
+        None => (0.0, 0.8),
     };
-    let net_f = if f < GROUP_COUNT && !teach_seen(f) { 0.5 * net } else { net };
     let look = x.looks.get(&c);
-    let mut e = net_f;
+    let mut e = net;
     let mut bias = 0.0;
     if let Some(l) = look {
         e += film_w * l.film as f64 + talk_w * l.talk as f64;
@@ -230,32 +225,16 @@ fn evidence(w: &World, x: &Ctx, c: usize, f: usize) -> (f64, f64) {
                 continue;
             }
             heard_from.push(a.giver());
-            let k = if f < GROUP_COUNT && !teach_seen(f) { 1.5 } else { 4.0 };
+            let k = 4.0;
             e += k * (0.5 + 0.5 * a.straight as f64);
             bias += k * a.lean as f64;
         }
     }
-    // C58: a coordinator on your staff strong in the group sharpens your
-    // read of its teaching, to half as wide at 18 (folded in as evidence).
-    if f < GROUP_COUNT {
-        let eye = x.eye[f];
-        let k = 1.0 - 0.5 * clamp((eye - 10.0) / 8.0, 0.0, 1.0);
-        // width x k: 20 / (1 + 0.9 e') = k x 20 / (1 + 0.9 e)
-        e = ((1.0 + 0.9 * e) / k - 1.0) / 0.9;
-    }
+    // Your Evaluation reads coaches as it reads players: the same evidence
+    // leaves a better judge less wrong. Folded in as evidence: width x eye
+    // is 20 / (1 + 0.9 e').
+    e = (((1.0 + 0.9 * e) / x.eye - 1.0) / 0.9).max(0.0);
     (e, bias / (1.0 + e))
-}
-
-/// The best teaching of a group among the coordinators on your staff (C58).
-pub(crate) fn staff_eye(w: &World, g: Group) -> f64 {
-    let Some(team) = Team::seat(w) else { return 0.0 };
-    let (oc, dc) = match team {
-        Team::College(p) => (w.programs[p].oc, w.programs[p].dc),
-        Team::Nfl(t) => (w.nfl[t].oc, w.nfl[t].dc),
-        Team::High(h) => (w.high_schools[h].oc, w.high_schools[h].dc),
-        Team::Other(_) => (None, None),
-    };
-    [oc, dc].into_iter().flatten().map(|c| w.coaches[c].teaching(g)).fold(0.0, f64::max)
 }
 
 /// Your lean as a reader of him: -1 to 1, fixed for you, him and the facet.
@@ -294,22 +273,21 @@ pub fn read_job(w: &World, c: usize, role: Role) -> (u8, u8) {
 
 pub fn read_job_in(w: &World, x: &Ctx, c: usize, role: Role) -> (u8, u8) {
     match role {
-        Role::PositionCoach(g) => read_in(w, x, c, g as usize),
+        Role::PositionCoach(g) => {
+            // His Player Development and what he knows of the room.
+            let d = sizes::familiar(w.coaches[c].came_up, g);
+            let (lo, hi) = read_in(w, x, c, Attr::Development as usize);
+            let at = |v: u8| (v as f64 + d).round().clamp(1.0, 20.0) as u8;
+            (at(lo), at(hi))
+        }
         Role::OffensiveCoordinator | Role::DefensiveCoordinator => {
-            let off = role == Role::OffensiveCoordinator;
-            let gs: Vec<(u8, u8)> = Group::ALL
-                .iter()
-                .filter(|g| g.offense() == off && **g != Group::Specialists)
-                .map(|g| read_in(w, x, c, *g as usize))
-                .collect();
-            let n = gs.len().max(1) as f64;
-            let lo = gs.iter().map(|x| x.0 as f64).sum::<f64>() / n;
-            let hi = gs.iter().map(|x| x.1 as f64).sum::<f64>() / n;
-            (lo.round() as u8, hi.round() as u8)
+            let s = read_in(w, x, c, Attr::Scheme as usize);
+            let d = read_in(w, x, c, Attr::Development as usize);
+            (((s.0 as u32 + d.0 as u32) / 2) as u8, ((s.1 as u32 + d.1 as u32) / 2) as u8)
         }
         Role::HeadCoach => {
-            let s = read_in(w, x, c, 8);
-            let m = read_in(w, x, c, 11);
+            let s = read_in(w, x, c, Attr::Scheme as usize);
+            let m = read_in(w, x, c, Attr::Leadership as usize);
             (((s.0 as u32 + m.0 as u32) / 2) as u8, ((s.1 as u32 + m.1 as u32) / 2) as u8)
         }
     }
@@ -328,11 +306,11 @@ fn ceiling_read(w: &World, x: &Ctx, c: usize) -> (f64, f64, f64) {
     let e = (0..FACETS.len()).map(|f| evidence(w, x, c, f).0).sum::<f64>() / FACETS.len() as f64 * 0.5;
     let half = width(e) / 2.0;
     let mid = co.ceiling() + lean(w, c, 40) * half * 0.6;
-    let a = co.ability();
+    let a = &co.ability;
     let best = {
-        let mut t = a.teaching;
+        let mut t = a.parts();
         t.sort_by(|x, y| y.same_cmp(x));
-        (t[0] + t[1] + a.scheme) / 3.0
+        (t[0] + t[1] + t[2]) / 3.0
     };
     (mid, half, best)
 }
@@ -468,7 +446,7 @@ pub fn ask_around(w: &mut World, c: usize) -> Result<String, String> {
     }
     look_mut(w, c).talk += 1.0;
     let co = &w.coaches[c];
-    let a = co.ability();
+    let a = co.measured();
     let n = super::roll(w, 0xA5C1 ^ w.today.0 as u64, c as u64);
     // What they say leans on the truth, through the usual noise of people.
     let rel = a.relationships + 3.0 * (n - 0.5);
@@ -612,6 +590,7 @@ pub fn ask_for_read(w: &mut World, c: usize, src: Source) -> Result<String, Stri
         lean,
         words: words.clone(),
         facet: None,
+        old_facet: None,
         src: src.code(),
     });
     // The favour (C43): you owe him one, on the ledger.

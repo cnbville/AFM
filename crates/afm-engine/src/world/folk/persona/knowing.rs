@@ -791,6 +791,11 @@ fn grades(w: &World, him: Them, i: usize, about: Option<Them>, m: &Makeup, s: &S
     if let Some(g) = cut.filter(|g| g.days >= 10 && crate::world::classes::a_lot(&w.people[i], g)) {
         v.push(k(Topic::Grades, about, from, eye(m, s), format!("{} this term", g.words())));
     }
+    for (words, _) in
+        crate::world::classes::school::credit::words(w, &w.people[i]).into_iter().filter(|x| x.1 == Some(false))
+    {
+        v.push(k(Topic::Grades, about, from, eye(m, s), words));
+    }
     v
 }
 
@@ -1214,7 +1219,7 @@ fn jobs(w: &World, him: Them, m: &Makeup) -> Vec<Known> {
     use super::wants::Kind as K;
     let kind = makeup::kind(w, him);
     let network = match him {
-        Them::Coach(c) => w.coaches.get(c).map_or(10.0, |x| x.ability().network),
+        Them::Coach(c) => w.coaches.get(c).map_or(10.0, |x| x.contacts),
         _ => m.judgement,
     };
     if !matches!(kind, K::Staff | K::OtherCoach | K::HsCoach | K::Agent | K::Boss | K::Outside | K::Gm) {

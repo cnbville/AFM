@@ -20,7 +20,7 @@
 //! The sizes are proposed, not confirmed.
 
 use super::money::{self, Incentive, Kind};
-use super::{after_june1, market, pay, release, reopen};
+use super::{after_june1, cap_room, market, pay, payroll, payroll_after, release, reopen};
 use crate::numbers::money as dollars;
 use crate::world::World;
 use crate::world::folk::terms as season;
@@ -92,9 +92,17 @@ fn elsewhere(w: &World, i: usize, t: usize) -> f64 {
     market::agent_read(w, i, t, &id, w.year) * pay::share_left(w, w.today)
 }
 
-/// Reads a pay cut for player `i` at his club, `argued` the pull of the true
-/// points you made (0 to 1). An error is why there is none to talk about.
-pub fn read(w: &World, i: usize, argued: f64) -> Result<Read, String> {
+/// The pay a cut would come out of: his club, what of this year is still
+/// to come, what he already has and the least it can still pay him. An
+/// error is why there is none.
+struct Open {
+    team: usize,
+    come: f64,
+    had: f64,
+    least: f64,
+}
+
+fn open(w: &World, i: usize) -> Result<Open, String> {
     let p = &w.people[i];
     let c = p.pro.as_ref().ok_or("He isn't a pro.")?;
     let t = c.team.ok_or("He isn't on a club.")?;
@@ -108,7 +116,6 @@ pub fn read(w: &World, i: usize, argued: f64) -> Result<Read, String> {
     }
     let y = k.year(year).filter(|y| !y.void).ok_or("His deal is up: there is no pay left on it to cut.")?;
     let come = k.to_come(year);
-    let paid = k.paid_in(year);
     let had = y.pay() - come;
     let least = money::minimum(year, c.credited) * pay::share_left(w, w.today);
     if come <= least.max(1.0) * (1.0 + NOTHING_IN_IT) {
@@ -118,6 +125,22 @@ pub fn read(w: &World, i: usize, argued: f64) -> Result<Read, String> {
             "What he has left to make this year is the minimum already.".into()
         });
     }
+    Ok(Open { team: t, come, had, least })
+}
+
+/// Whether a cut can be put to him at all, and why not.
+pub fn can(w: &World, i: usize) -> Result<(), String> {
+    open(w, i).map(|_| ())
+}
+
+/// Reads a pay cut for player `i` at his club, `argued` the pull of the true
+/// points you made (0 to 1). An error is why there is none to talk about.
+pub fn read(w: &World, i: usize, argued: f64) -> Result<Read, String> {
+    let Open { team: t, come, had, least } = open(w, i)?;
+    let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).ok_or("He has no contract.")?;
+    let year = w.year;
+    let y = k.year(year).ok_or("No such year.")?;
+    let paid = k.paid_in(year);
     let june = after_june1(w, w.today);
     let cut = release::if_cut(w, i, w.today, june).unwrap_or_default();
     // A club may also let him go with the June 1 split.
@@ -202,31 +225,35 @@ pub fn answer(w: &World, i: usize, cut: &Cut, argued: f64) -> Answer {
     Answer::Names(r.named, r.sure)
 }
 
-/// Writes a cut he agreed to on his deal: the pay still to come falls to the
-/// new number (salary down to the minimum, then the bonuses for being on
-/// the roster, for the spring and by the game), what's made sure is
-/// guaranteed, and what he can earn back is written as this year's
-/// incentives. Returns what the year's cap gets back.
-pub fn apply(w: &mut World, i: usize, cut: &Cut) -> Result<f64, String> {
-    let x = cut.pay.ok_or("No number.")?;
-    // What he is owed to today is his.
-    let today = w.today;
-    pay::settle(w, i, today);
-    let r = read(w, i, 0.0)?;
+/// A number that can't go on his deal, and why.
+fn fits(r: &Read, x: f64) -> Result<(), String> {
     if x >= r.now - 0.5 {
         return Err(format!("That isn't a pay cut: he makes {} this year.", dollars(r.now)));
     }
     if x < r.floor - 0.5 {
         return Err(format!("The league's minimum won't let his year pay less than {}.", dollars(r.floor)));
     }
+    Ok(())
+}
+
+/// What a cut writes beside the number: each incentive's term and whether
+/// it's likely, and the least the rules let the rest of the year pay him.
+fn terms(w: &World, i: usize, cut: &Cut, year: i32) -> Result<(Vec<(Usage, bool)>, f64), String> {
     let id = w.people[i].player.id;
-    let likely: Vec<(Usage, bool)> =
-        cut.on.iter().map(|u| (*u, season::ltbe(w, season::Who::Player(id), u, r.year))).collect();
-    let share = pay::share_left(w, today);
-    let c = w.people[i].pro.as_mut().ok_or("He isn't a pro.")?;
-    let least = money::minimum(r.year, c.credited) * share;
-    let k = c.contract.as_mut().ok_or("He has no contract.")?;
-    let was = k.cap_hit(r.year);
+    let likely = cut.on.iter().map(|u| (*u, season::ltbe(w, season::Who::Player(id), u, year))).collect();
+    let c = w.people[i].pro.as_ref().ok_or("He isn't a pro.")?;
+    Ok((likely, money::minimum(year, c.credited) * pay::share_left(w, w.today)))
+}
+
+/// Writes the number `x` for the year on the deal `k`.
+fn write(
+    k: &mut money::Contract,
+    r: &Read,
+    x: f64,
+    cut: &Cut,
+    least: f64,
+    likely: Vec<(Usage, bool)>,
+) -> Result<(), String> {
     let p = k.paid_in(r.year);
     let games = k.to_come(r.year)
         - k.year(r.year).map_or(0.0, |y| {
@@ -264,6 +291,54 @@ pub fn apply(w: &mut World, i: usize, cut: &Cut) -> Result<f64, String> {
             }
         }
     }
+    Ok(())
+}
+
+/// What a cut would do to your books this league year, before he's asked:
+/// his cap number and your room, as they are and as they'd be (the rule of
+/// 51 counts before the season, so a man outside it frees nothing yet).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Books {
+    pub hit: f64,
+    pub hit_after: f64,
+    pub room: f64,
+    pub room_after: f64,
+}
+
+/// The books for a cut, written on a copy of his deal.
+pub fn books(w: &World, i: usize, cut: &Cut) -> Result<Books, String> {
+    let x = cut.pay.ok_or("No number.")?;
+    let r = read(w, i, 0.0)?;
+    fits(&r, x)?;
+    let (likely, least) = terms(w, i, cut, r.year)?;
+    let c = w.people[i].pro.as_ref().ok_or("He isn't a pro.")?;
+    let t = c.team.ok_or("He isn't on a club.")?;
+    let mut k = c.contract.clone().ok_or("He has no contract.")?;
+    let hit = k.cap_hit(r.year);
+    write(&mut k, &r, x, cut, least, likely)?;
+    let hit_after = k.cap_hit(r.year);
+    let room = cap_room(w, t, r.year);
+    let room_after = room + payroll(w, t, r.year) - payroll_after(w, t, r.year, &[i], &[hit_after]);
+    Ok(Books { hit, hit_after, room, room_after })
+}
+
+/// Writes a cut he agreed to on his deal: the pay still to come falls to the
+/// new number (salary down to the minimum, then the bonuses for being on
+/// the roster, for the spring and by the game), what's made sure is
+/// guaranteed, and what he can earn back is written as this year's
+/// incentives. Returns what the year's cap gets back.
+pub fn apply(w: &mut World, i: usize, cut: &Cut) -> Result<f64, String> {
+    let x = cut.pay.ok_or("No number.")?;
+    // What he is owed to today is his.
+    let today = w.today;
+    pay::settle(w, i, today);
+    let r = read(w, i, 0.0)?;
+    fits(&r, x)?;
+    let (likely, least) = terms(w, i, cut, r.year)?;
+    let c = w.people[i].pro.as_mut().ok_or("He isn't a pro.")?;
+    let k = c.contract.as_mut().ok_or("He has no contract.")?;
+    let was = k.cap_hit(r.year);
+    write(k, &r, x, cut, least, likely)?;
     let saved = was - k.cap_hit(r.year);
     let p = &mut w.people[i];
     let age = p.row_age();

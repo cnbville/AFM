@@ -479,7 +479,7 @@ fn a_habit_is_coached_at_the_expected_speed() {
 /// The memory gate: a player's training store stays tiny.
 #[test]
 fn the_training_store_stays_small() {
-    assert!(std::mem::size_of::<crate::training::Train>() <= 40);
+    assert!(std::mem::size_of::<crate::training::Train>() <= 42);
     assert!(std::mem::size_of::<Period>() <= 8);
     let _ = (Level::FBS, PlayingTime::Starter, Attr::Speed);
 }

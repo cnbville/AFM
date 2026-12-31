@@ -56,7 +56,7 @@ function ppWordRow(p) {
   const reads = p.read ? [`read ${p.read}`, p.next ? `next read ${p.next}` : ""] : [p.next ? `first read ${p.next}` : ""];
   const days = ppCap([...reads, `judged ${p.due}`].filter(Boolean).join(" · "));
   const plan = p.plan
-    ? `<br><span class="small">${esc(p.plan.kept_by)}</span> ${p.plan.off ? '<span class="tag soft">Setting off</span> ' : ""}<a class="link small" data-act="ppplan" data-i="${p.index}" data-off="${p.plan.off ? "" : "1"}">${p.plan.off ? "Turn it back on" : "Turn it off"}</a>`
+    ? `<br><span class="small">${esc(p.plan.kept_by)}</span> ${p.plan.off ? '<span class="tag soft">Setting off</span> ' : ""}<a class="link small" data-act="ppplan" data-i="${p.index}" data-off="${p.plan.off ? "" : "1"}">${p.plan.off ? "Turn it on" : "Turn it off"}</a>`
     : "";
   // Your own words beside a promise you built (custom promises PW1), and the
   // real reason your staff found since: tell him (and his family, when they
@@ -269,7 +269,7 @@ async function ppRules() {
   // A case still waiting for your ruling stands over the ones you made.
   const waiting = r.waiting.length ? `<div class="pp-cards slim">${r.waiting.map((s) => ppSceneCard(s)).join("")}</div>` : "";
   const rulings = r.rulings.length
-    ? table("pp-rulings", [{ k: "date", t: "Date", l: true }, { k: "who", t: "Player", l: true, f: (x) => rich(x.who), v: (x) => plainText(x.who) }, { k: "rule", t: "What for", l: true, wrap: true }, { k: "response", t: "What you did", l: true, wrap: true }, { k: "star", t: "Starter", f: (x) => (x.star ? "Yes" : "") }], r.rulings, { tools: false, pin: 2 })
+    ? table("pp-rulings", [{ k: "date", t: "Date", l: true }, { k: "who", t: "Player", l: true, f: (x) => rich(x.who), v: (x) => plainText(x.who) }, { k: "rule", t: "What for", l: true, wrap: true }, { k: "response", t: "What you did", l: true, wrap: true, f: (x) => `${esc(x.response)}${x.captaincy_back != null ? ` <a class="link small" data-act="ppcaptaincy" data-id="${x.captaincy_back}">Give it&nbsp;back</a>` : ""}` }, { k: "star", t: "Starter", f: (x) => (x.star ? "Yes" : "") }], r.rulings, { tools: false, pin: 2 })
     : waiting ? "" : stEmpty("", "No rulings yet.", "The room watches the first few closely: a star treated softer than a walk-on is noticed.");
   const t = r.trouble;
   const tw = t < 0.92 ? "Your book keeps trouble down" : t > 1.08 ? "A loose book: more trouble than usual" : "About the usual trouble";
@@ -657,6 +657,7 @@ Object.assign(CORE_MORE, {
   pprule: async (el) => { try { await api("people_rules_set", { key: el.dataset.k, strict: Number(el.dataset.v) }); refresh(el); } catch (e) { toast(e.message); } },
   ppgradesyou: async (el) => { try { await api("people_rules_set", { gradesYou: el.dataset.v === "1" }); refresh(el); } catch (e) { toast(e.message); } },
   ppgradepull: async (el) => { try { await api("people_rules_set", { pull: Number(el.dataset.id), sit: el.dataset.sit === "1" }); refresh(el); } catch (e) { toast(e.message); } },
+  ppcaptaincy: async (el) => { try { const r = await api("people_captaincy_back", { id: Number(el.dataset.id) }); toast(r.said); refresh(el); } catch (e) { toast(e.message); } },
   ppreinstate: async (el) => { try { const r = await api("people_reinstate", { id: Number(el.dataset.id) }); toast(r.said); refresh(el); } catch (e) { toast(e.message); } },
   pprituals: async (el) => { try { await api("people_rules_set", { rituals: Number(el.dataset.v) }); refresh(el); } catch (e) { toast(e.message); } },
   ppcouncil: async (el) => {

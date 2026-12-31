@@ -746,7 +746,7 @@ impl Speaker {
         if co.ex_pro {
             tags.push("expro");
         }
-        let a = co.ability();
+        let a = co.measured();
         if a.discipline >= 14.0 {
             tags.push("strict");
         }

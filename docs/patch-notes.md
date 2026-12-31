@@ -8,6 +8,108 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1509 (31 Dec, shipped): college coaches switch positions more in standard careers (PR #1788), NFL clubs draft each position like real ones (PR #1773), missed class can cost credit (PR #1781), and 2 more
+**TLDR:** 5 changes ship together. College coaches in standard careers now move players to new positions about as often as real ones, and your own staff tells you whom it moved. A man stuck behind better players gets a new chance. NFL clubs now draft each position about as often as real clubs do, so more receivers hear their name called. Your draft board is lined up the same way. Plus 3 more below.
+- College coaches switch positions more in standard careers (PR #1788): College coaches in standard careers now move players to new positions about as often as real ones, and your own staff tells you whom it moved. A man stuck behind better players gets a new chance.
+- Coaches look at who is ahead of a player. Men who don't play are the ones who move; starters mostly stay put. (PR #1788)
+- An edge rusher is no longer taken for a fast receiver: his speed is read for his size. (PR #1788)
+- A player who moves keeps his weight that day, and his new position's program changes it over the years. (PR #1788)
+- Your college staff's moves come to your inbox in one message each fall camp. (PR #1788)
+- NFL clubs draft each position like real ones (PR #1773): NFL clubs now draft each position about as often as real clubs do, so more receivers hear their name called. Your draft board is lined up the same way.
+- More receivers get drafted, and fewer players go early just because their position was graded high. (PR #1773)
+- Every club weighs the positions by its own scouts' grades, so a run on one position means clubs really need it. (PR #1773)
+- Clubs count the free agents still on the market before they decide what the draft has to fill. (PR #1773)
+- Careers with Open development draft as before. (PR #1773)
+- Missed class can cost credit (PR #1781): High schoolers who miss too much class can lose credit for it, and you hear about it while there is still time to help. Check your boys' School tab.
+- Every state or school board has its own limit. In Texas it is a tenth of the days. (PR #1781)
+- Your academic office writes to you when a boy gets close to the limit and again when he is past it. (PR #1781)
+- He can make the hours up after school and on Saturdays, and a firm class rule or a word from you helps. (PR #1781)
+- A boy who loses credit can take the class again at night or in the summer. Until then it can cost him games, his graduation or his place at college. (PR #1781)
+- College coaches hear it about their own signees too. (PR #1781)
+- Keep suspended coaches off the podium (PR #1787): A suspension now keeps your head coach away from the job, and your acting head coach steps in for the press and the meetings.
+- No press conference for you while you are suspended. (PR #1787)
+- Your acting head coach takes the meetings you are barred from. (PR #1787)
+- Film and recruiting trips wait until you are back. (PR #1787)
+- College, pro and high school suspensions each follow their own real rules. (PR #1787)
+- Answer the NCAA in your own words (PR #1796): When your compliance director or an investigator needs an answer, you can now simply say it. One card shows what it does, and nothing happens until you confirm.
+- "Report it", "we'll cooperate" or "we fight this" now count, in college, high school and NFL cases. (PR #1796)
+- Say something unclear, like "I'll take care of it", and they ask what you mean. Nothing is decided on a guess. (PR #1796)
+- The answers are beside the box too, each with what it leads to before you say it. (PR #1796)
+- End the talk without an answer and they come back tomorrow, once. (PR #1796)
+- Your class goals, a booster in the locker room, clinic invites and a few more meetings take your own words as well. (PR #1796)
+- Look at: your inbox when fall camp opens, and the history on a moved player's page. (PR #1788) your draft board and the round-by-round results in April. (PR #1773) a high school player's School tab, "Class credit". (PR #1781)
+
+## 0.2.1504 (31 Dec, shipped): your acting head coach meets the press while you're out (PR #1774), players take summer classes (PR #1767), keep the page name readable in the top bar (PR #1776), and 10 more
+**TLDR:** 13 changes ship together. While you're home on doctor's orders, your acting head coach runs the team's day, press conferences included. College players on every team now decide for themselves whether to take summer classes, so more of your men stay on track for their degree without you asking. Plus 11 more below.
+- Your acting head coach meets the press while you're out (PR #1774): While you're home on doctor's orders, your acting head coach runs the team's day, press conferences included.
+- No press conferences to answer while you're out. (PR #1774)
+- Your staff takes the team's meetings, and nobody thinks less of you for being home. (PR #1774)
+- A meeting with your boss waits until you're back. (PR #1774)
+- Players take summer classes (PR #1767): College players on every team now decide for themselves whether to take summer classes, so more of your men stay on track for their degree without you asking.
+- A player goes to catch up on his degree, to join the summer workouts, or just to get ahead. (PR #1767)
+- Freshmen and transfers on scholarship usually start in the summer. (PR #1767)
+- Walk-ons pay their own way, so it depends on what the family can afford. (PR #1767)
+- A player with trouble at home is more likely to stay away. (PR #1767)
+- His School tab says how many classes he signed up for and why. (PR #1767)
+- Keep the page name readable in the top bar (PR #1776): The top bar now keeps the name of the page you're on readable, also in a small window.
+- The path, search box and next event shrink before the page's name does. (PR #1776)
+- In a small window, search becomes an icon; click it or press ⌘K. (PR #1776)
+- The buttons on the right no longer run off the edge. (PR #1776)
+- Faster first screens after a start (PR #1769): The first player page, squad or game plan you open after starting the game appears about two seconds sooner. Nothing about the numbers changes.
+- The first look at a player's projected test numbers after a start no longer makes you wait for a couple of seconds. (PR #1769)
+- Your squad, squad needs, plays and plans and a player's Worth tab open just as quickly the first time. (PR #1769)
+- Every projected number is exactly what it was before. (PR #1769)
+- The projections still update after every change in your season. (PR #1769)
+- Draft card: say what is behind a character concern (PR #1779): A character "Concern" in the draft room now tells you what is behind it.
+- See whether it is his record, his temper, how he carries himself, or only talk. (PR #1779)
+- A prospect's scouting file now marks only real worries. (PR #1779)
+- Ordinary reads are no longer shown as warnings. (PR #1779)
+- Make typed answers count when a player, a recruit or a family waits on you (PR #1772): Say it in your own words. When a player, a recruit or a family waits on your answer, what you type now counts just like the button.
+- Tell a signee "I'll let you go" and he's free, or tell him no and he stays signed. (PR #1772)
+- Answer your star's ask, name a captain or rule on a player in trouble by typing it. (PR #1772)
+- Say "two games" and it's two games. (PR #1772)
+- Offer a scholarship out loud to a family visiting campus. (PR #1772)
+- A card always shows what your answer does first, and nothing happens until you confirm. (PR #1772)
+- A calmer first month (PR #1775): Your first month in a new college job is calmer. You spend it on the people who matter most, and your staff takes the rest and tells you about it.
+- Players who may leave are on one page. Your staff suggests who to see yourself, and you decide who gets his position coach. (PR #1775)
+- Your staff takes the small meetings and calls, and writes you one note a day about them. (PR #1775)
+- Nobody loses trust in you for having to wait in the first month. Your boss still expects you on time. (PR #1775)
+- You can take any meeting back from your staff by opening it. (PR #1775)
+- Prefer it all on your own desk? Choose Full when you start a career, or switch any day in Settings. (PR #1775)
+- A yes to special teams now means something (PR #1762): When a player says he'll cover kicks, play through an injury or be at camp, he now really does it, if he's the kind of man who keeps his word.
+- A starter who agrees to play special teams shows up on your kick units, and comes off them in a week he coasts. (PR #1762)
+- A hurt player who promised to play through it goes if your medical staff clears him and he's tough enough. He won't be all the way himself. (PR #1762)
+- Nobody plays on a concussion or a torn knee, whatever he promised. (PR #1762)
+- A pro who gives you his word to report skips fewer voluntary workouts and is less likely to hold out. (PR #1762)
+- His Development tab keeps count, and he remembers it in later talks. (PR #1762)
+- Film that knows the position (PR #1770): Film now judges every player against others at his own position, so a good tackle's feet finally look good and a scout's praise tells you something about the man.
+- Every skill on tape is read beside players at the same position, not one mark for everybody. (PR #1770)
+- Recruits are read beside the class your level signs, and draft prospects beside the draft class. (PR #1770)
+- Film questions about "our level" compare him with starters at his spot on your level. (PR #1770)
+- Scouts' letters and reports name what truly stands out in him, good and bad. (PR #1770)
+- Show the deal on the table and what you can promise in live talks (PR #1778): Negotiating by talking is easier to follow: your offer and his counter now sit side by side on the talk page. Try calling an agent and naming a number.
+- An NFL contract talk shows your offer beside the agent's counter, line by line, with the rows you still disagree on in gold. (PR #1778)
+- Below it you see what your offer costs against the cap each year and the room it leaves. (PR #1778)
+- Trades, recruits' offers and staff deals get the same table once an offer is made. (PR #1778)
+- When you talk with a player about his role, you see what you can promise a man at his position, and which promises he already has from you. (PR #1778)
+- Click a promise to put the words in your box, then change the number to yours. (PR #1778)
+- Quicker answers during live games (PR #1785): When you call plays yourself, the game gets to the next snap a little faster, most of all late in the game.
+- Your answer at a stop now takes about half the work it did. (PR #1785)
+- It counts for every stop: play calls, fourth downs, tries and the coin toss. (PR #1785)
+- Every game still plays out exactly as before. (PR #1785)
+- Middling starters find a club in March (PR #1780): Solid NFL starters now sign in the first weeks of free agency at real prices, so there are more useful men to bid on and fewer good ones left over in May.
+- Every position has its own pay scale. A second receiver, a guard or a safety no longer costs like an edge rusher. (PR #1780)
+- Clubs keep money for more than the first few signings, so the middle of the market moves in March. (PR #1780)
+- Clubs with little room for next year can still sign a man for one season. (PR #1780)
+- The biggest stars cost what they did. (PR #1780)
+- Gen 2 careers play as before. (PR #1780)
+- High school teams run as often as real ones, so passers are sacked as often as real (PR #1766): High school teams now run the ball as often as real ones, so your quarterback gets sacked about as often as a real high school passer.
+- High school coaches call about 36 passes in every 100 plays, down from 42. (PR #1766)
+- Passers go down about 1.6 times a game, down from 1.9. (PR #1766)
+- Teams that fall behind still throw more, as real ones do. (PR #1766)
+- High school defenses now start the week expecting the run. (PR #1766)
+- Look at: the days after your doctor sends you home. (PR #1774) a player's School tab in June. (PR #1767) any player page with the window made narrow. (PR #1776)
+
 ## 0.2.1491 (31 Dec, shipped): teams weigh how a man works in free agency, trades, recruiting and the portal (PR #1759), player files that fit the man (PR #1771), standard careers: juniors hear the draft round they would really go in (PR #1749)
 **TLDR:** 3 changes ship together. Hard workers are worth more everywhere now. Clubs and college staffs ask around about how a man works before they pay him, trade for him or give him a scholarship. A player's file now reads like the man in front of you, from high school kid to grown pro, and his comparison shows the whole name. Plus 1 more below.
 - Teams weigh how a man works in free agency, trades, recruiting and the portal (PR #1759): Hard workers are worth more everywhere now. Clubs and college staffs ask around about how a man works before they pay him, trade for him or give him a scholarship.

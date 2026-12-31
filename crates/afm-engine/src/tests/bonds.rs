@@ -72,10 +72,11 @@ fn stages_need_trust_and_a_hard_moment_at_the_top() {
     assert_eq!(Step::Family.words(Kind::Father), "Like a father");
     assert_eq!(Step::Family.words(Kind::Grandfather), "Like a grandfather");
     assert_eq!(Step::Family.words(Kind::Brother), "Like a big brother");
-    // The coach's way with people.
-    assert!((bonds::rel_factor(1.0) - 0.6).abs() < 1e-6);
-    assert!((bonds::rel_factor(10.0) - 1.0).abs() < 1e-6);
-    assert!((bonds::rel_factor(20.0) - 1.4).abs() < 1e-6);
+    // The coach's way with people: 8.5, 6 and 3 weeks at 5, 10 and 16, a
+    // fifth quicker than a talk's.
+    assert!((bonds::rel_factor(5.0) - 1.2 * 6.0 / 8.5).abs() < 1e-6);
+    assert!((bonds::rel_factor(10.0) - 1.2).abs() < 1e-6);
+    assert!((bonds::rel_factor(16.0) - 2.4).abs() < 1e-6);
     assert_eq!(bonds::raised_from("grandparents, poor").map(|x| x.1), Some(true));
     assert!(bonds::raised_from("").is_none());
 }

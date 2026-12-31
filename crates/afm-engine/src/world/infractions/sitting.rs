@@ -136,6 +136,38 @@ pub fn leads(w: &World) -> Option<Leads> {
     }
 }
 
+/// Whether your own suspension bars you from the job's duties on day `d`,
+/// and not only from the games:
+/// - **College**: the NCAA's and a school's own take every coaching duty
+///   from the first game missed to the last: the facility, practice, film,
+///   recruiting, meetings and any contact with staff or players. A
+///   conference's takes the games' days (`suspension::bars`).
+/// - **The NFL**: no contact with the club the whole time (Payton, Loomis
+///   and Vitt in 2012).
+/// - **High school**: a few games take the games, practice allowed (Lehi,
+///   2025); a year takes everything (D.H. Conley; Millard South, 2025).
+pub fn barred(w: &World, d: Date) -> bool {
+    let Some(you) = makeup::your_coach(w) else { return false };
+    match your_org(w) {
+        Some(Org::Program(p)) => {
+            w.programs[p].head_coach == Some(you)
+                && suspension::of_season(w, w.dates.season).iter().any(|s| s.at == p && suspension::bars(w, s, d))
+        }
+        Some(Org::Club(_)) => w.infractions.held.coach_out(you, d),
+        Some(Org::School(h)) => {
+            if w.high_schools[h].coach != Some(you) {
+                return false;
+            }
+            let held = &w.infractions.held.coaches;
+            let mine = |x: &&Out| x.coach == you && x.from <= d && d < x.until;
+            let game = || w.hs_fixtures(h).iter().any(|f| f.date == d);
+            held.iter().filter(mine).any(|x| x.barred() || game())
+                || w.scouting.pitches.suspended.is_some_and(|until| d < until) && game()
+        }
+        None => false,
+    }
+}
+
 /// Whether your team's games go on without you today: a ruling of the
 /// league's or your state's association holds you. (A college's is on its
 /// sideline: `Program::sideline`.)

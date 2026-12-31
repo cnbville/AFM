@@ -82,5 +82,50 @@ Pay doesn't spiral. The money owed to men who left goes to 20 to 24% of the cap 
 
 - **Asking prices.** Starters below the top still wait. The other thread's trial, on top of this change, has 58 to 71% of the starters signed by the draft in spring 2026 on seeds 421 and 431.
 - **Middling men in August.** Fewer men graded 72 to 80 have a club on opening day, 62% of those who reach the market (79% before). Clubs spend more on good men in spring. That is the likely reason, but it isn't traced.
-- **Extensions.** An AFM extension starts the next league year, and its bonus counts from then. A real one counts from the year it's signed. Big extensions still count 0.52 to 0.57 of their yearly price in their first year (real 0.32 to 0.33).
+- **Extensions.** Built 2026-12-31, see the next section.
 - **The biggest deals** (8% of the cap or more) now count 0.30 of their yearly price in year one (real 0.39).
+
+## Big extensions count like real ones (2026-12-31, PR 1757)
+
+Every size here is proposed, not confirmed.
+
+**The first number was read wrong.** The "0.52 to 0.57 against real 0.33" above set AFM's second year beside real life's first. An AFM extension was read from its first year of new money, a real one from the year it is signed. Read alike, year one was close, and years three and four carried 15 to 20% too much.
+
+**The cause.** The bonus was paid the day an extension was signed, but the cap counted it only from the next league year. This year's old salary stayed whole. So the year of the signature carried nothing new, and the later years carried it all.
+
+**What was built**
+
+1. The bonus counts from the day it is signed, over at most five league years. This year's old salary above about the minimum turns into bonus with it (`money::extend`).
+2. A club needs room this year for what the extension adds. It restructures for a starter when it lacks it.
+3. Clubs stopped paying extensions up front after 2017, as real ones did.
+4. An option bonus from 2021 on. A club short of room pays a starter it can't replace less now and turns most of next year's salary into a bonus next spring. 43% of 205 real big extensions since 2021 have one.
+5. A club reads next year's books as it will run them, with the restructures it does every spring (`market::spring_savings`). With points 1 to 3 alone clubs signed about half as many big extensions, because they read next year as if every deal stayed as written.
+
+**Share of its yearly price an extension counts, years one to four from the signature.** Eight springs, seeds 421 and 651, standard careers, games on the stand-in. "Before" is from the day before the change, on the same worlds.
+
+| Extensions | Real 2021-26 | Real, as written (2026, no option bonus) | Before | After |
+| --- | --- | --- | --- | --- |
+| Off a rookie deal, 3% of the cap or more | 0.30 0.49 0.74 0.89 | 0.32 0.78 0.92 1.07 | not split | 0.38 0.73 0.97 1.04 |
+| Veterans, 3% or more | 0.66 0.71 0.85 0.86 | 0.58 1.15 1.19 1.13 | not split | 0.71 1.08 1.17 1.17 |
+| 3 to 5% | 0.51 0.63 0.82 0.94 | | 0.47 0.73 1.19 1.15 | 0.61 0.98 1.10 1.08 |
+| 5 to 8% | 0.39 0.56 0.84 0.89 | | 0.42 0.64 1.18 1.13 | 0.54 0.92 1.07 1.07 |
+| 8% or more | 0.38 0.51 0.67 0.85 | | 0.38 0.59 1.16 1.15 | 0.48 0.80 1.05 1.09 |
+
+AFM's rows are the deals as written. The real ones from 2021 to 2025 also hold the restructures that came later, which move money out of years two and three. So the second column of real numbers is the like-for-like one, and AFM's deals follow it. Year one is still 0.06 (rookie deals) to 0.13 (veterans) high. The bill now comes from the first year on, not two years later.
+
+**The books over the same eight springs, on main without and with the change** (runs 52920611903, 52920614938 and 52920606806, 52920608846). The middle club on opening day, share of the cap, average of the eight springs:
+
+| | Seed 421 without | With | Seed 651 without | With |
+| --- | --- | --- | --- | --- |
+| Big extensions a year, 3% or more (real about 45) | 41.5 | 39.5 | 48.5 | 45.6 |
+| Room | 3.6 | 3.8 | 4.8 | 4.4 |
+| Next year's room | 10.9 | 7.8 | 11.6 | 9.4 |
+| Owed to men who left | 14.1 | 15.1 | 12.8 | 12.9 |
+| The same, first and last spring | 15, 21 | 15, 20 | 12, 17 | 12, 17 |
+| Yearly prices of all its deals | 108.9 | 109.0 | 108.2 | 109.0 |
+| Restructures a year, all clubs | 191 | 220 | 176 | 190 |
+| Graded 80 or better, kept by their club | 73% | 74% | 76% | 73% |
+
+So cap use and dead money stay steady. Every man graded 80 or better who reaches the market still signs by the draft. Next year's room is 2 to 3 points lower, because the bonus is on the books a year sooner.
+
+**Gen 2 careers sign fewer.** On seed 421 (one world) they sign 20 big extensions a year, about 39 before. Their clubs have 2% of the cap free on opening day, half of what standard clubs have, and dead money of 25% (23% before). They keep as many of their stars (60% of those graded 80 or better, 59% before), mostly on new deals when the old one ends. The likely reason is that Gen 2 still prices every position on the edge rushers' pay scale (`docs/trials/middling-starters.md`), so the middle of a roster eats the room: standard clubs signed half as many too until that was fixed. It isn't traced in Gen 2 itself.

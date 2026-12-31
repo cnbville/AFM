@@ -15,13 +15,10 @@ fn nfl_world() -> World {
         .filter(|&t| crate::world::franchise::active(t, w.year))
         .max_by_key(|&t| w.clubs[t].roster.len())
         .unwrap();
-    let teaching = vec![12.0; crate::world::coach::GROUP_COUNT];
     let you: You = serde_json::from_value(serde_json::json!({
         "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 60.0,
-        "teaching": teaching, "scheme": 12.0, "game_management": 12.0,
-        "motivation": 12.0, "discipline": 12.0, "recruiting": 12.0, "network": 12.0, "relationships": 12.0,
-        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 },
-        "yours": { "play_calling": 12.0, "adaptation": 12.0, "evaluation": 16.0, "negotiating": 12.0 }
+        "ability": crate::world::ten::Ability { evaluation: 16.0, ..crate::world::ten::Ability::all(12.0) }, "contacts": 12.0,
+        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 }
     }))
     .unwrap();
     w.start_career(&you, Job::Nfl(t), 7);
@@ -665,7 +662,8 @@ fn a_weak_eye_stays_wide_after_a_season_of_tape() {
     let truth = w.people[sc::place(&w, id).unwrap()].player.attributes.get(a);
     let read = |w: &mut World, eye: f64| {
         let you = readers::you(w).unwrap();
-        w.coaches[you].yours.as_mut().unwrap().evaluation = eye;
+        w.coaches[you].ability.evaluation = eye;
+        let eye = crate::world::ten::sizes::reads_as(eye);
         let sharp = sc::file::sharp(eye);
         w.scouting.film.catches.retain(|c| c.id != id);
         // Twelve games, twenty catches of the trait in each.
@@ -685,9 +683,9 @@ fn a_weak_eye_stays_wide_after_a_season_of_tape() {
         }
         fm::catches_of(w, id)[a.index()].unwrap().1
     };
-    let (elite, ordinary, weak) = (read(&mut w, 20.0), read(&mut w, 10.0), read(&mut w, 5.0));
-    assert!((1.0..1.2).contains(&elite), "a 20 eye after a season: sd {elite}");
-    assert!((4.2..4.8).contains(&ordinary), "a 10 eye after a season: sd {ordinary}");
+    let (elite, ordinary, weak) = (read(&mut w, 16.0), read(&mut w, 10.0), read(&mut w, 5.0));
+    assert!((0.1..1.5).contains(&elite), "a 16 eye after a season: sd {elite}");
+    assert!((2.8..4.0).contains(&ordinary), "a 10 eye after a season: sd {ordinary}");
     assert!(weak > ordinary + 2.0, "a 5 eye wider still: sd {weak}");
 }
 
@@ -1169,13 +1167,10 @@ fn a_transfer_has_his_old_team_s_tape_and_a_redshirt_his_high_school_s() {
     k.clear();
     w.people[i].hs_lines.clear();
     assert!(sc::own::film_cost(&w, id).is_err());
-    let teaching = vec![12.0; crate::world::coach::GROUP_COUNT];
     let you: You = serde_json::from_value(serde_json::json!({
         "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 60.0,
-        "teaching": teaching, "scheme": 12.0, "game_management": 12.0,
-        "motivation": 12.0, "discipline": 12.0, "recruiting": 12.0, "network": 12.0, "relationships": 12.0,
-        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 },
-        "yours": { "play_calling": 12.0, "adaptation": 12.0, "evaluation": 12.0, "negotiating": 12.0 }
+        "ability": crate::world::ten::Ability::all(12.0), "contacts": 12.0,
+        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 }
     }))
     .unwrap();
     w.start_career(&you, Job::College(a), 7);
@@ -1441,13 +1436,10 @@ fn your_own_tape_reads_what_his_record_barely_tested() {
         w.add_class_aged(age);
     }
     w.rebuild_rosters();
-    let teaching = vec![12.0; crate::world::coach::GROUP_COUNT];
     let you: You = serde_json::from_value(serde_json::json!({
         "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 60.0,
-        "teaching": teaching, "scheme": 12.0, "game_management": 12.0,
-        "motivation": 12.0, "discipline": 12.0, "recruiting": 12.0, "network": 12.0, "relationships": 12.0,
-        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 },
-        "yours": { "play_calling": 12.0, "adaptation": 12.0, "evaluation": 12.0, "negotiating": 12.0 }
+        "ability": crate::world::ten::Ability::all(12.0), "contacts": 12.0,
+        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 }
     }))
     .unwrap();
     w.start_career(&you, Job::College(0), 7);

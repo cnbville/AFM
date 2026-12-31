@@ -26,6 +26,11 @@
 //! * What it is worth: in points of play, what such men add over the seasons
 //!   the team would have him, or what real teams pay for them where that is
 //!   more ([`pro`], [`college`], [`recruit`]).
+//! * Who stays ([`stays`], [`stays_at_college`], 2026-12-31): the same worth
+//!   counts when a team picks between its own men, at the final cuts, on the
+//!   practice squad and on a college staff's list. It sits beside the read
+//!   of how he plays and never in it, so it decides between men who are
+//!   close and saves nobody who is far off.
 //!
 //! What a big contract would do to a man stays with your own Judging
 //! Character (`training::deals`): no club reads it. Every size here is
@@ -35,18 +40,22 @@ use crate::same::Same;
 
 use super::coach::{Employer, Group};
 use super::front_office as fo;
+use super::scouting::readers::Staff;
 use super::season::key_normal;
 use super::{Person, World};
 
 /// Trials only: `AFM_CHARACTER=off` leaves every market deaf, as before; a
-/// number counts what it hears that many times.
+/// number counts what it hears that many times, and `markets` hears it in
+/// the markets but not when a team picks who stays.
+static ARM: std::sync::LazyLock<(f64, bool)> = std::sync::LazyLock::new(|| match std::env::var("AFM_CHARACTER") {
+    Ok(x) if x == "off" => (0.0, false),
+    Ok(x) if x == "markets" => (1.0, false),
+    Ok(x) => (x.parse().unwrap_or(1.0), true),
+    _ => (1.0, true),
+});
+
 fn dial() -> f64 {
-    static DIAL: std::sync::LazyLock<f64> = std::sync::LazyLock::new(|| match std::env::var("AFM_CHARACTER") {
-        Ok(x) if x == "off" => 0.0,
-        Ok(x) => x.parse().unwrap_or(1.0),
-        _ => 1.0,
-    });
-    *DIAL
+    ARM.0
 }
 
 /// Who tells a team how a man works.
@@ -189,7 +198,7 @@ pub(crate) fn pro(w: &World, t: usize, i: usize, one_year: bool) -> f64 {
     let men = Some(w.market.workers).filter(|m| m.1 > 0.0).unwrap_or(PRO_USUAL);
     let need = w.market.needs.get(t).copied().unwrap_or(1.0);
     let word = if w.seat_club(t) {
-        on_file(w, t, p, men)
+        on_file(w, Staff::Club(t), p, men)
     } else {
         let club = &w.clubs[t];
         let eye =
@@ -207,11 +216,42 @@ pub(crate) fn pro_share(w: &World, t: usize, i: usize) -> f64 {
     (PAY_SHARE / PAID * pro(w, t, i, false)).same_exp()
 }
 
-/// What your club's file on him says of his work in the week, in spreads,
+/// What his work counts for when NFL club `t` picks who stays, in points of
+/// play beside its read of him: at the final cuts, for the practice squad,
+/// for a reserve/future deal and when one man must make way in season. A
+/// man it has past this season, or a young one it would bring along, counts
+/// for the years of a deal; anyone else for the season alone.
+pub(crate) fn stays(w: &World, t: usize, i: usize) -> f64 {
+    if !ARM.1 {
+        return 0.0;
+    }
+    let p = &w.people[i];
+    let years = p.pro.as_ref().is_some_and(|c| {
+        c.contract.as_ref().is_some_and(|k| k.team == t && k.last_year() > w.year)
+            || super::pro::squad::squad_eligible(c, p.player.age)
+    });
+    pro(w, t, i, !years)
+}
+
+/// The same on a college staff's list, over the `falls` he has left: how
+/// much less it asks of his play before it moves on from him. Your staff
+/// goes by your file on him, as his page shows it.
+pub(crate) fn stays_at_college(w: &World, j: usize, p: &Person, falls: u32) -> f64 {
+    if !ARM.1 {
+        return 0.0;
+    }
+    let word = match super::scouting::readers::seat_staff(w) {
+        Some(yours) if yours == Staff::Program(j) => dial() * on_file(w, yours, p, COLLEGE_USUAL),
+        _ => staff_heard(w, j, p),
+    };
+    word * college_worth(p.player.learning.is_some(), falls)
+}
+
+/// What your staff's file on him says of his work in the week, in spreads,
 /// counted by how sure it is: nothing until somebody has told you.
-fn on_file(w: &World, t: usize, p: &Person, (usual, apart): (f64, f64)) -> f64 {
+fn on_file(w: &World, staff: Staff, p: &Person, (usual, apart): (f64, f64)) -> f64 {
     use super::scouting::{file, readers};
-    let Some((_, _, f)) = readers::read(w, readers::Staff::Club(t), p.player.id) else { return 0.0 };
+    let Some((_, _, f)) = readers::read(w, staff, p.player.id) else { return 0.0 };
     let r = f.traits[file::WORK];
     if !r.seen {
         return 0.0;

@@ -3743,15 +3743,12 @@ pub fn you(w: &World) -> Value {
         "name": y.name, "age": co.age_on(w.today), "reputation": place.words(w), "standing_among": place.among(w),
         "record": format!("{wn}-{l}"), "titles": co.career_titles,
         "started": date_text(c.started), "road": y.road,
-        "teaching": Group::ALL.iter().map(|g| json!({ "group": g.coach_title(), "value": (ab.teaching[*g as usize] * 10.0).round() / 10.0 })).collect::<Vec<_>>(),
-        "scheme": ab.scheme, "game_management": ab.game_management, "motivation": ab.motivation,
-        "discipline": ab.discipline, "recruiting": ab.recruiting, "network": ab.network,
-        "relationships": ab.relationships,
-        "extra": w.your_extra().map(|x| json!({
-            "play_calling": x.play_calling, "adaptation": x.adaptation,
-            "evaluation": x.evaluation, "negotiating": x.negotiating,
-            "calls": calls_text(x.calls_offense, x.calls_defense),
-        })),
+        // Your ten attributes, as they stand (`world::ten`).
+        "ten": afm_engine::world::ten::Attr::ALL.iter().map(|&a| json!({
+            "key": a.key(), "name": a.name(), "builds": a.builds(), "value": (ab.get(a) * 10.0).round() / 10.0,
+        })).collect::<Vec<_>>(),
+        "archetype": y.path.archetype.map(|a| a.kind().name),
+        "calls": w.your_extra().map(|x| calls_text(x.calls_offense, x.calls_defense)),
         "profile": profile,
         "home_state": w.states.get(y.home_state).map(|s| state_name(&s.code)),
         "style": { "risk": style.risk, "freedom": style.freedom, "physical": style.physical, "ball_hunting": style.ball_hunting, "mould": style.mould },

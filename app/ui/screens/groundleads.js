@@ -185,7 +185,7 @@ function glFaces() {
 function glLeft(x) {
   const k = x.kid, l = x.lead, sv = x.services;
   const teller = l && l.from ? l.from : null;
-  const chips = [teller ? `${surname(teller.name)}'s word` : l && l.how === "reached" ? "He reached out" : l && l.tipper ? `${l.tipper}'s tip` : "", l && l.man ? `${surname(l.man.name)}'s area` : ""].filter(Boolean).map((c) => `<span class="gl-tag">${esc(c)}</span>`).join("");
+  const chips = [teller ? `${surname(teller.name)}'s word` : l && l.how === "reached" ? "He reached out" : l && l.how === "rang" ? "He called you" : l && l.tipper ? `${l.tipper}'s tip` : "", l && l.man ? `${surname(l.man.name)}'s area` : ""].filter(Boolean).map((c) => `<span class="gl-tag">${esc(c)}</span>`).join("");
   const all = x.offers_all || k.offers;
   const offers = all.length ? `${all.length} ${all.length === 1 ? "offer" : "offers"}` : "None";
   const offerLine = all.length ? all.slice(0, 3).join(", ") + (all.length > 3 ? ` and ${all.length - 3} more` : "") : "public";
@@ -238,6 +238,9 @@ function glRecord(x) {
     segs = of ? `<div class="gl-seg" role="img" aria-label="${held} of ${of} held up">${Array.from({ length: Math.min(of, 24) }, (_, i) => `<i class="${i < held ? "h" : "m"}"></i>`).join("")}</div>` : "";
     head = `<div class="gl-row"><div class="gl-lab">${esc(surname(t.name))}'s record</div><span class="gl-dim sm">kids he told you about</span></div>${segs}
       <div class="gl-row sm"><span>${of ? `<b>${held} of ${of}</b> held up` : "No kid of his judged yet"}</span><span class="gl-dim">${esc(t.role)}</span></div>`;
+  } else if (l.how === "rang") {
+    // The Headhunter's First Call: he picked up the phone himself.
+    head = `<div class="gl-lab">He called you</div><p class="gl-note">Nobody sent him. He wants to play for you, and he called before you did.</p>`;
   } else if (l.how === "reached") {
     // He sent you his film himself, and your staff flagged it (NR7).
     head = `<div class="gl-lab">He reached out</div><p class="gl-note">He sent your staff his film, and ${esc(l.tipper || "your staff")} flagged it. Your staff's flags are on the department's Kids who reach out tab.</p>`;
@@ -276,7 +279,7 @@ function glMid(x) {
       return `<div class="gl-ev"><span class="n">${i + 1}</span><div><b>${esc(b.name)}</b><p>${esc(found(b))}</p></div><div class="wh">${glIni(b.filled.by, 28)}<div><b>${esc(b.filled.by)}</b>${esc(b.filled.how || "")} · ${esc(shortText(b.filled.iso))}</div></div></div>`;
     }
     const first = b === next;
-    const note = b.key === "character" && l && l.how !== "reached" ? `${esc(l.from ? surname(l.from.name) : "He")} says ${esc(glQuote(l.said))} That's what he tells you at ${esc((l.from && l.from.level) || "his level")}.` : "";
+    const note = b.key === "character" && l && l.how !== "reached" && l.how !== "rang" ? `${esc(l.from ? surname(l.from.name) : "He")} says ${esc(glQuote(l.said))} That's what he tells you at ${esc((l.from && l.from.level) || "his level")}.` : "";
     const btn = b.asked
       ? `<span class="gl-wait">Asked. It waits for its day.</span>`
       : b.can === false ? `<span class="gl-wait">Not before he leaves school</span>`
@@ -289,7 +292,7 @@ function glMid(x) {
   const voices = [];
   if (l && (l.from || l.tipper)) {
     const nm = l.from ? l.from.name : l.tipper;
-    voices.push(`<div class="gl-vc">${glIni(nm, 34)}<div><b>${esc(nm)} told you</b>${l.claim ? `<span class="gl-tag sm">${esc(l.claim)}</span>` : ""}${l.projected ? `<span class="gl-tag sm" title="His claim is on what the kid will be, not what his film shows today">A projection</span>` : ""}<p>${esc(glQuote(l.said))}</p><small>${l.from ? `You're ${esc(l.from.level)} with him. ${esc(l.from.why || "")}` : l.how === "reached" ? "Your staff's read of the film he sent you." : "A tip, not a person on your ground."}</small></div></div>`);
+    voices.push(`<div class="gl-vc">${glIni(nm, 34)}<div><b>${esc(nm)} told you</b>${l.claim ? `<span class="gl-tag sm">${esc(l.claim)}</span>` : ""}${l.projected ? `<span class="gl-tag sm" title="His claim is on what the kid will be, not what his film shows today">A projection</span>` : ""}<p>${esc(glQuote(l.said))}</p><small>${l.from ? `You're ${esc(l.from.level)} with him. ${esc(l.from.why || "")}` : l.how === "rang" ? "He called you himself." : l.how === "reached" ? "Your staff's read of the film he sent you." : "A tip, not a person on your ground."}</small></div></div>`);
   }
   // What you (or your men) caught about him in person: the newest first.
   const nt = x.noticed || [];

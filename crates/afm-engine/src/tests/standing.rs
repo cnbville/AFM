@@ -38,14 +38,7 @@ fn fbs_oc(w: &World) -> (usize, usize) {
 fn a_state_title_coach_is_the_best_in_his_state_not_in_the_game() {
     let mut rng = Rng::new("state titles");
     let mut c = generate_coach(0, "A".into(), Ethnicity::White, CoachTier::HighSchool, 45, &mut rng);
-    for t in c.ability.teaching.iter_mut() {
-        *t = 17.0;
-    }
-    c.ability.scheme = 17.0;
-    c.ability.game_management = 17.0;
-    c.ability.motivation = 17.0;
-    c.ability.discipline = 17.0;
-    c.ability.relationships = 17.0;
+    c.ability = crate::world::ten::Ability::all(17.0);
     let hs = seen_at(CoachTier::HighSchool);
     let mut at_fbs = c.clone();
     for _ in 0..12 {

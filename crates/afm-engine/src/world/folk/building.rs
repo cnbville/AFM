@@ -506,7 +506,7 @@ pub fn day(w: &World) -> [Place; 6] {
     use super::you::Night;
     let Some((level, _)) = w.seat_team() else { return [Place::Home; 6] };
     let d = w.local_now().date;
-    if super::you::out_on(w, d).is_some() {
+    if super::you::off_duty(w, d) {
         return [Place::Home, Place::Home, Place::Home, Place::Home, Place::Home, Place::Phone];
     }
     let night = super::you::tonight(w);
@@ -633,7 +633,7 @@ fn seer(w: &World, i: usize, eye: Eye, captains: &[usize]) -> Option<Seer> {
         }
         Eye::Coach => {
             let c = his_coach(w, i)?;
-            let rel = w.coaches[c].ability().relationships;
+            let rel = w.coaches[c].measured().relationships;
             // The built "tell me if he's slipping" read (talks, `Line::Watch`):
             // asked, his coach watches him closer.
             let watch = w.folk.lines.iter().any(|x| x.0 == id && x.1 == super::talks::Line::Watch);

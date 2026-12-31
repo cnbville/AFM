@@ -1465,6 +1465,7 @@ fn file(w: &World, j: usize, args: &Value) -> Reply {
     v["pot"] = pot;
     // He'd say yes today: Force Sign takes it.
     v["force"] = json!(desk::force_block(w, id).is_none());
+    v["archetype"] = crate::lane_coach::on_him(w, i);
     v["schools"] = json!(schools(w, j, i));
     v["visits"] = json!(visits_of(w, j, p));
     v["reader_role"] = json!(reader_role(w, j, p.player.position));
@@ -2132,6 +2133,7 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
         "read": read, "pot": pot, "yours": yours,
         "reader": reader_name(w, j, p.player.position), "reader_role": reader_role(w, j, p.player.position),
     });
+    v["archetype"] = crate::lane_coach::on_him(w, i);
     let more = json!({
         "status": status, "shopping": shopping,
         // His word is out but his day hasn't come: nobody may call him yet.
@@ -2180,7 +2182,7 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
 // --- NIL --------------------------------------------------------------------------------
 
 /// A player's first answer to your money (N1), for a screen.
-fn answer_json(r: &desk::Reaction) -> Value {
+pub(super) fn answer_json(r: &desk::Reaction) -> Value {
     json!({ "mood": r.mood.key(), "word": r.mood.word(), "text": r.text, "date": day_text(r.date), "money": r.money })
 }
 

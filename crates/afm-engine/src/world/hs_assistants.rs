@@ -331,7 +331,7 @@ pub(crate) fn you_left(w: &mut World) {
         .filter_map(|a| a.coach.map(|c| (c, a.group, a.teaching)))
         .collect();
     for (c, g, teaching) in rooms {
-        w.coaches[c].ability.teaching[g as usize % Group::ALL.len()] = teaching;
+        w.coaches[c].set_teaching(Group::ALL[g as usize % Group::ALL.len()], teaching);
         super::staff::leave(w, c, "let go by the new head coach");
     }
 }
@@ -364,7 +364,7 @@ fn unlink(w: &mut World, i: usize) -> Option<HsAssistant> {
     let a = w.career.as_mut()?.hs_staff.remove(i);
     let c = a.coach?;
     let g = a.group as usize % Group::ALL.len();
-    w.coaches[c].ability.teaching[g] = a.teaching;
+    w.coaches[c].set_teaching(Group::ALL[g], a.teaching);
     super::infractions::now_coach(w, a.key(), c);
     Some(a)
 }
@@ -536,7 +536,7 @@ pub(crate) fn to_world(w: &mut World, i: usize) -> Option<usize> {
     co.mentor = me;
     let g = a.group as usize % Group::ALL.len();
     co.came_up = Group::ALL[g];
-    co.ability.teaching[g] = a.teaching;
+    co.set_teaching(Group::ALL[g], a.teaching);
     // The games he led for you are on his record.
     if a.led != (0, 0)
         && let Some(h) = school

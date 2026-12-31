@@ -4,7 +4,9 @@
 //! and the adviser and the team rules only name men who really skipped. On
 //! the tiny seat worlds, so the quick check runs it.
 
+mod credit;
 mod school;
+mod summers;
 
 use super::*;
 use crate::calendar::Weekday;
@@ -343,7 +345,8 @@ fn a_strict_rule_gets_them_to_class() {
     let c = w.programs[other].head_coach.unwrap();
     let ai = [4.0, 17.0].map(|d| {
         skips(&mut w, &theirs, monday, |w| {
-            w.coaches[c].ability.discipline = d;
+            w.coaches[c].ability.discipline =
+                crate::world::ten::sizes::from_measured(crate::world::ten::Attr::Discipline, d);
         })
     });
     println!("under a loose and a strict coach elsewhere: {ai:.2?}");

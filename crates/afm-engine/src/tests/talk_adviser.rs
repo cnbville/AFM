@@ -13,6 +13,7 @@ use crate::world::coach::{Group, Role};
 use crate::world::folk::scene::{self, Kind, Who};
 use crate::world::folk::talks::{self, Subject};
 use crate::world::folk::{coach_link, facts};
+use crate::world::ten::{Attr, sizes};
 use crate::world::{Stage, World};
 
 /// Your program with one sophomore on it, a coach who coached him last
@@ -117,11 +118,12 @@ fn the_hallway_word_comes_from_the_seat_too() {
 // last season's coach.
 
 /// The room with last season's coach a poor people person and today's a
-/// fine one.
+/// fine one, their Relationships as the formulas read them.
 fn rated_room(old_rel: f64, now_rel: f64) -> (World, usize, usize, usize, usize) {
     let (mut w, p, i, old, now) = room();
-    w.coaches[old].ability.relationships = old_rel;
-    w.coaches[now].ability.relationships = now_rel;
+    for (c, rel) in [(old, old_rel), (now, now_rel)] {
+        w.coaches[c].ability.relationships = sizes::from_measured(Attr::Relationships, rel);
+    }
     (w, p, i, old, now)
 }
 

@@ -154,3 +154,116 @@ fn a_tagged_man_s_long_term_deal_needs_this_year_s_room() {
     market::extend_talk(&mut w, d, true, t, i);
     assert!(pro::cap_room(&w, t, year) >= -1.0, "over by {}", -pro::cap_room(&w, t, year));
 }
+
+/// Man `i` in the last year of a deal at `now` this season.
+fn last_year(w: &mut World, t: usize, i: usize, now: f64) {
+    let year = w.year;
+    let mut k = money::build(t, money::Kind::Veteran, year - 1, &money::Terms::flat(2, now));
+    k.years[0].proration = 0.0;
+    w.people[i].pro.as_mut().unwrap().contract = Some(k);
+}
+
+fn extension(w: &World, t: usize, share: f64) -> market::Offer {
+    let apy = money::price_cap(w.year) * share;
+    market::Offer { team: t, apy, years: 4, gtd: 0.45, start: true, help: 0.0, front: false, low: false }
+}
+
+#[test]
+fn an_extension_counts_from_the_day_it_is_signed() {
+    let mut w = world();
+    let (t, _) = two(&w);
+    let year = w.year;
+    let (i, _) = hit_at(&w, t, 0);
+    let cap = money::price_cap(year);
+    last_year(&mut w, t, i, 0.02 * cap);
+    let o = extension(&w, t, 0.06);
+    let k = market::extension_deal(&w, i, &o).unwrap();
+    // What he gets is the deal's: his old season and four new years.
+    assert!((k.apy() - o.apy).abs() < 1.0, "the yearly average is the new money's: {:.0}", k.apy());
+    let from = |f: fn(&money::Year) -> f64| k.years.iter().filter(|y| y.year >= year).map(f).sum::<f64>();
+    let all = from(money::Year::cap_hit);
+    assert!((all - 0.02 * cap - k.total()).abs() < 1.0, "every dollar counts once");
+    assert!((all - from(money::Year::cash)).abs() < 1.0, "and is paid once");
+    // The bonus is paid today and counts from today, a share a year for five.
+    let row = |y: i32| k.year(y).unwrap();
+    assert!(row(year).bonus_paid > k.signing_bonus && k.signing_bonus > 0.5 * o.apy);
+    for y in year..year + 5 {
+        assert!((row(y).proration - row(year).bonus_paid / 5.0).abs() < 1.0, "{y}: {:.0}", row(y).proration);
+    }
+    // The real year of signing: about a third of the yearly average on the
+    // cap, about a year's pay in cash.
+    let hit = row(year).cap_hit() / o.apy;
+    assert!((0.22..0.45).contains(&hit), "{hit:.2} of the yearly average this year");
+    let paid = row(year).cash() / o.apy;
+    assert!((0.75..1.35).contains(&paid), "{paid:.2} of it paid");
+    assert!(k.cap_hit(year + 1) < k.cap_hit(year + 3), "the later years carry more");
+    // A club with room to spare counts the bonus at once, for clean years after.
+    let front = market::extension_deal(&w, i, &market::Offer { front: true, ..o }).unwrap();
+    assert_eq!(front.cap_hit(year), front.year(year).unwrap().cash());
+    assert!(front.years.iter().all(|y| y.year <= year || y.proration == 0.0));
+    // Signed, he is on that deal.
+    let (old, d) = (pro::payroll(&w, t, year), w.today);
+    let adds = market::extension_adds(&w, i, &o, year);
+    market::extend(&mut w, i, &o, d);
+    assert!((w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap().cap_hit(year) - k.cap_hit(year)).abs() < 1.0);
+    assert!(adds < 0.0 || pro::payroll(&w, t, year) > old);
+}
+
+#[test]
+fn an_extension_needs_this_year_s_room_too() {
+    let mut w = world();
+    let (t, _) = two(&w);
+    let year = w.year;
+    let (i, _) = hit_at(&w, t, 0);
+    // A man on next to nothing: whatever he signs for adds to this year.
+    last_year(&mut w, t, i, money::minimum(year, 3));
+    let o = extension(&w, t, 0.08);
+    let adds = market::extension_adds(&w, i, &o, year);
+    assert!(adds > 0.1 * o.apy, "adds {adds:.0}");
+    room(&mut w, t, 0.001);
+    let d = w.today;
+    market::extend_talk(&mut w, d, true, t, i);
+    assert!(pro::cap_room(&w, t, year) >= -1.0, "over by {}", -pro::cap_room(&w, t, year));
+    // A dear last year turned into bonus frees room instead.
+    last_year(&mut w, t, i, 0.08 * money::price_cap(year));
+    assert!(market::extension_adds(&w, i, &o, year) < 0.0);
+}
+
+#[test]
+fn a_club_short_of_room_writes_an_option_bonus_into_an_extension() {
+    let mut w = world();
+    let (t, _) = two(&w);
+    let year = w.year;
+    let (i, _) = hit_at(&w, t, 0);
+    last_year(&mut w, t, i, 0.01 * money::price_cap(year));
+    let o = extension(&w, t, 0.08);
+    let low = market::Offer { low: true, ..o };
+    let (plain, k) = (market::extension_deal(&w, i, &o).unwrap(), market::extension_deal(&w, i, &low).unwrap());
+    assert_eq!((plain.option_bonus, k.option_bonus), (None, Some(year + 1)));
+    // The same money, less of it counted this year and next.
+    assert!((k.apy() - plain.apy()).abs() < 1.0);
+    let share = |k: &money::Contract, y: i32| k.cap_hit(y) / o.apy;
+    assert!(share(&k, year) < share(&plain, year), "{:.2}", share(&k, year));
+    assert!((0.25..0.5).contains(&share(&k, year + 1)), "{:.2} next year", share(&k, year + 1));
+    assert!(share(&plain, year + 1) > 0.75, "{:.2} without one", share(&plain, year + 1));
+    // Every dollar still counts once, whichever way the years are read.
+    let all = |k: &money::Contract| k.years.iter().filter(|y| y.year >= year).map(|y| k.cap_hit(y.year)).sum::<f64>();
+    assert!((all(&k) - all(&plain)).abs() < 1.0);
+    let out = k.laid_out();
+    for y in &k.years {
+        assert!((k.cap_hit(y.year) - out.cap_hit(y.year)).abs() < 1.0, "{} reads another number once paid", y.year);
+    }
+    // Traded before it is paid, it goes with him: the club he leaves keeps
+    // only the bonus it has paid.
+    let paid: f64 = k.years.iter().map(|y| y.proration).sum();
+    assert!((trades::kept_bonus(&k, year, false).0 - paid).abs() < 1.0);
+    // The new league year opens: it is paid and counted by the club he is on.
+    let d = w.today;
+    market::extend(&mut w, i, &low, d);
+    let c = w.people[i].pro.as_mut().unwrap().contract.as_mut().unwrap();
+    let before = c.cap_hit(year + 1);
+    c.exercise(year + 1);
+    assert_eq!(c.option_bonus, None);
+    assert!((c.cap_hit(year + 1) - before).abs() < 1.0);
+    assert!(c.year(year + 1).unwrap().bonus_paid > 0.4 * o.apy);
+}
