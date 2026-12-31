@@ -440,6 +440,11 @@ fn area_of(d: Dept) -> Area {
     }
 }
 
+/// The man your trainer asks to rest in this meeting, when it's his ask.
+fn rest(s: Option<&Scene>) -> Option<u32> {
+    s.filter(|s| s.kind == SceneKind::Proposal && s.c == 2).map(|s| s.b as u32)
+}
+
 /// One of your support staff: what rides on it and who decides by his job
 /// and the rules, his years and his department against the level's, the
 /// men out of work who could take his job, and whose man he is.
@@ -502,6 +507,17 @@ fn support(w: &World, s: Option<&Scene>, him: Them, r: CastRef) -> Option<Levera
         _ => push(f, Part::Say, ABOVE_BY, format!("you answer to {who}, not to him")),
     };
     let (stake, decides, frame, on_the_line) = match r.role {
+        // A week off he asks for a man who can play is no medical hold:
+        // the coach decides it (`proposals`, the rest).
+        CastRole::Trainer if rest(s).is_some() => {
+            (
+                "the week off you're asking the coach for, on a player cleared to play: no medical hold, but the coach's own call"
+                    .to_string(),
+                Decides::You,
+                Frame::After,
+                false,
+            )
+        }
         // The trainer's call on a player's health is his and the doctors'
         // by rule; he can't be hired or fired by the head coach alone.
         CastRole::Trainer => {
