@@ -110,9 +110,11 @@ fn schoolwork_is_read_for_what_it_is() {
     {
         assert_eq!(ask(&w, s), [], "{s}");
     }
-    // A high school keeps no record of class, and a pro has none.
+    // A high schooler's class is on his record too; summer school's sessions
+    // are a college's, and a pro has no school.
     w.people[i].stage = Stage::HighSchool;
-    assert_eq!(all(&w, i, &Request::Class), []);
+    assert_eq!(all(&w, i, &Request::Class), [On::Class]);
+    assert_eq!(own(&w, "going to class and seeing my tutor twice a week"), [On::Class, On::Tutor]);
     assert_eq!(own(&w, "summer school"), []);
     assert_eq!(own(&w, "see a tutor"), [On::Tutor]);
     w.people[i].stage = Stage::Pro;
