@@ -212,12 +212,6 @@ fn men(w: &World, f: &mut impl Write) {
             p.college_seasons,
             road.join(">"),
             own.map_or(0.0, |o| o.worth()),
-            q.body.weight,
-            lasting::major_injuries(q),
-            lasting::habits(q),
-            q.longevity,
-            lasting::care(q),
-            lasting::years(q),
         )
         .unwrap();
     }
@@ -274,6 +268,12 @@ fn pros(w: &World, f: &mut impl Write) {
             s.ps_weeks,
             p.stars,
             own.map_or(0.0, |o| o.worth()),
+            q.body.weight,
+            lasting::major_injuries(q),
+            lasting::habits(q),
+            q.longevity,
+            lasting::care(q),
+            lasting::years(q),
         )
         .unwrap();
     }
