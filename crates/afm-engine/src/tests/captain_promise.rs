@@ -6,6 +6,7 @@
 //! believes reads the vote as he sees it.
 
 use super::legacy::seat;
+use crate::calendar::Weekday;
 use crate::player::{PlayingTime, Trait};
 use crate::positions::Position;
 use crate::world::folk::promise::{Cond, Terms};
@@ -57,11 +58,24 @@ pub(super) fn promise(w: &mut World, i: usize) -> usize {
     w.folk.promises.len() - 1
 }
 
-/// Fall camp: the staff sets everyone a starter and the room votes.
-pub(super) fn camp(w: &mut World, v: &[usize]) {
+/// Fall camp opens: the staff sets everyone a starter.
+fn camp_opens(w: &mut World, v: &[usize]) {
     w.today = w.dates.fall_camp;
     let roles: Vec<(usize, PlayingTime)> = v.iter().map(|&i| (i, PlayingTime::Starter)).collect();
     crate::world::people::college_camp_mood(w, &roles);
+}
+
+/// The morning your room names its captains.
+fn vote(w: &mut World) {
+    let d = captain::naming_day(w, Team::seat(w).unwrap()).unwrap();
+    w.today = d;
+    captain::day(w, d);
+}
+
+/// Fall camp, then the room's vote at the end of it.
+pub(super) fn camp(w: &mut World, v: &[usize]) {
+    camp_opens(w, v);
+    vote(w);
 }
 
 pub(super) fn room_name(w: &World) -> f32 {
@@ -75,12 +89,13 @@ fn a_captaincy_is_due_when_the_room_votes() {
     let k = promise(&mut w, v[10]);
     let pr = &w.folk.promises[k];
     assert_eq!(pr.words(), "that he'd be a captain");
-    assert_eq!(pr.due, w.dates.fall_camp.add(captain::GRACE), "judged at fall camp, with grace");
+    let day = captain::naming_day(&w, Team::College(p)).unwrap();
+    assert!(day > w.dates.fall_camp.add(7), "late in camp: {day:?}");
+    assert_eq!(pr.due, day.add(captain::GRACE), "judged at the vote, with grace");
     assert!(captain::open(&w, v[0]));
     // Not a man on another team.
     let other = (0..w.people.len()).find(|&i| w.people[i].stage == Stage::HighSchool).unwrap();
     assert!(!captain::open(&w, other));
-    let _ = p;
 }
 
 #[test]
@@ -224,5 +239,103 @@ fn a_promised_man_who_cant_play_is_named_by_you() {
     let caps = takeover::captains_of(&w, Team::College(p));
     assert_eq!(caps.len(), 5, "beside the four the room voted");
     assert!(caps.contains(&v[0]));
+    assert_eq!(w.folk.promises[k].kept, Some(true));
+}
+
+#[test]
+fn the_vote_waits_for_the_end_of_camp() {
+    let (mut w, p, v) = room(12, false);
+    // Two of last year's captains are back.
+    w.programs[p].captains = vec![v[9], v[10]];
+    w.programs[p].captains_for = w.year - 1;
+    camp_opens(&mut w, &v);
+    let mut d = w.today;
+    let day = captain::naming_day(&w, Team::College(p)).unwrap();
+    // The room's first man is lost for the season in camp's second week.
+    let him = id(&w, v[0]);
+    w.training.others_hurt.insert(him, (d.add(250), None));
+    while d.add(1) < day {
+        d = d.add(1);
+        w.today = d;
+        captain::day(&mut w, d);
+        assert_eq!(w.programs[p].captains, [v[9], v[10]], "last year's men hold the room through camp");
+        assert!(!captain::named_this_year(&w, Team::College(p)));
+    }
+    vote(&mut w);
+    let caps = &w.programs[p].captains;
+    assert_eq!(caps.len(), 4);
+    assert!(!caps.contains(&v[0]), "hurt in camp, so the room never named him");
+    assert!(caps.contains(&v[1]));
+    assert!(captain::named_this_year(&w, Team::College(p)));
+    let told: Vec<_> = w.calendar.all().filter(|e| e.rule == "people: captains").collect();
+    assert_eq!(told.len(), 1, "you hear who was named");
+    assert!(told[0].text.contains(&w.people[v[1]].name), "{}", told[0].text);
+    // Once a year.
+    let named = caps.clone();
+    w.today = day.add(1);
+    captain::day(&mut w, day.add(1));
+    assert_eq!(w.programs[p].captains, named);
+}
+
+#[test]
+fn every_team_votes_with_camp_behind_it() {
+    let mut w = seat("college");
+    w.college = Some(crate::world::college::new_season(&w));
+    let mut first = std::collections::HashMap::new();
+    for g in &w.college.as_ref().unwrap().games {
+        for t in [g.home, g.away] {
+            let d = first.entry(t).or_insert(g.date);
+            *d = g.date.min(*d);
+        }
+    }
+    assert!(first.len() > 100);
+    for (&t, &opener) in &first {
+        let day = captain::naming_day(&w, Team::College(t)).unwrap();
+        assert!(day > w.dates.fall_camp, "{t}");
+        assert!(
+            day == w.dates.fall_camp.add(1) || day.weekday() == Weekday::Mon && (7..=13).contains(&day.days_to(opener)),
+            "program {t}: {day:?} for {opener:?}"
+        );
+    }
+    for y in 2024..2030 {
+        w.dates = crate::calendar::YearDates::new(y);
+        let day = captain::naming_day(&w, Team::Nfl(0)).unwrap();
+        assert!(day > w.dates.cutdown.date && day < w.dates.nfl_kickoff, "{y}: {day:?}");
+        assert_eq!(day.weekday(), Weekday::Mon, "{y}");
+    }
+}
+
+#[test]
+fn a_career_saved_in_camp_keeps_the_captains_it_named() {
+    // Camp has opened and an older version's room voted that day.
+    for voted in [true, false] {
+        let (mut w, p, v) = room(12, false);
+        w.programs[p].captains = vec![v[8], v[9], v[10], v[11]];
+        assert_eq!(w.programs[p].captains_for, 0, "a file from before");
+        w.college = Some(crate::world::college::new_season(&w));
+        w.college.as_mut().unwrap().started = voted;
+        w.today = w.dates.fall_camp.add(if voted { 3 } else { -3 });
+        captain::after_load(&mut w);
+        assert_eq!(captain::named_this_year(&w, Team::College(p)), voted);
+        let old = w.programs[p].captains.clone();
+        vote(&mut w);
+        assert_eq!(w.programs[p].captains == old, voted, "one vote a year");
+    }
+}
+
+#[test]
+fn a_promise_due_before_the_vote_waits_for_it() {
+    let (mut w, p, v) = room(12, false);
+    w.today = w.dates.fall_camp.add(-60);
+    let k = promise(&mut w, v[0]);
+    // Due as an older version had it: camp's first day and its grace.
+    let old = w.dates.fall_camp.add(captain::GRACE);
+    w.folk.promises[k].due = old;
+    camp_opens(&mut w, &v);
+    let first = w.dates.fall_camp;
+    captain::day(&mut w, first);
+    let day = captain::naming_day(&w, Team::College(p)).unwrap();
+    assert_eq!(w.folk.promises[k].due, day.add(captain::GRACE));
+    vote(&mut w);
     assert_eq!(w.folk.promises[k].kept, Some(true));
 }

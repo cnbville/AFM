@@ -660,7 +660,7 @@ pub fn scout_file(w: &World, id: u32) -> Reply {
                         "good": if file::trait_good_high(k) { t.centre >= 11.0 } else { t.centre <= 9.0 },
                         "worry": file::worry_depth(k, t.centre).is_some(),
                         "sure": file::sure_words(t.sd * 1.6),
-                        "note": lines::trait_note(k, t.centre, shade, key, id as u64),
+                        "note": lines::trait_note(k, t.centre, shade, p.stage, key, id as u64),
                         "source": src,
                         "shade": shade.words(),
                         "who": main.and_then(|l| rds.get(l.reader)).map(|r| r.name.clone()),
@@ -923,11 +923,9 @@ fn nature_json(
         }
     };
     // What his source saw, in the source's own words (your own men need none).
-    let note = n
-        .as_ref()
-        .zip(f)
-        .filter(|(n, _)| n.week.said.is_some() && !n.week.source.starts_with("You see"))
-        .map(|(n, f)| lines::trait_note(file::WORK, f.traits[file::WORK].centre, n.week.shade, key, id as u64));
+    let note = n.as_ref().zip(f).filter(|(n, _)| n.week.said.is_some() && !n.week.source.starts_with("You see")).map(
+        |(n, f)| lines::trait_note(file::WORK, f.traits[file::WORK].centre, n.week.shade, p.stage, key, id as u64),
+    );
     let line = |title: &str, l: Option<&nature::Line>, tell: &str, ways: Vec<Value>| {
         let known = l.filter(|l| l.said.is_some());
         // Once your staff is sure, there is nothing left to ask.

@@ -469,11 +469,51 @@ fn a_note_leads_with_what_it_goes_on_to_say() {
     let good = ["He'll tell", "Glowing", "Sold", "The family says", "Defended", "His mother"];
     for shade in [Shade::Warm, Shade::Defends] {
         for id in 0..60 {
-            let says = |k: usize, centre: f64| trait_note(k, centre, shade, 0x51, id);
+            let says = |k: usize, centre: f64| trait_note(k, centre, shade, Stage::HighSchool, 0x51, id);
             let glows = |n: String| good.iter().any(|g| n.starts_with(g));
             assert!(glows(says(WORK, 17.0)) && !glows(says(WORK, 3.0)));
             // A short fuse (temper) reads bad high.
             assert!(!glows(says(7, 17.0)) && glows(says(7, 3.0)));
+        }
+    }
+}
+
+/// A grown pro's file says nothing that belongs to a boy (bug: a 31-year-old
+/// free agent whose mother posts every offer).
+#[test]
+fn a_pros_file_says_nothing_of_a_boys() {
+    use crate::world::background::{Decider, ParentStyle};
+    use crate::world::scouting::file::Shade;
+    use crate::world::scouting::lines::{family_notes, trait_note};
+    let boys =
+        ["school", "NIL", "campus", "every offer", "class", "junior", "seniors", "recruit", "at 16", "first year away"];
+    let styles = [ParentStyle::CalmPrivate, ParentStyle::LoudAtGames, ParentStyle::SocialMedia, ParentStyle::Absent];
+    let deciders = [Decider::Himself, Decider::Parent, Decider::Grandparent, Decider::Handler];
+    let mut w = seat("nfl");
+    w.add_class_aged(21);
+    let i = w.people.len() - 1;
+    for shade in [Shade::Warm, Shade::Defends, Shade::Cold, Shade::True] {
+        for id in 0..60 {
+            for k in 0..13 {
+                for centre in [3.0, 17.0] {
+                    let n = trait_note(k, centre, shade, Stage::Pro, 0x51, id);
+                    assert!(boys.iter().all(|b| !n.contains(b)), "{n}");
+                }
+            }
+        }
+    }
+    for style in styles {
+        for decider in deciders {
+            w.people[i].family.parent_style = style;
+            w.people[i].family.decider = decider;
+            w.people[i].stage = Stage::HighSchool;
+            let boy = family_notes(&w, &w.people[i], 0x51);
+            w.people[i].stage = Stage::Pro;
+            let man = family_notes(&w, &w.people[i], 0x51);
+            assert!(man.len() + 2 == boy.len(), "{man:?} {boy:?}");
+            w.people[i].stage = Stage::College;
+            let college = family_notes(&w, &w.people[i], 0x51);
+            assert!(college.iter().all(|n| !n.contains("offer") && !n.contains("recruitment")), "{college:?}");
         }
     }
 }
