@@ -112,6 +112,7 @@ pub const TABLE: &[Big] = &[
     big("fo_tender", Kind::Contract, said::fo_tender),
     big("fo_rescind", Kind::Contract, said::fo_rescind),
     big("fo_restructure", Kind::Contract, said::fo_restructure),
+    big("pay_cut_ask", Kind::Contract, said::pay_cut_ask),
     big("fo_release", Kind::Roster, said::fo_release),
     big("fo_trade_propose", Kind::Roster, said::fo_trade_propose),
     big("fo_trade_backout", Kind::Roster, said::fo_trade_backout),
@@ -336,6 +337,12 @@ pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
         && (args.get("amount").is_some()
             || args.get("coll").is_some()
             || afm_engine::world::front_office::quiet_cut::of(w, id).is_none())
+    {
+        out.extend(warn::pay_cut(w, id));
+    }
+    // So does a pay cut put to him from a contract menu.
+    if cmd == "pay_cut_ask"
+        && let Some(id) = id
     {
         out.extend(warn::pay_cut(w, id));
     }

@@ -20,13 +20,16 @@
 //! confirmed.
 
 use super::super::Them;
-use super::super::deals::{agreed_cut, college_discount};
+use super::super::deals::{agreed_cut, college_discount, cost, offered};
 use super::super::ear::Act;
+use super::super::memory::Treated;
+use super::super::stores;
 use super::super::talk::store;
 use super::super::terms::{Counter, DealKind, Give, Offer, Request, Weighed, money_words};
 use super::super::wants::{Want, WantKind};
 use super::contract::amount;
 use super::{Facet, facet};
+use crate::numbers::money as dollars;
 use crate::world::World;
 use crate::world::folk::Team;
 use crate::world::folk::scene::Scene;
@@ -414,6 +417,57 @@ pub fn card(w: &World, i: usize) -> Option<String> {
     Some(out)
 }
 
+/// Where a cut to `to` a year leaves the school's money and the
+/// collective's: off the school's first (the money you can hand to someone
+/// else), then the collective's.
+fn split(school: f64, coll: f64, to: f64) -> (f64, f64) {
+    let off = school + coll - to;
+    let left = (school - off).max(0.0);
+    (left, (coll - (off - (school - left))).max(0.0))
+}
+
+/// What a college cut would do to your money, before he's asked.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Money {
+    /// What he makes a year now.
+    pub now: f64,
+    /// The school's money left this money year, now and after.
+    pub left: f64,
+    pub left_after: f64,
+    /// The collective's, where it is a pot of its own.
+    pub coll: Option<(f64, f64)>,
+}
+
+/// What a cut to `to` a year would free.
+pub fn college_money(w: &World, i: usize, to: Option<f64>) -> Result<Money, String> {
+    let id = w.people[i].player.id;
+    if !on_mine(w, i) {
+        return Err("He isn't on your team.".into());
+    }
+    if let Some(e) = college_shut(w, i) {
+        return Err(e);
+    }
+    let j = w.people[i].college.ok_or("He isn't on your team.")?;
+    let (s, c) = fo::quiet_cut::of(w, id).map(|q| q.was).or_else(|| desk::deal_now(w, id)).unwrap_or((0.0, 0.0));
+    let now = s + c;
+    let b = desk::budget(w, j);
+    let (school, coll) = match to {
+        Some(x) if x < 0.0 || x >= now - 0.5 => {
+            return Err(format!("That isn't a pay cut: he makes {} a year.", fo::dollars(now)));
+        }
+        Some(x) => split(s, c, x),
+        None => (s, c),
+    };
+    let two = ncaa::two_pots(w.today);
+    let cleared = |x: f64| desk::coll_cleared(w, j, id, x);
+    Ok(Money {
+        now,
+        left: b.left,
+        left_after: b.left + (s - school) + if two { 0.0 } else { c - coll },
+        coll: two.then(|| (b.coll_left, b.coll_left + cleared(c) - cleared(coll))),
+    })
+}
+
 /// Sets a cut your college player agreed to on the NIL desk: what he makes
 /// a year from the next 1 July, off the school's share first (the money you
 /// can hand to someone else), then the collective's. He said yes himself,
@@ -432,9 +486,7 @@ pub fn set_college(w: &mut World, id: u32, to: f64) -> Result<String, String> {
         return Err(format!("That isn't a pay cut: he makes {} a year.", fo::dollars(now)));
     }
     let two = ncaa::two_pots(w.today);
-    let off = now - to;
-    let school = (s - off).max(0.0);
-    let coll = (c - (off - (s - school))).max(0.0);
+    let (school, coll) = split(s, c, to);
     desk::put_deal(w, id, Some(school), two.then_some(coll))?;
     w.front_office.college.quiet.retain(|q| !(q.id == id && q.heard.is_none()));
     let name = w.people[i].name.clone();
@@ -511,4 +563,131 @@ pub fn coach_floor(w: &World, c: usize) -> Option<f64> {
     }
     let s = staff_deals::of(w, c)?.salary;
     super::super::talk::leverage::read(w, None, Them::Coach(c))?.floor(w, s)
+}
+
+// ---------------------------------------------------------------------------
+// Asked from a contract menu, with no talk around it.
+
+/// How he took it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Verdict {
+    Agreed,
+    Counter,
+    Lowball,
+    No,
+}
+
+/// His answer to a cut asked from a contract menu.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Asked {
+    pub verdict: Verdict,
+    /// His words or his side's, then what was written when he agreed.
+    pub lines: Vec<String>,
+    /// His own number for the year, and what of it he'd want guaranteed.
+    pub number: Option<f64>,
+    pub guaranteed: Option<f64>,
+}
+
+/// Your pro or your college player behind `id`: whose pay it is to cut.
+pub fn paid_by_you(w: &World, id: u32) -> Option<Whose> {
+    let i = fo::index_of(w, id)?;
+    let pro = w.people[i].pro.as_ref().and_then(|c| c.team);
+    if pro.is_some() && pro == fo::club(w) {
+        return Some(Whose::Pro(i));
+    }
+    on_mine(w, i).then_some(Whose::College(i))
+}
+
+/// The cut as one offer, from the numbers on a menu.
+pub fn offer(who: Whose, pay: f64, guaranteed: f64, incentives: f64) -> Offer {
+    let mut o = Offer { kind: DealKind::PayCut, ..Offer::default() };
+    o.gives.push(Give::Money(pay.round()));
+    // A college deal has no guarantee or incentive to write.
+    if matches!(who, Whose::Pro(_)) {
+        if guaranteed > 0.0 {
+            o.gives.push(Give::Guaranteed(guaranteed.round()));
+        }
+        if incentives > 0.0 {
+            o.gives.push(Give::Incentives(incentives.round()));
+        }
+    }
+    o.words = said(&o, who);
+    o
+}
+
+/// Asks him to take a cut to `pay` for the year, with no talk around it
+/// (the contract menu). The same offer a talk makes, weighed by the same
+/// desk and written on the deal when he says yes; a no costs what the same
+/// no costs in a talk. A man with an agent is answered through him, so
+/// nothing is between you and the player.
+pub fn ask(w: &mut World, id: u32, pay: f64, guaranteed: f64, incentives: f64) -> Result<Asked, String> {
+    let who = paid_by_you(w, id).ok_or("He isn't yours to pay.")?;
+    let (i, f) = match who {
+        Whose::Pro(i) => {
+            let r = pro::read(w, i, 0.0)?;
+            if pay >= r.now - 0.5 {
+                return Err(format!("That isn't a pay cut: he makes {} this year.", dollars(r.now)));
+            }
+            if pay < r.floor - 0.5 {
+                return Err(format!("The league's minimum won't let his year pay less than {}.", dollars(r.floor)));
+            }
+            (i, Facet::Pro { i })
+        }
+        Whose::College(i) => {
+            college_money(w, i, Some(pay))?;
+            (i, Facet::Nil { i })
+        }
+        Whose::Coach(_) => return Err("A coach's pay is talked over with him.".into()),
+    };
+    let him = Them::Player(id);
+    let o = offer(who, pay, guaranteed, incentives);
+    let (weighed, mut lines) = match who {
+        Whose::Pro(_) => (self::pro(w, i, &o), pro_words(w, i, &o)),
+        _ => (college(w, i, &o), college_words(w, i, &o)),
+    };
+    let relayed = matches!(who, Whose::Pro(_)) && super::contract::has_agent(w, i);
+    let mut out = Asked { verdict: Verdict::No, lines: Vec::new(), number: None, guaranteed: None };
+    match &weighed {
+        Weighed::Yes => {
+            out.verdict = Verdict::Agreed;
+            lines.extend(make_real(w, f, &o).unwrap_or_default());
+        }
+        Weighed::Counter(c) => {
+            out.verdict = Verdict::Counter;
+            out.number = c.gives.iter().find_map(|g| if let Give::Money(x) = g { Some(*x) } else { None });
+            out.guaranteed = c.gives.iter().find_map(|g| if let Give::Guaranteed(x) = g { Some(*x) } else { None });
+            // A player speaks for himself: his number goes with his words.
+            if matches!(who, Whose::College(_)) {
+                lines.extend(c.asks.iter().map(|a| crate::text::upper_first(&format!("{a}."))));
+            }
+        }
+        Weighed::Lowball => out.verdict = Verdict::Lowball,
+        _ => {}
+    }
+    // What the same answer leaves behind in a talk.
+    if out.verdict != Verdict::Agreed && !relayed {
+        offered(w, him, &o, &weighed);
+        if weighed == Weighed::Lowball {
+            let c = cost(w, him, &weighed, 0);
+            stores::nudge_trust(w, him, c.trust);
+            store::treat(&mut w.folk.live.persona, him, Treated::Lowballed, w.today);
+        }
+    }
+    out.lines = lines;
+    if let Whose::College(_) = who {
+        answered(w, id, pay, &out);
+    }
+    Ok(out)
+}
+
+/// His answer where the NIL desk keeps his answers to your numbers.
+fn answered(w: &mut World, id: u32, to: f64, a: &Asked) {
+    use crate::world::front_office::college::{MoneyKind, Mood, Reaction};
+    let mood = match a.verdict {
+        Verdict::Agreed => Mood::Fine,
+        Verdict::Lowball => Mood::Insulted,
+        Verdict::Counter | Verdict::No => Mood::WantsMore,
+    };
+    let r = Reaction { id, kind: MoneyKind::Deal, date: w.today, money: to, mood, text: a.lines.join(" "), due: None };
+    desk::answered(w, r);
 }

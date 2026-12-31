@@ -1062,6 +1062,7 @@ async function runMove(m, who, at) {
     case "plan_release": return pmvMenu(at, { coach: m.coach });
     case "scholarship": return moveDo("college_scholarship", { id });
     case "nil_deal": return fcNilDeal(id, who.name);
+    case "pay_cut": return foPayCut(id, who.name);
     case "portal": return go("portal_file", { id });
     case "pcall": {
       try {

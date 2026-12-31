@@ -3928,6 +3928,12 @@ pub(crate) fn remember(w: &mut World, mut r: Reaction) -> String {
     let due = crate::calendar::zone::moment(d, m);
     r.due = Some(due);
     let text = format!("He'll get back to you by {}.", w.clock_of(due));
+    answered(w, r);
+    text
+}
+
+/// Keeps an answer of his, in place of his last one about the same money.
+pub(crate) fn answered(w: &mut World, r: Reaction) {
     let desk = &mut w.front_office.college;
     desk.reactions.retain(|x| !(x.id == r.id && x.kind == r.kind));
     desk.reactions.push(r);
@@ -3935,7 +3941,6 @@ pub(crate) fn remember(w: &mut World, mut r: Reaction) -> String {
     if desk.reactions.len() > 400 {
         desk.reactions.remove(0);
     }
-    text
 }
 
 /// A player's latest answer to your money of a kind.

@@ -2180,7 +2180,7 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
 // --- NIL --------------------------------------------------------------------------------
 
 /// A player's first answer to your money (N1), for a screen.
-fn answer_json(r: &desk::Reaction) -> Value {
+pub(super) fn answer_json(r: &desk::Reaction) -> Value {
     json!({ "mood": r.mood.key(), "word": r.mood.word(), "text": r.text, "date": day_text(r.date), "money": r.money })
 }
 

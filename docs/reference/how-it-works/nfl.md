@@ -10,6 +10,8 @@ Who starts in a standard career (`pro::standing`, `held_for`), what a free agent
 
 A pay cut a man agrees to on the deal he has (`pro/pay_cut.rs`) over main 6b4fbc5 on 2026-12-30, before it merged.
 
+Asking for a pay cut from a contract menu (`negotiate/pay_cut.rs`, `ask`; the game's `pay_cut`, `pay_cut_ask`) over main 50ebfca7 on 2026-12-31, before it merged.
+
 How a club writes a long deal (`money::Terms::spread_first_year`) and finds room for a starter from the first day of free agency (`late::stretches`) over main e7dd5e4 on 2026-12-30, before it merged.
 
 How a club keeps the starter it can't replace (`market::hole_without`, `make_room`) over main 6f1377d on 2026-12-29, before it merged.
@@ -187,6 +189,7 @@ Code: `world/rest.rs`, kept on `NflSeason::stretch` and saved. Checked over main
   - Before, the bonus was paid at the signature but counted from the next league year, and this year's salary stayed whole. A star's extension cost nothing new on the cap in the year it was signed, and the later years carried it all.
 - **Front-loading**: if more than 10% of the cap would still be free, the bonus becomes guaranteed first-year salary and pay falls 10% a year (`world/pro/market.rs`, `terms_for`). No deal pays more than 41% of the cap in year one (`world/pro/money.rs`, `FIRST_YEAR_MAX`).
 - **Pay cuts** (2026-12-30, sizes proposed, not confirmed; `world/pro/pay_cut.rs`, `read`, `answer`, `apply`): a man agrees to make less this league year, and your cap gets it back. A restructure only moves the same money to later years.
+  - **Asking him**: in a talk or through his agent, or from a contract menu (2026-12-31): "Ask for a pay cut" on his menus and his Contract talks screen, and "Contract moves" on the cap sheet. You type the number, see his cap number and your room this year beside what they'd be (`books`), confirm (`big`, `pay_cut_ask`), and he answers at once. It is the talk's own offer (`folk/persona/negotiate/pay_cut.rs`, `ask`), so an insult costs the same. Where there is nothing to cut, the menu and the screen say why (`pro/pay_cut.rs`, `can`).
   - **His lowest number** weighs the two roads his side sees. If he says no you may let him go: he keeps what is guaranteed (and termination pay) and signs for what another club would bid today (`market::agent_read`, less what being here is worth to him), or he stays and gets it all. How real the threat is reads what a release would save of his pay to come, 80% at most (`THREAT`). Money not guaranteed counts at 90% before the season and in full once it starts (`UNSURE`), incentives at half (`BACK`).
   - **He says no outright** when his lowest number is within 3% of what he makes (`NOTHING_IN_IT`), and says which reason it is: his money is guaranteed, another club would pay it, or letting him go saves you little.
   - **The number his side names** starts above his lowest by about a quarter of the way back to full pay, more for a greedy man and less the better your true points (`OPENS`). An offer under 55% of his lowest is a lowball (`LOWBALL`).
