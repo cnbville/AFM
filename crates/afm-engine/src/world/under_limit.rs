@@ -450,7 +450,10 @@ pub fn list(w: &World, j: usize) -> Vec<Row> {
         return Vec::new();
     }
     let over = places.over();
-    let read = |i: usize| roster_call::your_read(w, i, None).map_or_else(|| roster_call::ai_read(w, i), |r| r.0);
+    let read = |i: usize| {
+        roster_call::your_read(w, i, None).map_or_else(|| roster_call::ai_read(w, i), |r| r.0)
+            + super::character::stays_at_college(w, j, &w.people[i], 1)
+    };
     let mut v = order(w, j, &places, &roster_call::seat_calls(w), &read, &|c| roster_call::cut_words(w, c));
     for r in v.iter_mut().take(over) {
         r.go = true;

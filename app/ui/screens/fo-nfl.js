@@ -646,7 +646,7 @@ screens.fo_moves = async () => {
     // The staff's call is a choice of its own, picked until you make one.
     const seg = (r) => stSwitch('class="small" aria-label="Cutdown plan"', [["", "Staff", { tip: "The staff's call" }], ["keep", "53"], ["squad", "Squad", r.squad_ok ? {} : { off: true, tip: "Too many seasons for the squad" }], ["release", "Cut"]], r.plan || "", (k) => `data-act="fo" data-fo="plan" data-id="${r.id}" data-cut="${k}"`);
     const cols = [
-      { k: "rank", t: "#", tip: "Your staff's ranking from camp and the preseason tape", v: (r) => -r.rank, f: (r) => r.rank },
+      { k: "rank", t: "#", tip: "Your staff's ranking from camp, the preseason tape and how he works every day", v: (r) => -r.rank, f: (r) => r.rank },
       { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name) },
       { k: "pos", t: "Pos", l: true },
       { k: "age", t: "Age" },
@@ -655,7 +655,7 @@ screens.fo_moves = async () => {
       { k: "ovr", t: "Rating", v: (r) => mid(r.ovr), f: (r) => range(r.ovr, null, { p: r.id, k: "ovr" }) },
       { k: "hit", t: "Cap hit", div: true, f: (r) => foM(r.hit) },
       { k: "dead", t: "Dead if cut", f: (r) => foM(r.dead) },
-      { k: "staff", t: "Staff says", l: true, div: true, f: (r) => `<span class="st-pill ${r.staff === "keep" ? "good" : r.staff === "squad" ? "gold" : ""}">${{ keep: "53", squad: "Squad", release: "Cut" }[r.staff]}</span>` },
+      { k: "staff", t: "Staff says", l: true, div: true, f: (r) => `<span class="st-pill ${r.staff === "keep" ? "good" : r.staff === "squad" ? "gold" : ""}"${r.staff_why ? ` title="${esc(r.staff_why)}"` : ""}>${{ keep: "53", squad: "Squad", release: "Cut" }[r.staff]}</span>` },
       { k: "plan", t: "Your call", l: true, v: (r) => r.plan || "", f: seg },
     ];
     body = `<p class="sub">Cutdown day is ${esc(x.date)}${x.in >= 0 ? ` (in ${x.in} day${x.in === 1 ? "" : "s"})` : ""}. Your call stands; every player you leave to the staff goes where their ranking puts him. <b>${n("keep")} of ${x.limit}</b> on the 53 · <b>${n("squad")} of ${x.squad_limit}</b> on the squad · ${n("release")} cut.</p>

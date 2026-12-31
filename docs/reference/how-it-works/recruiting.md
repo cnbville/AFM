@@ -14,6 +14,8 @@ A college player's own yes to less money (`negotiate::pay_cut::set_college`) ove
 
 What a player's own word on class, a tutor and study hall does to his attendance and his term's grades (`training/word.rs`, `classes::Going::help`) over main 2844009a on 2026-12-29, before it merged.
 
+How a man works, in whom a staff moves on from (`character::stays_at_college`) over main 50ebfca on 2026-12-31, before it merged.
+
 The pull of miles and of the home state (`closeness`, `drive`, `staff_time`, `TRANSFER_HOME`, `lives_near`, `miles_to_campus`; recruit weights lane RW4) built over main d375d8d on 2026-12-29, before it merged.
 
 What a head coach's class rule, a warning and a punishment do to how a college player goes to class (`world/classes/heed.rs`): built over main 90877a76 on 2026-12-29, before it merged.
@@ -398,6 +400,7 @@ Recruiting gap 5 (2026-12-22; every size proposed, not confirmed). Before it an 
 - **What it bids** (`bid_share`, `college_money`): 9% a spread of what it heard, the same share of his pay as in the NFL (`PAY_SHARE`), half that with one fall left. A point of play moves a bid by only 3%, so this is counted as a share. It never moves the place a staff tells him he'd have.
 - **Who tells a staff** (`told_program`): a coach who had him at another school knows him well (off by 1.8); the rest call (3.0).
 - **Keeping its own**: his own staff sees him every day (off by 1.0), so what it would pay to keep him counts his work too (`nil_bid.rs`, `StaffRead::keep`), and a rival's bid is the season it watched.
+- **Who it moves on from** (2026-12-31): the staff's call on each man, and its trim to the roster limit, ask a little less play of a man who works ([people.md](people.md), "How he works").
 - **Yours**: the figure shown at your school is the market's. What his work is worth to you is your own call.
 
 ## Class plans (how many a staff signs)
