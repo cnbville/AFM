@@ -19,7 +19,7 @@ mod tests;
 use crate::attributes::{Attr, Attributes, RATING_BOUND};
 use crate::development::{level_growth, playing_time_growth};
 use crate::open_learning::{
-    FOCUS_YEAR, drilled, everyday, everyday_year, lived, own_on, pace, ripe_at, ripe_late, ripens, set_apart, stakes,
+    FOCUS_YEAR, drilled, everyday, everyday_year, lived, pace, ripe_at, ripe_late, ripens, set_apart, stakes,
 };
 use crate::player::{Level, Player};
 use crate::positions::{POSITION_COUNT, Position};
@@ -206,7 +206,7 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
     let staff = if open { g.learning(age) / (pace(age, g.level) * g.morale_mult).max(1e-9) } else { 1.0 };
     if open {
         a.time = 1.0 - p.train.landed(lesson_family(p));
-        a.now = a.time * g.learning(age) * own_on(own(now) * lately, age, g.level);
+        a.now = a.time * g.learning(age) * own(now) * lately;
         a.left = a.time;
         a.his = a.time;
         a.catches_up = a.time * past.catches_up(age);
@@ -224,7 +224,7 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
         let typical = pace(year, level);
         let mut units = typical;
         if k < HIS_YEARS {
-            units *= own_on(own(tier) * lately, year, level) * if tier == now { staff } else { 1.0 };
+            units *= own(tier) * lately * if tier == now { staff } else { 1.0 };
             a.his += 1.0;
         } else {
             // What a pro's makeup puts in counts for more (`stakes`) and is

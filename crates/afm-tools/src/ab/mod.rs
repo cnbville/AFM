@@ -54,7 +54,7 @@ pub fn synthetic(level: Level, seed: u32) -> Vec<Squad> {
 
 /// A world's 32 NFL clubs as they would dress today (a world file).
 pub fn world_nfl(path: &str) -> Vec<Squad> {
-    nfl_squads(&afm_engine::save::read_world(std::path::Path::new(path)).expect("read the world file"))
+    nfl_squads(&afm_engine::save::open_world(std::path::Path::new(path)).expect("read the world file"))
 }
 
 /// The same from a world already read.
@@ -148,7 +148,7 @@ pub fn own_league(teams: &mut [GameTeam], level: afm_engine::player::Level) {
 pub type CollegeTeams = (Vec<GameTeam>, Vec<String>, Vec<(usize, usize)>);
 
 pub fn world_college(path: &str, division: &str) -> CollegeTeams {
-    let w = afm_engine::save::read_world(std::path::Path::new(path)).expect("read the world file");
+    let w = afm_engine::save::open_world(std::path::Path::new(path)).expect("read the world file");
     let mut at = HashMap::new();
     let (mut teams, mut conf) = (Vec::new(), Vec::new());
     for p in (0..w.programs.len()).filter(|&p| w.programs[p].division.name() == division) {
@@ -183,7 +183,7 @@ pub fn world_college(path: &str, division: &str) -> CollegeTeams {
 /// away alternating. Only schools that can dress a team (a world file).
 /// AFM_HS_SCHED=world plays the world's own regular season instead.
 pub fn world_hs(path: &str) -> CollegeTeams {
-    let w = afm_engine::save::read_world(std::path::Path::new(path)).expect("read the world file");
+    let w = afm_engine::save::open_world(std::path::Path::new(path)).expect("read the world file");
     let (mut teams, mut state, mut key) = (Vec::new(), Vec::new(), Vec::new());
     for (h, s) in w.high_schools.iter().enumerate() {
         if let Some(t) = w.debug_hs_team(h) {

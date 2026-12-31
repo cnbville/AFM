@@ -48,7 +48,7 @@ fn who(w: &World, t: usize, l: &Look) -> String {
 fn play(file: &str, out: &Path, year: Option<i32>) {
     std::fs::create_dir_all(out).expect("make the folder");
     let t0 = Instant::now();
-    let mut w = afm_engine::save::read_world(Path::new(file)).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(file)).expect("read the world");
     w.options.engine_from = Some(2100);
     println!("read in {:.0} s, {}", t0.elapsed().as_secs_f64(), w.today);
     let mut days: Vec<(f64, String)> = Vec::new();

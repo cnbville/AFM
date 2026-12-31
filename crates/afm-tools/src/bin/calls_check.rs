@@ -71,7 +71,7 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let path = args.get(1).expect("a world file");
     let seasons: i32 = args.get(2).map_or(1, |x| x.parse().expect("seasons"));
-    let mut w = afm_engine::save::read_world(Path::new(path)).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(path)).expect("read the world");
     // High school games on the stand-in: no head coach here reads them, and
     // they are most of a season's time (the engine starts them this many
     // years before the start year; a negative count is years after it).

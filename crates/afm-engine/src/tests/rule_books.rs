@@ -595,20 +595,24 @@ fn a_foul_on_a_touchdown_is_enforced() {
                 if !(p.touchdown || p.defense_td) || p.kind == PlayType::TwoPoint {
                     continue;
                 }
-                let moved = if !flag {
-                    0.0
-                } else if p.why.contains("marked off on the kickoff") {
-                    // The other team's foul moves the kick up, the scoring
-                    // team's own (a celebration) back, and both can come on
-                    // one touchdown. A kick brought back is the returning
-                    // team's touchdown, on a play the kicking team ran.
-                    let returned = matches!(p.kind, PlayType::Punt | PlayType::Kickoff) && !p.turnover;
-                    let scored = if p.defense_td || returned { 1 - p.offense } else { p.offense };
-                    p.penalties.iter().filter(|f| f.4).map(|f| if f.1 == scored { -f.3 } else { f.3 }).sum()
-                } else {
+                if flag && !p.why.contains("marked off on the kickoff") {
                     continue;
-                };
-                let Some(ko) = after.iter().find(|x| x.kind == PlayType::Kickoff) else { continue };
+                }
+                let Some(at) = after.iter().position(|x| x.kind == PlayType::Kickoff) else { continue };
+                let ko = &after[at];
+                // The other team's foul moves the kick up, the scoring
+                // team's own (a celebration) back, and both can come on
+                // one touchdown. A kick brought back is the returning
+                // team's touchdown, on a play the kicking team ran. A foul
+                // on the try (a roughed snapper) moves the same kick on top.
+                let returned = matches!(p.kind, PlayType::Punt | PlayType::Kickoff) && !p.turnover;
+                let scored = if p.defense_td || returned { 1 - p.offense } else { p.offense };
+                let moved: f64 = std::iter::once(p)
+                    .chain(&after[..at])
+                    .filter(|x| x.why.contains("marked off on the kickoff"))
+                    .flat_map(|x| x.penalties.iter().filter(|f| f.4))
+                    .map(|f| if f.1 == scored { -f.3 } else { f.3 })
+                    .sum();
                 // A squib (up for 1.8 to 2.2 s) skips on once it is down, so
                 // where it was fielded isn't where it came down.
                 if ko.call != "kickoff" || ko.returner.is_none() || ko.quarter != p.quarter || ko.hang <= 2.2 {

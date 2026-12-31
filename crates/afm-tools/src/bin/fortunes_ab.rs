@@ -15,7 +15,7 @@ use afm_engine::world::data::Division;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let mut w = afm_engine::save::read_world(std::path::Path::new(&args[1])).expect("read the world");
+    let mut w = afm_engine::save::open_world(std::path::Path::new(&args[1])).expect("read the world");
     w.options.engine_from = Some(2100);
     let days: u32 = args[2].parse().expect("days");
     for _ in 0..days {

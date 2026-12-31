@@ -66,7 +66,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 fn read(path: &str) -> World {
-    afm_engine::save::read_world(Path::new(path)).expect("read the world")
+    afm_engine::save::open_world(Path::new(path)).expect("read the world")
 }
 
 fn seeds(n: u32) -> Vec<u32> {

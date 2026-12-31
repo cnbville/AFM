@@ -40,7 +40,7 @@ fn main() {
         println!("built in {:.0} s, stands {:?}", t0.elapsed().as_secs_f64(), w.today);
         return;
     }
-    let mut w = afm_engine::save::read_world(Path::new(&args[1])).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(&args[1])).expect("read the world");
     w.options.engine_from = Some(2100);
     // No high school game matters here, and they are most of a season's time.
     w.options.hs_engine_years = Some(-50_i32 as u32);

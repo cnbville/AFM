@@ -40,7 +40,6 @@ pub mod spots;
 pub mod tendencies;
 pub mod text;
 pub mod training;
-pub mod tune;
 pub mod world;
 
 #[cfg(feature = "debug")]

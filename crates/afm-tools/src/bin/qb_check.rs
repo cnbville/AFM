@@ -64,7 +64,7 @@ fn lines(w: &World) {
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let mut w = afm_engine::save::read_world(Path::new(&a[1])).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(&a[1])).expect("read the world");
     let seasons: i32 = a[2].parse().expect("seasons");
     w.options.engine_from = Some(2100);
     w.options.nfl_engine = true;

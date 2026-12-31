@@ -113,7 +113,7 @@ struct Past {
     career: String,
 }
 
-type PoolKey = (u32, (i32, u64), String, Position);
+type PoolKey = (u32, afm_engine::world::DayKey, String, Position);
 type Pools = (Arc<Vec<Member>>, Arc<Vec<Past>>);
 
 /// His position at his level: high schoolers by state and grade (the
@@ -275,7 +275,7 @@ fn pools(w: &World, i: usize) -> (String, Pools) {
 /// position (the men the combine tested lately) for At the combine, his
 /// level now for the rest. Kept for the day.
 fn target_pool(w: &World, i: usize, key: &str) -> Option<(String, Arc<Vec<Member>>)> {
-    type Kept = HashMap<(u32, (i32, u64), String, Position), (String, Arc<Vec<Member>>)>;
+    type Kept = HashMap<PoolKey, (String, Arc<Vec<Member>>)>;
     static CACHE: Mutex<Option<Kept>> = Mutex::new(None);
     let p = &w.people[i];
     let pos = p.player.position;

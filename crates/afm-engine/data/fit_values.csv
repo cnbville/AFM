@@ -7,7 +7,7 @@ WestCoast,QB1,Touch,0.001050
 WestCoast,QB1,ThrowOnMove,0.060698
 WestCoast,QB1,QuickRelease,0.002077
 WestCoast,QB1,Footwork,0.010121
-WestCoast,QB1,PocketPresence,-0.027648
+WestCoast,QB1,PocketPresence,0.053568
 WestCoast,QB1,Decisions,0.052409
 WestCoast,QB1,Anticipation,0.010633
 WestCoast,QB1,EyeManipulation,0.000455
@@ -164,7 +164,7 @@ AirRaid,QB1,Touch,0.001050
 AirRaid,QB1,ThrowOnMove,0.060698
 AirRaid,QB1,QuickRelease,0.002077
 AirRaid,QB1,Footwork,0.010121
-AirRaid,QB1,PocketPresence,-0.019711
+AirRaid,QB1,PocketPresence,0.046531
 AirRaid,QB1,Decisions,0.047608
 AirRaid,QB1,Anticipation,0.010633
 AirRaid,QB1,EyeManipulation,0.000455
@@ -321,7 +321,7 @@ WideZone,QB1,Touch,0.001050
 WideZone,QB1,ThrowOnMove,0.060698
 WideZone,QB1,QuickRelease,0.002077
 WideZone,QB1,Footwork,0.010121
-WideZone,QB1,PocketPresence,-0.004386
+WideZone,QB1,PocketPresence,0.056844
 WideZone,QB1,Decisions,0.050512
 WideZone,QB1,Anticipation,0.010633
 WideZone,QB1,EyeManipulation,0.000455
@@ -478,7 +478,7 @@ PowerGap,QB1,Touch,0.001050
 PowerGap,QB1,ThrowOnMove,0.060698
 PowerGap,QB1,QuickRelease,0.002077
 PowerGap,QB1,Footwork,0.010121
-PowerGap,QB1,PocketPresence,0.000746
+PowerGap,QB1,PocketPresence,0.076667
 PowerGap,QB1,Decisions,0.064237
 PowerGap,QB1,Anticipation,0.010633
 PowerGap,QB1,EyeManipulation,0.000455
@@ -635,7 +635,7 @@ SpreadOption,QB1,Touch,0.001050
 SpreadOption,QB1,ThrowOnMove,0.060698
 SpreadOption,QB1,QuickRelease,0.002077
 SpreadOption,QB1,Footwork,0.010121
-SpreadOption,QB1,PocketPresence,-0.020304
+SpreadOption,QB1,PocketPresence,0.039387
 SpreadOption,QB1,Decisions,0.053756
 SpreadOption,QB1,Anticipation,0.010633
 SpreadOption,QB1,EyeManipulation,0.000455
@@ -1746,7 +1746,7 @@ Option,QB1,Touch,0.003373
 Option,QB1,ThrowOnMove,0.030196
 Option,QB1,QuickRelease,-0.000633
 Option,QB1,Footwork,0.003073
-Option,QB1,PocketPresence,-0.005977
+Option,QB1,PocketPresence,0.020254
 Option,QB1,Decisions,0.047149
 Option,QB1,Anticipation,0.004679
 Option,QB1,EyeManipulation,-0.002730

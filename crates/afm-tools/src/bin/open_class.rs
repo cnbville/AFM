@@ -22,7 +22,6 @@ const LEVELS: [&str; 3] = ["HS", "college", "NFL"];
 
 /// A player before one of his seasons.
 struct Row {
-    id: u32,
     position: Position,
     overall: f64,
     /// What his spot's coaches drill, and his body, by what counts there.
@@ -54,63 +53,9 @@ fn average(position: Position, ratings: &Attributes, of: fn(Attr) -> bool) -> f6
     sum / f64::max(all, 1e-9)
 }
 
-/// The FBS by years out of high school: everybody, the men who would start
-/// for a season's best, and how old the first round is.
-fn juniors(name: &str, rows: &Rows, last: &HashMap<u32, u32>, result: &CohortResult, size: usize) {
-    let best = (15.0 * size as f64 / 250_000.0).round() as usize;
-    println!("\n{name}, FBS: out  men   all    sd  up | best {best} a spot: now  up  ready(best ten)");
-    let mut top: BTreeMap<Position, Vec<(f64, u32)>> = BTreeMap::new();
-    for age in 19..=23 {
-        let Some(now) = rows.get(&(1, age)) else { continue };
-        let now: Vec<&Row> = now.iter().filter(|r| r.level == Level::FBS).collect();
-        let o: Vec<f64> = now.iter().map(|r| r.overall).collect();
-        let g: Vec<f64> = now.iter().filter_map(|r| r.gained).collect();
-        let (mut up, mut lvl, mut ten) = (vec![], vec![], vec![]);
-        for p in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
-            let mut men: Vec<&&Row> = now.iter().filter(|r| r.position == p).collect();
-            men.sort_by(|a, b| b.overall.total_cmp(&a.overall));
-            ten.extend(men.iter().take(best * 2 / 3).map(|r| r.overall));
-            top.entry(p).or_default().extend(men.iter().take(best).map(|r| (r.overall, age - 18)));
-            // By where he stood a year ago, so luck this year isn't in it.
-            men.retain(|r| r.gained.is_some());
-            men.sort_by(|a, b| (b.overall - b.gained.unwrap()).total_cmp(&(a.overall - a.gained.unwrap())));
-            up.extend(men.iter().take(best).filter_map(|r| r.gained));
-            lvl.extend(men.iter().take(best).map(|r| r.overall));
-        }
-        println!(
-            "{:<14} {} {:6} {:5.2} {:5.2} {:5.2} | {:5.2} {:5.2} {:5.2}",
-            "", age - 18, now.len(), mean(&o), sd(&o), mean(&g), mean(&lvl), mean(&up), mean(&ten)
-        );
-    }
-    let mut n = [0.0; 7];
-    for men in top.values_mut() {
-        men.sort_by(|a, b| b.0.total_cmp(&a.0));
-        men.iter().take(best).for_each(|m| n[m.1.min(6) as usize] += 1.0);
-    }
-    let all: f64 = n.iter().sum();
-    println!("  season's best by years out (1..5): {:?}", n[1..6].iter().map(|x| (1000.0 * x / all).round() / 10.0).collect::<Vec<_>>());
-    for (what, to) in [("round one", 32), ("rounds 1-2", 64), ("whole draft", 300)] {
-        let mut n = [0.0; 8];
-        let mut good = vec![];
-        for r in result.records.iter().filter(|r| r.draft_pick.is_some_and(|p| p <= to)) {
-            if let Some(&age) = last.get(&r.player.id) {
-                n[(age - 17).min(7) as usize] += 1.0;
-            }
-            if let Some(o) = result_rookie(rows, r.player.id) { good.push(o) }
-        }
-        let all: f64 = n.iter().sum();
-        println!("  {what}: {:?} rookies {:.1}", n[2..7].iter().map(|x| (1000.0 * x / all).round() / 10.0).collect::<Vec<_>>(), mean(&good));
-    }
-}
-
-fn result_rookie(rows: &Rows, id: u32) -> Option<f64> {
-    (21..=25).find_map(|a| rows.get(&(2, a))?.iter().find(|r| r.id == id).map(|r| r.overall))
-}
-
 type Rows = BTreeMap<(usize, u32), Vec<Row>>;
 
-fn play(opts: CohortOptions) -> (Rows, CohortResult, HashMap<u32, u32>) {
-    let mut college: HashMap<u32, u32> = HashMap::new();
+fn play(opts: CohortOptions) -> (Rows, CohortResult) {
     let mut rows = Rows::new();
     let mut last: HashMap<u32, f64> = HashMap::new();
     let mut was: HashMap<u32, (Level, Position, f64)> = HashMap::new();
@@ -122,9 +67,6 @@ fn play(opts: CohortOptions) -> (Rows, CohortResult, HashMap<u32, u32>) {
             Level::NFL => 2,
             _ => 1,
         };
-        if level == 1 {
-            college.insert(p.id, p.age);
-        }
         let prime = afm_engine::debug::expected(p);
         if (level, p.age) == (0, 17) {
             senior.insert(p.id, p.position);
@@ -132,7 +74,6 @@ fn play(opts: CohortOptions) -> (Rows, CohortResult, HashMap<u32, u32>) {
         let now = (look.level, p.position, p.overall());
         let before = was.insert(p.id, now).filter(|b| (b.0, b.1) == (now.0, now.1));
         rows.entry((level, p.age)).or_default().push(Row {
-            id: p.id,
             level: look.level,
             gained: before.map(|b| now.2 - b.2),
             position: p.position,
@@ -146,7 +87,7 @@ fn play(opts: CohortOptions) -> (Rows, CohortResult, HashMap<u32, u32>) {
             began: p.learning.map(|l| l.past()).filter(|x| x.known()).map(|x| x.began()),
         });
     });
-    (rows, result, college)
+    (rows, result)
 }
 
 fn column(rows: &[Row], of: impl Fn(&Row) -> f64) -> Vec<f64> {
@@ -359,17 +300,6 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let size: usize = args.next().map_or(250_000, |s| s.replace('_', "").parse().expect("size must be a number"));
     let seed = args.next().unwrap_or_else(|| "open-class".to_string());
-    if args.next().is_some_and(|x| x == "juniors") {
-        if std::env::var("AFM_TUNE").is_err() {
-            let (rows, result, last) = play(CohortOptions::new(size, seed.clone()));
-            juniors("standard", &rows, &last, &result, size);
-        }
-        let (rows, result, last) = play(CohortOptions::new(size, seed).open());
-        juniors("open", &rows, &last, &result, size);
-        println!("  drafted by stars {:?}", summarize(&result).drafted_share_by_stars);
-        println!("  seasons {:?}", summarize(&result).nfl.season_overall);
-        return;
-    }
     let standard = play(CohortOptions::new(size, seed.clone()));
     let open = play(CohortOptions::new(size, seed).open());
     let arms = [("standard", standard.0, standard.1), ("open", open.0, open.1)];

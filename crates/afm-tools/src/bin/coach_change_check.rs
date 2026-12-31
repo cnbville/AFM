@@ -57,7 +57,7 @@ fn main() {
     let file =
         std::env::temp_dir().join(format!("coach_change_{seed}_{years}{}.afmworld", if jan1 { "_jan1" } else { "" }));
     let w = if file.exists() {
-        afm_engine::save::read_world(&file).expect("read")
+        afm_engine::save::open_world(&file).expect("read")
     } else {
         let w = World::new(WorldOptions {
             seed,
@@ -218,7 +218,7 @@ fn main() {
         for &&(p, wn, l) in &pick {
             let mut seen: HashMap<u32, &'static str> = HashMap::new();
             let mut whys_role: HashMap<u32, String> = HashMap::new();
-            let mut s = afm_engine::save::read_world(&file).expect("read");
+            let mut s = afm_engine::save::open_world(&file).expect("read");
             let d0 = s.today;
             let roster = s.people.iter().filter(|x| x.college == Some(p)).count();
             let jan = records(&s).iter().filter(|r| r.from_program == p && r.year == last).count();

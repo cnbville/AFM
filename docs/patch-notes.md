@@ -8,6 +8,43 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1474 (30 Dec, shipped): college staffs weigh who is ahead of a player before they move him (PR #1740)
+**TLDR:** College players in Open development careers now change position when it gets them on the field, all career long.
+- College coaches look at who is ahead of a player before they move him, so buried players get a new spot and starters stay put. (PR #1740)
+- The moves keep coming in later seasons instead of drying up after five years. (PR #1740)
+- Edge rushers no longer turn into slow, heavy receivers. (PR #1740)
+- A player who moves keeps his weight that day, and his new position's program changes it over the years. (PR #1740)
+- Look at: the August message from your staff that names the players it moved. (PR #1740)
+
+## 0.2.1473 (30 Dec, shipped): a new NFL expansion club starts with a normal cap; report on starters signed in March (PR #1743)
+**TLDR:** A new NFL expansion club now starts with a normal salary cap.
+- Before, it brought along two years of cap room from before it played, almost three times the cap. (PR #1743)
+- It could outbid every other club in its first spring. (PR #1743)
+- It now builds with the same cap as everyone else. (PR #1743)
+- Look at: a new club's cap page in its first March. (PR #1743)
+
+## 0.2.1472 (30 Dec, shipped): pocket Presence wins you games (PR #1742)
+**TLDR:** A quarterback with real pocket presence now makes your offense better. Look for one if your line leaks.
+- He reads how long he has before the rush gets there, so he stays in a good pocket and moves only when he must. (PR #1742)
+- He slips the man who gets to him far more often than a passer who panics. (PR #1742)
+- He no longer throws plays away he still had time for. (PR #1742)
+- A passer with poor pocket presence bails from men who aren't coming and gets caught by those who are. (PR #1742)
+- Look at: your quarterback's Pocket Presence on the Attributes tab, and his sacks under pressure. (PR #1742)
+
+## 0.2.1471 (30 Dec, shipped): gen 2 fine-tuning, round two: the report and its tools (PR #1741)
+**TLDR:** Gen 2 fine-tuning, round two: the report and its tools
+
+## 0.2.1470 (30 Dec, shipped): NFL clubs find the room for good starters in March (PR #1739)
+**TLDR:** NFL free agency moves in March now. Clubs write contracts the way real ones do, so they can afford good starters in the first days instead of in May.
+- New long deals come with a big signing bonus and a small first-year salary, so they count about half their yearly price on this year's cap. (PR #1739)
+- Clubs restructure contracts in March to make room for a starter they want. (PR #1739)
+- Clubs look at next year's cap before they sign a long deal. (PR #1739)
+- An agent's first offer to you is written the same way. (PR #1739)
+- Look at: the cap hits of a deal you're offered, year by year. (PR #1739)
+
+## 0.2.1469 (30 Dec, shipped): test: a commitment's letter may be the day's list (PR #1738)
+**TLDR:** Test: a commitment's letter may be the day's list
+
 ## 0.2.1468 (30 Dec, shipped): college teams convert third downs more like real ones (PR #1737)
 **TLDR:** College offenses stay on the field longer. Coaches throw on third and long the way real ones do, and a surprise run there finally finds room.
 - College teams convert more third downs, close to the real rate, so drives last longer. (PR #1737)

@@ -27,7 +27,7 @@ fn main() {
         build(&a[1..])
     } else {
         let path = a.first().expect("a world file");
-        afm_engine::save::read_world(Path::new(path)).expect("read the world")
+        afm_engine::save::open_world(Path::new(path)).expect("read the world")
     };
     titles(&w);
     best(&w);

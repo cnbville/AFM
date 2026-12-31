@@ -73,7 +73,7 @@ fn main() {
         }
         Some("read") => {
             let dir = PathBuf::from(&a[2]);
-            let mut w = afm_engine::save::read_world(&dir.join("world.afmworld")).expect("read the world");
+            let mut w = afm_engine::save::open_world(&dir.join("world.afmworld")).expect("read the world");
             read(&mut w, &dir, arg(&a, 3, 1u32));
         }
         _ => {

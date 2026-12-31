@@ -32,7 +32,7 @@ fn main() {
         try_prices(Some(prices_from(Path::new(&folder))));
     }
     let read = |p: &str| {
-        let w = afm_engine::save::read_world(Path::new(p)).expect("read the world");
+        let w = afm_engine::save::open_world(Path::new(p)).expect("read the world");
         eprintln!("read {p} in {:.0} s, {:?}", t0.elapsed().as_secs_f64(), w.today);
         w
     };

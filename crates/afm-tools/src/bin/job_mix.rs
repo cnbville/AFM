@@ -29,7 +29,7 @@ use std::collections::BTreeMap;
 /// What an open career's men learn of each skill for what they do, by level
 /// and spot: everybody, and the men with a season's snaps behind them.
 fn world(file: &str) {
-    let w = afm_engine::save::read_world(std::path::Path::new(file)).unwrap_or_else(|e| panic!("{e}"));
+    let w = afm_engine::save::open_world(std::path::Path::new(file)).unwrap_or_else(|e| panic!("{e}"));
     let mut rows: BTreeMap<(usize, usize, usize), Vec<(f64, bool)>> = BTreeMap::new();
     for p in &w.people {
         let p = &p.player;

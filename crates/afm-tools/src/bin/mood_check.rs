@@ -281,7 +281,7 @@ fn main() {
         println!("built to {:?} in {:.0} s", w.today, t.elapsed().as_secs_f64());
         return;
     }
-    let mut w: World = afm_engine::save::read_world(file).expect("a world file");
+    let mut w: World = afm_engine::save::open_world(file).expect("a world file");
     // Another season of the same world, to read luck from a difference.
     w.options.seed ^= num(3, 0.0) as u32;
     let year = w.today.year();

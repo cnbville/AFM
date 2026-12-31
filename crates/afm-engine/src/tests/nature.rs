@@ -11,9 +11,9 @@ use crate::same::Same;
 use crate::training::deals;
 use crate::world::pro::scouts;
 use crate::world::scouting::file::{self, Evidence, FileRead, Link, Reader, TraitRead, WORK};
-use crate::world::scouting::film::words;
+use crate::world::scouting::film::{session, words};
 use crate::world::scouting::nature::{self, Nature};
-use crate::world::scouting::{Kind, dept, effort, readers};
+use crate::world::scouting::{Kind, dept, readers, usual};
 use crate::world::{Stage, World};
 
 /// A club scout who reads a man as the usual one does.
@@ -270,38 +270,87 @@ fn a_call_to_the_coaches_he_had_tells_his_week_at_a_club() {
     assert_eq!(nature::read(&w, &w.people[i], 0x77, &rds, &late, &g), n);
 }
 
-/// Better players play harder, so the usual man is the one as good as he is:
-/// a league's effort lines spread over all five, and stars and reserves read
-/// alike. One mark a level told six in ten they were the worst there is.
+/// What a man is like is read beside the men as good as he is: better players
+/// play harder, calmer and cleaner, and a tackle's nerve isn't a
+/// quarterback's. At every level the seven ratings' lines spread over all
+/// five, and stars and reserves read alike. One mark a level told eight in
+/// ten or more they were the worst there is.
 #[test]
-fn effort_reads_beside_men_as_good_as_he_is() {
-    let w = seat("nfl");
-    let men: Vec<(f64, f64)> = w
-        .people
-        .iter()
-        .filter(|p| p.stage == Stage::Pro && p.pro.as_ref().is_some_and(|c| c.team.is_some()))
-        .filter(|p| nature::on_film(p.player.position))
-        .map(|p| {
-            let now = p.player.overall();
-            (now, effort::over_usual(&w, p, now, p.player.attributes.get(Attr::Motor)))
+fn what_he_is_like_reads_beside_men_as_good_as_he_is() {
+    let mut w = seat("nfl");
+    // High school classes and FBS men beside its pros.
+    let fbs = w.programs.iter().position(|p| p.division == crate::world::data::Division::FBS).unwrap();
+    let from = w.people.len();
+    (0..8).for_each(|_| w.add_class_aged(21));
+    for p in &mut w.people[from..] {
+        p.stage = Stage::College;
+        p.college = Some(fbs);
+    }
+    (0..8).for_each(|_| w.add_class_aged(17));
+    let like = [
+        Attr::Motor,
+        Attr::Discipline,
+        Attr::Toughness,
+        Attr::Composure,
+        Attr::Concentration,
+        Attr::Competitiveness,
+        Attr::Physicality,
+    ];
+    let at = |stage: Stage| {
+        w.people.iter().filter(move |p| match stage {
+            Stage::Pro => p.stage == Stage::Pro && p.pro.as_ref().is_some_and(|c| c.team.is_some()),
+            _ => p.stage == stage && (stage != Stage::College || p.college.is_some()),
         })
-        .collect();
+    };
     let mean = |v: &[(f64, f64)]| v.iter().map(|x| x.1).sum::<f64>() / v.len() as f64;
-    let mut bands = [0usize; 5];
-    men.iter().for_each(|x| bands[words::band_at(x.1)] += 1);
-    let share = bands.map(|n| n as f64 / men.len() as f64);
-    assert!(share.iter().all(|s| (0.04..0.5).contains(s)), "{share:?}");
-    let mut by = men.clone();
-    by.sort_by(|a, b| b.0.same_cmp(&a.0));
-    let third = by.len() / 3;
-    let (best, rest) = (mean(&by[..third]), mean(&by[2 * third..]));
-    assert!(mean(&men).abs() < 0.1 && (best - rest).abs() < 0.3, "best {best:.2}, last {rest:.2}");
-    // One grade, two men: the one who gives more reads higher, in the file
-    // and on the tape.
+    for stage in [Stage::HighSchool, Stage::College, Stage::Pro] {
+        for a in like {
+            let mut men: Vec<(f64, f64)> =
+                at(stage).map(|p| (p.player.overall(), usual::stands(&w, p, a, p.player.attributes.get(a)))).collect();
+            assert!(men.len() > 300, "{stage:?} {}", men.len());
+            let mut bands = [0usize; 5];
+            men.iter().for_each(|x| bands[words::band_at(x.1)] += 1);
+            let share = bands.map(|n| n as f64 / men.len() as f64);
+            println!("{stage:?} {a:?} {share:.2?}");
+            assert!(share.iter().all(|s| (0.04..0.5).contains(s)), "{stage:?} {a:?} {share:?}");
+            men.sort_by(|a, b| b.0.same_cmp(&a.0));
+            let third = men.len() / 3;
+            let (best, rest) = (mean(&men[..third]), mean(&men[2 * third..]));
+            assert!(mean(&men).abs() < 0.1 && (best - rest).abs() < 0.3, "{stage:?} {a:?} {best:.2} {rest:.2}");
+        }
+    }
+    // One grade, two men: the one with more of it reads higher, in the file
+    // and on the tape. A skill still says how good he is.
     let p = w.people.iter().find(|p| p.stage == Stage::Pro && p.player.position == Position::WR).unwrap();
-    let motor = p.player.attributes.get(Attr::Motor);
-    let up = |by: f64| effort::stands(&w, p, Attr::Motor, motor + by);
-    assert!(up(-15.0) < up(0.0) - 1.0 && up(0.0) < up(15.0) - 1.0);
+    for a in like {
+        let has = p.player.attributes.get(a);
+        let up = |by: f64| usual::stands(&w, p, a, has + by);
+        assert!(up(-15.0) < up(0.0) - 0.8 && up(0.0) < up(15.0) - 0.8, "{a:?}");
+        assert!(usual::usual(&w, p, 80.0, a) > usual::usual(&w, p, 50.0, a), "{a:?}");
+    }
+    let routes = Attr::RouteRunning;
+    assert!(usual::usual(&w, p, 80.0, routes).is_none());
+    assert_eq!(usual::stands(&w, p, routes, words::level_mark(Stage::Pro)), 0.0);
+}
+
+/// A film question reads his skills over our level's bar and what he is like
+/// over the usual man as good as he is, the same on every road to an answer.
+#[test]
+fn a_question_asks_his_nerve_beside_men_as_good_as_he_is() {
+    let w = seat("nfl");
+    let i = (0..w.people.len())
+        .find(|&i| w.people[i].stage == Stage::Pro && w.people[i].player.position == Position::QB)
+        .unwrap();
+    let p = &w.people[i];
+    let qs = session::questions(&w, p.player.id);
+    let pocket = qs.iter().find(|q| q.key == "qb_pocket").expect("the pocket question");
+    let nerve = usual::usual(&w, p, p.player.overall(), Attr::Composure).unwrap();
+    let bar = pocket.bar as f64;
+    // The usual nerve and a starter's feel for the pocket: right on the bar.
+    let of =
+        |feel: f64, calm: f64| session::over_bar(&w, i, pocket, |a| if a == Attr::Composure { calm } else { feel });
+    assert!(of(bar, nerve).abs() < 1e-9);
+    assert!((of(bar, nerve + 10.0) - 5.0).abs() < 1e-9 && (of(bar - 10.0, nerve) + 5.0).abs() < 1e-9);
 }
 
 /// A coach who likes him doesn't glow about skipped workouts.

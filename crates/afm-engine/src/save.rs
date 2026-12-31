@@ -407,7 +407,21 @@ fn header(f: &mut impl Read) -> std::io::Result<(WorldMeta, u32)> {
     serde_json::from_slice(&json).map(|m| (m, version)).map_err(std::io::Error::other)
 }
 
-/// Reads a world written by `write_world`, in either format.
+/// Reads a world to play on or measure, as the game does: the file, then what
+/// its game didn't keep yet (`World::after_load`). Every tool that reads a
+/// finished world reads it here. Until 2026-12-30 most read the file alone,
+/// so on a world from before 22 December nobody's height counted for his spot
+/// and men lacked the skills their spot doesn't use, which the game itself
+/// had put right.
+pub fn open_world(path: &Path) -> std::io::Result<World> {
+    let mut w = read_world(path)?;
+    w.after_load();
+    Ok(w)
+}
+
+/// Reads a world written by `write_world`, in either format, as the file has
+/// it: for a build that goes on where it stopped. To play a world on or
+/// measure it, `open_world`.
 pub fn read_world(path: &Path) -> std::io::Result<World> {
     let mut f = BufReader::new(std::fs::File::open(path)?);
     let (_, version) = header(&mut f)?;

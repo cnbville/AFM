@@ -201,7 +201,9 @@ pub fn subtle(a: Attr) -> f64 {
 }
 
 /// The level's usual mark for an attribute that matters (rating points):
-/// a high school starter's, a college starter's, an NFL starter's.
+/// a high school starter's, a college starter's, an NFL starter's. What a
+/// man is like has no mark: it is read beside the men as good as he is
+/// (`scouting::usual`).
 pub fn level_mark(stage: crate::world::Stage) -> f64 {
     use crate::world::Stage;
     match stage {
@@ -211,36 +213,11 @@ pub fn level_mark(stage: crate::world::Stage) -> f64 {
     }
 }
 
-/// How far under his other ratings a college starter's effort, nerve and the
-/// like sit (FBS starters about 50 in Motor against 59 in their skills; at
-/// high schools and in the NFL they sit together).
-pub const COLLEGE_TRAITS: f64 = 9.0;
-
-/// Whether a rating is one of those: what he is like, not what he is taught.
-pub fn trait_like(a: Attr) -> bool {
-    use Attr::*;
-    matches!(a, Discipline | Toughness | Motor | Composure | Concentration | Competitiveness | Physicality)
-}
-
-/// The level's usual mark for one rating: each is read about its own usual
-/// starter there, or every college man's effort would look a liability
-/// (`COLLEGE_TRAITS`).
-pub fn mark(stage: crate::world::Stage, a: Attr) -> f64 {
-    use crate::world::Stage;
-    let college = matches!(stage, Stage::College | Stage::Declared);
-    level_mark(stage) - if college && trait_like(a) { COLLEGE_TRAITS } else { 0.0 }
-}
-
-/// 0 a liability, 1 poor, 2 ordinary, 3 good, 4 a standout, against the
-/// level's mark.
-pub fn band(truth: f64, mark: f64) -> usize {
-    band_at((truth - mark) / BAND)
-}
-
-/// Rating points in one spread of `band_at`.
+/// Rating points in one spread of `band_at` for a skill or a body rating.
 pub const BAND: f64 = 7.0;
 
-/// The same from how many spreads over the usual man he is.
+/// 0 a liability, 1 poor, 2 ordinary, 3 good, 4 a standout, from how many
+/// spreads over the usual man he is (`scouting::usual`).
 pub fn band_at(z: f64) -> usize {
     if z >= 1.2 {
         4

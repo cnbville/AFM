@@ -326,7 +326,20 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
                 two_deep(pos, if college { r.programs[t].installed.places(pos) } else { depth_slots(pos) })
             };
             let back = crate::athlete::BACK * if college { MOVE_MARGIN } else { margin };
-            crate::athlete::settle_room(&players, &counts, eye, margin, back, open, keeps)
+            // In an open career a college staff also weighs who is ahead of
+            // a man, over the seasons he still has here.
+            let left: Vec<f64> = if college && r.open_development() {
+                let left =
+                    |i: usize| super::eligibility::seasons_here(&r.people[i], r.programs[t].division, r.year).max(1);
+                men.iter().map(|&i| f64::from(left(i))).collect()
+            } else {
+                Vec::new()
+            };
+            let line = (!left.is_empty()).then(|| crate::athlete::Line {
+                starters: Position::ALL.map(|q| r.programs[t].installed.places(q).starters as f64),
+                left: &left,
+            });
+            crate::athlete::settle_room(&players, &counts, eye, (margin, back), open, keeps, line.as_ref())
                 .into_iter()
                 .map(move |(k, to)| (men[k], to))
         })
@@ -518,7 +531,7 @@ pub(crate) fn camp_chart(
         },
         &|i| {
             let p = &people[i];
-            p.academic_redshirt || p.cal.spring_ineligible || p.cal.transfer_sit
+            sits_fall(p)
         },
         &|pos| prog.installed.places(pos),
     );
@@ -526,6 +539,14 @@ pub(crate) fn camp_chart(
         your_order(&mut chart, &entries, order, &|i| people[i].player.id, &|pos| prog.installed.places(pos));
     }
     chart
+}
+
+/// Whether he sits this fall, as camp already knows: an academic redshirt,
+/// short at the spring term's check, or a transfer sitting out his year.
+/// The chart and the captains' vote read it before `develop` writes it on
+/// him.
+pub(crate) fn sits_fall(p: &super::Person) -> bool {
+    p.academic_redshirt || p.cal.spring_ineligible || p.cal.transfer_sit
 }
 
 /// Your depth chart on your own team (minor bug 247): the roles the

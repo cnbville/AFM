@@ -99,15 +99,6 @@ const PACE: [f64; 12] = [1.06, 1.01, 0.89, 0.78, 0.69, 0.65, 0.62, 0.58, 0.53, 0
 /// stays where a standard career's does, once everyone in it grew up this
 /// way too.
 pub fn pace(age: u32, level: Level) -> f64 {
-    let tilt = match (level, age) {
-        (Level::HS | Level::NFL, _) => 1.0,
-        (_, ..=18) => crate::tune::get("C18", 1.0),
-        (_, 19) => crate::tune::get("C19", 1.0),
-        (_, 20) => crate::tune::get("C20", 1.0),
-        (_, 21) => crate::tune::get("C21", 1.0),
-        (_, 22) => crate::tune::get("C22", 1.0),
-        _ => crate::tune::get("C23", 1.0),
-    };
     let level = match level {
         Level::HS => 0.835,
         Level::FBS => 1.12,
@@ -116,22 +107,7 @@ pub fn pace(age: u32, level: Level) -> f64 {
         Level::NFL => 1.02,
     };
     let at = (age.clamp(19, 30) - 19) as usize;
-    PACE[at] * level * tilt
-}
-
-/// Trial: what his own hours are worth to what he learns at his age.
-pub(crate) fn own_on(own: f64, age: u32, level: Level) -> f64 {
-    use crate::tune::get;
-    let e = match (level, age) {
-        (Level::HS | Level::NFL, _) => return own,
-        (_, ..=18) => get("E18", 1.0),
-        (_, 19) => get("E19", 1.0),
-        (_, 20) => get("E20", 1.0),
-        (_, 21) => get("E21", 1.0),
-        (_, 22) => get("E22", 1.0),
-        _ => get("E23", 1.0),
-    };
-    if e == 1.0 { own } else { own.same_powf(e) }
+    PACE[at] * level
 }
 
 /// Reading the game keeps coming to a man for years after his hands and

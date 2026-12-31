@@ -59,7 +59,7 @@ name: Draft check (world)
 #   (tools/gen2/order.py), playing time, the undrafted and late risers.
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
-run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }} ${{ inputs.tune }}"
+run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }}"
 on:
   workflow_dispatch:
     inputs:
@@ -69,7 +69,7 @@ on:
       check:
         description: "What to read"
         type: choice
-        options: [demand, production, growth, risers, undrafted, playing, careers, ageing, entry, quarterbacks, signing, young, misses, juniors, class]
+        options: [demand, production, growth, risers, undrafted, playing, careers, ageing, entry, quarterbacks, signing, young, misses, juniors]
         default: demand
       drafts:
         description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth, ageing)"
@@ -87,9 +87,6 @@ on:
       luck:
         description: "Other luck on the same world (growth): any number"
         default: "99"
-      tune:
-        description: "Trial sizes, NAME=VALUE ... (trial branch only)"
-        default: ""
       runs:
         description: "Finished growth runs to read, named (risers, undrafted, playing): a=123 b=456:open"
         default: ""
@@ -155,30 +152,8 @@ jobs:
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/risers.py "${arms[@]}" | tee risers.txt
           fi
           { echo '```'; cat risers.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-  # Trial only: sizes on whole classes, `runs` holding them as "name:A=1 B=2;...".
-  class:
-    if: inputs.check == 'class'
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-      - run: .github/scripts/make-room.sh
-      - uses: dtolnay/rust-toolchain@1.100.1
-      - uses: Swatinem/rust-cache@v2
-      - env:
-          CARGO_PROFILE_RELEASE_LTO: "off"
-          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
-        run: .github/scripts/compile_tools.sh -p afm-tools --bin open_class
-      - env:
-          RUNS: ${{ inputs.runs }}
-        run: |
-          IFS=';' read -ra all <<< "$RUNS"
-          for x in "${all[@]}"; do for seed in j1 j2 j3; do
-            echo "## ${x%%:*} $seed (${x#*:})"
-            AFM_TUNE="${x#*:}" target/release/open_class 250000 $seed juniors
-          done; done
   run:
-    if: ${{ !contains(fromJSON('["risers", "undrafted", "playing", "careers", "young", "misses", "juniors", "class"]'), inputs.check) }}
+    if: ${{ !contains(fromJSON('["risers", "undrafted", "playing", "careers", "young", "misses", "juniors"]'), inputs.check) }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
@@ -220,7 +195,6 @@ jobs:
           GAMES: ${{ inputs.games }}
           SEASONS: ${{ inputs.seasons }}
           AFM_LUCK: ${{ inputs.luck }}
-          AFM_TUNE: ${{ inputs.tune }}
         run: |
           f=$(realpath "$(ls out/*.afmworld | head -1)")
           if [ "$CHECK" = production ]; then

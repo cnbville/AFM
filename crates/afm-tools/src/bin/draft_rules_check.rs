@@ -27,7 +27,7 @@ fn main() {
     let t0 = Instant::now();
     let camp = a[1] == "camp";
     let path = if camp || a[1] == "trace" { &a[2] } else { &a[1] };
-    let mut w = afm_engine::save::read_world(Path::new(path)).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(path)).expect("read the world");
     eprintln!("read in {:.0} s, {:?}", t0.elapsed().as_secs_f64(), w.today);
     if camp {
         return camp_books(&w);

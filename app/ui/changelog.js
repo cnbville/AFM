@@ -17,6 +17,45 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1474", date: "30 Dec", title: "College staffs weigh who is ahead of a player before they move him",
+    notes: [
+      "College players in Open development careers now change position when it gets them on the field, all career long.",
+      "College coaches look at who is ahead of a player before they move him, so buried players get a new spot and starters stay put.",
+      "The moves keep coming in later seasons instead of drying up after five years.",
+      "Edge rushers no longer turn into slow, heavy receivers.",
+      "A player who moves keeps his weight that day, and his new position's program changes it over the years.",
+    ],
+  },
+  {
+    v: "0.2.1473", date: "30 Dec", title: "A new NFL expansion club starts with a normal cap; report on starters signed in March",
+    notes: [
+      "A new NFL expansion club now starts with a normal salary cap.",
+      "Before, it brought along two years of cap room from before it played, almost three times the cap.",
+      "It could outbid every other club in its first spring.",
+      "It now builds with the same cap as everyone else.",
+    ],
+  },
+  {
+    v: "0.2.1472", date: "30 Dec", title: "Pocket Presence wins you games",
+    notes: [
+      "A quarterback with real pocket presence now makes your offense better. Look for one if your line leaks.",
+      "He reads how long he has before the rush gets there, so he stays in a good pocket and moves only when he must.",
+      "He slips the man who gets to him far more often than a passer who panics.",
+      "He no longer throws plays away he still had time for.",
+      "A passer with poor pocket presence bails from men who aren't coming and gets caught by those who are.",
+    ],
+  },
+  {
+    v: "0.2.1470", date: "30 Dec", title: "NFL clubs find the room for good starters in March",
+    notes: [
+      "NFL free agency moves in March now. Clubs write contracts the way real ones do, so they can afford good starters in the first days instead of in May.",
+      "New long deals come with a big signing bonus and a small first-year salary, so they count about half their yearly price on this year's cap.",
+      "Clubs restructure contracts in March to make room for a starter they want.",
+      "Clubs look at next year's cap before they sign a long deal.",
+      "An agent's first offer to you is written the same way.",
+    ],
+  },
+  {
     v: "0.2.1468", date: "30 Dec", title: "College teams convert third downs more like real ones",
     notes: [
       "College offenses stay on the field longer. Coaches throw on third and long the way real ones do, and a surprise run there finally finds room.",
