@@ -34,6 +34,9 @@ LEVELS = ["HS", "FBS", "FCS", "Small", "NFL"]
 SPOTS = ["QB", "RB", "FB", "WR", "TE", "OT", "IOL", "EDGE", "DT", "LB", "CB", "S", "K", "P", "LS"]
 
 
+BODY = {"agility", "stamina", "balance", "jumping", "flexibility", "acceleration", "speed", "strength", "lowerBody"}
+
+
 def arms_of(names):
     out = {}
     for n in names:
@@ -161,6 +164,45 @@ def kinds(d, last):
     return out
 
 
+def by_spot(d, last):
+    """How good the men of each spot are at each level, the whole roster and
+    the ones who would start, and the nine numbers of the body."""
+    body = [k for k in d.columns[8:] if k in BODY]
+    out = {}
+    for y, tag in [(d.year.min(), "first"), (last, "last")]:
+        for (lv, s), g in d[(d.year == y) & (d.level != "HS")].groupby(["level", "pos"]):
+            if len(g) < 25:
+                continue
+            top = g.nlargest(max(len(g) * 2 // 5, 20), "overall")
+            out[f"{lv} {s}, {tag}"] = {"overall": g.overall.mean(), "best two fifths": top.overall.mean(), "the best tenth": g.overall.quantile(0.9),
+                                       "the best tenth's body": g[g.overall >= g.overall.quantile(0.9)][body].mean().mean(), "age": g.age.mean()}  # fmt: skip
+    return out
+
+
+def stars_grow(d, last):
+    """Where the four- and five-stars of 17 stand among everybody of their
+    age as they grow, and how many stars the best of 21 had."""
+    boys = d[(d.level == "HS") & d.age.between(17, 18)].sort_values("year").drop_duplicates("id", keep="last")
+    boys = boys[boys.year <= last - 4]
+    later = d[["id", "year", "overall", "level"]]
+    out = {}
+    for name, g in [("5 stars", boys[boys.stars == 5]), ("4 stars", boys[boys.stars == 4]), ("3 stars", boys[boys.stars == 3])]:
+        f = {"at 17": g.overall.mean()}
+        for k in range(1, 6):
+            j = g.merge(later.assign(year=later.year - k), on=["id", "year"], suffixes=("", "_n"))
+            f[f"{k} years on: overall"] = j.overall_n.mean()
+            f[f"{k} years on: at an FBS school or a pro, in 100"] = 100 * j.level_n.isin(["FBS", "NFL"]).sum() / max(len(g), 1)
+        out[name] = f
+    # The best 100 of 21 of each class: how many had four stars or five.
+    old = d[(d.age == 21) & (d.level != "HS")]
+    best = pd.concat([x.nlargest(100, "overall") for _, x in old[old.year == last].groupby("year")])
+    out["the best 100 of 21"] = {"five stars, in 100": 100 * (best.stars == 5).mean(), "four, in 100": 100 * (best.stars == 4).mean(),
+                                 "two or fewer, in 100": 100 * (best.stars <= 2).mean(), "overall": best.overall.mean()}  # fmt: skip
+    j = boys[boys.stars >= 4].merge(old[["id", "overall"]], on="id", suffixes=("", "_n"))
+    out["four and five stars, the order at 17 beside 21"] = {"rank correlation": j.groupby("pos").apply(lambda x: x.overall.corr(x.overall_n, method="spearman")).mean()}
+    return out
+
+
 def drafted(d, careers, first, last):
     """What became of recruits by stars and of each spot's four- and five-stars
     (HS boys on September 1 at 17), drafted by the class's fifth spring."""
@@ -201,6 +243,8 @@ def main(first, last, folders):
     if ratings:
         beside("a pro's skills by age (September to September, the 14 his spot has most of)", {n: ages(x) for n, x in ratings.items()}, arms)
         beside("how unlike each other men of one spot are", {n: kinds(x, last) for n, x in ratings.items()}, arms)
+        beside("each spot's level", {n: by_spot(x, last) for n, x in ratings.items()}, arms)
+        beside("recruits with stars as they grow", {n: stars_grow(x, last) for n, x in ratings.items()}, arms)
         beside("recruits with stars (real: 4 stars 24.4, first round 3.4; 5 stars 62.2 and 21.0)",
                {n: drafted(x, careers[n], first, last) for n, x in ratings.items() if n in careers}, arms)
 
