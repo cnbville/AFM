@@ -4,7 +4,7 @@ The question: PR 1723 read transfers at 36% to 37% of FBS rosters, real 27%. Is 
 
 ## The answer
 
-- **Today's share is at real.** The 36-37% was read in February, when most freshmen aren't on the roster yet, and set beside rosters of fall 2025. Read in September, as real rosters are, the world holds 29% to 30% in 2025 (real 28.1) and 30% in 2026 (real 30.9).
+- **Today's share is at real.** The 36-37% was read in February, when most freshmen aren't on the roster yet, and set beside rosters of fall 2025. Read in September, as real rosters are, the world holds 28% to 31% in 2025 (real 28.1) and 30% in 2026 (real 30.9).
 - **The years before 2021 were wrong**: 9% to 12% of a roster, real 3% to 6%. That is fixed.
 
 ## Why there were too many before 2021
