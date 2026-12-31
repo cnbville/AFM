@@ -83,6 +83,7 @@ pub mod live_talk;
 mod looks;
 pub mod memory;
 pub mod notebook;
+mod off_duty;
 #[cfg(test)]
 mod open_development_tests;
 pub mod papers;
@@ -217,6 +218,7 @@ impl Game {
     pub fn call(&mut self, cmd: &str, args: &Value) -> Reply {
         if let Some(w) = self.world.as_ref() {
             lane_ground_winter::guard(w, cmd)?;
+            off_duty::guard(w, cmd, args)?;
         }
         // A big action asks first (lane A1): without your yes it comes
         // back with its consequence, and nothing has happened.

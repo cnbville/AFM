@@ -1171,6 +1171,34 @@ fn waits_for_you(kind: Kind, suspended: bool) -> bool {
             && matches!(kind, Kind::Interview | Kind::Firing | Kind::Reference | Kind::Sitdown | Kind::Negotiation)
 }
 
+/// Whether `kind` stays yours while you're off the job: by the suspension's
+/// rules when you're barred, else by your doctor's orders'.
+fn stays_yours(w: &World, kind: Kind, suspended: bool) -> bool {
+    let nfl = matches!(w.seat_team(), Some((crate::calendar::Level::Nfl, _)));
+    if suspended { yours_when_suspended(kind, nfl) } else { yours_when_out(kind) }
+}
+
+/// Whether you can start a meeting of `kind` today: not while you're out on
+/// your doctor's orders or barred by your own suspension, unless it is one
+/// `cover` leaves yours. The error says why, and the day you can again.
+pub fn can_hold(w: &World, kind: Kind) -> Result<(), String> {
+    use crate::world::infractions::sitting;
+    let suspended = sitting::barred(w, w.today);
+    if !suspended && super::you::out_now(w).is_none() || stays_yours(w, kind, suspended) {
+        return Ok(());
+    }
+    let why = if suspended { "You're suspended" } else { "You're home on your doctor's orders" };
+    Err(match back_on_duty(w) {
+        Some(d) => format!("{why}. You can do this again on {}.", crate::calendar::date_text(d)),
+        None => format!("{why}. You can do this again once it's over."),
+    })
+}
+
+/// The first day you're back on the job, within a year and more.
+fn back_on_duty(w: &World) -> Option<crate::calendar::Date> {
+    (1..=400).map(|k| w.today.add(k)).find(|&d| !super::you::off_duty(w, d))
+}
+
 /// Out on your doctor's orders (coach life CL1) or barred by your own
 /// suspension (`sitting::barred`), today's meetings are your acting head
 /// coach's: he meets the press and runs the rest, and nobody holds it
@@ -1183,15 +1211,11 @@ pub(crate) fn cover(w: &mut World) {
     if sick.is_none() && !suspended {
         return;
     }
-    let nfl = matches!(w.seat_team(), Some((crate::calendar::Level::Nfl, _)));
-    let yours = |kind| {
-        if suspended { yours_when_suspended(kind, nfl) } else { yours_when_out(kind) }
-    };
     let due: Vec<(u32, Kind, Option<u16>)> = w
         .folk
         .scenes
         .iter()
-        .filter(|s| !s.done && s.date <= w.today && !yours(s.kind))
+        .filter(|s| !s.done && s.date <= w.today && !stays_yours(w, s.kind, suspended))
         .map(|s| (s.id, s.kind, s.minute))
         .collect();
     if due.is_empty() {
@@ -1209,7 +1233,7 @@ pub(crate) fn cover(w: &mut World) {
     let who = name.map_or_else(|| "your staff".to_string(), |n| format!("{n}, your acting head coach"));
     let back = match sick {
         Some(out) if !suspended => out.back,
-        _ => (1..=400).map(|k| w.today.add(k)).find(|&d| !super::you::off_duty(w, d)).unwrap_or(w.today.add(400)),
+        _ => back_on_duty(w).unwrap_or(w.today.add(400)),
     };
     for (id, kind, minute) in due {
         if waits_for_you(kind, suspended) {

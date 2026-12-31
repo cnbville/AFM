@@ -156,6 +156,7 @@ pub fn player(w: &World, id: u32) -> Vec<Value> {
     });
     out.push(mv("note", "Write a note"));
     out.push(mv("compare", "Compare"));
+    crate::off_duty::mark(w, &mut out);
     out
 }
 
@@ -447,7 +448,9 @@ fn school_moves(w: &World, k: usize, h: usize, own: bool, out: &mut Vec<Value>) 
 
 /// The moves for a coach (your assistants and the candidates for your openings).
 pub fn coach(w: &World, c: usize) -> Vec<Value> {
-    crate::lane_people::coach_moves(w, c)
+    let mut out = crate::lane_people::coach_moves(w, c);
+    crate::off_duty::mark(w, &mut out);
+    out
 }
 
 /// The moves for a team: a trade with another NFL club.
