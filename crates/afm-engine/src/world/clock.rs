@@ -669,6 +669,8 @@ fn office(w: &mut World, d: Date, y: &YearDates) {
         recruiting::enroll(w, false);
         // The freshmen are on campus: the entrants still shopping see them.
         recruiting::refresh_market(w);
+        // Summer school opened this morning: the new men choose too.
+        super::classes::enrolled(w, d);
     }
     // A senior in a state whose school year ends after that Monday (New
     // York, late June) comes the day after his last day of school, and

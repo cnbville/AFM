@@ -18,7 +18,7 @@ use crate::world::{World, WorldOptions};
 
 /// A tiny world in the 2025 league year with you as an NFL head coach and
 /// general manager (as `front_office.rs`).
-pub(super) fn nfl_world() -> (World, usize) {
+pub(crate) fn nfl_world() -> (World, usize) {
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
     let t = (0..w.clubs.len())
         .filter(|&t| crate::world::franchise::active_in(&w, t, w.year))

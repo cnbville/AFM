@@ -1114,6 +1114,7 @@ pub(crate) fn open(w: &mut World, s: &mut Scene) {
         Kind::Leaders => leaders(w, s, team),
         Kind::Trainer => trainer(w, s, team),
         Kind::Academic => academic(w, s, team),
+        Kind::FlightRisks if super::calm::is_page(s) => page_open(w, s, team),
         Kind::FlightRisks => flight_risks(w, s, team),
         Kind::Recruiting => recruiting(w, s, team),
         Kind::Booster => booster_open(w, s, team),
@@ -1179,12 +1180,28 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         }
         Kind::Booster => {
             if let Some(c) = booster_of(w, s, team) {
-                w.folk.mine.nudge(c.key(), -0.08);
-                s.outcome.push(format!("{} took the meeting with {who} instead of you, and noticed.", c.name));
+                if super::calm::waits(w) {
+                    s.outcome.push(format!("{who} had the first meeting with {}.", c.name));
+                } else {
+                    w.folk.mine.nudge(c.key(), -0.08);
+                    s.outcome.push(format!("{} took the meeting with {who} instead of you, and noticed.", c.name));
+                }
             }
         }
         Kind::Holdover => {
             s.outcome.push("You kept the holdover staff through spring for now; you can still let anyone go from the staff screen.".into());
+        }
+        // The calm month's page (`calm`): the men who asked have their talk
+        // with their position coach on its day.
+        Kind::FlightRisks if super::calm::is_page(s) => {
+            if s.c == super::calm::WELCOME {
+                for m in super::calm::men(w, s).into_iter().filter(|m| m.asked.is_none()) {
+                    if let Some(i) = super::person(w, m.id) {
+                        position_coach_word(w, i);
+                    }
+                }
+            }
+            s.outcome.push("Their position coaches talk to them.".into());
         }
         Kind::FlightRisks => {
             let n = w.folk.takeover.as_ref().map_or(0, |t| t.risks.len());
@@ -1212,7 +1229,8 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         Kind::OldCoach => {
             s.outcome.push("You never found the time to stop by his classroom. He noticed, and so did the people who still call him Coach.".into());
             if let Some(o) = w.folk.takeover.as_ref().and_then(|t| t.old_coach) {
-                w.folk.mine.nudge(super::coach_key(o), -0.1);
+                let cost = super::calm::waiting_cost(w, 0.1);
+                w.folk.mine.nudge(super::coach_key(o), -cost);
             }
         }
         Kind::Gm => {
@@ -3005,7 +3023,9 @@ fn academic(w: &mut World, s: &mut Scene, team: Team) {
 // ---------------------------------------------------------------------------
 // Items 7 and 8: who might leave, and the one-on-ones.
 
-fn flight_risks(w: &mut World, s: &mut Scene, team: Team) {
+/// Your staff's list of the men who could leave, the likeliest first: his
+/// place, how likely, and why.
+pub(crate) fn risk_list(w: &World, team: Team) -> Vec<(usize, f64, String)> {
     let roster = team.roster(w);
     let old = w.folk.takeover.as_ref().and_then(|t| t.old_coach);
     let mut risks: Vec<(usize, f64, String)> = Vec::new();
@@ -3057,6 +3077,33 @@ fn flight_risks(w: &mut World, s: &mut Scene, team: Team) {
     }
     risks.sort_by(|a, b| b.1.same_cmp(&a.1));
     risks.truncate(8);
+    risks
+}
+
+/// Files the list in your people log and the takeover file.
+fn keep_risks(w: &mut World, risks: &[(usize, f64, String)], srcname: &str) {
+    let list: Vec<(u32, String)> = risks.iter().map(|(i, _, why)| (w.people[*i].player.id, why.clone())).collect();
+    for (i, _, why) in risks {
+        super::note(w, "flight", srcname.to_string(), format!("{} could leave: {why}.", player_link(w, *i)), None);
+    }
+    if let Some(t) = w.folk.takeover.as_mut() {
+        t.risks = list;
+    }
+}
+
+/// The calm month's page of the men who may leave (`calm::men` draws it).
+fn page_open(w: &mut World, s: &mut Scene, team: Team) {
+    let (src, srcname) = report_source(w, team);
+    s.who.push(src);
+    if s.c == super::calm::WELCOME {
+        let risks = risk_list(w, team);
+        keep_risks(w, &risks, &srcname);
+    }
+    s.narrate(format!("{srcname} has the list ready."));
+}
+
+fn flight_risks(w: &mut World, s: &mut Scene, team: Team) {
+    let risks = risk_list(w, team);
     let (src, srcname) = report_source(w, team);
     s.who.push(src);
     s.narrate(format!(
@@ -3091,13 +3138,7 @@ fn flight_risks(w: &mut World, s: &mut Scene, team: Team) {
             ],
         });
     }
-    let list: Vec<(u32, String)> = risks.iter().map(|(i, _, why)| (w.people[*i].player.id, why.clone())).collect();
-    for (i, _, why) in &risks {
-        super::note(w, "flight", srcname.clone(), format!("{} could leave: {why}.", player_link(w, *i)), None);
-    }
-    if let Some(t) = w.folk.takeover.as_mut() {
-        t.risks = list;
-    }
+    keep_risks(w, &risks, &srcname);
     s.docs.push(doc);
     if risks.is_empty() {
         s.narrate(
@@ -3122,24 +3163,30 @@ fn flight_risks(w: &mut World, s: &mut Scene, team: Team) {
     }
 }
 
+/// A one-on-one with a man on your staff's list, the `k`th you set: two a
+/// day from tomorrow.
+pub(crate) fn risk_talk(w: &mut World, team: Team, k: usize, id: u32, why: &str) -> bool {
+    let Some(i) = super::person(w, id) else { return false };
+    let d = day_at(w.today, 1 + k as i32 / 2);
+    let title = format!("One-on-one with {}", w.people[i].name);
+    let mut sc = Scene::new(Kind::OneOnOne, d, title);
+    sc.a = id as u64;
+    sc.place = "Your office".into();
+    sc.team = Some(team);
+    // The reason on your staff's list carries into the talk (talk facts
+    // lane L9, item 21).
+    super::talks::exit_reason(w, &mut sc, i, Some(why));
+    scene::add(w, sc);
+    true
+}
+
 fn flight_answer(w: &mut World, s: &mut Scene, team: Team, code: u32) {
     let risks = w.folk.takeover.as_ref().map(|t| t.risks.clone()).unwrap_or_default();
     match code {
         81 => {
             let mut n = 0;
             for (k, (id, why)) in risks.iter().take(5).enumerate() {
-                let Some(i) = super::person(w, *id) else { continue };
-                let d = day_at(w.today, 1 + k as i32 / 2);
-                let title = format!("One-on-one with {}", w.people[i].name);
-                let mut sc = Scene::new(Kind::OneOnOne, d, title);
-                sc.a = *id as u64;
-                sc.place = "Your office".into();
-                sc.team = Some(team);
-                // The reason on your staff's list carries into the talk
-                // (talk facts lane L9, item 21).
-                super::talks::exit_reason(w, &mut sc, i, Some(why));
-                scene::add(w, sc);
-                n += 1;
+                n += risk_talk(w, team, k, *id, why) as usize;
             }
             s.outcome.push(format!("{n} one-on-ones are on your calendar this week."));
         }

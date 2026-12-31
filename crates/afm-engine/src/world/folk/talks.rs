@@ -5923,7 +5923,9 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
                 by = cover_words(covering(w, position_coach_now(w, i))).1;
                 super::bonds::staff_talk(w, id, position_coach_now(w, i));
                 let rel = position_coach_rel(w, i);
-                let d = hand_step(rel);
+                // In your first month a man who gets his position coach
+                // first doesn't hold it against you (`calm`).
+                let d = if super::calm::waits(w) { hand_step(rel).max(0.0) } else { hand_step(rel) };
                 w.people[i].trust = (w.people[i].trust + d * 0.5).clamp(0.0, 1.0);
                 mood_event(w, id, Reason::StaffWord, d);
                 // He came to say he's leaving: the coach does what you
@@ -5943,7 +5945,11 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
             s.outcome.push(if spoke {
                 format!("{by} finished the talk for you.")
             } else {
-                format!("{by} talked to him instead. It's not the same as hearing it from you.")
+                if super::calm::waits(w) {
+                    format!("{by} talked to him.")
+                } else {
+                    format!("{by} talked to him instead. It's not the same as hearing it from you.")
+                }
             });
             match aim {
                 Some((Aim::Keep, _)) => s.outcome.push(format!("{by} asked him to stay.")),
@@ -5960,9 +5966,14 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         Kind::TeamMeeting | Kind::Parents | Kind::Holdover => super::takeover::hand(w, s),
         Kind::ParentCall => {
             s.handed = Some("your staff".into());
-            s.outcome.push("Your staff returned the call. The parent wanted you.".into());
+            s.outcome.push(if super::calm::waits(w) {
+                "Your staff returned the call.".into()
+            } else {
+                "Your staff returned the call. The parent wanted you.".into()
+            });
             if let Some(i) = super::person(w, s.a as u32) {
-                w.people[i].trust = (w.people[i].trust - 0.01).max(0.0);
+                let cost = super::calm::waiting_cost(w, 0.01);
+                w.people[i].trust = (w.people[i].trust - cost).max(0.0);
             }
         }
         _ => {
@@ -6008,7 +6019,8 @@ pub(crate) fn hand_one(w: &World, s: &Scene) -> Option<HandOne> {
     let by = cover_words(covering(w, adviser)).1;
     let rel = adviser.and_then(|c| crate::world::staff_read::coach_read(w, c, "relationships"));
     let (lo, hi) = crate::world::staff_read::ends(crate::world::ten::Attr::Relationships, rel).unwrap_or((9.0, 9.0));
-    let (a, b) = (hand_step(lo), hand_step(hi));
+    let floor = if super::calm::waits(w) { 0.0 } else { f32::MIN };
+    let (a, b) = (hand_step(lo).max(floor), hand_step(hi).max(floor));
     Some(HandOne {
         adviser,
         by,

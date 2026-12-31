@@ -36,31 +36,31 @@ fn rest(g: &mut Game, him: u32) -> u32 {
 }
 
 /// The first coach on your staff under you.
-fn coach(g: &Game) -> u64 {
+pub(super) fn coach(g: &Game) -> u64 {
     let w = g.world.as_ref().unwrap();
     facts::assistants(w, Team::seat(w).unwrap())[0].0 as u64
 }
 
-fn say(g: &mut Game, id: u32, text: &str) -> Value {
+pub(super) fn say(g: &mut Game, id: u32, text: &str) -> Value {
     let t = ok(g, "people_say", json!({ "id": id, "text": text }))["ticket"].as_u64().unwrap();
     finish(g, t)
 }
 
 /// The meeting's own answer, as the ear gives it: its tag on the card.
-fn call(tag: &str) -> Value {
+pub(super) fn call(tag: &str) -> Value {
     let mut a = act("do", your_call::CALL, "none", "");
     a["value"] = json!(tag);
     a
 }
 
 /// An answer's tag on the card.
-fn tag(g: &Game, id: u32, code: u32) -> String {
+pub(super) fn tag(g: &Game, id: u32, code: u32) -> String {
     let s = scene_of(g, id);
     let at = your_call::listed(&s).iter().position(|p| p.code == code).expect("on offer");
     format!("a{}", at + 1)
 }
 
-fn card(g: &Game, id: u32) -> String {
+pub(super) fn card(g: &Game, id: u32) -> String {
     let w = g.world.as_ref().unwrap();
     let s = scene_of(g, id);
     let room = super::room_of(w, &s);
@@ -334,13 +334,33 @@ fn real_staff_ideas() {
             &[(&["Send him to me tomorrow."], 400), (&["You stay on him, you know him better."], 401)],
         ),
     ];
-    // Every line AFM_TIMES times (once unless set), a few talks at a time.
+    let mut all: Vec<Line> = Vec::new();
+    for (name, kind, c, lines) in sets {
+        for &(talk, want) in lines {
+            let open = move |g: &mut Game, him: u32| staff_meeting(g, him, kind, c);
+            all.push(Line { name, talk, want, open: Box::new(open) });
+        }
+    }
+    replay(&raw, &all);
+}
+
+/// Opens a meeting on the test world, about this man of yours.
+type Opens = Box<dyn Fn(&mut Game, u32) -> u32 + Sync>;
+
+/// One talk of a replay: what you type, line by line, and the answer the
+/// last line gives (0: none).
+pub(super) struct Line {
+    pub name: &'static str,
+    pub talk: &'static [&'static str],
+    pub want: u32,
+    pub open: Opens,
+}
+
+/// Plays every line AFM_TIMES times (once unless set), a few talks at a
+/// time, and counts the ones that came to the answer they give.
+pub(super) fn replay(raw: &str, lines: &[Line]) {
     let times: usize = std::env::var("AFM_TIMES").ok().and_then(|x| x.parse().ok()).unwrap_or(1);
-    let all: Vec<_> = sets
-        .iter()
-        .flat_map(|&(name, kind, c, lines)| lines.iter().map(move |&(talk, want)| (name, kind, c, talk, want)))
-        .flat_map(|x| std::iter::repeat_n(x, times))
-        .collect();
+    let all: Vec<&Line> = lines.iter().flat_map(|x| std::iter::repeat_n(x, times)).collect();
     let (next, right) = (std::sync::atomic::AtomicUsize::new(0), std::sync::atomic::AtomicUsize::new(0));
     std::thread::scope(|sc| {
         for _ in 0..6 {
@@ -348,7 +368,7 @@ fn real_staff_ideas() {
                 while let Some((at, x)) = Some(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
                     .and_then(|k| all.get(k).map(|x| (k, x)))
                 {
-                    let (out, fits) = one_real(&raw, at, *x);
+                    let (out, fits) = one_real(raw, at, x);
                     println!("{out}   {}\n", if fits { "RIGHT" } else { "WRONG" });
                     right.fetch_add(usize::from(fits), std::sync::atomic::Ordering::Relaxed);
                 }
@@ -358,11 +378,33 @@ fn real_staff_ideas() {
     println!("{} of {} right", right.into_inner(), all.len());
 }
 
+/// A staff meeting of the replay, set up as the world would have it.
+fn staff_meeting(g: &mut Game, him: u32, kind: Kind, c: i64) -> u32 {
+    use afm_engine::game::sim::InjuryKind;
+    let w = g.world.as_mut().unwrap();
+    let i = folk::person(w, him).unwrap();
+    if kind == Kind::FlightRisks {
+        (w.people[i].mood, w.people[i].stars, w.people[i].cal.lean) = (-0.9, 4, 0.4);
+    }
+    let (a, b) = match (kind, c) {
+        (Kind::StaffMeeting | Kind::Holdover, _) => (coach(g), 0),
+        (Kind::Proposal, 1) => (coach(g), (him as u64) << 32 | older(g, i) as u64),
+        (Kind::Proposal, _) => {
+            // Back from a hamstring that isn't sound yet.
+            let (from, back) = (w.today.add(-20), w.today.add(-2));
+            let heal = afm_engine::training::seat::Healing { kind: InjuryKind::Hamstring, from, back, again: false };
+            w.training.healing.insert(him, heal);
+            (0, him as u64)
+        }
+        _ => (him as u64, 0),
+    };
+    meeting(g, kind, a, b, c)
+}
+
 /// One of the replay's talks: what was heard and said, and whether the
 /// last line came to the answer it gives.
-fn one_real(raw: &str, at: usize, (name, kind, c, talk, want): (&str, Kind, i64, &[&str], u32)) -> (String, bool) {
+fn one_real(raw: &str, at: usize, line: &Line) -> (String, bool) {
     use afm_ai::{Key, Model, Real};
-    use afm_engine::game::sim::InjuryKind;
     use std::sync::{Arc, Mutex};
     /// The real model, keeping the ear's acts, on other rules if you set
     /// them.
@@ -393,24 +435,8 @@ fn one_real(raw: &str, at: usize, (name, kind, c, talk, want): (&str, Kind, i64,
     let heard = Arc::new(Mutex::new(String::new()));
     let real = if proxy { real.with_proxy_from_env() } else { real };
     g.ai.use_real_for_tests(Arc::new(Heard(real, rules, heard.clone())));
-    let w = g.world.as_mut().unwrap();
-    let i = folk::person(w, him).unwrap();
-    if kind == Kind::FlightRisks {
-        (w.people[i].mood, w.people[i].stars, w.people[i].cal.lean) = (-0.9, 4, 0.4);
-    }
-    let (a, b) = match (kind, c) {
-        (Kind::StaffMeeting | Kind::Holdover, _) => (coach(&g), 0),
-        (Kind::Proposal, 1) => (coach(&g), (him as u64) << 32 | older(&mut g, i) as u64),
-        (Kind::Proposal, _) => {
-            // Back from a hamstring that isn't sound yet.
-            let (from, back) = (w.today.add(-20), w.today.add(-2));
-            let heal = afm_engine::training::seat::Healing { kind: InjuryKind::Hamstring, from, back, again: false };
-            w.training.healing.insert(him, heal);
-            (0, him as u64)
-        }
-        _ => (him as u64, 0),
-    };
-    let id = meeting(&mut g, kind, a, b, c);
+    let Line { name, talk, want, .. } = *line;
+    let id = (line.open)(&mut g, him);
     let label = your_call::listed(&scene_of(&g, id)).into_iter().find(|p| p.code == want).map(your_call::words);
     let mut out = format!("== {name}: {talk:?}, wants {label:?}\n");
     if your_call::listed(&scene_of(&g, id)).is_empty() {

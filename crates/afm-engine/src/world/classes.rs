@@ -32,6 +32,7 @@
 //! - **What gets him back** (`heed`): his head coach's class rule, a warning
 //!   or a punishment for skipping, as far as he listens to him, and his own
 //!   word that he'll go (`training::word`), as far as he keeps it.
+//! - **Summer school** (`summer`): who takes classes in June and July, and why.
 //!
 //! - **High schoolers keep the same record** with their own numbers, in
 //!   their state's school year (`school`).
@@ -41,6 +42,7 @@
 
 pub mod heed;
 pub mod school;
+pub mod summer;
 #[cfg(test)]
 mod tests;
 
@@ -110,6 +112,8 @@ pub struct Going {
     pub help: f32,
     /// Summer school's sessions he signed up for, a bit each (`summer`).
     pub sessions: u8,
+    /// Why he is in summer school.
+    pub why: summer::Why,
 }
 
 impl Going {
@@ -223,10 +227,18 @@ pub(crate) fn week(w: &mut World, monday: Date) {
     let held = grades::held_ids(w);
     // College summer school starts while some states' schools are still in.
     match grades::session_on(monday) {
-        Some(k) => summer(w, monday, k, &homes),
+        Some(k) => summer::monday(w, monday, k, &homes),
         None => college(w, monday, &homes, &held),
     }
     school::week(w, monday, &homes, &held);
+}
+
+/// Summer enrollment, once the new men are on campus: summer school opened
+/// that Monday morning, so they choose too.
+pub(crate) fn enrolled(w: &mut World, monday: Date) {
+    let Some(k) = grades::session_on(monday) else { return };
+    let homes = crate::training::hours::homes(w, monday);
+    summer::monday(w, monday, k, &homes);
 }
 
 /// Every college man's.
@@ -301,65 +313,8 @@ fn college(w: &mut World, monday: Date, homes: &HashMap<u32, f64>, held: &[u32])
 /// The draw behind a day of class he skips.
 const SKIPS: u64 = 0x00C1_A700;
 
-/// Monday in session `k` of summer school: the men who gave their head coach
-/// their word to go (`training::word`). Each signs up on a session's first
-/// day or doesn't, and one who did goes to class or skips it as in any term,
-/// on the same record. A man who only has to make up hours or his GPA takes
-/// his classes as before (`grades::summer`) and keeps no record.
-fn summer(w: &mut World, monday: Date, k: u8, homes: &HashMap<u32, f64>) {
-    let sworn = crate::training::word::summer_men(w, monday);
-    if sworn.is_empty() {
-        return;
-    }
-    let season = monday.year() - 1;
-    let seed = grades::term_seed(w, season, TermKind::Summer);
-    let week = (monday.0 as u64 & 0xFFFF) << 8;
-    let sup = grades::supports(w);
-    let firm = heed::Firm::all(w);
-    for i in sworn {
-        let p = &w.people[i];
-        let (Stage::College, Some(c)) = (p.stage, p.college) else { continue };
-        let last = p.cal.going.filter(|g| i32::from(g.season) == season && g.kind == TermKind::Summer);
-        let mut g = last.unwrap_or(Going {
-            season: season as i16,
-            kind: TermKind::Summer,
-            told: p.cal.going.and_then(|g| g.told).map(|t| heed::Told { days: 0, missed: 0, ..t }),
-            ..Going::default()
-        });
-        if g.monday == monday {
-            continue;
-        }
-        if monday == grades::session(monday.year(), k).0 && crate::training::word::signs_up(w, i, monday) {
-            g.sessions |= 1 << k;
-        }
-        let before = if g.monday.days_to(monday) == 7 { g.class[0] } else { 0 };
-        (g.monday, g.class, g.hall) = (monday, [0, before], [0, 0]);
-        if g.sessions & (1 << k) != 0 {
-            let id = u64::from(p.player.id);
-            g.pull = heed::pull(w, &firm, p, monday).0 as f32;
-            w.people[i].cal.going = Some(g);
-            let p = &w.people[i];
-            let home = homes.get(&p.player.id).copied().unwrap_or(0.0);
-            let mut ch = chance(p, USUAL * makeup(p), home, false, f64::from(g.pull), seed);
-            if grades::lost(p, sup.get(c).map_or(0.5, |s| s[0]), false, seed) {
-                ch.now = STOPPED;
-            }
-            for day in 0..WEEK {
-                if key_uniform(seed ^ week << 16 ^ u64::from(day) ^ SKIPS, id) < ch.now {
-                    g.class[0] |= 1 << day;
-                }
-            }
-            let missed = g.class[0].count_ones() as u8;
-            g.days = g.days.saturating_add(WEEK);
-            g.missed = g.missed.saturating_add(missed);
-            g.over += (f64::from(missed) - f64::from(WEEK) * ch.usual) as f32;
-        }
-        w.people[i].cal.going = Some(g);
-    }
-}
-
 /// How many of the summer sessions at the end of academic year `season` he
-/// signed up for on his word.
+/// signed up for.
 pub(super) fn summer_sessions(p: &Person, season: i32) -> u8 {
     in_term(p, season, TermKind::Summer).map_or(0, |g| g.sessions.count_ones() as u8)
 }

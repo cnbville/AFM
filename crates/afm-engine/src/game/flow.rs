@@ -324,6 +324,10 @@ const KICK_COVER: [f64; 3] = [0.6, 0.3, 0.1];
 /// bench runs out of men who can (40 and over play the same games).
 /// Proposed, not confirmed.
 const KICK_UNIT_STARTER: f64 = 30.0;
+/// How far a man who gave his word to play special teams goes ahead of a
+/// backup as good at it: his coach asked for him by name (proposed, not
+/// confirmed).
+const KICK_UNIT_WORD: f64 = 15.0;
 
 /// The play clock after an administrative stoppage such as a penalty,
 /// from the ready signal (40 seconds otherwise, from the end of the play).
@@ -713,6 +717,10 @@ pub struct GameResult {
 pub const BACK_A: f64 = 3.0;
 pub const BACK_B: f64 = 5.0;
 pub const BACK_TOUGH: f64 = 0.1;
+/// The log odds a man's word to play hurt adds to the staff's call to send
+/// him back in, for each point of his chance to stay in it adds: he argues
+/// for it (at most 0.15, so 0.6; proposed, not confirmed).
+const GRIT_BACK: f64 = 4.0;
 pub const OFF_BASE: f64 = 3.0;
 pub const OFF_WEEKS: f64 = 40.0;
 pub const CHECK_OFF: f64 = 8.0;
@@ -1370,7 +1378,7 @@ impl<'a> Side<'a> {
                         + KICK_COVER[1] * p.a(Attr::Tackling)
                         + KICK_COVER[2] * p.a(Attr::BlockShedding)
                 };
-                skill - if self.starts(i) { KICK_UNIT_STARTER } else { 0.0 }
+                skill + self.unit_lean(i)
             })
             .collect();
         pool.sort_by(|&a, &b| score[b].same_cmp(&score[a]));
@@ -1737,12 +1745,16 @@ impl<'a> Side<'a> {
     fn gunners(&self, used: &mut Vec<usize>) -> Vec<usize> {
         let score = |i: usize| {
             let p = &self.team.players[i];
-            0.5 * super::roster::deep_speed(p) + 0.3 * p.a(Attr::Release) + 0.2 * p.a(Attr::Strength)
+            0.5 * super::roster::deep_speed(p)
+                + 0.3 * p.a(Attr::Release)
+                + 0.2 * p.a(Attr::Strength)
+                + if p.units { KICK_UNIT_WORD } else { 0.0 }
         };
+        let theirs = |i: usize| !self.starts(i) || self.team.players[i].units;
         let mut pool: Vec<usize> = [Position::WR, Position::CB, Position::S]
             .iter()
             .flat_map(|&pos| self.depth.list(pos).iter().copied())
-            .filter(|&i| !self.out[i] && !used.contains(&i) && !self.benched[i] && !self.held(i) && !self.starts(i))
+            .filter(|&i| !self.out[i] && !used.contains(&i) && !self.benched[i] && !self.held(i) && theirs(i))
             .collect();
         pool.sort_by(|&a, &b| score(b).same_cmp(&score(a)));
         pool.dedup();
@@ -1863,6 +1875,16 @@ impl<'a> Side<'a> {
         m
     }
 
+    /// What a man's place on the team is worth to a kick unit's pick: a
+    /// starter is kept off, one who gave his word to play them comes first.
+    fn unit_lean(&self, i: usize) -> f64 {
+        match () {
+            _ if self.team.players[i].units => KICK_UNIT_WORD,
+            _ if self.starts(i) => -KICK_UNIT_STARTER,
+            _ => 0.0,
+        }
+    }
+
     /// The `n` who cover a kick best among these positions' men
     /// (`KICK_COVER`, a starter only when the backups are far worse, as on
     /// kickoffs), for a punt team's spot more than one position plays.
@@ -1872,7 +1894,7 @@ impl<'a> Side<'a> {
             KICK_COVER[0] * p.a(Attr::Speed)
                 + KICK_COVER[1] * p.a(Attr::Tackling)
                 + KICK_COVER[2] * p.a(Attr::BlockShedding)
-                - if self.starts(i) { KICK_UNIT_STARTER } else { 0.0 }
+                + self.unit_lean(i)
         };
         let mut pool: Vec<usize> = from
             .iter()
@@ -1900,8 +1922,9 @@ impl<'a> Side<'a> {
             .copied()
             .filter(|&i| !self.out[i] && !used.contains(&i) && !self.benched[i] && !self.held(i))
             .collect();
+        let (sworn, list): (Vec<usize>, Vec<usize>) = list.iter().partition(|&&i| self.team.players[i].units);
         let (starters, backups): (Vec<usize>, Vec<usize>) = list.iter().partition(|&&i| self.starts(i));
-        let out: Vec<usize> = backups.into_iter().chain(starters).take(n).collect();
+        let out: Vec<usize> = sworn.into_iter().chain(backups).chain(starters).take(n).collect();
         if out.len() < n {
             return self.pick(pos, n, used);
         }
@@ -9846,6 +9869,8 @@ impl<'a> Game<'a> {
                 inj.again = Some(before);
             }
             let tough = self.sides[team].team.players[inj.p].trait20(Attr::Toughness, level);
+            // His word to his coach to play hurt.
+            let word = self.sides[team].team.players[inj.p].grit as f64;
             let staff = self.sides[team].team.medical as f64;
             let day = stakes[team];
             let w = inj.weeks;
@@ -9867,14 +9892,17 @@ impl<'a> Game<'a> {
                 }
                 InjuryKind::Acl | InjuryKind::Achilles | InjuryKind::Fracture => {}
                 _ => {
-                    if self.rng.chance(sideline::play_on(w, tough, day, staff)) {
+                    if self.rng.chance((sideline::play_on(w, tough, day, staff) + word).min(0.95)) {
                         inj.plays_on = true;
                     } else {
                         // The staff's read of how long it will keep him out:
                         // as likely too long as too short, closer the better
                         // its trainers and doctors (no MRI on a sideline).
                         let read = w * self.rng.log_normal(sideline::read_spread(level, staff));
-                        if self.rng.chance(sideline::logistic(sideline::back_logit(read, tough, day))) {
+                        if self
+                            .rng
+                            .chance(sideline::logistic(sideline::back_logit(read, tough, day) + GRIT_BACK * word))
+                        {
                             off = Some(1.0 + self.exp(OFF_BASE + OFF_WEEKS * read));
                         }
                     }
