@@ -8,6 +8,48 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1515 (31 Dec, shipped): college red zone throws: routes run to the goal line (PR #1786), your word to a star (PR #1789), summer classes take hours from a player's own football (PR #1790), and 2 more
+**TLDR:** 5 changes ship together. Throwing near the goal line is as hard as in real football now, so the good quarterbacks stand out there. When your star asks for something and you say yes, it now counts. It goes on your promises, and he remembers whether you kept it. Plus 3 more below.
+- College red zone throws: routes run to the goal line (PR #1786): Throwing near the goal line is as hard as in real football now, so the good quarterbacks stand out there.
+- Receivers run their routes to the goal line instead of stopping a few yards short of it. (PR #1786)
+- Coaches call more plays into the end zone, and more bootlegs that get the quarterback on the move. (PR #1786)
+- Quarterbacks scramble around more near the goal and throw the ball away when nobody is open. (PR #1786)
+- A few more drives end in a field goal, close to the real rate in college and the NFL. (PR #1786)
+- Your word to a star (PR #1789): When your star asks for something and you say yes, it now counts. It goes on your promises, and he remembers whether you kept it.
+- What he asks for fits his job: a receiver wants the ball, a quarterback wants to change plays at the line, a linebacker wants to blitz, a benched star wants his job back. (PR #1789)
+- You see what a yes holds you to before you say it, and whether it breaks a promise to someone else. (PR #1789)
+- It shows with your other promises, with how it stands and the day it's judged. Keep it or break it, his trust moves with it. (PR #1789)
+- Your game plan stays as it was. You make it happen, or turn on the setting beside the promise. (PR #1789)
+- Two promises on how you use one player now both stand. The newer one used to erase the other. (PR #1789)
+- Summer classes take hours from a player's own football (PR #1790): Summer school now takes real hours from a college player's week. Players in class give up some of their own film and extra work, and players with a free summer pull a little ahead.
+- A summer class takes about 30 hours a week, most of it from free time and some of it from football. (PR #1790)
+- Driven players protect their football. Players who coast let it go first. (PR #1790)
+- The weight room isn't touched, and it works the same for every college team. (PR #1790)
+- His School tab says how many hours his classes take. In Open development his own hours on the Development tab show the reason. (PR #1790)
+- Extensions count from day one (PR #1757): Extending your stars now works against the cap the way it does in the real NFL. The bonus starts counting the day you sign, and a big deal leaves room in the year you do it.
+- A new extension spreads its signing bonus from this season on, not from next year. (PR #1757)
+- Your player's current salary can turn into bonus with the deal, so his cap number can drop the day he signs. (PR #1757)
+- New: an option bonus. Pay most of next year's salary as a bonus next spring, so the cap spreads it out. (PR #1757)
+- Other clubs use the same tools to keep their stars when the cap is tight. (PR #1757)
+- Later years of an extension carry less, so your future books look healthier. (PR #1757)
+- Teams weigh how a man works when they pick who stays (PR #1793): Hard work now earns roster spots. When two players are close, college staffs and NFL clubs keep the one who puts in the work every day.
+- NFL clubs weigh how a man works when they cut to 53, pick the practice squad and fill open squad places. (PR #1793)
+- College staffs give a hard worker more patience, and less to a man who coasts, before they move on from him. (PR #1793)
+- It only decides between players who are close: talent and starters are safe. (PR #1793)
+- Your staff tells you when a man's work made the call, in its roster report and on the Cutdown screen. (PR #1793)
+- Your own staff goes by what your people have found out about him. (PR #1793)
+- Look at: your quarterback's snaps inside the 20 in the play log. (PR #1786) the next time a star closes your office door, read the line under the yes, then open your promises on the People page. (PR #1789) a player in summer school in June, on his School tab. (PR #1790)
+- Docs and tooling merged too, no game change: Report: middling NFL starters through spring 2029 (PR #1798).
+
+## 0.2.1510 (31 Dec, shipped): take a captaincy away for misconduct (PR #1784)
+**TLDR:** You can now take a captaincy away from a player who broke the rules or got arrested, for one game or the season. He, his friends and the whole locker room react to how fair it was.
+- When you rule on a captain, his captaincy is on the table too, alone or with a benching or suspension. (PR #1784)
+- The game first tells you what it would come to, and only your next choice does it. (PR #1784)
+- Take it over something small and you lose trust with him and the room. (PR #1784)
+- He can earn it back with four clean weeks. His fellow captains may come and ask you for him. (PR #1784)
+- Other head coaches do it too, about as rarely as real ones. (PR #1784)
+- Look at: a discipline meeting with one of your captains, and Your rulings on the Rules tab. (PR #1784)
+
 ## 0.2.1509 (31 Dec, shipped): college coaches switch positions more in standard careers (PR #1788), NFL clubs draft each position like real ones (PR #1773), missed class can cost credit (PR #1781), and 2 more
 **TLDR:** 5 changes ship together. College coaches in standard careers now move players to new positions about as often as real ones, and your own staff tells you whom it moved. A man stuck behind better players gets a new chance. NFL clubs now draft each position about as often as real clubs do, so more receivers hear their name called. Your draft board is lined up the same way. Plus 3 more below.
 - College coaches switch positions more in standard careers (PR #1788): College coaches in standard careers now move players to new positions about as often as real ones, and your own staff tells you whom it moved. A man stuck behind better players gets a new chance.

@@ -9533,6 +9533,21 @@
   "title": "Pay cuts count",
   "tldr": "Ask a player or a coach to take less money, and when he agrees his deal really changes. Try it on a veteran who makes more than he's worth."
  },
+ "1757": {
+  "auto": false,
+  "bullets": [
+   "A new extension spreads its signing bonus from this season on, not from next year.",
+   "Your player's current salary can turn into bonus with the deal, so his cap number can drop the day he signs.",
+   "New: an option bonus. Pay most of next year's salary as a bonus next spring, so the cap spreads it out.",
+   "Other clubs use the same tools to keep their stars when the cap is tight.",
+   "Later years of an extension carry less, so your future books look healthier."
+  ],
+  "h": "b16ed5fc033e",
+  "look": "Front office, Contracts, offer an extension to a starter in his last year.",
+  "players": true,
+  "title": "Extensions count from day one",
+  "tldr": "Extending your stars now works against the cap the way it does in the real NFL. The bonus starts counting the day you sign, and a big deal leaves room in the year you do it."
+ },
  "1758": {
   "auto": false,
   "bullets": [
@@ -9818,6 +9833,21 @@
   "title": "Missed class can cost credit",
   "tldr": "High schoolers who miss too much class can lose credit for it, and you hear about it while there is still time to help. Check your boys' School tab."
  },
+ "1784": {
+  "auto": false,
+  "bullets": [
+   "When you rule on a captain, his captaincy is on the table too, alone or with a benching or suspension.",
+   "The game first tells you what it would come to, and only your next choice does it.",
+   "Take it over something small and you lose trust with him and the room.",
+   "He can earn it back with four clean weeks. His fellow captains may come and ask you for him.",
+   "Other head coaches do it too, about as rarely as real ones."
+  ],
+  "h": "ec0760ec64a9",
+  "look": "a discipline meeting with one of your captains, and Your rulings on the Rules tab.",
+  "players": true,
+  "title": "Take a captaincy away for misconduct",
+  "tldr": "You can now take a captaincy away from a player who broke the rules or got arrested, for one game or the season. He, his friends and the whole locker room react to how fair it was."
+ },
  "1785": {
   "auto": false,
   "bullets": [
@@ -9830,6 +9860,20 @@
   "players": true,
   "title": "Quicker answers during live games",
   "tldr": "When you call plays yourself, the game gets to the next snap a little faster, most of all late in the game."
+ },
+ "1786": {
+  "auto": false,
+  "bullets": [
+   "Receivers run their routes to the goal line instead of stopping a few yards short of it.",
+   "Coaches call more plays into the end zone, and more bootlegs that get the quarterback on the move.",
+   "Quarterbacks scramble around more near the goal and throw the ball away when nobody is open.",
+   "A few more drives end in a field goal, close to the real rate in college and the NFL."
+  ],
+  "h": "1bb3a0b8173d",
+  "look": "your quarterback's snaps inside the 20 in the play log.",
+  "players": true,
+  "title": "College red zone throws: routes run to the goal line",
+  "tldr": "Throwing near the goal line is as hard as in real football now, so the good quarterbacks stand out there."
  },
  "1787": {
   "auto": false,
@@ -9859,6 +9903,50 @@
   "title": "College coaches switch positions more in standard careers",
   "tldr": "College coaches in standard careers now move players to new positions about as often as real ones, and your own staff tells you whom it moved. A man stuck behind better players gets a new chance."
  },
+ "1789": {
+  "auto": false,
+  "bullets": [
+   "What he asks for fits his job: a receiver wants the ball, a quarterback wants to change plays at the line, a linebacker wants to blitz, a benched star wants his job back.",
+   "You see what a yes holds you to before you say it, and whether it breaks a promise to someone else.",
+   "It shows with your other promises, with how it stands and the day it's judged. Keep it or break it, his trust moves with it.",
+   "Your game plan stays as it was. You make it happen, or turn on the setting beside the promise.",
+   "Two promises on how you use one player now both stand. The newer one used to erase the other."
+  ],
+  "h": "413808ae900f",
+  "look": "the next time a star closes your office door, read the line under the yes, then open your promises on the People page.",
+  "players": true,
+  "title": "Your word to a star",
+  "tldr": "When your star asks for something and you say yes, it now counts. It goes on your promises, and he remembers whether you kept it."
+ },
+ "1790": {
+  "auto": false,
+  "bullets": [
+   "A summer class takes about 30 hours a week, most of it from free time and some of it from football.",
+   "Driven players protect their football. Players who coast let it go first.",
+   "The weight room isn't touched, and it works the same for every college team.",
+   "His School tab says how many hours his classes take. In Open development his own hours on the Development tab show the reason."
+  ],
+  "h": "f5c4b6f4bb05",
+  "look": "a player in summer school in June, on his School tab.",
+  "players": true,
+  "title": "Summer classes take hours from a player's own football",
+  "tldr": "Summer school now takes real hours from a college player's week. Players in class give up some of their own film and extra work, and players with a free summer pull a little ahead."
+ },
+ "1793": {
+  "auto": false,
+  "bullets": [
+   "NFL clubs weigh how a man works when they cut to 53, pick the practice squad and fill open squad places.",
+   "College staffs give a hard worker more patience, and less to a man who coasts, before they move on from him.",
+   "It only decides between players who are close: talent and starters are safe.",
+   "Your staff tells you when a man's work made the call, in its roster report and on the Cutdown screen.",
+   "Your own staff goes by what your people have found out about him."
+  ],
+  "h": "86c5f110fc6b",
+  "look": "the Staff says column on the Cutdown screen (rest on the pill for the reason), or your college staff's roster report before the portal opens.",
+  "players": true,
+  "title": "Teams weigh how a man works when they pick who stays",
+  "tldr": "Hard work now earns roster spots. When two players are close, college staffs and NFL clubs keep the one who puts in the work every day."
+ },
  "1796": {
   "auto": false,
   "bullets": [
@@ -9873,6 +9961,15 @@
   "players": true,
   "title": "Answer the NCAA in your own words",
   "tldr": "When your compliance director or an investigator needs an answer, you can now simply say it. One card shows what it does, and nothing happens until you confirm."
+ },
+ "1798": {
+  "auto": false,
+  "bullets": [],
+  "h": "a081fae33c79",
+  "look": "",
+  "players": false,
+  "title": "Report: middling NFL starters through spring 2029",
+  "tldr": ""
  },
  "318": {
   "auto": true,

@@ -17,6 +17,28 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1515", date: "31 Dec", title: "Teams weigh how a man works when they pick who stays and 4 more",
+    notes: [
+      "Throwing near the goal line is as hard as in real football now, so the good quarterbacks stand out there.",
+      "Receivers run their routes to the goal line instead of stopping a few yards short of it.",
+      "Coaches call more plays into the end zone, and more bootlegs that get the quarterback on the move.",
+      "Quarterbacks scramble around more near the goal and throw the ball away when nobody is open.",
+      "A few more drives end in a field goal, close to the real rate in college and the NFL.",
+      "When your star asks for something and you say yes, it now counts. It goes on your promises, and he remembers whether you kept it.",
+    ],
+  },
+  {
+    v: "0.2.1510", date: "31 Dec", title: "Take a captaincy away for misconduct",
+    notes: [
+      "You can now take a captaincy away from a player who broke the rules or got arrested, for one game or the season. He, his friends and the whole locker room react to how fair it was.",
+      "When you rule on a captain, his captaincy is on the table too, alone or with a benching or suspension.",
+      "The game first tells you what it would come to, and only your next choice does it.",
+      "Take it over something small and you lose trust with him and the room.",
+      "He can earn it back with four clean weeks. His fellow captains may come and ask you for him.",
+      "Other head coaches do it too, about as rarely as real ones.",
+    ],
+  },
+  {
     v: "0.2.1509", date: "31 Dec", title: "Answer the NCAA in your own words and 4 more",
     notes: [
       "College coaches in standard careers now move players to new positions about as often as real ones, and your own staff tells you whom it moved. A man stuck behind better players gets a new chance.",
