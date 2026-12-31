@@ -1078,6 +1078,11 @@ fn discipline(w: &World, id: u32, out: &mut Vec<String>) {
             Response::Reinstate => "the coach took you back before your case was settled".into(),
             Response::Wait => "the coach let you keep playing while your case runs".into(),
         };
+        let did = match r.captain {
+            0 => did,
+            crate::world::folk::captain::taken::FOR_A_GAME => format!("{did}, and took your captaincy for a game"),
+            _ => format!("{did}, and took your captaincy away"),
+        };
         let when = upper_first(&when(w, r.date));
         out.push(match r.over {
             // Taken back is no new break of the rule.

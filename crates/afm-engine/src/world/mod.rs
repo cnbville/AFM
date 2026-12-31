@@ -1604,6 +1604,21 @@ pub struct CalendarLog {
     pub hs_taken_back: u32,
     pub hs_no_contests: u32,
     pub hs_grade_outs: u32,
+    /// High schoolers and class credit (`classes::school::credit`): past
+    /// what they may miss, let off by the committee, lost credit, won some
+    /// back, sat for it, and seniors who didn't graduate with their class.
+    #[serde(default)]
+    pub hs_credit_over: u32,
+    #[serde(default)]
+    pub hs_credit_let: u32,
+    #[serde(default)]
+    pub hs_credit_lost: u32,
+    #[serde(default)]
+    pub hs_credit_back: u32,
+    #[serde(default)]
+    pub hs_credit_outs: u32,
+    #[serde(default)]
+    pub hs_not_graduated: u32,
     pub hs_homecomings: u32,
     pub hs_senior_nights: u32,
     pub hs_all_state: u32,

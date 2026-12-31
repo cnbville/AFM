@@ -434,6 +434,9 @@ fn asked() -> Vec<String> {
     for k in ["cleared", "guilty"] {
         v.push(format!("rules.court.{k}"));
     }
+    for k in ["owns", "hurt", "angry"] {
+        v.push(format!("rules.captain.{k}"));
+    }
     // Your own lines (lane L12, own_lines_run.txt): the moves and answers on
     // a point, the moves on a subject and the pitch, each asked by the code.
     v.extend(YOUR_PARTS.iter().map(|k| k.to_string()));

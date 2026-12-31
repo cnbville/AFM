@@ -565,6 +565,10 @@ pub(crate) fn happens(w: &mut World, i: usize, kind: Kind, d: Date) -> bool {
                     super::note(w, "rules", from, text, None);
                 }
             }
+            // A captain at another school may lose that too.
+            if kind.police() && !r.dismissed {
+                super::captain::taken::ai(w, t, i, i32::from(m.games), true);
+            }
         }
     }
     w.folk.offfield.matters.insert(id, m);

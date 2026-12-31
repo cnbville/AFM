@@ -1939,6 +1939,10 @@ pub(crate) fn pro_arrests_day(w: &mut World, d: Date) {
             let who = pro::describe(w, i);
             market::post(w, d, team, Some(i), Loudness::Medium, Kind::News, format!("{who}: {}.", kind.words()));
         }
+        // His head coach may take his captaincy over it.
+        if let Some(t) = team {
+            super::folk::captain::taken::ai_arrest(w, t, i, kind);
+        }
     }
 }
 

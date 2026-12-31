@@ -497,6 +497,9 @@ pub fn free_on(w: &World, d: Date) -> Result<(), String> {
     if life::out_on(w, d).is_some() {
         return Err("You're off your feet on your doctor's orders that day.".into());
     }
+    if crate::world::infractions::sitting::barred(w, d) {
+        return Err("You're suspended that day.".into());
+    }
     if d.month() == 7 {
         return Err("Nobody is on campus in July.".into());
     }
@@ -1206,6 +1209,9 @@ fn blocked(w: &World, d: Date) -> Option<String> {
     let t = club(w).ok()?;
     if life::out_on(w, d).is_some() {
         return Some("you're off your feet on your doctor's orders".into());
+    }
+    if crate::world::infractions::sitting::barred(w, d) {
+        return Some("you're suspended".into());
     }
     let playing = !fall(d) && crate::world::plans::upcoming(w).iter().any(|g| g.date.add(-7) <= d && d <= g.date);
     if playing {

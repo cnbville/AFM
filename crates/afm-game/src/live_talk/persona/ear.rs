@@ -71,6 +71,25 @@ pub fn schema_waiting() -> Value {
     form.clone()
 }
 
+/// The same call where the answers can't be taken back (a broken rule, an
+/// NCAA case): the answer's field asks for every answer the line could mean
+/// and marks one he only hints at, so a line that leaves it open brings a
+/// question back and never a card (`your_call::careful_answer`). One field
+/// and not three: the form is at the size the API takes, and one more field
+/// had it refused ("The compiled grammar is too large").
+pub fn request_careful(body: &str) -> Call {
+    static FORM: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    let form = FORM.get_or_init(|| {
+        let mut v = schema_waiting();
+        v["properties"]["meeting_answer"] = text_field(ANSWER_CAREFUL);
+        v
+    });
+    request(body).schema(form.clone())
+}
+
+/// What the form asks for the answer where it can't be taken back.
+const ANSWER_CAREFUL: &str = "which of the answers this meeting waits on (listed on the card) the coach's line gives, by tag only. These answers can't be taken back, so take nothing for granted. One tag (a2) only when his own words settle it, in whatever words he puts it: anyone in the room could repeat what he decided. An answer the card marks as breaking a rule stands alone only when he says to do that very thing: to keep it from them, to make the stories match, to say something false, to refuse. A soft or sideways way of putting it (keep it in the family, everybody use his head, make this work, we need one voice) could as well be meant honestly, so give its tag and the tag of the honest answer beside it (a1, a4). Every tag a fair listener could think he means when his words fit two or more: that he'll take care of it, that they'll do what's right, that he wants it over with, none of these says which. A question mark after the tag (a4?) when he only hints at it, or it takes a guess. Advice, a warning or a mood is no answer. Empty when he gives none: a question, weighing it out loud, not remembering, putting it off, or talk about something else.";
+
 /// What the form asks for the answer.
 const ANSWER: &str = "which of the answers this meeting waits on (listed on the card) the coach's line gives, in whatever words he puts it: its tag and its words as the card lists them (a2: ...). A plain yes or no to what the listener asked or proposed is one of them, and so is an order, a ruling, or saying what he'll do. The one closest to what he said, read against all of them. Empty when the line settles none: a question, weighing it out loud, putting it off, or talk about something else.";
 

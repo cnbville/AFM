@@ -45,11 +45,24 @@ pub struct DraftScale {
     /// The scale's grade in the middle of rounds 1-2, 3-4 and 5-7: how much
     /// of his position's value a man's place on the board pays.
     rounds: [f64; 3],
+    /// What the class was lined up on: a club lines its own reads up on the
+    /// same ([`DraftScale::lined_up`]).
+    #[serde(default)]
+    depths: Depths,
     /// The combined draft grade's prices (`grade::prices`): his number is
     /// where men with his grade at his position really go, so his position's
     /// value is in it already.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     priced: Option<super::grade::prices::Prices>,
+}
+
+/// The depths a class is lined up on: the picks of a draft at full size and
+/// of this one, and each position's share of the places clubs have to fill.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+struct Depths {
+    full: usize,
+    picks: usize,
+    demand: [f64; POSITION_COUNT],
 }
 
 impl DraftScale {
@@ -59,7 +72,7 @@ impl DraftScale {
         if super::grade::on(w) {
             return Self::priced(w);
         }
-        Self::on(class, super::recruiting::full_draft(w, picks), picks, &crate::league::demand(&w.nfl))
+        Self::on(class, super::recruiting::full_draft(w, picks), picks, &super::pro::demand(w))
     }
 
     /// [`DraftScale::of`] on a given demand, `full` the picks of a draft at
@@ -72,7 +85,12 @@ impl DraftScale {
             let k = (share * picks as f64).round() as usize;
             all.get(k.clamp(1, all.len().max(1)) - 1).copied().unwrap_or(0.0)
         };
-        DraftScale { align, rounds: [at(0.125), at(0.375), at(0.75)], priced: None }
+        DraftScale {
+            align,
+            rounds: [at(0.125), at(0.375), at(0.75)],
+            depths: Depths { full, picks, demand: *demand },
+            priced: None,
+        }
     }
 
     /// The combined draft grade's scale: its prices as they stand today.
@@ -86,9 +104,15 @@ impl DraftScale {
         if super::grade::on(w) { Self::priced(w) } else { Self::bare() }
     }
 
+    /// The same scale for one club's own reads of the class.
+    pub(crate) fn lined_up(&self, reads: &[(Position, f64)]) -> PositionAligner {
+        let d = &self.depths;
+        PositionAligner::for_draft(reads, d.full, &d.demand, d.picks)
+    }
+
     fn bare() -> Self {
         let align = PositionAligner::for_draft(&[], 0, &[0.0; POSITION_COUNT], 0);
-        DraftScale { align, rounds: [0.0; 3], priced: None }
+        DraftScale { align, rounds: [0.0; 3], depths: Depths::default(), priced: None }
     }
 
     /// His grade on the scale: every position level at the depth clubs

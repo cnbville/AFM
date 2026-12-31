@@ -506,7 +506,7 @@ pub fn day(w: &World) -> [Place; 6] {
     use super::you::Night;
     let Some((level, _)) = w.seat_team() else { return [Place::Home; 6] };
     let d = w.local_now().date;
-    if super::you::out_on(w, d).is_some() {
+    if super::you::off_duty(w, d) {
         return [Place::Home, Place::Home, Place::Home, Place::Home, Place::Home, Place::Phone];
     }
     let night = super::you::tonight(w);

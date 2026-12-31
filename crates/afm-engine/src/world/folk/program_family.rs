@@ -190,10 +190,10 @@ pub fn share(warmth: f32, home_pull: f32, say: f32) -> f32 {
 
 /// The official visits to the program you run that came today (`kids`,
 /// person indices): dinner at your house the weekend's night, kept for his
-/// decision, and one line in your inbox. On your doctor's orders, your
-/// staff hosts them.
+/// decision, and one line in your inbox. On your doctor's orders or
+/// suspended, your staff hosts them.
 pub(crate) fn dinners(w: &mut World, d: Date, j: usize, kids: &[usize]) {
-    if kids.is_empty() || super::you::out_now(w).is_some() || yp::people(w).is_none() {
+    if kids.is_empty() || super::you::off_duty(w, w.today) || yp::people(w).is_none() {
         return;
     }
     let Some(her) = at_home(w) else { return };
@@ -304,7 +304,7 @@ fn homesick(w: &World, i: usize) -> bool {
 /// eat (a scene; left, the staff take them home with them).
 fn table_scene(w: &mut World, d: Date) {
     let Some(t) = table_team(w, d) else { return };
-    if super::you::out_now(w).is_some() {
+    if super::you::off_duty(w, w.today) {
         return;
     }
     let n = guests(w, t).len();
@@ -325,8 +325,8 @@ fn table_night(w: &mut World, d: Date) {
     let Some(t) = table_team(w, d) else { return };
     let year = w.year;
     let mut pick = store(w).and_then(|s| s.table).filter(|x| x.0 == year).map_or(1, |x| x.1);
-    // Out on your doctor's orders: your staff have them.
-    if pick == 0 && super::you::out_now(w).is_some() {
+    // Out on your doctor's orders or suspended: your staff have them.
+    if pick == 0 && super::you::off_duty(w, w.today) {
         pick = 1;
     }
     let list = guests(w, t);

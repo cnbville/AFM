@@ -55,7 +55,11 @@
 //!   or handed on, the room votes.
 //! - Out of season nobody votes: the place waits for the next camp.
 //!
+//! A captaincy taken away for misconduct is `taken`.
+//!
 //! Every size here is Claude's (proposed, not confirmed).
+
+pub mod taken;
 
 use super::scene::{self, Kind, Scene, Who};
 use super::talks::{PromiseKind, PromiseTo, Reason};
@@ -194,6 +198,9 @@ pub fn likely(w: &World, i: usize) -> f64 {
     let Some(crate::world::people::RoomRead { votes, strict, n }) = crate::world::people::room_read(w, team) else {
         return 0.5;
     };
+    if taken::barred(w, i) {
+        return 0.35;
+    }
     if strict {
         return 0.9;
     }
@@ -230,7 +237,9 @@ pub(crate) fn name(w: &mut World, team: Team, votes: &[(usize, f64)], strict: bo
     let n = captains.len();
     let last = season_end(w, team);
     for (k, i) in open_promises(w, team) {
-        if captains.contains(&i) {
+        // One who lost it over what he did and hasn't earned it back is
+        // released or broken by its verdict, never named over the room.
+        if captains.contains(&i) || taken::barred(w, i) {
             continue;
         }
         let p = w.folk.promises[k].clone();
@@ -316,7 +325,7 @@ pub fn verdict(w: &World, p: &super::talks::Promise, i: usize) -> super::promise
     let named = Team::seat(w).is_some_and(|t| t.roster(w).contains(&i) && is_captain(w, t, i));
     if named {
         Verdict::Kept
-    } else if super::promise::cond_now(w, i, p) == Some(false) {
+    } else if super::promise::cond_now(w, i, p) == Some(false) || taken::fair(w, w.people[i].player.id) {
         Verdict::Released(0.0)
     } else {
         Verdict::Broken(1.0)
@@ -496,7 +505,8 @@ fn full(team: Team) -> usize {
 
 /// The places open on a team whose season ends on `last`.
 fn short(w: &World, team: Team, last: Date) -> usize {
-    full(team).saturating_sub(list(w, team).iter().filter(|&&i| lost(w, i, last).is_none()).count())
+    let here = list(w, team).iter().filter(|&&i| lost(w, i, last).is_none()).count();
+    full(team).saturating_sub(here + taken::held(w, team))
 }
 
 /// His side of the ball: offense, defense, or neither (a specialist).
@@ -522,7 +532,7 @@ fn bare(w: &World, team: Team, last: Date) -> Option<bool> {
 fn order(w: &World, team: Team, last: Date, strict: bool, ballots: bool) -> Vec<usize> {
     let caps = list(w, team);
     let mut v = people::room_vote(w, team, strict, ballots);
-    v.retain(|&i| !caps.contains(&i) && !left(w, team, i) && plays(w, team, i, last));
+    v.retain(|&i| !caps.contains(&i) && !left(w, team, i) && plays(w, team, i, last) && !taken::barred(w, i));
     if let Some(o) = bare(w, team, last) {
         v.sort_by_key(|&i| side(w, i) != Some(o));
     }
@@ -535,6 +545,7 @@ fn seat_one(w: &mut World, team: Team, i: usize) {
     let Some(v) = list_mut(w, team) else { return };
     v.push(i);
     let id = w.people[i].player.id;
+    w.folk.taken.retain(|t| t.id != id);
     super::talks::mood_event(w, id, Reason::Room, NAMED_MOOD);
     if Team::seat(w) == Some(team) {
         let due = open_promises(w, team).into_iter().filter(|x| x.1 == i).map(|x| x.0).collect();
@@ -567,7 +578,8 @@ fn vote_day(w: &mut World, team: Team) {
         return;
     }
     let last = season_end(w, team);
-    let mut men: Vec<usize> = votes.iter().map(|x| x.0).filter(|&i| plays(w, team, i, last)).take(full(team)).collect();
+    let can = |i: usize| plays(w, team, i, last) && !taken::barred(w, i);
+    let mut men: Vec<usize> = votes.iter().map(|x| x.0).filter(|&i| can(i)).take(full(team)).collect();
     let yours = Team::seat(w) == Some(team);
     if yours {
         name(w, team, &votes, pick, &mut men);
@@ -652,6 +664,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         w.folk.captains = Book { team: mine, ..Default::default() };
     }
     wait_for_vote(w);
+    taken::day(w, d);
     // The schedule is read only while camps are on.
     let camp = d > w.dates.fall_camp && d <= w.dates.fbs_regular_end;
     let opens = if camp { openers(w) } else { Vec::new() };
@@ -700,13 +713,23 @@ pub(crate) fn day(w: &mut World, d: Date) {
         let places = short(w, team, last);
         if mine != Some(team) {
             let pick = strict(w, team);
-            fill(w, team, last, pick, places);
+            // It plays on without a man who lost it for misconduct, unless a
+            // side of the ball has nobody left.
+            let quiet = if bare(w, team, last).is_some() { 0 } else { taken::quiet(w, team) };
+            fill(w, team, last, pick, places.saturating_sub(quiet));
         } else if places > w.folk.captains.open && !w.folk.scenes.iter().any(|s| s.kind == Kind::Captains && !s.done) {
             let mut s = Scene::new(Kind::Captains, d, "The room is a captain short");
             s.place = "Your office".into();
             s.team = Some(team);
             s.his_ask = true;
             scene::add(w, s);
+        }
+    }
+    // Your captains ask for a man who has earned his place back.
+    if let Some(team) = mine {
+        let meets = if matches!(team, Team::Nfl(_)) { Weekday::Wed } else { Weekday::Mon };
+        if d.weekday() == meets && !w.folk.scenes.iter().any(|s| s.kind == Kind::Captains && !s.done) {
+            taken::asks(w, team, d);
         }
     }
 }
@@ -734,7 +757,8 @@ fn offer(w: &World, team: Team, last: Date) -> Vec<(usize, Vec<usize>, usize)> {
     let v = order(w, team, last, false, false);
     let mut out: Vec<usize> = v.iter().copied().take(OFFERED).collect();
     for (_, i) in open_promises(w, team) {
-        if !out.contains(&i) && !list(w, team).contains(&i) && !left(w, team, i) && lost(w, i, last).is_none() {
+        let free = !list(w, team).contains(&i) && !taken::barred(w, i);
+        if free && !out.contains(&i) && !left(w, team, i) && lost(w, i, last).is_none() {
             out.push(i);
         }
     }
@@ -795,6 +819,9 @@ fn choices(w: &World, s: &mut Scene, team: Team, last: Date) {
 /// A captain at your door: who is gone, who the room looks to, and your
 /// choices.
 pub(crate) fn meet(w: &mut World, s: &mut Scene) {
+    if s.b == taken::ASKS {
+        return taken::meet(w, s);
+    }
     let Some((team, last, n)) = yours(w, s) else {
         s.outcome.push("The captains are all here: nothing to settle.".into());
         s.end();
@@ -840,6 +867,9 @@ pub(crate) fn meet(w: &mut World, s: &mut Scene) {
 }
 
 pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32) {
+    if s.b == taken::ASKS {
+        return taken::answer_ask(w, s, code);
+    }
     let Some((team, last, n)) = yours(w, s) else {
         s.outcome.push("The captains are all here: nothing to settle.".into());
         s.end();
@@ -906,6 +936,9 @@ fn vote(w: &mut World, s: &mut Scene, team: Team, last: Date, n: usize) {
 
 /// You didn't hold it: the room votes.
 pub(crate) fn hand(w: &mut World, s: &mut Scene) {
+    if s.b == taken::ASKS {
+        return taken::hand(w, s);
+    }
     s.handed = Some("the room".into());
     if let Some((team, last, n)) = yours(w, s) {
         vote(w, s, team, last, n);
