@@ -74,7 +74,7 @@ fn ball(w: &World, p: &Person, yours: bool, looks: &[Kind], f: &FileRead) -> Lin
         return Line::nobody();
     }
     let sure = file::sure_words(r.sd);
-    let band = words::band_at(super::effort::over_usual(w, p, f.now.0, r.centre));
+    let band = words::band_at(super::usual::over_usual(w, p, f.now.0, Attr::Motor, r.centre));
     let said = if sure == "unsure" { first_look(band) } else { away(pos)[band] };
     let films = looks.iter().filter(|k| k.family() == super::FAMILY_FILM && **k != Kind::Numbers).count();
     let source = if yours {
