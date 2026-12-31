@@ -8712,12 +8712,12 @@ Every size is proposed, not confirmed.
 
 ("Before" is with the open-field speed change of the same day, which had already taken about 2 yards off a college tight end's.) FCS screens sit within half a yard of FBS ones, a tight end's off a fake a yard longer. They are called as often as real ones: 3.3 of 100 NFL dropbacks to backs (real 3.3) and 0.95 to tight ends (1.05).
 
-**Games** (12 leagues of 600 games on the same men, before and after; sure to about ±0.25 points):
+**Games** (12 leagues of 1,000 games a level, beside the open-field speed change's own baseline of the same day, `docs/engine-baseline.md`; on the same men the difference is sure to about 0.25 points):
 
 | | NFL | FBS | FCS | High school |
 |---|---|---|---|---|
-| Points a team game | 21.8 to 21.2 (real 22.5) | 26.5 to 25.9 (27.0) | 26.7 to 26.2 | 24.3 to 24.0 |
-| Yards a pass | 6.79 to 6.63 (7.09) | 6.98 to 6.83 (7.29) | 6.83 to 6.69 | 6.94 to 6.75 |
+| Points a team game | 22.3 to 21.6 (real 22.5) | 26.8 to 26.3 (27.0) | 27.2 to 26.8 (26.3) | 25.1 to 24.7 (25.2) |
+| Yards a pass | 6.82 to 6.68 (7.09) | 7.01 to 6.87 (7.29) | 6.86 to 6.75 (7.04) | 6.99 to 6.82 (7.85) |
 
 Completions, sacks, interceptions and yards a carry did not move at the NFL and FBS. The half point was the screens' extra yards, which had made up for passes that gain too little everywhere else.
 
