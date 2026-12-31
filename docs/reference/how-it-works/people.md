@@ -142,7 +142,7 @@ College followers and honors in fame (the college followings retune) checked ove
 
 The You page (coach life CS1: `lane_core/life.rs`, and `you::stress_why`, `ahead`, `week_ahead`) added over main 0813060 on 2026-12-08, before it merged.
 
-Captains' places that open in season (`folk/captain.rs`, `day`; `people::room_vote`) added over main a3e35dc on 2026-12-23, before it merged.
+Captains' places that open in season (`folk/captain.rs`, `day`; `people::room_vote`) added over main a3e35dc on 2026-12-23, before it merged. Only men who play the season named captains (`folk::captain::plays`) over main 6b4fbc5 on 2026-12-30.
 
 Paths are relative to `crates/afm-engine/src/`. Nearly every size here is marked in code as Claude's (proposed, not confirmed).
 
@@ -338,6 +338,7 @@ Before this (2026-12-23) only college head coaches sat down with unhappy players
   - Under a strict head coach (discipline ≥ 14), who picks his own: leadership + 0.5 x professionalism + 2 x standing before his role + 3 x his role (he picks among the men he plays).
   - Otherwise: leadership + 0.3 x ego + 3 x standing.
   - Plus noise with sd 1.5.
+- **Only men who play the season are named** (`folk::captain::plays`, 2026-12-30): the vote passes over a man short at the spring term's check, an academic redshirt or a transfer sitting out his year (`season::sits_fall`, the same three the chart reads), a man cut, one hurt or shut down past the last scheduled game, and one off the team or with 6 games or more still to sit (`offfield::LONG`; an NFL ban of 6 or more). A short injury or suspension keeps nobody off. Before, camp's vote asked only his year in school, so rooms named men who couldn't play that fall (on a small world, about 1 captain in 25). Real rooms name the men they play behind. The same rule picks a man for a place that opens in season.
 - **Your room keeps your captain promises** when it votes (`folk::captain::name`, below, "Captain promises"): a man you promised it whom the vote left out is named beside the men it voted, so your room can have 5 (college) or 7 (NFL) captains.
 - **A place that opens in season** (`folk::captain::day`, every morning in office hours, 2026-12-23): before it the list was set at camp and nothing looked again, so by December 100 captains had left their teams and were still listed.
   - A man who left comes off the list the next morning, all year: off the roster, out of football, and in college in the portal, cut or dismissed (`captain::left`).
@@ -589,6 +590,7 @@ The design is `docs/design/custom-promises.md`, sections 8 and 12 (Cain agreed 2
 - **Who can be promised**: a man on your college or NFL roster (`captain::open`). The ear reads it as promise kind `captain` (`live_talk::say::PROMISE_KINDS`; the persona ear's rules: said as a future thing; telling a man who already is one that he is, or to lead as one, is no promise). A high school or another league's team names no captains in the world, so it isn't a promise there.
 - **When**: due the day your room next names captains (`captain::next_naming`: college fall camp, the NFL's veterans report; next year's once this year's is past) plus `GRACE` (14 days) for a room that never voted. `people::settle_room` calls `captain::name` before it stores the captains and `captain::named` after, which judges every open captain promise to a man on the roster that day (`promise::judge` reads `captain::verdict`).
 - **The vote keeps it**: the room votes as always (`people::vote_score`, unchanged). Voted in, it's kept.
+- **A promised man who can't play the season** isn't voted; you still name him beside the four or six, and the log says the room passed over him.
 - **Else you name him** beside the men it voted (a head coach has the last say on his captains): kept, and the room sees it. Your name with the room drops `OVER_ROOM` (0.02) for each man the room put ahead of him who isn't a captain, at most `PASSED_MAX` (6; a college first-year the room can't vote counts 6). The first `FELT` (3) of them lose `PASSED_TRUST` (0.02) trust and `PASSED_MOOD` (-0.03) mood (`Reason::Room`). A head coach who picks his own (discipline 14 or more, `people::STRICT`) pays half: his room expects his picks. Your people log says who he passed.
 - **Its setting off** (the agenda's promise plan, `people_promise_plan`, `usage::set_off` now takes a captain promise): you let the vote stand. Voted in, kept; else broken, at the usual cost (`talks::settle`).
 - **A condition** (`promise::cond_now`: his grades, his conduct, his weight, a stat line on this window's games): missed by the day, you aren't bound and don't name him over the vote; released (no cost) unless the vote named him anyway.
