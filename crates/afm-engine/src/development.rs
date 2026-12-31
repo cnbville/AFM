@@ -1746,7 +1746,10 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             if key.fades_with_body() || unrelated(position, key, false) {
                 continue;
             }
-            let moved = (own + pro_knack(player, key) + luck) * 1.7 * craft_open(position, player.longevity, key, age);
+            let moved = (own + pro_knack(player, key) + luck)
+                * 1.7
+                * by_craft
+                * craft_open(position, player.longevity, key, age);
             for (set, share) in [(&mut player.ceilings, 1.0), (&mut player.attributes, 0.8)] {
                 set.set(key, clamp(set.get(key) + moved * share, MIN_RATING, RATING_BOUND));
             }
