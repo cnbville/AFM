@@ -1401,7 +1401,8 @@ fn own_json(w: &World, i: usize, own: &hours::Own) -> Value {
     json!({
         "hours": tenth(own.hours()),
         "typical": own.typical,
-        "learns": ((own.worth() - 1.0) * 100.0).round(),
+        "learns": ((hours::teaches(&w.people[i].player, own) - 1.0) * 100.0).round(),
+        "college": w.people[i].stage == Stage::College,
         "why": why,
     })
 }
