@@ -1088,7 +1088,18 @@ fn stand_in(frame: &Frame, line: &str) -> Value {
     // "Promise me you'll work on your upper body", "you'll go to class": he
     // says yes to it.
     let sworn = low.contains("promise")
-        && ["work on", "class", "tutor", "study hall", "summer school"].iter().any(|x| low.contains(x));
+        && [
+            "work on",
+            "class",
+            "tutor",
+            "study hall",
+            "summer school",
+            "special teams",
+            "play through",
+            "report to camp",
+        ]
+        .iter()
+        .any(|x| low.contains(x));
     let v = json!({
         "line": if decision.is_null() { "Yes, Coach. I hear you." } else { "Alright, Coach. I'm staying." },
         "note": "He talked straight with me.",
