@@ -1037,6 +1037,8 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
                 super::qb_job::apply(w, super::stories::TeamKey::College(me as u32), &mut t);
                 // The parts still healing (engine gaps item 17).
                 w.training.mark_weak(&mut t, date);
+                // His word to you: special teams, playing hurt.
+                crate::training::word::field::mark(w, &mut t, date);
                 w.battered.mark(&mut t, date);
                 t
             };
@@ -5281,6 +5283,8 @@ pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSe
         super::qb_job::apply(w, super::stories::TeamKey::College(me as u32), &mut t);
         // The parts still healing (engine gaps item 17), as `play_day`.
         w.training.mark_weak(&mut t, date);
+        // His word to you: special teams, playing hurt.
+        crate::training::word::field::mark(w, &mut t, date);
         w.battered.mark(&mut t, date);
         t
     };

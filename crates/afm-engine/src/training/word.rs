@@ -39,6 +39,8 @@
 //!   the session's first day or doesn't (`signs_up`), goes or skips on the
 //!   same attendance record, and the hours and grades go on his transcript
 //!   (`grades::summer`). It ends the day they are in (`summer_home`).
+//! - **So are three things he does with the team** (2026-12-31): playing
+//!   special teams, playing hurt and being there for camp (`field`).
 //!
 //! Every size here is proposed, not confirmed.
 
@@ -146,6 +148,12 @@ pub enum On {
     Hall,
     /// Summer school: the sessions still to come the day he said it.
     Summer,
+    /// Playing special teams (`field`).
+    Units,
+    /// Playing on when he is hurt, once the medical staff lets him.
+    Hurt,
+    /// Being there for the voluntary weeks and reporting to camp.
+    Report,
 }
 
 /// How it ended.
@@ -187,6 +195,11 @@ pub struct Word {
     /// Your staff told you he was letting it slide.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub warned: bool,
+    /// What he does in the week under way, before it is on the sheet: its
+    /// Monday (for playing hurt, the game the medical staff ruled on), done
+    /// and owed (`field`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ahead: Option<(Date, u8, u8)>,
     /// How it ended, the day and his number then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub end: Option<(End, Date, Option<u16>)>,
@@ -259,6 +272,9 @@ impl Word {
     pub fn closed_why(&self) -> &'static str {
         match self.on {
             On::Summer => "his university had him suspended for the summer",
+            On::Units => "there were too few games left",
+            On::Hurt if self.warned => "your medical staff never let him",
+            On::Hurt => "it never came up",
             x if x.school() => "there was too little school left in it",
             _ => "he was hurt too long",
         }
@@ -288,6 +304,12 @@ impl On {
         matches!(self, On::Class | On::Tutor | On::Hall | On::Summer)
     }
 
+    /// Something he does with the team, not work of his own: his spot on
+    /// the units, playing hurt, being there (`field`).
+    pub fn with_team(self) -> bool {
+        matches!(self, On::Units | On::Hurt | On::Report)
+    }
+
     /// The sessions he owes in a full week, where he does them on his own.
     fn weekly(self) -> u8 {
         if self == On::Tutor { TUTOR_WEEK } else { SESSIONS }
@@ -310,6 +332,9 @@ impl On {
             On::Tutor => format!("see a tutor for {his} classes"),
             On::Hall => format!("put in {his} study hall hours"),
             On::Summer => "go to summer school".into(),
+            On::Units => "play special teams".into(),
+            On::Hurt => format!("play hurt when the medical staff lets {}", if his == "your" { "you" } else { "him" }),
+            On::Report => "be there for the voluntary weeks and report to camp".into(),
         }
     }
 
@@ -328,6 +353,9 @@ impl On {
             On::Summer => "days of summer class".into(),
             On::Tutor => "tutoring sessions".into(),
             On::Hall => "study halls".into(),
+            On::Units => "special teams periods".into(),
+            On::Hurt => "games played hurt".into(),
+            On::Report => "voluntary weeks and report days".into(),
         }
     }
 
@@ -337,6 +365,8 @@ impl On {
             On::Skill(a) if !learning::teachable(a) => "strength",
             On::Weight(_) => "strength",
             On::Class | On::Tutor | On::Hall | On::Summer => "academic staff",
+            On::Units => "special teams",
+            On::Hurt => "trainers",
             _ => "position",
         }
     }
@@ -611,13 +641,16 @@ pub fn all(w: &World, i: usize, ask: &Request) -> Vec<On> {
         Stage::College => on != On::Summer || summer_left(w, i),
         Stage::HighSchool => !matches!(on, On::Class | On::Summer),
         _ => !on.school(),
-    };
+    } && field::moot(w, i, on).is_none();
     let mut out: Vec<On> = on(&p.player, ask).into_iter().collect();
     if let Request::OwnWork(s) | Request::Other(s) = ask
         && !out.is_empty()
     {
-        let more = schoolwork(s).into_iter().filter(|x| !out.contains(x)).collect::<Vec<_>>();
-        out.extend(more);
+        for x in schoolwork(s).into_iter().chain(field::named(s)).chain(named(&p.player, s)) {
+            if !out.contains(&x) {
+                out.push(x);
+            }
+        }
     }
     out.retain(|&on| held(on));
     out
@@ -637,9 +670,18 @@ pub fn summer_school(words: &str) -> bool {
     on.contains(&On::Summer) && !on.contains(&On::Class)
 }
 
-/// You asked him to go to summer school and there is none left for him here:
-/// what to tell you, in words.
-pub fn no_summer(w: &World, i: usize, ask: &Request) -> Option<String> {
+/// He said yes to something there is nothing to hold him to: summer school
+/// with none left for him here, special teams for a quarterback, playing on
+/// a broken leg, reporting where camp is no choice. What to tell you, in
+/// words.
+pub fn moot(w: &World, i: usize, ask: &Request) -> Option<String> {
+    let field = match ask {
+        Request::OwnWork(s) | Request::Other(s) => field::named(s),
+        _ => on(&w.people[i].player, ask).into_iter().collect(),
+    };
+    if let Some(why) = field.into_iter().find_map(|on| field::moot(w, i, on)) {
+        return Some(why);
+    }
     let (Request::OwnWork(s) | Request::Other(s)) = ask else { return None };
     let p = &w.people[i];
     let moot = p.stage == Stage::College && schoolwork(s).contains(&On::Summer) && !summer_left(w, i);
@@ -651,6 +693,10 @@ pub fn no_summer(w: &World, i: usize, ask: &Request) -> Option<String> {
 pub fn on(p: &Player, ask: &Request) -> Option<On> {
     match ask {
         Request::Class => Some(On::Class),
+        Request::SpecialTeams => Some(On::Units),
+        Request::PlayHurt => Some(On::Hurt),
+        Request::Report => Some(On::Report),
+        Request::OwnWork(s) | Request::Other(s) if !field::named(s).is_empty() => field::named(s).first().copied(),
         Request::OwnWork(s) => Some(named(p, s).unwrap_or(On::Extra)),
         Request::Weight(lbs) if *lbs > 0.0 => Some(On::Weight(lbs.round() as u16)),
         Request::Other(s) => {
@@ -713,14 +759,29 @@ pub fn give(w: &mut World, id: u32, on: On, how: Effort) -> Option<String> {
         On::Class => format!("every day of it, for {} weeks of class", DAYS / 7),
         On::Hall if owes_hall(w, i) => format!("every night he's due there, for {} weeks of class", DAYS / 7),
         On::Tutor | On::Hall => format!("{} times a week, for {} weeks of class", on.weekly(), DAYS / 7),
+        _ if on.with_team() => field::how_long(w, i, on, field::until(w, i, on)),
         _ => format!("{SESSIONS} times a week until {}", date_text(today.add(DAYS))),
     };
     let until = match on {
         On::Summer => grades::session(grades::next_summer(today).0, grades::SESSIONS - 1).1,
+        _ if on.with_team() => field::until(w, i, on),
         _ => today.add(DAYS),
     };
-    let x = Word { id, day: today, on, meant, again: today, until, then, weeks: Vec::new(), warned: false, end: None };
+    let x = Word {
+        id,
+        day: today,
+        on,
+        meant,
+        again: today,
+        until,
+        then,
+        weeks: Vec::new(),
+        warned: false,
+        ahead: None,
+        end: None,
+    };
     w.training.words.push(x);
+    field::starts(w, w.training.words.len() - 1, i);
     Some(format!(
         "He gave you his word to {}, {how_long}. {read} Your staff keeps count on his Development tab.",
         on.what("his")
@@ -778,7 +839,7 @@ fn able(on: On, kind: Option<InjuryKind>) -> bool {
     }
     let arm = matches!(kind, Some(Shoulder | Hand | Ribs | Back | Fracture));
     match on {
-        On::Film | On::Class | On::Tutor | On::Hall | On::Summer => true,
+        On::Film | On::Class | On::Tutor | On::Hall | On::Summer | On::Units | On::Hurt | On::Report => true,
         On::Skill(Attr::Strength) => !arm,
         On::Weight(_) => true,
         On::Skill(_) | On::Extra => matches!(kind, Some(Bruise)),
@@ -827,6 +888,14 @@ fn lives_up(w: &World, p: &Person, x: &Word, d: Date) -> f64 {
     let said = w.options.seed as u64 ^ (x.again.0 as u64) << 20 ^ 0x5A1D;
     let luck = TAKES * key_normal(said, x.id as u64);
     odds(&p.player, f64::from(p.mood), f64::from(x.meant), !stakes(w, x.id).is_empty(), since, others, luck)
+}
+
+/// The sessions of `owed` he does in a week, good weeks and bad ones, at
+/// these odds for one.
+fn sessions(odds: f64, key: u64, id: u32, owed: u8) -> u8 {
+    let x = (odds / (1.0 - odds)).same_ln() + WEEK * key_normal(key, id as u64);
+    let odds = 1.0 / (1.0 + (-x).same_exp());
+    (0..owed).filter(|&s| key_uniform(key ^ (u64::from(s) + 1) << 44, id as u64) < odds).count() as u8
 }
 
 /// What his word to you does to how often he skips class, and study hall, in
@@ -954,6 +1023,10 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             summer_week(w, k, i, d);
             continue;
         }
+        if x.on.with_team() {
+            field::monday(w, k, i, d);
+            continue;
+        }
         // The week he said it: what was left of it.
         let owed = match x.day.days_to(d) {
             ..=1 => 0,
@@ -989,11 +1062,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
         let key = w.options.seed as u64 ^ (d.0 as u64) << 20 ^ 0x3EED ^ (k as u64) << 52;
         let (mut done, due) = there.unwrap_or((0, if free { owed } else { 0 }));
         if free && there.is_none() {
-            let odds = lives_up(w, &w.people[i], x, d);
-            let week = WEEK * key_normal(key, id as u64);
-            let x = (odds / (1.0 - odds)).same_ln() + week;
-            let odds = 1.0 / (1.0 + (-x).same_exp());
-            done = (0..owed).filter(|&s| key_uniform(key ^ (u64::from(s) + 1) << 44, id as u64) < odds).count() as u8;
+            done = sessions(lives_up(w, &w.people[i], x, d), key, id, owed);
             pays(w, i, on, done, d);
         }
         let x = &mut w.training.words[k];
@@ -1118,7 +1187,7 @@ fn close(w: &mut World, k: usize, i: usize, d: Date) {
     let now = x.now(w, i);
     let (done, due) = x.total();
     let end = match (on, then, now) {
-        _ if due < LEAST => End::Closed,
+        _ if due < if matches!(on, On::Hurt | On::Report) { 1 } else { LEAST } => End::Closed,
         (On::Weight(to), Some(a), Some(b)) => {
             let (to, a, b) = (f64::from(to), f64::from(a), f64::from(b));
             match if (to - b).abs() <= 3.0 { 1.0 } else { clamp((b - a) / (to - a), 0.0, 1.0) } {
@@ -1127,6 +1196,7 @@ fn close(w: &mut World, k: usize, i: usize, d: Date) {
                 _ => End::Broken,
             }
         }
+        (On::Report, ..) => field::held_out(w, i, x.grade(done, due)),
         _ => x.grade(done, due),
     };
     let why = x.closed_why();
@@ -1193,7 +1263,7 @@ pub(crate) fn lifts(
             On::Skill(a) => [Some((a, 1.0)), None],
             On::Film => [Some((Attr::PlayRecognition, 0.5)), Some((Attr::FootballIq, 0.5))],
             On::Extra => [Some((furthest_behind(p), 0.7)), Some((Attr::PlayRecognition, 0.3))],
-            On::Weight(_) | On::Class | On::Tutor | On::Hall | On::Summer => [None, None],
+            _ => [None, None],
         };
         for (a, part) in on.into_iter().flatten().filter(|x| super::deferred(p, x.0)) {
             let left = (60.0 - focus.map_or(0.0, |f| f.minutes_on(a))).max(0.0);
@@ -1261,7 +1331,7 @@ pub(crate) fn did(t: &SeatTraining, id: u32, d: Date) -> Vec<(super::plan::Kind,
         On::Skill(Attr::Strength | Attr::LowerBody) | On::Weight(_) => Kind::WeightRoom,
         _ => Kind::Individual,
     };
-    let mine = t.words.iter().filter(|x| x.id == id && !x.on.school());
+    let mine = t.words.iter().filter(|x| x.id == id && !x.on.school() && !x.on.with_team());
     mine.filter_map(|x| x.week_of(d).map(|y| (kind(x.on), y.done))).collect()
 }
 
@@ -1299,7 +1369,7 @@ pub fn to_him(w: &World, id: u32) -> Vec<String> {
                 (Some(End::Kept), _) => format!("and you kept it ({sheet})"),
                 (Some(End::Partly), _) => format!("and you only half did it ({sheet}); he knows"),
                 (Some(End::Broken), _) => format!("and you didn't do it ({sheet}); he knows"),
-                (Some(End::Closed), _) if x.on.school() => format!("but {}", x.closed_why()),
+                (Some(End::Closed), _) if x.on.school() || x.on.with_team() => format!("but {}", x.closed_why()),
                 (Some(End::Closed), _) => "but you were hurt too long to do it".into(),
                 (None, Pace::New) => match x.summer_from() {
                     Some(from) => format!("and your first day is {}", date_text(from)),
@@ -1374,5 +1444,8 @@ pub fn to_you(w: &World, id: u32) -> Vec<(Date, String, Option<bool>)> {
     .collect()
 }
 
+pub(crate) mod field;
+#[cfg(test)]
+mod field_tests;
 #[cfg(test)]
 mod tests;

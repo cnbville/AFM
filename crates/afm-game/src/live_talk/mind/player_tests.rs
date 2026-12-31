@@ -1045,6 +1045,18 @@ fn real_summer_word() {
     ]);
 }
 
+/// His word on special teams, on playing hurt and on being there for the
+/// workouts on the real model, both ways a talk is played.
+#[test]
+#[ignore]
+fn real_field_word() {
+    real_words(&[
+        "I need you on special teams this season, covering kicks. Will you do that for me?",
+        "And if you get banged up and the doctors clear you, I need you to play through it. Can I count on you?",
+        "Good. Tell me how your family is doing.",
+    ]);
+}
+
 /// Your lines said on the real model, on his mind and then on the ear and
 /// the voice, with what each left on his sheet.
 fn real_words(lines: &[&str]) {

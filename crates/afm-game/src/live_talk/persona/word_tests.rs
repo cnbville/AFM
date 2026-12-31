@@ -83,6 +83,40 @@ fn a_yes_to_class_and_a_tutor_are_his_word() {
     assert!(page["list"][0]["first"].as_str().unwrap().contains("first full week of class"), "{page}");
 }
 
+/// A yes to special teams and to playing hurt, read by the ear: two words of
+/// his on his sheet; camp is no choice of a college man's, and you are told.
+#[test]
+fn a_yes_to_the_units_and_to_playing_hurt_are_his_word() {
+    let (mut g, f, him) = game("field-word", true);
+    let f = f.unwrap();
+    {
+        let w = g.world.as_mut().unwrap();
+        let i = person(w, him).unwrap();
+        w.people[i].trust = 1.0;
+        w.people[i].stage = afm_engine::world::Stage::College;
+        let p = &mut w.people[i].player;
+        afm_engine::athlete::set_position(p, afm_engine::positions::Position::RB);
+        p.attributes.set(Attr::Toughness, 85.0);
+        p.personality.competitiveness = 16.0;
+        p.personality.traits.set(afm_engine::player::Trait::Greed, 3.0);
+    }
+    let id = talk(&mut g, him, "role");
+    let acts = ["special_teams", "play_hurt", "report"].map(|x| act("request", x, "", ""));
+    f.push(EAR, Ok(ear(acts.to_vec(), vec![], false)));
+    f.push(VOICE, Ok(voice("Yes sir.", "")));
+    let line = "I want you on special teams, playing through it when you're banged up, and at camp on time.";
+    let v = say(&mut g, id, line).to_string();
+    assert!(!v.contains("talk_confirm"), "his word needs no click of yours: {v}");
+    assert!(v.contains("He gave you his word to play special teams"), "{v}");
+    assert!(v.contains("He gave you his word to play hurt"), "{v}");
+    assert!(v.contains("camp isn't a choice at this level"), "{v}");
+    let w = g.world.as_ref().unwrap();
+    assert_eq!(w.training.words.iter().map(|x| x.on).collect::<Vec<_>>(), [On::Units, On::Hurt]);
+    let page = crate::lane_training::word::tab(w, person(w, him).unwrap());
+    assert!(page["list"][0]["first"].as_str().unwrap().contains("first game week"), "{page}");
+    assert_eq!(page["list"][0]["state"], "Not started yet", "{page}");
+}
+
 /// On the ear and the voice your side of it is an offer: once you make it,
 /// more snaps than he plays now hang on the work he promised.
 #[test]

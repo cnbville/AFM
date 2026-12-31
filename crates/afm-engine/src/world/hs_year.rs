@@ -2044,6 +2044,8 @@ pub(crate) fn squad_team(
     team.medical = super::departments::hs_sideline(w, h) as f32;
     // The parts still healing (engine gaps item 17).
     w.training.mark_weak(&mut team, w.today);
+    // His word to you: special teams, playing hurt.
+    crate::training::word::field::mark(w, &mut team, w.today);
     w.battered.mark(&mut team, w.today);
     super::chemistry::apply(w, &mut team, super::chemistry::Unit::HighSchool);
     // The state's own typical men this season (realism audit, the run lean).

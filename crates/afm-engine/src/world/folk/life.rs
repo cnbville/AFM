@@ -959,6 +959,21 @@ pub(crate) fn rush_back(w: &mut World, team: Team, id: u32) -> (bool, String) {
     (true, format!("{name} will be back sooner than the doctors wanted. The risk is his, and yours."))
 }
 
+/// He plays through it from today, by his own word and with the medical
+/// staff's yes (`training::word::field`): free to play, on a part no
+/// further healed than it is.
+pub(crate) fn plays_through(w: &mut World, i: usize, today: Date) {
+    let id = w.people[i].player.id;
+    if let Some(c) = w.people[i].pro.as_mut() {
+        c.out_for(0);
+    }
+    for h in w.training.hurt.iter_mut().filter(|h| h.id == id && h.until > today) {
+        h.until = today;
+    }
+    w.training.others_hurt.remove(&id);
+    w.folk.rushed.push((id, today));
+}
+
 // ---------------------------------------------------------------------------
 // P4: star player power.
 

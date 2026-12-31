@@ -554,13 +554,12 @@ pub fn names_a_man(r: &Request) -> bool {
 }
 
 /// A request that does something to your team or your money once he says
-/// yes.
+/// yes. One he keeps himself, special teams and playing hurt too, is his
+/// word the moment he gives it (`work_word`).
 pub fn costs_you(r: &Request) -> bool {
     matches!(
         r,
         Request::Position(_)
-            | Request::SpecialTeams
-            | Request::PlayHurt
             | Request::GradesHold(_)
             | Request::PayCut
             | Request::Plan(_)
@@ -898,16 +897,30 @@ impl Acting for Asks {
             // His word on his own work: real sessions every week, done or
             // skipped by who he is, and your staff keeps count
             // (`training::word`).
+            // A man holding out who agreed to report ends it today.
+            (Them::Player(id), Request::Report)
+                if person(w, id).is_some_and(|i| super::negotiate::acts::holding(w, i).is_some()) =>
+            {
+                let i = person(w, id).expect("checked above");
+                ran.done.extend(super::negotiate::acts::reports(w, i));
+                ran.report.push("I'll be there, Coach.".into());
+            }
             (Them::Player(id), ask) if !work_word(w, id, ask).is_empty() => {
                 let on = work_word(w, id, ask);
-                let there = on.iter().all(|x| x.school());
+                use crate::training::word::On;
+                let says = match on[..] {
+                    [On::Hurt] => "If they clear me, I'm playing.",
+                    _ if on.iter().all(|x| x.school() || x.with_team()) => "I'll be there, Coach.",
+                    _ => "I'll put the time in.",
+                };
                 for on in on {
                     ran.done.extend(crate::training::word::give(w, id, on, how));
                 }
-                ran.report.push(if there { "I'll be there, Coach." } else { "I'll put the time in." }.into());
+                ran.report.push(says.into());
             }
-            // He agreed to summer school in his last year here.
-            (Them::Player(id), ask) if no_summer(w, id, ask).is_some() => ran.done.extend(no_summer(w, id, ask)),
+            // He agreed to something there is nothing to hold him to: summer
+            // school in his last year here, playing on a broken leg.
+            (Them::Player(id), ask) if moot(w, id, ask).is_some() => ran.done.extend(moot(w, id, ask)),
             (_, Request::KeepQuiet) => {
                 for s in w.folk.live.persona.secrets.iter_mut().filter(|s| s.yours && s.to == him && !s.out) {
                     s.asked_quiet = true;
@@ -974,9 +987,9 @@ fn work_word(w: &World, id: u32, ask: &Request) -> Vec<crate::training::word::On
     i.map_or_else(Vec::new, |i| crate::training::word::all(w, i, ask))
 }
 
-fn no_summer(w: &World, id: u32, ask: &Request) -> Option<String> {
+fn moot(w: &World, id: u32, ask: &Request) -> Option<String> {
     let i = person(w, id).filter(|_| own(w, Them::Player(id)))?;
-    crate::training::word::no_summer(w, i, ask)
+    crate::training::word::moot(w, i, ask)
 }
 
 /// An ask with nothing in it yet: "promise me one thing", "do me a favor".
