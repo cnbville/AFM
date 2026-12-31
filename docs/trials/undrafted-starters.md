@@ -14,19 +14,19 @@ A starter is a man with half of his side's snaps over a season. Every number is 
 | Corners | 70.7 | 81.8 | 9.1 | 16.2 |
 | Defensive tackles | 54.6 | 40.4 | 18.0 | 8.0 |
 | Tight ends | 38.3 | 32.1 | 18.0 | 10.3 |
-| Quarterbacks | | 29.8 | 11.8 | 3.6 |
-| Offensive tackles | | 61.5 | 17.5 | 14.9 |
-| Inside linemen | | 95.8 | 17.4 | 15.9 |
-| Linebackers | | | 16.4 | 13.6 |
-| Receivers | | 75.4 | 16.6 | 15.5 |
-| Running backs | | 19.1 | 7.5 | 8.9 |
+| Quarterbacks | 30.3 | 29.8 | 11.8 | 3.6 |
+| Offensive tackles | 70.2 | 61.5 | 17.5 | 14.9 |
+| Inside linemen | 92.4 | 95.8 | 17.4 | 15.9 |
+| Linebackers | 60.6 | | 16.4 | 13.6 |
+| Receivers | 83.4 | 75.4 | 16.6 | 15.5 |
+| Running backs | 23.3 | 19.1 | 7.5 | 8.9 |
 
 ## The cause
 
 It isn't the draft and it isn't the class. As many of the best safeties as start, picked by how good they are, hold 16 undrafted men in 100, the real number. The clubs play too many safeties, and the extra ones are the men behind the starters. Two things did it.
 
 1. **A club's doubt stopped at the first places.** An Open career's club rates an undrafted man 5 points under what he is until it has seen him play. That decided who was first and second. Who learns the nickel, who comes on as the fifth or sixth back, who spells a tackle and which edge comes inside all went by the bare ratings. So an undrafted rookie skipped the doubt there: 2.6 undrafted rookie safeties a season played half the snaps (real 0.3), and 1.0 tackles (real 0.1).
-2. **A loop between the third safety and the third corner.** They fight for the fifth back's job on their ratings. In an Open career a man grows by what he plays. So a safety who wins that job learns the corner's work, the corner who lost it stops learning, and the next year more safeties win. The gap between them went from 0.7 points in 2026 to 5.4 in 2038, and safeties on the field a club from 2.15 to 2.58 (real 2.14).
+2. **A loop between the third safety and the third corner.** They fight for the fifth back's job on their ratings. In an Open career a man grows by what he plays. So a safety who wins that job learns the corner's work, the corner who lost it stops learning, and the next year more safeties win. The gap between them went from 0.7 points in 2026 to 5.4 in 2038, and safeties on the field a club from 2.15 to 2.70 by 2035 (real 2.14), with corners from 2.70 to 2.14 (real 2.69).
 
 ## The fix
 
