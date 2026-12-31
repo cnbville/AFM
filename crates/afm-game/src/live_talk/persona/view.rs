@@ -29,6 +29,7 @@ use afm_engine::world::folk::scene::{Kind as SceneKind, Scene};
 use afm_engine::world::folk::{self as folk, arrests, claims, rules, talk_points as tp, ties};
 use serde_json::{Value, json};
 
+use super::table;
 use super::talk::plays;
 use crate::Game;
 
@@ -129,6 +130,13 @@ pub fn flag(g: &Game, v: &mut Value) {
     pending.extend(crate::live_talk::mind::player::confirm_items(g, s.id));
     if !pending.is_empty() {
         t["confirm"] = json!(pending);
+    }
+    // The deal on the table before what stands on the right, and what you
+    // can promise him after it.
+    let (deal, promises) = if s.done { (None, None) } else { (table::deal(g, w, s), table::promises(w, s)) };
+    if deal.is_some() || promises.is_some() {
+        let right = t.get("right").and_then(Value::as_array).cloned().unwrap_or_default();
+        t["right"] = json!(deal.into_iter().chain(right).chain(promises).collect::<Vec<_>>());
     }
     v["talk"] = t;
     heard_lines(g, s.id, v);

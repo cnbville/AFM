@@ -30,7 +30,7 @@ use afm_engine::world::folk::persona::negotiate::{self, Played};
 use afm_engine::world::folk::persona::room::Room;
 use afm_engine::world::folk::persona::talk::dates::Dated;
 use afm_engine::world::folk::persona::talk::{self, Conversation, Parts, Said, channels, store};
-use afm_engine::world::folk::persona::terms::{Decision, Request as Ask, Valuing, Weighed};
+use afm_engine::world::folk::persona::terms::{Decision, Offer, Request as Ask, Valuing, Weighed};
 use afm_engine::world::folk::persona::{asks, coaching, crowd, deals, meetings, office};
 use afm_engine::world::folk::scene::{Kind, Scene};
 use serde_json::{Value, json};
@@ -167,6 +167,14 @@ impl Waits {
     /// Whether a ticket still holds anything that waits on your confirm.
     pub fn holds(&self, ticket: u64) -> bool {
         self.map.get(&ticket).is_some_and(|w| w.items.iter().any(Option::is_some))
+    }
+    /// The offer that waits on your confirm in a scene, the last one said.
+    pub fn offer_waiting(&self, scene: u32) -> Option<&Offer> {
+        self.map.values().rev().filter(|w| w.scene == scene).flat_map(|w| w.items.iter().rev().flatten()).find_map(
+            |c| {
+                if let Confirm::Offer(o) = c { Some(o) } else { None }
+            },
+        )
     }
     /// What waits on your confirm in a scene, as the page draws it.
     pub fn pending(&self, scene: u32) -> Vec<Value> {
@@ -1063,6 +1071,10 @@ fn done(g: &mut Game, id: u32, out: Outcome) -> Value {
 #[cfg(test)]
 #[path = "talk_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "table_tests.rs"]
+mod table_tests;
 
 #[cfg(test)]
 #[path = "your_call_tests.rs"]
