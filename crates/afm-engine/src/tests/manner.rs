@@ -237,7 +237,7 @@ fn a_typed_line_lands_its_manner_inside_the_caps_and_is_kept() {
     assert!(w.folk.manner.room.w > 0.0, "the grapevine carries it");
     // The stores save and load.
     let bytes = rmp_serde::to_vec_named(&w.folk.manner).unwrap();
-    let back: manner::Book = rmp_serde::from_slice(&bytes).unwrap();
+    let back: manner::Book = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back, w.folk.manner);
     assert!(manner::Book::default().is_empty(), "an empty book is never written");
 }

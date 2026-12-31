@@ -1965,6 +1965,31 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
     s.handed = Some("nobody".into());
 }
 
+/// Whether a meeting whose talk you end without an answer waits for you
+/// once more: one you hadn't answered at all, the first time (`Scene.c`
+/// marks the second). Proposed, not confirmed.
+pub fn can_wait(s: &Scene) -> bool {
+    s.step == 0 && s.c == 0
+}
+
+/// You ended the talk without an answer: the same meeting tomorrow, once.
+/// A question put off for good would leave the lead, the interview or the
+/// path without an answer, so the next one unanswered goes as a meeting
+/// you never held does (`hand`). False when it won't wait.
+pub(crate) fn put_off(w: &mut World, s: &Scene) -> bool {
+    if !can_wait(s) {
+        return false;
+    }
+    let mut n = Scene::new(Kind::Compliance, w.today.add(1), s.title.clone());
+    (n.a, n.b, n.c, n.team, n.stops) = (s.a, s.b, 1, s.team, s.stops);
+    (n.place, n.who) = (s.place.clone(), s.who.clone());
+    if s.b == INTERVIEW {
+        yours_mut(w, s.a as u32).interview = Some(n.date);
+    }
+    scene::add(w, n);
+    true
+}
+
 /// The words a handoff shows (`handoff::label`): the button, what happens
 /// if you don't, what holding it gets you, and its word and line.
 pub fn hand_words(b: u64) -> [&'static str; 5] {

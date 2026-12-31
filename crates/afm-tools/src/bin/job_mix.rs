@@ -15,7 +15,8 @@
 //! play as they are. Then it prints how far the regulars differ. The usual 6
 //! leagues take about 35 minutes on 4 cores; two fits of 3 still lie 1 to 2%
 //! apart on average. `men.csv` keeps a row for each regular: how often a
-//! snap of his log he did each kind of work.
+//! snap of his log he did each kind of work. `AFM_LEVEL=HS` fits one level
+//! and keeps the file's rows for the others, for a change only it plays.
 //! `world` reads an open career's world: what its men's own plays make of
 //! their lessons, by level and spot. The averages should stand at 1.
 
@@ -77,8 +78,16 @@ fn main() {
                  snap on each skill (job_mix fit)\n",
             );
             let mut rows = String::from("level,spot,system,snaps a game,jobs a snap\n");
+            let only = std::env::var("AFM_LEVEL").ok();
+            let kept = only.as_ref().map(|_| std::fs::read_to_string(file).expect("the csv to keep"));
             for level in LEVELS {
-                fit(level, num(2, 6), num(3, 20261), &mut csv, &mut rows);
+                match &kept {
+                    Some(old) if only.as_deref() != Some(level.name()) => {
+                        let own = |l: &&str| l.split(',').next() == Some(level.name());
+                        old.lines().filter(own).for_each(|l| csv.extend([l, "\n"]));
+                    }
+                    _ => fit(level, num(2, 6), num(3, 20261), &mut csv, &mut rows),
+                }
             }
             std::fs::write(file, csv).expect("the csv");
             if let Some(men) = a.get(5) {

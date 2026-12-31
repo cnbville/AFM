@@ -455,7 +455,7 @@ fn knowers_and_leads_round_trip_and_an_older_file_reads() {
     let k = inf::act(&mut w, a);
     knowers::lead(&mut w, k, Channel::Knower, Some((Party::Player(9), Part::Knew)));
     let bytes = rmp_serde::to_vec_named(&w.infractions).unwrap();
-    assert_eq!(rmp_serde::from_slice::<inf::Infractions>(&bytes).unwrap(), w.infractions);
+    assert_eq!(crate::save::from_bytes::<inf::Infractions>(&bytes).unwrap(), w.infractions);
     // A store and an act from before the lane read with no knowers or leads.
     let mut old = serde_json::to_value(&w.infractions).unwrap();
     old.as_object_mut().unwrap().remove("leads");

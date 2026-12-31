@@ -112,7 +112,7 @@ fn packed_lists_mirror_a_map() {
     let back: Lists<u32> = serde_json::from_str(&j).unwrap();
     same(&back, &m);
     let b = rmp_serde::to_vec_named(&m).unwrap();
-    let back: Lists<u32> = rmp_serde::from_slice(&b).unwrap();
+    let back: Lists<u32> = crate::save::from_bytes(&b).unwrap();
     same(&back, &m);
 }
 
@@ -145,7 +145,7 @@ fn a_bond_is_24_bytes_and_saves_as_before() {
         extra: 3,
         weeks: 117,
     };
-    let b: Bond = rmp_serde::from_slice(&rmp_serde::to_vec_named(&old).unwrap()).unwrap();
+    let b: Bond = crate::save::from_bytes(&rmp_serde::to_vec_named(&old).unwrap()).unwrap();
     assert!(b.hard());
     assert_eq!(b.extra(), 3);
     assert_eq!(

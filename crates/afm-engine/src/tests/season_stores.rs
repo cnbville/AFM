@@ -49,9 +49,9 @@ fn an_id_map_holds_what_a_map_holds() {
 fn a_file_reads_and_writes_an_id_map_as_the_map_it_was() {
     let old: HashMap<u32, (i32, String)> = (0..500).map(|i| (i * 37 % 4_001, (i as i32, format!("man {i}")))).collect();
     let bytes = rmp_serde::to_vec_named(&old).unwrap();
-    let read: IdMap<(i32, String)> = rmp_serde::from_slice(&bytes).unwrap();
+    let read: IdMap<(i32, String)> = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(read.len(), old.len());
-    let back: HashMap<u32, (i32, String)> = rmp_serde::from_slice(&rmp_serde::to_vec_named(&read).unwrap()).unwrap();
+    let back: HashMap<u32, (i32, String)> = crate::save::from_bytes(&rmp_serde::to_vec_named(&read).unwrap()).unwrap();
     assert_eq!(back, old);
 }
 
@@ -73,5 +73,5 @@ fn a_teams_cells_hold_what_a_map_of_words_holds() {
     // The same bytes as the plain map, both ways.
     let bytes = rmp_serde::to_vec_named(&plain).unwrap();
     assert_eq!(rmp_serde::to_vec_named(&ours).unwrap(), bytes);
-    assert_eq!(rmp_serde::from_slice::<Cells<[f32; 2]>>(&bytes).unwrap(), ours);
+    assert_eq!(crate::save::from_bytes::<Cells<[f32; 2]>>(&bytes).unwrap(), ours);
 }

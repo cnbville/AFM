@@ -34,7 +34,7 @@ pub(crate) mod holds;
 #[cfg(test)]
 mod ledger_tests;
 
-const COMMANDS: [&str; 54] = [
+const COMMANDS: [&str; 55] = [
     "people_agenda",
     "people_call_family",
     "people_pay_wait",
@@ -60,6 +60,7 @@ const COMMANDS: [&str; 54] = [
     "people_rules",
     "people_rules_set",
     "people_reinstate",
+    "people_captaincy_back",
     "people_council",
     "people_council_meet",
     "people_position_meet",
@@ -334,6 +335,13 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         // A man you suspended indefinitely, taken back.
         "people_reinstate" => (|| {
             let said = folk::arrests::reinstate(w, num(args, "id")? as u32)?;
+            let mut v = rules(w);
+            v["said"] = json!(said);
+            Ok(v)
+        })(),
+        // His captaincy, taken away over what he did, given back.
+        "people_captaincy_back" => (|| {
+            let said = folk::captain::taken::give_back(w, num(args, "id")? as u32)?;
             let mut v = rules(w);
             v["said"] = json!(said);
             Ok(v)
@@ -1315,7 +1323,7 @@ fn rules(w: &World) -> Value {
                 Broke::Arrest { charge, court: false, held, .. } => (upper_first(charge), held),
                 Broke::Arrest { charge, .. } => (format!("{}, his court day", upper_first(charge)), 0),
             };
-            let mut response = r.response.words(level);
+            let mut response = r.words(level);
             if held > 0 {
                 let games = afm_engine::world::news::count(held as u32, "game");
                 response.push_str(&match r.response {
@@ -1328,6 +1336,11 @@ fn rules(w: &World) -> Value {
                 "who": folk::person(w, r.id).map_or_else(|| "A former player".to_string(), |i| folk::player_link(w, i)),
                 "rule": rule,
                 "response": response,
+                // The ruling that took his captaincy, while he hasn't it back.
+                "captaincy_back": (r.captain > 0
+                    && folk::captain::taken::find(w, r.id).is_some_and(|t| t.on == r.date)
+                    && folk::captain::taken::can_give(w, r.id).is_ok())
+                .then_some(r.id),
                 "star": r.star,
             })
         })

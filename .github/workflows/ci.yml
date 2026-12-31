@@ -203,7 +203,11 @@ jobs:
     needs: scope
     if: ${{ !cancelled() && needs.scope.outputs.engine != 'false' }}
     runs-on: ubuntu-latest
-    # About 30 minutes: 15 to 22 to build, 8 to run.
+    # By 2026-12-31 it had grown to 41 to 72 minutes: 22 to 36 to build and
+    # 19 to 35 to run, by how fast the machine is. The build fell by half that
+    # day (34 minutes to 16 on one machine): everything a save holds is read
+    # by one piece of code, not three (save.rs, `Stream`), and the "ui" job
+    # stops a test that brings another back.
     timeout-minutes: 90
     env:
       # The same engine as "test (workspace)" builds (see there), so the
@@ -286,6 +290,15 @@ jobs:
         run: |
           python3 .github/scripts/test_css_vars.py
           python3 .github/scripts/css_vars.py
+      # The engine's tests read stored values back with save::from_bytes.
+      # rmp_serde's own from_slice is another kind of reader, so the compiler
+      # builds the reading code of everything a world holds a second time, in
+      # one piece on one core: that and a third copy were most of the engine's
+      # test build (2026-12-31; crates/afm-engine/src/save.rs, `Stream`).
+      - name: The engine's tests read saves one way
+        run: |
+          ! git grep -nE 'rmp_serde::(decode::)?from_(slice|read)' -- 'crates/afm-engine/src/*tests*.rs' ||
+            { echo "::error::Read it back with crate::save::from_bytes (crates/afm-engine/src/save.rs, Stream)"; exit 1; }
       # Every workflow and tools/order-check install the same named version of
       # Rust, never "stable": Rust 1.101.0 came out on 2026-12-24 with new
       # lints and stopped every open pull request at once. To raise it, change

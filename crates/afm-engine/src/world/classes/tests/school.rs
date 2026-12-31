@@ -11,7 +11,7 @@ use crate::world::hs_year;
 use crate::world::recruiting::Eligibility;
 
 /// Your high school, in Texas, on the first Monday of a school year.
-fn fall() -> (World, usize, Date) {
+pub(super) fn fall() -> (World, usize, Date) {
     let mut w = seat("hs");
     let Some(Team::High(h)) = Team::seat(&w) else { panic!("a high school seat") };
     let first = anchors::hs_year_start(school::code(&w, h), w.year);
@@ -20,7 +20,7 @@ fn fall() -> (World, usize, Date) {
 }
 
 /// `n` new boys at high school `h` who graduate `years` years from now, at a 2.9.
-fn boys(w: &mut World, h: usize, n: usize, years: i32) -> Vec<usize> {
+pub(super) fn boys(w: &mut World, h: usize, n: usize, years: i32) -> Vec<usize> {
     let (before, year) = (w.people.len(), w.year + years);
     while w.people.len() < before + n {
         w.add_class_aged(15);
@@ -40,7 +40,7 @@ fn boys(w: &mut World, h: usize, n: usize, years: i32) -> Vec<usize> {
 }
 
 /// Every Monday from `from` until `until`.
-fn weeks(w: &mut World, from: Date, until: Date) {
+pub(super) fn weeks(w: &mut World, from: Date, until: Date) {
     let mut d = from;
     while d < until {
         week(w, d);
@@ -125,7 +125,7 @@ fn a_seniors_last_spring_counts() {
             w.people[i].bg.gpa = 2.36;
             w.people[i].cal.hs_going.set_over(over);
         }
-        let tier = |i: usize| crate::world::qualify::certify(&w.people[i], Division::FBS, 0.5, year, 9).tier;
+        let tier = |i: usize| crate::world::qualify::certify(&w.people[i], Division::FBS, 0.5, 0, year, 9).tier;
         team.iter().filter(|&&i| tier(i) != Eligibility::Qualifier).count() as f64 / team.len() as f64
     };
     let (there, cut) = (short(0.0), short(25.0));
@@ -258,7 +258,7 @@ fn a_boys_record_saves_with_him() {
     let bytes = rmp_serde::to_vec_named(p).unwrap();
     println!("the record is {} bytes in a file, {} in memory", bytes.len() - empty, size_of::<school::School>());
     assert!(bytes.len() - empty < 50);
-    let back: Person = rmp_serde::from_slice(&bytes).unwrap();
+    let back: Person = crate::save::from_bytes(&bytes).unwrap();
     assert!(!p.cal.hs_going.is_none());
     assert_eq!(back.cal.hs_going, p.cal.hs_going);
     let mut v = serde_json::to_value(p).unwrap();

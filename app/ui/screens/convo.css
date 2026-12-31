@@ -252,13 +252,15 @@ st-table.cv-dt { --st-table-zebra: transparent; }
 .cv-col > .cv-foot { margin-top: auto; padding-top: 6px; }
 .cv-sec + .cv-sec.cv-move, .cv-move + .cv-sec { box-shadow: none; }
 
-/* promises by position (board 5) and who you are saying it to */
+/* what you can promise him (board 5) and who you are saying it to */
 .cv-bigh em { font-size: 21px; font-stretch: 75%; font-weight: 800; letter-spacing: 0; text-transform: none; color: var(--fg); }
-.cv-chipbar { display: flex; flex-wrap: wrap; gap: 6px; }
 .cv-chip { border: 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--fg); background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); border-radius: 999px; padding: 6px 13px; cursor: pointer; }
 .cv-chip.on { background: var(--fg); color: var(--on-fg); box-shadow: none; }
-.cv-pcard { display: grid; gap: 10px; padding: 12px 14px; border-radius: 18px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); }
-.cv-pcard .cv-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cv-pcard { display: grid; gap: 6px; width: 100%; padding: 12px 14px; border: 0; border-radius: 18px; font: inherit; color: var(--fg); text-align: left; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); cursor: pointer; }
+.cv-pcard:hover { background: var(--fill-2); }
+.cv-psay { font-size: 13px; line-height: 1.4; color: var(--fg2); }
+.cv-pcard .cv-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; align-items: start; margin-top: 4px; }
+.cv-h > .st-btn { white-space: nowrap; }
 .cv-pcard .cv-facts span:last-child { font-size: 12px; }
 .cv-to { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .cv-to > span { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--fg3); margin-right: 6px; }

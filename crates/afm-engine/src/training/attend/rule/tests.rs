@@ -12,6 +12,7 @@ use crate::tests::legacy::seat;
 use crate::training::attend::tests::{men, mine};
 use crate::training::seat::SeatTraining;
 use crate::training::week::monday;
+use crate::world::folk::captain::taken as captain;
 use crate::world::folk::rules::{Response, Rulebook, Violation};
 use crate::world::folk::scene::{self, Kind};
 use crate::world::folk::{building, check_in, talks};
@@ -297,6 +298,16 @@ fn you_can_take_it_up_yourself() {
     let s = scene::open(&mut taken, sid).unwrap();
     assert!(s.kind == Kind::Discipline && !s.picks.is_empty());
     assert!(rules::take_up(&mut taken, who).is_err(), "one case at a time");
+    // A captain can lose his captaincy over it, and that is more than a talk.
+    let (mut w, i, who, _) = skipped();
+    let Some(Team::College(t)) = claims::team_of(&w, i) else { panic!("a college man") };
+    w.programs[t].captains = vec![i];
+    let sid = rules::take_up(&mut w, who).unwrap();
+    scene::open(&mut w, sid).unwrap();
+    scene::answer(&mut w, sid, captain::SEASON).unwrap();
+    scene::answer(&mut w, sid, captain::ALONE).unwrap();
+    assert!(w.programs[t].captains.is_empty());
+    assert_eq!(w.training.skips.men[&who].told.unwrap().hard, 3);
     // A check-in about it is a warning, and settles it.
     let (mut w, i, who, d) = skipped();
     let sid = (0..200)

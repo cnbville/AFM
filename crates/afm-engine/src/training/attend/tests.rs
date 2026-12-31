@@ -332,7 +332,7 @@ fn the_record_saves_and_keeps_four_weeks() {
         "the Tuesday lift; the one five weeks ago is off the list"
     );
     assert_eq!(t.missed_on(7, last), None);
-    let back: SeatTraining = rmp_serde::from_slice(&rmp_serde::to_vec_named(&t).unwrap()).unwrap();
+    let back: SeatTraining = crate::save::from_bytes(&rmp_serde::to_vec_named(&t).unwrap()).unwrap();
     assert_eq!(back.went, t.went);
     // A save from before the record, and a store with nothing on it.
     t.went.clear();

@@ -64,6 +64,7 @@ pub fn ear(w: &World, s: &Scene, room: &Room, parts: &Parts, line: &str) -> (Ear
         numbers: cards::numbers(w, s, None),
         // A family on your campus waits on your offer (`your_call`).
         calls: super::actions::call_lines(s),
+        careful: false,
         so_far: cards::so_far(s),
         line: quoted(line),
         ..EarCard::default()

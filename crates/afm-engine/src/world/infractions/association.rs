@@ -60,6 +60,14 @@ pub struct Out {
     pub case: u32,
 }
 
+impl Out {
+    /// Whether he can't coach at all until he is back, not only on game
+    /// days: as for an assistant (`StaffOut::barred`).
+    pub fn barred(&self) -> bool {
+        self.games >= YEAR_GAMES
+    }
+}
+
 /// One of your high school assistants off the sideline by a ruling.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct StaffOut {
