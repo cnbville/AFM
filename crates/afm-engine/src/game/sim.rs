@@ -2108,6 +2108,10 @@ pub struct Sim<'a> {
     /// A play fake this snap (scheme-fit item 3): the back carrying out the
     /// fake, the runner for every defender still fooled by it.
     pub fake: Option<usize>,
+    /// The back on a toss: he is the runner a defender who has read the run
+    /// goes to from his first step, though he has no ball until he catches
+    /// the pitch.
+    pub toss: Option<usize>,
     /// On a zone read or a triple option (realism audit item 3, 2026-11-27):
     /// the read key, the backside man on the line the blocking leaves alone
     /// for the quarterback to read (`scrimmage::read_key`); whether his plan

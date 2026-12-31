@@ -145,7 +145,7 @@ fn inbox(g: &Game, rule: &str) -> Vec<String> {
 }
 
 /// A rule break your staff caught: its meeting and its open case.
-fn rule_break(g: &mut Game, him: u32) -> u32 {
+pub(super) fn rule_break(g: &mut Game, him: u32) -> u32 {
     let id = meeting(g, Kind::Discipline, him);
     let w = g.world.as_mut().unwrap();
     let today = w.today;
@@ -360,7 +360,7 @@ fn a_firing_left_undone_stays_your_call_until_you_make_it_so() {
 
 /// A signee of your program asking out on the phone, with his family on the
 /// line: the roster man made a signee of the seat's school for the test.
-fn signee_call(g: &mut Game, him: u32) -> u32 {
+pub(super) fn signee_call(g: &mut Game, him: u32) -> u32 {
     let w = g.world.as_mut().unwrap();
     let Some(Team::College(p)) = Team::seat(w) else { panic!("a college seat") };
     let today = w.today;

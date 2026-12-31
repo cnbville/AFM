@@ -322,5 +322,5 @@ fn an_older_file_s_acts_read_as_meant_and_round_trip() {
     a.against = Some(Org::School(3));
     a.by = Party::Aide(Org::Club(2), inf::Aide::CapOffice);
     let bytes = rmp_serde::to_vec_named(&a).unwrap();
-    assert_eq!(rmp_serde::from_slice::<inf::Act>(&bytes).unwrap(), a);
+    assert_eq!(crate::save::from_bytes::<inf::Act>(&bytes).unwrap(), a);
 }

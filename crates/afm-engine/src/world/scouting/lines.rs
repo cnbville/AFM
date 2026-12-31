@@ -185,19 +185,54 @@ pub fn note_source(
         K::JuniorDay | K::Official | K::Unofficial | K::HomeVisit => ("his family", S::Defends),
         K::OldStaff => ("the staff he left", S::Cold),
         K::AllStar => ("the all-star coaches", S::True),
+        K::Director | K::Gm | K::CrossCheck | K::Coach if stage == Stage::Pro => ("people around the league", S::True),
         K::Director | K::Gm | K::CrossCheck | K::Coach => ("people at his school", S::True),
         _ => ("his tape", S::True),
     }
 }
 
+/// Where a man is in football, for the lines that only fit part of a life:
+/// a boy being recruited, a man in a college program (or between it and the
+/// draft), a grown pro.
+#[derive(Clone, Copy, PartialEq)]
+enum Career {
+    School,
+    College,
+    Pro,
+}
+
+fn career(stage: crate::world::Stage) -> Career {
+    use crate::world::Stage;
+    match stage {
+        Stage::HighSchool | Stage::PrepSchool => Career::School,
+        Stage::Pro => Career::Pro,
+        _ => Career::College,
+    }
+}
+
 /// A note on a trait from what the source saw, in the source's own
 /// words, warmed or cooled by how the source runs (topic 5's "insane
-/// detail": concrete things that happened).
-pub fn trait_note(k: usize, centre: f64, shade: super::file::Shade, key: u64, id: u64) -> String {
+/// detail": concrete things that happened). Only what fits the man's
+/// stage of life is said.
+pub fn trait_note(
+    k: usize,
+    centre: f64,
+    shade: super::file::Shade,
+    stage: crate::world::Stage,
+    key: u64,
+    id: u64,
+) -> String {
     use super::file::Shade;
+    let at = career(stage);
     let high = centre >= 13.0;
     let low = centre <= 7.5;
     let o: &[&str] = match (k, high, low) {
+        // A pro's Sundays are game days.
+        (0, true, _) if at == Career::Pro => &[
+            "First one in the building at 5:40, last one out of the film room.",
+            "Asked for extra reps after practice; the staff had to send him home.",
+            "Came back from the summer in the best shape on the team.",
+        ],
         (0, true, _) => &[
             "First one in the building at 5:40, last one out of the film room.",
             "Asked for extra reps after practice; the staff had to send him home.",
@@ -241,7 +276,14 @@ pub fn trait_note(k: usize, centre: f64, shade: super::file::Shade, key: u64, id
         (5, true, _) => {
             &["Turned down a bigger offer to stay with his teammates.", "Still close with his youth coach."]
         }
+        (5, _, true) if at == Career::Pro => {
+            &["Left his last club without a word to the coaches.", "Always looking at the next place."]
+        }
         (5, _, true) => &["Left his last school without telling the coaches.", "Always looking at the next place."],
+        (6, true, _) if at == Career::Pro => &[
+            "Asked about money in the first ten minutes.",
+            "His agent brought up money before anyone got to football.",
+        ],
         (6, true, _) => &[
             "Asked about NIL money in the first ten minutes.",
             "Has a marketing agent already; the money talk came early.",
@@ -252,6 +294,11 @@ pub fn trait_note(k: usize, centre: f64, shade: super::file::Shade, key: u64, id
             "Shouted at an official after the whistle and was benched for a series.",
         ],
         (7, _, true) => &["Never lost his cool, even when a teammate got hurt on a cheap shot."],
+        (8, true, _) if at == Career::Pro => &[
+            "Talked about himself for 18 minutes.",
+            "Called himself the best player at his position, twice.",
+            "Celebrates his own tackles with the team down 20.",
+        ],
         (8, true, _) => &[
             "Talked about himself for 18 minutes.",
             "Called himself the best player in the class, twice.",
@@ -260,21 +307,33 @@ pub fn trait_note(k: usize, centre: f64, shade: super::file::Shade, key: u64, id
         (8, _, true) => &["Gave the credit to his offensive line before anyone asked.", "Quiet, a little guarded."],
         (9, true, _) => &[
             "Teammates say he runs the locker room.",
-            "Voted captain as a junior; the seniors followed him.",
+            "Voted a captain by his teammates, and they follow him.",
             "Pulled the younger players together after a loss.",
         ],
         (9, _, true) => &["Teammates keep their distance.", "Never says a word in the huddle."],
         (10, true, _) => &[
             "Treats the equipment staff with respect; they'd do anything for him.",
-            "Never late for a meeting in four years.",
+            "Never late for a meeting, not once.",
             "Rehabbed his injury ahead of schedule, on his own time.",
+        ],
+        // Only a college man has campus police.
+        (10, _, true) if at != Career::College => &[
+            "Missed curfew on a road trip.",
+            "Late to meetings; lost his starting spot for a game over it.",
+            "The local police know him by name.",
         ],
         (10, _, true) => &[
             "Missed curfew on a road trip.",
             "Late to meetings; lost his starting spot for a game over it.",
             "The campus police know him by name.",
         ],
-        (11, true, _) => &["Moved schools at 16 and was a captain by fall.", "Picked up a new position in a week."],
+        (11, true, _) if at == Career::Pro => &["Picked up a new position in a week."],
+        (11, true, _) => &["Moved schools and was a captain by fall.", "Picked up a new position in a week."],
+        // A high school boy hasn't been away from home yet.
+        (11, _, true) if at == Career::School => &["Struggled after his position coach left."],
+        (11, _, true) if at == Career::Pro => {
+            &["Struggled after his position coach left.", "Homesick his first year in the league."]
+        }
         (11, _, true) => &["Struggled after his position coach left.", "Homesick his first year away."],
         (12, true, _) => &[
             "Threw three interceptions and won the game on the next drive.",
@@ -309,57 +368,74 @@ pub fn trait_note(k: usize, centre: f64, shade: super::file::Shade, key: u64, id
 }
 
 /// A family note (topic 5): the parents at games and online, who decides.
+/// A grown pro keeps where he came from; how his parents ran his recruiting
+/// and who decided for him are a boy's, not his.
 pub fn family_notes(w: &crate::world::World, p: &crate::world::Person, key: u64) -> Vec<String> {
     use crate::world::background::{Bloodline, Decider, ParentStyle};
     let id = p.player.id as u64;
     let f = &p.family;
+    let at = career(p.stage);
     let mut v = Vec::new();
     v.push(format!("Home: {}.", f.structure.phrase()));
-    v.push(
-        match f.parent_style {
-            ParentStyle::LoudAtGames => pick(
-                &[
-                    "His father yells at the officials every game.",
-                    "A parent was asked to leave the stands last season.",
-                    "The loudest voice in the bleachers is his dad's.",
-                ],
-                key ^ 0xFA1,
-                id,
-            ),
-            ParentStyle::SocialMedia => pick(
-                &[
-                    "His mother runs his Instagram and posts every offer.",
-                    "A parent tags every college coach in his highlights.",
-                    "The family's social media is all about his recruitment.",
-                ],
-                key ^ 0xFA2,
-                id,
-            ),
-            ParentStyle::CalmPrivate => pick(
-                &[
-                    "A calm, private family; they let the coaches coach.",
-                    "Quiet parents who sit at the 30 every Friday.",
-                ],
-                key ^ 0xFA3,
-                id,
-            ),
-            ParentStyle::Absent => pick(
-                &["His parents aren't around his football.", "Nobody from home comes to his games."],
-                key ^ 0xFA4,
-                id,
-            ),
-        }
-        .to_string(),
-    );
-    v.push(
-        match f.decider {
-            Decider::Himself => "He makes his own decisions.",
-            Decider::Parent => "A parent makes the call on everything.",
-            Decider::Grandparent => "His grandmother has the final word.",
-            Decider::Handler => "A cousin handles everything; get to him first.",
-        }
-        .to_string(),
-    );
+    if at != Career::Pro {
+        let school = at == Career::School;
+        v.push(
+            match f.parent_style {
+                ParentStyle::LoudAtGames => pick(
+                    &[
+                        "His father yells at the officials every game.",
+                        "A parent was asked to leave the stands last season.",
+                        "The loudest voice in the bleachers is his dad's.",
+                    ],
+                    key ^ 0xFA1,
+                    id,
+                ),
+                ParentStyle::SocialMedia if school => pick(
+                    &[
+                        "His mother runs his Instagram and posts every offer.",
+                        "A parent tags every college coach in his highlights.",
+                        "The family's social media is all about his recruitment.",
+                    ],
+                    key ^ 0xFA2,
+                    id,
+                ),
+                ParentStyle::SocialMedia => pick(
+                    &["A parent posts about every game he plays.", "The family's social media follows his every snap."],
+                    key ^ 0xFA2,
+                    id,
+                ),
+                ParentStyle::CalmPrivate if school => pick(
+                    &[
+                        "A calm, private family; they let the coaches coach.",
+                        "Quiet parents who sit at the 30 every Friday.",
+                    ],
+                    key ^ 0xFA3,
+                    id,
+                ),
+                ParentStyle::CalmPrivate => pick(
+                    &["A calm, private family; they let the coaches coach.", "Quiet parents who make every home game."],
+                    key ^ 0xFA3,
+                    id,
+                ),
+                ParentStyle::Absent => pick(
+                    &["His parents aren't around his football.", "Nobody from home comes to his games."],
+                    key ^ 0xFA4,
+                    id,
+                ),
+            }
+            .to_string(),
+        );
+        v.push(
+            match f.decider {
+                Decider::Himself => "He makes his own decisions.",
+                Decider::Parent => "A parent makes the call on everything.",
+                Decider::Grandparent => "His grandmother has the final word.",
+                Decider::Handler if school => "A cousin handles everything; get to him first.",
+                Decider::Handler => "A cousin handles everything for him.",
+            }
+            .to_string(),
+        );
+    }
     // A famous name (GR42) is the first thing anyone says about him.
     let famous = w.following.name_of(p.player.id);
     if let Some(n) = famous {

@@ -36,13 +36,13 @@ fn a_past_reads_back_as_it_was_kept() {
                 for coaches in [-1.5, -0.4, 0.0, 0.7, 1.5] {
                     let past = Past::new(began, coaches, father, sports);
                     let bytes = rmp_serde::to_vec_named(&past).unwrap();
-                    let past: Past = rmp_serde::from_slice(&bytes).unwrap();
+                    let past: Past = crate::save::from_bytes(&bytes).unwrap();
                     assert!(past.known());
                     assert_eq!((past.began(), past.father(), past.sports()), (began, father, sports));
                     assert!((past.coaches() - coaches).abs() < 1e-9);
                     // A boy made today is told from one in an older save, and
                     // reads back the same otherwise.
-                    let new: Past = rmp_serde::from_slice(&rmp_serde::to_vec_named(&past.made()).unwrap()).unwrap();
+                    let new: Past = crate::save::from_bytes(&rmp_serde::to_vec_named(&past.made()).unwrap()).unwrap();
                     assert!(new.known() && new.works_as_he_plays() && !past.works_as_he_plays());
                     assert_eq!((new.began(), new.father(), new.sports()), (began, father, sports));
                     assert_eq!(new.coaches(), past.coaches());

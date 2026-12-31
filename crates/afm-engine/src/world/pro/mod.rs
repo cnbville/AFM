@@ -28,6 +28,7 @@ pub mod owners;
 pub(crate) mod passed_over;
 pub mod passers;
 pub mod pay;
+pub mod pay_cut;
 pub mod playoff_pay;
 pub mod release;
 pub mod reopen;
@@ -368,6 +369,9 @@ pub struct Club {
     pub support: super::people::Support,
     pub team_mood: f32,
     pub captains: Vec<usize>,
+    /// The last season it named captains for (`folk::captain::vote_day`).
+    #[serde(default)]
+    pub captains_for: i32,
     /// Section 7: its personnel department and its file on each draft
     /// prospect (by player id), kept from the spring meetings to the
     /// undrafted rush, longer for a man who goes back to school.
@@ -2201,7 +2205,7 @@ pub(crate) fn ask(w: &World, i: usize, year: i32, d: Date) -> (f64, u32) {
     }
     let rel = market::market_grade(w, p.player.position, g);
     let price = money::price_cap(year)
-        * money::market_share(market::top5(w, year, p.player.position), rel)
+        * market::going_share(w, year, p.player.position, rel)
         * market::decline(p.player.position, p.player.age)
         * ASK_WEEK.same_powi(weeks as i32);
     (price.max(min), years)

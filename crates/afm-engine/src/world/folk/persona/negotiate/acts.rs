@@ -54,7 +54,7 @@ fn report_score(w: &World, rel: f64) -> f64 {
     0.25 + 0.05 * since + if in_season { 0.15 } else { 0.0 } + 0.2 * rel
 }
 
-fn holding(w: &World, i: usize) -> Option<Hold> {
+pub(crate) fn holding(w: &World, i: usize) -> Option<Hold> {
     w.people[i].pro.as_ref().map(|c| c.hold).filter(|h| *h != Hold::None)
 }
 
@@ -67,7 +67,7 @@ fn gm_ego(w: &World, him: Them) -> f64 {
 }
 
 /// Ends a holdout he agreed to end, as the market's own give-in does.
-fn reports(w: &mut World, i: usize) -> Option<String> {
+pub(crate) fn reports(w: &mut World, i: usize) -> Option<String> {
     let hold = holding(w, i)?;
     let p = &mut w.people[i];
     p.pro.as_mut()?.hold = Hold::None;
@@ -168,7 +168,8 @@ impl Acting for Doing<'_> {
             // Your own man in a holdout agreed to report.
             (Them::Player(id), Request::Report, _) => match crate::world::folk::person(w, id) {
                 Some(i) if holding(w, i).is_some() => ran.done.extend(reports(w, i)),
-                _ => ran.done.push("He isn't holding out.".into()),
+                // Nothing to end: his word is on the workouts and camp.
+                _ => return self.base.run(w, him, ask),
             },
             (Them::Cast(..), Request::HeadsUp(id), _) => {
                 ran.done.push(format!("He says he'll call you first if {} comes free.", name(w, *id)));

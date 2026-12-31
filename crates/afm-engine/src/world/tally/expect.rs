@@ -256,10 +256,12 @@ pub fn xpass_features(
 /// with screens at their real share, and 2026-12-27 with receivers at a
 /// real pace, and 2026-12-29 with throws into the end zone and to covered
 /// men, and 2026-12-30 with college coaches who pass where real ones pass or
-/// scramble (FBS teams dropped back on 52.3% of snaps, the old weights 49.1%).
+/// scramble (FBS teams dropped back on 52.3% of snaps, the old weights 49.1%),
+/// and 2026-12-31 the high schools' row with coaches who run as often as
+/// real ones (dropbacks on 41.6% of snaps, the old weights 48.2%).
 pub const XPASS: [[f64; XPASS_TERMS]; 5] = [
     // High school.
-    [-1.2974, 0.3736, 1.2782, 1.1701, 0.4796, -0.0416, -0.1018, -0.1624, 0.2920, -0.2741, 1.0195, -1.1314, -1.0588],
+    [-1.7699, 0.4190, 1.2732, 1.0722, 0.5219, -0.0340, -0.2186, -0.1122, 0.3298, -0.3138, 1.1560, -1.2966, -0.9854],
     // FBS.
     [-1.6356, 0.5092, 1.6689, 1.4502, 0.6040, -0.0942, -0.0664, -0.1478, 0.3475, -0.3063, 1.1256, -1.1675, -1.1320],
     // FCS.

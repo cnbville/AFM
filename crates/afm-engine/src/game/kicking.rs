@@ -2433,6 +2433,7 @@ fn kick_sim<'a>(
         chip: None,
         gap_run: None,
         fake: None,
+        toss: None,
         read_key: None,
         opt: None,
         cuts: None,

@@ -902,6 +902,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         designed_run: false,
         lane: None,
         lane_at: f64::INFINITY,
+        toss: None,
         clock_run: s.clock_run,
         bites: Vec::new(),
         sooner: [0.0; super::sim::MAX_AGENTS],
@@ -1793,6 +1794,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 && let Some(rb) = find(ORole::RB)
             {
                 sim.press = TOSS_PACE * sim.agents[rb].vmax;
+                sim.toss = Some(rb);
             }
             // The jet sweep: the motion man takes it on the run at the
             // quarterback; the back fakes the other way.
@@ -12047,6 +12049,9 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
         && pass.as_ref().is_some_and(|p| p.thrown.is_none() && !p.scramble);
     let (carrier, pass_play, knows) =
         if fooled { (sim.fake, false, true) } else { (carrier, pass.is_some(), t >= sim.agents[i].read_at) };
+    // On a toss he goes with the back from his first step out, not with the
+    // quarterback who still has the ball.
+    let carrier = if knows && !pass_play && carrier == Some(qb) { sim.toss.or(carrier) } else { carrier };
     if let Some(spot) = bitten(sim, i) {
         let (me, vm) = (sim.agents[i].pos, sim.agents[i].vmax);
         sim.steer(i, (spot - me).norm().scale(vm));

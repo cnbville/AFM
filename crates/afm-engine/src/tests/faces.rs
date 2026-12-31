@@ -111,13 +111,13 @@ fn show_samples() {
 fn an_older_world_loads_with_faces_and_the_asian_groups_split() {
     // "Asian" in an old file reads as East Asian.
     let bytes = rmp_serde::to_vec(&"Asian").unwrap();
-    assert_eq!(rmp_serde::from_slice::<Ethnicity>(&bytes).unwrap(), Ethnicity::EastAsian);
+    assert_eq!(crate::save::from_bytes::<Ethnicity>(&bytes).unwrap(), Ethnicity::EastAsian);
     let mut w = small_world();
     // A person as an older file stored him: no looks, one Asian group.
     let mut v = serde_json::to_value(&w.people[0]).unwrap();
     v.as_object_mut().unwrap().remove("looks");
     v["ethnicity"] = serde_json::json!("Asian");
-    let old: crate::world::Person = rmp_serde::from_slice(&rmp_serde::to_vec_named(&v).unwrap()).unwrap();
+    let old: crate::world::Person = crate::save::from_bytes(&rmp_serde::to_vec_named(&v).unwrap()).unwrap();
     assert!(!old.looks.is_set());
     assert_eq!(old.ethnicity, Ethnicity::EastAsian);
     // The whole world as an older file: faces_version 0, no looks, every

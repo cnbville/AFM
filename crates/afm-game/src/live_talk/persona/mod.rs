@@ -34,6 +34,7 @@ pub mod ear;
 pub mod gameday;
 pub mod group;
 pub mod staff;
+pub mod table;
 pub mod talk;
 pub mod view;
 pub mod voice;
@@ -373,6 +374,11 @@ pub struct EarReply {
     /// key of `purpose::Purpose`, empty from an answer without it.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub purpose: String,
+    /// The answer the line gives to what the meeting waits on, its tag and
+    /// words (`ear::request_waiting`). Empty for none and in every talk
+    /// that waits on nothing.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub meeting_answer: String,
 }
 
 /// The ear's read of where the line takes the talk: each a subject's word

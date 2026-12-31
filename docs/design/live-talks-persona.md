@@ -403,7 +403,7 @@ Anything. What he answers is decided by 3.1 and 3.2. A question about something 
 | A council seat | Player | Built council | Done (captains stay voted) |
 | An NFL contract: years, money, guarantees, bonus | Pro, agent | Built | The market model |
 | Incentives with terms | Pro | Built incentives, counted as likely or not likely to be earned (`pro/money.rs`); terms new | 8.4 |
-| An extension, a restructure, a pay cut | Pro | Built restructures | The cap rules |
+| An extension, a restructure, a pay cut | Pro | Built restructures; pay cuts since 2026-12-30 (`pro/pay_cut.rs`) | The cap rules |
 | The tag | Pro | Built | The rules |
 | A trade | Pro, GM | Built | The trade model |
 | A release, an early release | Pro | Built releases | Done |
@@ -433,7 +433,7 @@ Anything. What he answers is decided by 3.1 and 3.2. A question about something 
 | Make weight, go to class | A player | Weight rule, academics | |
 | Tell you when something happens | A player, a coach | "Tell me if he's slipping" | Anyone |
 | Report to workouts or camp | A pro | Holdouts | |
-| Take a pay cut, restructure | A pro | Contracts | |
+| Take a pay cut, restructure | A pro (a college player and a coach can take less too) | Contracts; a yes lowers his deal since 2026-12-30 | |
 | Play hurt | A player | Second opinions, `rushed_week` | His trust and the risk |
 | Commit, shut it down, enrol early, summer school | A recruit | Commit timing, summer school | |
 | Steer a kid, open the door, send a kid | A high school coach | Credibility, tips | |
@@ -784,7 +784,7 @@ A typical season is about half that. The $50 cap stays. A Sonnet 5.5 ear would c
 | N5c | Staff, bosses, money | Coordinators, position coaches, scouts, the analyst, doctors, hiring and firing, the AD and owner, boosters, compliance | Opus |
 | N5d | Game day and the room | Speeches, the sideline, officials, captains, the council, team meetings | Opus |
 | N5e | Scouting and the draft | Prospects, sources, and whatever question 10 brings back | Opus |
-| N6 | Screens | The six agreed N0 boards, on N4's contract (the ear and voice cards, the ticket chain) | Sonnet |
+| N6 | Screens | The six agreed N0 boards, on N4's contract (the ear and voice cards, the ticket chain). Boards 3 and 5 (the deal table, what you can promise) were drawn but never filled until 2026-12-31 (`live_talk/persona/table.rs`) | Sonnet |
 | N7 | Checks | Labelled lines per facet, exploits, leaks, cost and time on Cain's Mac. Built 2026-11-15 (`live_talk/checks/ear/*.json`, `ear.rs`, `voice.rs`, `persona/n7_tests.rs`; how it works in `docs/reference/how-it-works/live-talks.md`, "lane N7"); its bars proposed, not confirmed; not yet run on the real model, which Cain's Mac does from Settings | Sonnet |
 | N8 | AI staffs on the same logic | Question 11. It changes every world, so it goes on the rebuild gate | Opus |
 

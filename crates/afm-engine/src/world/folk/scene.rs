@@ -506,6 +506,11 @@ pub struct Scene {
     /// (`lead::asked`), his opening line and his mind's picture.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub his_ask: bool,
+    /// Your staff holds it on its day in your calm first month (`calm`): it
+    /// doesn't stop the day and waits on no answer of yours, until you take
+    /// it yourself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub with_staff: bool,
     /// What a typed line carried beyond its pick (live talks), set by `say`
     /// for the one answer it lands on and cleared right after. Never saved.
     #[serde(skip)]
@@ -547,6 +552,7 @@ impl Scene {
             held: Vec::new(),
             held_own: false,
             his_ask: false,
+            with_staff: false,
             heard: None,
             table: Vec::new(),
         }
@@ -726,6 +732,7 @@ fn add_with(w: &mut World, mut s: Scene, letter: bool) -> u32 {
     if s.minute.is_none() {
         s.minute = hour_in(&s.place).or_else(|| default_hour(w, &s));
     }
+    let letter = super::calm::file(w, &mut s, letter);
     let id = s.id;
     if s.stops {
         let text = cal_text(&s);
@@ -741,8 +748,14 @@ fn add_with(w: &mut World, mut s: Scene, letter: bool) -> u32 {
     if s.opened && !s.done {
         super::persona::talk::wrap::for_new(w, &s);
     }
+    // A man who may leave is never lost: he is on the page of those who
+    // asked (the calm first month).
+    let leaver = s.with_staff && crate::world::portal_day::is_asked(&s);
     w.folk.scenes.push(s);
     trim(w);
+    if leaver {
+        super::calm::page(w);
+    }
     id
 }
 
@@ -842,6 +855,10 @@ fn clear_mark(w: &mut World, s: &Scene) {
 /// been yet.
 pub fn open(w: &mut World, id: u32) -> Option<Scene> {
     let k = w.folk.scenes.iter().position(|s| s.id == id)?;
+    // A meeting your staff had is yours once you go to it.
+    if w.folk.scenes[k].date <= w.today {
+        super::calm::yours(w, id);
+    }
     if !w.folk.scenes[k].opened && !w.folk.scenes[k].done {
         let mut s = w.folk.scenes[k].clone();
         begin(w, &mut s);
@@ -1091,29 +1108,117 @@ pub fn hand_with(w: &mut World, id: u32, aim: Option<super::aim::Aim>) -> Result
     if s.done {
         return Err("That meeting is over.".into());
     }
-    s.aim = super::aim::for_hand(w, &s, aim);
-    if !s.opened {
-        s.opened = true;
-        // A recruit talk you never opened is your staff's alone: opening it
-        // would put his first question and the news on your own file.
-        if !s.kind.is_pitch() {
-            dispatch_open(w, &mut s);
-        }
-    }
-    // What he would have said as it opened is on the record of how your
-    // staff played it.
-    s.release_held();
-    dispatch_hand(w, &mut s);
+    hand_away(w, &mut s, aim);
     // He asked for you: handed on, he was left waiting.
     super::persona::coming::handed(w, &mut s);
     s.done = true;
     s.picks.clear();
     clear_mark(w, &s);
     log_scene(w, &s);
+    if s.with_staff {
+        super::calm::held(w, &s);
+    }
     if let Some(slot) = w.folk.scenes.iter_mut().find(|x| x.id == id) {
         *slot = s.clone();
     }
     Ok(s)
+}
+
+/// Meetings that stay yours on your doctor's orders: your home, your own
+/// career and the calls you choose to make. Everything else on your calendar
+/// is your acting head coach's while you're out.
+fn yours_when_out(kind: Kind) -> bool {
+    matches!(
+        kind,
+        Kind::Family
+            | Kind::Date
+            | Kind::JobInterview
+            | Kind::JobCall
+            | Kind::Backchannel
+            | Kind::ReachOut
+            | Kind::Negotiation
+            | Kind::Interview
+            | Kind::Firing
+            | Kind::Reference
+            | Kind::Sitdown
+            | Kind::Compliance
+    )
+}
+
+/// Out on your doctor's orders (coach life CL1), today's meetings are your
+/// acting head coach's: he meets the press and runs the rest, and nobody
+/// holds it against you. Your boss can't be stood in for: he waits until
+/// you're back. Run at the end of every clock step.
+pub(crate) fn cover(w: &mut World) {
+    let Some(out) = super::you::out_now(w) else { return };
+    let due: Vec<(u32, Kind, Option<u16>)> = w
+        .folk
+        .scenes
+        .iter()
+        .filter(|s| !s.done && s.date <= w.today && !yours_when_out(s.kind))
+        .map(|s| (s.id, s.kind, s.minute))
+        .collect();
+    if due.is_empty() {
+        return;
+    }
+    let who = super::you::your_stand_in(w)
+        .map_or_else(|| "your staff".to_string(), |c| format!("{}, your acting head coach", w.coaches[c].name));
+    for (id, kind, minute) in due {
+        if matches!(kind, Kind::BossFirst | Kind::BossMeeting) {
+            reschedule(w, id, out.back, minute);
+        } else {
+            take_while_out(w, id, &who);
+        }
+    }
+}
+
+/// `who` takes meeting `id` for you. Where your staff's ordinary hand would
+/// cost you somebody's trust or mood for not being there, nothing is
+/// charged: you're home on your doctor's orders.
+fn take_while_out(w: &mut World, id: u32, who: &str) {
+    let Some(k) = w.folk.scenes.iter().position(|s| s.id == id) else { return };
+    let mut s = w.folk.scenes[k].clone();
+    let by = crate::text::upper_first(who);
+    s.handed = Some(who.to_string());
+    match s.kind {
+        Kind::Press | Kind::PressIntro => s.outcome.push(format!("{by} met the press.")),
+        Kind::Booster if super::backers::is_pass_test(&s) => hand_away(w, &mut s, None),
+        Kind::Booster
+        | Kind::Parents
+        | Kind::ParentCall
+        | Kind::OldCoach
+        | Kind::StarPower
+        | Kind::Proposal
+        | Kind::TeamMeeting => s.outcome.push(format!("{by} covered it while you're out.")),
+        // Your staff's own routine, at no cost.
+        Kind::Recruiting | Kind::FlightRisks | Kind::Trainer => super::takeover::settle(w, &mut s),
+        _ => hand_away(w, &mut s, None),
+    }
+    s.done = true;
+    s.picks.clear();
+    clear_mark(w, &s);
+    log_scene(w, &s);
+    if let Some(slot) = w.folk.scenes.iter_mut().find(|x| x.id == id) {
+        *slot = s;
+    }
+}
+
+/// Your staff plays a meeting the way they would: with `aim` when you
+/// picked one, else your standing order.
+fn hand_away(w: &mut World, s: &mut Scene, aim: Option<super::aim::Aim>) {
+    s.aim = super::aim::for_hand(w, s, aim);
+    if !s.opened {
+        s.opened = true;
+        // A recruit talk you never opened is your staff's alone: opening it
+        // would put his first question and the news on your own file.
+        if !s.kind.is_pitch() {
+            dispatch_open(w, s);
+        }
+    }
+    // What he would have said as it opened is on the record of how your
+    // staff played it.
+    s.release_held();
+    dispatch_hand(w, s);
 }
 
 /// Takes a meeting's line off the calendar: it moved, or it won't be held.
@@ -1171,6 +1276,7 @@ pub fn move_up(w: &mut World, id: u32) -> Result<(), String> {
         return Err("That meeting can't be moved up.".into());
     }
     let today = w.today;
+    super::calm::yours(w, id);
     reschedule(w, id, today, None);
     Ok(())
 }
@@ -1309,7 +1415,7 @@ pub(crate) fn overnight(w: &mut World, d: Date) {
         .folk
         .scenes
         .iter()
-        .filter(|s| !s.done && on_its_day(s) && s.date <= d)
+        .filter(|s| !s.done && (on_its_day(s) || s.with_staff) && s.date <= d)
         // One made in this same step (a call at 1 AM) can't have waited.
         .filter(|s| !s.born.is_some_and(|b| b >= now))
         .filter(|s| match s.minute {
@@ -1352,7 +1458,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         .folk
         .scenes
         .iter()
-        .filter(|s| !s.done && if on_its_day(s) { due(s) } else { s.date.add(7) <= d })
+        .filter(|s| !s.done && if on_its_day(s) || s.with_staff { due(s) } else { s.date.add(7) <= d })
         .map(|s| s.id)
         .collect();
     for id in late {

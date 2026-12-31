@@ -32,7 +32,10 @@
 //   talk.confirm   [{text, cmd, args}]: what waits on your say-so (N4's talk_confirm; with talk.persona
 //                  the game lists it on every draw, so a reload keeps it)
 // A section is {k, label, note, ...} with k one of: text, entries, tiles, chips,
-// bars, split, clips, word, stand, asks, learned, rank, facts, deal, ideas.
+// bars, split, clips, word, stand, asks, learned, rank, facts, deal, promises, ideas.
+//   deal      {title, cols: [your offer, the counter] or one of them, rows: [{l, c: [cells], hot}],
+//             text, chart}: only while a deal is on the table
+//   promises  {label, sub, cards: [{title, say, judged, kept, has}], talkonly}: his position's list
 "use strict";
 
 const CV_EYE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg>';
@@ -92,7 +95,7 @@ async function cvScene(s, lead, pp, cast, st) {
   const mid = cvCenter(s, lead, T, key, over ? null : box);
   const right = cvRight(s, pp, T, moves, v3 && !over, key, box);
   return `<div class="cv st-room" style="--accent:${esc(colors[0])};--accent-2:${esc(colors[1] || colors[0])}"><i></i><i></i><i></i>
-    <div class="cv-grid ${T.room ? "cv-grid-room" : ""} ${(T.right || []).some((x) => x.k === "deal") ? "cv-grid-deal" : ""}"><section class="cv-col st-glass cv-left" data-keep="cvL">${left}</section>
+    <div data-keep="cvG" class="cv-grid ${T.room ? "cv-grid-room" : ""} ${(T.right || []).some((x) => x.k === "deal") ? "cv-grid-deal" : ""}"><section class="cv-col st-glass cv-left" data-keep="cvL">${left}</section>
     <section class="cv-col st-glass cv-mid">${mid}</section>
     <aside class="cv-col st-glass cv-right" data-keep="cvR">${right}</aside></div></div>`;
 }
@@ -318,11 +321,18 @@ function cvStandRead(r) {
 function cvRight(s, pp, T, moves, v3, key, box) {
   const out = [];
   if (moves) out.push(moves);
-  if (T.right && T.right.length) out.push(T.right.map((x) => cvSection({ ...x, key })).join(""));
+  // The deal on the table comes first, then where the talk stands (the game's own
+  // sections, else the bars), then what you can promise him.
+  const right = T.right || [];
+  const draw = (f) => right.filter(f).map((x) => cvSection({ ...x, key })).join("");
+  const own = (x) => x.k !== "deal" && x.k !== "promises";
+  out.push(draw((x) => x.k === "deal"));
+  if (right.some(own)) out.push(draw(own));
   else if (pp) out.push(cvStand(s, pp, T));
   if (s.stay) out.push(cvStay(s.stay));
   const ideas = T.ideas && T.ideas.length ? cvSection({ k: "ideas", label: "Ideas", note: "A click puts the words in your box to change", items: T.ideas, key }) : "";
   if (box && ideas) out.push(ideas);
+  if (box) out.push(draw((x) => x.k === "promises"));
   // While you talk (a v3 talk you've said a line in) the way out is a goodbye, typed
   // or this button: it ends the meeting with no cost, and what you didn't argue stands.
   // Before your first line you can still hand the meeting on.
@@ -410,25 +420,25 @@ function cvSection(x) {
   }
 }
 
-// What you can promise (board 5): every position has its own list, judged on
-// the play log. The game sends the positions and, for the one picked, its cards.
+// What you can promise him (board 5): his position's own list, judged on the play log,
+// with your word on it marked. Three at first; "See all" opens the rest and says how each
+// is judged and what keeps it. A click puts the words in the box, to change.
 function cvPromises(x) {
-  const st = keep("cvp", {});
-  const pick = (x.tabs || []).includes(st.t) ? st.t : x.pick;
-  const cards = (x.cards || {})[pick] || x.cards_default || [];
-  const chips = (x.tabs || []).map((t) => `<button type="button" class="cv-chip ${t === pick ? "on" : ""}" data-act="cvpos" data-v="${esc(t)}">${esc(t)}</button>`).join("");
-  const cs = cards.map((c) => `<div class="cv-pcard"><div class="cv-whoh"><b>${esc(c.title)}</b>${c.tag ? `<em class="cv-tag gold">${esc(c.tag)}</em>` : ""}</div><div class="cv-facts">${(c.facts || []).map((f) => `<div><span>${esc(f.l)}</span><span>${cvT(f.t)}</span></div>`).join("")}</div></div>`).join("");
-  return `<div class="cv-sec"><div class="cv-h cv-bigh"><em>${esc(x.label || "What you can promise")}</em></div>${x.sub ? `<p class="cv-small">${esc(x.sub)}</p>` : ""}<div class="cv-chipbar">${chips}</div>${cs}${x.every ? `<div class="cv-h"><em>Every position, too</em></div><p class="cv-small">${esc(x.every)}</p>` : ""}${x.talkonly ? `<div class="cv-off"><em class="cv-tag">${esc(x.talkonly.badge || "Talk only")}</em><p>${cvT(x.talkonly.text)}</p></div>` : ""}</div>`;
+  const st = keep("cvp", { all: false });
+  const cards = x.cards || [];
+  const more = cards.length > 3;
+  const fact = (l, t) => `<div><span>${l}</span><span>${esc(t)}</span></div>`;
+  const list = (st.all ? cards : cards.slice(0, 3)).map((c) => `<button type="button" class="cv-pcard" data-act="cvidea" data-key="${esc(x.key || "")}" data-text="${esc(c.say)}"><span class="cv-whoh"><b>${esc(c.title)}</b>${c.has ? '<em class="cv-tag gold">He has your word</em>' : ""}</span><span class="cv-psay">"${esc(c.say)}"</span>${st.all ? `<span class="cv-facts">${fact("Judged on", c.judged)}${fact("What keeps it", c.kept)}</span>` : ""}</button>`).join("");
+  return `<div class="cv-sec"><div class="cv-h"><em>${esc(x.label)}</em>${more ? `<button type="button" class="st-btn small glass" data-act="cvpall">${st.all ? "Show fewer" : `See all ${cards.length}`}</button>` : ""}</div>${x.sub ? `<p class="cv-small cv-sub">${esc(x.sub)}</p>` : ""}${list}${x.talkonly && st.all ? `<div class="cv-off"><em class="cv-tag">Talk only</em><p>${esc(x.talkonly)}</p></div>` : ""}</div>`;
 }
 
-// The deal on the table (board 3): his counter beside your offer, row by row,
-// built by the game from what you said; the cap chart; what sending it does.
+// The deal on the table (board 3): your offer beside the counter, row by row, built by
+// the game from what was said; the cap chart. Sending it is the confirm card's.
 function cvDeal(x) {
-  const rows = (x.rows || []).map((r) => `<tr class="${r.hot ? "hot" : ""}"><td class="l">${esc(r.l)}</td><td>${esc(r.a ?? "")}</td><td>${esc(r.b ?? "")}</td></tr>`).join("");
-  const send = x.send ? `<div class="cv-confirm"><p>${cvT(x.send.text)}</p><div class="cv-acts">${x.send.change ? `<button type="button" class="st-btn small glass" data-act="cvidea" data-key="${esc(x.key || "")}" data-text="${esc(x.send.change)}">Change it</button>` : ""}<button type="button" class="st-btn small primary" data-act="cvdo" data-cmd="${esc(x.send.cmd)}" data-args='${esc(JSON.stringify(x.send.args || {}))}'>${esc(x.send.button || "Send the offer")}</button></div></div>` : "";
-  return `<div class="cv-sec cv-deal"><div class="cv-h cv-dealh"><b>${esc(x.title || "The deal on the table")}</b><span>${esc(x.note || "Built from your words")}</span></div>
-    ${stTable('class="cv-dt"', `<tr><th class="l"></th><th>${esc(x.cols ? x.cols[0] : "Your offer")}</th><th>${esc(x.cols ? x.cols[1] : "His counter")}</th></tr>`, rows)}
-    ${x.text ? `<p class="cv-small">${cvT(x.text)}</p>` : ""}${x.chart ? cvChart(x.chart) : ""}${send}</div>`;
+  const rows = (x.rows || []).map((r) => `<tr class="${r.hot ? "hot" : ""}"><td class="l">${esc(r.l)}</td>${r.c.map((c) => `<td>${cvT(c || "")}</td>`).join("")}</tr>`).join("");
+  return `<div class="cv-sec cv-deal"><div class="cv-h cv-dealh"><b>${esc(x.title)}</b><span>Built from what was said</span></div>
+    ${stTable('class="cv-dt"', `<tr><th class="l"></th>${x.cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>`, rows)}
+    ${x.text ? `<p class="cv-small">${cvT(x.text)}</p>` : ""}${x.chart ? cvChart(x.chart) : ""}</div>`;
 }
 
 // ---------- your move (no key, or a talk that is not played yet) ----------
@@ -596,7 +606,7 @@ Object.assign(CORE_MORE, {
     try { if (await cvWordFlow(Number(el.dataset.id))) refresh(el); } finally { el.disabled = false; }
   },
   cvto: (el) => { keep("cvto:" + el.dataset.id, {}).who = el.dataset.v; refresh(el); },
-  cvpos: (el) => { keep("cvp", {}).t = el.dataset.v; refresh(el); },
+  cvpall: (el) => { const st = keep("cvp", { all: false }); st.all = !st.all; refresh(el); },
   cvtab: (el) => { keep("cvm:" + el.dataset.id, {}).k = el.dataset.v; refresh(el); },
   cvside: (el) => { keep("cvside", { t: "Now" }).t = el.dataset.v; refresh(el); },
   // A button the game gave a command for: run it, then draw the page again.
@@ -706,7 +716,7 @@ screens.asking = async (a) => {
        ${st.why ? `<div class="cv-sec"><div class="cv-h"><em>Continue</em></div><p class="cv-small">${esc(st.why)}</p></div>` : ""}`
     : `<div class="cv-h"><em>Nobody is waiting on you</em></div><p class="cv-small">When a player, a family or an agent asks for you, he shows here with who he is and what your staff reads.</p>`;
   return `<div class="cv st-room" style="--accent:${esc(colors[0])};--accent-2:${esc(colors[1] || colors[0])}"><i></i><i></i><i></i>
-    <div class="cv-grid cv-grid-ask"><section class="cv-col st-glass cv-left">${left}</section><section class="cv-col st-glass cv-mid">${mid}</section><aside class="cv-col st-glass cv-right">${right}</aside></div></div>`;
+    <div data-keep="cvG" class="cv-grid cv-grid-ask"><section class="cv-col st-glass cv-left">${left}</section><section class="cv-col st-glass cv-mid">${mid}</section><aside class="cv-col st-glass cv-right">${right}</aside></div></div>`;
 };
 CRUMBS.asking = "Asking for you";
 GOTO.asking = () => [["Inbox", "inbox"], ["People", "people"], ["Calendar", "calendar"]];
@@ -729,7 +739,7 @@ Object.assign(CORE_MORE, {
 function cvFit() {
   for (const el of document.querySelectorAll(".cv.st-room")) {
     const top = el.getBoundingClientRect().top;
-    el.style.height = window.innerWidth > 1100 ? `${Math.max(560, window.innerHeight - top)}px` : "";
+    el.style.height = `${Math.max(560, window.innerHeight - top)}px`;
   }
 }
 window.addEventListener("resize", () => { if (typeof cvFit === "function") cvFit(); });
