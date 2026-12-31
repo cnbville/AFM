@@ -27,13 +27,11 @@ use super::super::{cards, ear::EAR, voice::VOICE};
 use crate::Game;
 
 pub(super) fn you() -> You {
-    let teaching = vec![12.0; afm_engine::world::coach::GROUP_COUNT];
+    // An ordinary coach: trust in him moves at its plain pace.
     serde_json::from_value(json!({
         "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 60.0,
-        "teaching": teaching, "scheme": 12.0, "game_management": 12.0,
-        "motivation": 12.0, "discipline": 12.0, "recruiting": 12.0, "network": 12.0, "relationships": 12.0,
-        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 },
-        "yours": { "play_calling": 12.0, "adaptation": 12.0, "evaluation": 12.0, "negotiating": 12.0 }
+        "ability": afm_engine::world::ten::Ability::all(10.0), "contacts": 12.0,
+        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 }
     }))
     .unwrap()
 }

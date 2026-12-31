@@ -180,6 +180,26 @@ fn a_college_coach_is_asked_first_and_his_lists_undo() {
     }
     assert!(!has(&mut g, a), "no Change NIL for a recruit");
 
+    // A pay cut from his menu: the money it frees, asked first, and his
+    // answer where the NIL desk keeps his answers.
+    let roster: Vec<u32> = {
+        let w = g.world.as_ref().unwrap();
+        let j = w.seat.unwrap().program.unwrap();
+        w.programs[j].roster.iter().map(|&i| w.people[i].player.id).filter(|&id| id != paid).collect()
+    };
+    let (him, now) = roster
+        .iter()
+        .find_map(|&id| {
+            let v = g.call("pay_cut", &json!({ "id": id })).ok()?;
+            v["why"].is_null().then(|| v["now"].as_f64()).flatten().filter(|n| *n > 1.0).map(|n| (id, n))
+        })
+        .expect("a man whose pay can be cut");
+    let cut = json!({ "id": him, "amount": (now * 0.9).round() });
+    let c = asked(&mut g, "pay_cut_ask", cut.clone());
+    assert!(c["cost"].as_str().unwrap().contains("Your money left"), "{c}");
+    let r = ok(&mut g, "pay_cut_ask", json!({ "id": him, "amount": cut["amount"], "confirmed": true }));
+    assert!(r["verdict"].is_string() && r["answer"]["text"].as_str().is_some_and(|t| !t.is_empty()), "{r}");
+
     // One menu wherever you look at him (Cain, 2026-12-23): your own player
     // has the same moves in the same order once he is in the portal; the
     // ones the portal shuts stay, each with its reason.
@@ -517,6 +537,22 @@ fn an_nfl_release_says_what_it_costs() {
     let other = (t + 1) % 32;
     let c = asked(&mut g, "fo_trade_propose", json!({ "team": other, "give_players": [id], "get_picks": [] }));
     assert!(c["what"].as_str().unwrap().contains("you give"), "{c}");
+    // A pay cut from his menu says what it does to the cap, and asks first.
+    let roster: Vec<u32> =
+        g.world.as_ref().map(|w| w.clubs[t].roster.iter().map(|&i| w.people[i].player.id).collect()).unwrap();
+    let (him, floor) = roster
+        .iter()
+        .find_map(|&id| {
+            let v = g.call("pay_cut", &json!({ "id": id })).ok()?;
+            v["floor"].as_f64().map(|f| (id, f))
+        })
+        .expect("a man whose pay can be cut");
+    let m = ok(&mut g, "move_menu", json!({ "id": him }));
+    assert!(m["moves"].as_array().unwrap().iter().any(|m| m["k"] == "pay_cut" && m["why"].is_null()), "{m}");
+    let c = asked(&mut g, "pay_cut_ask", json!({ "id": him, "amount": floor }));
+    assert!(c["cost"].as_str().unwrap().contains("cap number goes from"), "{c}");
+    let r = ok(&mut g, "pay_cut_ask", json!({ "id": him, "amount": floor, "confirmed": true }));
+    assert!(r["verdict"].is_string() && r["text"].as_str().is_some_and(|t| !t.is_empty()), "{r}");
     // Turning a trade call down is no move: nothing to ask.
     assert!(big::gate(g.world.as_ref(), "fo_call", &json!({ "k": 0, "yes": false })).is_none());
 

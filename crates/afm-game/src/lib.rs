@@ -31,6 +31,7 @@ pub mod lane_capital_pecking;
 pub mod lane_capital_project;
 pub mod lane_capital_seat;
 pub mod lane_cfl;
+pub mod lane_coach;
 pub mod lane_coaching;
 pub mod lane_compliance;
 pub mod lane_core;
@@ -77,10 +78,12 @@ pub mod lane_stories;
 pub mod lane_storylines;
 pub mod lane_training;
 pub mod lane_views;
+mod learn;
 pub mod live_talk;
 mod looks;
 pub mod memory;
 pub mod notebook;
+mod off_duty;
 #[cfg(test)]
 mod open_development_tests;
 pub mod papers;
@@ -215,6 +218,7 @@ impl Game {
     pub fn call(&mut self, cmd: &str, args: &Value) -> Reply {
         if let Some(w) = self.world.as_ref() {
             lane_ground_winter::guard(w, cmd)?;
+            off_duty::guard(w, cmd, args)?;
         }
         // A big action asks first (lane A1): without your yes it comes
         // back with its consequence, and nothing has happened.
@@ -290,6 +294,7 @@ impl Game {
         // The guided week's tasks tick when their change is made (H12).
         if r.is_ok() {
             lane_handbook::after_call(self, cmd);
+            learn::after_call(self, cmd, args);
             // Live talks: a box on a reply (the core fills this in).
             live_talk::after(self, cmd, args, &mut r);
         }
@@ -677,6 +682,7 @@ impl Game {
                 type Lane = fn(&mut Game, &str, &Value) -> Option<Reply>;
                 const LANES: &[Lane] = &[
                     lane_core::call,
+                    lane_coach::call,
                     lane_gameday::call,
                     lane_money::call,
                     lane_people::call,

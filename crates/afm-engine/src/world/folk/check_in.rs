@@ -14,7 +14,8 @@
 //!   inside a hard moment's 21 days is being there (`bonds::Waiting`).
 //! - **Your word on class** (item 6): after a check-in about school he
 //!   skips less class, once a term, as after any talk about it
-//!   (`classes::heed`), and his grades follow (`class_word`).
+//!   (`classes::heed`), and his grades follow (`class_word`). After one about
+//!   a skipped lift he skips fewer of them (`training::attend::rule`).
 //! - **They drop by** (item 7): `building::drop_by`, a moment like any
 //!   other.
 //! - **Walked past** (item 8): a man you never stop for, while you stop for
@@ -32,6 +33,7 @@ use super::talks::{self, Reason, Subject, Topic};
 use super::{Team, bonds};
 use crate::calendar::{Date, Weekday};
 use crate::player::Trait;
+use crate::training::attend::rule;
 use crate::world::World;
 use crate::world::coach::Group;
 use std::collections::BTreeMap;
@@ -53,6 +55,9 @@ pub struct Open {
     pub date: Date,
     pub section: u8,
     pub school: bool,
+    /// About a lift he skipped with no excuse.
+    #[serde(default)]
+    pub lift: bool,
 }
 
 /// Your check-ins (one store per world, in `Folk`).
@@ -133,7 +138,8 @@ pub fn check_in(w: &mut World, id: u32) -> Result<u32, String> {
     // stop) wraps up when this one begins (`wrap::for_new`): you're here now.
     let sid = talks::open_one_on_one(w, id, topic_of(m.cause), Some(place_words(&here)))?;
     let date = w.local_now().date;
-    w.folk.checks.open.push(Open { scene: sid, id, date, section: here.section as u8, school: m.school() });
+    let lift = m.skipped && matches!(m.cause, Cause::Skipped(_));
+    w.folk.checks.open.push(Open { scene: sid, id, date, section: here.section as u8, school: m.school(), lift });
     w.folk.checks.last.insert(id, (date, here.section as u8));
     Ok(sid)
 }
@@ -151,6 +157,14 @@ pub(crate) fn finished(w: &mut World, s: &mut Scene, id: u32) {
     bonds::checked_in(w, id, counts);
     if o.is_some_and(|o| o.school) && class_word(w, id) {
         s.outcome.push("He knows you're watching his classes now.".into());
+    }
+    // A word about a skipped lift is a warning, by how he listens.
+    if o.is_some_and(|o| o.lift)
+        && rule::unanswered(w, id)
+        && let Some(me) = w.career.as_ref().map(|c| c.coach)
+    {
+        rule::told(w, id, 0, me);
+        s.outcome.push("He knows you're watching who is at the lifts now.".into());
     }
 }
 

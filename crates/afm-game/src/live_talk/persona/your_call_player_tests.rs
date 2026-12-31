@@ -149,7 +149,9 @@ fn asks(g: &mut Game, _: u32) -> u32 {
 type Make = fn(&mut Game, u32) -> u32;
 
 /// Every meeting where someone waits on you, and the answer the tests give.
-const WAITING: [(&str, Make, u32); 10] = [
+const WAITING: [(&str, Make, u32); 12] = [
+    ("star-yes", |g, him| put(g, Kind::StarPower, him as u64, 0, 0, "Your office"), 800),
+    ("star-coach", |g, him| put(g, Kind::StarPower, him as u64, 1, 0, "Your office"), 800),
     ("star", |g, him| put(g, Kind::StarPower, him as u64, 0, 0, "Your office"), 801),
     ("star-no", |g, him| put(g, Kind::StarPower, him as u64, 1, 0, "Your office"), 802),
     ("signee", signee_call, 70),
@@ -190,6 +192,15 @@ fn an_answer_he_waits_for_lands_as_its_button_does() {
         let (x, y) = (scene_of(&a, ia), scene_of(&b, ib));
         assert_eq!((x.done, &x.outcome), (y.done, &y.outcome), "{name}");
         assert!(!x.outcome.is_empty(), "{name}: {x:?}");
+        // What he holds you to, and how it reads on your promises.
+        let held = |g: &mut Game| ok(g, "people_agenda", json!({}))["promises"].clone();
+        let (held_a, held_b) = (held(&mut a), held(&mut b));
+        assert_eq!(held_a, held_b, "{name}");
+        if code == 800 {
+            let row = held_a.as_array().and_then(|x| x.last()).unwrap_or_else(|| panic!("{name}: {held_a}"));
+            assert_eq!(row["state"], "waiting", "{name}: {row}");
+            assert!(!row["test"].as_str().unwrap_or("").is_empty(), "{name}: {row}");
+        }
         if x.done {
             assert!(store::open(a.world.as_ref().unwrap(), ia).is_none(), "{name}: the talk closed with it");
         }

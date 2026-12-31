@@ -565,7 +565,7 @@ fn fill(w: &mut World, team: Team, last: Date, strict: bool, places: usize) -> V
 }
 
 fn strict(w: &World, team: Team) -> bool {
-    team.head_coach(w).is_some_and(|c| w.coaches[c].ability().discipline >= people::STRICT)
+    team.head_coach(w).is_some_and(|c| w.coaches[c].measured().discipline >= people::STRICT)
 }
 
 /// The year's vote (or a strict head coach's picks), on `naming_day`: the

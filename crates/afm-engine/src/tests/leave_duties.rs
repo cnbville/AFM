@@ -76,3 +76,14 @@ fn what_was_on_your_calendar_goes_to_your_acting_head_coach() {
     assert!(!b.done && b.date == back, "your boss waits for you: {:?}", b.date);
     assert!(!get(&w, home).done, "your home stays yours");
 }
+
+#[test]
+fn on_leave_you_start_only_what_stays_yours() {
+    let mut w = seat("college");
+    let day = game_day(&mut w);
+    w.today = day.add(-1);
+    you::episode(&mut w, day.add(-1), 0);
+    let why = scene::can_hold(&w, Kind::OneOnOne).unwrap_err();
+    assert!(why.starts_with("You're home on your doctor's orders."), "{why}");
+    assert!(scene::can_hold(&w, Kind::Sitdown).is_ok() && scene::can_hold(&w, Kind::Negotiation).is_ok());
+}

@@ -48,7 +48,7 @@ fn main() {
         for &(year, s) in &p.class_scores {
             let Some(c) = p.seasons.iter().find(|x| x.year == year).and_then(|x| x.coach) else { continue };
             let a = afm_engine::debug::coach_ability(&w.coaches[c]);
-            skill.push(0.6 * a.recruiting + 0.4 * a.relationships);
+            skill.push(0.6 * a.recruiting() + 0.4 * a.relationships);
             score.push(s);
             prog.push(j);
         }

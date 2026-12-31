@@ -192,6 +192,7 @@ const NAV_SCREENS = [
   { go: "leagues", help: "standings", tab: true },
   // Your own team's history; any other team's page opens from its links.
   { go: "team", help: "data", tab: true },
+  { go: "coachdev", help: "coachdev", tab: true },
   { go: "life", help: "yourlife", tab: true },
   { go: "story", help: "career", tab: true },
   { go: "chapters", help: "career", tab: true },

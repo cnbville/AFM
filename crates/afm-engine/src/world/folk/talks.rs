@@ -468,6 +468,28 @@ impl Promise {
 /// for that kind (the season's first game for a start, the season's end for
 /// snaps), 1 or more counts seasons from now.
 pub fn promise(w: &mut World, to: PromiseTo, kind: PromiseKind, seasons: u8) {
+    log(w, to, kind, seasons, |_| true);
+    hear_and_spread(w);
+}
+
+/// Logs a promise on how you'll use a player with its terms (`t.usage`) and
+/// returns its index. It takes the place of an open one on the same thing
+/// (his throws, his blitzes); one on anything else stands beside it, since
+/// you gave both.
+pub fn promise_usage(w: &mut World, id: u32, t: super::promise::Terms) -> usize {
+    let same = |p: &Promise| match (p.terms.usage, t.usage) {
+        (Some(a), Some(b)) => a.same_thing(&b),
+        _ => true,
+    };
+    log(w, PromiseTo::Player(id), PromiseKind::Usage, 0, same);
+    let k = w.folk.promises.len() - 1;
+    set_terms(w, k, t);
+    k
+}
+
+/// Puts a promise on the ledger, in the place of his open one of its kind
+/// that `replaces` picks.
+fn log(w: &mut World, to: PromiseTo, kind: PromiseKind, seasons: u8, replaces: impl Fn(&Promise) -> bool) {
     let today = w.today;
     let due = promise_due(w, kind, seasons);
     let who = match to {
@@ -478,7 +500,7 @@ pub fn promise(w: &mut World, to: PromiseTo, kind: PromiseKind, seasons: u8) {
         }
         PromiseTo::Coach(c) => super::coach_link(w, c),
     };
-    w.folk.promises.retain(|p| !(p.to == to && p.kind == kind && p.kept.is_none()));
+    w.folk.promises.retain(|p| !(p.to == to && p.kind == kind && p.kept.is_none() && replaces(p)));
     if let PromiseTo::Player(id) = to {
         newest_spot(w, id, kind);
     }
@@ -502,10 +524,14 @@ pub fn promise(w: &mut World, to: PromiseTo, kind: PromiseKind, seasons: u8) {
     if let Some(who) = who {
         crate::world::storylines::decided::promised(w, who, &kind.words());
     }
-    // He hears it (the promises design, section 4): his belief now, and a
-    // named teammate or a second man promised the same spot may find out.
-    if let PromiseTo::Player(_) = to {
-        let k = w.folk.promises.len() - 1;
+}
+
+/// He hears the promise just logged (the promises design, section 4): his
+/// belief now, and a named teammate or a second man promised the same spot
+/// may find out.
+fn hear_and_spread(w: &mut World) {
+    let Some(k) = w.folk.promises.len().checked_sub(1) else { return };
+    if let PromiseTo::Player(_) = w.folk.promises[k].to {
         super::promise::hear(w, k);
         let heard = super::promise::spread(w, k);
         for x in heard {
@@ -3312,8 +3338,8 @@ pub(crate) fn expect_parts(w: &World, s: &Scene, code: u32) -> Option<Expected> 
 /// (`expect`; `stay_seen`).
 pub(crate) fn staff_eye(w: &World, i: usize) -> (f32, Option<usize>) {
     let adviser = position_coach_now(w, i);
-    let rel = adviser.map_or(9.0, |c| w.coaches[c].ability().relationships) as f32;
-    let you = w.your_ability().map_or(10.0, |a| a.relationships) as f32;
+    let rel = adviser.map_or(9.0, |c| w.coaches[c].measured().relationships) as f32;
+    let you = w.your_measured().map_or(10.0, |a| a.relationships) as f32;
     let known = w.folk.mine.since.map_or(0, |d| d.days_to(w.today)) as f32 / 180.0;
     let q = (0.45 * rel / 20.0 + 0.35 * you / 20.0 + 0.2 * known.min(1.0)).clamp(0.1, 1.0);
     (q, adviser)
@@ -3617,9 +3643,14 @@ pub fn typed_promise(w: &mut World, _scene: u32, him: u32, p: &super::scene::Pro
     let Some(i) = super::person(w, him) else { return };
     let Some(kind) = read_kind(w, i, p) else { return };
     let t = read_terms(w, i, kind, p);
-    promise(w, PromiseTo::Player(him), kind, 0);
-    let k = w.folk.promises.len() - 1;
-    set_terms(w, k, t);
+    let k = if kind == PromiseKind::Usage {
+        promise_usage(w, him, t)
+    } else {
+        promise(w, PromiseTo::Player(him), kind, 0);
+        let k = w.folk.promises.len() - 1;
+        set_terms(w, k, t);
+        k
+    };
     if p.claim.is_some() {
         // His next two practice weeks and two games.
         let d = w.today.add(16);
@@ -3776,7 +3807,7 @@ pub(crate) fn read_tell(w: &World, i: usize, sign: i32) -> Option<String> {
 /// How sharp your read of people is: your relationships rating and how
 /// long you've known them (0 to about 1.2; under 0.45 is a weak read).
 pub(crate) fn sharpness(w: &World) -> f64 {
-    let you = w.your_ability().map_or(10.0, |a| a.relationships);
+    let you = w.your_measured().map_or(10.0, |a| a.relationships);
     let known = w.folk.mine.since.map_or(0, |d| d.days_to(w.today)) as f64 / 120.0;
     you / 20.0 + 0.2 * known.min(1.0)
 }
@@ -3876,6 +3907,7 @@ fn one_on_one_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
         super::persona::Them::Player(w.people[i].player.id),
         super::persona::manner::Manner::of_talk(t),
     );
+    let dt = crate::world::ten::trust_won(w, dt);
     s.f[0] += dt;
     s.f[1] += dm;
     let p = &mut w.people[i];
@@ -4056,6 +4088,13 @@ fn one_on_one_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
                 && let Some(you) = w.career.as_ref().map(|c| c.coach)
             {
                 crate::world::classes::heed::told(w, id, 0, you);
+            }
+            // The same for the lifts he has skipped.
+            if topic == Topic::Subject(Subject::Behavior)
+                && crate::training::attend::rule::unanswered(w, id)
+                && let Some(you) = w.career.as_ref().map(|c| c.coach)
+            {
+                crate::training::attend::rule::told(w, id, 0, you);
             }
         }
         // A challenge he rises to puts him in the film room; one that breaks
@@ -5004,6 +5043,7 @@ fn answer_question(w: &mut World, s: &mut Scene, i: usize, a: Answer, picked: &P
         s.c |= used_bit(m);
     }
     let (dt, dm) = answer_landing(w, i, a, subject, rest, s.id as u64 ^ (s.step as u64) << 8);
+    let dt = crate::world::ten::trust_won(w, dt);
     s.f[0] += dt;
     s.f[1] += dm;
     let p = &mut w.people[i];
@@ -5852,6 +5892,7 @@ fn parent_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     }
     let said = scene::bank_line(w, s, 2, key, &spk, &f, line);
     s.them(parent_word(w, i), said, None);
+    let dtrust = crate::world::ten::trust_won(w, dtrust);
     let p = &mut w.people[i];
     p.trust = (p.trust + dtrust).clamp(0.0, 1.0);
     if above && let Some(team) = s.team {
@@ -6023,7 +6064,7 @@ pub(crate) fn hand_one(w: &World, s: &Scene) -> Option<HandOne> {
     let adviser = position_coach_now(w, i);
     let by = cover_words(covering(w, adviser)).1;
     let rel = adviser.and_then(|c| crate::world::staff_read::coach_read(w, c, "relationships"));
-    let (lo, hi) = rel.map_or((9.0, 9.0), |r| (r.0 as f64, r.1 as f64));
+    let (lo, hi) = crate::world::staff_read::ends(crate::world::ten::Attr::Relationships, rel).unwrap_or((9.0, 9.0));
     let floor = if super::calm::waits(w) { 0.0 } else { f32::MIN };
     let (a, b) = (hand_step(lo).max(floor), hand_step(hi).max(floor));
     Some(HandOne {
@@ -6076,7 +6117,7 @@ pub(crate) fn hold_one(w: &World, s: &Scene) -> Option<HoldOne> {
 /// follow-up it read the last row of his `college_staff`, last season's
 /// coach (a transfer's old school's; nobody for a freshman).
 fn position_coach_rel(w: &World, i: usize) -> f64 {
-    position_coach_now(w, i).map_or(9.0, |c| w.coaches[c].ability().relationships)
+    position_coach_now(w, i).map_or(9.0, |c| w.coaches[c].measured().relationships)
 }
 
 /// The man covering an empty position coach's seat, when he isn't a

@@ -227,6 +227,13 @@ fn ext_offer(w: &World, t: usize, i: usize) -> Option<Offer> {
     let mut o = market::make_offer(w, t, i, &id, 40, 0.0, market::extension_start(w, i))?;
     o.years = o.years.max(2);
     o.apy = o.apy.min(market::worth(w, t, i).1);
+    // The new bonus counts from the day he signs, beside the pay the club
+    // takes on.
+    let year = handshake::first_year(w);
+    let adds = market::trade_extension_adds(w, i, &o, year);
+    if money::capped(year) && adds > 0.0 && deals::room_for(w, t) < trades::taken_on(w, k) + adds {
+        return None;
+    }
     Some(o)
 }
 

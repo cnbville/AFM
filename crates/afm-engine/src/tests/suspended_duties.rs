@@ -154,3 +154,25 @@ fn a_high_school_suspension_of_a_few_games_leaves_practice() {
     held(&mut w, 10);
     assert!(sitting::barred(&w, w.today), "a year takes everything");
 }
+
+#[test]
+fn you_cant_start_a_talk_you_are_barred_from_and_are_told_when_you_can() {
+    let (mut w, days) = suspended(2);
+    on(&mut w, days[0].add(3));
+    let why = scene::can_hold(&w, Kind::OneOnOne).unwrap_err();
+    let back = crate::calendar::date_text(days[1].add(1));
+    assert!(why.starts_with("You're suspended.") && why.contains(&back), "{why}");
+    assert!(scene::can_hold(&w, Kind::RecruitCall).is_err() && scene::can_hold(&w, Kind::Sitdown).is_err());
+    assert!(scene::can_hold(&w, Kind::Family).is_ok() && scene::can_hold(&w, Kind::BossMeeting).is_ok());
+    on(&mut w, days[1].add(1));
+    assert!(scene::can_hold(&w, Kind::OneOnOne).is_ok());
+}
+
+#[test]
+fn a_game_day_ban_leaves_the_week_for_talks() {
+    let (mut w, days) = suspended(1);
+    on(&mut w, days[0].add(-2));
+    assert!(scene::can_hold(&w, Kind::OneOnOne).is_ok());
+    on(&mut w, days[0]);
+    assert!(scene::can_hold(&w, Kind::OneOnOne).is_err());
+}

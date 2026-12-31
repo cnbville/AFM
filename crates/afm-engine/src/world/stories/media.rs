@@ -808,7 +808,7 @@ fn your_tone(w: &World, n: u8) -> &'static str {
     if n == 5 && u < 0.5 {
         return "emotional";
     }
-    let fiery = y.discipline + y.motivation * 0.5;
+    let fiery = y.discipline + y.leadership * 0.5;
     let warm = y.relationships;
     if u < 0.2 {
         "funny"

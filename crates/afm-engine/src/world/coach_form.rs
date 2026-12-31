@@ -11,6 +11,7 @@ use std::collections::HashMap;
 
 use super::coach::*;
 use super::ethnicity::Ethnicity;
+use super::ten::{AbilityFile, Attr, OldYours, sizes};
 
 /// A coach as world files hold him.
 #[derive(serde::Deserialize)]
@@ -22,7 +23,10 @@ pub(crate) struct File {
     age: u32,
     #[serde(default = "crate::calendar::born::unknown")]
     born: crate::calendar::Date,
-    ability: Ability,
+    ability: AbilityFile,
+    /// Not in a file from before the ten attributes: his network rating then.
+    #[serde(default)]
+    contacts: Option<f64>,
     #[serde(default)]
     learning_ceiling: Option<f64>,
     reputation: f64,
@@ -64,7 +68,7 @@ pub(crate) struct File {
     #[serde(default)]
     freedom_norm: Option<f64>,
     #[serde(default)]
-    yours: Option<Yours>,
+    yours: Option<YoursFile>,
     #[serde(default)]
     played: Option<super::former::Played>,
     #[serde(default)]
@@ -81,12 +85,33 @@ pub(crate) struct File {
     calls: super::staff::calls::Calls,
 }
 
+/// What only your own coach has, as files hold it: the plays he calls and,
+/// before the ten attributes, four ratings of his own.
+#[derive(serde::Deserialize)]
+struct YoursFile {
+    #[serde(flatten)]
+    old: OldYours,
+    #[serde(default)]
+    calls_offense: bool,
+    #[serde(default)]
+    calls_defense: bool,
+}
+
 impl From<File> for Coach {
     fn from(f: File) -> Coach {
         let b = Work::default();
+        // The keys of his own drawn parts are his alone; a file from before
+        // the ten turns into them the same way every time it loads.
+        let ability =
+            f.ability.read(f.id as u64, Some(f.came_up), f.job.map(|j| j.role), f.yours.as_ref().map(|y| y.old));
+        let contacts = f.contacts.or(f.ability.contacts()).unwrap_or(10.0);
         // A file written without the working part (a retired coach) gives
         // a coach without one.
-        let work = f.learning_ceiling.map(|learning_ceiling| {
+        let old = f.ability.old();
+        let work = f.learning_ceiling.map(|top| {
+            // A file from before the ten has it on the old scale.
+            let learning_ceiling =
+                if old { crate::rng::clamp(sizes::from_file(Attr::Development, top), 1.0, 20.0) } else { top };
             Box::new(Work {
                 learning_ceiling,
                 recent: f.recent.unwrap_or_default(),
@@ -101,7 +126,7 @@ impl From<File> for Coach {
                 stat_buzz: f.stat_buzz.unwrap_or(b.stat_buzz),
                 style_set: f.style_set,
                 freedom_norm: f.freedom_norm.unwrap_or(b.freedom_norm),
-                yours: f.yours,
+                yours: f.yours.map(|y| Yours { calls_offense: y.calls_offense, calls_defense: y.calls_defense }),
                 strain: f.strain.unwrap_or_default(),
                 away: f.away,
                 calls: f.calls,
@@ -130,7 +155,8 @@ impl From<File> for Coach {
             renown: f.renown,
             fame: f.fame,
             junior: f.junior,
-            ability: f.ability,
+            contacts,
+            ability,
             personality: f.personality,
             work,
         };
@@ -156,6 +182,7 @@ struct View<'a> {
     age: u32,
     born: crate::calendar::Date,
     ability: &'a Ability,
+    contacts: f64,
     learning_ceiling: f64,
     reputation: f64,
     personality: &'a CoachPersonality,
@@ -220,6 +247,7 @@ impl serde::Serialize for Coach {
             age: self.age,
             born: self.born,
             ability: &self.ability,
+            contacts: self.contacts,
             learning_ceiling: w.learning_ceiling,
             reputation: self.reputation,
             personality: &self.personality,

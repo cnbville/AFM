@@ -6,7 +6,7 @@
 use super::fill_in::{club, starts};
 use super::mean;
 use crate::attributes::Attr;
-use crate::development::{SeasonContext, develop_season, usual_decline_age};
+use crate::development::{SeasonContext, USUAL_PRO_ETHIC, develop_season, usual_decline_age};
 use crate::player::{Level, PlayingTime, ProspectOptions, generate_prospect};
 use crate::positions::Position;
 use crate::rng::Rng;
@@ -30,6 +30,8 @@ fn quarterbacks_grow_and_fade_as_real_ones_do() {
                     _ => Level::NFL,
                 };
                 if level == Level::NFL {
+                    // The men who get this far work as pros do.
+                    p.personality.work_ethic = USUAL_PRO_ETHIC;
                     by.push(p.overall());
                 }
                 develop_season(&mut p, &SeasonContext::new(level, 12.0, PlayingTime::Starter), &mut rng);

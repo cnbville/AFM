@@ -132,11 +132,31 @@ pub fn why_words(why: &str) -> String {
 
 /// Why the head coach of program `p` would be gone if you took the job
 /// today (the setup page's file): a summer exit's reason, keyed on the man
-/// (`summer_why`), so the file says what the takeover will do. None outside
-/// the summer or with nobody in the job.
+/// (`summer_why`), so the file says what the takeover will do. Where he has
+/// already left this summer (`summer_exits`), the reason he left for. None
+/// outside the summer.
 pub fn summer_why_for(w: &World, p: usize) -> Option<&'static str> {
-    let c = w.programs.get(p)?.head_coach?;
-    summer_takeover(w, Employer::College(p)).then(|| super::summer_why(w, c))
+    if !summer_takeover(w, Employer::College(p)) {
+        return None;
+    }
+    match w.programs.get(p)?.head_coach {
+        Some(c) => Some(super::summer_why(w, c)),
+        None => left_this_summer(w, p).map(|x| x.1),
+    }
+}
+
+/// The head coach who left program `p` this summer and why, while his job
+/// waits for the search after the season (`summer_exits`).
+pub fn left_this_summer(w: &World, p: usize) -> Option<(usize, &'static str)> {
+    let prog = w.programs.get(p)?;
+    if prog.head_coach.is_some() || prog.summer_interim.is_none() {
+        return None;
+    }
+    let theirs = |c: &super::super::coach::Coach| {
+        let s = c.history.iter().rev().find(|s| s.role == Role::HeadCoach && s.employer == Employer::College(p))?;
+        Some((s.to, c.id, s.ended))
+    };
+    w.coaches.iter().filter_map(theirs).max_by_key(|x| (x.0, x.1)).map(|x| (x.1, x.2))
 }
 
 /// Whether coach `c` is you, as the interim head coach of the program you

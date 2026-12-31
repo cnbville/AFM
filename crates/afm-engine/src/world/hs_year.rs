@@ -16,6 +16,7 @@
 //! teams' starters as they play this year, plus home field and luck.
 
 use crate::same::Same;
+use crate::world::ten::field::Bench;
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 
@@ -1374,7 +1375,7 @@ pub(crate) fn grade_check(w: &mut World, s: usize, k: usize) {
     let n_weeks = regular + st.rounds.len();
     let check = hs_calendar(&w.states[s].code).grades;
     let Some((covers, tag, share)) = check_at(check, k, n_weeks, regular) else { return };
-    let seed = w.options.seed as u64 ^ (w.year as u64) << 28 ^ 0x6772;
+    let seed = check_seed(w, w.year);
     let last = check == GradeCheck::Semester;
     let world: &World = w;
     let failed: Vec<(usize, usize)> = w.states[s]
@@ -1384,7 +1385,9 @@ pub(crate) fn grade_check(w: &mut World, s: usize, k: usize) {
         .filter(|&(_, i)| {
             let p = &world.people[i];
             let q = failing(p, super::classes::school::report_card(p, last));
-            q > 0.0 && key_uniform(seed ^ tag, p.player.id as u64) < share * q
+            q > 0.0
+                && key_uniform(seed ^ tag, p.player.id as u64) < share * q
+                && !(last && super::classes::summers::cleared(world, i))
         })
         .collect();
     let rule = match check {
@@ -1469,6 +1472,28 @@ fn check_at(check: GradeCheck, k: usize, n_weeks: usize, regular: usize) -> Opti
         // A nine-week grading period: out for the rest of the fall.
         GradeCheck::NineWeek => (k == (regular * 7 / 10).max(1)).then(|| (all & !((1u32 << k) - 1), 3, 1.0)),
     }
+}
+
+/// What a fall's grade checks are drawn on.
+fn check_seed(w: &World, year: i32) -> u64 {
+    w.options.seed as u64 ^ (year as u64) << 28 ^ 0x6772
+}
+
+/// The classes a boy failed last spring as his state's check in the fall of
+/// `y` will read them, on that check's own draw: none in a state that reads
+/// only the fall, 1, or 2 for about one failing boy in three. Summer school
+/// starts with these (`classes::summers`).
+pub(crate) fn failed_spring(w: &World, i: usize, y: i32) -> u8 {
+    let p = &w.people[i];
+    let Some(s) = state_of(w, p).and_then(|s| w.states.get(s)) else { return 0 };
+    let Some((_, tag, share)) =
+        Some(hs_calendar(&s.code).grades).filter(|c| *c == GradeCheck::Semester).and_then(|c| check_at(c, 0, 1, 1))
+    else {
+        return 0;
+    };
+    let q = share * failing(p, super::classes::school::report_card(p, true));
+    let u = key_uniform(check_seed(w, y) ^ tag, p.player.id as u64);
+    u8::from(u < q) + u8::from(u < q / 3.0)
 }
 
 /// The chance a boy fails a check at a GPA: it grows below a 2.6 and with a
@@ -2015,18 +2040,24 @@ pub(crate) fn squad_team(
     let level = crate::calendar::Level::HighSchool;
     let guide = super::guide::team_guidelines(w, coach, oc, dc, level, seat);
     let inst = stored.unwrap_or_else(|| school_install(w, h, seat));
-    let ab = coach.map(|c| *w.coaches[c].ability());
+    let ab = coach.map(|c| w.coaches[c].measured());
     let aware = players.iter().map(|p| p.a(crate::attributes::Attr::FootballIq)).sum::<f64>() / players.len() as f64;
-    let offense = season::coach_caller(w, oc, inst.slot(super::systems::Kind::Offense));
+    let bench = Bench { head: coach, oc, dc, tier: super::coach::CoachTier::HighSchool };
+    let offense = bench.caller(w, oc, Some(inst.slot(super::systems::Kind::Offense)));
     let install = clamp(crate::game::roster::absorb(aware) + 0.01 * (offense.aggressiveness - 10.0), 0.35, 1.0);
     let mut team = GameTeam::new(
         school.name.clone(),
         players,
         crate::game::Staff {
             offense,
-            defense: season::coach_caller(w, dc, inst.slot(super::systems::Kind::Shell)),
-            game_management: ab.map_or(9.0, |a| a.game_management),
+            defense: bench.caller(w, dc, Some(inst.slot(super::systems::Kind::Shell))),
+            game_management: bench.manages(w),
             strictness: ab.map_or(10.0, |a| a.discipline),
+            flags: 1.0,
+            advice: bench.advice(w),
+            // `Bench::coached` below.
+            knows: [0.0; 2],
+            answers: [0.0; 2],
             off_scheme: inst.offense(),
             front: inst.front(),
             shell: inst.shell(),
@@ -2042,17 +2073,14 @@ pub(crate) fn squad_team(
             kick_lean: coach.map_or(0.0, |c| key_normal(0x41CA, c as u64)),
             option: Default::default(),
             year: w.year,
-            // His eye and what the school's budget buys (proposed, not confirmed).
-            // The film room around the typical one (Capital lane C6).
-            film_study: clamp(
-                0.7 * ab.map_or(9.0, |a| a.scheme) + 7.0 * school.resources + super::capital::hs::film_lift(w, h),
-                1.0,
-                20.0,
-            ),
+            // The staff's Preparation and what the school's budget buys
+            // (proposed, not confirmed), with the film room around the
+            // typical one (Capital lane C6).
+            film_study: bench.film(w, 7.0 * school.resources + super::capital::hs::film_lift(w, h)),
             install,
             style: coach.map_or_else(Default::default, |c| w.coaches[c].style()),
             guide: Default::default(),
-            motivation: ab.map_or(10.0, |a| a.motivation),
+            motivation: ab.map_or(10.0, |a| a.leadership),
             temper: coach.map_or(10.0, |c| w.coaches[c].personality.temper),
             head: coach.map(|c| season::coach_bold(w, c)),
         },
@@ -2071,6 +2099,8 @@ pub(crate) fn squad_team(
         crate::training::seat::sit_hurt(w, &mut team);
         crate::training::seat::prepare(w, &mut team);
     }
+    // The head coach's Scheme and Discipline.
+    bench.coached(w, &mut team, Some(&inst));
     // The man who took the quarterback's job after a benching.
     if varsity {
         super::qb_job::apply(w, super::stories::TeamKey::Hs(h as u32), &mut team);
@@ -3859,14 +3889,18 @@ pub fn school_out(w: &World, p: &super::Person) -> bool {
 /// it is: summer enrollment (`enrollment`, the first Monday of June) for
 /// everyone, except a senior still in high school, who comes the day after
 /// his state's last day of school when that is later (New York, up to the
-/// end of June). `recruiting::enroll` and `late_enroll_day` bring him on
-/// the same day; every screen that says when he joins reads this.
+/// end of June), or once his summer course is over when he needs one to
+/// enroll (`classes::summers`). `recruiting::enroll` and `late_enroll_day`
+/// bring him on the same day; every screen that says when he joins reads
+/// this.
 pub fn arrival_day(w: &World, p: &super::Person, enrollment: Date) -> Date {
     if p.stage != Stage::HighSchool {
         return enrollment;
     }
     let code = state_of(w, p).and_then(|s| w.states.get(s)).map(|s| s.code.as_str());
-    crate::calendar::anchors::hs_year_end(code, enrollment.year()).add(1).max(enrollment)
+    let day = crate::calendar::anchors::hs_year_end(code, enrollment.year()).add(1).max(enrollment);
+    // One who still needs a core course finishes summer school first.
+    super::classes::summers::home_until(w, p).map_or(day, |d| d.max(day))
 }
 
 /// The men program `j` has signed who are still in high school and come to

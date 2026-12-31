@@ -418,7 +418,7 @@ fn veterans_on_squad(w: &World, t: usize) -> usize {
 
 /// Tuesday in season, after the 53s are filled: a practice squad below the
 /// era's size signs the best street players it has room for by the team's
-/// grade (the cutdown's rule, veteran places included), so a squad player
+/// grade and what it hears of how they work (the cutdown's rule, veteran places included), so a squad player
 /// signed up or poached is replaced the same week, as real teams do.
 /// Weeks left in the season are paid.
 pub(crate) fn refill_squads(w: &mut World, d: Date) -> bool {
@@ -468,6 +468,14 @@ pub(crate) fn refill_squads(w: &mut World, d: Date) -> bool {
         let pay = deal.cap_hit(year);
         let mut on = squad_by_position(w, t);
         let size = squad_size(w, t);
+        if super::count(w, t, Status::PracticeSquad) >= size {
+            continue;
+        }
+        let seen: std::collections::HashMap<usize, f64> = pool
+            .iter()
+            .filter(|&&i| free(w, i))
+            .map(|&i| (i, super::grade(w, t, i) + crate::world::character::stays(w, t, i)))
+            .collect();
         while super::count(w, t, Status::PracticeSquad) < size {
             // Its open places by position first, then any spot but a
             // quarterback's or a specialist's (minor bug 122).
@@ -479,7 +487,7 @@ pub(crate) fn refill_squads(w: &mut World, d: Date) -> bool {
                             && squad_room(w, t, pool[k])
                             && squad_fits(w, t, pos, on[pos.index()], size, strict)
                     })
-                    .max_by(|&a, &b| super::grade(w, t, pool[a]).same_cmp(&super::grade(w, t, pool[b])))
+                    .max_by(|&a, &b| seen[&pool[a]].same_cmp(&seen[&pool[b]]).then(b.cmp(&a)))
             };
             let Some(k) = pick(true).or_else(|| pick(false)) else {
                 break;

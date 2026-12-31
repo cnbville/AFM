@@ -4,7 +4,7 @@
 //! how it ended (a cut, a trade or a transfer sours it). His career becomes
 //! part of yours: drafted, starters, Pro Bowls, rings, the ones coaching
 //! now. A player who grew the most under you (a two-star you made a first
-//! round pick) pays lesson points into your teaching. They come back as
+//! round pick) teaches you Player Development. They come back as
 //! assistants, donors and analysts; veterans follow you for less in free
 //! agency (Curtis Martin to Parcells' Jets, 1998); the wronged speak out and
 //! steer recruits away. Sizes are Claude's picks (proposed, not confirmed).
@@ -17,6 +17,7 @@ use crate::text::upper_first;
 use crate::world::Stage;
 use crate::world::coach::Group;
 use crate::world::stories::TeamKey;
+use crate::world::ten::Attr;
 
 /// One of your guys.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -104,12 +105,6 @@ impl Guy {
 
 fn find(w: &World, id: u32) -> Option<usize> {
     w.legacy.guys.binary_search_by_key(&id, |g| g.id).ok()
-}
-
-/// Your best teaching group (where people credit go when it's about players).
-pub fn best_group(w: &World) -> usize {
-    w.your_ability()
-        .map_or(0, |a| (0..a.teaching.len()).max_by(|&x, &y| a.teaching[x].same_cmp(&a.teaching[y])).unwrap_or(0))
 }
 
 /// Your guys from college who were drafted.
@@ -322,7 +317,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     }
     let year = w.year;
     let champs: Vec<(i32, usize)> = w.nfl_seasons.iter().filter(|s| s.round == 5).map(|s| (s.year, s.team)).collect();
-    let mut credit: Vec<(u32, String, f32, usize)> = Vec::new();
+    let mut credit: Vec<(u32, String, f32)> = Vec::new();
     for k in 0..w.legacy.guys.len() {
         let id = w.legacy.guys[k].id;
         let Some(i) = crate::world::storylines::pi(w, id) else {
@@ -379,13 +374,13 @@ pub(crate) fn day(w: &mut World, d: Date) {
                     g.name,
                     if g.how == 2 { "a walk-on".to_string() } else { format!("{}-star", low) }
                 );
-                credit.push((id, what, lesson, Group::of(g.pos) as usize));
+                credit.push((id, what, lesson));
             }
         }
         w.legacy.guys[k] = g;
     }
-    for (id, what, lesson, grp) in credit {
-        super::pay(w, super::key("G4", id as u64, 1), "G4", what, lesson, super::Bank::Teach(grp), 0.1);
+    for (id, what, lesson) in credit {
+        super::pay(w, super::key("G4", id as u64, 1), "G4", what, lesson, Attr::Development, 0.1);
     }
     let _ = year;
 }
@@ -811,7 +806,7 @@ fn ways_back(w: &mut World) {
                 "G4",
                 format!("{name} defends you on TV"),
                 0.0,
-                super::Bank::Rating(crate::world::storylines::Rating::Relationships),
+                Attr::Relationships,
                 0.08,
             );
         } else {

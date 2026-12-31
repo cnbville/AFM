@@ -240,7 +240,7 @@ fn clarity(w: &World, i: usize, c: usize) -> f64 {
         return stay_seen::clarity(w, i);
     }
     let prog = &w.programs[c];
-    let feel = |c: Option<usize>, none: f64| c.map_or(none, |c| w.coaches[c].ability().relationships);
+    let feel = |c: Option<usize>, none: f64| c.map_or(none, |c| w.coaches[c].measured().relationships);
     let room = prog.position_coaches[super::coach::Group::of(w.people[i].player.position) as usize];
     let years =
         prog.head_coach.and_then(|h| w.coaches[h].job.as_ref()).map_or(0.0, |j| f64::from((w.year - j.since).max(0)));

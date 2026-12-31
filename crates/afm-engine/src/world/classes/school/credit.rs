@@ -362,6 +362,13 @@ fn win_back(c: &mut Credit, tries: u8, chance: f64, seed: u64, id: u32) -> u8 {
     won
 }
 
+/// He passed one he owed in summer school (`classes::summers`).
+pub(in crate::world::classes) fn regain(w: &mut World, id: u32) {
+    let Some(c) = w.folk.school_credit.get_mut(&id).filter(|c| c.owes() > 0) else { return };
+    win_back(c, 1, 1.0, 0, id);
+    w.log.hs_credit_back += 1;
+}
+
 /// What happened to a boy on a Monday.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct News {

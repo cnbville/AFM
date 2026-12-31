@@ -353,7 +353,7 @@ fn a_setting_turned_off_sets_nothing_and_the_staff_warns() {
     usage::set_off(&mut w, k, true).unwrap();
     assert!(usage::keep(&w).freedom.is_empty(), "off: the plan sets nothing");
     let warned = usage::warnings(&w);
-    assert!(warned.iter().any(|x| x.contains("turned off")), "{warned:?}");
+    assert!(warned.iter().any(|x| x.contains("is off: we won't keep it")), "{warned:?}");
     usage::set_off(&mut w, k, false).unwrap();
     assert_eq!(usage::keep(&w).freedom, vec![(id, 3)]);
     assert!(usage::set_off(&mut w, 999_999, true).is_err());

@@ -864,7 +864,7 @@ fn teller(w: &World, school: usize, s: Stop, at: Level) -> Teller {
                 // He talks his own man up to everyone; to a club he trusts
                 // he says it straight.
                 shade: if at >= Level::Trusted { Shade::True } else { Shade::Warm },
-                eye: w.coaches[c].ability().recruiting,
+                eye: w.coaches[c].measured().evaluation,
                 warmth: network::warmth(w, c) as f64,
                 who: c as u64,
             }
@@ -873,7 +873,7 @@ fn teller(w: &World, school: usize, s: Stop, at: Level) -> Teller {
         Stop::Academic => other(ACADEMIC_SOURCE, &[2], Kind::School, rated(pr.support.academic.rating)),
         // The meeting is your own look at how he takes coaching.
         _ => {
-            let eye = readers::you(w).map_or(10.0, |c| w.coaches[c].ability().relationships);
+            let eye = readers::you(w).map_or(10.0, |c| w.coaches[c].measured().relationships);
             other(MEETING_SOURCE, &[1], Kind::Practice, eye)
         }
     }

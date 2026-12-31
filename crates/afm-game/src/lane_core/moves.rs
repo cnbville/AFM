@@ -14,12 +14,14 @@
 use afm_engine::calendar::short_text;
 use afm_engine::world::deadlines::yours;
 use afm_engine::world::folk::captain::taken;
+use afm_engine::world::folk::persona::negotiate::pay_cut::cuttable;
 use afm_engine::world::folk::{arrests, reach};
 use afm_engine::world::front_office::college::{self as fc, Standing};
 use afm_engine::world::front_office::planned::{self, When, Who};
 use afm_engine::world::front_office::{finder, nfl, portal, redshirt, reserve, roster, school, walk_ons};
 use afm_engine::world::pro::Status;
 use afm_engine::world::pro::asks::Said;
+use afm_engine::world::pro::pay_cut;
 use afm_engine::world::scouting::{own as scouting_own, predraft, public};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
@@ -154,6 +156,7 @@ pub fn player(w: &World, id: u32) -> Vec<Value> {
     });
     out.push(mv("note", "Write a note"));
     out.push(mv("compare", "Compare"));
+    crate::off_duty::mark(w, &mut out);
     out
 }
 
@@ -189,6 +192,7 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
             let mut v = mv("restructure", "Restructure");
             v["cap"] = cap.clone();
             out.push(ruled(v, cap["why"].as_str().map_or(Ok(()), Err)));
+            out.push(ruled(mv("pay_cut", "Ask for a pay cut"), pay_cut::can(w, k)));
             let mut v = mv("release", "Release him");
             v["cap"] = cap;
             out.push(v);
@@ -284,6 +288,10 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
                 Err("He has no season left after this one, so next July pays him nothing.")
             };
             out.push(ruled(mv("nil_deal", "Change NIL"), paid));
+            out.push(ruled(
+                mv("pay_cut", "Ask for a pay cut"),
+                paid.map_err(String::from).and_then(|()| pay_cut_rule(w, id)),
+            ));
         }
         let r = redshirt::read(w, id);
         // Out of season the mark is last season's: there's nothing to undo.
@@ -385,6 +393,11 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
     out.push(main(mv("file", "His recruit file")));
 }
 
+/// Why your college player can't be asked to play for less.
+fn pay_cut_rule(w: &World, id: u32) -> Result<(), String> {
+    cuttable(w, id).map(|_| ())
+}
+
 /// Whether your desk at program `j` hands out NIL deals: it pays the
 /// program, NIL is open and it isn't a service academy.
 fn nil_desk_open(w: &World, j: usize) -> bool {
@@ -435,7 +448,9 @@ fn school_moves(w: &World, k: usize, h: usize, own: bool, out: &mut Vec<Value>) 
 
 /// The moves for a coach (your assistants and the candidates for your openings).
 pub fn coach(w: &World, c: usize) -> Vec<Value> {
-    crate::lane_people::coach_moves(w, c)
+    let mut out = crate::lane_people::coach_moves(w, c);
+    crate::off_duty::mark(w, &mut out);
+    out
 }
 
 /// The moves for a team: a trade with another NFL club.

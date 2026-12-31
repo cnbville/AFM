@@ -407,8 +407,10 @@ fn bar(w: &World, side: usize, hc: usize) -> f64 {
 
 /// The typical head coach's bar on each side: he asks a coordinator for
 /// something in a little under half of his weeks. The defense has two parts
-/// to the offense's three, so each asks sooner.
-const ASKS: [f64; 2] = [1.75, 1.35];
+/// to the offense's three, so each asks sooner. Sized on an ordinary
+/// coordinator (all tens), whose ideas are bolder than those of the weak
+/// starter it was sized on before.
+const ASKS: [f64; 2] = [2.05, 1.45];
 
 fn trust(w: &World) -> f64 {
     Team::seat(w).map_or(0.5, |t| boss::trust(w, t)) as f64

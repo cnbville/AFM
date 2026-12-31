@@ -122,7 +122,9 @@ fn signee(w: &World, p: &Person) -> Option<Line> {
         let first = if s.early_enrollee && w.today <= w.dates.early_enrollment && w.dates.early_enrollment < summer {
             Line::new(head(s.program), w.dates.early_enrollment).why("early enrollee")
         } else {
-            Line::new(head(s.program), summer).why("summer enrollment")
+            let school = afm_engine::world::classes::summers::waiting(w, p);
+            let why = if school { "after a core course in summer school" } else { "summer enrollment" };
+            Line::new(head(s.program), summer).why(why)
         };
         return Some(first);
     }
