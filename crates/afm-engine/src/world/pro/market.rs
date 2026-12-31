@@ -2977,8 +2977,10 @@ pub(crate) fn holdouts(w: &mut World, d: Date, report_day: bool) {
             let age = w.people[i].player.age;
             let leverage = if age <= 29 { 1.0 } else { 0.6 };
             let mood = w.people[i].mood as f64;
-            let push =
-                g.greed * (under / 3.0).min(1.0) * leverage - 0.3 * g.loyalty * c.trust + 0.1 * g.temper - 0.15 * mood;
+            let push = g.greed * (under / 3.0).min(1.0) * leverage - 0.3 * g.loyalty * c.trust + 0.1 * g.temper
+                    - 0.15 * mood
+                    // His word to you that he'd be there.
+                    - crate::training::word::field::ready_to_report(w, i, d);
             if push < 0.3 {
                 continue;
             }

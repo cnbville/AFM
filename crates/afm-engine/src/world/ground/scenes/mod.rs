@@ -713,7 +713,7 @@ pub struct State {
     pub topic: u8,
 }
 
-const STATE_TITLE: &str = "ground:state";
+pub const STATE_TITLE: &str = "ground:state";
 
 pub fn state(s: &Scene) -> State {
     s.docs.iter().find(|d| d.title == STATE_TITLE).and_then(|d| serde_json::from_str(&d.note).ok()).unwrap_or_default()

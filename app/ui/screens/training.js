@@ -1142,7 +1142,7 @@ function dvHisWord(d) {
   if (!all || !all.list.length) return "";
   const one = (x) => {
     const weeks = x.weeks.map((k) => {
-      const tip = k.due ? `Week to ${k.monday}: ${k.done} of ${k.due}` : `Week to ${k.monday}: hurt, excused`;
+      const tip = k.due ? `${x.by} ${k.monday}: ${k.done} of ${k.due}` : `${x.by} ${k.monday}: hurt, excused`;
       const marks = k.due ? Array.from({ length: k.due }, (_, n) => `<i class="${n < k.done ? "on" : ""}"></i>`).join("") : '<i class="off"></i>';
       return `<span class="dv-wk" title="${esc(tip)}">${marks}</span>`;
     }).join("");
@@ -1153,7 +1153,7 @@ function dvHisWord(d) {
       ${weeks ? `<div class="dv-wks">${weeks}</div>` : ""}<div class="dv-wfacts"><span>${sheet}</span>${test}</div></div>`;
   };
   const yours = all.yours.length ? `<p class="sub">What you put up for it: ${esc(all.yours.join(" and "))}. It is his if he keeps his word.</p>` : "";
-  return `<div class="panel warm"><h2>His word to you <small>your staff's sheet, one column a week</small></h2>${yours}<div class="dv-words">${all.list.map(one).join("")}</div>
+  return `<div class="panel warm"><h2>His word to you <small>your staff's sheet, one column a week or a game</small></h2>${yours}<div class="dv-words">${all.list.map(one).join("")}</div>
     <div class="st-actions"><button class="st-btn small glass" data-act="pptalkmenu" data-id="${d.id}">Talk to him</button></div></div>`;
 }
 function dvHisHours(d) {
