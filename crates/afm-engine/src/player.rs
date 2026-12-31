@@ -724,6 +724,11 @@ pub struct GameTraits {
     pub temperament: f64,
     /// How fast his body comes back between games and from injury.
     pub recovery: f64,
+    /// The years his habits have given or cost his body so far
+    /// (`lasting::another_year`); none until his first NFL year. Keep it last: men who left are packed by position
+    /// (`world::stored::KeptPlayer`), and older ones lack it.
+    #[serde(default)]
+    pub cared: Option<f32>,
 }
 
 impl GameTraits {
@@ -731,7 +736,7 @@ impl GameTraits {
         let mut r = Rng::new(id ^ 0x6A4D_E5A1);
         let mut t = || clamp(round_half_up(r.normal(10.0, 3.5)), 1.0, 20.0);
         let (consistency, temperament, recovery) = (t(), t(), t());
-        GameTraits { consistency, temperament, recovery }
+        GameTraits { consistency, temperament, recovery, cared: None }
     }
 
     /// A year older (proposed, not confirmed): steadiness and self-control

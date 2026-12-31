@@ -62,6 +62,7 @@ use std::io::Write;
 
 use afm_engine::Attr;
 use afm_engine::athlete::{Eye, fits};
+use afm_engine::lasting;
 use afm_engine::open_learning::teachable;
 use afm_engine::positions::Position;
 use afm_engine::training::hours::{self, Cause, Own};
@@ -211,6 +212,12 @@ fn men(w: &World, f: &mut impl Write) {
             p.college_seasons,
             road.join(">"),
             own.map_or(0.0, |o| o.worth()),
+            q.body.weight,
+            lasting::major_injuries(q),
+            lasting::habits(q),
+            q.longevity,
+            lasting::care(q),
+            lasting::years(q),
         )
         .unwrap();
     }
@@ -241,7 +248,7 @@ fn pros(w: &World, f: &mut impl Write) {
         writeln!(
             f,
             "{},{},{},{},{},{drafted},{round},{pick},{},{status},{},{},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2},{:.1},{},{},\
-             {},{},{},{},{},{},{},{:.3}",
+             {},{},{},{},{},{},{},{:.3},{:.0},{},{:.2},{:.2},{:.2},{:.2}",
             w.today,
             q.id,
             q.position,
@@ -726,7 +733,8 @@ fn main() {
         writeln!(
             f,
             "date,id,pos,age,entry,drafted,round,pick,team,status,depth,accrued,overall,skills,body,prime,grade,\
-             camp,camp_snaps,unsigned,out,games,starts,off,def,st,ps_weeks,stars,hours"
+             camp,camp_snaps,unsigned,out,games,starts,off,def,st,ps_weeks,stars,hours,\
+             lbs,majors,habits,longevity,cared,lasts"
         )
         .unwrap();
     }

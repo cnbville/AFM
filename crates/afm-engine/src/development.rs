@@ -49,6 +49,12 @@ pub struct SeasonContext {
     /// How far what his tools support sits from the middle on average at
     /// his position and level (`tendencies::Centres`); zero: read raw.
     pub tend_centre: [f64; crate::tendencies::TEND_COUNT],
+    /// How the usual pro at his position looks after himself
+    /// (`lasting::Usual`): a year of his own habits beside it goes on his
+    /// body. None (high school, college, an older save's forecast): his body
+    /// keeps what it has.
+    #[serde(default)]
+    pub usual_habits: Option<f64>,
     /// Section 6 topics 3 and 4: his mood and his room's, -1 to 1. It moves
     /// practice effort, so growth (proposed, not confirmed: up to 10%).
     pub morale: f64,
@@ -241,6 +247,7 @@ impl SeasonContext {
             style: None,
             scheme: None,
             tend_centre: [0.0; crate::tendencies::TEND_COUNT],
+            usual_habits: None,
             morale: 0.0,
             physical: 0.0,
             medical: 0.0,
@@ -744,7 +751,7 @@ pub enum AgeOn {
 /// Where age has him on a rating `ahead` years from now.
 pub fn age_on(p: &Player, key: Attr, ahead: u32) -> AgeOn {
     let age = f64::from(p.age + ahead);
-    if declines(p.position, p.longevity, key, age, p.learning.is_some()) {
+    if declines(p.position, crate::lasting::years(p), key, age, p.learning.is_some()) {
         AgeOn::Falling
     } else if growth_age_factor(age - p.bloom, key.profile().growth_window) < 0.4 {
         AgeOn::Grown
@@ -1112,6 +1119,10 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     let personality = player.personality;
     let takes = player.takes_teaching();
     let position = player.position;
+    if let Some(usual) = ctx.usual_habits {
+        crate::lasting::another_year(player, usual);
+    }
+    let lasts = crate::lasting::years(player);
     let overall_before = player.overall();
     let potential_before = player.potential();
     let speed_before = player.attributes.get(Attr::Speed);
@@ -1824,7 +1835,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         // draw is still taken, so every later draw is the one it was.
         if ctx.defer
             && crate::training::defers(player.position, key)
-            && !declines(player.position, player.longevity, key, age, open)
+            && !declines(player.position, lasts, key, age, open)
         {
             why.deferred += 1;
             continue;
@@ -1884,11 +1895,11 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     // --- Ageing ----------------------------------------------------------------
     let decline_resistance = 1.15 - personality.work_ethic * 0.015; // 10 -> 1.0, 20 -> 0.85
     // Years of heavy hits wear a body down faster; a rare body (high longevity) shrugs off more of it.
-    let wear_mult = 1.0 + 0.06 * (player.wear - 3.0).max(0.0) * clamp(1.0 - 0.15 * player.longevity, 0.5, 1.5);
+    let wear_mult = 1.0 + 0.06 * (player.wear - 3.0).max(0.0) * clamp(1.0 - 0.15 * lasts, 0.5, 1.5);
     for key in Attr::ALL {
         let profile = key.profile();
         let physical = profile.group == AttributeGroup::Physical;
-        let years_past = age + 1.0 - decline_onset(position, player.longevity, key, open);
+        let years_past = age + 1.0 - decline_onset(position, lasts, key, open);
         if years_past <= 0.0 {
             continue;
         }

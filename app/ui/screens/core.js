@@ -2486,7 +2486,7 @@ function truthPanel(p) {
     <h3 class="st-label">How he grows</h3>${grid([...f.knacks.map((k) => cell(`${k.name[0].toUpperCase()}${k.name.slice(1)} knack`, esc(k.words), signed(k.z))), cell("Body knack", esc(f.body_knack.words), signed(f.body_knack.z)), ...(f.open ? [] : [cell("Skill project", proj.skill ? `${esc(proj.skill)}, +${proj.skill_lift}` : "none", proj.skill ? `${proj.skill_years} yr` : "")]), cell("Body project", proj.body ? `${esc(proj.body)}, +${proj.body_lbs} lb` : "none", proj.body ? `${proj.body_years} yr` : ""), ...(f.open ? [] : [cell("Clicks", proj.clicks, "over his career")])])}
     <h3 class="st-label">Ceilings and limits</h3>${f.open ? '<p class="sub">No skill has a ceiling in this career. His forecast moves with his age, coaches, hours, snaps and how much he improved lately.</p>' : limits}
     <h3 class="st-label">Makeup <small>1 to 20</small></h3>${grid(f.makeup.map(([l, v]) => cell(l, v)))}
-    <h3 class="st-label">Game day and his body over time</h3>${grid([cell("Consistency", f.game.consistency), cell("Temperament", f.game.temperament), cell("Recovery", f.game.recovery), cell("Injury proneness", f.injury_proneness, "higher, more injuries"), cell("Longevity", signed(f.longevity), "years on every decline age"), cell("Wear", f.wear)])}
+    <h3 class="st-label">Game day and his body over time</h3>${grid([cell("Consistency", f.game.consistency), cell("Temperament", f.game.temperament), cell("Recovery", f.game.recovery), cell("Injury proneness", f.injury_proneness, "higher, more injuries"), cell("Longevity", signed(f.longevity), `years on every decline age: born ${signed(f.longevity_parts.born)}, build ${signed(f.longevity_parts.build)}, injuries ${signed(f.longevity_parts.injuries)}, habits ${signed(f.longevity_parts.habits)}`), cell("Wear", f.wear)])}
     <h3 class="st-label">Flaws and tools <small>severity in games, 0 to 100</small></h3>${crafts}
     <h3 class="st-label">Dynamic Links</h3><p class="sub">Now: ${links(f.links_now)}<br>Grown: ${links(f.links_grown)}</p></div>`;
 }
@@ -2559,6 +2559,14 @@ function rootsPanel(p) {
   const now = r.start === 0 || r.left === r.start ? "" : r.left === 0 ? " Nothing of it is left today." : ` Today it's about ${Math.abs(r.left)}.`;
   return `<div class="panel"><h2>Where he comes from <small>points at ${r.from}, beside the typical boy</small></h2><div class="items">${r.rows.map((x) => `<div class="item"><span class="when ${x.points < 0 ? "amber" : ""}">${pts(x.points)}</span><span>${esc(x.text)}</span></div>`).join("")}</div><p class="sub">${then}${now}</p></div>`;
 }
+// How long his body should hold up, in the words of the people who see him
+// (`scouting::lasts`): never a number.
+function lastsPanel(p) {
+  const r = p.lasts;
+  if (!r) return "";
+  const dot = (way) => `<span class="dot ${way > 0 ? "good" : way < 0 ? "warn" : ""}"></span>`;
+  return `<div class="panel"><h2>How long he'll last <small>most ${esc(r.men)} ${esc(r.fade)} at ${r.age}</small></h2><p class="bigline">${esc(r.words)}</p><div class="items">${r.signs.map((s) => `<div class="item"><span class="when">${esc(s.who)}</span><span>${s.way ? dot(s.way) + " " : ""}${esc(s.text)}</span></div>`).join("")}</div></div>`;
+}
 const PT = {
   Overview: (p) => {
     const last = p.seasons.filter((s) => s.level !== "NFL playoffs").pop();
@@ -2571,6 +2579,7 @@ const PT = {
       ${/^(HighSchool|PrepSchool)$/.test(p.stage) ? rootsPanel(p) : ""}
       ${forecastPanel(p)}
       ${p.measurables.length ? `<div class="panel"><h2>Measurables <small>where each was taken</small></h2>${measurablesHtml(p)}</div>` : ""}
+      ${lastsPanel(p)}
       ${linksHtml(p)}
       <div class="grid2">${last ? `<div class="panel"><h2>Latest season <small>${esc(last.year)} · ${esc(last.level)}</small></h2><p class="bigline">${esc(last.line)}</p>${last.team ? `<p class="sub">${teamChip(last.team, 18)} · ${last.games} game${last.games === 1 ? "" : "s"}</p>` : ""}</div>` : ""}${p.taken ? `<div class="panel"><h2>How often he goes down <small>sacks and hits as he threw, of all his dropbacks</small></h2><p class="bigline">${esc(p.taken)}</p></div>` : ""}${fit}</div>
       ${p.stories.length ? `<div class="panel"><h2>What happened</h2><div class="items">${p.stories.slice(0, 8).map((s) => `<div class="item story"><span>${rich(s)}</span></div>`).join("")}</div></div>` : ""}

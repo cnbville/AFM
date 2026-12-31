@@ -25,6 +25,7 @@ fn clean(w: &mut World, i: usize, rows: usize) {
     p.history = (0..rows).map(|k| SeasonRecord { age: 15 + k as u32, ..row.clone() }).collect();
     p.injury_proneness = 10.0;
     p.longevity = 0.0;
+    p.body.weight = crate::body::combine_size(p.position).2;
     p.wear = 0.0;
 }
 

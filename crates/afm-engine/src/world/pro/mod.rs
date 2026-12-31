@@ -2365,10 +2365,12 @@ fn camp(w: &mut World, d: Date) {
     // What the pros' tools support on average at each position (trial 8
     // finding 3): habits are read against it.
     let mut centres = crate::tendencies::Centres::new();
+    let mut usual = crate::lasting::Usual::default();
     for &i in &pros {
         let p = &w.people[i];
         if p.pro.as_ref().is_some_and(|c| c.team.is_some()) {
             centres.add(Level::NFL, p.player.position, &p.player.attributes);
+            usual.add(&p.player);
         }
     }
     let focus = w.focus_by_person();
@@ -2613,6 +2615,7 @@ fn camp(w: &mut World, d: Date) {
             style,
             scheme,
             tend_centre: centres.get(Level::NFL, p.player.position),
+            usual_habits: usual.get(p.player.position),
             morale,
             physical,
             medical,
@@ -3741,7 +3744,8 @@ fn season_end(w: &mut World, d: Date) {
             _ if ovr >= 78.0 => (retire_age(pos), 0.6),
             _ => (retire_age(pos), 1.0),
         };
-        let typical = usual + p.player.longevity * 0.8 + (love - 10.0) * 0.2 - (p.player.wear - 6.0).max(0.0) * 0.3;
+        let typical =
+            usual + crate::lasting::years(&p.player) * 0.8 + (love - 10.0) * 0.2 - (p.player.wear - 6.0).max(0.0) * 0.3;
         if age > typical + 2.0 {
             standing += (1.0 - standing) * ((age - typical - 2.0) / 3.0).min(1.0);
         }

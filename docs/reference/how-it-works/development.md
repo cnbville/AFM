@@ -1,5 +1,7 @@
 # Development: how it works today
 
+Who lasts: the body he was born with, his build, his injuries and his habits (`lasting.rs`), over main e4f349a on 2026-12-31, before it merged.
+
 When a lineman, a tight end and a corner fade in an Open career (`OPEN_LATER_YEARS`) over main 5192168 on 2026-12-30, before it merged.
 
 Which positions learn the pro game in their first seasons, and when an edge rusher fades, over main 9e58360 on 2026-12-29, before it merged.
@@ -35,7 +37,7 @@ This page is the standard career. A career started with Open development teaches
 - Slump odds? 6% a year, 16% after a hot year (`develop_season`, `slump_chance`). It costs 2-6 points on every non-physical attribute, half for K, P and LS.
 - Does coachability matter? Yes, it scales how far coaching moves him from average, good or bad: `coaching_boost = 1 + (coaching_mult - 1) * (0.6 + 0.04 * coachability)` (`develop_season`).
 - What is bloom? Years his growth windows shift: development age = age - bloom, drawn N(0, 1.1) clamped -2.5 to 3.0 (`player.rs`, `generate_prospect`; `develop_season`).
-- When does decline start? Per attribute: `decline_age + longevity + position offset`, with one offset for his body and one for his craft (a back's speed and elusiveness hold until 27, as a receiver's do) (`development.rs`, `decline_onset`, `declines`). Speed, acceleration, agility and flexibility from 27, strength 31, most technique early 30s, the mental reads 34-36 (`attributes.rs`, `ATTRIBUTE_PROFILES`).
+- When does decline start? Per attribute: `decline_age + the years his body lasts (lasting::years) + position offset`, with one offset for his body and one for his craft (a back's speed and elusiveness hold until 27, as a receiver's do) (`development.rs`, `decline_onset`, `declines`). Speed, acceleration, agility and flexibility from 27, strength 31, most technique early 30s, the mental reads 34-36 (`attributes.rs`, `ATTRIBUTE_PROFILES`).
 - Does speed wait for his birthday? No (S4): before 21, speed and acceleration are lifted to at least (0.66 + 0.30 × grown) of their ceilings each checkpoint, grown = his height growth by the year's end (`speed_with_body`), so seniors have about 95-96% of their top speed by spring and late bloomers less.
 - Does a season wear him? Yes (F14): `season_wear` × his share of a starter's season (his real snaps share, else starter 1, rotation 0.5, none without games) × level (NFL 1, college 0.5, high school 0): backs 1.0, quarterbacks 0.6 if their legs (mean of speed, acceleration, agility) are 78+ else 0.15, kickers, punters and snappers 0, the rest 0.35. Added after the year's decline, in the world and the class sim alike.
 - Why can a page say "Starter" for a player who barely played? Before minor bug 313 (2026-11-07) a college season's row kept his fall camp role, the staff's camp ranking, which holds first- and second-year players back (see "What the world feeds in"); the game-day chart ranks by rating and practice alone, so a weaker upperclassman could be a camp starter and sit behind them all year. On seed 73 (scale 0.2, one season on the engine) 46 of 390 FBS camp-starter receivers caught 5 balls or fewer, and 15% of them played under 15 snaps a game. Now the row and his role say what he really played once the season is over (`world/college.rs`, `finish`, `real_role`): on the same world none of the rows' FBS starters at quarterback, back or receiver played under 15 snaps a game, 1% at tight end (`crates/afm-tools/src/bin/role_check.rs`).
@@ -150,18 +152,29 @@ What it reads from the world: `SeasonContext` (`development.rs`): level, coachin
 
 `develop_season`, "Ageing"; `declines`.
 
-- Onset per attribute: `decline_age + longevity + offset`. His body and his craft have an offset each (`positions.rs`): `body_aging_offset` for the physical ratings and Elusiveness (`Attr::fades_with_body`), `aging_offset` for everything learned (`decline_onset`).
+- Onset per attribute: `decline_age + lasting::years + offset`. See "Who lasts" below for the years. His body and his craft have an offset each (`positions.rs`): `body_aging_offset` for the physical ratings and Elusiveness (`Attr::fades_with_body`), `aging_offset` for everything learned (`decline_onset`).
 - Body offsets (`later_years`): QB, K, P and LS +1.5, OT and IOL +0.5 in a standard career (`LINE_AGES`; +1.5 until 2026-12-28), EDGE +0.5 in a standard career (`LINE_AGES`; 0 in an Open one and until 2026-12-29), TE and DT +0.5, WR and LB 0, CB and S -0.5, RB 0 (what his carries take comes on top, `wear_mult`). Craft offsets: QB -2.0 in a standard career (`QB_CRAFT_AGES`; +3.0 in an Open one and until 2026-12-28), K/P/LS +2.0, OT, IOL and EDGE the same as their bodies, TE and DT +0.5, WR and LB 0, CB and S -0.5, RB -2.5. In an Open career since 2026-12-30 OT, IOL and CB fade from -1.5 and TE from -0.5, body and craft alike (`OPEN_LATER_YEARS`; Cain agreed to each; OT and IOL +1.5, TE +0.5 and CB -0.5 before), sized together with how fast they learn by age ([open-development.md](open-development.md), "Does age matter?"). Real linemen play no older than the men across from them: the usual snap at tackle at 26.9, guard and center 27.0, edge and defensive tackle 26.8.
 - Loss each year past onset: `decline_rate * years * decline_resistance * logNormal(0.3) * wear_mult` (wear_mult on physical only), off both rating and ceiling. `years = age + 1 - onset`, so the loss grows each year; for the body, and for a standard career's quarterback's craft too, it stops growing at 2.5 years (`BODY_LEVELS`), about 2 points of Speed a year.
 - What it gives a typical back: quickness (Speed, Acceleration, Agility, Elusiveness) holds until 26, slips at 27 (1.0 point that year) and falls clearly from 28 (1.5, then about 2 a year; 2.2, 3.1 and more each year before). On eight classes 1.6% of backs have lost 4 points by 26 (17% before), 9% by 27 (44%) and 27% by 28 (82%), the same in Open careers.
-- Freaks: `longevity` moves the start in full, both ways. In 100 men about 7 have a body that lasts two years or more longer than usual, and at 31 they have lost less than the usual back has at 29. Nothing caps them. Backs whose bodies last 1.3 years or more longer have lost 3.6 points at 30, the usual back 8.6.
+- Freaks: the years his body lasts beyond the usual man's (`lasting::years`) move the start in full, both ways. In 100 men about 7 have a body that lasts two years or more longer than usual, and at 31 they have lost less than the usual back has at 29. Nothing caps them. Backs whose bodies last 1.3 years or more longer have lost 3.6 points at 30, the usual back 8.6.
 - Clubs and backs plan on it: a back's prime ends at 28 on the market (`market::prime_end`) and he usually walks away around 29 (`career::retire_age`), a year later each than before; real backs who once started play their last season at 28.8.
 - Sized on real careers (2026-12-26; `data/real-world/nfl_ageing.json`, `scripts/nfl_ageing.py`; measured with `age_check`). Until then a back's Elusiveness fell from 24.5 and his Speed from 25.5, and the loss grew without end, to 5 points a year at 32. The sizes are proposed, not confirmed.
 - `decline_resistance = 1.15 - 0.015 * WE` (10 → 1.0, 20 → 0.85).
-- `wear_mult = 1 + 0.06 * max(wear - 3, 0) * clamp(1 - 0.15 * longevity, 0.5, 1.5)`.
+- `wear_mult = 1 + 0.06 * max(wear - 3, 0) * clamp(1 - 0.15 * lasting::years, 0.5, 1.5)`.
 - Wear rises from major injuries (+1.5) and from every season played (`season_wear`, see Quick answers; F14), in the world and the class sim alike (the class sim's own `add_wear` is gone).
 - Settled attributes (age factor <= 0.01 or past onset) halve the room between rating and ceiling each year, except injury-sensitive ones in a rehab year (`develop_season`, "Tidy up").
-- `longevity` is N(0, 1.3) clamped -3 to 3.5 at creation (`generate_prospect`). Retirement also reads it (`world/pro/mod.rs`, `season_end`, with `career.rs`, `retire_age`).
+- `Player::longevity` is N(0, 1.3) clamped -3 to 3.5 at creation (`generate_prospect`), the luck in "Who lasts".
+
+### Who lasts
+
+`lasting.rs`, since 2026-12-31 (sizes proposed, not confirmed; before, `longevity` alone, pure luck). `lasting::years` is how many years longer or shorter than the usual man's at his position a body lasts. It is read by the start of the fade, the wear multiplier, what training can still land (`training/mod.rs`, `grows`) and retirement (`world/pro/mod.rs`, `season_end`; `career.rs`, `retires`). It is the sum of four parts:
+
+- **Born** (`born`): 0.78 × `longevity`. About six parts in ten of what decides who lasts stay luck, and the spread of the sum is the old 1.3 years, so rare bodies are as rare as before.
+- **Build** (`build`, `HEAVY`): each spread of weight over the usual man at his position takes 0.49 years off a back, 0.53 a safety, 0.45 a guard or center, 0.41 an edge rusher, 0.33 a linebacker, 0.30 a receiver, 0.29 a tackle, 0.26 a corner, 0.19 a defensive tackle, 0.18 a quarterback, none off a tight end or a specialist. A lighter man gains the same.
+- **Injuries** (`injuries`): 0.93 years for each season with a major injury since high school, beside the usual man's 0.25 of them by 27. It counts from the season it happens.
+- **Habits** (`care`, `another_year`): work ethic and professionalism together, beside the usual grown pro at his position that year, the men who turn 26 or are older (`Usual`, `SETTLED`, filled in `world/pro/mod.rs` and `career.rs`). One spread is worth 0.6 years once it has had its time. It goes on an account (`GameTraits::cared`) a quarter of the way a year, so a man who changes needs about four years to show it. A rookie, or anyone in an older save, starts the account as if he had lived since high school the way he lives now. Only pros are read beside each other: the men who get that far already work harder than the ones they left behind (far more so in an Open career), and read beside college men, or beside young pros who soon wash out, every man left would last longer.
+- Real numbers: 2,137 NFL men who played at 27 (`data/real-world/nfl_longevity.json`, `scripts/nfl_longevity.py`). At the same pay and games, a season lost to injury cost 0.44 seasons later, the same at every position, and a spread of weight 0.13. Carries, weight gained and suspensions said nothing more. Habits can't be read from public data; their size rests on twin studies of strength, where about half runs in the family. The runs are in `docs/trials/who-lasts.md`.
+- How you see it, always in words: "How long he'll last" on the player page (`world/scouting/lasts.rs`), the medical notes in a prospect's file ([scouting.md](scouting.md)) and what he or the trainer says about his body in a talk (`world/folk/persona/knowing.rs`, `injury`). Under the sandbox's truth switch the four parts show as numbers (`afm-game/src/truth.rs`).
 
 ## Hidden traits and personality in development
 
@@ -175,7 +188,7 @@ What it reads from the world: `SeasonContext` (`development.rs`): level, coachin
 | Recovery | games missed for minor and moderate injuries; falls U(0.1, 0.4) a year from 30 | `develop_season`, `GameTraits::age_one_year` |
 | Consistency, temperament | only drift: + U(0, 0.25) and + U(0, 0.3) a year under 26 | `player.rs`, `GameTraits::age_one_year` |
 | Bloom (years) | shifts growth windows, stall chance, maturity at 14 | `develop_season`, `generate_prospect` |
-| Longevity (years) | decline onset, wear multiplier | `develop_season` |
+| Longevity (years) | the luck in who lasts: decline onset, wear multiplier, retirement | `lasting.rs`, `develop_season` |
 | Professionalism | physical growth term (0.4 weight), off-field trouble chance | `world/people.rs`, `support_ctx`; `world/folk/offfield.rs`, `risk` |
 | Temper | off-field trouble chance | `world/folk/offfield.rs`, `risk` |
 
