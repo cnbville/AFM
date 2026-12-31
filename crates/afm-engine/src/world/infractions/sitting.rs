@@ -36,7 +36,7 @@ pub struct Sitting {
     /// The games it was ruled at; none when it runs by days alone.
     pub games: Option<u8>,
     pub by: By,
-    /// The man who has your games, when he is named already.
+    /// The man who has your games, or who will.
     pub interim: Option<usize>,
 }
 
@@ -70,7 +70,12 @@ pub fn yours(w: &World) -> Vec<Sitting> {
                 waits: s.waits,
                 games: (games != suspension::UNTIL_HE_ANSWERS).then_some(games),
                 by,
-                interim,
+                // The man you named, else the one the staff would put
+                // there: he takes the sideline the first day you're barred.
+                interim: interim.or_else(|| {
+                    let at = suspension::head_at(w, you).unwrap_or(program);
+                    (!s.over).then(|| crate::world::staff::interim(w, at)).flatten()
+                }),
             });
         }
     }
@@ -183,11 +188,12 @@ pub fn back_from(w: &World) -> Option<Date> {
     (1..=400).map(|k| w.today.add(k)).find(|&d| !barred(w, d))
 }
 
-/// Whether your team's games go on without you today: a ruling of the
-/// league's or your state's association holds you. (A college's is on its
-/// sideline: `Program::sideline`.)
+/// Whether your team's games go on without you today: your college
+/// suspension bars the day, or a ruling of the league's or your state's
+/// association holds you.
 pub fn off_the_sideline(w: &World) -> bool {
     match your_org(w) {
+        Some(Org::Program(_)) => barred(w, w.today),
         Some(Org::Club(_)) => makeup::your_coach(w).is_some_and(|c| w.infractions.held.coach_out(c, w.today)),
         Some(Org::School(h)) => w.high_schools[h].coach == makeup::your_coach(w) && super::association::head_out(w, h),
         _ => false,

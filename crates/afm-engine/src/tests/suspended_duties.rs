@@ -226,3 +226,62 @@ fn a_trade_call_is_answered_for_you_before_it_runs_out() {
     assert!(w.front_office.trades.calls[0].answered, "answered, not left to run out");
     assert_eq!(w.clubs[me].roster.iter().filter(|&&x| x == i).count(), 1, "nothing offered, so no trade");
 }
+
+/// A game day's morning: your own college coaching, with a schedule and a
+/// stand-in only where the ban holds (the sideline is read at dawn).
+fn dawn(w: &mut World, d: Date) {
+    w.today = d;
+    crate::world::infractions::suspension::seat(w);
+}
+
+#[test]
+fn the_week_before_a_suspension_is_still_yours() {
+    let (mut w, days) = suspended(1);
+    let p = w.seat.and_then(|s| s.program).unwrap();
+    for back in [6, 4, 2, 1] {
+        dawn(&mut w, days[0].add(-back));
+        assert_eq!(w.programs[p].sideline, None, "{back} days out");
+        assert_eq!(w.seat_acting(), None, "{back} days out: your chart and your plan");
+        assert_eq!(w.seat_interim(), None);
+        assert!(w.seat_kickoff(days[0]).is_none(), "but that game is not yours");
+        assert!(sitting::yours(&w)[0].interim.is_some(), "who will have it is named");
+    }
+    dawn(&mut w, days[0]);
+    assert!(w.programs[p].sideline.is_some());
+    assert_eq!(w.seat_acting(), w.programs[p].sideline, "he has the team");
+    assert_eq!(w.seat_interim(), None, "he is no interim hire");
+    assert!(w.seat_setup_today().is_none() && sitting::off_the_sideline(&w));
+    // The game is played and sat: the next morning it is all yours.
+    crate::world::infractions::suspension::played(&mut w, &[p]);
+    dawn(&mut w, days[0].add(1));
+    assert_eq!((w.programs[p].sideline, w.seat_acting()), (None, None));
+}
+
+/// A conference's takes the games alone: between them the team is yours.
+#[test]
+fn a_conference_suspension_leaves_the_days_between() {
+    let (mut w, days) = suspended(2);
+    let p = w.seat.and_then(|s| s.program).unwrap();
+    let Some(Penalty::Suspension { by, .. }) = w.infractions.cases.last_mut().unwrap().penalties.last_mut() else {
+        panic!("a suspension")
+    };
+    *by = By::Conference;
+    dawn(&mut w, days[0]);
+    assert!(w.seat_acting().is_some());
+    dawn(&mut w, days[0].add(2));
+    assert_eq!((w.programs[p].sideline, w.seat_acting()), (None, None));
+    dawn(&mut w, days[1]);
+    assert!(w.seat_acting().is_some() && w.seat_interim().is_none());
+}
+
+/// An NCAA suspension of two games holds the days between, and the stand-in
+/// is still no interim hire.
+#[test]
+fn the_days_between_two_games_are_his_and_no_interim_card() {
+    let (mut w, days) = suspended(2);
+    dawn(&mut w, days[0].add(2));
+    assert!(w.seat_acting().is_some(), "barred between the two");
+    assert_eq!(w.seat_interim(), None, "no interim card");
+    let p = w.seat.and_then(|s| s.program).unwrap();
+    assert_eq!(crate::world::infractions::suspension::interim_hire(&w, p), None);
+}

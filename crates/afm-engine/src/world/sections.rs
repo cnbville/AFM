@@ -121,8 +121,12 @@ impl World {
     pub fn seat_kickoff(&self, d: Date) -> Option<Moment> {
         // A game under the interim is his (the Jan 1 start): the day plays it.
         // So is a game while you're out on your doctor's orders: your staff's
-        // best man coaches it (coach life CL1).
+        // best man coaches it (coach life CL1). And one your own suspension
+        // at a college takes from you.
+        let suspended =
+            self.seat_team().is_some_and(|x| x.0 == Level::College) && super::infractions::sitting::barred(self, d);
         if self.seat_kept_on(d).is_some()
+            || suspended
             || self.seat_interim().is_some()
             || super::folk::you::out_on(self, d).is_some()
         {

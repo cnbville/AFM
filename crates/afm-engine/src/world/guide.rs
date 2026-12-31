@@ -224,7 +224,7 @@ pub(crate) fn program_guidelines(w: &World, prog: &super::program::Program) -> G
     let head = prog.sideline.or(prog.head_coach);
     let oc = super::season::play_caller(w, prog.oc, head, true).or(head);
     let dc = super::season::play_caller(w, prog.dc, head, false).or(head);
-    team_guidelines(w, head, oc, dc, Level::College, w.seat_program(prog.id) && w.seat_interim().is_none())
+    team_guidelines(w, head, oc, dc, Level::College, w.seat_program(prog.id) && w.seat_acting().is_none())
 }
 
 /// What a guideline adds to a system's worth in the spring install, in

@@ -351,10 +351,10 @@ pub(super) fn up(w: &World, t: TeamKey, i: usize) -> bool {
     }
 }
 
-/// Your own order at quarterback decides at your team, unless an interim
+/// Your own order at quarterback decides at your team, unless another man
 /// has its games.
 fn your_order(w: &World, t: TeamKey) -> Option<u32> {
-    if stories::seat_team(w) != Some(t) || w.seat_interim().is_some() {
+    if stories::seat_team(w) != Some(t) || w.seat_acting().is_some() {
         return None;
     }
     w.seat_order().iter().find(|x| x.0 == Position::QB).and_then(|x| x.1.first().copied())
