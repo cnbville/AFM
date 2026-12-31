@@ -3736,7 +3736,7 @@ fn season_end(w: &mut World, d: Date) {
             continue;
         }
         let (usual, mut standing) = match &places {
-            Some(at) if pos != Position::QB => walks_away(pos, at[n]),
+            Some(at) if pos != Position::QB || crate::knob::ret() > 1.0 => walks_away(pos, at[n]),
             _ if ovr >= 85.0 => (retire_age(pos), 0.35),
             _ if ovr >= 78.0 => (retire_age(pos), 0.6),
             _ => (retire_age(pos), 1.0),
