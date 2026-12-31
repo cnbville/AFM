@@ -259,7 +259,7 @@ mod persona_deals;
 mod persona_draft;
 mod persona_evaluate;
 mod persona_home;
-mod persona_negotiate;
+pub(crate) mod persona_negotiate;
 mod persona_office;
 mod persona_own_coaching;
 mod persona_own_game;

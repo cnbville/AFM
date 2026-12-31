@@ -113,8 +113,8 @@ fn a_yes_to_the_units_and_to_playing_hurt_are_his_word() {
     let w = g.world.as_ref().unwrap();
     assert_eq!(w.training.words.iter().map(|x| x.on).collect::<Vec<_>>(), [On::Units, On::Hurt]);
     let page = crate::lane_training::word::tab(w, person(w, him).unwrap());
-    assert!(page["list"][0]["first"].as_str().unwrap().contains("first game week"), "{page}");
-    assert_eq!(page["list"][0]["state"], "Not started yet", "{page}");
+    assert!(page["list"][1]["first"].as_str().unwrap().contains("first game week"), "{page}");
+    assert_eq!(page["list"][1]["state"], "Not started yet", "{page}");
 }
 
 /// On the ear and the voice your side of it is an offer: once you make it,

@@ -326,6 +326,35 @@ fn a_yes_to_reporting_brings_him_in() {
     assert_eq!(w.training.words[0].weeks.last().map(|y| (y.done, y.due)), Some((0, 1)));
 }
 
+/// An NFL man: a holdout who says yes comes in from any talk; one who isn't
+/// holding out gives his word up to report day, and a holdout then breaks it.
+#[test]
+fn a_pros_yes_to_reporting_is_held_to_camp() {
+    use crate::world::pro::Status;
+    use crate::world::pro::market::Hold;
+    let (mut w, t) = crate::tests::persona_negotiate::nfl_world();
+    w.today = Date::ymd(w.dates.season, 5, 3);
+    let ours = |w: &World, i: usize| w.people[i].pro.as_ref().is_some_and(|c| c.status == Status::Roster);
+    let i = *w.clubs[t].roster.iter().find(|&&i| ours(&w, i)).unwrap();
+    let hold = |w: &World| w.people[i].pro.as_ref().unwrap().hold;
+    w.people[i].pro.as_mut().unwrap().hold = Hold::Out;
+    let done = yes(&mut w, i, &Request::Report);
+    assert_eq!(hold(&w), Hold::None, "{done:?}");
+    assert!(w.training.words.is_empty());
+    let done = yes(&mut w, i, &Request::Report);
+    assert!(done[0].contains("report to camp"), "{done:?}");
+    assert_eq!(w.training.words[0].until, w.dates.veterans_report);
+    let d = w.today;
+    field::came(&mut w, d, true, &[]);
+    weeks(&mut w, 1);
+    assert_eq!(w.training.words[0].weeks.len(), 1);
+    // He stays away on the day itself.
+    w.people[i].pro.as_mut().unwrap().hold = Hold::Out;
+    w.today = w.dates.veterans_report;
+    weeks(&mut w, 1);
+    assert_eq!(w.training.words[0].end.map(|e| e.0), Some(End::Broken));
+}
+
 /// A man with no word plays as he always did.
 #[test]
 fn no_word_changes_nothing() {
