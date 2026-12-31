@@ -135,16 +135,18 @@ pub(crate) fn moved(w: &mut World, i: usize, to: Division) {
 }
 
 /// The share of his lean a man keeps on the portal's day when he would sit
-/// a season at his own level: None for anyone who wouldn't.
-pub(crate) fn sit_hold(w: &World, p: &Person, label: i32) -> Option<f64> {
+/// a season at a school of `to`, by the NCAA's rules or this law's
+/// (`recruiting::would_sit`): None for anyone who wouldn't.
+pub(crate) fn sit_hold(w: &World, p: &Person, to: Division, label: i32) -> Option<f64> {
     let div = w.programs[p.college?].division;
-    sits(w, p, div).then(|| if super::eligibility::seasons_after(p, div, label + 1) == 0 { SIT_LAST } else { SIT_STAY })
+    super::recruiting::would_sit(w, p, to)
+        .then(|| if super::eligibility::seasons_after(p, div, label + 1) == 0 { SIT_LAST } else { SIT_STAY })
 }
 
 /// What a bid for `p` at program `j` is worth against one for a man who
 /// plays at once.
 pub(crate) fn bid_share(w: &World, j: usize, p: &Person) -> f64 {
-    if sits(w, p, w.programs[j].division) { SIT_BID } else { 1.0 }
+    if super::recruiting::would_sit(w, p, w.programs[j].division) { SIT_BID } else { 1.0 }
 }
 
 // --- Money ---------------------------------------------------------------------------------

@@ -75,6 +75,31 @@ fn the_first_move_is_free_and_the_next_sits_a_season() {
     assert!(!sits(&w, Division::JUCO));
 }
 
+/// The NCAA's own year out is weighed before a man moves, as the law's is:
+/// before 2021 into the FBS, for a second transfer until April 2024.
+#[test]
+fn a_year_out_under_the_old_rules_is_known_before_he_moves() {
+    let (mut w, _, i) = junior();
+    let sits = |w: &World, to| recruiting::would_sit(w, &w.people[i], to);
+    let hold = |w: &World, to| sports_act::sit_hold(w, &w.people[i], to, w.today.year());
+    w.today = Date::ymd(2015, 12, 10);
+    assert!(sits(&w, Division::FBS) && !sits(&w, Division::FCS), "he plays at once a level down");
+    assert!(hold(&w, Division::FBS).is_some_and(|x| x < 1.0) && hold(&w, Division::FCS).is_none());
+    w.people[i].cal.graduated = true;
+    assert!(!sits(&w, Division::FBS) && hold(&w, Division::FBS).is_none(), "a graduate plays at once");
+    w.people[i].cal.graduated = false;
+    // The one free move of 2021, the first time only.
+    w.today = Date::ymd(2021, 12, 10);
+    assert!(!sits(&w, Division::FBS));
+    let here = w.people[i].college.unwrap();
+    let other = w.programs.iter().position(|p| p.division == Division::FBS && p.id != w.programs[here].id).unwrap();
+    w.people[i].path = vec![other, here];
+    assert!(sits(&w, Division::FBS) && sits(&w, Division::FCS));
+    // The vote of April 17, 2024 freed everyone for that fall.
+    w.today = Date::ymd(2024, 1, 5);
+    assert!(!sits(&w, Division::FBS));
+}
+
 #[test]
 fn a_graduate_a_lost_head_coach_and_a_junior_college_man_never_sit() {
     let (mut w, j, i) = junior();
