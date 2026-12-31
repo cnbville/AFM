@@ -535,8 +535,8 @@ pub const REQUEST_MEANINGS: [(&str, &str); 48] = [
         "a player: work on something himself: his upper body, a skill, film at night, work after practice, a tutor, study hall, summer school",
     ),
     ("keep_quiet", "keep something quiet"),
-    ("play_hurt", "a player: play through an injury"),
-    ("report", "a pro: report to camp or workouts"),
+    ("play_hurt", "a player: play through an injury, now or when he gets one"),
+    ("report", "a player: report to camp, or be there for the voluntary workouts"),
     (
         "pay_cut",
         "a player, his agent or a coach: play or work for less than he makes now (value: 'to 8000000', 'less 3000000' or 'less 25%', empty with no number)",
