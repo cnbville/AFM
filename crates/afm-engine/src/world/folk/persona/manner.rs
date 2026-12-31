@@ -1122,12 +1122,12 @@ pub fn day(w: &mut World, d: Date) {
 /// schools. Proposed, not confirmed.
 pub fn ai(w: &World, c: usize) -> Manner {
     let co = &w.coaches[c];
-    let a = co.ability();
+    let a = co.measured();
     let (mean, _) = crate::world::coach::level_ability(level_of(w, co));
     let zl = |v: f64| ((v - mean) / 10.0) as f32;
     let t = z(co.personality.temper);
     let r = zl(a.relationships);
-    let mo = zl(a.motivation);
+    let mo = zl(a.leadership);
     let di = zl(a.discipline);
     let cl = |x: f32| x.clamp(0.0, 1.0);
     let mut m = Manner {

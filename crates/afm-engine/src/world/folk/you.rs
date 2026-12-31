@@ -256,6 +256,13 @@ pub(crate) fn out_on(w: &World, d: Date) -> Option<Out> {
     life(w)?.out.filter(|o| d >= o.from && d < o.back)
 }
 
+/// You can't do the job's duties on day `d`: out on your doctor's orders, or
+/// barred by your own suspension (`sitting::barred`). Your acting head coach
+/// has what was yours.
+pub(crate) fn off_duty(w: &World, d: Date) -> bool {
+    out_on(w, d).is_some() || crate::world::infractions::sitting::barred(w, d)
+}
+
 /// Coach `c` is out on his doctor's orders today: you (lane CL1), or an AI
 /// coach on leave on the same rules (lane CL7, `coach_life::out`).
 pub(crate) fn away(w: &World, c: usize) -> bool {

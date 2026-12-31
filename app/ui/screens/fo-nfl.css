@@ -56,7 +56,8 @@
 .fo-answer.Signed, .fo-answer.Agreed { box-shadow: inset 4px 0 0 var(--good), inset 0 0 0 1px var(--warm-hair); }
 .fo-answer.Standing { box-shadow: inset 4px 0 0 var(--gold), inset 0 0 0 1px var(--warm-hair); }
 .fo-answer.Counter { box-shadow: inset 4px 0 0 color-mix(in oklab, var(--gold) 60%, var(--accent)), inset 0 0 0 1px var(--warm-hair); }
-.fo-answer.Broken { box-shadow: inset 4px 0 0 var(--live), inset 0 0 0 1px var(--warm-hair); }
+.fo-answer.Broken, .fo-answer.Lowball, .fo-answer.No { box-shadow: inset 4px 0 0 var(--live), inset 0 0 0 1px var(--warm-hair); }
+.fo-cutafter:empty { display: none; }
 .fo-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px 16px; }
 .fo-form label { display: grid; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--fg3); }
 .fo-form label:has(input[type="range"]) { grid-template-columns: 1fr auto; align-items: center; }
@@ -92,6 +93,7 @@
 .fo-choice { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--hair); cursor: pointer; }
 .fo-choice:has(input:checked) { border-color: var(--fg); background: var(--fill-1); }
 .fo-choice input { accent-color: var(--accent); margin-top: 2px; }
+.fo-choice.off { opacity: .55; cursor: default; }
 .fo-choice b { display: block; font-size: 13.5px; }
 .fo-choice small { display: block; color: var(--fg3); font-size: 12px; margin-top: 2px; line-height: 1.4; }
 

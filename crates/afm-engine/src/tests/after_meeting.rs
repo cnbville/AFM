@@ -320,7 +320,9 @@ fn a_man_in_the_portal_isnt_in_the_room_and_hears_it_from_a_teammate() {
     talk::end(&mut w, sid);
     let all = outcome(&w, sid);
     assert!(all.contains("One man wasn't there (in the portal). He'll hear it from a teammate."), "{all}");
-    // Half his teammate's take, as trust and mood.
+    // Half his teammate's take, as trust and mood, won at your Relationships'
+    // pace.
     let moved = w.people[gone].trust - trust;
-    assert!((moved - 0.5 * 0.08 / 1.6).abs() < 1e-4, "{moved}");
+    let half = crate::world::ten::trust_won(&w, 0.5 * 0.08 / 1.6);
+    assert!((moved - half).abs() < 1e-4, "{moved} against {half}");
 }

@@ -82,7 +82,11 @@ fn holds_word(w: &World, id: u32, f: Fact, about: Option<usize>) -> bool {
     w.folk.promises.iter().filter(|p| p.kept.is_none() && p.to == PromiseTo::Player(id)).any(|p| {
         p.shape.as_deref().is_some_and(|s| {
             s.parts.iter().any(|x| {
-                x.fact == f && about.is_none_or(|c| x.about == super::About::Coach(c as u32)) && x.done.is_none()
+                // Told a coach would be gone, he holds no word that he stays.
+                x.fact == f
+                    && x.mark != Mark::Isnt
+                    && about.is_none_or(|c| x.about == super::About::Coach(c as u32))
+                    && x.done.is_none()
             })
         })
     })

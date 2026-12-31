@@ -61,7 +61,7 @@ fn flipped(team: &GameTeam, level: Level) -> (GameTeam, [(ORole, u32); 5]) {
 fn a_line_set_by_hand_plays_where_it_is_put() {
     for level in [Level::HS, Level::FBS, Level::NFL] {
         let teams = synthetic_league(level, 8, 23);
-        let (mut all, mut held) = (0usize, 0usize);
+        let (mut all, mut held, mut first_snaps) = (0usize, 0usize, 0usize);
         for t in 0..4 {
             let (mine, want) = flipped(&teams[t], level);
             // The screens read the same seating.
@@ -107,10 +107,16 @@ fn a_line_set_by_hand_plays_where_it_is_put() {
                     }
                 }
                 // The other side, whose staff names nobody, lines up as its
-                // staff seats it.
+                // staff seats it, unless one of the five was hurt before his
+                // offense had the ball (a kickoff return, say).
                 let theirs = staff_line(&teams[t + 4], level);
                 let first = snaps(&res.stats, 1).next().expect("an offensive snap");
-                assert_eq!(LINE.map(|x| at(first, x)), theirs.map(Some), "{level:?} team {}", t + 4);
+                let before = res.stats.plays.iter().take_while(|r| r.n != first.n);
+                let out = before.flat_map(|r| &r.injuries).any(|j| !j.plays_on && theirs.contains(&j.id));
+                if !out {
+                    first_snaps += 1;
+                    assert_eq!(LINE.map(|x| at(first, x)), theirs.map(Some), "{level:?} team {}", t + 4);
+                }
             }
         }
         // High school linemen play both ways and rest more: the five are
@@ -129,6 +135,7 @@ fn a_line_set_by_hand_plays_where_it_is_put() {
             _ => 0.65,
         };
         assert!(all > 900 && held as f64 > most * all as f64, "{level:?}: the five held {held} of {all} snaps");
+        assert!(first_snaps >= 20, "{level:?}: {first_snaps} of 24 first snaps with nobody hurt before");
     }
 }
 

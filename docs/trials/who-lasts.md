@@ -63,7 +63,7 @@ So old men play about as much as before. Who they are is different, read beside 
 | A year born with | can't be seen | +0.18 ± 0.01 | +0.23 ± 0.02 |
 | A year his habits gave | can't be seen | +0.27 ± 0.03 | +0.34 ± 0.08 |
 
-In Open careers an injury and weight cost what they cost real men. In standard careers they cost about a third to a half, since a year of a lasting body is worth fewer seasons there and careers end sooner in a class than in a world. The sizes are the same in both.
+In Open careers an injury and weight cost what they cost real men. In standard careers they cost about a third to a half, since a year of a lasting body is worth fewer seasons there and careers end sooner in a class than in a world. The sizes are the same in both, and a played world shows the real cost in a standard career too (below).
 
 ## Worlds after
 
@@ -78,6 +78,18 @@ A small world (seed 907, the whole NFL, every NFL game played) for nine seasons 
 | Men of 32 and older | 234 | 237 | 150 | 148 |
 
 Position by position the two differ by up to 3 points, as two worlds of the same rules do. Men of 27 have lost 0.40 to 0.46 seasons there, the 0.4 the rule expects.
+
+A full world for twelve seasons (seed 421, standard, 1,170 men who played at 27), who still plays within five years, beside real careers:
+
+| Seasons | Real | The game |
+| --- | --- | --- |
+| The usual man | 2.35 | 2.38 |
+| Each season lost to injury | -0.24 ± 0.07 | -0.22 ± 0.05 |
+| A spread heavier | -0.07 ± 0.03 | -0.08 ± 0.05 |
+| A spread of better habits | can't be seen | +0.15 ± 0.04 |
+| A year born with | can't be seen | +0.14 ± 0.03 |
+
+So in a played world, unlike in the classes, a standard career's injuries and weight cost what they cost real men.
 
 ## What a coach sees
 

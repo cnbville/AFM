@@ -455,7 +455,7 @@ pub(crate) fn current_team(w: &World, p: &Person) -> Option<TeamRef> {
     })
 }
 
-fn initials_of(name: &str) -> String {
+pub(crate) fn initials_of(name: &str) -> String {
     let first = name.split_whitespace().next().unwrap_or("");
     let last = names::surname_of(name);
     let a = first.chars().next().unwrap_or(' ');

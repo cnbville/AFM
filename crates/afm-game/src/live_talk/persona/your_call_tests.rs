@@ -415,6 +415,14 @@ fn one_real(raw: &str, at: usize, line: &Line) -> (String, bool) {
             if let Some(r) = self.1.as_ref().filter(|_| req.label == EAR) {
                 req.rules = r.clone();
             }
+            // What a case's form asks, from a file, to try its words with no
+            // build (`ear::request_careful`).
+            if let Some(ask) = std::env::var("AFM_ASK").ok().and_then(|x| std::fs::read_to_string(x).ok())
+                && let Some(d) =
+                    req.schema.as_mut().and_then(|v| v.pointer_mut("/properties/meeting_answer/description"))
+            {
+                *d = json!(ask.trim());
+            }
             let r = self.0.call(&req);
             if let Ok(x) = &r
                 && req.label == EAR
@@ -422,6 +430,9 @@ fn one_real(raw: &str, at: usize, line: &Line) -> (String, bool) {
                 let v: Value = serde_json::from_str(&x.text).unwrap_or_default();
                 let act =
                     |a: &Value| format!("{} {} {} ({})", a["act"], a["what"], a["value"], a["words"]).replace('"', "");
+                if let Some(x) = v.get("meeting_answer") {
+                    self.2.lock().unwrap().push_str(&format!("   answer: {x}\n"));
+                }
                 let acts: Vec<String> = v["acts"].as_array().into_iter().flatten().map(act).collect();
                 self.2.lock().unwrap().push_str(&format!("   ear: {acts:?}\n"));
             }
@@ -453,8 +464,13 @@ fn one_real(raw: &str, at: usize, line: &Line) -> (String, bool) {
             }
             std::thread::sleep(std::time::Duration::from_millis(50));
         };
+        if v["heard"].is_null() {
+            out.push_str(&format!("   no reading: {v}\n"));
+        }
         cards = v["confirm"].as_array().into_iter().flatten().map(|x| x["text"].to_string()).collect();
-        let his = scene_of(&g, id).lines.last().map(|x| x.text.clone()).unwrap_or_default();
+        let lines = scene_of(&g, id).lines;
+        let from = lines.iter().rposition(|x| x.by == 1).unwrap_or(0);
+        let his = lines[from..].iter().skip(1).map(|x| x.text.as_str()).collect::<Vec<_>>().join(" / ");
         out.push_str(&std::mem::take(&mut *heard.lock().unwrap()));
         out.push_str(&format!("   heard: {} | cards: {cards:?}\n   he says: {his}\n", v["heard"]));
     }

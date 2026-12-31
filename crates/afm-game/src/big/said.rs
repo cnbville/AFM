@@ -10,9 +10,13 @@ use afm_engine::calendar::{Date, Moment, date_text};
 use afm_engine::positions::Position;
 use afm_engine::world::coach::{Employer, Role};
 use afm_engine::world::deadlines::yours::{self, Ask};
+use afm_engine::world::folk::persona::negotiate::contract::has_agent;
+use afm_engine::world::folk::persona::negotiate::pay_cut::{self as cut, Whose};
 use afm_engine::world::folk::{self, scene, talks};
 use afm_engine::world::front_office::college::{self as fc, VisitKind};
 use afm_engine::world::front_office::{finder, market, nfl, redshirt, reserve, roster, walk_ons, your_deal as deal};
+use afm_engine::world::pro::money as pro_money;
+use afm_engine::world::pro::pay_cut as pro_cut;
 use afm_engine::world::pro::{self, Status, handshake};
 use afm_engine::world::sandbox::Switch;
 use afm_engine::world::scouting::{live, own};
@@ -361,6 +365,20 @@ pub fn recruit_force(w: &World, a: &Value) -> Option<Said> {
         cost,
         "You can pull his offer later, but a broken commitment costs you with him, his family and his high school coach.",
         "Force Sign",
+    )
+}
+
+/// Not Signed Yet's yes on the spot (`headhunter::on_the_spot`): one a
+/// season, so it says which season it uses up.
+pub fn coach_spot(w: &World, a: &Value) -> Option<Said> {
+    // Nothing to ask when he can't be asked: the command says why.
+    afm_engine::world::ten::headhunter::spot_open(w, id(a)?).ok()?;
+    said(
+        format!("Ask {} for a yes on the spot?", name(w, id(a))),
+        "He says yes today, on the offer he has from you, whoever else is after him.",
+        "Not Signed Yet gives you one of these a season.",
+        "Once he says yes, your next one is a season away.",
+        "Get his yes",
     )
 }
 
@@ -859,6 +877,69 @@ pub fn fo_restructure(w: &World, a: &Value) -> Option<Said> {
         FINAL,
         "Restructure",
     )
+}
+
+/// A pay cut put to him from a contract menu: who hears it, and what his
+/// yes does to your cap or your money.
+pub fn pay_cut_ask(w: &World, a: &Value) -> Option<Said> {
+    let id = id(a)?;
+    let x = a.get("amount").and_then(Value::as_f64).filter(|x| x.is_finite() && *x >= 0.0)?.round();
+    let extra = |k: &str| a.get(k).and_then(Value::as_f64).filter(|x| x.is_finite() && *x > 0.0);
+    let who = cut::paid_by_you(w, id)?;
+    let him = name(w, Some(id));
+    let (title, how, cost) = match who {
+        Whose::Pro(i) => {
+            let r = pro_cut::read(w, i, 0.0).ok()?;
+            let c = pro_cut::Cut { pay: Some(x), incentives: extra("incentives").unwrap_or(0.0), ..Default::default() };
+            let b = pro_cut::books(w, i, &c).ok()?;
+            let mut how = String::new();
+            if has_agent(w, i) {
+                how.push_str("His agent answers at once.");
+            } else {
+                how.push_str("He answers at once.");
+            }
+            how.push_str(" If he agrees, it's written on his deal");
+            if let Some(g) = extra("guaranteed") {
+                how.push_str(&format!(", with {} of it guaranteed", money(g)));
+            }
+            if let Some(y) = extra("incentives") {
+                how.push_str(&format!(", with {} he can earn back", money(y)));
+            }
+            how.push('.');
+            let room = if pro_money::capped(r.year) {
+                format!(" Your cap room this year: {} to {}.", money(b.room), money(b.room_after))
+            } else {
+                " There's no salary cap this year.".into()
+            };
+            (
+                format!("Ask {him} to take {} for {}?", money(x), r.year),
+                how,
+                format!("If yes, his cap number goes from {} to {}.{room}", money(b.hit), money(b.hit_after)),
+            )
+        }
+        Whose::College(i) => {
+            let m = cut::college_money(w, i, Some(x)).ok()?;
+            let mut cost = format!(
+                "If yes, he gets {} a year from 1 July in place of {}. Your money left goes from {} to {}.",
+                money(x),
+                money(m.now),
+                money(m.left),
+                money(m.left_after)
+            );
+            if let Some((c0, c1)) = m.coll
+                && money(c0) != money(c1)
+            {
+                cost.push_str(&format!(" The collective's goes from {} to {}.", money(c0), money(c1)));
+            }
+            (
+                format!("Ask {him} to play for {} a year?", money(x)),
+                "He answers at once. If he agrees, it's written on his deal.".into(),
+                cost,
+            )
+        }
+        Whose::Coach(_) => return None,
+    };
+    said(title, how, cost, "A yes can't be taken back.", "Ask him")
 }
 
 /// What releasing him costs today, in words, as the game books it: dead
@@ -1380,6 +1461,26 @@ pub fn reinstate(w: &World, a: &Value) -> Option<Said> {
         r.weighed.unwrap_or_default(),
         back,
         "Reinstate him",
+    )
+}
+
+/// His captaincy given back: whether the room thinks he has earned it.
+/// Nothing to ask when he can't have it today (the command says why).
+pub fn captaincy_back(w: &World, a: &Value) -> Option<Said> {
+    let id = id(a)?;
+    let soon = folk::captain::taken::can_give(w, id).ok()?;
+    let days = folk::captain::taken::find(w, id)?.on.days_to(w.today).max(0);
+    let when = if days == 0 { "today".into() } else { format!("{} ago", noun(days as usize, "day", "days")) };
+    said(
+        format!("Give {} his captaincy back?", name(w, Some(id))),
+        format!("You took it {when}. He's a captain again from today."),
+        if soon {
+            "The room thinks it's too soon, and your name with it drops."
+        } else {
+            "The room thinks he has earned it."
+        },
+        "It takes a new break of the rules to take it away again.",
+        "Give it back",
     )
 }
 

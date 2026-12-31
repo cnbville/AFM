@@ -1267,7 +1267,7 @@ pub(super) fn week_by(w: &World, team: &GameTeam, next: &Next, c: usize, own: [f
     let idea = |k: super::systems::Kind| {
         let know = &w.coaches[c].systems.know;
         let best = k.slots().iter().copied().max_by(|&a, &b| know[a].same_cmp(&know[b]).then(b.cmp(&a)));
-        super::season::coach_caller(w, Some(c), best.unwrap_or(k.slot(0))).creativity
+        crate::world::ten::field::creativity(w, c, best.unwrap_or(k.slot(0)))
     };
     let mut staff = team.staff;
     staff.offense.creativity = idea(super::systems::Kind::Offense);

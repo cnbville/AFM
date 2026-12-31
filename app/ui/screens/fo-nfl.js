@@ -83,7 +83,7 @@ screens.fo_office = async () => {
     ${alerts.length ? `<div class="fo-alerts">${alerts.map(([t, s, g, id]) => `<button class="st-banner" data-go="${g}"${id != null ? ` data-id="${id}"` : ""}><span class="st-mark" style="background:var(--gold);color:#000">!</span><span><b>${esc(t)}</b><small>${esc(s)}</small></span></button>`).join("")}</div>` : ""}
     <div class="grid2">
       <div style="display:grid;gap:18px">
-        <div class="panel"><h2>Who handles what <small title="Your own rating: it reads agents' claims and sets how far you can push">${linkTo("you", {}, `Your negotiating ${x.gm ? x.gm.negotiating : "-"}/20`)}</small></h2>
+        <div class="panel"><h2>Who handles what <small title="Your own attribute: each point signs a man for 2% less">${linkTo("coachdev", {}, `Your Negotiation ${x.gm ? x.gm.negotiating : "-"}/20`)}</small></h2>
           ${stTable("", `<tr><th class="l">Duty</th><th class="l">What your staff does with it</th><th>Decides</th></tr>`, duties)}</div>
         ${foActs(x.report)}
       </div>
@@ -125,7 +125,7 @@ screens.fo_cap = async (a) => {
     { k: "gtd_left", t: "Gtd left", tip: "Pay still guaranteed from this league year on", f: (r) => (r.gtd_left ? foM(r.gtd_left) : '<span class="muted">-</span>') },
     { k: "dead", t: "Dead if cut", div: true, v: (r) => r.cut.dead, f: (r) => foM(r.cut.dead) },
     { k: "saves", t: "Saves", tip: "Cap room a release frees this year", v: (r) => r.cut.saves, f: (r) => `<span class="${r.cut.saves < 0 ? "neg" : "pos"}">${foM(r.cut.saves)}</span>` },
-    { k: "act", t: "", f: (r) => (r.where === "Practice squad" ? `<span class="muted">Squad</span>` : foBtn("capmove", "Restructure or release", { id: r.id, name: r.name, voids: x.voids_ok ? 1 : 0, re: r.can_restructure ? 1 : 0, last: r.last_year ? 1 : 0, dead: r.cut.dead, saves: r.cut.saves, dj: r.cut.dead_june1, dj2: r.cut.dead_june1_next, sj: r.cut.saves_june1, june1: x.after_june1 ? 0 : 2 - x.june1_used, split: x.after_june1 ? 1 : 0 })) },
+    { k: "act", t: "", f: (r) => (r.where === "Practice squad" ? `<span class="muted">Squad</span>` : foBtn("capmove", "Contract moves", { id: r.id, name: r.name, cut: r.pay_cut_why || "", voids: x.voids_ok ? 1 : 0, re: r.can_restructure ? 1 : 0, last: r.last_year ? 1 : 0, dead: r.cut.dead, saves: r.cut.saves, dj: r.cut.dead_june1, dj2: r.cut.dead_june1_next, sj: r.cut.saves_june1, june1: x.after_june1 ? 0 : 2 - x.june1_used, split: x.after_june1 ? 1 : 0 })) },
   ];
   const dead = x.dead.map((d) => `<tr><td class="l">${d.year}</td><td class="l">${playerLink(d.id, d.name)}</td><td class="l">${esc(d.why)}</td><td>${foM(d.amount)}</td></tr>`).join("") || `<tr><td class="l" colspan="4">${stEmpty("", "No dead money on the books.")}</td></tr>`;
   const picks = x.picks.map(foPick).join("") || '<span class="muted">No picks.</span>';
@@ -188,8 +188,8 @@ function foDraft(t) {
   // The offer you're writing: kept per player until you send it.
   return keep("fodraft:" + t.id, (() => {
     const a = (t.talk && (t.talk.offer || t.talk.ask)) || null;
-    const base = a ? { ...a } : { years: 3, apy: Math.max(t.minimum, t.market[0]), gtd: 0.3, bonus: 0.15, void_years: 0, incentives: 0, no_trade: false, start: false, ramp: 0.06, low_first: false };
-    return { years: base.years, apy: base.apy, gtd: base.gtd, bonus: base.bonus, void_years: base.void_years || 0, incentives: base.incentives || 0, no_trade: !!base.no_trade, start: !!base.start, ramp: base.ramp ?? 0.06, low_first: !!base.low_first };
+    const base = a ? { ...a } : { years: 3, apy: Math.max(t.minimum, t.market[0]), gtd: 0.3, bonus: 0.15, void_years: 0, incentives: 0, no_trade: false, start: false, ramp: 0.06, low_first: false, option_bonus: false };
+    return { years: base.years, apy: base.apy, gtd: base.gtd, bonus: base.bonus, void_years: base.void_years || 0, incentives: base.incentives || 0, no_trade: !!base.no_trade, start: !!base.start, ramp: base.ramp ?? 0.06, low_first: !!base.low_first, option_bonus: !!base.option_bonus };
   })());
 }
 screens.fo_talk = async (a) => {
@@ -210,7 +210,7 @@ screens.fo_talk = async (a) => {
     <h1>${playerLink(t.id, t.name)}</h1>
     <div class="meta"><span>Age <b>${t.age}</b></span><span>${t.accrued} accrued seasons</span><span>Rating ${range(t.ovr, null, { p: t.id, k: "ovr" })}</span>${t.contract ? `<span>${esc(t.contract.kind)}, ${foM(t.contract.apy)} a year through ${t.contract.through}</span>` : ""}</div></div></div>
     <div class="pad fo"><p class="sub">${esc(t.kind_words)}</p>
-    ${answer ? `<div class="fo-answer ${answer.verdict}"><div class="st-label">${esc({ Signed: "Deal", Agreed: "Agreed", Standing: "On the table", Counter: "Counter", Broken: "Talks ended" }[answer.verdict] || answer.verdict)} · ${esc(answer.gap)}</div><b>${esc(answer.text)}</b>${answer.claim ? `<div>${esc(answer.claim)}</div><small>${esc(answer.read || "")}</small>` : ""}</div>` : ""}
+    ${answer ? `<div class="fo-answer ${answer.verdict}"><div class="st-label">${esc({ Signed: "Deal", Agreed: "Agreed", Standing: "On the table", Counter: "Counter", Broken: "Talks ended", Lowball: "Insulted" }[answer.verdict] || answer.verdict)} · ${esc(answer.gap)}</div><b>${esc(answer.text)}</b>${answer.claim ? `<div>${esc(answer.claim)}</div><small>${esc(answer.read || "")}</small>` : ""}${answer.gap === "Pay cut" && answer.number != null && t.pay_cut && !t.pay_cut.why ? `<div class="st-actions">${foBtn("paycut", "Ask at his number", { id: t.id, name: t.name, amount: answer.number, g: answer.guaranteed || 0 })}</div>` : ""}</div>` : ""}
     <div class="grid2">
       <div class="panel"><h2>Your offer <small>${t.voids_ok ? "void years allowed in this era" : "no void years in this era"}</small></h2>
         <div class="fo-form">
@@ -221,23 +221,25 @@ screens.fo_talk = async (a) => {
           ${t.voids_ok ? `<label>Void years${stMenu('data-fo-d="void_years"', [0, 1, 2, 3, 4], d.void_years)}</label>` : ""}
           <label>Shape${stMenu('data-fo-d="ramp"', [[0, "Even"], [0.06, "Rising (6% a year)"], [0.15, "Back-loaded (15%)"], [0.25, "Steeply back-loaded (25%)"]], (v) => Math.abs(v - d.ramp) < 0.001)}</label>
           <label>Incentives a year ($M)<input type="number" step="0.25" min="0" data-fo-d="incentives" value="${(d.incentives / 1e6).toFixed(2)}"></label>
-          <label class="fo-check" title="Real deals keep year one low: a big bonus and a base near the minimum"><input type="checkbox" data-fo-d="low_first" ${d.low_first ? "checked" : ""}> Year one's base at the minimum</label>
+          <label class="fo-check" title="${t.kind === "Extension" ? "Real extensions turn most of this year's salary into bonus, so the cap spreads it over the new deal" : "Real deals keep year one low: a big bonus and a base near the minimum"}"><input type="checkbox" data-fo-d="low_first" ${d.low_first ? "checked" : ""}> ${t.kind === "Extension" ? "This year's salary into bonus, down to the minimum" : "Year one's base at the minimum"}</label>
+          ${t.kind === "Extension" && t.option_ok && d.years >= 2 ? `<label class="fo-check" title="Next year's salary is paid as a bonus when that league year opens, so the cap spreads it over the rest of the deal. Later years count more. If you trade him first, his new club pays it"><input type="checkbox" data-fo-d="option_bonus" ${d.option_bonus ? "checked" : ""}> Option bonus next year, his salary down to the minimum</label>` : ""}
           <label class="fo-check"><input type="checkbox" data-fo-d="no_trade" ${d.no_trade ? "checked" : ""}> No-trade clause</label>
           <label class="fo-check"><input type="checkbox" data-fo-d="start" ${d.start ? "checked" : ""}> Promise him a starting job</label>
         </div>
         ${pv ? `<div class="st-tiles"><div><b>${foM(pv.total)}</b><small>total</small></div><div><b>${foM(pv.guaranteed)}</b><small>guaranteed</small></div><div><b>${foM(pv.bonus)}</b><small>signing bonus</small></div><div><b>${foM(pv.first_cash)}</b><small>cash in year one</small></div></div>
         ${stTable("", `<tr><th class="l">Year</th><th>Base</th><th>Bonus</th><th>Roster etc.</th><th>Cap number</th><th>Of cap</th><th>Guaranteed</th><th title="Your cap room once this deal is on the books">Room after</th></tr>`, yearsRows)}
         ${pv.over ? `<div class="fo-warn">Year one is ${foM(pv.over)} over your cap room. A bigger signing bonus, a back-loaded shape${t.voids_ok ? " or void years" : ""} lower it; so does clearing room on the cap sheet.</div>` : ""}` : ""}
-        <div class="st-actions">${live ? foBtn("offer", "Make the offer", { id: t.id }, "primary") : ""} ${ask ? foBtn("meet", "Write in his ask", { id: t.id }) : ""} ${t.can_visit ? foBtn("visit", "Bring him in for a visit", { id: t.id }) : ""} ${aiCallBtn(t, t.agent ? "Call his agent" : "Call him")}</div>
+        <div class="st-actions">${live ? foBtn("offer", "Make the offer", { id: t.id }, "primary") : ""} ${ask ? foBtn("meet", "Write in his ask", { id: t.id }) : ""} ${t.can_visit ? foBtn("visit", "Bring him in for a visit", { id: t.id }) : ""} ${t.pay_cut && !t.pay_cut.why ? foBtn("paycut", "Ask for a pay cut", { id: t.id, name: t.name }) : ""} ${aiCallBtn(t, t.agent ? "Call his agent" : "Call him")}</div>
+        ${t.pay_cut && t.pay_cut.why ? `<small class="sub">No pay cut to ask for: ${esc(t.pay_cut.why)}</small>` : ""}
         <small class="sub">Minimum for his seasons ${foM(t.minimum)} · cap ${foM(t.cap)} · your room ${foM(t.room)} this year, ${foM(t.room_next)} next.</small>
       </div>
       <div style="display:grid;gap:18px">
         ${aiSayBox(t, "fo:" + t.id, { wrap: "panel", hand: true, preset: { cmd: "fo_say", args: { desk: "contract", id: t.id }, limit: 400 }, words: { title: t.agent ? "Say it to his agent" : "Say it to him", ph: `Type your offer and your reasons. It goes on a call, where ${pronoun(t.agent).he} answers.`, foot: "The boxes on the left still work.", btn: "Call and say it" } })}
-        <div class="panel"><h2>What you know <small title="Your own rating: it reads agents' claims and sets how far you can push">${linkTo("you", {}, `Your negotiating ${t.negotiating}/20`)}</small></h2>
+        <div class="panel"><h2>What you know <small title="Your own attribute: each point signs a man for 2% less">${linkTo("coachdev", {}, `Your Negotiation ${t.negotiating}/20`)}</small></h2>
           <div class="kv"><dt>His market</dt><dd>${foM(t.market[0])} to ${foM(t.market[1])} a year <small class="sub">· your cap manager's read</small></dd>
           ${ask ? `<dt>His agent asks</dt><dd><b>${ask.years} ${ask.years === 1 ? "yr" : "yrs"}, ${foM(ask.apy)} a year</b>, ${foPct(ask.gtd)} guaranteed${ask.start ? ", a starting job" : ""}</dd>` : ""}
           ${t.talk ? `<dt>The talks</dt><dd>${foTalkChip(t.talk)} <span class="fo-patience" title="How much patience his side has left"><i style="width:${Math.round(t.talk.patience * 100)}%"></i></span></dd>` : ""}
-          <dt>What he wants</dt><dd>${t.wants ? esc(t.wants) : '<span class="muted">A visit, or a few rounds of talks, would tell you.</span>'}</dd></div></div>
+          <dt>What he wants</dt><dd>${t.wants ? esc(t.wants) : '<span class="muted">A visit, or a few rounds of talks, would tell you.</span>'}</dd></div>${cdOnHim(t.archetype, t.id)}</div>
         <div class="panel"><h2>His agent</h2>${ag ? `<div class="kv"><dt>Agent</dt><dd><b>${esc(ag.name)}</b>, ${esc(ag.agency)}</dd><dt>Agency</dt><dd>${esc(ag.size)}, ${ag.clients} client${ag.clients === 1 ? "" : "s"}</dd><dt>With your club</dt><dd>${esc(ag.history)}</dd></div>` : '<div class="sub">He represents himself.</div>'}</div>
         <div class="panel"><h2>The talks</h2><div class="fo-lines">${lines}</div></div>
       </div>
@@ -645,7 +647,7 @@ screens.fo_moves = async () => {
     // The staff's call is a choice of its own, picked until you make one.
     const seg = (r) => stSwitch('class="small" aria-label="Cutdown plan"', [["", "Staff", { tip: "The staff's call" }], ["keep", "53"], ["squad", "Squad", r.squad_ok ? {} : { off: true, tip: "Too many seasons for the squad" }], ["release", "Cut"]], r.plan || "", (k) => `data-act="fo" data-fo="plan" data-id="${r.id}" data-cut="${k}"`);
     const cols = [
-      { k: "rank", t: "#", tip: "Your staff's ranking from camp and the preseason tape", v: (r) => -r.rank, f: (r) => r.rank },
+      { k: "rank", t: "#", tip: "Your staff's ranking from camp, the preseason tape and how he works every day", v: (r) => -r.rank, f: (r) => r.rank },
       { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name) },
       { k: "pos", t: "Pos", l: true },
       { k: "age", t: "Age" },
@@ -654,7 +656,7 @@ screens.fo_moves = async () => {
       { k: "ovr", t: "Rating", v: (r) => mid(r.ovr), f: (r) => range(r.ovr, null, { p: r.id, k: "ovr" }) },
       { k: "hit", t: "Cap hit", div: true, f: (r) => foM(r.hit) },
       { k: "dead", t: "Dead if cut", f: (r) => foM(r.dead) },
-      { k: "staff", t: "Staff says", l: true, div: true, f: (r) => `<span class="st-pill ${r.staff === "keep" ? "good" : r.staff === "squad" ? "gold" : ""}">${{ keep: "53", squad: "Squad", release: "Cut" }[r.staff]}</span>` },
+      { k: "staff", t: "Staff says", l: true, div: true, f: (r) => `<span class="st-pill ${r.staff === "keep" ? "good" : r.staff === "squad" ? "gold" : ""}"${r.staff_why ? ` title="${esc(r.staff_why)}"` : ""}>${{ keep: "53", squad: "Squad", release: "Cut" }[r.staff]}</span>` },
       { k: "plan", t: "Your call", l: true, v: (r) => r.plan || "", f: seg },
     ];
     body = `<p class="sub">Cutdown day is ${esc(x.date)}${x.in >= 0 ? ` (in ${x.in} day${x.in === 1 ? "" : "s"})` : ""}. Your call stands; every player you leave to the staff goes where their ranking puts him. <b>${n("keep")} of ${x.limit}</b> on the 53 · <b>${n("squad")} of ${x.squad_limit}</b> on the squad · ${n("release")} cut.</p>
@@ -733,8 +735,74 @@ async function foDo(cmd, args, ok) {
     return null;
   }
 }
+// A pay cut from a contract menu: the same offer a talk makes. You pick the
+// lower number, see what it does to your cap (in college, your money),
+// confirm, and he answers at once. `start` fills the boxes.
+async function foPayCut(id, name, start = {}) {
+  let v;
+  try { v = await api("pay_cut", { id }); } catch (e) { toast(e.message || String(e)); return; }
+  if (v.why) { toast(v.why); return; }
+  const who = v.name || name, pro = v.level === "pro", per = pro ? 1e6 : 1000;
+  const box = (key, label) => `<label class="fc-moneyin"><span class="fc-pot">${esc(label)}</span>$<input type="number" min="0" step="any" name="${key}" value="${start[key] ? Math.ceil(Math.round(start[key]) / 1000) / (per / 1000) : ""}"${key === "amount" ? " required" : ""}>${pro ? "M" : "k a year"}</label>`;
+  const sub = pro
+    ? `He makes ${foM(v.now)} for ${v.year}${v.had > 0.5 ? `, ${foM(v.had)} of it already paid` : ""}. The league's minimum keeps the year at ${foM(v.floor)} or more. ${v.agent ? `His agent, ${v.agent}, answers at once.` : "He answers at once."}`
+    : `He makes ${foM(v.now)} a year. A cut changes what he's paid from next 1 July. He answers at once.`;
+  const boxes = pro ? box("amount", "New pay this year") + box("guaranteed", "Guaranteed") + box("incentives", "He can earn back") : box("amount", "New pay");
+  const { f, answer } = dialog(`<b>Ask ${esc(who)} to take a pay cut</b><small class="sub">${esc(sub)}</small>
+    <div class="fc-nilbox">${boxes}</div><div class="fo-cutafter" aria-live="polite"></div>
+    ${pro ? `<small class="sub">Guaranteed is salary made sure of what's still to come. He earns money back on this season's incentives.</small>` : ""}`,
+    "Ask him", () => read());
+  const read = () => {
+    const a = {};
+    for (const i of f.querySelectorAll("input")) if (i.value !== "") a[i.name] = Math.round(Number(i.value) * per);
+    return a;
+  };
+  const out = f.querySelector(".fo-cutafter"), send = f.querySelector("[type=submit]");
+  let seq = 0;
+  // What the number in the boxes does, read by the game as you type.
+  const show = async () => {
+    const mine = ++seq, a = read();
+    if (a.amount == null) { out.innerHTML = ""; send.disabled = false; return; }
+    let x;
+    try { x = await api("pay_cut", { id, ...a }); } catch (e) { x = { bad: e.message || String(e) }; }
+    if (mine !== seq) return;
+    send.disabled = !!(x.bad || x.why);
+    const b = x.after;
+    if (!b) { out.innerHTML = `<small class="sub word">${esc(x.bad || x.why || "")}</small>`; return; }
+    const line = (label, from, to) => `<dt>${esc(label)}</dt><dd>${foM(from)} now, <b>${foM(to)}</b> after</dd>`;
+    const rows = pro
+      ? line(`His ${x.year} cap number`, b.hit, b.hit_after) + line("Your cap room", b.room, b.room_after)
+      : line(b.coll ? "Revenue share left" : "NIL money left", b.left, b.left_after) + (b.coll && foM(b.coll[0]) !== foM(b.coll[1]) ? line("Collective money left", b.coll[0], b.coll[1]) : "");
+    const note = !pro ? "" : !x.capped ? "There is no salary cap this year." : b.hit - b.hit_after > 0.5 && b.room_after - b.room < 0.5 ? "He isn't one of your 51 biggest cap numbers, so your room doesn't move until the season." : "";
+    out.innerHTML = `<dl class="kv">${rows}</dl>${note ? `<small class="sub">${esc(note)}</small>` : ""}`;
+  };
+  f.addEventListener("input", show);
+  f.elements.amount.focus();
+  show();
+  const a = await answer;
+  if (!a || a.amount == null) return;
+  let r;
+  // The game asks first, with what it costs (lane A1).
+  try { r = await api("pay_cut_ask", { id, ...a }); } catch (e) { toast(e.message || String(e)); return; }
+  peekForget();
+  S.status = null;
+  if (pro) {
+    // The answer shows where his contract answers do.
+    S.keep.foanswer = { id, a: { verdict: r.verdict, gap: "Pay cut", text: r.text, number: r.number, guaranteed: r.guaranteed } };
+    if (S.route.screen === "fo_talk" && S.route.args && Number(S.route.args.id) === id) foRedraw();
+    else go("fo_talk", { id });
+    return;
+  }
+  refresh();
+  const counter = r.number != null;
+  const d = dialog(`<b>${esc(who)}'s answer</b>${r.answer ? fcAnswer(r.answer) : `<small class="sub">${esc(r.text)}</small>`}`, counter ? "Ask at his number" : "OK", () => true);
+  if (!counter) d.f.querySelector("[data-dlg=no]").remove();
+  d.f.querySelector("[type=submit]").focus();
+  if ((await d.answer) && counter) await foPayCut(id, who, { amount: r.number });
+}
 function foChoose(title, note, options) {
-  const { f, answer } = dialog(`<b>${esc(title)}</b>${note ? `<small class="sub">${esc(note)}</small>` : ""}<div class="fo-choices">${options.map((o, k) => `<label class="fo-choice"><input type="radio" name="c" value="${esc(o.v)}" ${k === 0 ? "checked" : ""}><span><b>${esc(o.t)}</b>${o.s ? `<small>${esc(o.s)}</small>` : ""}</span></label>`).join("")}</div>`, "Confirm", (f) => f.elements.c.value);
+  const first = options.findIndex((o) => !o.off);
+  const { f, answer } = dialog(`<b>${esc(title)}</b>${note ? `<small class="sub">${esc(note)}</small>` : ""}<div class="fo-choices">${options.map((o, k) => `<label class="fo-choice${o.off ? " off" : ""}"><input type="radio" name="c" value="${esc(o.v)}" ${o.off ? "disabled" : k === first ? "checked" : ""}><span><b>${esc(o.t)}</b>${o.s ? `<small>${esc(o.s)}</small>` : ""}</span></label>`).join("")}</div>`, "Confirm", (f) => f.elements.c.value);
   f.querySelector("[type=submit]").focus();
   return answer;
 }
@@ -784,9 +852,13 @@ document.addEventListener("click", async (ev) => {
         if (Number(d.re) && Number(d.voids)) opts.push({ v: "re2", t: "Restructure with two void years", s: "Spreads it further; what's left lands on the cap the year the deal voids." });
         opts.push({ v: "now", t: `Release him now · ${foM(Number(d.dead))} dead, ${Number(d.saves) >= 0 ? "saves" : "costs"} ${foM(Math.abs(Number(d.saves)))}`, s: `${Number(d.split) ? "This year's share of his bonus lands now, the rest next year" : "Every later year's bonus spread lands on this year's cap"}, with any guaranteed pay he's owed.` });
         if (Number(d.june1) > 0 && (Number(d.dj2) > 0 || Number(d.dj) !== Number(d.dead))) opts.push({ v: "june1", t: `Release with a post-June 1 designation · ${foM(Number(d.dj))} dead now, ${foM(Number(d.dj2))} next year`, s: `Saves ${foM(Number(d.sj))} once 1 June passes. ${d.june1} of 2 left this year.` });
+        // A pay cut, or why there is none to ask. A release on its own needs
+        // no reason beside it.
+        if (!d.cut || opts.length > 1) opts.splice(opts.findIndex((o) => o.v === "now"), 0, { v: "cut", t: "Ask him to take a pay cut", s: d.cut || "You name the new number and see what it does to your cap. He may say no.", off: !!d.cut });
         // A release is all there is: the game asks, with the cost.
         const v = opts.length === 1 ? "now" : await foChoose(d.name, "", opts);
-        if (v === "re0" || v === "re2") await foDo("fo_restructure", { id, voids: v === "re2" ? 2 : 0 });
+        if (v === "cut") await foPayCut(id, d.name);
+        else if (v === "re0" || v === "re2") await foDo("fo_restructure", { id, voids: v === "re2" ? 2 : 0 });
         else if (v === "now" || v === "june1") await foDo("fo_release", { id, june1: v === "june1" });
         break;
       }
@@ -817,6 +889,7 @@ document.addEventListener("click", async (ev) => {
         } catch (e) { toast(e.message || String(e)); }
         break;
       }
+      case "paycut": await foPayCut(id, d.name, { amount: Number(d.amount) || 0, guaranteed: Number(d.g) || 0 }); break;
       case "meet": {
         const t = await api("fo_talk", { id });
         if (t.talk && t.talk.ask) Object.assign(keep("fodraft:" + id, {}), { ...t.talk.ask });

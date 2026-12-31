@@ -10,8 +10,9 @@
 //! books, pay at the top, the draft's first-round quarterbacks by whether the
 //! club's passer of last season is still there, and, with `nfl`, points a game.
 //! 0 springs stops on the first draft day. `AFM_SNAP=<name>` writes the world to
-//! `<name>-<year>.afmworld` on each tag window's morning, `AFM_MEN=1` names the
-//! good men without a club.
+//! `<name>-<year>.afmworld` on each tag window's morning, `AFM_SNAP_MAY=<file>`
+//! on May 31, `AFM_MEN=1` names the good men without a club and
+//! `AFM_EXTENSIONS=1` writes each big extension year by year.
 //! `stand-in` takes about 8 minutes a spring on a full-size world, `nfl` 20.
 
 use afm_engine::positions::Position;
@@ -185,7 +186,10 @@ fn mean(v: &[f64]) -> f64 {
 }
 
 /// The deals signed this league year: what they count in their first years of
-/// their yearly average, by its share of the cap.
+/// their yearly average, by its share of the cap. An extension's first year is
+/// the one it is signed in, as real ones are read
+/// (`data/real-world/nfl_deal_shape.json`, `extensions`): its new money starts
+/// in the league year after (a tagged man's long-term deal is left out).
 fn shapes(w: &World) {
     let year = w.year;
     let cap = money::price_cap(year);
@@ -196,31 +200,89 @@ fn shapes(w: &World) {
                 .people
                 .iter()
                 .filter_map(|p| p.pro.as_ref()?.contract.as_ref())
-                .filter(|k| k.signed == year && kinds.contains(&k.kind) && k.real_years() >= 2)
+                .filter(|k| kinds.contains(&k.kind) && k.real_years() >= 2)
+                .filter(|k| k.new_from == year + (k.kind == money::Kind::Extension) as i32)
                 .filter(|k| (lo..hi).contains(&(k.apy() / cap)))
                 .collect();
             let h = |n: i32| {
                 mean(
                     &v.iter()
-                        .filter(|k| k.real_years() as i32 > n)
-                        .map(|k| k.cap_hit(k.new_from + n) / k.apy())
+                        .filter(|k| k.last_year() >= year + n)
+                        .map(|k| k.cap_hit(year + n) / k.apy())
                         .collect::<Vec<_>>(),
                 )
             };
+            let cash: Vec<f64> = v.iter().map(|k| k.year(year).map_or(0.0, money::Year::cash) / k.apy()).collect();
             let _ = write!(
                 s,
-                " | {name} {:.0}-{:.0}%: {} deals, {:.1} years, {:.2} {:.2} {:.2}",
+                " | {name} {:.0}-{:.0}%: {} deals, {:.1} years, {:.2} {:.2} {:.2} {:.2} (cash {:.2})",
                 lo * 100.0,
                 hi * 100.0,
                 v.len(),
                 mean(&v.iter().map(|k| k.real_years() as f64).collect::<Vec<_>>()),
                 h(0),
                 h(1),
-                h(2)
+                h(2),
+                h(3),
+                mean(&cash)
             );
         }
     }
+    // Extensions at 3% of the cap or more, men off a rookie deal (no more than
+    // four seasons since it) apart from veterans: the average deal.
+    for (name, first) in [("off a rookie deal", true), ("veterans", false)] {
+        let v: Vec<_> = w
+            .people
+            .iter()
+            .filter_map(|p| p.pro.as_ref())
+            .filter(|c| (c.credited <= 4) == first)
+            .filter_map(|c| c.contract.as_ref())
+            .filter(|k| k.kind == money::Kind::Extension && k.new_from == year + 1 && k.real_years() >= 2)
+            .filter(|k| k.apy() >= cap * 0.03)
+            .collect();
+        let _ = write!(s, " | extensions, {name}: {} deals,", v.len());
+        for n in 0..4 {
+            let hits: Vec<f64> =
+                v.iter().filter(|k| k.last_year() >= year + n).map(|k| k.cap_hit(year + n) / k.apy()).collect();
+            let _ = write!(s, " {:.2}", mean(&hits));
+        }
+    }
     println!("SHAPES {year}{s}");
+    // `AFM_EXTENSIONS=1`: every extension at 3% of the cap or more, year by
+    // year, as shares of its yearly price: salary and roster pay + the bonus
+    // counted, and the bonus paid that year.
+    if std::env::var_os("AFM_EXTENSIONS").is_some() {
+        for p in &w.people {
+            let Some(k) = p.pro.as_ref().and_then(|c| c.contract.as_ref()) else { continue };
+            if k.kind != money::Kind::Extension || k.new_from != year + 1 || k.apy() < cap * 0.03 {
+                continue;
+            }
+            let k = k.laid_out();
+            let rows: Vec<String> = k
+                .years
+                .iter()
+                .filter(|y| y.year >= year)
+                .map(|y| {
+                    let part = |x: f64| x / k.apy();
+                    format!(
+                        "{:.2}+{:.2} ({:.2})",
+                        part(y.cap_hit() - y.proration),
+                        part(y.proration),
+                        part(y.bonus_paid)
+                    )
+                })
+                .collect();
+            println!(
+                "EXT {year} {} {:.1}% age {} season {} {} years: {}",
+                p.player.position.name(),
+                k.apy() / cap * 100.0,
+                p.player.age,
+                p.pro.as_ref().map_or(0, |c| c.credited) + 1,
+                k.real_years(),
+                rows.join(" | ")
+            );
+        }
+    }
 }
 
 /// The clubs' books, as shares of the cap: least, middle and most.
@@ -364,6 +426,12 @@ fn main() {
             }
             men = runs_out(&w);
             pay(&w, "tag window");
+        }
+        // And one to start the summer's extensions from again.
+        if d == y.june_1.add(-1)
+            && let Ok(f) = std::env::var("AFM_SNAP_MAY")
+        {
+            afm_engine::save::write_world(&w, Path::new(&f), "signing_check", "signing_check", None).expect("snap");
         }
         if d == y.league_year.date {
             books(&w, "league year");

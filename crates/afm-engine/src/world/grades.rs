@@ -135,12 +135,12 @@ const SUMMER_CLASSES: (u8, u8) = (2, 4);
 /// How far a term's grades swing around his GPA, and each class around the
 /// term, in grade points (proposed, not confirmed).
 pub(super) const TERM_SWING: f64 = 0.25;
-const CLASS_SPREAD: f64 = 0.5;
+pub(super) const CLASS_SPREAD: f64 = 0.5;
 /// A class graded under this is an F: no points, no hours.
-const FAIL_UNDER: f64 = 1.0;
+pub(super) const FAIL_UNDER: f64 = 1.0;
 /// The chance the tutors and learning specialists pull a failing class up
 /// to a D, at full academic support (proposed, not confirmed).
-const SAVE: f64 = 0.5;
+pub(super) const SAVE: f64 = 0.5;
 /// A term he stops going to class: the typical player's chance in a term
 /// at a typical school, the share of his classes he walks away from (each
 /// an F) and how far the rest fall. Real players who lose a term's
@@ -584,6 +584,32 @@ pub(super) fn makes_up(p: &Person, division: Division, season: i32) -> Option<Te
     ((short || owes) && !(t.short == 0 && short) && t.short & !FIXABLE == 0).then_some(t)
 }
 
+/// The classes he takes for it: enough to make up the hours he is behind and
+/// to lift his GPA over the line if they go as summer classes go for him, two
+/// at least and four at most.
+fn repairs(p: &Person, t: &Term, division: Division, season: i32) -> u8 {
+    let owes = t.nine > 0 && progress::nine_hour_rule(division, season);
+    let (has, need) = behind(p, t, division, season);
+    let repair = if owes { NINE_REPAIR.saturating_sub(t.year) as u16 } else { 0 };
+    let hours = need.saturating_sub(has).max(repair);
+    let years = super::eligibility::school_year(p, season);
+    let (line, cum) = (progress::line_after(division, season, years), t.cum as f64);
+    let lift = if cum < line && p.cal.spring_ineligible {
+        let hope = (p.bg.gpa + SUMMER_LIFT).min(4.0);
+        let hours = t.tried as f64 * (line - cum) / (hope - line).max(0.01);
+        (hours / HOURS as f64).ceil().min(9.0) as u16
+    } else {
+        0
+    };
+    (hours.div_ceil(HOURS as u16).max(lift) as u8).clamp(SUMMER_CLASSES.0, SUMMER_CLASSES.1)
+}
+
+/// The classes a man short for the fall takes this summer; none when he has
+/// nothing to make up.
+pub(crate) fn to_make_up(p: &Person, division: Division, season: i32) -> Option<u8> {
+    makes_up(p, division, season).map(|t| repairs(p, &t, division, season))
+}
+
 /// Summer school, before fall camp: a player short only on his GPA or his
 /// degree's pace takes two to four classes at his school, as many as the
 /// hours and the GPA he is short need, and is cleared for the fall if they
@@ -624,22 +650,7 @@ pub(crate) fn summer(w: &mut World) -> u32 {
                 }
                 return 0;
             };
-            // Enough classes to make up the hours he is behind and to lift
-            // his GPA over the line if they go as summer classes go for him,
-            // two at least and four at most.
-            let (has, need) = behind(p, &t, division, season);
-            let repair = if owes { NINE_REPAIR.saturating_sub(t.year) as u16 } else { 0 };
-            let hours = need.saturating_sub(has).max(repair);
-            let years = super::eligibility::school_year(p, season);
-            let (line, cum) = (progress::line_after(division, season, years), t.cum as f64);
-            let lift = if cum < line && short_now {
-                let hope = (p.bg.gpa + SUMMER_LIFT).min(4.0);
-                let hours = t.tried as f64 * (line - cum) / (hope - line).max(0.01);
-                (hours / HOURS as f64).ceil().min(9.0) as u16
-            } else {
-                0
-            };
-            let classes = (hours.div_ceil(HOURS as u16).max(lift) as u8).clamp(SUMMER_CLASSES.0, SUMMER_CLASSES.1);
+            let classes = repairs(p, &t, division, season);
             let grades = draw(p, support, classes, SUMMER_LIFT, seed, false, went);
             let mut after = post(p, season, TermKind::Summer, grades);
             let short = verdict(p, &after, division, season, false, true);
@@ -1045,6 +1056,12 @@ pub fn report_line(w: &World, p: &Person) -> Option<String> {
                 let n = p.cal.hs_grade_out;
                 return Some(format!("missed {n} game{} for grades this season", if n == 1 { "" } else { "s" }));
             }
+            // Past what he may miss, or short of credit from before.
+            if let Some((words, _)) =
+                classes::school::credit::words(w, p).into_iter().rev().find(|x| x.1 == Some(false))
+            {
+                return Some(crate::text::lower_first(&words));
+            }
             let line = crate::training::seat::eligibility_line(crate::training::rules::Tier::High, None, 0, 0);
             let cut = classes::now(w, p)
                 .filter(|g| g.days >= 10 && classes::a_lot(p, g))
@@ -1098,6 +1115,15 @@ pub fn sheet(w: &World, p: &Person) -> Vec<SheetLine> {
             let words = format!("{} this semester", crate::text::upper_first(&g.words()));
             add("Going to class", words, Some(!classes::a_lot(p, &g)));
         }
+        if let Some((words, ok)) = classes::summers::line(w, p) {
+            add("Summer school", words, ok);
+        }
+        for (words, ok) in crate::training::word::at_school(w, p.player.id) {
+            add("His word to you", words, ok);
+        }
+        for (words, ok) in classes::school::credit::words(w, p) {
+            add("Class credit", words, ok);
+        }
         return out;
     }
     if p.stage != Stage::College {
@@ -1130,8 +1156,11 @@ pub fn sheet(w: &World, p: &Person) -> Vec<SheetLine> {
         && p.cal.term.is_none_or(|t| (i32::from(t.season), t.kind) != (season, TermKind::Summer))
         && let Some(g) = p.cal.going
     {
-        let words =
+        let mut words =
             format!("Signed up for {} ({} hours), {}; {} so far", count(n), n * HOURS, g.why.words(), g.words());
+        if let Some(takes) = crate::training::study::words(w, p) {
+            words += &format!(". It takes {takes}, some of it from his own football");
+        }
         add("Summer school", words, Some(g.share() < CUTS_A_LOT));
     }
     if let Some(g) = classes::now(w, p) {

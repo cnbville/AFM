@@ -21,6 +21,8 @@ use crate::views::{self, TeamRef};
 fn years(w: &World, k: &money::Contract) -> Vec<Value> {
     let today = w.today;
     let from = k.new_from.min(w.year);
+    // An option bonus still to come reads as the bonus it will be.
+    let k = &k.laid_out();
     k.years
         .iter()
         .filter(|x| x.year >= from)

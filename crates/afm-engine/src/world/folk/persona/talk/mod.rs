@@ -1924,6 +1924,7 @@ impl Resolving for Conversation<'_> {
             Facet::Other => {}
         }
         for h in t.hits.iter().filter(|_| facet == Facet::Other) {
+            let won = crate::world::ten::trust_won(w, h.trust);
             let Them::Player(pid) = h.hit.on else {
                 // In a room of them (the parents, the feeder coaches) each
                 // one's own trust lands. So does a line about one of your
@@ -1934,40 +1935,40 @@ impl Resolving for Conversation<'_> {
                         && (super::meetings::is_group(&s) || (p.seat == Seat::YourStaff && h.hit.item != Item::Manner))
                 });
                 // Whoever answered for him keeps their own trust (lane WA2).
-                if (h.hit.on != him && h.hit.on != voice && !in_room) || h.trust == 0.0 {
+                if (h.hit.on != him && h.hit.on != voice && !in_room) || won == 0.0 {
                     continue;
                 }
                 // A parent: his own trust and his son's (the older meetings).
-                if super::meetings::nudge(w, h.hit.on, h.trust) {
+                if super::meetings::nudge(w, h.hit.on, won) {
                     continue;
                 }
                 // Someone in your building: the trust the world keeps for
                 // him (lane N5c); your word with anyone else.
-                if super::office::nudge(w, h.hit.on, h.trust) {
+                if super::office::nudge(w, h.hit.on, won) {
                     continue;
                 }
                 let k = store::word_key(h.hit.on);
-                let v = w.folk.live.word_of(k) + h.trust;
+                let v = w.folk.live.word_of(k) + won;
                 w.folk.live.set_word(k, v);
                 continue;
             };
             let Some(i) = folk::person(w, pid) else { continue };
             if super::makeup::coached_by_you(w, i) {
                 let p = &mut w.people[i];
-                p.trust = (p.trust + h.trust).clamp(0.0, 1.0);
-            } else if h.trust != 0.0 {
+                p.trust = (p.trust + won).clamp(0.0, 1.0);
+            } else if won != 0.0 {
                 // Someone else's player: his trust in you, kept by his key.
                 let now = super::makeup::trust(w, h.hit.on) as f32;
-                w.folk.mine.set_trust(super::makeup::key(h.hit.on), (now + h.trust).clamp(0.0, 1.0));
+                w.folk.mine.set_trust(super::makeup::key(h.hit.on), (now + won).clamp(0.0, 1.0));
             }
             // In a group talk every man's mood lands at once (lane N5d), in
             // one dated reason for the meeting (`room_reason`).
             if h.hit.on == him && !matches!(room.channel, super::room::Channel::Group(_)) {
                 if let Some(sc) = w.folk.scenes.iter_mut().find(|x| x.id == id) {
-                    sc.f[0] += h.trust;
+                    sc.f[0] += won;
                     sc.f[1] += h.mood;
                     if let Item::Point(key) = &h.hit.item {
-                        sc.made.push((key.clone(), format!("typed {:?}", h.hit.how).to_lowercase(), h.trust + h.mood));
+                        sc.made.push((key.clone(), format!("typed {:?}", h.hit.how).to_lowercase(), won + h.mood));
                     }
                 }
             } else {

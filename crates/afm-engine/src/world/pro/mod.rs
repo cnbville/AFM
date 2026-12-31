@@ -2497,7 +2497,10 @@ fn camp(w: &mut World, d: Date) {
         let typ = live.first().and_then(|&t| {
             super::departments::typical_head(w, super::people::Who::Club(t), super::departments::Area::Strength)
         });
-        (live.iter().map(|&t| w.nfl[t].coaching).sum::<f64>() / n, typ.unwrap_or_else(|| heads.sum::<f64>() / n))
+        (
+            live.iter().map(|&t| super::staff::nfl_teaching(w, t)).sum::<f64>() / n,
+            typ.unwrap_or_else(|| heads.sum::<f64>() / n),
+        )
     };
     for i in pros {
         let (team, first, new_team, payday) = {
@@ -2517,7 +2520,7 @@ fn camp(w: &mut World, d: Date) {
                 // The body's rooms around the league's typical (Capital
                 // lane C6).
                 let rooms = crate::world::capital::nfl::physical_lift(&w.capital, t);
-                (Some(0.6 * w.nfl[t].coaching + 0.4 * (t_coach + dev) + rooms), dev)
+                (Some(0.6 * super::staff::nfl_teaching(w, t) + 0.4 * (t_coach + dev) + rooms), dev)
             }
             None => (None, 0.0),
         };
@@ -2531,7 +2534,7 @@ fn camp(w: &mut World, d: Date) {
                     Position::WR | Position::TE | Position::RB => 0.7,
                     _ => 0.4,
                 };
-                (tm.coaching, clamp(reliance * (0.5 * cast + 0.5 * org), -1.0, 1.0))
+                (super::staff::nfl_teaching(w, t), clamp(reliance * (0.5 * cast + 0.5 * org), -1.0, 1.0))
             }
             None => (6.0, 0.0),
         };
@@ -2624,6 +2627,7 @@ fn camp(w: &mut World, d: Date) {
             physical,
             medical,
             diet: team.map_or(0.0, |t| reads[t].2[tier]),
+            head: team.map_or(0.0, |t| w.usual.develops(&w.coaches, w.nfl[t].head_coach, super::coach::CoachTier::Nfl)),
             physical_coaching,
             strength_dev,
             focus: focus.get(&i).map(|x| x.0),
@@ -2974,8 +2978,8 @@ pub(crate) fn coaches_needs(w: &World, t: usize, marks: Option<&LevelMarks>) -> 
 pub const CUT_PATIENCE: [f64; 9] = [0.0, 9.0, 7.0, 5.0, 4.5, 3.5, 3.0, 2.5, 0.0];
 
 /// The front office's own ranking for the cut, before its coaches' calls:
-/// its grade, camp, tape and rust, a rookie deal's patience, last year's
-/// starter, youth, a veteran backup's cost, the GM's biases, the owner's
+/// its grade, camp, tape and rust, how he works in the week (`character`),
+/// a rookie deal's patience, last year's starter, youth, a veteran backup's cost, the GM's biases, the owner's
 /// pet and a man hurt in camp.
 pub(crate) fn desk_scores(w: &World, t: usize) -> Vec<(usize, f64)> {
     let year = w.year;
@@ -3041,7 +3045,9 @@ pub(crate) fn desk_scores(w: &World, t: usize) -> Vec<(usize, f64)> {
         let hurt = if c.out_weeks >= 6 { 2.0 } else { 0.0 };
         // His salary is owed for the season once he plays the opener here.
         let lock = if ovr < crate::career::NFL_LEVELS.starter { release::lock_cost(w, i, w.today) } else { 0.0 };
-        keep.push((i, seen + protection + if starter { 3.0 } else { 0.0 } + youth - cost + bias - hurt - lock));
+        // Two men who play alike: the one who works stays.
+        let work = super::character::stays(w, t, i);
+        keep.push((i, seen + work + protection + if starter { 3.0 } else { 0.0 } + youth - cost + bias - hurt - lock));
     }
     keep
 }
@@ -3542,15 +3548,15 @@ fn back_from_reserve(w: &mut World, i: usize, t: usize, pup: bool, d: Date) {
     let over =
         count(w, t, Status::Roster) > w.rules.nfl_roster as usize && !crate::world::front_office::roster_lifted(w, t);
     if over {
-        // Room for him: the team lets its lowest-rated player go, what it
-        // would owe him for nothing weighed in.
+        // Room for him: the team lets its lowest-rated player go, how he
+        // works and what it would owe him for nothing weighed in.
         let cut = w.clubs[t]
             .roster
             .iter()
             .copied()
             .filter(|&j| j != i && w.people[j].pro.as_ref().is_some_and(|c| c.status == Status::Roster))
             .min_by(|&a, &b| {
-                let v = |j: usize| grade(w, t, j) + release::costs(w, j, d);
+                let v = |j: usize| grade(w, t, j) + super::character::stays(w, t, j) + release::costs(w, j, d);
                 v(a).same_cmp(&v(b))
             });
         if let Some(j) = cut {
@@ -3868,4 +3874,18 @@ fn post(w: &mut World, d: Date, team: Option<usize>, loud: Loudness, text: Strin
         e = e.team(t);
     }
     w.calendar.post(e);
+}
+
+/// What the league's clubs draft for (`league::demand_past`): each
+/// position's share of the places they have to fill, past the men on no
+/// club's books, the ones who have agreed to a deal and not signed it too.
+pub fn demand(w: &World) -> [f64; POSITION_COUNT] {
+    let free: Vec<(Position, f64, u32)> = (0..w.people.len())
+        .filter(|&i| {
+            let p = &w.people[i];
+            p.stage == Stage::Pro && p.pro.as_ref().is_some_and(|c| c.status == Status::FreeAgent)
+        })
+        .map(|i| (w.people[i].player.position, kicks::seen(w, i), w.people[i].player.age))
+        .collect();
+    crate::league::demand_past(&w.nfl, &free)
 }

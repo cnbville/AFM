@@ -94,6 +94,7 @@ Raw research data for section 2 (the world). The first pass came from an outside
 | `rush_timing.json` | 7,085 dropbacks | **New 2026-12-29 (when the pass rush gets there).** Straight NFL dropbacks each half second after the snap, from player tracking (2022 weeks 1-9): how often the passer still has the ball, how deep he stands, how far past the line the rushers are and how near the nearest one is; when sacks come; and what becomes of him once a rusher is within a yard and a half. `rush_check` prints the game's own beside it. Script and method below. |
 | `ball_flight.json` | 8,204 throws | **New 2026-12-29 (pass completions).** How long an NFL pass is in the air by how far it is thrown along the ground; how near the nearest defender is to the receiver as it gets there, and how often it is then caught, broken up and picked; how deep flats are caught; and how fast receivers go in the first half second after a catch, from player tracking (2022 weeks 1-9). `throw_check` prints the game's own beside it. Script and method below. |
 | `red_zone.json` | 3 levels; tracked players | **New 2026-12-30 (red zones).** How trips inside the 20 end at FBS, FCS and in the NFL, and throws, runs and sacks there by yards to the goal line; how much more or less often each level throws there by down than on the same down, distance and score outside it; NFL targets by route; and from player tracking (players drafted in 2023-25) how deep safeties stand on runs and corners on dropbacks each half second after the snap, and how deep the targeted man is by route. `safety_check` prints the game's own beside the safeties and corners. Script and method below. |
+| `goal_passing.json` | FBS 371 games; NFL 4 seasons | **New 2026-12-31 (red zone throws).** Where throws come down by yards to the goal line (in the end zone, and how many yards short of it), how often those are caught and broken up, at FBS (2025 games whose scorers write the spot of every throw) and in the NFL (2022-25); how often NFL passers leave the pocket, throw the ball away, scramble and are sacked there, and on play action (FTN charting); and how often each NFL route is thrown into the end zone (2023-25). |
 | `end_zone.json` | 8,939 throws; 1,421 tracked | **New 2026-12-29 (throws into the end zone).** NFL throws from the 1 to the 20 at the goal line or past it against those short of it, throwaways out: how many are caught, picked, broken up, dropped, catchable and contested, by yards to the goal and by route (nflverse and FTN 2022-2025); and from player tracking (2022, weeks 1-9) where the deepest men in coverage stand, where a fade comes down, how often a throw is caught by the side the nearest defender is on, and how far from the receiver it lands by how near his man was. Script and method below. |
 | `after_catch.json` | 5,320 catches; 46,258 for the yards | **New 2026-12-28 (the moments after a catch).** How long NFL receivers stay up after a catch that was no screen and how far they get, by how near the nearest defender is just before it, and how near the tackler is when he first touches him, from player tracking (2022 weeks 1-9); yards after the catch by band, for screens, for the rest and by air yards (2022-2025). |
 | `catch_point.json` | 67,904 throws | **New 2026-12-25 (what a defensive back's hands are worth).** What becomes of real NFL throws by air yards, coverage and whether a defender is on the receiver: caught, picked, broken up and untouched, who breaks them up and picks them off by position, how often each holds a ball he gets a hand on, and how far apart men are in it over a career. `match_check` prints the engine's beside it with `AFM_PICKS=1`. Script and method below. |
@@ -336,7 +337,7 @@ Gaps (exact):
 
 - Added 2026-12-30 for good starters signed before the draft. Made by `scripts/nfl_free_agents.py <work folder>` from the free agency tables on the clubs' Wikipedia season pages (2017-2026, with the day each man signed), nflverse's contracts (OverTheCap) and its snap counts.
 - `nfl_free_agents.json`: when real unrestricted free agents signed, by their share of last season's snaps and by pay: before the league year, a week and two weeks in, by the draft, June 1 and the first game, and how many stayed with their own club.
-- `nfl_deal_shape.json`: 2,770 veterans' deals of two years or more since 2011, by size and period: what year one counts on the cap and pays in cash over the yearly average, and year one's salary over the cap. New deals and extensions apart.
+- `nfl_deal_shape.json`: 2,770 veterans' deals of two years or more since 2011, by size and period: what year one counts on the cap and pays in cash over the yearly average, and year one's salary over the cap. New deals and extensions apart. `extensions_by_year` (448 extensions at 3% of the cap or more, signed in the last year of the old deal): the cap hit over the yearly average in the year of the signature and the three after it, that year's cash, the old deal's yearly average beside the new one (`was`), each as the middle deal and as the average (`mean`), the share with an option bonus in the second year (and those deals apart, `option_bonus`, with the part of it that counts in year two over the yearly average, `option_2`), the share that counts over 0.8 at once (`up_front`), men off their rookie deal apart from veterans, and the 2026 deals with their later years as written.
 
 ### nfl_top5_shares.csv
 
@@ -517,6 +518,15 @@ Gaps (exact):
 - Made by `scripts/ball_flight.py TRACKING_DIR NFLVERSE_DIR OUT.json` from the NFL Big Data Bowl 2025 files (2022, weeks 1 to 9) and nflverse play-by-play with FTN charting. Throws at a receiver only: throwaways and spikes are out. The flight runs from the frame the ball leaves the hand to the frame it gets there; the distance is along the ground from the passer to the receiver at that moment. No charting company's columns.
 - Found: a pass thrown 10 to 15 yards along the ground is in the air 0.62 seconds, 20 to 25 yards 0.99, 40 to 50 yards 2.33. One throw in twelve gets there with a man within 0.75 yards of the receiver, and 32% of those are caught; with nobody within 6 yards 88% are. Flats are caught on the line, 82% of the time, and 3% of them more than 5 yards past it. In the first half second after a catch receivers go 4.5 to 5 yards a second: they don't speed up yet.
 - Gaps: the NFL only; 68 throws under 5 yards; the tracking has no height for the ball.
+
+### goal_passing.json
+
+`scripts/goal_passing.py <cfbfastR folder> <nflverse folder> <out.json>` (about 20 seconds).
+
+- Files: `cfb_2025.parquet` (sportsdataverse's cfbfastR `play_by_play_2025`), and nflverse's `play_by_play_YEAR`, `ftn_charting_YEAR` (2022-25) and `pbp_participation_YEAR` (2023-25).
+- College: only the 371 FBS games whose scorers write where every throw came down, 2,555 throws from the 20 in. No college source says which throws were thrown away or whether the passer left the pocket.
+- The NFL's air yards stop at the goal line, so a throw's depth in the end zone isn't known, only that it was one.
+- A touchdown catch with no spot (one in six at FBS) counts as the ones with a spot do.
 
 ### red_zone.json
 
@@ -715,6 +725,13 @@ Checks that differ from the code (results-changing, so not changed here): Christ
 - What it shows: 0.040 worse in his first season than in his fourth, 0.010 better in his second, then level to about his tenth; by age level from 24 to 33, 0.05 worse at 34 and 35, 0.11 at 39. In the engine one point of a quarterback's rating is worth about 0.018 a dropback. Clubs with a first-round quarterback took another in rounds 1-3 in 2 of 83 drafts the year after, 4 of 77 the next and 14 of 74 the one after that; any club does in 16 of 100. A club whose passer is in the better half and 34 or younger took one in round one in 1 of 225 drafts, one whose passer is in the last quarter in 30 of 106.
 - Read by `tools/nfl/quarterbacks.py` beside a world's quarterbacks (the Draft check workflow, `check` on `quarterbacks`).
 - Gaps: men who lose their job stop throwing, so the fade is read on the ones who kept it.
+
+### best_season.json (at what age men have their best season)
+
+- Made by `scripts/best_season.py` (its head names the downloads) on 2026-12-31: nflverse's player stats and players, regular seasons 1999-2025. Quarterbacks, backs, receivers and tight ends who came in from 1999 on, played four seasons or more and have three with enough work: the age on 1 September of the season furthest over the league's average.
+- What it shows: quarterbacks 26.5 on average, backs 24.3, receivers 25.4, tight ends 25.9, each a little before the middle of those seasons.
+- Read by `national_class.rs`, `peaks_at_realistic_ages_by_position`.
+- Gaps: one season's numbers carry luck, which pulls the best season toward the middle of a career. Active men are in it. No linemen or defenders, who have no such number.
 
 ### draft_years_out.json (how long after high school men are drafted)
 

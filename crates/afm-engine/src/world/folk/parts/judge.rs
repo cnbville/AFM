@@ -223,10 +223,11 @@ fn season(w: &World, p: &Promise, part: &Part) -> Done {
     }
 }
 
-/// Who carries a broken part: who controls its fact, halved when you told
-/// him straight before it broke (P1's "the real reason", made general).
-pub fn blame(w: &World, p: &Promise, f: Fact, d: Date) -> f32 {
-    let b = catalogue::entry(f).control.blame();
+/// Who carries a broken part: who controls it (`catalogue::control`),
+/// halved when you told him straight before it broke (P1's "the real
+/// reason", made general).
+pub fn blame(w: &World, p: &Promise, c: Control, d: Date) -> f32 {
+    let b = c.blame();
     let told = match p.to {
         PromiseTo::Player(id) => w.folk.mine.told_straight.iter().any(|x| x.0 == id && x.1 >= p.made && x.1 <= d),
         _ => false,
@@ -280,8 +281,11 @@ pub(crate) fn land(w: &mut World, k: usize, x: usize, v: Done, d: Date) {
         Done::Broken(share) => {
             let public = if p.public { 2.0 } else { 1.0 };
             let care = catalogue::care(w, p.to, &part) as f32;
-            let cost =
-                promise::broken_scale(p.belief, share as f64) * weight * public * blame(w, &p, part.fact, d) * care;
+            let cost = promise::broken_scale(p.belief, share as f64)
+                * weight
+                * public
+                * blame(w, &p, catalogue::control(&part), d)
+                * care;
             let weigh = weighed(w, &p, Some(part.fact), d);
             let why = if shape.lie && part.when == When::Through { Some(Reason::LieSeen) } else { None };
             talks::settle_weighed(w, &p, false, cost, &weigh, why);
@@ -384,7 +388,7 @@ fn care(w: &mut World, k: usize, d: Date) {
 pub(crate) fn care_broken(w: &mut World, k: usize, d: Date, act: &str) {
     let p = w.folk.promises[k].clone();
     let public = if p.public { 2.0 } else { 1.0 };
-    let cost = promise::broken_scale(p.belief, 1.0) * public * blame(w, &p, Fact::Roster, d);
+    let cost = promise::broken_scale(p.belief, 1.0) * public * blame(w, &p, catalogue::entry(Fact::Roster).control, d);
     let weigh = weighed(w, &p, None, d);
     talks::settle_weighed(w, &p, false, cost, &weigh, None);
     let x = &mut w.folk.promises[k];

@@ -18,7 +18,7 @@
 //!
 //! Sizes are Claude's picks (proposed, not confirmed).
 
-use super::{BeatKind, Family, K, Part, Phase, Rating, Story, Voice, Who, add_beat, private};
+use super::{BeatKind, Family, K, Part, Phase, Story, Voice, Who, add_beat, private};
 use crate::calendar::date_text;
 use crate::calendar::{Date, Level};
 use crate::player::Trait;
@@ -31,6 +31,7 @@ use crate::world::folk::talks::{self, PromiseKind, PromiseTo, Reason};
 use crate::world::front_office::your_deal::agent;
 use crate::world::pro::possessive;
 use crate::world::stories::TeamKey;
+use crate::world::ten::Attr;
 
 /// What you can do about a story.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -133,14 +134,14 @@ impl Move {
         !matches!(self, Move::Private | Move::Leak)
     }
     /// The rating that decides how well you do it.
-    fn rating(self, fam: Family) -> Rating {
+    fn rating(self, fam: Family) -> Attr {
         match self {
-            Move::Back | Move::BackRival | Move::Open if fam == Family::Battle => Rating::Evaluation,
-            Move::Back | Move::BackRival | Move::Private | Move::Own | Move::Praise => Rating::Relationships,
-            Move::Open | Move::Challenge | Move::Promise | Move::FireBack => Rating::Motivation,
-            Move::Warn | Move::Quiet => Rating::Discipline,
-            Move::Deny => Rating::Negotiating,
-            Move::Leak => Rating::Network,
+            Move::Back | Move::BackRival | Move::Open if fam == Family::Battle => Attr::Evaluation,
+            Move::Back | Move::BackRival | Move::Private | Move::Own | Move::Praise => Attr::Relationships,
+            Move::Open | Move::Challenge | Move::Promise | Move::FireBack => Attr::Leadership,
+            Move::Warn | Move::Quiet => Attr::Discipline,
+            Move::Deny => Attr::Negotiation,
+            Move::Leak => Attr::Relationships,
         }
     }
     /// What a public word adds to the story's heat.
@@ -1161,10 +1162,10 @@ fn team_menu(k: Option<K>, v: &mut Vec<Line>) {
 }
 
 /// Your rating for a move, centred: -0.9 at 1, 1 at 20.
-fn skill(w: &World, r: Rating) -> f32 {
+fn skill(w: &World, a: Attr) -> f32 {
     let Some(c) = crate::world::stories::seat_coach(w) else { return 0.0 };
     let co = &w.coaches[c];
-    ((r.get(&co.ability, co.yours.as_ref()) - 10.0) / 10.0) as f32
+    ((co.ability.get(a) - 10.0) / 10.0) as f32
 }
 
 /// How well a move fits the situation, before your skill: the truth the
@@ -1421,7 +1422,7 @@ fn make_with(
     // The people in it.
     let lead = s.lead_player();
     let rival = s.rival_player();
-    let z = skill(w, Rating::Relationships);
+    let z = skill(w, Attr::Relationships);
     match mv {
         Move::Back if fam == Family::Battle => {
             if let Some(a) = lead {

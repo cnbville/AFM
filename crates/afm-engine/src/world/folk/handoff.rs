@@ -27,6 +27,8 @@ use super::{Team, arrests, boss, boss_moments, farewell, pitch, rules, takeover,
 use crate::calendar::{Date, Level};
 use crate::text::upper_first;
 use crate::world::World;
+use crate::world::staff_read::ends;
+use crate::world::ten::Attr;
 use serde::Serialize;
 
 /// What kind of hand-off it is.
@@ -330,9 +332,7 @@ fn fixed_any(w: &World, s: &Scene) -> Fixed {
         },
         Kind::Discipline => {
             let kind = rules::RuleKind::ALL[s.b as usize % rules::RuleKind::ALL.len()];
-            let strict = w.folk.rules.strict(kind);
-            let n = strict + s.c.max(0) as u8;
-            let resp = rules::staff_response(n, level);
+            let resp = rules::staff_standard(w, s.team, kind, s.c.max(0) as u8);
             let earlier = s.c.max(0);
             Fixed::new(
                 Tone::Standard,
@@ -410,6 +410,11 @@ fn fixed_any(w: &World, s: &Scene) -> Fixed {
         Kind::Firing => skip("Let it drop", "You let it drop. He stays.")
             .gets(&["The decision, made your way."])
             .hold("Your decision", "Keep him or let him go."),
+        Kind::Captains if s.b == super::captain::taken::ASKS => {
+            skip("Leave it for now", "He waits; the captains can ask again in three weeks.")
+                .gets(&["The choice: give it back, wait, or not this season."])
+                .hold("Your choice", "Whether he is a captain again.")
+        }
         Kind::Captains => Fixed::new(
             Tone::Standard,
             "Let the room vote",
@@ -704,15 +709,15 @@ fn sure_words(q: f32) -> &'static str {
 /// What keeping him does to his lean to leave at a Relationships rating, in
 /// 100 (`takeover::position_coach_word`: a factor of 1 - 0.02 × (R - 8),
 /// held to 0.85-1.05): positive eases it, negative grows it.
-fn keep_ease(rel: u8) -> i32 {
-    ((1.0 - (1.0 - 0.02 * (rel as f64 - 8.0)).clamp(0.85, 1.05)) * 100.0).round() as i32
+fn keep_ease(rel: f64) -> i32 {
+    ((1.0 - (1.0 - 0.02 * (rel - 8.0)).clamp(0.85, 1.05)) * 100.0).round() as i32
 }
 
 /// The three aims of a stay-or-go talk, each with what the coach does and
 /// what it does to his lean to leave (sanity check J12, `aim`), at both
 /// ends of your read of the coach's Relationships.
 fn aim_views(rel: Option<(u8, u8)>, by: &str) -> Vec<AimView> {
-    let (lo, hi) = rel.unwrap_or((9, 9));
+    let (lo, hi) = ends(Attr::Relationships, rel).unwrap_or((9.0, 9.0));
     let (a, b) = (keep_ease(lo), keep_ease(hi));
     let read = if rel.is_some() { ", by your read" } else { "" };
     let lean = match (a.min(b), a.max(b)) {
@@ -910,8 +915,8 @@ fn pitch_talk(w: &World, s: &Scene) -> Option<Handoff> {
         _ => 1.0,
     };
     let mut reads = Vec::new();
-    if let Some(r) = h.rec {
-        reads.push(Rated { name: "Recruiting".into(), lo: r.0, hi: r.1, yours: false });
+    if let Some(r) = h.eval {
+        reads.push(Rated { name: "Evaluation".into(), lo: r.0, hi: r.1, yours: false });
     }
     if let Some(r) = h.rel {
         reads.push(Rated { name: "Relationships".into(), lo: r.0, hi: r.1, yours: false });
@@ -921,7 +926,7 @@ fn pitch_talk(w: &World, s: &Scene) -> Option<Handoff> {
     let five = |x: f32| ((x * 100.0 / 5.0).round() * 5.0) as i32;
     let leads: Vec<String> = h.top.iter().map(|(g, _)| super::pulls::word(*g).to_string()).collect();
     let lead = if leads.is_empty() { String::new() } else { format!(", if he leads with {}", leads.join(" and ")) };
-    let loose = h.rec.is_some_and(|r| r.1 - r.0 >= 3);
+    let loose = h.eval.is_some_and(|r| r.1 - r.0 >= 3);
     let mid = (h.hand[0] + h.hand[1]) / 2.0;
     let (word, text) = if h.over {
         (
@@ -1004,20 +1009,12 @@ fn pitch_talk(w: &World, s: &Scene) -> Option<Handoff> {
         }
         .to_string(),
         aside: format!("{} exchanges", h.exchanges),
-        reads: vec![
-            Rated {
-                name: "Recruiting".into(),
-                lo: you.recruiting.round() as u8,
-                hi: you.recruiting.round() as u8,
-                yours: true,
-            },
-            Rated {
-                name: "Relationships".into(),
-                lo: you.relationships.round() as u8,
-                hi: you.relationships.round() as u8,
-                yours: true,
-            },
-        ],
+        reads: vec![Rated {
+            name: "Relationships".into(),
+            lo: you.relationships.round() as u8,
+            hi: you.relationships.round() as u8,
+            yours: true,
+        }],
         head: "Likely, on his file's top two".to_string(),
         word: push_word(h.yours, scale).to_string(),
         text: proof,

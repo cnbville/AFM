@@ -560,7 +560,7 @@ pub fn reach_out(w: &mut World, c: usize, how: How, why: Why, player: Option<u32
         (x.warmth, r, x.balance)
     };
     let co = &w.coaches[c];
-    let rel = co.ability().relationships as f32;
+    let rel = co.measured().relationships as f32;
     let name = co.name.clone();
     let asking = why != Why::CatchUp;
     // Neediness (N2): a third ask in a month, or asking a cold contact.

@@ -533,8 +533,9 @@ fn secondhand(w: &mut World, m: &Meeting, out: &mut Vec<String>) -> Vec<(usize, 
         let dt = take * TRUST_SHARE;
         let id = w.people[i].player.id;
         if makeup::coached_by_you(w, i) {
+            let won = crate::world::ten::trust_won(w, dt);
             let p = &mut w.people[i];
-            p.trust = (p.trust + dt).clamp(0.0, 1.0);
+            p.trust = (p.trust + won).clamp(0.0, 1.0);
         }
         if (0.6 * dt).abs() >= 0.005 {
             folk::talks::room_mood(w, id, why, 0.6 * dt);

@@ -35,7 +35,7 @@
 //! - **Summer school** (`summer`): who takes classes in June and July, and why.
 //!
 //! - **High schoolers keep the same record** with their own numbers, in
-//!   their state's school year (`school`).
+//!   their state's school year (`school`), and in summer school (`summers`).
 //!
 //! Every team's men follow the same rule, yours and every other. The sizes
 //! are Claude's, proposed, not confirmed.
@@ -43,6 +43,7 @@
 pub mod heed;
 pub mod school;
 pub mod summer;
+pub mod summers;
 #[cfg(test)]
 mod tests;
 
@@ -80,7 +81,7 @@ const LEAST_SWING: f64 = 0.1;
 /// points on his academic level.
 pub const HALL: f64 = 0.003;
 /// Days of class in a week.
-const WEEK: u8 = 5;
+pub(crate) const WEEK: u8 = 5;
 
 /// His term in class so far: a bit a day, Monday first.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -149,17 +150,27 @@ impl Going {
 }
 
 /// His record at the level he is at: a college man's, or a high schooler's
-/// (`school`). `now` adds what a high schooler was last told.
+/// (`school`), the one he was in class for last. `now` adds what a high
+/// schooler was last told.
 pub fn of(p: &Person) -> Option<Going> {
-    match p.stage {
-        Stage::HighSchool => p.cal.hs_going.open(),
-        _ => p.cal.going,
+    match (p.stage, p.cal.going) {
+        (Stage::HighSchool, None) => p.cal.hs_going.open(),
+        (Stage::HighSchool, Some(summer)) => match p.cal.hs_going.open() {
+            Some(g) if g.monday >= summer.monday => Some(g),
+            _ => Some(summer),
+        },
+        (_, going) => going,
     }
 }
 
 /// His record for a term, when there is one.
 pub fn in_term(p: &Person, season: i32, kind: TermKind) -> Option<Going> {
-    of(p).filter(|g| i32::from(g.season) == season && g.kind == kind && g.days > 0)
+    // A high schooler's summer school doesn't hide the spring behind it.
+    let g = match p.stage {
+        Stage::HighSchool if kind != TermKind::Summer => p.cal.hs_going.open(),
+        _ => p.cal.going,
+    };
+    g.filter(|g| i32::from(g.season) == season && g.kind == kind && g.days > 0)
 }
 
 /// The term in session for him today, at his school.
@@ -226,16 +237,21 @@ pub(crate) fn week(w: &mut World, monday: Date) {
     let homes = crate::training::hours::homes(w, monday);
     let held = grades::held_ids(w);
     // College summer school starts while some states' schools are still in.
+    // Its week is rolled already (`training::week::monday`), except in a
+    // world whose growth lands once a year.
     match grades::session_on(monday) {
         Some(k) => summer::monday(w, monday, k, &homes),
         None => college(w, monday, &homes, &held),
     }
     school::week(w, monday, &homes, &held);
+    summers::week(w, monday, &homes);
 }
 
-/// Summer enrollment, once the new men are on campus: summer school opened
-/// that Monday morning, so they choose too.
-pub(crate) fn enrolled(w: &mut World, monday: Date) {
+/// The summer school week from `monday`, for every man it hasn't been rolled
+/// for: before the week's training, whose hours it takes (`training::study`),
+/// and at summer enrollment, once the new men are on campus, since they
+/// choose too.
+pub(crate) fn summer_school(w: &mut World, monday: Date) {
     let Some(k) = grades::session_on(monday) else { return };
     let homes = crate::training::hours::homes(w, monday);
     summer::monday(w, monday, k, &homes);

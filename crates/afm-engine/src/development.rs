@@ -69,6 +69,10 @@ pub struct SeasonContext {
     /// weight room's pace toward his weight, never a ceiling.
     #[serde(default)]
     pub diet: f64,
+    /// His head coach's Player Development over the level's typical head
+    /// coach, in points (`world::ten::sizes::growth`).
+    #[serde(default)]
+    pub head: f64,
     /// Section 6b topic 5: his plan's main focus, set by you. The focus
     /// grows faster the more minutes he spends on it, his position's other
     /// key skills pay a quarter of the gain, and a veteran's decline in it
@@ -252,6 +256,7 @@ impl SeasonContext {
             physical: 0.0,
             medical: 0.0,
             diet: 0.0,
+            head: 0.0,
             focus: None,
             focus2: None,
             seat_plan: false,
@@ -412,6 +417,9 @@ pub(crate) struct GrowthCtx {
     pub growth_multiplier: f64,
     pub morale_mult: f64,
     pub physical_mult: f64,
+    /// What his head coach's Player Development makes of every skill's
+    /// growth, the body's aside (`world::ten::sizes::growth`).
+    pub head: f64,
     pub hs: bool,
     pub college: bool,
     pub redshirt: bool,
@@ -531,7 +539,7 @@ impl GrowthCtx {
                 * redshirt_lift
                 * hs_lag
                 * self.morale_mult
-                * if profile.group == AttributeGroup::Physical { self.physical_mult } else { 1.0 }
+                * if profile.group == AttributeGroup::Physical { self.physical_mult } else { self.head }
                 * aptitude_mult(key, self.aptitude)
                 * match profile.group {
                     AttributeGroup::Physical => 1.0,
@@ -551,12 +559,12 @@ impl GrowthCtx {
     /// work lands (`training::hours`).
     pub(crate) fn learning(&self, age: u32) -> f64 {
         use crate::open_learning::{pace_at, teaching};
-        pace_at(age, self.level, self.spot) * teaching(self.coaching_boost, self.level) * self.morale_mult
+        pace_at(age, self.level, self.spot) * teaching(self.coaching_boost, self.level) * self.head * self.morale_mult
     }
 
     /// What his coaches are worth to him in an open career.
     pub(crate) fn staff(&self) -> f64 {
-        crate::open_learning::teaching(self.coaching_boost, self.level)
+        crate::open_learning::teaching(self.coaching_boost, self.level) * self.head
     }
 
     /// The share of a starter's season this year opened on: last season's
@@ -600,6 +608,13 @@ pub fn frame_from(position: crate::positions::Position, potential: f64, age: f64
     let left = (1.0 - weight_room_pace(true, 10.0, 0.0)).same_powf(hs)
         * (1.0 - weight_room_pace(false, 10.0, 0.0)).same_powf(past);
     crate::athlete::frame_behind(position, potential, left, adult)
+}
+
+/// A standard career's yearly rate by how he works: three quarters of the usual
+/// man's come with the team's year, the rest is what he puts in himself, by
+/// his work ethic. `own` is his own hours beside his usual ones.
+pub(crate) fn own_work(work_ethic: f64, own: f64) -> f64 {
+    0.75 + work_ethic * 0.025 * own
 }
 
 /// The share of the way to `weight_room_room` a year closes: a third in
@@ -715,6 +730,141 @@ pub(crate) fn pro_lesson(p: &Player, position: Position, level: Level, opened: b
     }
     let seasons = p.history.iter().filter(|h| h.level == Level::NFL).count();
     PRO_LESSON * PRO_LESSON_KEPT.same_powi(seasons.saturating_sub(usize::from(opened)) as i32)
+}
+
+/// How much what sets a pro apart from the usual one counts in his year:
+/// his work, how he takes to his coaches, his club and his mood, beside
+/// what the same things did to his potential in college. Until 2026-12-31
+/// how good a man could become was all but settled when he turned pro
+/// (`potential_plasticity`: half open at 21 to 23, a fifth at 24 to 26, shut
+/// from 27), so the draft's order held for good: a pick told as much about a
+/// man's snaps in his sixth season as in his third (real: less each year)
+/// and 1.2 of 100 Pro Bowlers went undrafted, real 6.2
+/// (`data/real-world/undrafted_breakouts.json`,
+/// `docs/trials/undrafted-stars-standard.md`). Proposed, not confirmed.
+const PRO_STAKES: f64 = 1.4;
+
+/// The usual pro's work ethic, which `pro_year` reads a man against.
+/// Measured over the pros of six classes.
+pub(crate) const USUAL_PRO_ETHIC: f64 = 13.3;
+
+/// The usual pro's competitiveness, measured with it.
+const USUAL_PRO_FIGHT: f64 = 10.2;
+
+/// How much a knack for a kind of craft (`progression::knack`) counts in a
+/// pro's year: the hidden gift that only shows once he works at it with
+/// pros, for that craft alone.
+const PRO_KNACK: f64 = 0.35;
+
+/// The spread of what a year does to a pro that nobody could have told.
+const PRO_LUCK: f64 = 0.4;
+
+/// The chance a year that the game slows down for a pro: he gets it, and is
+/// another player from then on. Stars out of the late rounds and from the
+/// street are made this way, not by a little more each year: with even
+/// years alone they start as often as real ones and never reach the top.
+/// The dice of `develop_season` had such years, and results took them from
+/// the skills they test (`results::Dice::Replaced`). His work and how he
+/// competes move it as they move a breakout's chance.
+const PRO_CLICK: f64 = 0.0165;
+
+/// What it is worth to him in all, on `pro_year`'s scale, give or take 40%,
+/// and how it comes over that year and the two after it.
+const PRO_CLICK_SIZE: f64 = 8.0;
+const PRO_CLICK_COMES: [f64; 3] = [0.5, 0.3, 0.2];
+
+/// What the usual pro gives back of it a year: what the clicks come to for
+/// everybody, so the league's usual year stays as it was.
+const PRO_KEEPS_UP: f64 = PRO_CLICK * PRO_CLICK_SIZE;
+
+/// What his ceiling holds on draft day that he has yet to earn, on
+/// `pro_year`'s scale, about 2.6 of overall: it comes off once, in his first
+/// season, never below what he can do already. College settled all of it
+/// before. It keeps the league as good as it was, since the men who rise stay
+/// and the men who fall leave. Taken a little every year instead, the usual
+/// man was past his best two years early.
+const PRO_EARNS: f64 = 2.5;
+
+/// A pro's year moves him in full through his first four seasons, then a
+/// quarter less with each: he settles into what he is. Without it receivers of
+/// 31 and older kept 6 of 100 starting jobs over eight classes, 10 before
+/// there were pro years.
+const PRO_LEARNS: usize = 4;
+const PRO_SETTLED: f64 = 0.75;
+
+/// The share of an overall that is craft and reads at the usual position
+/// (`craft_share`).
+const USUAL_CRAFT: f64 = 0.72;
+
+/// The share of a position's overall that a pro's year can move: nearly all
+/// of a quarterback's, half of a back's. A year is worth the same to a man at
+/// every position, so where the job is all craft each skill moves less
+/// (`USUAL_CRAFT` over this).
+pub(crate) fn craft_share(position: Position) -> f64 {
+    Attr::ALL.iter().filter(|a| !a.fades_with_body()).map(|&a| weight(position, a)).sum()
+}
+
+/// Years before a skill starts to fade over which a man settles into what he
+/// is (`craft_open`).
+const PRO_SETTLES: f64 = 4.0;
+
+/// A pro's year in a standard career beside the usual pro's.
+struct ProYear {
+    /// What sets him apart from the usual one.
+    own: f64,
+    /// The year's luck.
+    luck: f64,
+    /// What the game slowing down for him brings this year (`PRO_CLICK`).
+    click: f64,
+    /// Whether this is the year it happened.
+    clicked: bool,
+    /// How much of it he still takes in (`PRO_SETTLED`).
+    takes: f64,
+    /// What comes off his ceiling for him to earn (`PRO_EARNS`).
+    to_earn: f64,
+}
+
+/// A pro's year in a standard career. It moves his craft and his reads both
+/// ways, never his body. His snaps already count in how fast he grows. On
+/// its own streams: no other draw moves.
+fn pro_year(p: &Player, ctx: &SeasonContext, takes: f64, situation: f64) -> ProYear {
+    let work = (p.personality.work_ethic - USUAL_PRO_ETHIC) / 10.0 * 0.75;
+    let coached = (takes - 10.0) / 10.0 * 0.25 * ((ctx.coaching - 10.0) / 10.0 + 0.5);
+    let mood = 0.1 * clamp(ctx.morale, -1.5, 1.5);
+    let own = PRO_STAKES * (work + coached + 0.25 * situation + mood) - PRO_KEEPS_UP;
+    let mut r = Rng::new(p.id.wrapping_mul(0x9E37_79B9) ^ p.age.wrapping_mul(0x0100_0193) ^ 0x50_52_4F);
+    let seasons = p.history.iter().filter(|h| h.level == Level::NFL).count();
+    let click = (0..=seasons as u32).zip(PRO_CLICK_COMES).map(|(ago, share)| pro_click(p, p.age - ago) * share).sum();
+    let takes = PRO_SETTLED.same_powi(seasons.saturating_sub(PRO_LEARNS) as i32);
+    ProYear {
+        own,
+        luck: r.normal(0.0, PRO_LUCK),
+        click,
+        clicked: pro_click(p, p.age) > 0.0,
+        takes,
+        to_earn: if seasons == 0 { PRO_EARNS } else { 0.0 },
+    }
+}
+
+/// What it is worth in all if the game slows down for him at this age, else 0:
+/// the same answer whenever it is asked, so a year can read the ones before.
+fn pro_click(p: &Player, age: u32) -> f64 {
+    let mut r = Rng::new(p.id.wrapping_mul(0x85EB_CA6B) ^ age.wrapping_mul(0x0100_0193) ^ 0x0043_4C4B);
+    let lean = (p.personality.work_ethic - USUAL_PRO_ETHIC + p.personality.competitiveness - USUAL_PRO_FIGHT) * 0.05;
+    if r.chance(PRO_CLICK * clamp(1.0 + lean, 0.3, 2.0)) { PRO_CLICK_SIZE * r.range(0.6, 1.4) } else { 0.0 }
+}
+
+/// What his knack for a skill's kind of craft adds to his pro year, on the
+/// same scale as `pro_year`.
+fn pro_knack(p: &Player, key: Attr) -> f64 {
+    crate::progression::kind_of(key).map_or(0.0, |k| PRO_KNACK * crate::progression::knack(p, k))
+}
+
+/// How open a pro's skill still is, 1 to 0: fully until `PRO_SETTLES` years
+/// before it starts to fade at his position, then less each year. So a
+/// quarterback and a safety stay open longer than a corner and a back.
+pub(crate) fn craft_open(position: Position, longevity: f64, key: Attr, age: f64) -> f64 {
+    clamp((decline_onset(position, longevity, key, false) - age) / PRO_SETTLES, 0.0, 1.0)
 }
 
 /// `pro_lesson` as his elusiveness gets it: it is feet and hips and goes with
@@ -1082,6 +1232,12 @@ pub struct GrowthWhy {
     pub shift_scale: f64,
     /// Ceiling points earned by veteran learning (summed).
     pub veteran_learned: f64,
+    /// A standard career's pro: what sets him apart from the usual one this
+    /// year, the year's luck, and what the game slowing down for him
+    /// brought (`pro_year`).
+    pub pro_own: f64,
+    pub pro_luck: f64,
+    pub pro_click: f64,
     pub coaching_boost: f64,
     /// The strength staff's boost on the physical attributes' growth, and
     /// its extra move on their ceilings (minor bug 302).
@@ -1690,6 +1846,27 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             player.attributes.add(key, learned * 0.8);
         }
     }
+    let mut clicked = false;
+    if ctx.level == Level::NFL && !open && ctx.trouble.is_none() && !crate::progression::fitting() {
+        let year = pro_year(player, ctx, takes, situation);
+        why.pro_own = year.own;
+        why.pro_luck = year.luck;
+        why.pro_click = year.click;
+        clicked = year.clicked && year.takes * craft_open(position, player.longevity, Attr::FootballIq, age) >= 0.5;
+        for key in Attr::ALL {
+            if key.fades_with_body() || unrelated(position, key, false) {
+                continue;
+            }
+            // An overall point's worth of this skill at his position.
+            let worth = 1.7 * USUAL_CRAFT / craft_share(position) * craft_open(position, player.longevity, key, age);
+            let (top, now) = (player.ceilings.get(key), player.attributes.get(key));
+            player.ceilings.set(key, (top - year.to_earn * worth).max(now.min(top)));
+            let moved = (year.own + pro_knack(player, key) + year.luck + year.click) * worth * year.takes;
+            for (set, share) in [(&mut player.ceilings, 1.0), (&mut player.attributes, 0.8)] {
+                set.set(key, clamp(set.get(key) + moved * share, MIN_RATING, RATING_BOUND));
+            }
+        }
+    }
     if breakout_lift > 0.0 || lift_mean > 0.0 {
         for key in Attr::ALL {
             if weight(position, key) == 0.0 || (stalled && key.profile().group == AttributeGroup::Physical) {
@@ -1719,6 +1896,10 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     why.room_closed = crate::progression::everyday(player, room_coaching, ctx.level, pt, ctx.trouble.is_some());
     why.room_breakout =
         crate::progression::breakout(player, ctx.level, events.has(Ev::Breakout), breakout_mean, tested);
+    // The year the game slowed down for a pro reads as what it is on his page.
+    if clicked {
+        events.add(Ev::Breakout);
+    }
     // His skill project's year (design items 9-11): its ceiling, a click.
     let project = crate::progression::project_year(player, ctx.coaching, ctx.level, ctx.trouble.is_some());
     why.project_lift = project.lift;
@@ -1729,7 +1910,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     // How much of coaching sticks, a close bond with his teacher adding up
     // to 3 points of coachability (coach and player bonds, question 4).
     let coachability_lean = 0.6 + (takes + ctx.bond.clamp(0.0, 3.0)) * 0.04;
-    let work_mult = 0.75 + personality.work_ethic * 0.025;
+    let work_mult = own_work(personality.work_ethic, 1.0);
     let snaps_mult =
         ctx.snaps.map_or(playing_time_growth(pt), snaps_growth) * (0.7 + 0.3 * snaps_factor) * level_growth(ctx.level);
     let hs = ctx.level == Level::HS;
@@ -1766,6 +1947,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         growth_multiplier,
         morale_mult,
         physical_mult,
+        head: crate::world::ten::sizes::growth(ctx.head),
         hs,
         college,
         redshirt: pt == PlayingTime::Redshirt,

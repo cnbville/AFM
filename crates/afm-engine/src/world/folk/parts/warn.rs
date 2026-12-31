@@ -42,10 +42,13 @@ fn what(p: &Promise) -> String {
     p.shape.as_deref().map_or_else(|| p.words(), |s| s.plain.clone())
 }
 
-/// Whether an open part about a coach names him.
+/// Whether an open part says a coach stays. One that says he'd be gone is
+/// kept by letting him go, never broken.
 fn names_coach(p: &Promise, c: usize) -> bool {
     p.shape.as_deref().is_some_and(|s| {
-        s.parts.iter().any(|x| x.done.is_none() && x.fact == Fact::CoachJob && x.about == About::Coach(c as u32))
+        s.parts.iter().any(|x| {
+            x.done.is_none() && x.fact == Fact::CoachJob && x.mark == Mark::Is && x.about == About::Coach(c as u32)
+        })
     })
 }
 
@@ -54,9 +57,12 @@ fn names_his_system(w: &World, p: &Promise, c: usize) -> bool {
     let Some(team) = p.team.or(Team::seat(w)) else { return false };
     let Some(inst) = catalogue::installed(w, team) else { return false };
     p.shape.as_deref().is_some_and(|s| {
-        s.parts
-            .iter()
-            .any(|x| x.done.is_none() && x.fact == Fact::System && inst.by[(x.arg / 8).min(2) as usize] == Some(c))
+        s.parts.iter().any(|x| {
+            x.done.is_none()
+                && x.fact == Fact::System
+                && x.mark == Mark::Is
+                && inst.by[(x.arg / 8).min(2) as usize] == Some(c)
+        })
     })
 }
 

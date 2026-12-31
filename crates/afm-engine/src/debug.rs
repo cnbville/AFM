@@ -78,21 +78,33 @@ pub fn alumnus_visibility(a: &crate::world::Alumnus) -> f64 {
 
 /// A coach's hidden ability.
 pub fn coach_ability(c: &crate::world::coach::Coach) -> crate::world::coach::Ability {
-    *c.ability()
+    c.ability
 }
 
-/// Changes a coach's hidden ability and, for your own coach, the four
-/// ratings only you have (trial tooling: `coach_check` moves one rating an
-/// arm on the world's own coaches).
-pub fn set_coach(
-    w: &mut World,
-    c: usize,
-    f: impl FnOnce(&mut crate::world::coach::Ability, Option<&mut crate::world::coach::Yours>),
-) {
-    let co = &mut w.coaches[c];
-    let mut y = co.yours;
-    f(&mut co.ability, y.as_mut());
-    co.yours = y;
+/// How well he teaches a position group, 1-20.
+pub fn coach_teaching(c: &crate::world::coach::Coach, g: crate::world::coach::Group) -> f64 {
+    c.teaching(g)
+}
+
+/// The people he knows around the game, 1-20.
+pub fn coach_contacts(c: &crate::world::coach::Coach) -> f64 {
+    c.contacts
+}
+
+/// Changes a coach's ten attributes (trial tooling: one attribute an arm).
+pub fn set_coach(w: &mut World, c: usize, f: impl FnOnce(&mut crate::world::coach::Ability)) {
+    f(&mut w.coaches[c].ability);
+}
+
+/// The level a job is at.
+pub fn job_tier(w: &World, j: &crate::world::coach::Job) -> crate::world::coach::CoachTier {
+    crate::world::staff::employer_tier(w, j.employer)
+}
+
+/// What a level's head coaches usually are in one of the ten
+/// (`ten::usual`).
+pub fn usual_head(w: &World, t: crate::world::coach::CoachTier, a: crate::world::ten::Attr) -> f64 {
+    w.usual.head(t, a)
 }
 
 /// A coach's hidden sportsmanship (dynasty item 3), 1-20.
@@ -1022,6 +1034,38 @@ pub fn life_year(w: &mut World) {
     }
 }
 
+/// Where a club would put a man at the cut: the 53, the practice squad, let
+/// go.
+pub type Cut = (Vec<usize>, Vec<usize>, Vec<usize>);
+
+/// Every club's cut to 53 read twice on the same morning (`character_check
+/// stays`): with what his club makes of how each man works, and without it.
+/// The men with their scores, what his work counts for and the club's read,
+/// then both cuts.
+#[allow(clippy::type_complexity)]
+pub fn cuts_by_work(w: &World) -> Vec<(usize, Vec<(usize, f64, f64, f64)>, Cut, Cut)> {
+    use crate::world::{character, pro};
+    let marks = crate::world::folk::roster_call::LevelMarks::nfl(w);
+    let league = pro::CutMarks::read(w);
+    crate::world::franchise::active_teams_in(w, w.year)
+        .into_iter()
+        .map(|t| {
+            let keep = pro::cut_scores_at(w, t, Some(&marks));
+            let men: Vec<_> =
+                keep.iter().map(|&(i, s)| (i, s, character::stays(w, t, i), pro::grade(w, t, i))).collect();
+            let mut bare: Vec<(usize, f64)> = men.iter().map(|x| (x.0, x.1 - x.2)).collect();
+            bare.sort_by(|a, b| b.1.same_cmp(&a.1));
+            (t, men, pro::cut_split_at(w, t, &keep, &league), pro::cut_split_at(w, t, &bare, &league))
+        })
+        .collect()
+}
+
+/// Every AI college staff's calls on its men today, as the winter window
+/// reads them.
+pub fn window_calls(w: &World) -> Vec<(usize, Vec<crate::world::folk::roster_call::Call>)> {
+    crate::world::folk::roster_call::window_calls(w)
+}
+
 /// A club's cut ranking as its staff sees it (`pro::cut_scores`), best
 /// first: (person, score, the club's read of him), for trial tools.
 pub fn cut_scores(w: &World, t: usize) -> Vec<(usize, f64, f64)> {
@@ -1427,10 +1471,8 @@ pub struct GradeRow {
 pub fn open_career(w: &mut crate::world::World) {
     let you = serde_json::json!({
         "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 40.0,
-        "teaching": vec![10.0; crate::world::coach::GROUP_COUNT], "scheme": 10.0, "game_management": 10.0,
-        "motivation": 10.0, "discipline": 10.0, "recruiting": 10.0, "network": 10.0, "relationships": 10.0,
-        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 },
-        "yours": { "play_calling": 10.0, "adaptation": 10.0, "evaluation": 10.0, "negotiating": 10.0 }
+        "came_up": "QB",
+        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 }
     });
     let you = serde_json::from_value(you).expect("a coach");
     w.start_career(&you, crate::world::seat::Job::HighSchool(0), 99);

@@ -34,7 +34,7 @@ pub(crate) mod holds;
 #[cfg(test)]
 mod ledger_tests;
 
-const COMMANDS: [&str; 53] = [
+const COMMANDS: [&str; 55] = [
     "people_agenda",
     "people_call_family",
     "people_pay_wait",
@@ -50,6 +50,7 @@ const COMMANDS: [&str; 53] = [
     "people_duty_preview",
     "people_talk",
     "people_check_in",
+    "people_rule_case",
     "people_subject",
     "people_subject_look",
     "people_team_talk",
@@ -59,6 +60,7 @@ const COMMANDS: [&str; 53] = [
     "people_rules",
     "people_rules_set",
     "people_reinstate",
+    "people_captaincy_back",
     "people_council",
     "people_council_meet",
     "people_position_meet",
@@ -309,6 +311,11 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             let sid = folk::check_in::check_in(w, id)?;
             Ok(json!({ "scene": sid }))
         })(),
+        // His skipped lift, taken up under your team rules from the stop.
+        "people_rule_case" => (|| {
+            let id = num(args, "id")? as u32;
+            Ok(json!({ "scene": folk::rules::take_up(w, id)? }))
+        })(),
         "people_team_talk" => talks::start_team_talk(w).map(|sid| json!({ "scene": sid })),
         "people_line" => (|| {
             let id = num(args, "id")? as u32;
@@ -328,6 +335,13 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         // A man you suspended indefinitely, taken back.
         "people_reinstate" => (|| {
             let said = folk::arrests::reinstate(w, num(args, "id")? as u32)?;
+            let mut v = rules(w);
+            v["said"] = json!(said);
+            Ok(v)
+        })(),
+        // His captaincy, taken away over what he did, given back.
+        "people_captaincy_back" => (|| {
+            let said = folk::captain::taken::give_back(w, num(args, "id")? as u32)?;
             let mut v = rules(w);
             v["said"] = json!(said);
             Ok(v)
@@ -1260,6 +1274,21 @@ fn class_line(w: &World, team: Team) -> Option<String> {
     ))
 }
 
+/// How your men are showing up to lifts, beside their level: what your rule
+/// on lifts and your rulings are doing.
+fn lifts_line(w: &World, team: Team) -> Option<String> {
+    let (n, own, all) = afm_engine::training::attend::rule::a_man(w, team)?;
+    let level = match team {
+        Team::College(c) => w.programs[c].division.name(),
+        Team::Nfl(_) => "the NFL",
+        _ => "high schools",
+    };
+    let lifts = afm_engine::world::news::count(n, "lift");
+    Some(format!(
+        "Your men have skipped {lifts} with no excuse in the last four weeks, {own:.2} a man. Across {level} it's {all:.2}."
+    ))
+}
+
 /// Your rulebook, the council, rituals and the rulings so far.
 fn rules(w: &World) -> Value {
     let Some(team) = Team::seat(w) else { return json!({ "none": true }) };
@@ -1269,7 +1298,11 @@ fn rules(w: &World) -> Value {
         .iter()
         .filter(|k| k.at(level))
         .map(|k| {
-            let now = class_line(w, team).filter(|_| *k == RuleKind::Class);
+            let now = match k {
+                RuleKind::Class => class_line(w, team),
+                RuleKind::Lifts => lifts_line(w, team),
+                _ => None,
+            };
             json!({ "key": k.key(), "name": k.name(), "about": k.about(), "strict": book.strict(*k), "now": now })
         })
         .collect();
@@ -1290,7 +1323,7 @@ fn rules(w: &World) -> Value {
                 Broke::Arrest { charge, court: false, held, .. } => (upper_first(charge), held),
                 Broke::Arrest { charge, .. } => (format!("{}, his court day", upper_first(charge)), 0),
             };
-            let mut response = r.response.words(level);
+            let mut response = r.words(level);
             if held > 0 {
                 let games = afm_engine::world::news::count(held as u32, "game");
                 response.push_str(&match r.response {
@@ -1303,6 +1336,11 @@ fn rules(w: &World) -> Value {
                 "who": folk::person(w, r.id).map_or_else(|| "A former player".to_string(), |i| folk::player_link(w, i)),
                 "rule": rule,
                 "response": response,
+                // The ruling that took his captaincy, while he hasn't it back.
+                "captaincy_back": (r.captain > 0
+                    && folk::captain::taken::find(w, r.id).is_some_and(|t| t.on == r.date)
+                    && folk::captain::taken::can_give(w, r.id).is_ok())
+                .then_some(r.id),
                 "star": r.star,
             })
         })
