@@ -8,8 +8,16 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
-## 0.2.1522 (31 Dec, shipped): let undrafted stars emerge in standard careers (PR #1792), transfers think about the year they would sit out (PR #1777), stop talks you start while suspended or on doctor's orders (PR #1800)
-**TLDR:** 3 changes ship together. Undrafted players can now grow into NFL starters and stars in standard careers. Look at how your late picks and undrafted men work, not only at where they were drafted. When the rules make a transfer sit out a season, he and every school now weigh that year before he moves, so college rosters look like the real ones in every era. Plus 1 more below.
+## 0.2.1522 (31 Dec, shipped): stop talks you start while suspended or on doctor's orders (PR #1800)
+**TLDR:** While you're suspended or home on doctor's orders, you can no longer start the talks your acting head coach has, and the game says when you can again.
+- Talks with players, staff and recruits wait until you're back, by the same rules as your meetings. (PR #1800)
+- Each button tells you why and gives the date. (PR #1800)
+- A game-day ban still leaves your week, and doctor's orders still leave your own calls. (PR #1800)
+- Look at: a player's menu while you serve a suspension. (PR #1800)
+- Docs and tooling merged too, no game change: The results of undrafted stars in standard careers (PR #1802).
+
+## 0.2.1521 (31 Dec, shipped): let undrafted stars emerge in standard careers (PR #1792), transfers think about the year they would sit out (PR #1777)
+**TLDR:** 2 changes ship together. Undrafted players can now grow into NFL starters and stars in standard careers. Look at how your late picks and undrafted men work, not only at where they were drafted. When the rules make a transfer sit out a season, he and every school now weigh that year before he moves, so college rosters look like the real ones in every era.
 - Let undrafted stars emerge in standard careers (PR #1792): Undrafted players can now grow into NFL starters and stars in standard careers. Look at how your late picks and undrafted men work, not only at where they were drafted.
 - A pro's work, his fit with his coaches and club and his mood now shape how good he gets. (PR #1792)
 - For a few pros a year the game slows down, and they take a big step. (PR #1792)
@@ -22,12 +30,7 @@ The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-wri
 - Schools pay less for a player they can't use next fall, and keep looking for someone who can start now. (PR #1777)
 - Before 2021 far fewer players change schools, as in real life. Today's transfer numbers stay at real. (PR #1777)
 - A head job that is already open in the summer now tells you who left and why. (PR #1777)
-- Stop talks you start while suspended or on doctor's orders (PR #1800): While you're suspended or home on doctor's orders, you can no longer start the talks your acting head coach has, and the game says when you can again.
-- Talks with players, staff and recruits wait until you're back, by the same rules as your meetings. (PR #1800)
-- Each button tells you why and gives the date. (PR #1800)
-- A game-day ban still leaves your week, and doctor's orders still leave your own calls. (PR #1800)
-- Look at: the undrafted men on your NFL roster after their second and third seasons. (PR #1792) rosters and careers from the 2010s in a newly built world. (PR #1777) a player's menu while you serve a suspension. (PR #1800)
-- Docs and tooling merged too, no game change: The results of undrafted stars in standard careers (PR #1802).
+- Look at: the undrafted men on your NFL roster after their second and third seasons. (PR #1792) rosters and careers from the 2010s in a newly built world. (PR #1777)
 
 ## 0.2.1519 (31 Dec, shipped): punish a skipped lift under your team rules (PR #1756)
 **TLDR:** You can now punish a player who skips a lift, and it works: he shows up more. Set how strict you are on lifts under Rules.

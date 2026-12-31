@@ -17,7 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
-    v: "0.2.1522", date: "31 Dec", title: "Stop talks you start while suspended or on doctor's orders and 2 more",
+    v: "0.2.1522", date: "31 Dec", title: "Stop talks you start while suspended or on doctor's orders",
+    notes: [
+      "While you're suspended or home on doctor's orders, you can no longer start the talks your acting head coach has, and the game says when you can again.",
+      "Talks with players, staff and recruits wait until you're back, by the same rules as your meetings.",
+      "Each button tells you why and gives the date.",
+      "A game-day ban still leaves your week, and doctor's orders still leave your own calls.",
+    ],
+  },
+  {
+    v: "0.2.1521", date: "31 Dec", title: "Transfers think about the year they would sit out and 1 more",
     notes: [
       "Undrafted players can now grow into NFL starters and stars in standard careers. Look at how your late picks and undrafted men work, not only at where they were drafted.",
       "A pro's work, his fit with his coaches and club and his mood now shape how good he gets.",
