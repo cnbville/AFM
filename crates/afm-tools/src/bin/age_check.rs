@@ -32,7 +32,7 @@ fn ratings(p: &Player) -> String {
     // his body, for who lasts (`nfl_longevity.py`).
     let hurt = |e| p.history.iter().filter(|h| h.events.has(e)).count();
     s += &format!(
-        ",{:.1},{:.3},{:.1},{:.1},{:.2},{},{},{:.1},{},{},{},{:.2},{:.2}",
+        ",{:.1},{:.3},{:.1},{:.1},{:.2},{},{},{:.1},{},{},{},{},{:.2},{:.2}",
         p.body.height,
         d.forty,
         d.vertical,
@@ -41,7 +41,8 @@ fn ratings(p: &Player) -> String {
         p.personality.work_ethic,
         p.personality.traits.get(Trait::Professionalism),
         p.injury_proneness,
-        lasting::major_injuries(p),
+        lasting::lost_seasons(p),
+        hurt(DevelopmentEvent::MajorInjury),
         hurt(DevelopmentEvent::LostBurst),
         hurt(DevelopmentEvent::WeightGain),
         lasting::years(p),
@@ -56,7 +57,7 @@ fn ratings(p: &Player) -> String {
 fn head(f: &mut BufWriter<File>, more: &str) {
     write!(
         f,
-        "id,pos,age,overall,longevity,wear,lbs,inches,forty,vertical,broad,cone,ethic,pro,prone,majors,lost_burst,gained,lasts,cared"
+        "id,pos,age,overall,longevity,wear,lbs,inches,forty,vertical,broad,cone,ethic,pro,prone,lost,majors,lost_burst,gained,lasts,cared"
     ).unwrap();
     for k in Attr::ALL {
         write!(f, ",{k:?}").unwrap();

@@ -118,7 +118,7 @@ fn injuries_and_weight_bring_the_fade_forward() {
             for _ in 0..n {
                 // Years behind him: the season after one gives some of it back.
                 let mut row = p.history.last().unwrap().clone();
-                row.events.add(DevelopmentEvent::MajorInjury);
+                row.games_missed = 17;
                 p.history.insert(0, row);
             }
         }
@@ -138,8 +138,8 @@ fn only_grown_years_count() {
     let mut rng = Rng::new("lasting-hs-years");
     let ctx = SeasonContext::new(Level::HS, 12.0, PlayingTime::Starter);
     develop_season(&mut p, &ctx, &mut rng);
-    p.history.last_mut().unwrap().events.add(DevelopmentEvent::MajorInjury);
-    assert_eq!(lasting::major_injuries(&p), 0);
+    p.history.last_mut().unwrap().games_missed = 10;
+    assert_eq!(lasting::lost_seasons(&p), 0);
     assert_eq!(p.game.cared, None);
     let mut usual = Usual::default();
     usual.add(&p);
@@ -150,14 +150,31 @@ fn only_grown_years_count() {
     assert_eq!(usual.get(Position::CB), None);
 }
 
+/// A year counts as lost by the games it cost him, as the real men's did: a
+/// broken bone in December takes months to heal and no season.
+#[test]
+fn a_late_injury_is_no_lost_season() {
+    let mut p = at(Position::WR, 1, "lasting-late").remove(0);
+    let mut row = p.history.last().unwrap().clone();
+    row.level = Level::NFL;
+    p.history.clear();
+    row.events.add(DevelopmentEvent::MajorInjury);
+    row.games_missed = 3;
+    p.history.push(row.clone());
+    assert_eq!(lasting::lost_seasons(&p), 0);
+    row.games_missed = 9;
+    p.history.push(row);
+    assert_eq!(lasting::lost_seasons(&p), 1);
+}
+
 /// Men packed before the account existed read back (`world::stored`).
 #[test]
 fn older_men_have_no_account_yet() {
     let old = rmp_serde::to_vec(&(9.0f64, 10.0f64, 11.0f64)).unwrap();
-    let t: GameTraits = rmp_serde::from_slice(&old).unwrap();
+    let t: GameTraits = crate::save::from_bytes(&old).unwrap();
     assert_eq!((t.consistency, t.recovery, t.cared), (9.0, 11.0, None));
     let t = GameTraits { cared: Some(0.5), ..t };
-    let back: GameTraits = rmp_serde::from_slice(&rmp_serde::to_vec(&t).unwrap()).unwrap();
+    let back: GameTraits = crate::save::from_bytes(&rmp_serde::to_vec(&t).unwrap()).unwrap();
     assert_eq!(back, t);
 }
 

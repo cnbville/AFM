@@ -269,7 +269,7 @@ fn pros(w: &World, f: &mut impl Write) {
             p.stars,
             own.map_or(0.0, |o| o.worth()),
             q.body.weight,
-            lasting::major_injuries(q),
+            lasting::lost_seasons(q),
             lasting::habits(q),
             q.longevity,
             lasting::care(q),
@@ -734,7 +734,7 @@ fn main() {
             f,
             "date,id,pos,age,entry,drafted,round,pick,team,status,depth,accrued,overall,skills,body,prime,grade,\
              camp,camp_snaps,unsigned,out,games,starts,off,def,st,ps_weeks,stars,hours,\
-             lbs,majors,habits,longevity,cared,lasts"
+             lbs,lost,habits,longevity,cared,lasts"
         )
         .unwrap();
     }

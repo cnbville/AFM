@@ -26,7 +26,7 @@ The rule for this lane: the averages stay. How much men play at each age and pos
 
 ## What the game did
 
-Six national classes (250,000 boys each) in each kind of career, read the same way: a year of born longevity was worth 0.2 seasons, a major injury nothing (+0.05 to +0.10), weight nothing, habits nothing in a standard career.
+Six national classes (250,000 boys each) in each kind of career, read the same way: a year of born longevity was worth 0.2 seasons, a season lost to injury nothing (+0.05 to +0.10), weight nothing, habits nothing in a standard career.
 
 ## What was built
 
@@ -35,6 +35,8 @@ Six national classes (250,000 boys each) in each kind of career, read the same w
 **Tried and changed.** At first a man's habits were read beside the usual man of his level, college included, and he took what they gave him into the NFL. In Open careers only hard workers get that far, so every pro lasted 0.3 years longer than before. Read beside other pros it was still 0.2 at 27 and more later, since careless men wash out young. Now a man is read beside the pros of 26 and older at his position.
 
 **A side effect, fixed.** A standard career's skill limits are read beside how the usual man's body changes to 30 (`limit_tables.csv`), and that table was drawn from boys who mostly never weigh what a pro does. Light men last longer now, so the table's safeties of 28 were 2 points of speed fresher than before and every real one read as slow for his age. The table's boys now stand in for the usual pro, and it is back within a tenth of a point on average.
+
+**What the first full world showed.** Men of 32 and older fell by about a quarter in a played world (547 of the best-read men against 704 and 739 before), though the classes had held. The rule counted every "major" injury, which in the game is any of eight weeks or more. The real study counted a season a man lost, 45% of its games. In a class the two are the same. In a played world a broken bone in December is major and costs three games, so pros of 27 carried 0.61 of them against the 0.25 the rule expected, and every body gave out half a year early. Now the game counts lost seasons as the real study does.
 
 ## Classes after
 
@@ -52,7 +54,7 @@ So old men play about as much as before. Who they are is different, read beside 
 | Seasons after 27 | Real | Standard | Open |
 | --- | --- | --- | --- |
 | The usual man | 2.7 | 1.7 | 1.9 |
-| Each major injury | -0.44 ± 0.10 | -0.14 ± 0.04 | -0.34 ± 0.07 |
+| Each season lost to injury | -0.44 ± 0.10 | -0.14 ± 0.04 | -0.34 ± 0.07 |
 | A spread heavier | -0.13 ± 0.05 | -0.04 ± 0.02 | -0.13 ± 0.03 |
 | A year born with | can't be seen | +0.18 ± 0.01 | +0.23 ± 0.02 |
 | A year his habits gave | can't be seen | +0.27 ± 0.03 | +0.34 ± 0.08 |
@@ -61,7 +63,7 @@ In Open careers an injury and weight cost what they cost real men. In standard c
 
 ## Worlds after
 
-Four full worlds of 12 seasons, two of each kind, are the check before this merges (the Draft check workflow, `growth`, runs 52896874211, 52896876328, 52896878591 and 52896880737); what they say goes here.
+Four full worlds of 12 seasons, two of each kind, are the check before this merges (the Draft check workflow, `growth`); what they say goes here.
 
 ## What a coach sees
 

@@ -74,12 +74,18 @@ pub fn build_sign(p: &Person) -> Option<Sign> {
     Some(Sign { who: "His build", text, way: way(y, 0.4) })
 }
 
-/// His major injuries since high school, on every club's record.
+/// The seasons he has lost to injury since high school, on every club's record.
 pub fn injury_sign(p: &Person) -> Sign {
-    let (text, way) = match lasting::major_injuries(&p.player) {
-        0 => ("No major injury since high school.".to_string(), 0),
-        1 => ("One major injury since high school. Each takes something off a man's last seasons.".to_string(), -1),
-        n => (format!("{n} major injuries since high school. Each takes something off a man's last seasons."), -1),
+    let (text, way) = match lasting::lost_seasons(&p.player) {
+        0 => ("Has not lost a season to injury since high school.".to_string(), 0),
+        1 => (
+            "Lost one season to injury since high school. Each takes something off a man's last seasons.".to_string(),
+            -1,
+        ),
+        n => (
+            format!("Lost {n} seasons to injury since high school. Each takes something off a man's last seasons."),
+            -1,
+        ),
     };
     Sign { who: "His record", text, way }
 }

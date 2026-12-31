@@ -158,14 +158,14 @@ def read(files):
         if "habits" not in x:
             x["habits"] = x.ethic + x.pro
         x["quality"], x["heavy"], x["habits"] = (spreads(x[k], x.pos) for k in ("overall", "lbs", "habits"))
-        x = x.rename(columns={"majors": "lost"}).assign(born=lambda v: v.longevity)
+        x = x.assign(born=lambda v: v.longevity)
         f = fit(x, "soon", ["quality", "lost", "heavy", "habits", "born"])
         print(f"  {name}: {f['men']} men, {x.soon.mean():.2f} seasons; injury {f['lost'][0]:+.2f} ± {f['lost'][1]:.2f}, "
               f"weight {f['heavy'][0]:+.2f} ± {f['heavy'][1]:.2f}, habits {f['habits'][0]:+.2f} ± {f['habits'][1]:.2f}, "
               f"a year born with {f['born'][0]:+.2f} ± {f['born'][1]:.2f}")
         on = d[d["in"]]
-        print("   by age, major injuries, years his habits gave, years his body lasts beyond the usual man's:",
-              "; ".join(f"{int(a)} {g.majors.mean():.2f} {g.cared.mean():+.2f} {g.lasts.mean():+.2f}"
+        print("   by age, seasons lost to injury, years his habits gave, years his body lasts beyond the usual man's:",
+              "; ".join(f"{int(a)} {g.lost.mean():.2f} {g.cared.mean():+.2f} {g.lasts.mean():+.2f}"
                         for a, g in on.groupby("a") if 22 <= a <= 34 and "lasts" in g))
 
 

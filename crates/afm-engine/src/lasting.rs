@@ -6,13 +6,14 @@
 //!
 //! Four parts, sized on 2,137 real NFL careers
 //! (`data/real-world/nfl_longevity.json`, `docs/trials/who-lasts.md`): the
-//! body he was born with, how heavy he is for his job, the major injuries
-//! he has had and how he looks after himself. The last three move who lasts
+//! body he was born with, how heavy he is for his job, the seasons he
+//! has lost to injury and how he looks after himself. The last three move who lasts
 //! and leave the usual man where he was: each is read beside the usual man
 //! at his position. All sizes proposed, not confirmed.
 
 use crate::body::combine_size;
-use crate::player::{DevelopmentEvent, Level, Player, Trait};
+use crate::development::season_games;
+use crate::player::{Level, Player, Trait};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::same::Same;
 
@@ -28,11 +29,15 @@ const BORN: f64 = 0.78;
 const HEAVY: [f64; POSITION_COUNT] =
     [-0.18, -0.49, -0.30, 0.0, -0.29, -0.45, -0.41, -0.19, -0.33, -0.26, -0.53, 0.0, 0.0, 0.0];
 
-/// Years a major injury since high school takes off his last ones: a real
-/// season lost by 27 cost 0.44 seasons later, the same at every position and
+/// Years a season lost to injury since high school takes off his last ones: a
+/// real one by 27 cost 0.44 seasons later, the same at every position and
 /// whether it came early or late.
 const INJURY: f64 = 0.93;
-/// The major injuries the usual man of 27 has behind him.
+/// The share of a season's games that makes it a lost one, as the real men's
+/// were counted (45% of its weeks on a reserve list): eight weeks out from
+/// December on cost him three games, and no season.
+const LOST: f64 = 0.45;
+/// The seasons the usual man of 27 has lost.
 const INJURIES_USUAL: f64 = 0.25;
 
 /// Years a spread of care for his body gives once his habits have had their
@@ -114,14 +119,15 @@ pub(crate) fn stand_in(p: &mut Player, luck: f64) {
     p.longevity = luck - build(p) / BORN;
 }
 
-/// His major injuries since high school.
-pub fn major_injuries(p: &Player) -> usize {
-    p.history.iter().filter(|h| h.level != Level::HS && h.events.has(DevelopmentEvent::MajorInjury)).count()
+/// The seasons he has lost to injury since high school.
+pub fn lost_seasons(p: &Player) -> usize {
+    let lost = |games, level| f64::from(games) >= LOST * f64::from(season_games(level));
+    p.history.iter().filter(|h| h.level != Level::HS && lost(h.games_missed, h.level)).count()
 }
 
-/// The years his major injuries have taken, beside the usual man's.
+/// The years his lost seasons have taken, beside the usual man's.
 pub fn injuries(p: &Player) -> f64 {
-    -INJURY * (major_injuries(p) as f64 - INJURIES_USUAL)
+    -INJURY * (lost_seasons(p) as f64 - INJURIES_USUAL)
 }
 
 /// The years his habits have given or cost him so far.
@@ -138,16 +144,16 @@ pub fn years(p: &Player) -> f64 {
 /// The parts that point the way his body went, biggest first, in words (trial
 /// tooling: the class's career stories).
 pub(crate) fn why(p: &Player, long: bool) -> String {
-    let hurt = major_injuries(p);
+    let hurt = lost_seasons(p);
     let mut parts = [
         (born(p), "born with it".to_string()),
         (build(p), if long { "light for his position" } else { "heavy for his position" }.to_string()),
         (
             injuries(p),
             match hurt {
-                0 => "never badly hurt".to_string(),
-                1 => "a major injury behind him".to_string(),
-                n => format!("{n} major injuries behind him"),
+                0 => "never lost a season to injury".to_string(),
+                1 => "a season lost to injury".to_string(),
+                n => format!("{n} seasons lost to injury"),
             },
         ),
         (care(p), if long { "looked after himself" } else { "careless with his body" }.to_string()),
