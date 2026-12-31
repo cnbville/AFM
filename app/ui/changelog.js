@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1476", date: "31 Dec", title: "Draft room says when nobody has asked",
+    notes: [
+      "In the draft room, \"No concerns\" on a player's card now means your staff looked into him and found nothing. If nobody has asked, it says so.",
+      "A man only watched on film or timed reads \"Not read yet\" for character.",
+      "A school call, interview, visit or background check gets you a real answer.",
+      "Worries your club has heard or found on his record still show.",
+    ],
+  },
+  {
     v: "0.2.1475", date: "31 Dec", title: "Free agents ask what clubs would pay, and the depth chart decides who starts",
     notes: [
       "NFL jobs change hands more like in real life. Good free agents sign in March, and old backups no longer walk into a starting job in August so easily.",

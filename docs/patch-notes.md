@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1476 (31 Dec, shipped): draft room says when nobody has asked (PR #1750)
+**TLDR:** In the draft room, "No concerns" on a player's card now means your staff looked into him and found nothing. If nobody has asked, it says so.
+- A man only watched on film or timed reads "Not read yet" for character. (PR #1750)
+- A school call, interview, visit or background check gets you a real answer. (PR #1750)
+- Worries your club has heard or found on his record still show. (PR #1750)
+- Look at: the draft room, a player's card, Medical tab. (PR #1750)
+
 ## 0.2.1475 (31 Dec, shipped): free agents ask what clubs would pay, and the depth chart decides who starts (PR #1747)
 **TLDR:** NFL jobs change hands more like in real life. Good free agents sign in March, and old backups no longer walk into a starting job in August so easily.
 - A free agent asks for what clubs would really pay him, and comes down quickly when nobody calls. (PR #1747)
