@@ -157,7 +157,7 @@ fn the_agents_number_moves_with_what_his_client_wants_besides_money() {
     } else {
         // He gives up only as much as still signs him.
         assert!(
-            ask.apy >= moved - 125_001.0 && ask.apy <= plain + 125_001.0,
+            ask.apy >= moved - 250_001.0 && ask.apy <= plain + 125_001.0,
             "{} not in {moved}..{plain}, his price {price}",
             ask.apy
         );

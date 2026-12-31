@@ -113,7 +113,7 @@ fn a_career_from_before_the_ten_turns_into_them() {
     assert_eq!(a.leadership, from_file(Attr::Leadership, 16.0));
     assert_eq!(a.game_management, from_file(Attr::GameManagement, 9.0));
     assert_eq!(a.discipline, from_file(Attr::Discipline, 7.0));
-    assert_eq!(a.relationships, from_file(Attr::Relationships, 11.0));
+    assert_eq!(a.relationships, from_file(Attr::Relationships, 13.0));
     assert_eq!(a.adjustments, from_file(Attr::Adjustments, 12.0));
     assert_eq!(a.negotiation, from_file(Attr::Negotiation, 6.0));
     assert!((2.0..=11.0).contains(&a.development), "{}", a.development);

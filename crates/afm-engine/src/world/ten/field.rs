@@ -11,8 +11,8 @@
 
 use super::{Attr, measured_head, sizes};
 use crate::attributes::{Attr as Skill, AttributeGroup};
-use crate::game::GameTeam;
 use crate::game::roster::Caller;
+use crate::game::{GamePlayer, GameTeam};
 use crate::positions::Position;
 use crate::rng::clamp;
 use crate::same::Same;
@@ -165,7 +165,9 @@ fn by_fit(w: &World, team: &GameTeam, inst: &Installed) -> Vec<usize> {
         if !team.order.iter().any(|x| x.0 == pos) {
             at.sort_by(|&a, &b| {
                 let (a, b) = (&team.players[a], &team.players[b]);
-                b.overall_at(pos).same_cmp(&a.overall_at(pos)).then(a.id.cmp(&b.id))
+                // As the depth chart reads them (`game::roster::depth_chart`).
+                let seen = |p: &GamePlayer| p.overall_at(pos) + p.impression;
+                seen(b).same_cmp(&seen(a)).then(a.id.cmp(&b.id))
             });
         }
         for k in at.into_iter().take(inst.places(pos).starters) {

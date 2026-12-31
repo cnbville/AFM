@@ -6204,7 +6204,7 @@ pub(crate) fn new_hs_coordinator(w: &mut World, s: usize, role: Role, age: u32) 
     if w.coaches[c].came_up.offense() != off {
         let rooms: Vec<Group> =
             Group::ALL.into_iter().filter(|g| g.offense() == off && *g != Group::Specialists).collect();
-        let u = super::season::key_uniform(0xCA3E_0B, c as u64);
+        let u = super::season::key_uniform(0x00CA_3E0B, c as u64);
         w.coaches[c].came_up = rooms[(u * rooms.len() as f64) as usize % rooms.len()];
     }
     // A coordinator sits below the head coach in standing (as far as the

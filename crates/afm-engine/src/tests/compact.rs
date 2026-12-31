@@ -382,6 +382,7 @@ const COACH_FIELDS: &[&str] = &[
     "age",
     "born",
     "ability",
+    "contacts",
     "learning_ceiling",
     "reputation",
     "personality",

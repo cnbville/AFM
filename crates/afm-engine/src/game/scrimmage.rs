@@ -6784,7 +6784,7 @@ pub(crate) fn escort(sim: &mut Sim, i: usize) {
         Some(d)
             if sim.closest(i, d) < 1.3 && sim.lands_block(i, d, cp) && (!from_behind(sim, d) || throws_it(sim, d)) =>
         {
-            if from_behind(sim, d) && sim.rng.chance(IBB_SEEN * sim.crew.holding * sim.mood.flags[side as usize]) {
+            if from_behind(sim, d) && sim.rng.chance(IBB_SEEN * sim.crew.holding * sim.mood.flags[side]) {
                 let (id, side, at) = (sim.agents[i].id, side, me.x);
                 sim.notes.fouls.push(Foul { kind: FoulKind::IllegalBlock, side, player: id, at });
             }

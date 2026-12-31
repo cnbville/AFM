@@ -13,7 +13,8 @@ use crate::world::ten::{ATTRS, Ability, Attr, sizes};
 /// past them moves it the same way: a number is no wall.
 #[test]
 fn every_point_counts() {
-    let marks: [(fn(f64) -> f64, [f64; 3]); 8] = [
+    type Mark = (fn(f64) -> f64, [f64; 3]);
+    let marks: [Mark; 8] = [
         (|v| 10.0 * sizes::misread(v), [15.0, 10.0, 4.0]),
         (sizes::weeks_to_trust, [8.5, 6.0, 3.0]),
         (|v| 100.0 * sizes::price(v), [110.0, 100.0, 88.0]),

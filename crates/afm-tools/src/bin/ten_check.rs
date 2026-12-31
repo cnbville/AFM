@@ -446,9 +446,11 @@ fn around(w: &World, j: usize, p: &afm_engine::world::Person) -> bool {
     headhunter::near(code(w.programs[j].state), code(p.home_state))
 }
 
-/// Every open 3- to 5-star's place for program `j`, by id: (stars, first,
-/// among his first three, his state's distance group).
-fn places(w: &World, j: usize) -> BTreeMap<u32, (u8, usize, usize, bool)> {
+/// Every open 3- to 5-star with an offer: his stars, where program `j` stands
+/// with him, how many are after him and whether he is near.
+type Places = BTreeMap<u32, (u8, usize, usize, bool)>;
+
+fn places(w: &World, j: usize) -> Places {
     w.people
         .par_iter()
         .enumerate()
@@ -474,7 +476,7 @@ fn pull(mut w: World, name: &str) {
         w.program_name(j),
         date_text(w.today)
     );
-    let mut arms: Vec<(&str, BTreeMap<u32, (u8, usize, usize, bool)>)> = Vec::new();
+    let mut arms: Vec<(&str, Places)> = Vec::new();
     let me = w.start_career(&you("headhunter"), Job::College(j), 7);
     arms.push(("Headhunter", places(&w, j)));
     w.career.as_mut().expect("career").you.path.archetype = None;

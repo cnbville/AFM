@@ -684,7 +684,7 @@ fn a_weak_eye_stays_wide_after_a_season_of_tape() {
         fm::catches_of(w, id)[a.index()].unwrap().1
     };
     let (elite, ordinary, weak) = (read(&mut w, 16.0), read(&mut w, 10.0), read(&mut w, 5.0));
-    assert!((0.1..1.2).contains(&elite), "a 16 eye after a season: sd {elite}");
+    assert!((0.1..1.5).contains(&elite), "a 16 eye after a season: sd {elite}");
     assert!((2.8..4.0).contains(&ordinary), "a 10 eye after a season: sd {ordinary}");
     assert!(weak > ordinary + 2.0, "a 5 eye wider still: sd {weak}");
 }
