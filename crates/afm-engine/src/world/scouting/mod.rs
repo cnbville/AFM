@@ -21,7 +21,6 @@ pub mod board;
 pub mod camp;
 pub mod combines;
 pub mod dept;
-pub(crate) mod effort;
 pub mod file;
 pub mod film;
 pub mod footage;
@@ -54,6 +53,7 @@ pub mod social;
 pub mod stake;
 pub mod supp;
 pub mod sweep;
+pub(crate) mod usual;
 pub mod workouts;
 pub mod yours;
 

@@ -164,7 +164,11 @@ fn write(w: &mut World, staff: Staff, who: u32, players: &[(u32, Kind)]) {
             den += wt;
             if let Some((c, _)) = mine.get(a.index()).copied().flatten() {
                 num += wt * (c - f.centres.get(a));
-                seen.push((wt * (c - f.now.0), a));
+                // What he is like stands beside the men as good as he is:
+                // those ratings sit far under his skills in most men, so
+                // too many letters ended on his nerve or his discipline.
+                let usual = super::usual::usual(w, p, f.now.0, a).unwrap_or(f.now.0);
+                seen.push((wt * (c - usual), a));
             }
         }
         if seen.is_empty() {

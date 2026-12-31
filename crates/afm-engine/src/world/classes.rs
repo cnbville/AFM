@@ -1,4 +1,4 @@
-//! Going to class: one attendance record a college man a term, rolled every
+//! Going to class: one attendance record a student a term, rolled every
 //! Monday for the week ahead (`week`) and read by everything that asks. His
 //! term's grades take what he missed (`grades::draw`), the academic adviser
 //! tells you of a class only when he really skipped it (`folk::building`),
@@ -33,15 +33,22 @@
 //!   or a punishment for skipping, as far as he listens to him, and his own
 //!   word that he'll go (`training::word`), as far as he keeps it.
 //!
-//! Every college team's men follow the same rule. High schools keep no
-//! record. The sizes are Claude's, proposed, not confirmed.
+//! - **High schoolers keep the same record** with their own numbers, in
+//!   their state's school year (`school`).
+//!
+//! Every team's men follow the same rule, yours and every other. The sizes
+//! are Claude's, proposed, not confirmed.
 
 pub mod heed;
+pub mod school;
 #[cfg(test)]
 mod tests;
 
+use std::collections::HashMap;
+
 use rayon::prelude::*;
 
+use super::folk::Team;
 use super::grades::{self, TERM_SWING, TermKind};
 use super::season::{key_normal, key_uniform};
 use super::{Person, Stage, World};
@@ -137,9 +144,45 @@ impl Going {
     }
 }
 
+/// His record at the level he is at: a college man's, or a high schooler's
+/// (`school`). `now` adds what a high schooler was last told.
+pub fn of(p: &Person) -> Option<Going> {
+    match p.stage {
+        Stage::HighSchool => p.cal.hs_going.open(),
+        _ => p.cal.going,
+    }
+}
+
 /// His record for a term, when there is one.
 pub fn in_term(p: &Person, season: i32, kind: TermKind) -> Option<Going> {
-    p.cal.going.filter(|g| i32::from(g.season) == season && g.kind == kind && g.days > 0)
+    of(p).filter(|g| i32::from(g.season) == season && g.kind == kind && g.days > 0)
+}
+
+/// The term in session for him today, at his school.
+pub fn term_now(w: &World, p: &Person) -> Option<(i32, TermKind)> {
+    match p.stage {
+        Stage::HighSchool => school::term_at(w, p.hs, w.today),
+        Stage::College => grades::term_on(w.today),
+        _ => None,
+    }
+}
+
+/// His record for the term in session, with what he was last told.
+pub fn now(w: &World, p: &Person) -> Option<Going> {
+    let (season, kind) = term_now(w, p)?;
+    let mut g = in_term(p, season, kind)?;
+    if p.stage == Stage::HighSchool {
+        let from = school::began(w, p.hs, season, kind);
+        g.told = w.folk.school_told.get(&p.player.id).filter(|t| t.on >= from && heed::stands(w, p, t)).copied();
+    }
+    Some(g)
+}
+
+/// Whether he skips enough for the academic staff to call it a problem: 15%
+/// of his days in college; in high school, where a tenth of the days makes
+/// a student chronically absent, 10%.
+pub fn a_lot(p: &Person, g: &Going) -> bool {
+    g.share() >= if p.stage == Stage::HighSchool { 0.1 } else { grades::CUTS_A_LOT }
 }
 
 /// The daily chance he skips.
@@ -165,27 +208,34 @@ pub(super) fn lately(p: &Person) -> f64 {
     (1.0 + (-f64::from(p.mood)).max(0.0)) * trouble
 }
 
-/// `pull` is what his coaches do to it (`heed::pull`), on a log scale; what
-/// home adds is past their reach.
-fn chance(p: &Person, home: f64, held: bool, pull: f64, term: u64) -> Chance {
-    let usual = USUAL * makeup(p) * if held { grades::HELD_LOST } else { 1.0 };
+/// `usual` is a man of his makeup's, and `pull` what his coaches do to it
+/// (`heed::pull`), on a log scale; what home adds is past their reach.
+fn chance(p: &Person, usual: f64, home: f64, held: bool, pull: f64, term: u64) -> Chance {
+    let usual = usual * if held { grades::HELD_LOST } else { 1.0 };
     let z = key_normal(term ^ (0xC1A6 << 8), u64::from(p.player.id));
     let this = (SPREAD * z - SPREAD * SPREAD / 2.0).same_exp();
     Chance { usual, now: clamp(usual * this * lately(p) * pull.same_exp() - HOME * home.min(0.0), 0.0, MOST) }
 }
 
-/// Monday: every college man's days of class for the week ahead.
+/// Monday: every student's days of class for the week ahead.
 pub(crate) fn week(w: &mut World, monday: Date) {
-    if let Some(k) = grades::session_on(monday) {
-        return summer(w, monday, k);
+    let homes = crate::training::hours::homes(w, monday);
+    let held = grades::held_ids(w);
+    // College summer school starts while some states' schools are still in.
+    match grades::session_on(monday) {
+        Some(k) => summer(w, monday, k, &homes),
+        None => college(w, monday, &homes, &held),
     }
+    school::week(w, monday, &homes, &held);
+}
+
+/// Every college man's.
+fn college(w: &mut World, monday: Date, homes: &HashMap<u32, f64>, held: &[u32]) {
     let on: Vec<u8> = (0..WEEK).filter(|&k| grades::term_on(monday.add(k.into())).is_some()).collect();
     let Some((season, kind)) = on.first().and_then(|&k| grades::term_on(monday.add(k.into()))) else { return };
     let seed = grades::term_seed(w, season, kind);
     let week = (monday.0 as u64 & 0xFFFF) << 8;
-    let homes = crate::training::hours::homes(w, monday);
     let sup = grades::supports(w);
-    let held = grades::held_ids(w);
     let firm = heed::Firm::all(w);
     let world: &World = w;
     let pulls: Vec<(f64, f64)> = world.people.par_iter().map(|p| heed::pull(world, &firm, p, monday)).collect();
@@ -216,7 +266,9 @@ pub(crate) fn week(w: &mut World, monday: Date) {
         g.pull = pull.0 as f32;
         g.owes = owes;
         p.cal.going = Some(g);
-        let (mut ch, mut at_hall) = (chance(p, home, held, pull.0, seed), chance(p, home, held, pull.1, seed));
+        let usual = USUAL * makeup(p);
+        let (mut ch, mut at_hall) =
+            (chance(p, usual, home, held, pull.0, seed), chance(p, usual, home, held, pull.1, seed));
         if grades::lost(p, grades::support_for(&sup, c, p), held, seed) {
             (ch.now, at_hall.now) = (STOPPED, STOPPED);
         }
@@ -254,7 +306,7 @@ const SKIPS: u64 = 0x00C1_A700;
 /// day or doesn't, and one who did goes to class or skips it as in any term,
 /// on the same record. A man who only has to make up hours or his GPA takes
 /// his classes as before (`grades::summer`) and keeps no record.
-fn summer(w: &mut World, monday: Date, k: u8) {
+fn summer(w: &mut World, monday: Date, k: u8, homes: &HashMap<u32, f64>) {
     let sworn = crate::training::word::summer_men(w, monday);
     if sworn.is_empty() {
         return;
@@ -262,7 +314,6 @@ fn summer(w: &mut World, monday: Date, k: u8) {
     let season = monday.year() - 1;
     let seed = grades::term_seed(w, season, TermKind::Summer);
     let week = (monday.0 as u64 & 0xFFFF) << 8;
-    let homes = crate::training::hours::homes(w, monday);
     let sup = grades::supports(w);
     let firm = heed::Firm::all(w);
     for i in sworn {
@@ -289,7 +340,7 @@ fn summer(w: &mut World, monday: Date, k: u8) {
             w.people[i].cal.going = Some(g);
             let p = &w.people[i];
             let home = homes.get(&p.player.id).copied().unwrap_or(0.0);
-            let mut ch = chance(p, home, false, f64::from(g.pull), seed);
+            let mut ch = chance(p, USUAL * makeup(p), home, false, f64::from(g.pull), seed);
             if grades::lost(p, sup.get(c).map_or(0.5, |s| s[0]), false, seed) {
                 ch.now = STOPPED;
             }
@@ -314,17 +365,27 @@ pub(super) fn summer_sessions(p: &Person, season: i32) -> u8 {
 }
 
 /// The share of their days of class a program's men have skipped this term,
-/// and the men at its level, for the Rules tab. None out of term.
-pub fn skipped(w: &World, college: usize) -> Option<(f64, f64)> {
-    let (season, kind) = grades::term_on(w.today)?;
-    let division = w.programs.get(college)?.division;
+/// and the men at its level (a high school's state), for the Rules tab.
+/// None out of term.
+pub fn skipped(w: &World, team: Team) -> Option<(f64, f64)> {
+    let (stage, (season, kind)) = match team {
+        Team::College(_) => (Stage::College, grades::term_on(w.today)?),
+        Team::High(h) => (Stage::HighSchool, school::term_at(w, h, w.today)?),
+        _ => return None,
+    };
+    // Its place, and the group it is read beside.
+    let place = |p: &Person| if stage == Stage::College { p.college } else { Some(p.hs) };
+    let group = |k: usize| match team {
+        Team::College(_) => w.programs.get(k).map(|x| x.division as usize),
+        _ => w.high_schools.get(k).map(|x| x.state),
+    };
+    let (Team::College(me) | Team::High(me)) = team else { return None };
+    let level = group(me)?;
     let (mut own, mut all) = ([0u32; 2], [0u32; 2]);
-    for p in w.people.iter().filter(|p| p.stage == Stage::College) {
-        let Some(c) = p.college.filter(|&c| w.programs.get(c).is_some_and(|x| x.division == division)) else {
-            continue;
-        };
+    for p in w.people.iter().filter(|p| p.stage == stage) {
+        let Some(c) = place(p).filter(|&c| group(c) == Some(level)) else { continue };
         let Some(g) = in_term(p, season, kind) else { continue };
-        for n in [Some(&mut all), (c == college).then_some(&mut own)].into_iter().flatten() {
+        for n in [Some(&mut all), (c == me).then_some(&mut own)].into_iter().flatten() {
             n[0] += u32::from(g.missed);
             n[1] += u32::from(g.days);
         }
@@ -343,8 +404,8 @@ pub(super) struct Class {
 }
 
 impl Class {
-    /// Nothing on the record: a summer term he only makes up hours in, a high
-    /// school's last courses, a save from before it.
+    /// Nothing on the record: a summer term he only makes up hours in, a save
+    /// from before it.
     pub(super) const NONE: Class = Class { cost: 0.0, swing: TERM_SWING };
 
     /// His record in a term of `days` days of class. The days not on it
@@ -354,12 +415,23 @@ impl Class {
         let days = days.max(1.0);
         let part = f64::from(g.days) / days;
         // How much of a term's swing his own ups and downs in class are.
-        let u = USUAL * makeup(p);
-        let spread = (SPREAD * SPREAD).same_exp() - 1.0;
-        let moves = COST * COST * (u * u * spread * part * part + u * (1.0 - u) * part / days);
+        let (each, u) = match p.stage {
+            Stage::HighSchool => (school::COST, school::usual(p, season, kind)),
+            _ => (COST, USUAL * makeup(p)),
+        };
+        let moves = school::moves(each, u, part, days);
         let swing = (TERM_SWING * TERM_SWING - moves).max(LEAST_SWING * LEAST_SWING).sqrt();
-        Class { cost: COST * f64::from(g.over) / days - f64::from(g.help), swing }
+        Class { cost: each * f64::from(g.over) / days - f64::from(g.help), swing }
     }
+}
+
+/// What a senior's last semester of high school did to its grades, once it
+/// is over: the courses his final transcript still waits for
+/// (`qualify::certify`).
+pub(super) fn last_semester(p: &Person) -> Class {
+    let season = p.class_of - 1;
+    let days = in_term(p, season, TermKind::Spring).map_or(0.0, |g| f64::from(g.days));
+    Class::of(p, season, TermKind::Spring, days)
 }
 
 /// How a day of his fell short in school.
@@ -375,7 +447,7 @@ pub enum Cut {
 
 /// What he skipped on day `d`.
 pub fn cut_on(p: &Person, d: Date) -> Option<Cut> {
-    let g = p.cal.going.filter(|_| p.stage == Stage::College)?;
+    let g = of(p).filter(|_| matches!(p.stage, Stage::College | Stage::HighSchool))?;
     let k = g.monday.days_to(d);
     if !(0..i32::from(WEEK)).contains(&k) {
         return None;
@@ -392,7 +464,7 @@ pub fn cut_on(p: &Person, d: Date) -> Option<Cut> {
 
 /// Days he skipped class or study hall this week, up to day `d`, and last.
 pub fn lately_cut(p: &Person, d: Date) -> u32 {
-    let Some(g) = p.cal.going else { return 0 };
+    let Some(g) = of(p) else { return 0 };
     let k = g.monday.days_to(d);
     if !(0..7).contains(&k) {
         return 0;
@@ -404,7 +476,7 @@ pub fn lately_cut(p: &Person, d: Date) -> u32 {
 /// `monday`, against a usual man's week: 1 on average, 0 for a man who was
 /// there. None outside a term.
 pub fn against_usual(p: &Person, monday: Date) -> (f64, f64) {
-    let (class, hall) = p.cal.going.map_or((0, 0), |g| g.in_week(monday));
-    let usual = USUAL * f64::from(WEEK);
+    let (class, hall) = of(p).map_or((0, 0), |g| g.in_week(monday));
+    let usual = f64::from(WEEK) * if p.stage == Stage::HighSchool { school::USUAL } else { USUAL };
     (f64::from(class.count_ones()) / usual, f64::from(hall.count_ones()) / usual)
 }

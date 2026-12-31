@@ -1,6 +1,6 @@
 # Gen 2 fine-tuning, round two: picks who never play, and ageing position by position
 
-2026-12-29/30, for Cain. Open development careers only. **Nothing in the game changed: the sizes below are proposed, not confirmed, and wait for his yes or no.** Round one: [gen2-fine-tuning.md](gen2-fine-tuning.md).
+2026-12-29/30, for Cain. Open development careers only. **Cain agreed to all five sizes on 2026-12-30 ("agreed"), and they are built** (`world/pro/mod.rs`, `HELD_PICKS`; `open_learning.rs`, `PRO_TILT`; `development.rs`, `OPEN_LATER_YEARS`; how it works in `docs/reference/how-it-works/nfl.md`, `development.md` and `open-development.md`). Round one: [gen2-fine-tuning.md](gen2-fine-tuning.md).
 
 Cain on round one's one size for all pros: only if it "differs per position, a good safety can hold up longer than a corner, a good Wr can hold up longer than a Running back. QB's could be cool till 40". He doubted that ageing was the real cause: teams may draft for places better men already hold, or the players aren't good enough when they leave college. So both were measured first.
 
@@ -70,6 +70,27 @@ The same worlds in the wider career tables (`check` on `young`):
 | ... safeties | 17 | 21 | 24 (within luck) |
 
 Late picks aren't pushed out: from pick 106 on nothing moves past luck.
+
+## The build, measured again
+
+The five sizes as built, on the same four worlds with one luck (203, 12 seasons, 2031 to 2037 read), beside the real NFL and the trial's own "today" and "proposed":
+
+| | Real | Today | Proposed | Built |
+| --- | --- | --- | --- | --- |
+| First-rounders who never start in five years | 7.3 | 17.6 | 10.4 | 10.9 |
+| ... quarterbacks | 14 | 33 | 17 | 23 (79 men) |
+| ... tackles | 3 | 25 | 9 | 11 |
+| First-rounders' share of the snaps as rookies | 60.5 | 47.4 | 55.8 | 57.5 |
+| Snaps by men of 31 and older: tackle | 15.3 | 27.1 | 14.7 | 14.0 |
+| ... guard and center | 13.8 | 22.3 | 14.3 | 15.0 |
+| ... corner | 7.2 | 11.1 | 8.4 | 7.7 |
+| ... tight end | 13.4 | 15.4 | 12.2 | 11.3 |
+| Starters back with their club a year later | 71.6 | 64.1 | not read here | 66.1 |
+| Undrafted men among the starters | 13.3 | 17.2 | 16.2 | 15.5 |
+| Average NFL man, overall | not known | 75.0 | 74.9 | 74.9 |
+| Points a team game, NFL | 23 | 23.7 | 23.5 | 23.3 |
+
+The other seven positions' snaps past 31 stay within 1 to 2 of 100 of today's. Tight end is again the lowest beside real: 2 of 100 under it, about what luck gives. The worlds were played before main's #1740, #1742, #1743 and #1747 came in; #1747 changes standard careers only. Runs: 52814451470, 52814454869, 52814458601 and 52814461815, read by 52865211506.
 
 ## What is left
 
