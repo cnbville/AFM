@@ -8728,5 +8728,6 @@ Completions, sacks, interceptions and yards a carry did not move at the NFL and 
 - Rushers still end too few screens. They run 2 to 3 yards deeper than real ones before they turn, and corners and safeties make the tackles instead.
 - A screen off a fake pays a back less than it should in the NFL (5.4 yards, real 7.4), and a college tight end a yard and a half more than an NFL one.
 - High school screens are still the longest: 9 yards to a back and 11 to 12 to a tight end. No open data says what real ones gain.
+- Seen on the way, not from screens: defenders who expect a pass save half a yard on it, a yard when that was built ("Defenses answer a repeated pass"), so slant-flat on two dropbacks in three gains +0.21 EPA a call in the NFL and hardly wears out (+0.28 on its first call, +0.18 from the 21st on; 600 games). It was +0.09, down to +0.05, on 24 December. The test's limit went from 0.5 to 0.3 yards.
 
 **Test:** `crates/afm-tools-tests/tests/screens.rs`, which now also holds how many are caught for nothing and how many go for 20.
