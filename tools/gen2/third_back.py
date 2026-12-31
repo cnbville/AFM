@@ -10,7 +10,7 @@ for a in sys.argv[3:]:
     try: c, p, f, m = mi.load(name, d)
     except Exception as e: print(name, "no", e); continue
     c["und"] = c["pick"] == 0
-    g = "std" if name.startswith("s") else "gen2"
+    g = {"s": "std", "b": "before", "n": "fixed"}[name[0]]
     c["arm"] = p["arm"] = g
     out.setdefault("c", []).append(c); out.setdefault("p", []).append(p)
 c, p = (pd.concat(out[k], ignore_index=True) for k in "cp")

@@ -138,7 +138,13 @@ jobs:
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/order.py $SEASONS $SEASONS "${pros[@]}" | tee risers.txt
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/young.py $SEASONS "${arms[@]}" | tee -a risers.txt
           elif [ "$CHECK" = misses ]; then
-            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/third_back.py $SEASONS "${arms[@]}" 2>&1 | tee risers.txt
+            new=(); for a in "${arms[@]}"; do [ "${a:0:1}" = n ] && new+=("$a"); done
+            py="$RUNNER_TEMP/py/bin/python -I tools/gen2" out="$RUNNER_TEMP/out"; mkdir -p "$out"
+            $py/third_back.py $SEASONS "${arms[@]}" > "$out/1" 2>&1 &
+            $py/undrafted_why.py $SEASONS "${new[@]}" > "$out/2" 2>&1 &
+            $py/misses.py $SEASONS "${new[@]}" > "$out/3" 2>&1 &
+            wait
+            cat "$out"/* | tee risers.txt
           elif [ "$CHECK" = playing ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/playing_time.py $SEASONS "${arms[@]}" | tee risers.txt
           else
