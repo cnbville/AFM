@@ -64,7 +64,7 @@ fn he_is_told_before_he_loses_credit() {
     };
     let (a, b) = (lost(&w, there), lost(&w, cut));
     println!("lost credit: {:.1}% of those there, {:.1}% of those not", 100.0 * a, 100.0 * b);
-    assert!(a < 0.03 && (0.03..0.45).contains(&b), "{a} {b}");
+    assert!(a < 0.01 && (0.01..0.2).contains(&b), "{a} {b}");
     let log = &w.log;
     assert!(log.hs_credit_let > 0 && log.hs_credit_lost > 0 && log.hs_credit_over >= log.hs_credit_lost, "{log:?}");
     let i = *cut.iter().find(|&&i| credit::owed(&w, w.people[i].player.id).is_some()).unwrap();
@@ -95,16 +95,20 @@ fn what_he_owes_follows_him() {
     // A spare elective costs him no diploma.
     w.folk.school_credit.insert(id, Credit::owing(0, 2));
     assert!(!credit::stays(&w, i) && credit::owed(&w, id).is_some());
-    // A course short can be taken in the summer, two can't.
+    // A course short can be taken in the summer, two can't, unless the
+    // staffs that want him have him win one back before June.
     let year = w.year + 1;
-    let tiers = |w: &World, owed: u8, d: Division| {
-        let ok = |&&i: &&usize| certify(&w.people[i], d, 0.5, owed, year, 9).tier == Eligibility::Qualifier;
+    let tiers = |w: &World, owed: u8, wanted: f64, d: Division| {
+        let ok = |&&i: &&usize| certify(&w.people[i], d, wanted, owed, year, 9).tier == Eligibility::Qualifier;
         team.iter().filter(ok).count() as f64 / team.len() as f64
     };
-    let (none, one, two) = (tiers(&w, 0, Division::FBS), tiers(&w, 1, Division::FBS), tiers(&w, 2, Division::FBS));
+    let (none, one, two) =
+        (tiers(&w, 0, 0.0, Division::FBS), tiers(&w, 1, 0.0, Division::FBS), tiers(&w, 2, 0.0, Division::FBS));
     println!("qualify at a 2.9: {none:.2} owing nothing, {one:.2} a course, {two:.2} two");
-    assert!(none > 0.95 && one > 0.75 && one < none && two == 0.0, "{none} {one} {two}");
-    assert_eq!(tiers(&w, 2, Division::D3), 0.0, "no diploma, no college");
+    assert!(none > 0.9 && one > 0.6 && one < none && two == 0.0, "{none} {one} {two}");
+    let wanted = tiers(&w, 2, 0.5, Division::FBS);
+    assert!((0.4..0.9).contains(&wanted), "{wanted}");
+    assert_eq!(tiers(&w, 2, 0.0, Division::D3), 0.0, "no diploma, no college");
 }
 
 /// The summer: a class taken again, passed about as often as real credit
