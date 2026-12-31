@@ -2080,8 +2080,8 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
     let g = super::guide::program_guidelines(w, prog);
     super::guide::apply(w, &mut team, g, oc_call.or(head), dc_call.or(head));
     team.give_orders(division_level(prog.division));
-    // Your chart and your week's plan; the interim's games are his staff's.
-    if w.seat_program(prog.id) && w.seat_interim().is_none() {
+    // Your chart and your week's plan; another man's games are his staff's.
+    if w.seat_program(prog.id) && w.seat_acting().is_none() {
         team.order = w.seat_order();
         crate::training::seat::prepare(w, &mut team);
     }

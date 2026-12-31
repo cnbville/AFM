@@ -4,9 +4,12 @@
 //!
 //! - **Games, not weeks.** It counts his team's games as they are played,
 //!   from the season's first one: a late August opener counts and an open
-//!   week doesn't. The stand-in has the team from the week of the first game
-//!   he misses to the last (since June 2024 the NCAA's cover the days
-//!   between games too).
+//!   week doesn't. The stand-in has the team only on the days the ban holds
+//!   (`bars`): from the first game he misses to the last (since January 2024
+//!   the NCAA's cover the days between games too), game days only for a
+//!   conference's. Before and between them the man is at work.
+//! - **A stand-in is no interim hire.** He is on `Program::sideline` like
+//!   one, so anything that means an interim hire asks `interim_hire`.
 //! - **It is the man's.** One who is no college head coach when the season
 //!   comes still owes it: it waits for the first season he is, as long as
 //!   the ruling runs (`last_season`), at whatever school. The NCAA writes it
@@ -81,8 +84,6 @@ const CONFERENCE_GAMES: usize = 3;
 const CONFERENCE_SURE: f64 = 0.5;
 /// The days an AI head coach holds out against the Commission.
 const HOLDS_OUT: (i32, i32) = (7, 28);
-/// The stand-in has the team this many days before the first game missed.
-const WEEK_OF: i32 = 6;
 /// A man who sat this many games of a season sat it out: a short schedule
 /// owes nothing more.
 const WHOLE_SEASON: u8 = 10;
@@ -146,19 +147,21 @@ fn game_days(w: &World, p: usize, season: i32) -> Vec<Date> {
     v
 }
 
-/// Whether he is out today: his team's season is on, the week of the first
-/// game he misses has come, and he hasn't sat them all.
+/// Whether he is out today: his team's season is on, the ban has begun and
+/// he hasn't sat it all. A conference's holds its game days only (`bars`).
+/// With no game of it on file yet, from September 1.
 fn runs(w: &World, s: &Sits) -> bool {
     let Some(cs) = w.college.as_ref().filter(|cs| cs.started && !cs.finished && cs.year == s.season) else {
         return false;
     };
-    s.served < s.games
-        && match s.from {
-            Some(d) => w.today >= d,
-            None => game_days(w, s.at, cs.year)
-                .first()
-                .map_or(w.today >= Date::ymd(cs.year, 9, 1), |d| w.today >= d.add(-WEEK_OF)),
-        }
+    if s.served >= s.games {
+        return false;
+    }
+    match game_days(w, s.at, cs.year).into_iter().find(|&d| s.from.is_none_or(|f| d >= f)) {
+        Some(_) if s.by == By::Conference => bars(w, s, w.today),
+        Some(first) => w.today >= first,
+        None => w.today >= s.from.unwrap_or(Date::ymd(cs.year, 9, 1)),
+    }
 }
 
 /// Whether day `d` is one he is barred from the job on: from 12:01 a.m. of
@@ -199,6 +202,12 @@ pub(crate) fn today(w: &World) -> Vec<Sits> {
 pub(crate) fn stands_in(w: &World, p: usize, i: usize) -> bool {
     w.programs[p].head_coach.is_some_and(|h| h != i)
         && w.college.as_ref().is_some_and(|cs| of_season(w, cs.year).iter().any(|s| s.at == p && s.interim == Some(i)))
+}
+
+/// The interim hired to a program's sideline: a suspension's stand-in is
+/// none.
+pub(crate) fn interim_hire(w: &World, p: usize) -> Option<usize> {
+    w.programs[p].sideline.filter(|&i| !stands_in(w, p, i))
 }
 
 // --- When ----------------------------------------------------------------------------------
@@ -260,11 +269,31 @@ pub fn holds(w: &World, c: &Case, p: &Penalty) -> bool {
 
 // --- Serving it -----------------------------------------------------------------------------
 
-/// The day's part: each suspension that has begun puts its stand-in on the
-/// sideline, and the conferences act.
+/// The day's part: the conferences act, and the sidelines follow.
 pub(crate) fn day(w: &mut World) {
     conference_step(w);
+    seat(w);
+}
+
+/// Puts each stand-in on the sideline on the days the ban holds, and takes
+/// him off it on the others. Read at dawn, before any kickoff, and again
+/// with the day's part.
+pub(crate) fn seat(w: &mut World) {
+    let Some(season) = w.college.as_ref().map(|cs| cs.year) else { return };
+    for s in of_season(w, season) {
+        if s.interim.is_some() {
+            back(w, s.at, s.interim);
+        }
+    }
     seat_stand_ins(w);
+}
+
+/// The stand-in steps off a program's sideline: the head coach is back, and
+/// so are your chart and your plan.
+fn release(w: &mut World, p: usize) {
+    if w.programs[p].sideline.take().is_some() && w.seat_program(p) {
+        w.refresh_seat_team();
+    }
 }
 
 fn seat_stand_ins(w: &mut World) {
@@ -314,7 +343,7 @@ pub(crate) fn played(w: &mut World, teams: &[usize]) {
 /// The stand-in `i` steps back once no suspension of the head coach's runs.
 fn back(w: &mut World, p: usize, i: Option<usize>) {
     if w.programs[p].head_coach.is_some() && w.programs[p].sideline == i && !today(w).iter().any(|s| s.at == p) {
-        w.programs[p].sideline = None;
+        release(w, p);
     }
 }
 

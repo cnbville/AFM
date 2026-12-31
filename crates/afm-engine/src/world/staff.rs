@@ -3603,7 +3603,8 @@ pub(crate) fn in_season_firings(w: &mut World) {
     let mut fired = Vec::new();
     for p in 0..w.programs.len() {
         let prog = &w.programs[p];
-        if prog.sideline.is_some() {
+        // A suspended man's program has its head coach: he can be let go.
+        if super::infractions::suspension::interim_hire(w, p).is_some() {
             continue;
         }
         // Every level fires in season now (realism audit item 8), the

@@ -518,7 +518,7 @@ pub(crate) fn college_week(w: &mut World) {
     let mut cooled = Vec::new();
     for p in 0..w.programs.len() {
         let prog = &w.programs[p];
-        if prog.sideline.is_some() {
+        if crate::world::infractions::suspension::interim_hire(w, p).is_some() {
             continue;
         }
         let Some(c) = prog.head_coach else { continue };
