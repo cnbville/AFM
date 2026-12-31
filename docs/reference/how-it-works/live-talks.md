@@ -1,10 +1,10 @@
 # Live talks: how it works today
 
-A pay cut asked for in a talk, as an offer on the deal he has (`persona/negotiate/pay_cut.rs`, the ear's `less_pay`, the mind's `less_pay`) over main 6b4fbc5 on 2026-12-30, before it merged.
-
 His word on summer school (`asks::work_word`, `word::no_summer`, `WORK_WORD_RULE`) over main 05f7eee4 on 2026-12-30, before it merged.
 
 His word on going to class, a tutor and study hall (`asks::work_word`, `WORK_WORD_RULE`) over main 2844009a on 2026-12-29, before it merged.
+
+A pay cut asked for in a talk, as an offer on the deal he has (`persona/negotiate/pay_cut.rs`, the ear's `less_pay`, the mind's `less_pay`) over main 6b4fbc5 on 2026-12-30, before it merged.
 
 A coach's review of an even year (`persona/review.rs`, `EVEN`, `place`) over main da6bfe34 on 2026-12-27, before it merged.
 

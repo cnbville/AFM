@@ -555,7 +555,6 @@ fn ai_week(w: &mut World, d: Date) {
         let p = &mut w.people[i];
         p.mood = (p.mood - 0.05 * resp.severity() as f32 / 3.0).max(-1.0);
         if kind.school()
-            && level == Level::College
             && let Some(c) = t.head_coach(w)
         {
             heed::told(w, id, resp.severity(), c);
@@ -674,8 +673,8 @@ fn team_week(w: &World, t: Team, d: Date, seat: Option<Team>, year: i32) -> Vec<
 }
 
 /// Which rule a man broke in the week before Monday `d`: by how strict the
-/// book is on each (strict rules catch more). In college class and study
-/// hall come from his attendance record (`world::classes`): only a man who
+/// book is on each (strict rules catch more). Class and study hall come
+/// from his attendance record (`world::classes`): only a man who
 /// skipped them broke those, the more the likelier. None when nothing in the
 /// book fits him.
 pub(crate) fn which(p: &Person, level: Level, kinds: &[(RuleKind, u8)], d: Date, u: f32) -> Option<RuleKind> {
@@ -683,8 +682,8 @@ pub(crate) fn which(p: &Person, level: Level, kinds: &[(RuleKind, u8)], d: Date,
     let weight = |&(k, s): &(RuleKind, u8)| {
         f32::from(s)
             * match k {
-                RuleKind::Class if level == Level::College => class as f32,
-                RuleKind::StudyHall if level == Level::College => hall as f32,
+                RuleKind::Class if level != Level::Nfl => class as f32,
+                RuleKind::StudyHall if level != Level::Nfl => hall as f32,
                 _ => 1.0,
             }
     };
@@ -1398,7 +1397,6 @@ pub(crate) fn carry_out(
             let (date, kind) = (w.today, *kind);
             // Back to class, as far as he listens (`classes::heed`).
             if kind.school()
-                && level == Level::College
                 && let Some(by) = ruler
             {
                 heed::told(w, id, resp.severity(), by);
