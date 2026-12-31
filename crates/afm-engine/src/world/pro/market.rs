@@ -370,7 +370,7 @@ fn top_grade(list: &[f64], read: f64) -> Option<f64> {
 /// receivers alike); quarterbacks flat near the top (12th still 0.90 of the
 /// top five), then a cliff to the bridge starters and backups.
 /// Proposed, not confirmed.
-fn ladder_share(pos: Position, s: f64) -> f64 {
+fn ladder_points(pos: Position) -> &'static [(f64, f64)] {
     const GENERAL: [(f64, f64); 9] = [
         (0.0, 1.15),
         (0.06, 1.0),
@@ -384,7 +384,11 @@ fn ladder_share(pos: Position, s: f64) -> f64 {
     ];
     const QB: [(f64, f64); 8] =
         [(0.0, 1.12), (0.1, 1.0), (0.375, 0.9), (0.5, 0.6), (0.75, 0.3), (1.0, 0.13), (1.5, 0.05), (2.0, 0.0)];
-    let pts: &[(f64, f64)] = if pos == Position::QB { &QB } else { &GENERAL };
+    if pos == Position::QB { &QB } else { &GENERAL }
+}
+
+fn ladder_share(pos: Position, s: f64) -> f64 {
+    let pts = ladder_points(pos);
     let s = s.max(0.0);
     for k in 1..pts.len() {
         let (s1, f1) = pts[k];
@@ -438,11 +442,61 @@ pub(crate) fn set_ladders(w: &mut World) {
     w.market.teams = super::super::franchise::active_teams_in(w, year).len();
 }
 
+/// The ranks, over the starting places at a position across the league, that
+/// `rank_pay` reads the real pay at.
+const RANKS: [f64; 11] = [0.06, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 1.0, 1.25, 1.5, 2.0];
+
+/// What the man at each of `RANKS` earns a year at his own position, as a
+/// share of the five best paid there: every veteran deal on the books in
+/// 2022 to 2025 (`data/real-world/nfl_pay_ladders.json`).
+fn rank_pay(pos: Position) -> Option<[f64; 11]> {
+    Some(match pos {
+        Position::QB => [1.0, 0.96, 0.87, 0.75, 0.56, 0.23, 0.13, 0.07, 0.04, 0.02, 0.01],
+        Position::RB => [1.0, 0.86, 0.67, 0.49, 0.37, 0.27, 0.20, 0.14, 0.10, 0.08, 0.07],
+        Position::WR => [1.0, 0.76, 0.53, 0.28, 0.13, 0.07, 0.05, 0.04, 0.03, 0.03, 0.01],
+        Position::TE => [1.0, 0.92, 0.81, 0.61, 0.47, 0.37, 0.26, 0.16, 0.09, 0.08, 0.06],
+        Position::OT => [1.0, 0.82, 0.72, 0.57, 0.35, 0.20, 0.11, 0.05, 0.04, 0.03, 0.01],
+        Position::IOL => [1.0, 0.76, 0.49, 0.30, 0.18, 0.11, 0.07, 0.05, 0.04, 0.01, 0.01],
+        Position::EDGE => [1.0, 0.76, 0.57, 0.46, 0.31, 0.20, 0.15, 0.06, 0.03, 0.02, 0.01],
+        Position::DT => [1.0, 0.81, 0.63, 0.46, 0.38, 0.27, 0.20, 0.11, 0.07, 0.05, 0.04],
+        Position::LB => [1.0, 0.64, 0.46, 0.33, 0.25, 0.17, 0.13, 0.07, 0.06, 0.05, 0.01],
+        Position::CB => [1.0, 0.83, 0.61, 0.44, 0.31, 0.20, 0.15, 0.08, 0.06, 0.05, 0.04],
+        Position::S => [1.0, 0.79, 0.52, 0.34, 0.20, 0.15, 0.11, 0.06, 0.05, 0.01, 0.01],
+        _ => return None,
+    })
+}
+
+/// The share of the cap a man of this market grade costs a year at his
+/// position before his age. The grade is a rank (`market_grade`), and the
+/// rank reads what the man there really earns at his own position
+/// (`rank_pay`). Before, one ladder read off the edge rushers priced every
+/// position, so the 48th receiver of 96 starters cost 36% of the top five's
+/// pay (real 13%) and a middling guard or safety about twice his real price:
+/// clubs spent their room on the first few and the rest had no club by the
+/// draft (`docs/trials/middling-starters.md`). From a grade of 90 his edge
+/// over the best sets it (`top_grade`). A Gen 2 career keeps the old curve.
+pub(crate) fn going_share(w: &World, year: i32, pos: Position, grade: f64) -> f64 {
+    let top = top5(w, year, pos);
+    let by_grade = money::market_share(top, grade);
+    if w.open_development() || grade >= 90.0 {
+        return by_grade;
+    }
+    let Some(pay) = rank_pay(pos) else { return by_grade };
+    let pts = ladder_points(pos);
+    let f = ((grade - 66.0) / 24.0).max(0.0).same_powf(1.6);
+    let k = (1..pts.len()).find(|&k| f >= pts[k].1).unwrap_or(pts.len() - 1);
+    let ((s0, f0), (s1, f1)) = (pts[k - 1], pts[k]);
+    let s = s0 + (s1 - s0) * ((f0 - f) / (f0 - f1).max(1e-9)).clamp(0.0, 1.0);
+    let k = (1..RANKS.len() - 1).find(|&k| s <= RANKS[k]).unwrap_or(RANKS.len() - 1);
+    let x = ((s - RANKS[k - 1]) / (RANKS[k] - RANKS[k - 1])).clamp(0.0, 1.0);
+    (top * (pay[k - 1] + (pay[k] - pay[k - 1]) * x)).max(0.004)
+}
+
 /// What a veteran of this grade costs a year on the open market at his age
 /// (no record limit: realism audit item 4).
 pub(crate) fn market_price(w: &World, pos: Position, view: f64, credited: u32, age: u32) -> f64 {
     let year = w.year;
-    let price = money::price_cap(year) * money::market_share(top5(w, year, pos), view);
+    let price = money::price_cap(year) * going_share(w, year, pos, view);
     (price * decline(pos, age)).max(money::minimum(year, credited))
 }
 
@@ -1321,11 +1375,18 @@ fn offer_with(
             room >= bill && room - super::late::class_money(w, t, cap_year) >= bill
         }
     };
-    let mut bill = committed + first_hit(w, i, &offer, cap_year);
+    let hit = first_hit(w, i, &offer, cap_year);
+    let pushed = |hit: f64| pushed_off(w, t, i, hit, cap_year);
+    let mut bill = committed + hit - pushed(hit);
     // Most of a long deal lands in its later years, so a club looks at next
     // year's books too before it writes one (`next_year_left`).
     let habit = o.gm.restructures;
-    let later = |o: &Offer, habit: f64| next_hit(w, i, o, cap_year) <= next_year_left(w, t, i, habit, cap_year);
+    let later = |o: &Offer, habit: f64| {
+        let next = next_hit(w, i, o, cap_year);
+        // A deal for this season alone takes nothing of next year's.
+        (next <= 0.0 && !w.open_development())
+            || next <= next_year_left(w, t, i, habit, cap_year) + place_kept(w, t, i, habit, cap_year)
+    };
     let mut ahead_fits = later(&offer, habit);
     if !(fits(bill) && ahead_fits)
         && years >= 2
@@ -1339,7 +1400,7 @@ fn offer_with(
             // A man it can't replace is worth filling next year's books for.
             ahead_fits = later(&lean, 1.0);
             offer = lean;
-            bill = committed + k.cap_hit(cap_year);
+            bill = committed + k.cap_hit(cap_year) - pushed(k.cap_hit(cap_year));
         }
     }
     let fits = fits(bill);
@@ -1463,6 +1524,38 @@ fn next_year_left(w: &World, t: usize, i: usize, habit: f64, start: i32) -> f64 
         return f64::INFINITY;
     }
     next_books_limit(w, t, habit) - payroll(w, t, next) - agreed(w, t, next) + word_with(w, t, i, next)
+}
+
+/// The part of a new deal's first-year hit that costs club `t` nothing: only
+/// its 51 biggest hits count until the first game (`pro::payroll_after`), so
+/// a man who comes in among them pushes the 51st off the count. Before, each
+/// offer was read a minimum deal too dear, a third of a lower starter's
+/// price. A man the club has agreed with already is in its books both ways.
+pub(crate) fn pushed_off(w: &World, t: usize, i: usize, hit: f64, year: i32) -> f64 {
+    if w.open_development() || w.market.pending.iter().any(|p| p.person == i && p.offer.team == t) {
+        return 0.0;
+    }
+    let mut hits: Vec<f64> =
+        w.market.pending.iter().filter(|p| p.offer.team == t).map(|p| agreed_hit(w, p, year)).collect();
+    let (gone, inn, _) = super::handshake::books(w, t, year).unwrap_or_default();
+    hits.extend(inn);
+    let before = super::payroll_after(w, t, year, &gone, &hits);
+    hits.push(hit);
+    hit - (super::payroll_after(w, t, year, &gone, &hits) - before)
+}
+
+/// The minimum deals next year's books already hold (`next_books_limit`) for
+/// the places man `i` and the men club `t` has agreed with take: a man under
+/// contract next year fills one of the open places, so its minimum isn't
+/// needed beside his own hit.
+fn place_kept(w: &World, t: usize, i: usize, habit: f64, start: i32) -> f64 {
+    let next = w.year + 1;
+    if w.open_development() || start != w.year || !money::capped(next) {
+        return 0.0;
+    }
+    let coming = w.market.pending.iter().filter(|p| p.offer.team == t && p.person != i && p.offer.years >= 2).count();
+    let open = super::open_places(w, t, next).min(coming + 1);
+    open as f64 * money::minimum(next, 0) * (1.0 - habit.clamp(0.0, 1.0))
 }
 
 /// The places a club keeps open for its draft class and its undrafted
@@ -1939,11 +2032,15 @@ fn bid_up(
             }
             // His first year's share of the price stays about the same as
             // the price climbs.
-            let share = first_hit(w, i, o, year) / o.apy;
+            let hit = first_hit(w, i, o, year);
+            let share = hit / o.apy;
+            let free = free + pushed_off(w, o.team, i, hit, year);
             let room = (free + back) / share;
             let next = next_hit(w, i, o, year) / o.apy;
             let habit = w.clubs[o.team].office.gm.restructures;
-            let later = if next > 0.0 { next_year_left(w, o.team, i, habit, year) / next } else { f64::INFINITY };
+            let kept = place_kept(w, o.team, i, habit, year);
+            let later =
+                if next > 0.0 { (next_year_left(w, o.team, i, habit, year) + kept) / next } else { f64::INFINITY };
             let room = room.min(later);
             (*o, bid(w, o.team, i, ideal, year).1.min(room))
         })

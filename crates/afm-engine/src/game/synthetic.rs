@@ -236,7 +236,7 @@ pub fn finish_team(
     let mut staff = staff;
     staff.guide = super::guide::draw(
         &mut Rng::new(seed ^ 0x6A1D_E5E7),
-        level != Level::NFL,
+        super::tables::Book::of(level),
         staff.off_scheme,
         staff.shell,
         staff.defense.aggressiveness,

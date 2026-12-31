@@ -226,7 +226,6 @@ pub(super) fn view(w: &World) -> Reply {
     let g = if is_head { w.plans.guide } else { s.team.staff.guide };
     let st = &s.team.staff;
     let g = flexbone_wish(g, st.off_scheme);
-    let college = !matches!(s.level, Cal::Nfl | Cal::Other);
     // When a system change goes in: a high school's at summer camp.
     let install_at = if s.level == Cal::HighSchool { "summer camp" } else { "the spring install" };
     let (oc, dc) = plans::callers(w);
@@ -592,7 +591,13 @@ pub(super) fn view(w: &World) -> Reply {
         // The league's book leans too (the other leagues throw more or less
         // than the NFL's habits say).
         let lean = plans::book_lean(w);
-        let own = 1.0 - (guide::habit_pass(college, st.off_scheme, st.offense.aggressiveness) + lean).clamp(0.05, 0.95);
+        let own = 1.0
+            - (guide::habit_pass(
+                afm_engine::world::guide::calls_of(s.level),
+                st.off_scheme,
+                st.offense.aggressiveness,
+            ) + lean)
+                .clamp(0.05, 0.95);
         let want = g.run.to;
         let k = g.run.pull().map_or(0.0, |x| x.1);
         let expect = want.map_or(own, |t| guide::expected(own, t, k));
