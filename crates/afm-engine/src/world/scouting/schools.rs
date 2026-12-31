@@ -938,7 +938,7 @@ fn strangers(w: &World, t: usize, school: usize) -> Vec<usize> {
 }
 
 /// The skill that stands out most in a man to an eye that sees this kind of
-/// look, over the level's mark: how far, and which. Each skill is read with
+/// look, over the usual man in the draft at his position: how far, and which. Each skill is read with
 /// that eye's own miss, as a look reads it.
 fn stands_out(w: &World, i: usize, kind: Kind, eye: f64, salt: u64, notice: bool) -> Option<(f64, Attr)> {
     let p = &w.people[i];
@@ -962,7 +962,7 @@ fn stands_out(w: &World, i: usize, kind: Kind, eye: f64, salt: u64, notice: bool
         .max_by(|x, y| x.0.same_cmp(&y.0).then(y.1.index().cmp(&x.1.index())))
 }
 
-/// How far over the level's mark a skill has to be to turn your head: a
+/// How far over the usual draft prospect's a skill has to be to turn your head: a
 /// standout there (`words::band_at`).
 const STANDOUT: f64 = 8.4;
 /// And for a coach to bring him up: good there.

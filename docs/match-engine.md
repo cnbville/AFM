@@ -396,7 +396,7 @@ Raichel put both in the fix list for the section 6 build (2026-10-19 17:13). Che
 
 Game day (section 9, `docs/design/game-day.md`) needs a game that stops between snaps for your call. The screens' side is in `docs/game.md`, "Game day".
 
-- **A game that pauses (`game/live.rs`, `LiveGame`).** `play_game_ctl` is the same loop as `play_game` with a `Control`: your team, your settings (which snaps stop, the clock), your answers keyed by the number of the point they answered, and your week's work (`Prep`). At a point that stops for you the game records what the staff would do (the call and why, the next choices from the same box, the analytics numbers, the replay assistant's word) and pauses. Answering replays the game from kickoff with every answer so far, about 35 ms for a whole NFL game, so a pause holds no half-played state and a save keeps only the seed and the answers. Points before the latest answer never stop again, so changing the settings mid-game doesn't move an answered snap.
+- **A game that pauses (`game/live.rs`, `LiveGame`).** `play_game_ctl` is the same loop as `play_game` with a `Control`: your team, your settings (which snaps stop, the clock), your answers keyed by the number of the point they answered, and your week's work (`Prep`). At a point that stops for you the game records what the staff would do (the call and why, the next choices from the same box, the analytics numbers, the replay assistant's word) and pauses. Answering replays the game from kickoff with every answer so far, about 35 ms for a whole NFL game, so a pause holds no half-played state and a save keeps only the seed and the answers. Points before the latest answer never stop again, so changing the settings mid-game doesn't move an answered snap. Your answer goes in where the last run stopped (`LiveGame::stands`), so each answer plays the game from the kickoff once, not twice, with the same results (2026-12-31; a setting changed since then plays up to the stop again first; test `an_answer_goes_in_where_the_game_waits`).
 - **Identical when the staff calls it.** With every answer "the staff's", a paused game gives the same result as the one-loop game, play for play (`tests/live_game.rs`; the career test `afm-game/tests/gameday.rs` checks the day keeps the game the morning built). Your options (the next choices, the plays for a go on 4th down) are drawn on their own streams, so offering them changes nothing.
 - **Your calls.** A call you pick replaces the staff's; a play off the week's sheet is less practiced (bust chance as for a play with 0.35 less install). Your 4th-down chart and two-point chart decide your team's choices on the snaps that don't stop for you; the AI coaches keep their own judgment.
 - **Officials who make mistakes (G2).** Each play can be a close call (a catch at the sideline, a fumble or down by contact, the ball across the goal line, the spot against the line to gain, an interception or a trapped ball). A crew of average eye gets 16% of close calls wrong (`WRONG_SHARE`); each crew's eye is drawn per game (0.7 sharp to 1.4 poor) on the officials' own stream, so no other draw moves. A wrong ruling stands unless replay sees it and the video is clear (78%, `EVIDENCE`). Replay by level and era (`Replay::of`): NFL coach's challenges from 1999 (two, a third from 2004 when both win; a lost one costs a timeout), the booth on scoring plays (2011) and turnovers (2012) and inside two minutes, replay assist from 2023; college booth reviews of any play from 2006 and one coach's challenge; high school none. AI coaches challenge by their replay assistant's read and the stakes. The replay assistant reads a wrong ruling right clamp(0.80 + 0.025 × (game management - the level's typical head coach's, `coach_norm`), 0.55, 0.92) of the time (minor bug 140: read against 10, NFL staffs sat at the cap, threw only on sure things, 0.29 challenges a game won 54%), and says "throw it" on a right one about a third as often as he misses. Measured over 1,000 NFL games (`match_check nfl 1000 7`): 0.89 wrong rulings a game (target about 0.8), 0.38 coach's challenges a game won 38% (real 2024: 0.47 a game, 50 of 133 won), 0.85 booth reviews a game with 56% reversed (real about 0.7, a little over half), 0.28 wrong rulings left standing; most close calls are catches, then goal-line rulings, spots, fumbles and interceptions. The challenges run a little rare and the booth a little busy: proposed, not confirmed. Each close call is kept on its play record (`Officiating`) for the game page.
@@ -8602,6 +8602,56 @@ The level's own numbers were held with what every passer shares: when he gives i
 
 **Tests:** `crates/afm-engine/src/tests/red_zone.rs`. **Tool:** `safety_check <nfl|fbs|fcs|hs> [games] [seed]`, how deep safeties and corners stand and come. **Real numbers:** `data/real-world/red_zone.json` (`scripts/red_zone.py`).
 
+## High school teams run the ball (2026-12-31)
+
+The question: high school passers were sacked 1.8 to 1.9 times a team game, real 1.08. Every size below is proposed, not confirmed.
+
+**What the 1.08 counted.** On MaxPreps a sack is only on the defense's sheet, and the read (`hs_games.json`) took an empty box as no sacks. One school in five types in no defense at all. The same seeded teams read again, with how much of each defense was kept (`data/real-world/hs_sacks.json`):
+
+| The defense opposite | Team games | Sacked a game | 95% | Of throws and sacks |
+|---|---|---|---|---|
+| Every line | 227 | 1.13 | 0.90 to 1.38 | 5.8% |
+| Typed in nothing | 48 | 0.00 | | |
+| Tackles on 7 plays in 10 or more | 173 | 1.49 | 1.20 to 1.80 | 7.5% |
+| Tackles on 9 in 10, losses kept | 160 | **1.59** | 1.28 to 1.93 | 7.9% |
+
+So the rush was never twice too good: the engine's passers went down on 7.4% of throws and sacks. They threw too often.
+
+**The cause.** High school coaches called from the college pass table, since there is no high school play-by-play to build one from. Counted as MaxPreps counts them, 41.9% of plays were passes, real 36.3%.
+
+**The fix.**
+
+- `SCHOOL_LEAN` (`game/tables.rs`): a high school coach's odds of a pass sit 0.4 (log odds) under the college table's on every down, distance, score and clock. The defense's guess, the groups on the field and the film read the same table, so everybody expects the same game.
+- `guide::usual_pass`: a high school caller's own habit is 41% called passes, where it was college's 50%, so a head coach's run or pass guideline and the Identity screen measure from the right place. AI high school head coaches may ask for up to 74% runs (`most_run`; 65% before).
+- `Memory::prepare`: a high school defense starts its week expecting a high school offense, not the NFL's 58% passes.
+
+**Whole games** (12 test leagues of 1,000 games, `docs/engine-baseline.md`; the same seeds; before is main with the red zones of the same night, its shares from the build just before them):
+
+| A team game | Before | Now | Real | Winners now | Real | Losers now | Real |
+|---|---|---|---|---|---|---|---|
+| Passes, of all plays | 41.9% | 36.0% | 36.3% | 32.5% | 32.6% | 39.7% | 40.0% |
+| Passes | 22.1 | 18.5 | 16.6 | | | | |
+| Sacked | 1.86 | 1.56 | 1.59 | 0.89 | 1.10 | 2.24 | 2.06 |
+| Plays | 51.9 | 50.6 | 45.8 | 52.3 | 46.0 | 50.7 | 45.7 |
+| Yards a carry, sacks in | 5.47 | 5.55 | 5.99 | 6.63 | 7.49 | 4.29 | 4.30 |
+| Points | 23.8 | 22.9 | 25.2 | 32.5 | 39.4 | 13.2 | 13.4 |
+
+- One lean lands the winners' and the losers' share both, which it wasn't fitted to.
+- **It costs 0.9 points a game**: fewer passes stop the clock less, so there are 0.4 fewer drives, and points a drive hold (2.52 to 2.53). The losers now score what real ones do. What is missing is the winners', who don't pull away as real ones do.
+- The NFL, FBS and FCS play every game the same (the same games on both builds, every number equal).
+
+**Tried and not built.** Going for it more on fourth down (points a game moved 0.1 at most).
+
+**Fitted again:** high school's expected pass model (`XPASS`) and what the usual high school man does on the field (`job_mix.csv`; `AFM_LEVEL=HS job_mix fit` reads one level and keeps the others).
+
+**Left.**
+
+- High school winners score 32.5 points a game, real 39: 0.62 points a play against 0.86.
+- A tenth too many plays, half again as many punts and about four times the field goals tried (1.00, MaxPreps 0.23).
+- Picks on 2.7% of high school passes, MaxPreps 3.9%.
+
+**Tests:** `college_third_down`. **Real numbers:** `data/real-world/scripts/hs_sacks.py`.
+
 ## Throws near the goal (2026-12-31)
 
 **The gap.** College passes from the 6 to the 20 were caught 6 to 8 times in 100 too often. Real passers miss more there, leave the pocket more and throw more balls away.
@@ -8629,20 +8679,20 @@ FBS passers leave the pocket on 22.9, 19.5, 15.4 and 15.7% of those dropbacks (1
 
 **A better quarterback gets more out of it.** With his accuracy and Decisions 12 points up or down, a college passer's throws from the 6 to the 15 are caught 54.9 against 50.5% of the time, and 29.1 against 23.5% of them are touchdowns.
 
-**Whole games** (the same test leagues of 1,000 games on both builds, six a level and three at high school):
+**Whole games** (the same test leagues of 1,000 games on both builds, six a level; high school on top of the run lane above):
 
 | A team game | NFL before | Now | Real | FBS before | Now | Real | FCS before | Now | Real | HS before | Now | Real |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Red zone trips that end in a touchdown | 59.0% | 57.3% | 56.2% | 64.8% | 63.2% | 61.1% | 63.3% | 61.4% | 60.8% | 65.7% | 65.2% |  |
-| Red zone trips | 3.15 | 3.14 | 3.28 | 3.66 | 3.67 | 3.53 | 3.79 | 3.77 | 3.42 | 3.29 | 3.31 |  |
-| Field goals tried | 1.96 | 2.02 | 1.97 | 1.49 | 1.54 | 1.58 | 1.55 | 1.61 |  | 1.04 | 1.06 |  |
-| Points | 22.8 | 22.4 | 22.5 | 27.1 | 26.7 | 27.0 | 26.9 | 26.5 | 26.3 | 23.1 | 23.4 | 25.2 |
-| Touchdown passes | 1.47 | 1.43 | 1.46 | 1.62 | 1.60 | 1.57 | 1.55 | 1.50 | 1.58 | 1.27 | 1.30 |  |
-| Touchdown runs | 0.87 | 0.84 | 0.91 | 1.55 | 1.50 | 1.58 | 1.65 | 1.61 | 1.53 | 1.68 | 1.68 |  |
-| Completed | 65.2% | 64.8% | 64.9% | 59.2% | 58.8% | 60.6% | 58.1% | 57.6% | 59.4% | 56.0% | 56.2% | 56.3% |
-| Yards a pass | 6.94 | 6.86 | 7.09 | 7.15 | 7.10 | 7.29 | 7.06 | 7.00 | 7.04 | 7.08 | 7.14 | 7.85 |
-| Interceptions | 0.78 | 0.80 | 0.76 | 0.85 | 0.85 |  | 0.91 | 0.93 |  | 0.55 | 0.55 |  |
-| Sacks | 2.49 | 2.49 | 2.41 | 2.16 | 2.12 | 2.00 | 2.16 | 2.12 | 1.82 | 1.84 | 1.79 | 1.08 |
+| Red zone trips that end in a touchdown | 59.0% | 57.3% | 56.2% | 64.8% | 63.2% | 61.1% | 63.3% | 61.4% | 60.8% | 65.9% | 65.5% |  |
+| Red zone trips | 3.15 | 3.14 | 3.28 | 3.66 | 3.67 | 3.53 | 3.79 | 3.77 | 3.42 | 3.23 | 3.21 |  |
+| Field goals tried | 1.96 | 2.02 | 1.97 | 1.49 | 1.54 | 1.58 | 1.55 | 1.61 |  | 1.01 | 1.01 |  |
+| Points | 22.8 | 22.4 | 22.5 | 27.1 | 26.7 | 27.0 | 26.9 | 26.5 | 26.3 | 22.7 | 22.4 | 25.2 |
+| Touchdown passes | 1.47 | 1.43 | 1.46 | 1.62 | 1.60 | 1.57 | 1.55 | 1.50 | 1.58 | 1.09 | 1.06 |  |
+| Touchdown runs | 0.87 | 0.84 | 0.91 | 1.55 | 1.50 | 1.58 | 1.65 | 1.61 | 1.53 | 1.81 | 1.80 |  |
+| Completed | 65.2% | 64.8% | 64.9% | 59.2% | 58.8% | 60.6% | 58.1% | 57.6% | 59.4% | 56.0% | 56.1% | 56.3% |
+| Yards a pass | 6.94 | 6.86 | 7.09 | 7.15 | 7.10 | 7.29 | 7.06 | 7.00 | 7.04 | 7.07 | 7.08 | 7.85 |
+| Interceptions | 0.78 | 0.80 | 0.76 | 0.85 | 0.85 |  | 0.91 | 0.93 |  | 0.49 | 0.48 |  |
+| Sacks | 2.49 | 2.49 | 2.41 | 2.16 | 2.12 | 2.00 | 2.16 | 2.12 | 1.82 | 1.55 | 1.53 | 1.59 |
 
 **Tried and not built.** More shots from the 21 to the 35 and a wider spread for goes: neither moved the throws into the end zone from there, and both cost completions.
 

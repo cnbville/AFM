@@ -93,7 +93,7 @@ fn question(s: &Scene, k: u8) -> Option<Q> {
 }
 
 /// The reporters on the beat, best known first.
-fn reporters(w: &World, team: Team) -> Vec<Cast> {
+pub(crate) fn reporters(w: &World, team: Team) -> Vec<Cast> {
     cast::all(w, team, Role::Reporter)
 }
 
@@ -1068,8 +1068,9 @@ pub(crate) fn postgame(s: &Scene) -> bool {
 /// in college and high school the reporters dig instead.
 pub(crate) fn hand(w: &mut World, s: &mut Scene) {
     let Some(team) = s.team.or(Team::seat(w)) else { return };
+    let cost = super::calm::waiting_cost(w, 0.04);
     for r in reporters(w, team) {
-        w.folk.mine.nudge(r.key(), -0.04);
+        w.folk.mine.nudge(r.key(), -cost);
     }
     s.handed = Some("the communications office".into());
     // The NFL's media policy and its fines; another league has neither
@@ -1187,6 +1188,10 @@ fn covered(w: &World, d: Date) -> Option<Covered> {
 /// unseen (full tests' game day check, after lane T5).
 pub(crate) fn podium(w: &mut World, d: Date) {
     let Some((team, games)) = covered(w, d) else { return };
+    // On your doctor's orders your acting head coach meets the press.
+    if super::you::out_on(w, d).is_some() {
+        return;
+    }
     if games.iter().any(|g| g.0 == d) && team.level() != Level::HighSchool {
         let mut s = Scene::new(Kind::Press, d, "Postgame press conference");
         s.c = 2;
@@ -1217,7 +1222,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         Level::College => d.weekday() == press_day(w, team),
         _ => d.weekday() == Weekday::Mon,
     };
-    if weekly {
+    if weekly && super::you::out_on(w, d).is_none() {
         let title = match (level, d.weekday()) {
             (Level::HighSchool, _) => "The local paper calls",
             (_, Weekday::Tue) => "Tuesday press conference",

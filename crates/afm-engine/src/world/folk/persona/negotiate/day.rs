@@ -6,7 +6,8 @@
 
 use super::super::ear::Turn;
 use super::super::memory::Ready;
-use super::{BACK, END, PASS, SIGN, agent_of, contract};
+use super::super::terms::{DealKind, Weighed};
+use super::{BACK, END, PASS, SIGN, agent_of, contract, pay_cut};
 use crate::world::World;
 use crate::world::folk::scene::{self, Kind, Scene, Who};
 use crate::world::folk::{self as folk};
@@ -40,6 +41,7 @@ fn call_back(w: &mut World, mut r: Ready) {
     let agent = agent_of(w, i);
     let who = agent.map_or_else(|| name.clone(), |a| w.market.agents[a].name.clone());
     let (wd, _) = contract::weigh(w, i, &r.offer);
+    let cut = r.offer.kind == DealKind::PayCut;
     let mut s = Scene::new(Kind::Negotiation, w.today, format!("{who} calls back about {name}"));
     s.a = r.player as u64;
     s.b = BACK;
@@ -50,25 +52,41 @@ fn call_back(w: &mut World, mut r: Ready) {
     s.narrate(format!("{who} calls back about {name}."));
     let mut t = Turn::default();
     let mut notes = Vec::new();
-    let yes = wd == super::super::terms::Weighed::Yes;
+    let yes = wd == Weighed::Yes;
     let lines = contract::words(w, i, &r.offer, &mut t, &mut notes);
     if !yes {
         // His counter goes on the desk as a typed offer's would.
         contract::counter_on_desk(w, i, &r.offer);
     }
+    // His number for a pay cut has no page on the desk: it's yours to take
+    // on this call.
+    let his = match &wd {
+        Weighed::Counter(c) if cut => Some(pay_cut::at_his_number(&r.offer, c)),
+        _ => None,
+    };
     for l in lines.iter().chain(notes.iter()) {
         s.narrate(folk::plain(l));
     }
     w.folk.live.persona.his_lies.extend(t.lies);
-    if yes {
-        s.pick(SIGN, "\"Let's get it done.\"", "Sign it", "warm", "It's signed through your front office.");
+    if yes || his.is_some() {
+        let take = if his.is_some() { "Take his number" } else { "Sign it" };
+        s.pick(SIGN, "\"Let's get it done.\"", take, "warm", "It's signed through your front office.");
         s.pick(PASS, "\"Let me think about it.\"", "Pass for now", "calm", "Nothing is signed.");
         let id = scene::add(w, s);
         r.scene = id;
+        if let Some(o) = his {
+            r.offer = o;
+        }
         w.folk.live.persona.ready.push(r);
     } else {
         s.stops = false;
-        s.pick(END, "\"I'll get back to you.\"", "End the call", "calm", "His ask is on your desk.");
+        s.pick(
+            END,
+            "\"I'll get back to you.\"",
+            "End the call",
+            "calm",
+            if cut { "His deal stays as it is." } else { "His ask is on your desk." },
+        );
         scene::add(w, s);
     }
 }

@@ -241,6 +241,7 @@ pub fn see_today(w: &mut World, id: u32) -> Result<String, String> {
         (s.date, s.minute)
     };
     let sid = talk_of(w, id).map(|s| s.id).ok_or("He hasn't asked to see you.")?;
+    super::folk::calm::yours(w, sid);
     let today = w.today;
     if let Some(other) = how.bumps {
         let osid = talk_of(w, other).map(|s| s.id).ok_or("No such talk.")?;
@@ -269,7 +270,8 @@ pub fn let_go(w: &mut World, id: u32) -> Result<String, String> {
     let name = w.people[i].name.clone();
     scene::leave(w, sid, |_, s| s.outcome.push(LET_GO.into()));
     recruiting::intent_release(w, id);
-    w.people[i].trust = (w.people[i].trust - 0.01).max(0.0);
+    let cost = super::folk::calm::waiting_cost(w, 0.01);
+    w.people[i].trust = (w.people[i].trust - cost).max(0.0);
     // The day after today, never before the day he comes out of the pool.
     let on = recruiting::intent_days(w, id).map_or(w.today.add(1), |x| x.1);
     Ok(if on == w.today.add(1) {

@@ -8,6 +8,64 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1482 (31 Dec, shipped): college and NFL red zones finish like real ones (PR #1746)
+**TLDR:** Red zones play like real ones: more drives stall near the goal, and field goals matter again.
+- Safeties and corners come up as the field gets short, so long runs inside the 20 are rarer. (PR #1746)
+- Offenses call different passes near the goal: corners, outs and drags instead of quick throws all the time. (PR #1746)
+- Receivers cut their routes short near the goal line instead of running to midfield depth. (PR #1746)
+- Quarterbacks hold the ball for an open man before they force a tight throw, so there are more sacks near the goal. (PR #1746)
+- College coaches run more on second and third down down there, as real ones do. (PR #1746)
+- Look at: your next first and goal, and how the defense lines up from the 15 in. (PR #1746)
+
+## 0.2.1481 (31 Dec, shipped): make agreed summer school earn credits (PR #1748), film tells you who keeps his head (PR #1752), answer staff ideas in your own words (PR #1751), and 2 more
+**TLDR:** 5 changes ship together. Ask a college player to go to summer school and his yes now earns him real credits. Try it on someone behind on his hours. Your film room now judges a player's character fairly, so you can tell the calm, tough and disciplined ones from the rest. Watch two players with the same grade and compare what the tape says about them. Plus 3 more below.
+- Make agreed summer school earn credits (PR #1748): Ask a college player to go to summer school and his yes now earns him real credits. Try it on someone behind on his hours.
+- He takes one class in each of two summer sessions, up to 6 hours toward his degree. (PR #1748)
+- Whether he signs up and shows up depends on the man and on how he meant it. (PR #1748)
+- His hours and grades count before fall camp, when it is settled who can play. (PR #1748)
+- Your academic staff tells you if he didn't sign up, and how his summer went. (PR #1748)
+- Tell him in June or July and he joins the session still to come. (PR #1748)
+- Film tells you who keeps his head (PR #1752): Your film room now judges a player's character fairly, so you can tell the calm, tough and disciplined ones from the rest. Watch two players with the same grade and compare what the tape says about them.
+- Composure, discipline and toughness are compared with players at his position who are as good as he is. So are concentration, competitiveness and physicality. (PR #1752)
+- Before, nearly everybody looked bad at them, stars too. Now a warning on tape means something. (PR #1752)
+- Film questions such as "Does he play hard when the ball goes away?" and "Does he hang in the pocket?" give fair answers. (PR #1752)
+- Scouts' letters and the combine follow-up question use the same fair comparison. (PR #1752)
+- Answer staff ideas in your own words (PR #1751): Answer your staff in your own words and it happens. Tell your trainer "Yes, rest him" and he sits this week.
+- Ideas your staff brings you can now be settled by typing: resting a player, starting a young one, your coordinator's change to the plan. (PR #1751)
+- It works in the reports of your first days too: who calls the commits, who talks to the players who may leave, study hall, and which coaches you keep. (PR #1751)
+- One card shows what your answer does before it happens, and nothing changes until you confirm it. (PR #1751)
+- Asking a question or thinking out loud settles nothing. (PR #1751)
+- Your trainer now accepts that playing a cleared man is your call. (PR #1751)
+- Name captains who play the season (PR #1754): Your team's captains are now men who play that season.
+- A player ruled out for grades or sitting out as a transfer is no longer voted captain. (PR #1754)
+- Neither is a man hurt or suspended for the season. (PR #1754)
+- A short injury or a short suspension keeps nobody off. (PR #1754)
+- If you promised such a man a captaincy, you can still name him. (PR #1754)
+- Screens keep up with the season (PR #1753): Player projections and level ratings now keep up as your players grow, and each career shows only its own numbers.
+- Where a player is heading updates once fall camp growth lands. (PR #1753)
+- Projected test numbers do the same. (PR #1753)
+- How a rating compares with his level is read fresh each day. (PR #1753)
+- Loading another career or an older save no longer shows numbers from the one before. (PR #1753)
+- Look at: His word to you on his Development tab, and the School tab over the summer. (PR #1748) the film room, on any player you're thinking about signing. (PR #1752) the next time your trainer wants a player rested, just tell him yes or no. (PR #1751)
+
+## 0.2.1476 (31 Dec, shipped): draft room says when nobody has asked (PR #1750)
+**TLDR:** In the draft room, "No concerns" on a player's card now means your staff looked into him and found nothing. If nobody has asked, it says so.
+- A man only watched on film or timed reads "Not read yet" for character. (PR #1750)
+- A school call, interview, visit or background check gets you a real answer. (PR #1750)
+- Worries your club has heard or found on his record still show. (PR #1750)
+- Look at: the draft room, a player's card, Medical tab. (PR #1750)
+
+## 0.2.1475 (31 Dec, shipped): free agents ask what clubs would pay, and the depth chart decides who starts (PR #1747)
+**TLDR:** NFL jobs change hands more like in real life. Good free agents sign in March, and old backups no longer walk into a starting job in August so easily.
+- A free agent asks for what clubs would really pay him, and comes down quickly when nobody calls. (PR #1747)
+- Clubs no longer mark an older free agent down twice for his age. (PR #1747)
+- At every position your club's depth chart now decides who starts, not only who dresses. (PR #1747)
+- Men past 30 with a job stay at their club far more often. (PR #1747)
+- When a club drafts a quarterback in round one, last year's starter has no head start on him. (PR #1747)
+- Value tables measured again: FBS, FCS, NFL, HS on engine fd9ef43 [skip ci]
+- Look at: free agency in March, and the depth charts of AI clubs at safety and receiver. Gen 2 careers are unchanged. (PR #1747)
+- Docs and tooling merged too, no game change: Good starters signed: NFL points a game in the report (PR #1745).
+
 ## 0.2.1474 (30 Dec, shipped): college staffs weigh who is ahead of a player before they move him (PR #1740)
 **TLDR:** College players in Open development careers now change position when it gets them on the field, all career long.
 - College coaches look at who is ahead of a player before they move him, so buried players get a new spot and starters stay put. (PR #1740)

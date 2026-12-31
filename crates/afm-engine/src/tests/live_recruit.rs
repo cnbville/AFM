@@ -60,7 +60,7 @@ fn talked(w: &World) -> Vec<u8> {
 
 /// A copy of a world, as a save and a load make it.
 fn copy(w: &World) -> World {
-    rmp_serde::from_slice(&rmp_serde::to_vec_named(w).unwrap()).unwrap()
+    crate::save::from_bytes(&rmp_serde::to_vec_named(w).unwrap()).unwrap()
 }
 
 fn untyped(w: &mut World) {

@@ -284,7 +284,7 @@ fn the_ai_ground_saves_and_loads() {
     let n = w.ground.ai.len();
     assert!(n > 0);
     let b = rmp_serde::to_vec_named(&w.ground).expect("save");
-    let back: crate::world::ground::Ground = rmp_serde::from_slice(&b).expect("load");
+    let back: crate::world::ground::Ground = crate::save::from_bytes(&b).expect("load");
     assert_eq!(back.ai.ties, w.ground.ai.ties);
     assert_eq!(back.ai.beats, w.ground.ai.beats);
     println!("{n} worked ties, the ground store {} bytes", b.len());

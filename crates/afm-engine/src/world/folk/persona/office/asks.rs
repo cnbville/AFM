@@ -789,7 +789,7 @@ pub fn run(w: &mut World, him: Them, ask: &Request) -> Option<Ran> {
             "Grades and practice is a team rule: a player behind in class sits {what} until academic support clears him at the weekly grade check, {}.",
             if you { "and you decide who sits from academic support's flags" } else { "and academic support decides who sits" }
         ));
-        let school = crate::world::folk::grades_rule::school_on(team.level(), w.today);
+        let school = crate::world::folk::grades_rule::school_on(w, team, w.today);
         let n = flagged.len();
         let plural = |n: usize, one: &str, many: &str| if n == 1 { one.to_string() } else { many.to_string() };
         ran.done.push(if school.is_none() {
