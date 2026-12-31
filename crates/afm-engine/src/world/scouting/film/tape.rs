@@ -1987,7 +1987,11 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             // the block; a back's man does the same (`PlayRecord::manned`).
             let followed =
                 matches!(pos, Position::WR | Position::TE) || (pos == Position::RB && r.manned.contains(&me));
-            if followed && !kick_play && r.coverage_man {
+            // A back who blocks after a catch ran a route first, against any
+            // coverage: his route running set where he was (`route_step`)
+            // and how late a zone read him (`zone_stem`).
+            let ran_route = pos == Position::RB && r.passer.is_some();
+            if !kick_play && ((followed && r.coverage_man) || ran_route) {
                 v.push(RouteRunning);
             }
             // A jammer on a punt: his press against the gunner

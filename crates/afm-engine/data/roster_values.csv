@@ -1,800 +1,979 @@
 cell,slot,feature,weight
-pass:slant-flat,QB,ArmStrength,0.01116
-pass:slant-flat,QB,Touch,0.00010
-pass:slant-flat,QB,ThrowOnMove,0.00975
-pass:slant-flat,QB,QuickRelease,0.00061
-pass:slant-flat,QB,PocketPresence,0.00738
-pass:slant-flat,QB,Anticipation,0.00005
-pass:slant-flat,QB,Speed,0.00872
-pass:slant-flat,QB,Acceleration,0.00062
-pass:slant-flat,QB,Weight,-0.00294
-pass:slant-flat,RB,Catching,0.00044
-pass:slant-flat,RB,Weight,-0.00016
-pass:slant-flat,WR1,Speed,0.00386
-pass:slant-flat,WR1,Acceleration,0.00413
-pass:slant-flat,WR1,Agility,0.00269
-pass:slant-flat,WR1,RouteRunning,0.04012
-pass:slant-flat,WR1,BodyControl,0.00026
-pass:slant-flat,WR1,Elusiveness,0.00058
-pass:slant-flat,WR1,Weight,-0.00026
-pass:slant-flat,WR2,Speed,0.00152
-pass:slant-flat,WR2,Acceleration,0.00052
-pass:slant-flat,WR2,RouteRunning,0.01991
-pass:slant-flat,WR2,Release,0.00444
-pass:slant-flat,WR3,BodyControl,0.00024
-pass:slant-flat,TE1,RouteRunning,0.00903
-pass:slant-flat,OT1,PassBlocking,0.00001
-pass:slant-flat,OT1,Weight,0.00005
-pass:slant-flat,IOL2,PassBlocking,0.00056
-pass:stick,QB,ArmStrength,0.01589
-pass:stick,QB,ShortAccuracy,0.00391
-pass:stick,QB,MediumAccuracy,0.00453
-pass:stick,QB,Touch,0.00010
-pass:stick,QB,ThrowOnMove,0.01284
-pass:stick,QB,QuickRelease,0.00061
-pass:stick,QB,PocketPresence,0.01441
-pass:stick,QB,Speed,0.00990
-pass:stick,QB,Acceleration,0.00062
-pass:stick,RB,Agility,0.00004
-pass:stick,RB,Catching,0.00044
-pass:stick,RB,RouteRunning,0.00743
-pass:stick,RB,Weight,-0.00016
-pass:stick,WR1,RouteRunning,-0.00014
-pass:stick,WR1,BodyControl,0.00026
-pass:stick,WR1,Elusiveness,0.00058
-pass:stick,WR3,Speed,0.00038
-pass:stick,WR3,RouteRunning,-0.00376
-pass:stick,WR3,BodyControl,0.00024
-pass:stick,TE1,Speed,0.00041
-pass:stick,TE1,RouteRunning,0.02733
-pass:stick,OT1,PassBlocking,0.00232
-pass:stick,OT1,Weight,0.00005
-pass:stick,IOL2,PassBlocking,0.00056
-pass:hitches,QB,ArmStrength,0.02042
-pass:hitches,QB,ShortAccuracy,0.00370
-pass:hitches,QB,Touch,0.00010
-pass:hitches,QB,ThrowOnMove,0.01830
-pass:hitches,QB,QuickRelease,0.00061
-pass:hitches,QB,PocketPresence,-0.01245
-pass:hitches,QB,Acceleration,0.00062
-pass:hitches,RB,Catching,0.00044
-pass:hitches,RB,RouteRunning,0.00474
-pass:hitches,RB,Weight,-0.00016
-pass:hitches,WR1,Agility,0.00135
-pass:hitches,WR1,RouteRunning,0.01004
-pass:hitches,WR1,BodyControl,0.00026
-pass:hitches,WR1,Elusiveness,0.00058
-pass:hitches,WR2,Agility,0.00029
-pass:hitches,WR3,BodyControl,0.00024
-pass:hitches,TE1,Speed,0.00034
-pass:hitches,TE1,RouteRunning,0.00421
-pass:hitches,OT1,PassBlocking,0.00138
-pass:hitches,OT1,Weight,0.00005
-pass:hitches,IOL2,PassBlocking,0.00056
-pass:mesh,QB,ArmStrength,0.00622
-pass:mesh,QB,MediumAccuracy,0.00466
-pass:mesh,QB,Touch,0.00010
-pass:mesh,QB,ThrowOnMove,0.00239
-pass:mesh,QB,QuickRelease,0.00061
-pass:mesh,QB,PocketPresence,0.00319
-pass:mesh,QB,Acceleration,0.00062
-pass:mesh,RB,Catching,0.00044
-pass:mesh,RB,Weight,-0.00016
-pass:mesh,WR1,Speed,0.00261
-pass:mesh,WR1,BodyControl,0.00026
-pass:mesh,WR1,Elusiveness,0.00058
-pass:mesh,WR3,Speed,0.00202
-pass:mesh,WR3,RouteRunning,0.00951
-pass:mesh,WR3,BodyControl,0.00024
-pass:mesh,TE1,Speed,0.00370
-pass:mesh,TE1,RouteRunning,0.05663
-pass:mesh,TE1,Catching,0.00187
-pass:mesh,TE1,Weight,-0.00751
-pass:mesh,OT1,HandUse,0.00013
-pass:mesh,OT1,Agility,0.00074
-pass:mesh,OT1,Weight,0.00005
-pass:mesh,OT2,PassBlocking,0.00234
-pass:mesh,IOL2,PassBlocking,0.00056
-pass:mesh,IOL3,Agility,0.00021
-pass:smash,QB,ArmStrength,0.05902
-pass:smash,QB,DeepAccuracy,0.03654
-pass:smash,QB,Touch,0.00010
-pass:smash,QB,QuickRelease,0.00061
-pass:smash,QB,PocketPresence,0.02031
-pass:smash,QB,Decisions,0.01090
-pass:smash,QB,Anticipation,0.00068
-pass:smash,QB,EyeManipulation,0.06477
-pass:smash,QB,Acceleration,0.00062
-pass:smash,RB,Catching,0.00044
-pass:smash,RB,Weight,-0.00016
-pass:smash,WR1,Speed,0.00950
-pass:smash,WR1,Acceleration,0.00118
-pass:smash,WR1,RouteRunning,0.02743
-pass:smash,WR1,Catching,0.00080
-pass:smash,WR1,ContestedCatch,0.00182
-pass:smash,WR1,BodyControl,0.00026
-pass:smash,WR1,Elusiveness,0.00058
-pass:smash,WR2,Speed,0.00121
-pass:smash,WR2,RouteRunning,0.00241
-pass:smash,WR3,RouteRunning,0.02659
-pass:smash,WR3,BodyControl,0.00024
-pass:smash,TE1,Speed,0.00005
-pass:smash,TE1,RouteRunning,-0.02801
-pass:smash,OT1,PassBlocking,0.00059
-pass:smash,OT1,Weight,0.00005
-pass:smash,OT2,PassBlocking,0.01205
-pass:smash,OT2,HandUse,0.00114
-pass:smash,OT2,Agility,0.00050
-pass:smash,IOL1,PassBlocking,0.00518
-pass:smash,IOL2,PassBlocking,0.00056
-pass:flood,QB,ArmStrength,0.01859
-pass:flood,QB,MediumAccuracy,0.00133
-pass:flood,QB,DeepAccuracy,0.00385
-pass:flood,QB,Touch,0.00010
-pass:flood,QB,ThrowOnMove,0.00798
-pass:flood,QB,QuickRelease,0.00061
-pass:flood,QB,PocketPresence,0.03502
-pass:flood,QB,Decisions,0.02872
-pass:flood,QB,Anticipation,0.00824
-pass:flood,QB,EyeManipulation,0.00912
-pass:flood,QB,Speed,0.00498
-pass:flood,QB,Acceleration,0.00062
-pass:flood,RB,Catching,0.00044
-pass:flood,RB,Weight,-0.00016
-pass:flood,WR1,BodyControl,0.00026
-pass:flood,WR1,Elusiveness,0.00058
-pass:flood,WR2,RouteRunning,-0.01159
-pass:flood,WR2,Release,0.00187
-pass:flood,WR3,RouteRunning,0.00846
-pass:flood,WR3,BodyControl,0.00024
-pass:flood,TE1,RouteRunning,0.01322
-pass:flood,TE1,Release,0.00002
-pass:flood,TE1,Weight,-0.00179
-pass:flood,OT1,PassBlocking,0.00339
-pass:flood,OT1,Weight,0.00005
-pass:flood,OT2,PassBlocking,0.00558
-pass:flood,OT2,Agility,0.00617
-pass:flood,IOL2,PassBlocking,0.00056
-pass:curl-flat,QB,ArmStrength,-0.00397
-pass:curl-flat,QB,ShortAccuracy,0.00015
-pass:curl-flat,QB,Touch,0.00010
-pass:curl-flat,QB,ThrowOnMove,0.00231
-pass:curl-flat,QB,QuickRelease,0.00061
-pass:curl-flat,QB,PocketPresence,0.03986
-pass:curl-flat,QB,Decisions,-0.00778
-pass:curl-flat,QB,Anticipation,0.00315
-pass:curl-flat,QB,EyeManipulation,0.00931
-pass:curl-flat,QB,Speed,0.00678
-pass:curl-flat,QB,Acceleration,0.00062
-pass:curl-flat,RB,Catching,0.00044
-pass:curl-flat,RB,RouteRunning,0.00272
-pass:curl-flat,RB,Weight,-0.00016
-pass:curl-flat,WR1,Speed,0.00341
-pass:curl-flat,WR1,RouteRunning,0.03029
-pass:curl-flat,WR1,ContestedCatch,0.00066
-pass:curl-flat,WR1,BodyControl,0.00026
-pass:curl-flat,WR1,Elusiveness,0.00058
-pass:curl-flat,WR2,Speed,0.00494
-pass:curl-flat,WR2,Acceleration,0.00219
-pass:curl-flat,WR2,RouteRunning,0.04354
-pass:curl-flat,WR2,Weight,-0.00177
-pass:curl-flat,WR3,RouteRunning,0.00647
-pass:curl-flat,WR3,BodyControl,0.00024
-pass:curl-flat,TE1,Catching,0.00260
-pass:curl-flat,OT1,Weight,0.00005
-pass:curl-flat,OT2,PassBlocking,0.01462
-pass:curl-flat,OT2,HandUse,0.00138
-pass:curl-flat,OT2,Agility,0.00671
-pass:curl-flat,IOL2,PassBlocking,0.00056
-pass:dagger,QB,ArmStrength,0.06623
-pass:dagger,QB,DeepAccuracy,0.00658
-pass:dagger,QB,Touch,0.00010
-pass:dagger,QB,ThrowOnMove,0.01114
-pass:dagger,QB,QuickRelease,0.00061
-pass:dagger,QB,PocketPresence,0.05160
-pass:dagger,QB,Decisions,0.03232
-pass:dagger,QB,Speed,0.01190
-pass:dagger,QB,Acceleration,0.00062
-pass:dagger,RB,Catching,0.00044
-pass:dagger,RB,Weight,-0.00016
-pass:dagger,WR1,ContestedCatch,0.00435
-pass:dagger,WR1,BodyControl,0.00026
-pass:dagger,WR1,Elusiveness,0.00058
-pass:dagger,WR2,Release,-0.00317
-pass:dagger,WR2,ContestedCatch,0.00030
-pass:dagger,WR3,RouteRunning,-0.01163
-pass:dagger,WR3,BodyControl,0.00024
-pass:dagger,OT1,PassBlocking,0.00053
-pass:dagger,OT1,Weight,0.00005
-pass:dagger,OT2,PassBlocking,0.00374
-pass:dagger,OT2,Agility,0.00330
-pass:dagger,IOL2,PassBlocking,0.00056
-pass:four verticals,QB,ArmStrength,0.00696
-pass:four verticals,QB,DeepAccuracy,0.00423
-pass:four verticals,QB,Touch,0.00010
-pass:four verticals,QB,ThrowOnMove,0.00041
-pass:four verticals,QB,QuickRelease,0.00061
-pass:four verticals,QB,PocketPresence,0.02992
-pass:four verticals,QB,Anticipation,0.00260
-pass:four verticals,QB,Speed,0.00539
-pass:four verticals,QB,Acceleration,0.00062
-pass:four verticals,RB,Catching,0.00044
-pass:four verticals,RB,Weight,-0.00016
-pass:four verticals,WR1,ContestedCatch,0.00363
-pass:four verticals,WR1,BodyControl,0.00026
-pass:four verticals,WR1,Elusiveness,0.00058
-pass:four verticals,WR3,ContestedCatch,0.00251
-pass:four verticals,WR3,BodyControl,0.00024
-pass:four verticals,TE1,Speed,-0.00833
-pass:four verticals,TE1,RouteRunning,0.03498
-pass:four verticals,OT1,PassBlocking,0.00210
-pass:four verticals,OT1,HandUse,0.00079
-pass:four verticals,OT1,Weight,0.00005
-pass:four verticals,OT2,HandUse,0.00021
-pass:four verticals,IOL2,PassBlocking,0.00056
-pass:Y-cross,QB,ArmStrength,0.03723
-pass:Y-cross,QB,DeepAccuracy,0.01971
-pass:Y-cross,QB,Touch,0.00010
-pass:Y-cross,QB,ThrowOnMove,0.01712
-pass:Y-cross,QB,QuickRelease,0.00061
-pass:Y-cross,QB,PocketPresence,0.03067
-pass:Y-cross,QB,Decisions,0.01640
-pass:Y-cross,QB,Speed,0.00777
-pass:Y-cross,QB,Acceleration,0.00062
-pass:Y-cross,QB,Elusiveness,0.00013
-pass:Y-cross,RB,Catching,0.00044
-pass:Y-cross,RB,Weight,-0.00016
-pass:Y-cross,WR1,Acceleration,0.00083
-pass:Y-cross,WR1,ContestedCatch,0.00030
-pass:Y-cross,WR1,BodyControl,0.00026
-pass:Y-cross,WR1,Elusiveness,0.00058
-pass:Y-cross,WR3,BodyControl,0.00024
-pass:Y-cross,TE1,RouteRunning,0.07912
-pass:Y-cross,TE1,Catching,0.00501
-pass:Y-cross,TE1,ContestedCatch,0.00009
-pass:Y-cross,OT1,PassBlocking,0.00812
-pass:Y-cross,OT1,Agility,0.00110
-pass:Y-cross,OT1,Weight,0.00005
-pass:Y-cross,OT2,PassBlocking,0.01253
-pass:Y-cross,OT2,HandUse,0.00050
-pass:Y-cross,OT2,Agility,0.00345
-pass:Y-cross,IOL1,PassBlocking,0.00617
-pass:Y-cross,IOL2,PassBlocking,0.00056
-pass:play-action shot,QB,DeepAccuracy,0.04300
-pass:play-action shot,QB,Touch,0.00010
-pass:play-action shot,QB,ThrowOnMove,0.01866
-pass:play-action shot,QB,QuickRelease,0.00061
-pass:play-action shot,QB,PocketPresence,0.00364
-pass:play-action shot,QB,EyeManipulation,-0.04133
-pass:play-action shot,QB,Speed,0.00542
-pass:play-action shot,QB,Acceleration,0.00062
-pass:play-action shot,RB,Catching,0.00044
-pass:play-action shot,RB,Weight,-0.00016
-pass:play-action shot,WR1,Acceleration,0.00097
-pass:play-action shot,WR1,Agility,0.00131
-pass:play-action shot,WR1,RouteRunning,0.01025
-pass:play-action shot,WR1,BodyControl,0.00026
-pass:play-action shot,WR1,Elusiveness,0.00058
-pass:play-action shot,WR2,Speed,0.00558
-pass:play-action shot,WR2,Release,0.00161
-pass:play-action shot,WR3,Speed,0.00334
-pass:play-action shot,WR3,Acceleration,0.00264
-pass:play-action shot,WR3,RouteRunning,-0.02956
-pass:play-action shot,WR3,Release,0.00212
-pass:play-action shot,WR3,BodyControl,0.00024
-pass:play-action shot,TE1,Speed,-0.02043
-pass:play-action shot,TE1,RouteRunning,0.05111
-pass:play-action shot,TE1,Release,-0.00578
-pass:play-action shot,OT1,PassBlocking,0.00044
-pass:play-action shot,OT1,Agility,0.00001
-pass:play-action shot,OT1,Weight,0.00005
-pass:play-action shot,OT2,PassBlocking,0.01094
-pass:play-action shot,OT2,Agility,0.00349
-pass:play-action shot,IOL1,PassBlocking,0.00728
-pass:play-action shot,IOL2,PassBlocking,0.00056
-pass:play-action boot,QB,ArmStrength,0.00152
-pass:play-action boot,QB,ShortAccuracy,0.01288
-pass:play-action boot,QB,MediumAccuracy,0.00426
-pass:play-action boot,QB,Touch,0.00010
-pass:play-action boot,QB,ThrowOnMove,0.05729
-pass:play-action boot,QB,QuickRelease,0.00061
-pass:play-action boot,QB,Decisions,0.00535
-pass:play-action boot,QB,Acceleration,0.00062
-pass:play-action boot,RB,Catching,0.00044
-pass:play-action boot,RB,Weight,-0.00016
-pass:play-action boot,WR1,RouteRunning,0.00635
-pass:play-action boot,WR1,BodyControl,0.00026
-pass:play-action boot,WR1,Elusiveness,0.00058
-pass:play-action boot,WR1,Weight,-0.00002
-pass:play-action boot,WR3,Speed,0.00131
-pass:play-action boot,WR3,RouteRunning,0.00831
-pass:play-action boot,WR3,BodyControl,0.00024
-pass:play-action boot,TE1,RouteRunning,0.01405
-pass:play-action boot,OT1,PassBlocking,0.00087
-pass:play-action boot,OT1,Agility,0.00134
-pass:play-action boot,OT1,Weight,0.00005
-pass:play-action boot,IOL1,PassBlocking,0.01442
-pass:play-action boot,IOL1,HandUse,0.00585
-pass:play-action boot,IOL1,Agility,0.00343
-pass:play-action boot,IOL1,Weight,0.00067
-pass:play-action boot,IOL2,PassBlocking,0.00056
-pass:play-action dig,QB,ArmStrength,0.06097
-pass:play-action dig,QB,DeepAccuracy,0.06317
-pass:play-action dig,QB,Touch,0.00010
-pass:play-action dig,QB,ThrowOnMove,0.01674
-pass:play-action dig,QB,QuickRelease,0.00061
-pass:play-action dig,QB,EyeManipulation,0.04285
-pass:play-action dig,QB,Speed,0.00451
-pass:play-action dig,QB,Acceleration,0.00062
-pass:play-action dig,RB,Catching,0.00044
-pass:play-action dig,RB,Weight,-0.00016
-pass:play-action dig,WR1,RouteRunning,0.08989
-pass:play-action dig,WR1,BodyControl,0.00026
-pass:play-action dig,WR1,Elusiveness,0.00058
-pass:play-action dig,WR2,RouteRunning,0.00303
-pass:play-action dig,WR3,RouteRunning,0.00507
-pass:play-action dig,WR3,BodyControl,0.00024
-pass:play-action dig,TE1,Speed,0.01228
-pass:play-action dig,TE1,RouteRunning,0.06994
-pass:play-action dig,TE1,ContestedCatch,0.00558
-pass:play-action dig,TE1,Weight,-0.00313
-pass:play-action dig,OT1,Weight,0.00005
-pass:play-action dig,OT2,PassBlocking,0.00484
-pass:play-action dig,OT2,Agility,0.00145
-pass:play-action dig,IOL1,PassBlocking,0.00459
-pass:play-action dig,IOL2,PassBlocking,0.00056
-pass:RB screen,QB,ArmStrength,0.03693
-pass:RB screen,QB,ShortAccuracy,0.00336
-pass:RB screen,QB,Touch,0.00010
-pass:RB screen,QB,QuickRelease,0.00061
-pass:RB screen,QB,Acceleration,0.00062
-pass:RB screen,RB,Speed,0.01401
-pass:RB screen,RB,Elusiveness,0.00650
-pass:RB screen,RB,BallCarrierVision,0.01725
-pass:RB screen,RB,LegDrive,0.00212
-pass:RB screen,RB,BallSecurity,0.00018
-pass:RB screen,RB,Catching,0.00044
-pass:RB screen,RB,RouteRunning,-0.00488
-pass:RB screen,RB,Weight,-0.00016
-pass:RB screen,WR1,Acceleration,0.00233
-pass:RB screen,WR1,RouteRunning,-0.01054
-pass:RB screen,WR1,Release,0.00143
-pass:RB screen,WR1,BodyControl,0.00026
-pass:RB screen,WR1,Elusiveness,0.00058
-pass:RB screen,WR3,Agility,0.00021
-pass:RB screen,WR3,RouteRunning,-0.00708
-pass:RB screen,WR3,BodyControl,0.00024
-pass:RB screen,TE1,RouteRunning,0.02482
-pass:RB screen,TE1,Release,-0.00689
-pass:RB screen,OT1,Weight,0.00005
-pass:RB screen,IOL1,PassBlocking,0.00049
-pass:RB screen,IOL2,PassBlocking,0.00056
-pass:RB screen,IOL3,Agility,0.00164
-pass:bubble screen,QB,ArmStrength,0.01257
-pass:bubble screen,QB,ShortAccuracy,0.00908
-pass:bubble screen,QB,Touch,0.00010
-pass:bubble screen,QB,QuickRelease,0.00061
-pass:bubble screen,QB,EyeManipulation,0.02230
-pass:bubble screen,QB,Acceleration,0.00062
-pass:bubble screen,RB,Catching,0.00044
-pass:bubble screen,RB,Weight,-0.00016
-pass:bubble screen,WR1,BodyControl,0.00026
-pass:bubble screen,WR1,Elusiveness,0.00058
-pass:bubble screen,WR3,Speed,0.00483
-pass:bubble screen,WR3,Acceleration,0.01242
-pass:bubble screen,WR3,Agility,0.01302
-pass:bubble screen,WR3,Catching,0.00183
-pass:bubble screen,WR3,BodyControl,0.00024
-pass:bubble screen,WR3,Elusiveness,0.00290
-pass:bubble screen,WR3,Weight,-0.01047
-pass:bubble screen,OT1,Weight,0.00005
-pass:bubble screen,IOL2,PassBlocking,0.00056
-pass:speed outs,QB,ArmStrength,0.03380
-pass:speed outs,QB,ShortAccuracy,0.00554
-pass:speed outs,QB,MediumAccuracy,0.01537
-pass:speed outs,QB,Touch,0.00010
-pass:speed outs,QB,ThrowOnMove,0.01465
-pass:speed outs,QB,QuickRelease,0.00061
-pass:speed outs,QB,Decisions,-0.00693
-pass:speed outs,QB,Anticipation,0.00138
-pass:speed outs,QB,Speed,0.00214
-pass:speed outs,QB,Acceleration,0.00062
-pass:speed outs,RB,Catching,0.00044
-pass:speed outs,RB,Weight,-0.00016
-pass:speed outs,WR1,Agility,0.00166
-pass:speed outs,WR1,RouteRunning,0.02540
-pass:speed outs,WR1,Release,-0.00239
-pass:speed outs,WR1,ContestedCatch,0.00033
-pass:speed outs,WR1,BodyControl,0.00026
-pass:speed outs,WR1,Elusiveness,0.00058
-pass:speed outs,WR2,RouteRunning,0.01566
-pass:speed outs,WR2,ContestedCatch,0.00046
-pass:speed outs,WR3,RouteRunning,-0.01315
-pass:speed outs,WR3,BodyControl,0.00024
-pass:speed outs,OT1,PassBlocking,0.00002
-pass:speed outs,OT1,Weight,0.00005
-pass:speed outs,IOL2,PassBlocking,0.00056
-pass:fades,QB,ArmStrength,0.03563
-pass:fades,QB,DeepAccuracy,0.02996
-pass:fades,QB,Touch,0.00010
-pass:fades,QB,QuickRelease,0.00061
-pass:fades,QB,PocketPresence,0.02113
-pass:fades,QB,Decisions,0.02854
-pass:fades,QB,Anticipation,0.00460
-pass:fades,QB,EyeManipulation,0.02482
-pass:fades,QB,Speed,0.01244
-pass:fades,QB,Acceleration,0.00062
-pass:fades,RB,Catching,0.00044
-pass:fades,RB,Weight,-0.00016
-pass:fades,WR1,Speed,0.00727
-pass:fades,WR1,Acceleration,0.00527
-pass:fades,WR1,RouteRunning,0.09287
-pass:fades,WR1,ContestedCatch,0.01715
-pass:fades,WR1,BodyControl,0.00026
-pass:fades,WR1,Elusiveness,0.00058
-pass:fades,WR2,RouteRunning,0.00273
-pass:fades,WR3,Speed,0.00043
-pass:fades,WR3,RouteRunning,0.03530
-pass:fades,WR3,BodyControl,0.00024
-pass:fades,TE1,Release,0.00209
-pass:fades,OT1,Weight,0.00005
-pass:fades,OT2,PassBlocking,0.00298
-pass:fades,IOL2,PassBlocking,0.00056
-pass:drive,QB,ArmStrength,-0.00576
-pass:drive,QB,ShortAccuracy,0.00109
-pass:drive,QB,MediumAccuracy,0.00009
-pass:drive,QB,Touch,0.00010
-pass:drive,QB,ThrowOnMove,0.00209
-pass:drive,QB,QuickRelease,0.00061
-pass:drive,QB,Decisions,-0.03769
-pass:drive,QB,Speed,0.00093
-pass:drive,QB,Acceleration,0.00062
-pass:drive,RB,Catching,0.00044
-pass:drive,RB,Weight,-0.00016
-pass:drive,WR1,Speed,0.00045
-pass:drive,WR1,Acceleration,0.00466
-pass:drive,WR1,Agility,0.00456
-pass:drive,WR1,RouteRunning,0.02563
-pass:drive,WR1,Release,0.00570
-pass:drive,WR1,ContestedCatch,0.00025
-pass:drive,WR1,BodyControl,0.00026
-pass:drive,WR1,Elusiveness,0.00058
-pass:drive,WR1,Weight,-0.00147
-pass:drive,WR2,Speed,0.00700
-pass:drive,WR2,Acceleration,0.00322
-pass:drive,WR2,Agility,0.00553
-pass:drive,WR2,RouteRunning,0.02870
-pass:drive,WR2,Release,0.00452
-pass:drive,WR2,ContestedCatch,0.00048
-pass:drive,WR2,Weight,-0.00347
-pass:drive,WR3,RouteRunning,0.02050
-pass:drive,WR3,Release,-0.00213
-pass:drive,WR3,BodyControl,0.00024
-pass:drive,TE1,RouteRunning,0.01266
-pass:drive,OT1,Weight,0.00005
-pass:drive,IOL2,PassBlocking,0.00056
-pass:shallow cross,QB,ArmStrength,0.01148
-pass:shallow cross,QB,Touch,0.00010
-pass:shallow cross,QB,QuickRelease,0.00061
-pass:shallow cross,QB,Decisions,-0.01749
-pass:shallow cross,QB,Anticipation,0.00052
-pass:shallow cross,QB,Acceleration,0.00062
-pass:shallow cross,RB,Catching,0.00044
-pass:shallow cross,RB,RouteRunning,0.00641
-pass:shallow cross,RB,Weight,-0.00016
-pass:shallow cross,WR1,Speed,0.00517
-pass:shallow cross,WR1,Acceleration,0.00707
-pass:shallow cross,WR1,Agility,0.00563
-pass:shallow cross,WR1,RouteRunning,0.05113
-pass:shallow cross,WR1,Release,0.00052
-pass:shallow cross,WR1,BodyControl,0.00026
-pass:shallow cross,WR1,Elusiveness,0.00058
-pass:shallow cross,WR1,Weight,-0.00197
-pass:shallow cross,WR2,Speed,0.00295
-pass:shallow cross,WR2,RouteRunning,0.00424
-pass:shallow cross,WR3,BodyControl,0.00024
-pass:shallow cross,OT1,Weight,0.00005
-pass:shallow cross,IOL1,PassBlocking,0.00049
-pass:shallow cross,IOL2,PassBlocking,0.00056
-pass:levels,QB,MediumAccuracy,0.00349
-pass:levels,QB,Touch,0.00010
-pass:levels,QB,ThrowOnMove,0.00793
-pass:levels,QB,QuickRelease,0.00061
-pass:levels,QB,PocketPresence,0.03279
-pass:levels,QB,Anticipation,0.00596
-pass:levels,QB,Speed,0.00654
-pass:levels,QB,Acceleration,0.00062
-pass:levels,QB,Elusiveness,0.00199
-pass:levels,QB,Weight,-0.00012
-pass:levels,RB,Catching,0.00044
-pass:levels,RB,Weight,-0.00016
-pass:levels,WR1,Speed,0.00374
-pass:levels,WR1,RouteRunning,0.01236
-pass:levels,WR1,Release,0.00373
-pass:levels,WR1,ContestedCatch,0.00128
-pass:levels,WR1,BodyControl,0.00026
-pass:levels,WR1,Elusiveness,0.00058
-pass:levels,WR2,Speed,0.00963
-pass:levels,WR2,Acceleration,0.00346
-pass:levels,WR2,RouteRunning,0.01389
-pass:levels,WR2,Release,0.00178
-pass:levels,WR3,Speed,0.00412
-pass:levels,WR3,RouteRunning,0.06175
-pass:levels,WR3,BodyControl,0.00024
-pass:levels,TE1,Release,-0.01373
-pass:levels,OT1,PassBlocking,0.00417
-pass:levels,OT1,Weight,0.00005
-pass:levels,OT2,PassBlocking,0.01665
-pass:levels,OT2,HandUse,0.00219
-pass:levels,OT2,Agility,0.00577
-pass:levels,IOL2,PassBlocking,0.00056
-pass:levels,IOL3,PassBlocking,0.00122
-pass:levels,IOL3,Agility,0.00023
-pass:spacing,QB,ArmStrength,0.00410
-pass:spacing,QB,ShortAccuracy,0.00359
-pass:spacing,QB,MediumAccuracy,0.00028
-pass:spacing,QB,Touch,0.00010
-pass:spacing,QB,ThrowOnMove,0.00980
-pass:spacing,QB,QuickRelease,0.00061
-pass:spacing,QB,PocketPresence,0.00194
-pass:spacing,QB,Anticipation,0.00030
-pass:spacing,QB,Speed,0.00543
-pass:spacing,QB,Acceleration,0.00062
-pass:spacing,RB,Speed,0.00074
-pass:spacing,RB,Acceleration,0.00037
-pass:spacing,RB,Catching,0.00044
-pass:spacing,RB,RouteRunning,0.00082
-pass:spacing,RB,Weight,-0.00016
-pass:spacing,WR1,BodyControl,0.00026
-pass:spacing,WR1,Elusiveness,0.00058
-pass:spacing,WR2,ContestedCatch,0.00019
-pass:spacing,WR3,Release,-0.00124
-pass:spacing,WR3,BodyControl,0.00024
-pass:spacing,TE1,RouteRunning,0.00571
-pass:spacing,TE1,Release,-0.00109
-pass:spacing,OT1,PassBlocking,0.00265
-pass:spacing,OT1,Weight,0.00005
-pass:spacing,IOL2,PassBlocking,0.00056
-pass:snag,QB,ArmStrength,0.01944
-pass:snag,QB,Touch,0.00010
-pass:snag,QB,ThrowOnMove,0.02163
-pass:snag,QB,QuickRelease,0.00061
-pass:snag,QB,PocketPresence,0.03043
-pass:snag,QB,Decisions,0.01386
-pass:snag,QB,Anticipation,0.00253
-pass:snag,QB,Speed,0.00596
-pass:snag,QB,Acceleration,0.00062
-pass:snag,QB,Weight,-0.00119
-pass:snag,RB,Catching,0.00044
-pass:snag,RB,Weight,-0.00016
-pass:snag,WR1,Release,0.00255
-pass:snag,WR1,BodyControl,0.00026
-pass:snag,WR1,Elusiveness,0.00058
-pass:snag,WR2,Acceleration,0.00005
-pass:snag,WR2,Agility,0.00041
-pass:snag,WR2,RouteRunning,0.00627
-pass:snag,WR2,ContestedCatch,0.00023
-pass:snag,WR3,BodyControl,0.00024
-pass:snag,TE1,Release,-0.00092
-pass:snag,OT1,PassBlocking,0.00335
-pass:snag,OT1,Agility,0.00255
-pass:snag,OT1,Weight,0.00005
-pass:snag,IOL2,PassBlocking,0.00056
-pass:mills,QB,ArmStrength,-0.02161
-pass:mills,QB,DeepAccuracy,0.00696
-pass:mills,QB,Touch,0.00010
-pass:mills,QB,ThrowOnMove,0.00246
-pass:mills,QB,QuickRelease,0.00061
-pass:mills,QB,PocketPresence,0.04209
-pass:mills,QB,Decisions,-0.01933
-pass:mills,QB,Anticipation,-0.00209
-pass:mills,QB,Acceleration,0.00062
-pass:mills,RB,Catching,0.00044
-pass:mills,RB,Weight,-0.00016
-pass:mills,WR1,ContestedCatch,0.00483
-pass:mills,WR1,BodyControl,0.00026
-pass:mills,WR1,Elusiveness,0.00058
-pass:mills,WR3,RouteRunning,0.04740
-pass:mills,WR3,ContestedCatch,0.00001
-pass:mills,WR3,BodyControl,0.00024
-pass:mills,OT1,PassBlocking,0.00425
-pass:mills,OT1,Agility,0.00166
-pass:mills,OT1,Weight,0.00005
-pass:mills,OT2,PassBlocking,0.00599
-pass:mills,OT2,HandUse,0.00122
-pass:mills,OT2,Agility,0.00189
-pass:mills,IOL1,PassBlocking,0.00538
-pass:mills,IOL2,PassBlocking,0.00056
-pass:Y-option,QB,ArmStrength,0.00554
-pass:Y-option,QB,MediumAccuracy,0.00392
-pass:Y-option,QB,DeepAccuracy,0.00229
-pass:Y-option,QB,Touch,0.00010
-pass:Y-option,QB,ThrowOnMove,0.00243
-pass:Y-option,QB,QuickRelease,0.00061
-pass:Y-option,QB,PocketPresence,0.01288
-pass:Y-option,QB,Decisions,0.00062
-pass:Y-option,QB,Anticipation,0.00467
-pass:Y-option,QB,EyeManipulation,0.00232
-pass:Y-option,QB,Acceleration,0.00062
-pass:Y-option,QB,Elusiveness,0.00065
-pass:Y-option,RB,Catching,0.00044
-pass:Y-option,RB,Weight,-0.00016
-pass:Y-option,WR1,Agility,0.00186
-pass:Y-option,WR1,ContestedCatch,0.00024
-pass:Y-option,WR1,BodyControl,0.00026
-pass:Y-option,WR1,Elusiveness,0.00058
-pass:Y-option,WR3,Speed,0.00214
-pass:Y-option,WR3,RouteRunning,0.00257
-pass:Y-option,WR3,BodyControl,0.00024
-pass:Y-option,TE1,RouteRunning,0.00937
-pass:Y-option,OT1,Agility,0.00047
-pass:Y-option,OT1,Weight,0.00005
-pass:Y-option,OT2,PassBlocking,0.00353
-pass:Y-option,OT2,HandUse,0.00121
-pass:Y-option,OT2,Agility,0.00234
-pass:Y-option,IOL2,PassBlocking,0.00056
-pass:Y-option,IOL3,Agility,0.00019
-pass:Texas,QB,MediumAccuracy,0.00263
-pass:Texas,QB,Touch,0.00010
-pass:Texas,QB,ThrowOnMove,0.00449
-pass:Texas,QB,QuickRelease,0.00061
-pass:Texas,QB,PocketPresence,0.00115
-pass:Texas,QB,Anticipation,0.00254
-pass:Texas,QB,Acceleration,0.00062
-pass:Texas,RB,Speed,0.00161
-pass:Texas,RB,Acceleration,0.00005
-pass:Texas,RB,Agility,0.00378
-pass:Texas,RB,Elusiveness,0.00501
-pass:Texas,RB,BallSecurity,0.00107
-pass:Texas,RB,Catching,0.00044
-pass:Texas,RB,RouteRunning,0.04526
-pass:Texas,RB,Weight,-0.00016
-pass:Texas,WR1,BodyControl,0.00026
-pass:Texas,WR1,Elusiveness,0.00058
-pass:Texas,WR3,RouteRunning,0.00255
-pass:Texas,WR3,BodyControl,0.00024
-pass:Texas,TE1,RouteRunning,-0.00015
-pass:Texas,TE1,Release,0.00064
-pass:Texas,OT1,Weight,0.00005
-pass:Texas,IOL2,PassBlocking,0.00056
-pass:Texas,IOL2,Weight,0.00025
-pass:slot wheel,QB,ArmStrength,0.07185
-pass:slot wheel,QB,DeepAccuracy,0.02010
-pass:slot wheel,QB,Touch,0.00010
-pass:slot wheel,QB,QuickRelease,0.00061
-pass:slot wheel,QB,PocketPresence,0.01220
-pass:slot wheel,QB,Decisions,-0.00764
-pass:slot wheel,QB,Acceleration,0.00062
-pass:slot wheel,RB,Catching,0.00044
-pass:slot wheel,RB,Weight,-0.00016
-pass:slot wheel,WR1,RouteRunning,0.01200
-pass:slot wheel,WR1,ContestedCatch,0.00636
-pass:slot wheel,WR1,BodyControl,0.00026
-pass:slot wheel,WR1,Elusiveness,0.00058
-pass:slot wheel,WR2,RouteRunning,0.01923
-pass:slot wheel,WR3,BodyControl,0.00024
-pass:slot wheel,OT1,Weight,0.00005
-pass:slot wheel,OT2,PassBlocking,0.00646
-pass:slot wheel,IOL2,PassBlocking,0.00056
-pass:tunnel screen,QB,ArmStrength,0.00824
-pass:tunnel screen,QB,ShortAccuracy,-0.00288
-pass:tunnel screen,QB,Touch,0.00010
-pass:tunnel screen,QB,QuickRelease,0.00061
-pass:tunnel screen,QB,Decisions,0.00442
-pass:tunnel screen,QB,EyeManipulation,0.00484
-pass:tunnel screen,QB,Acceleration,0.00062
-pass:tunnel screen,RB,Catching,0.00044
-pass:tunnel screen,RB,Weight,-0.00016
-pass:tunnel screen,WR1,BodyControl,0.00026
-pass:tunnel screen,WR1,Elusiveness,0.00058
-pass:tunnel screen,WR2,Speed,0.01109
-pass:tunnel screen,WR2,Acceleration,0.00596
-pass:tunnel screen,WR2,Agility,0.00088
-pass:tunnel screen,WR2,RouteRunning,0.01760
-pass:tunnel screen,WR2,Release,-0.00684
-pass:tunnel screen,WR2,Catching,0.00090
-pass:tunnel screen,WR2,Elusiveness,0.00694
-pass:tunnel screen,WR2,Weight,-0.00198
-pass:tunnel screen,WR3,BodyControl,0.00024
-pass:tunnel screen,WR3,Weight,0.00348
-pass:tunnel screen,OT1,PassBlocking,0.00125
-pass:tunnel screen,OT1,Agility,0.00350
-pass:tunnel screen,OT1,Weight,0.00005
-pass:tunnel screen,IOL1,Agility,0.00053
-pass:tunnel screen,IOL2,PassBlocking,0.00056
-pass:RPO glance,QB,MediumAccuracy,0.00544
-pass:RPO glance,QB,Touch,0.00010
-pass:RPO glance,QB,QuickRelease,0.00061
-pass:RPO glance,QB,Decisions,0.00219
-pass:RPO glance,QB,EyeManipulation,0.01859
-pass:RPO glance,QB,BallHandling,0.00310
-pass:RPO glance,QB,Acceleration,0.00062
-pass:RPO glance,RB,Catching,0.00044
-pass:RPO glance,RB,Weight,-0.00016
-pass:RPO glance,WR1,Speed,0.01045
-pass:RPO glance,WR1,Acceleration,0.00233
-pass:RPO glance,WR1,RouteRunning,0.01325
-pass:RPO glance,WR1,ContestedCatch,0.00327
-pass:RPO glance,WR1,BodyControl,0.00026
-pass:RPO glance,WR1,Elusiveness,0.00058
-pass:RPO glance,WR1,Weight,-0.00196
-pass:RPO glance,WR2,Speed,0.00469
-pass:RPO glance,WR2,Acceleration,0.00045
-pass:RPO glance,WR2,RouteRunning,-0.00974
-pass:RPO glance,WR2,ContestedCatch,0.00043
-pass:RPO glance,WR3,BodyControl,0.00024
-pass:RPO glance,OT1,Weight,0.00005
-pass:RPO glance,IOL2,PassBlocking,0.00056
-pass:RPO bubble,QB,ArmStrength,0.00701
-pass:RPO bubble,QB,ShortAccuracy,0.01035
-pass:RPO bubble,QB,Touch,0.00010
-pass:RPO bubble,QB,QuickRelease,0.00061
-pass:RPO bubble,QB,BallHandling,0.02885
-pass:RPO bubble,QB,Acceleration,0.00062
-pass:RPO bubble,RB,Catching,0.00044
-pass:RPO bubble,RB,Weight,-0.00016
-pass:RPO bubble,WR1,BodyControl,0.00026
-pass:RPO bubble,WR1,Elusiveness,0.00058
-pass:RPO bubble,WR2,Speed,0.01430
-pass:RPO bubble,WR2,Acceleration,0.00051
-pass:RPO bubble,WR2,Agility,0.00474
-pass:RPO bubble,WR2,BlockingInSpace,0.00198
-pass:RPO bubble,WR3,Speed,0.01450
-pass:RPO bubble,WR3,Acceleration,0.01336
-pass:RPO bubble,WR3,Agility,0.01918
-pass:RPO bubble,WR3,RouteRunning,0.00816
-pass:RPO bubble,WR3,Catching,0.00305
-pass:RPO bubble,WR3,BodyControl,0.00024
-pass:RPO bubble,WR3,Weight,-0.01566
-pass:RPO bubble,OT1,Weight,0.00005
-pass:RPO bubble,IOL2,PassBlocking,0.00056
-pass:RPO slant,QB,ArmStrength,0.00413
-pass:RPO slant,QB,ShortAccuracy,0.00178
-pass:RPO slant,QB,Touch,0.00010
-pass:RPO slant,QB,QuickRelease,0.00061
-pass:RPO slant,QB,Decisions,0.02837
-pass:RPO slant,QB,EyeManipulation,0.00004
-pass:RPO slant,QB,Acceleration,0.00062
-pass:RPO slant,RB,Catching,0.00044
-pass:RPO slant,RB,Weight,-0.00016
-pass:RPO slant,WR1,Speed,0.00745
-pass:RPO slant,WR1,Acceleration,0.00432
-pass:RPO slant,WR1,Agility,0.01074
-pass:RPO slant,WR1,RouteRunning,0.01871
-pass:RPO slant,WR1,Release,0.00618
-pass:RPO slant,WR1,BodyControl,0.00026
-pass:RPO slant,WR1,Elusiveness,0.00058
-pass:RPO slant,WR1,Weight,-0.00353
-pass:RPO slant,WR2,Agility,0.00164
-pass:RPO slant,WR2,RouteRunning,-0.02004
-pass:RPO slant,WR2,Release,0.00926
-pass:RPO slant,WR3,Speed,0.00385
-pass:RPO slant,WR3,Acceleration,0.00237
-pass:RPO slant,WR3,Agility,0.00403
-pass:RPO slant,WR3,RouteRunning,0.03631
-pass:RPO slant,WR3,Catching,0.00010
-pass:RPO slant,WR3,BodyControl,0.00024
-pass:RPO slant,WR3,Weight,-0.00086
-pass:RPO slant,OT1,Weight,0.00005
-pass:RPO slant,IOL2,PassBlocking,0.00056
-pass:TE screen,QB,ArmStrength,0.00913
-pass:TE screen,QB,ShortAccuracy,0.00270
-pass:TE screen,QB,Touch,0.00010
-pass:TE screen,QB,QuickRelease,0.00061
-pass:TE screen,QB,Acceleration,0.00062
-pass:TE screen,RB,Catching,0.00044
-pass:TE screen,RB,Weight,-0.00016
-pass:TE screen,WR1,BodyControl,0.00026
-pass:TE screen,WR1,Elusiveness,0.00058
-pass:TE screen,WR2,Speed,-0.00074
-pass:TE screen,WR2,BlockingInSpace,0.00174
-pass:TE screen,WR3,BodyControl,0.00024
-pass:TE screen,TE1,Speed,0.01468
-pass:TE screen,TE1,RouteRunning,0.03696
-pass:TE screen,TE1,Catching,0.00419
-pass:TE screen,TE1,Weight,-0.00120
-pass:TE screen,OT1,Weight,0.00005
-pass:TE screen,IOL2,PassBlocking,0.00056
+pass:slant-flat,QB,ArmStrength,0.01861
+pass:slant-flat,QB,ShortAccuracy,0.00078
+pass:slant-flat,QB,MediumAccuracy,0.00482
+pass:slant-flat,QB,ThrowOnMove,0.01355
+pass:slant-flat,QB,QuickRelease,0.00114
+pass:slant-flat,QB,PocketPresence,0.00670
+pass:slant-flat,QB,Decisions,-0.00152
+pass:slant-flat,QB,Speed,0.00924
+pass:slant-flat,QB,Acceleration,0.00258
+pass:slant-flat,QB,BallCarrierVision,0.00030
+pass:slant-flat,QB,Weight,-0.00420
+pass:slant-flat,WR1,Speed,0.00897
+pass:slant-flat,WR1,Acceleration,0.00477
+pass:slant-flat,WR1,Agility,0.00692
+pass:slant-flat,WR1,RouteRunning,0.04390
+pass:slant-flat,WR2,Speed,0.00376
+pass:slant-flat,WR2,RouteRunning,0.02390
+pass:slant-flat,WR2,Release,0.00344
+pass:slant-flat,WR2,Catching,0.00254
+pass:slant-flat,WR2,ContestedCatch,0.00116
+pass:slant-flat,WR2,Weight,-0.00083
+pass:slant-flat,TE1,RouteRunning,0.01159
+pass:slant-flat,TE1,ContestedCatch,0.00072
+pass:slant-flat,TE2,Release,0.00003
+pass:slant-flat,TE2,Strength,0.00001
+pass:slant-flat,OT1,PassBlocking,0.00222
+pass:slant-flat,OT1,HandUse,0.00065
+pass:slant-flat,IOL1,Anchor,0.00025
+pass:slant-flat,IOL2,PassBlocking,0.00009
+pass:slant-flat,IOL2,RunBlocking,0.00001
+pass:stick,QB,ArmStrength,0.01687
+pass:stick,QB,ShortAccuracy,0.00703
+pass:stick,QB,MediumAccuracy,0.00466
+pass:stick,QB,DeepAccuracy,0.00050
+pass:stick,QB,ThrowOnMove,0.01700
+pass:stick,QB,QuickRelease,0.00035
+pass:stick,QB,PocketPresence,0.02276
+pass:stick,QB,Decisions,0.00546
+pass:stick,QB,Anticipation,0.00043
+pass:stick,QB,EyeManipulation,-0.00264
+pass:stick,QB,Speed,0.01162
+pass:stick,QB,BallCarrierVision,0.00078
+pass:stick,QB,Weight,-0.00270
+pass:stick,RB,Agility,0.00081
+pass:stick,RB,RouteRunning,0.00774
+pass:stick,WR1,Agility,0.00011
+pass:stick,WR1,Catching,0.00018
+pass:stick,WR2,Agility,0.00168
+pass:stick,WR2,Release,-0.00001
+pass:stick,WR3,Speed,0.00055
+pass:stick,WR3,RouteRunning,-0.00630
+pass:stick,WR3,Release,0.00064
+pass:stick,TE1,Speed,0.00336
+pass:stick,TE1,RouteRunning,0.03003
+pass:stick,TE1,Catching,0.00274
+pass:stick,TE2,Release,0.00003
+pass:stick,TE2,Strength,0.00001
+pass:stick,OT1,PassBlocking,0.00447
+pass:stick,OT1,Agility,0.00031
+pass:stick,OT2,Weight,0.00013
+pass:stick,IOL2,RunBlocking,0.00001
+pass:stick,IOL3,Agility,0.00016
+pass:hitches,QB,ArmStrength,0.01765
+pass:hitches,QB,ShortAccuracy,0.00296
+pass:hitches,QB,ThrowOnMove,0.02106
+pass:hitches,QB,PocketPresence,-0.01496
+pass:hitches,QB,Decisions,0.00066
+pass:hitches,QB,Speed,0.00288
+pass:hitches,RB,Speed,0.00131
+pass:hitches,RB,Acceleration,0.00120
+pass:hitches,RB,Agility,0.00107
+pass:hitches,RB,RouteRunning,0.00836
+pass:hitches,WR1,Agility,0.00276
+pass:hitches,WR1,RouteRunning,0.01160
+pass:hitches,WR1,Release,0.00107
+pass:hitches,WR1,Catching,0.00064
+pass:hitches,WR2,Agility,0.00141
+pass:hitches,WR2,RouteRunning,0.00201
+pass:hitches,WR2,BallTracking,0.00033
+pass:hitches,WR3,Speed,0.00245
+pass:hitches,WR3,Release,0.00094
+pass:hitches,WR3,Weight,-0.00140
+pass:hitches,TE1,RouteRunning,0.00831
+pass:hitches,TE1,Catching,0.00194
+pass:hitches,TE1,Weight,-0.00101
+pass:hitches,TE2,Release,0.00003
+pass:hitches,TE2,Strength,0.00001
+pass:hitches,OT1,PassBlocking,0.00073
+pass:hitches,IOL2,RunBlocking,0.00001
+pass:mesh,QB,ArmStrength,0.00757
+pass:mesh,QB,ShortAccuracy,0.00021
+pass:mesh,QB,MediumAccuracy,0.01007
+pass:mesh,QB,DeepAccuracy,0.00194
+pass:mesh,QB,ThrowOnMove,0.00234
+pass:mesh,QB,QuickRelease,0.00015
+pass:mesh,QB,PocketPresence,0.00724
+pass:mesh,QB,Decisions,0.00133
+pass:mesh,QB,Anticipation,0.00115
+pass:mesh,QB,Speed,0.00087
+pass:mesh,QB,Elusiveness,0.00012
+pass:mesh,WR1,Speed,0.00063
+pass:mesh,WR1,RouteRunning,0.00047
+pass:mesh,WR2,Speed,0.00161
+pass:mesh,WR2,RouteRunning,0.00001
+pass:mesh,WR3,Speed,0.00611
+pass:mesh,WR3,Agility,-0.00017
+pass:mesh,WR3,RouteRunning,0.01080
+pass:mesh,TE1,Speed,0.00530
+pass:mesh,TE1,RouteRunning,0.05797
+pass:mesh,TE1,Release,0.00097
+pass:mesh,TE1,Catching,0.00669
+pass:mesh,TE1,ContestedCatch,0.00444
+pass:mesh,TE1,Weight,-0.01075
+pass:mesh,TE2,Release,0.00003
+pass:mesh,TE2,Strength,0.00001
+pass:mesh,OT1,PassBlocking,0.00313
+pass:mesh,OT1,HandUse,0.00212
+pass:mesh,OT1,Agility,0.00152
+pass:mesh,OT2,PassBlocking,0.00396
+pass:mesh,OT2,Agility,0.00188
+pass:mesh,IOL1,PassBlocking,0.00005
+pass:mesh,IOL2,RunBlocking,0.00001
+pass:mesh,IOL3,PassBlocking,0.00097
+pass:mesh,IOL3,Agility,0.00060
+pass:smash,QB,ArmStrength,0.07088
+pass:smash,QB,DeepAccuracy,0.04736
+pass:smash,QB,ThrowOnMove,0.00942
+pass:smash,QB,QuickRelease,0.00000
+pass:smash,QB,PocketPresence,0.01798
+pass:smash,QB,Decisions,0.02361
+pass:smash,QB,Anticipation,0.01161
+pass:smash,QB,EyeManipulation,0.07016
+pass:smash,QB,Speed,0.00215
+pass:smash,QB,Weight,-0.00203
+pass:smash,RB,Speed,0.00116
+pass:smash,WR1,Speed,0.01716
+pass:smash,WR1,Acceleration,0.00605
+pass:smash,WR1,RouteRunning,0.03743
+pass:smash,WR1,Catching,0.00890
+pass:smash,WR1,ContestedCatch,0.00857
+pass:smash,WR1,Weight,-0.00095
+pass:smash,WR2,Speed,0.00109
+pass:smash,WR2,Acceleration,0.00161
+pass:smash,WR2,Catching,0.00008
+pass:smash,WR2,ContestedCatch,0.00134
+pass:smash,WR2,Weight,-0.00286
+pass:smash,WR3,Acceleration,0.00082
+pass:smash,WR3,RouteRunning,0.02650
+pass:smash,TE1,Speed,0.00159
+pass:smash,TE1,RouteRunning,-0.03169
+pass:smash,TE2,Release,0.00003
+pass:smash,TE2,Strength,0.00001
+pass:smash,OT1,PassBlocking,0.00955
+pass:smash,OT1,HandUse,0.00353
+pass:smash,OT1,Agility,0.00585
+pass:smash,OT2,PassBlocking,0.01884
+pass:smash,OT2,HandUse,0.00310
+pass:smash,OT2,Agility,0.00794
+pass:smash,IOL1,PassBlocking,0.00437
+pass:smash,IOL1,Agility,0.00057
+pass:smash,IOL2,PassBlocking,0.00001
+pass:smash,IOL2,RunBlocking,0.00001
+pass:flood,QB,ArmStrength,0.02193
+pass:flood,QB,MediumAccuracy,0.00595
+pass:flood,QB,DeepAccuracy,0.00511
+pass:flood,QB,ThrowOnMove,0.01149
+pass:flood,QB,QuickRelease,0.00200
+pass:flood,QB,PocketPresence,0.03779
+pass:flood,QB,Decisions,0.03723
+pass:flood,QB,Anticipation,0.00893
+pass:flood,QB,EyeManipulation,0.01176
+pass:flood,QB,Speed,0.00680
+pass:flood,QB,Elusiveness,0.00002
+pass:flood,QB,Weight,-0.00194
+pass:flood,RB,RouteRunning,0.00325
+pass:flood,WR2,RouteRunning,-0.01356
+pass:flood,WR2,Release,0.00278
+pass:flood,WR2,Weight,-0.00121
+pass:flood,WR3,RouteRunning,0.01326
+pass:flood,TE1,Speed,0.00730
+pass:flood,TE1,RouteRunning,0.01569
+pass:flood,TE1,Release,0.00487
+pass:flood,TE1,Weight,-0.00378
+pass:flood,TE2,Release,0.00003
+pass:flood,TE2,Strength,0.00001
+pass:flood,OT1,PassBlocking,0.00472
+pass:flood,OT1,HandUse,0.00017
+pass:flood,OT1,Agility,0.00043
+pass:flood,OT2,PassBlocking,0.01065
+pass:flood,OT2,HandUse,0.00319
+pass:flood,OT2,Agility,0.00888
+pass:flood,IOL2,PassBlocking,0.00024
+pass:flood,IOL2,RunBlocking,0.00001
+pass:curl-flat,QB,ArmStrength,-0.01408
+pass:curl-flat,QB,MediumAccuracy,0.00126
+pass:curl-flat,QB,ThrowOnMove,0.01249
+pass:curl-flat,QB,QuickRelease,0.00024
+pass:curl-flat,QB,PocketPresence,0.04656
+pass:curl-flat,QB,Decisions,-0.01114
+pass:curl-flat,QB,Anticipation,0.00511
+pass:curl-flat,QB,EyeManipulation,0.01072
+pass:curl-flat,QB,Speed,0.00612
+pass:curl-flat,QB,Acceleration,0.00031
+pass:curl-flat,QB,Elusiveness,0.00066
+pass:curl-flat,QB,Weight,-0.00265
+pass:curl-flat,RB,Acceleration,0.00035
+pass:curl-flat,RB,Agility,0.00270
+pass:curl-flat,RB,RouteRunning,0.00322
+pass:curl-flat,WR1,Speed,0.00370
+pass:curl-flat,WR1,Acceleration,0.00203
+pass:curl-flat,WR1,RouteRunning,0.03608
+pass:curl-flat,WR1,Release,0.00046
+pass:curl-flat,WR1,ContestedCatch,0.00234
+pass:curl-flat,WR1,Weight,-0.00193
+pass:curl-flat,WR2,Speed,0.01295
+pass:curl-flat,WR2,Acceleration,0.00699
+pass:curl-flat,WR2,Agility,0.00152
+pass:curl-flat,WR2,RouteRunning,0.05233
+pass:curl-flat,WR2,Catching,-0.00124
+pass:curl-flat,WR2,ContestedCatch,0.00278
+pass:curl-flat,WR2,Weight,-0.00359
+pass:curl-flat,WR3,RouteRunning,0.01203
+pass:curl-flat,TE1,RouteRunning,0.00079
+pass:curl-flat,TE1,Release,0.00556
+pass:curl-flat,TE1,Catching,0.00637
+pass:curl-flat,TE2,Release,0.00003
+pass:curl-flat,TE2,Strength,0.00001
+pass:curl-flat,OT1,PassBlocking,0.00543
+pass:curl-flat,OT1,HandUse,0.00328
+pass:curl-flat,OT1,Agility,0.00328
+pass:curl-flat,OT2,PassBlocking,0.01373
+pass:curl-flat,OT2,HandUse,0.00610
+pass:curl-flat,OT2,Agility,0.00800
+pass:curl-flat,IOL2,PassBlocking,0.00054
+pass:curl-flat,IOL2,RunBlocking,0.00001
+pass:curl-flat,IOL3,PassBlocking,0.00066
+pass:curl-flat,IOL3,Agility,0.00116
+pass:dagger,QB,ArmStrength,0.09235
+pass:dagger,QB,DeepAccuracy,0.02189
+pass:dagger,QB,ThrowOnMove,0.01062
+pass:dagger,QB,PocketPresence,0.05994
+pass:dagger,QB,Decisions,0.04563
+pass:dagger,QB,Anticipation,0.00552
+pass:dagger,QB,Speed,0.01275
+pass:dagger,QB,Acceleration,0.00017
+pass:dagger,QB,Elusiveness,0.00255
+pass:dagger,QB,Weight,-0.00202
+pass:dagger,WR1,RouteRunning,0.00779
+pass:dagger,WR1,ContestedCatch,0.00716
+pass:dagger,WR2,RouteRunning,0.01066
+pass:dagger,WR2,Release,-0.00616
+pass:dagger,WR2,ContestedCatch,0.00318
+pass:dagger,WR3,Speed,0.00218
+pass:dagger,WR3,RouteRunning,-0.01752
+pass:dagger,WR3,ContestedCatch,0.01000
+pass:dagger,TE1,RouteRunning,0.00271
+pass:dagger,TE2,Release,0.00003
+pass:dagger,TE2,Strength,0.00001
+pass:dagger,OT1,PassBlocking,0.00318
+pass:dagger,OT1,Agility,0.00061
+pass:dagger,OT2,PassBlocking,0.00987
+pass:dagger,OT2,HandUse,0.00161
+pass:dagger,OT2,Agility,0.00418
+pass:dagger,IOL2,RunBlocking,0.00001
+pass:four verticals,QB,ArmStrength,0.01651
+pass:four verticals,QB,DeepAccuracy,0.02023
+pass:four verticals,QB,PocketPresence,0.03864
+pass:four verticals,QB,Decisions,0.00918
+pass:four verticals,QB,Anticipation,0.00609
+pass:four verticals,QB,Speed,0.00576
+pass:four verticals,QB,Weight,-0.00258
+pass:four verticals,WR1,Speed,0.00184
+pass:four verticals,WR1,ContestedCatch,0.01465
+pass:four verticals,WR2,Release,-0.00186
+pass:four verticals,WR3,Speed,-0.00529
+pass:four verticals,WR3,ContestedCatch,0.00933
+pass:four verticals,TE1,Speed,-0.01438
+pass:four verticals,TE1,RouteRunning,0.04657
+pass:four verticals,TE1,Catching,0.00377
+pass:four verticals,TE1,ContestedCatch,0.00080
+pass:four verticals,TE1,Weight,0.00157
+pass:four verticals,TE2,Release,0.00003
+pass:four verticals,TE2,Strength,0.00001
+pass:four verticals,OT1,PassBlocking,0.00668
+pass:four verticals,OT1,HandUse,0.00495
+pass:four verticals,OT1,Agility,0.00176
+pass:four verticals,OT2,PassBlocking,0.00992
+pass:four verticals,OT2,HandUse,0.00467
+pass:four verticals,OT2,Agility,0.00506
+pass:four verticals,IOL1,PassBlocking,0.00129
+pass:four verticals,IOL1,Agility,0.00041
+pass:four verticals,IOL2,RunBlocking,0.00001
+pass:four verticals,IOL3,PassBlocking,0.00020
+pass:four verticals,IOL3,Agility,0.00082
+pass:Y-cross,QB,ArmStrength,0.04686
+pass:Y-cross,QB,MediumAccuracy,0.00118
+pass:Y-cross,QB,DeepAccuracy,0.03676
+pass:Y-cross,QB,ThrowOnMove,0.01994
+pass:Y-cross,QB,PocketPresence,0.03735
+pass:Y-cross,QB,Decisions,0.03665
+pass:Y-cross,QB,Speed,0.01097
+pass:Y-cross,QB,Elusiveness,0.00062
+pass:Y-cross,QB,Weight,-0.00301
+pass:Y-cross,WR1,Speed,0.00150
+pass:Y-cross,WR1,RouteRunning,0.00480
+pass:Y-cross,WR1,Release,0.00049
+pass:Y-cross,WR1,Catching,0.00056
+pass:Y-cross,WR1,ContestedCatch,0.00626
+pass:Y-cross,WR1,Weight,-0.00035
+pass:Y-cross,WR2,Speed,0.00732
+pass:Y-cross,WR2,Release,0.00156
+pass:Y-cross,WR2,ContestedCatch,0.00162
+pass:Y-cross,WR3,Speed,0.00669
+pass:Y-cross,WR3,Acceleration,0.00109
+pass:Y-cross,WR3,Agility,0.00073
+pass:Y-cross,WR3,Catching,-0.00356
+pass:Y-cross,WR3,Weight,-0.00355
+pass:Y-cross,TE1,RouteRunning,0.08803
+pass:Y-cross,TE1,Catching,0.01336
+pass:Y-cross,TE1,ContestedCatch,0.00173
+pass:Y-cross,TE2,Release,0.00003
+pass:Y-cross,TE2,Strength,0.00001
+pass:Y-cross,OT1,PassBlocking,0.01675
+pass:Y-cross,OT1,HandUse,0.00519
+pass:Y-cross,OT1,Agility,0.00664
+pass:Y-cross,OT2,PassBlocking,0.01385
+pass:Y-cross,OT2,HandUse,0.00737
+pass:Y-cross,OT2,Agility,0.01117
+pass:Y-cross,IOL1,PassBlocking,0.01102
+pass:Y-cross,IOL1,Agility,0.00065
+pass:Y-cross,IOL2,RunBlocking,0.00001
+pass:play-action shot,QB,ArmStrength,-0.00257
+pass:play-action shot,QB,DeepAccuracy,0.04946
+pass:play-action shot,QB,ThrowOnMove,0.03045
+pass:play-action shot,QB,PocketPresence,0.00775
+pass:play-action shot,QB,Decisions,0.00321
+pass:play-action shot,QB,Anticipation,-0.00116
+pass:play-action shot,QB,EyeManipulation,-0.04581
+pass:play-action shot,QB,BallHandling,0.00638
+pass:play-action shot,QB,Speed,0.01086
+pass:play-action shot,QB,Elusiveness,0.00089
+pass:play-action shot,QB,Weight,-0.00377
+pass:play-action shot,RB,PassBlocking,0.00007
+pass:play-action shot,WR1,Speed,0.00507
+pass:play-action shot,WR1,Agility,0.01000
+pass:play-action shot,WR1,RouteRunning,0.01620
+pass:play-action shot,WR1,Release,0.00196
+pass:play-action shot,WR1,ContestedCatch,0.00242
+pass:play-action shot,WR1,Weight,-0.00540
+pass:play-action shot,WR2,Speed,0.00651
+pass:play-action shot,WR2,Acceleration,0.00491
+pass:play-action shot,WR2,Agility,0.00481
+pass:play-action shot,WR2,RouteRunning,0.00106
+pass:play-action shot,WR2,Release,0.00774
+pass:play-action shot,WR2,Catching,0.00384
+pass:play-action shot,WR2,ContestedCatch,0.00147
+pass:play-action shot,WR2,Weight,-0.00497
+pass:play-action shot,WR3,Speed,0.02221
+pass:play-action shot,WR3,Acceleration,0.00948
+pass:play-action shot,WR3,Agility,0.00193
+pass:play-action shot,WR3,RouteRunning,-0.04011
+pass:play-action shot,WR3,Release,0.01580
+pass:play-action shot,WR3,Weight,-0.00862
+pass:play-action shot,TE1,Speed,-0.03452
+pass:play-action shot,TE1,RouteRunning,0.06147
+pass:play-action shot,TE1,Release,-0.00977
+pass:play-action shot,TE1,ContestedCatch,0.00445
+pass:play-action shot,TE1,Weight,0.00617
+pass:play-action shot,TE2,Release,0.00003
+pass:play-action shot,TE2,Strength,0.00001
+pass:play-action shot,OT1,PassBlocking,0.01048
+pass:play-action shot,OT1,HandUse,0.00200
+pass:play-action shot,OT1,Agility,0.00271
+pass:play-action shot,OT2,PassBlocking,0.01699
+pass:play-action shot,OT2,HandUse,0.00114
+pass:play-action shot,OT2,Agility,0.01101
+pass:play-action shot,IOL1,PassBlocking,0.01156
+pass:play-action shot,IOL1,Anchor,0.00441
+pass:play-action shot,IOL1,Weight,0.00160
+pass:play-action shot,IOL2,PassBlocking,0.00019
+pass:play-action shot,IOL2,RunBlocking,0.00001
+pass:play-action shot,IOL3,PassBlocking,0.00166
+pass:play-action shot,IOL3,Agility,0.00208
+pass:play-action boot,QB,ArmStrength,0.00131
+pass:play-action boot,QB,ShortAccuracy,0.01620
+pass:play-action boot,QB,MediumAccuracy,0.00606
+pass:play-action boot,QB,ThrowOnMove,0.06363
+pass:play-action boot,QB,PocketPresence,0.00148
+pass:play-action boot,QB,Decisions,0.00863
+pass:play-action boot,QB,Speed,0.00286
+pass:play-action boot,QB,Elusiveness,0.00307
+pass:play-action boot,QB,Weight,-0.00045
+pass:play-action boot,WR1,Speed,0.00086
+pass:play-action boot,WR1,RouteRunning,0.00910
+pass:play-action boot,WR1,Catching,0.00056
+pass:play-action boot,WR1,BallTracking,0.00062
+pass:play-action boot,WR2,Speed,0.00237
+pass:play-action boot,WR2,RouteRunning,0.00443
+pass:play-action boot,WR3,Speed,0.00487
+pass:play-action boot,WR3,Acceleration,0.00089
+pass:play-action boot,WR3,Agility,0.00027
+pass:play-action boot,WR3,RouteRunning,0.01241
+pass:play-action boot,WR3,BallTracking,0.00137
+pass:play-action boot,WR3,Weight,-0.00015
+pass:play-action boot,TE1,Speed,0.00159
+pass:play-action boot,TE1,RouteRunning,0.01494
+pass:play-action boot,TE2,Release,0.00003
+pass:play-action boot,TE2,Strength,0.00001
+pass:play-action boot,OT1,PassBlocking,0.00231
+pass:play-action boot,OT1,Agility,0.00273
+pass:play-action boot,IOL1,PassBlocking,0.01792
+pass:play-action boot,IOL1,HandUse,0.00337
+pass:play-action boot,IOL1,Agility,0.00846
+pass:play-action boot,IOL1,Weight,0.00312
+pass:play-action boot,IOL2,RunBlocking,0.00001
+pass:play-action dig,QB,ArmStrength,0.08313
+pass:play-action dig,QB,DeepAccuracy,0.07249
+pass:play-action dig,QB,ThrowOnMove,0.01393
+pass:play-action dig,QB,PocketPresence,-0.00667
+pass:play-action dig,QB,Decisions,0.01154
+pass:play-action dig,QB,Anticipation,0.00317
+pass:play-action dig,QB,EyeManipulation,0.04829
+pass:play-action dig,QB,Speed,0.00356
+pass:play-action dig,QB,Elusiveness,0.00058
+pass:play-action dig,RB,Speed,-0.00043
+pass:play-action dig,WR1,RouteRunning,0.09676
+pass:play-action dig,WR2,Speed,0.00577
+pass:play-action dig,WR2,RouteRunning,0.01160
+pass:play-action dig,WR2,Weight,-0.00031
+pass:play-action dig,WR3,RouteRunning,0.00698
+pass:play-action dig,TE1,Speed,0.01986
+pass:play-action dig,TE1,RouteRunning,0.08251
+pass:play-action dig,TE1,Release,0.00190
+pass:play-action dig,TE1,Catching,0.00818
+pass:play-action dig,TE1,ContestedCatch,0.01840
+pass:play-action dig,TE1,Weight,-0.01201
+pass:play-action dig,TE2,Release,0.00003
+pass:play-action dig,TE2,Strength,0.00001
+pass:play-action dig,OT1,PassBlocking,0.00146
+pass:play-action dig,OT2,PassBlocking,0.00787
+pass:play-action dig,OT2,HandUse,0.00036
+pass:play-action dig,OT2,Agility,0.00702
+pass:play-action dig,IOL1,PassBlocking,0.00625
+pass:play-action dig,IOL2,RunBlocking,0.00001
+pass:RB screen,QB,ArmStrength,0.04159
+pass:RB screen,QB,ShortAccuracy,0.00532
+pass:RB screen,QB,PocketPresence,0.00197
+pass:RB screen,RB,Speed,0.01966
+pass:RB screen,RB,Acceleration,0.00147
+pass:RB screen,RB,Agility,0.00354
+pass:RB screen,RB,Elusiveness,0.00921
+pass:RB screen,RB,BallCarrierVision,0.02199
+pass:RB screen,RB,LegDrive,0.00707
+pass:RB screen,RB,Balance,0.00293
+pass:RB screen,RB,BallSecurity,0.00052
+pass:RB screen,RB,Catching,0.00843
+pass:RB screen,RB,RouteRunning,-0.00739
+pass:RB screen,RB,Weight,-0.00019
+pass:RB screen,WR1,Speed,0.00099
+pass:RB screen,WR1,Acceleration,0.00224
+pass:RB screen,WR1,Agility,0.00012
+pass:RB screen,WR1,RouteRunning,-0.01300
+pass:RB screen,WR1,Release,0.00156
+pass:RB screen,WR2,RouteRunning,-0.00183
+pass:RB screen,WR2,Weight,-0.00028
+pass:RB screen,WR3,Speed,0.00080
+pass:RB screen,WR3,RouteRunning,-0.01176
+pass:RB screen,WR3,Release,0.00079
+pass:RB screen,TE1,RouteRunning,0.02536
+pass:RB screen,TE1,Release,-0.00723
+pass:RB screen,TE1,BlockingInSpace,0.00032
+pass:RB screen,TE2,Release,0.00003
+pass:RB screen,TE2,Strength,0.00001
+pass:RB screen,OT2,Agility,0.00033
+pass:RB screen,OT2,BlockingInSpace,0.00085
+pass:RB screen,OT2,Weight,0.00208
+pass:RB screen,IOL2,RunBlocking,0.00001
+pass:RB screen,IOL3,Agility,0.00349
+pass:RB screen,IOL3,Weight,-0.00002
+pass:bubble screen,QB,ArmStrength,0.01596
+pass:bubble screen,QB,ShortAccuracy,0.01040
+pass:bubble screen,QB,EyeManipulation,0.02474
+pass:bubble screen,WR2,Agility,0.00127
+pass:bubble screen,WR2,BlockingInSpace,0.00088
+pass:bubble screen,WR3,Speed,0.00765
+pass:bubble screen,WR3,Acceleration,0.01292
+pass:bubble screen,WR3,Agility,0.01694
+pass:bubble screen,WR3,Catching,0.00539
+pass:bubble screen,WR3,BallTracking,-0.00061
+pass:bubble screen,WR3,Elusiveness,0.00619
+pass:bubble screen,WR3,Weight,-0.01106
+pass:bubble screen,TE2,Release,0.00003
+pass:bubble screen,TE2,Strength,0.00001
+pass:bubble screen,IOL2,RunBlocking,0.00001
+pass:speed outs,QB,ArmStrength,0.04632
+pass:speed outs,QB,ShortAccuracy,0.00649
+pass:speed outs,QB,MediumAccuracy,0.01666
+pass:speed outs,QB,ThrowOnMove,0.01787
+pass:speed outs,QB,Decisions,-0.01130
+pass:speed outs,QB,Anticipation,0.00359
+pass:speed outs,QB,Speed,0.00397
+pass:speed outs,QB,Acceleration,0.00101
+pass:speed outs,QB,Weight,-0.00049
+pass:speed outs,RB,Speed,0.00131
+pass:speed outs,RB,Acceleration,0.00009
+pass:speed outs,WR1,Agility,0.00391
+pass:speed outs,WR1,RouteRunning,0.02395
+pass:speed outs,WR1,Release,-0.00759
+pass:speed outs,WR1,ContestedCatch,0.00350
+pass:speed outs,WR2,RouteRunning,0.01522
+pass:speed outs,WR2,ContestedCatch,0.00350
+pass:speed outs,WR3,RouteRunning,-0.01546
+pass:speed outs,TE1,Catching,0.00160
+pass:speed outs,TE2,Release,0.00003
+pass:speed outs,TE2,Strength,0.00001
+pass:speed outs,OT1,PassBlocking,0.00198
+pass:speed outs,OT1,Weight,0.00067
+pass:speed outs,IOL1,PassBlocking,0.00055
+pass:speed outs,IOL2,RunBlocking,0.00001
+pass:speed outs,IOL2,Weight,0.00002
+pass:speed outs,IOL3,PassBlocking,0.00017
+pass:fades,QB,ArmStrength,0.04278
+pass:fades,QB,MediumAccuracy,0.00103
+pass:fades,QB,DeepAccuracy,0.03694
+pass:fades,QB,QuickRelease,0.00038
+pass:fades,QB,PocketPresence,0.02401
+pass:fades,QB,Decisions,0.04151
+pass:fades,QB,Anticipation,0.01089
+pass:fades,QB,EyeManipulation,0.03359
+pass:fades,QB,Speed,0.01631
+pass:fades,QB,BallCarrierVision,0.00011
+pass:fades,QB,Weight,-0.00209
+pass:fades,WR1,Speed,0.02053
+pass:fades,WR1,Acceleration,0.00792
+pass:fades,WR1,Agility,0.00498
+pass:fades,WR1,RouteRunning,0.09806
+pass:fades,WR1,ContestedCatch,0.02211
+pass:fades,WR1,Weight,-0.00327
+pass:fades,WR2,RouteRunning,0.01079
+pass:fades,WR2,Release,-0.00316
+pass:fades,WR2,ContestedCatch,0.00146
+pass:fades,WR3,Speed,0.00186
+pass:fades,WR3,Acceleration,0.00366
+pass:fades,WR3,Agility,0.00079
+pass:fades,WR3,RouteRunning,0.04195
+pass:fades,TE1,RouteRunning,-0.00153
+pass:fades,TE1,Release,0.00577
+pass:fades,TE2,Release,0.00003
+pass:fades,TE2,Strength,0.00001
+pass:fades,OT2,PassBlocking,0.00104
+pass:fades,IOL2,RunBlocking,0.00001
+pass:drive,QB,ArmStrength,-0.00762
+pass:drive,QB,ShortAccuracy,0.00259
+pass:drive,QB,MediumAccuracy,0.00471
+pass:drive,QB,DeepAccuracy,0.00388
+pass:drive,QB,ThrowOnMove,0.00551
+pass:drive,QB,PocketPresence,0.00547
+pass:drive,QB,Decisions,-0.03917
+pass:drive,QB,Anticipation,0.00126
+pass:drive,QB,EyeManipulation,0.00178
+pass:drive,QB,Speed,0.00397
+pass:drive,QB,Weight,-0.00126
+pass:drive,WR1,Speed,0.00579
+pass:drive,WR1,Acceleration,0.00584
+pass:drive,WR1,Agility,0.00979
+pass:drive,WR1,RouteRunning,0.03186
+pass:drive,WR1,Release,0.00957
+pass:drive,WR1,Catching,0.00405
+pass:drive,WR1,ContestedCatch,0.00409
+pass:drive,WR1,BodyControl,0.00003
+pass:drive,WR1,Weight,-0.00421
+pass:drive,WR2,Speed,0.01384
+pass:drive,WR2,Acceleration,0.01071
+pass:drive,WR2,Agility,0.01059
+pass:drive,WR2,RouteRunning,0.03693
+pass:drive,WR2,Release,0.00990
+pass:drive,WR2,ContestedCatch,0.00288
+pass:drive,WR2,Weight,-0.00965
+pass:drive,WR3,Speed,-0.00286
+pass:drive,WR3,RouteRunning,0.02140
+pass:drive,WR3,Release,-0.00708
+pass:drive,WR3,Catching,-0.00202
+pass:drive,TE1,RouteRunning,0.01759
+pass:drive,TE1,Release,0.00136
+pass:drive,TE1,Catching,0.00398
+pass:drive,TE1,ContestedCatch,0.00077
+pass:drive,TE2,Release,0.00003
+pass:drive,TE2,Strength,0.00001
+pass:drive,OT1,PassBlocking,0.00064
+pass:drive,OT2,PassBlocking,0.00188
+pass:drive,IOL1,HandUse,0.00034
+pass:drive,IOL2,RunBlocking,0.00001
+pass:drive,IOL3,Agility,0.00010
+pass:shallow cross,QB,ArmStrength,0.01390
+pass:shallow cross,QB,MediumAccuracy,0.00188
+pass:shallow cross,QB,DeepAccuracy,0.00204
+pass:shallow cross,QB,ThrowOnMove,0.00294
+pass:shallow cross,QB,Decisions,-0.01932
+pass:shallow cross,RB,Agility,0.00097
+pass:shallow cross,RB,RouteRunning,0.00812
+pass:shallow cross,WR1,Speed,0.00630
+pass:shallow cross,WR1,Acceleration,0.00408
+pass:shallow cross,WR1,Agility,0.00901
+pass:shallow cross,WR1,RouteRunning,0.05730
+pass:shallow cross,WR1,Release,0.00204
+pass:shallow cross,WR1,Catching,0.00382
+pass:shallow cross,WR1,ContestedCatch,0.00079
+pass:shallow cross,WR1,Elusiveness,0.00122
+pass:shallow cross,WR1,Weight,-0.00143
+pass:shallow cross,WR2,Speed,0.00756
+pass:shallow cross,WR2,Acceleration,0.00034
+pass:shallow cross,WR2,RouteRunning,0.00784
+pass:shallow cross,WR2,ContestedCatch,0.00101
+pass:shallow cross,WR2,Weight,-0.00086
+pass:shallow cross,WR3,Speed,0.00068
+pass:shallow cross,WR3,Acceleration,0.00018
+pass:shallow cross,TE1,RouteRunning,0.00273
+pass:shallow cross,TE2,Release,0.00003
+pass:shallow cross,TE2,Strength,0.00001
+pass:shallow cross,IOL1,Agility,0.00147
+pass:shallow cross,IOL2,RunBlocking,0.00001
+pass:levels,QB,MediumAccuracy,0.00503
+pass:levels,QB,DeepAccuracy,0.00246
+pass:levels,QB,Touch,0.00021
+pass:levels,QB,ThrowOnMove,0.01268
+pass:levels,QB,PocketPresence,0.04070
+pass:levels,QB,Anticipation,0.01248
+pass:levels,QB,Speed,0.00712
+pass:levels,QB,Elusiveness,0.00158
+pass:levels,QB,Weight,-0.00079
+pass:levels,WR1,Speed,0.00673
+pass:levels,WR1,Acceleration,0.00013
+pass:levels,WR1,Agility,0.00201
+pass:levels,WR1,RouteRunning,0.01705
+pass:levels,WR1,Release,0.00665
+pass:levels,WR1,Catching,0.00209
+pass:levels,WR1,ContestedCatch,0.00452
+pass:levels,WR2,Speed,0.01528
+pass:levels,WR2,Acceleration,0.00845
+pass:levels,WR2,Agility,0.00070
+pass:levels,WR2,RouteRunning,0.02258
+pass:levels,WR2,Release,0.00929
+pass:levels,WR2,ContestedCatch,0.00079
+pass:levels,WR2,Weight,-0.00548
+pass:levels,WR3,Speed,0.01385
+pass:levels,WR3,Acceleration,0.00289
+pass:levels,WR3,RouteRunning,0.07120
+pass:levels,WR3,Elusiveness,0.00143
+pass:levels,TE1,Speed,0.00383
+pass:levels,TE1,RouteRunning,-0.00715
+pass:levels,TE1,Release,-0.01909
+pass:levels,TE2,Release,0.00003
+pass:levels,TE2,Strength,0.00001
+pass:levels,OT1,PassBlocking,0.00769
+pass:levels,OT1,Agility,0.00284
+pass:levels,OT2,PassBlocking,0.01434
+pass:levels,OT2,HandUse,0.00641
+pass:levels,OT2,Agility,0.01216
+pass:levels,IOL1,PassBlocking,0.00352
+pass:levels,IOL1,Anchor,0.00029
+pass:levels,IOL1,Agility,0.00020
+pass:levels,IOL1,Weight,0.00025
+pass:levels,IOL2,PassBlocking,0.00084
+pass:levels,IOL2,RunBlocking,0.00001
+pass:levels,IOL2,Anchor,0.00018
+pass:levels,IOL2,Weight,0.00009
+pass:levels,IOL3,PassBlocking,0.00258
+pass:levels,IOL3,Agility,0.00191
+pass:spacing,QB,ArmStrength,0.00787
+pass:spacing,QB,ShortAccuracy,0.00471
+pass:spacing,QB,ThrowOnMove,0.01607
+pass:spacing,QB,PocketPresence,0.00552
+pass:spacing,QB,Anticipation,0.00399
+pass:spacing,QB,EyeManipulation,0.00008
+pass:spacing,QB,Speed,0.00549
+pass:spacing,QB,Acceleration,0.00083
+pass:spacing,QB,Weight,-0.00104
+pass:spacing,RB,Speed,0.00413
+pass:spacing,RB,Acceleration,0.00438
+pass:spacing,RB,Agility,0.00314
+pass:spacing,RB,Elusiveness,0.00303
+pass:spacing,RB,BallCarrierVision,0.00173
+pass:spacing,RB,LegDrive,0.00010
+pass:spacing,RB,Catching,0.00170
+pass:spacing,RB,RouteRunning,0.00346
+pass:spacing,RB,Weight,-0.00027
+pass:spacing,WR3,Release,-0.00096
+pass:spacing,TE1,RouteRunning,0.00933
+pass:spacing,TE1,Release,-0.00268
+pass:spacing,TE2,Release,0.00003
+pass:spacing,TE2,Strength,0.00001
+pass:spacing,OT1,PassBlocking,0.00140
+pass:spacing,OT1,Weight,0.00065
+pass:spacing,IOL2,RunBlocking,0.00001
+pass:snag,QB,ArmStrength,0.02326
+pass:snag,QB,MediumAccuracy,0.00124
+pass:snag,QB,ThrowOnMove,0.02267
+pass:snag,QB,PocketPresence,0.03449
+pass:snag,QB,Decisions,0.01993
+pass:snag,QB,Anticipation,0.00785
+pass:snag,QB,Speed,0.01012
+pass:snag,QB,Acceleration,0.00139
+pass:snag,QB,Weight,-0.00162
+pass:snag,RB,RouteRunning,0.00540
+pass:snag,WR1,Speed,0.00259
+pass:snag,WR1,Acceleration,0.00002
+pass:snag,WR1,Release,0.00076
+pass:snag,WR1,Catching,0.00076
+pass:snag,WR2,Acceleration,0.00167
+pass:snag,WR2,Agility,0.00317
+pass:snag,WR2,RouteRunning,0.00851
+pass:snag,WR2,Release,-0.00409
+pass:snag,WR2,Catching,0.00003
+pass:snag,WR2,ContestedCatch,0.00127
+pass:snag,WR2,Elusiveness,0.00045
+pass:snag,WR3,Speed,0.00038
+pass:snag,WR3,Agility,0.00161
+pass:snag,WR3,RouteRunning,-0.00188
+pass:snag,WR3,ContestedCatch,0.00029
+pass:snag,WR3,BallTracking,0.00079
+pass:snag,TE1,Release,-0.00056
+pass:snag,TE2,Release,0.00003
+pass:snag,TE2,Strength,0.00001
+pass:snag,OT1,PassBlocking,0.00168
+pass:snag,OT1,Agility,0.00227
+pass:snag,OT2,PassBlocking,0.00039
+pass:snag,OT2,HandUse,0.00046
+pass:snag,IOL2,RunBlocking,0.00001
+pass:mills,QB,ArmStrength,-0.02375
+pass:mills,QB,MediumAccuracy,0.00126
+pass:mills,QB,DeepAccuracy,0.01996
+pass:mills,QB,ThrowOnMove,0.01313
+pass:mills,QB,PocketPresence,0.04633
+pass:mills,QB,Decisions,-0.02472
+pass:mills,QB,Anticipation,-0.01551
+pass:mills,QB,EyeManipulation,0.00469
+pass:mills,QB,Speed,0.00767
+pass:mills,QB,Acceleration,0.00010
+pass:mills,QB,Weight,-0.00098
+pass:mills,WR1,Speed,0.00392
+pass:mills,WR1,RouteRunning,0.00634
+pass:mills,WR1,ContestedCatch,0.01292
+pass:mills,WR1,Weight,-0.00165
+pass:mills,WR2,Agility,0.00022
+pass:mills,WR2,Release,0.00052
+pass:mills,WR2,ContestedCatch,0.00356
+pass:mills,WR3,Speed,0.00262
+pass:mills,WR3,Agility,0.00381
+pass:mills,WR3,RouteRunning,0.05498
+pass:mills,WR3,ContestedCatch,0.00389
+pass:mills,WR3,Weight,-0.00438
+pass:mills,TE2,Release,0.00003
+pass:mills,TE2,Strength,0.00001
+pass:mills,OT1,PassBlocking,0.01433
+pass:mills,OT1,HandUse,0.00546
+pass:mills,OT1,Agility,0.00553
+pass:mills,OT2,PassBlocking,0.01959
+pass:mills,OT2,HandUse,0.00563
+pass:mills,OT2,Agility,0.01096
+pass:mills,IOL1,PassBlocking,0.00807
+pass:mills,IOL1,Anchor,0.00045
+pass:mills,IOL1,Agility,0.00007
+pass:mills,IOL2,RunBlocking,0.00001
+pass:mills,IOL3,Agility,0.00010
+pass:Y-option,QB,ArmStrength,0.01075
+pass:Y-option,QB,MediumAccuracy,0.00343
+pass:Y-option,QB,DeepAccuracy,0.00217
+pass:Y-option,QB,ThrowOnMove,0.00747
+pass:Y-option,QB,QuickRelease,0.00204
+pass:Y-option,QB,PocketPresence,0.01048
+pass:Y-option,QB,Decisions,0.00557
+pass:Y-option,QB,Anticipation,0.00796
+pass:Y-option,QB,EyeManipulation,0.00475
+pass:Y-option,QB,Speed,0.00178
+pass:Y-option,QB,Elusiveness,0.00026
+pass:Y-option,QB,Weight,-0.00049
+pass:Y-option,RB,Acceleration,0.00143
+pass:Y-option,RB,BallCarrierVision,0.00011
+pass:Y-option,RB,RouteRunning,0.00018
+pass:Y-option,WR1,Speed,0.00201
+pass:Y-option,WR1,Agility,0.00167
+pass:Y-option,WR1,ContestedCatch,0.00376
+pass:Y-option,WR2,Agility,0.00123
+pass:Y-option,WR3,Speed,0.00329
+pass:Y-option,WR3,Acceleration,0.00023
+pass:Y-option,WR3,RouteRunning,0.00613
+pass:Y-option,WR3,Catching,0.00039
+pass:Y-option,TE1,RouteRunning,0.01407
+pass:Y-option,TE1,ContestedCatch,0.00094
+pass:Y-option,TE2,Release,0.00003
+pass:Y-option,TE2,Strength,0.00001
+pass:Y-option,OT1,PassBlocking,0.00391
+pass:Y-option,OT1,HandUse,0.00336
+pass:Y-option,OT1,Agility,0.00002
+pass:Y-option,OT2,PassBlocking,0.00914
+pass:Y-option,OT2,HandUse,0.00364
+pass:Y-option,OT2,Agility,0.00618
+pass:Y-option,IOL1,PassBlocking,0.00072
+pass:Y-option,IOL2,PassBlocking,0.00006
+pass:Y-option,IOL2,RunBlocking,0.00001
+pass:Y-option,IOL3,PassBlocking,0.00032
+pass:Texas,QB,ShortAccuracy,0.00218
+pass:Texas,QB,MediumAccuracy,0.00386
+pass:Texas,QB,DeepAccuracy,0.00096
+pass:Texas,QB,ThrowOnMove,0.00723
+pass:Texas,QB,QuickRelease,0.00129
+pass:Texas,QB,PocketPresence,0.00601
+pass:Texas,QB,Anticipation,0.00519
+pass:Texas,RB,Speed,0.00305
+pass:Texas,RB,Acceleration,0.00306
+pass:Texas,RB,Agility,0.00404
+pass:Texas,RB,Elusiveness,0.00335
+pass:Texas,RB,BallCarrierVision,0.00109
+pass:Texas,RB,LegDrive,0.00250
+pass:Texas,RB,Balance,0.00253
+pass:Texas,RB,BallSecurity,0.00070
+pass:Texas,RB,Catching,0.00180
+pass:Texas,RB,RouteRunning,0.04583
+pass:Texas,WR3,RouteRunning,0.00568
+pass:Texas,TE1,Speed,0.00210
+pass:Texas,TE1,RouteRunning,-0.00427
+pass:Texas,TE1,Release,0.00145
+pass:Texas,TE2,Release,0.00003
+pass:Texas,TE2,Strength,0.00001
+pass:Texas,OT2,HandUse,0.00011
+pass:Texas,IOL2,RunBlocking,0.00001
+pass:Texas,IOL3,PassBlocking,0.00007
+pass:slot wheel,QB,ArmStrength,0.08176
+pass:slot wheel,QB,DeepAccuracy,0.02028
+pass:slot wheel,QB,ThrowOnMove,0.00413
+pass:slot wheel,QB,PocketPresence,0.01963
+pass:slot wheel,QB,Decisions,-0.01099
+pass:slot wheel,QB,Anticipation,0.00310
+pass:slot wheel,QB,Speed,0.00331
+pass:slot wheel,QB,Weight,-0.00049
+pass:slot wheel,WR1,Speed,0.00400
+pass:slot wheel,WR1,Acceleration,0.00440
+pass:slot wheel,WR1,RouteRunning,0.01376
+pass:slot wheel,WR1,Catching,0.00113
+pass:slot wheel,WR1,ContestedCatch,0.01587
+pass:slot wheel,WR2,Speed,0.00892
+pass:slot wheel,WR2,Acceleration,0.00511
+pass:slot wheel,WR2,RouteRunning,0.02266
+pass:slot wheel,WR2,ContestedCatch,0.00729
+pass:slot wheel,WR2,Weight,-0.00484
+pass:slot wheel,WR3,RouteRunning,0.00905
+pass:slot wheel,WR3,Release,-0.00174
+pass:slot wheel,WR3,ContestedCatch,0.00585
+pass:slot wheel,TE2,Release,0.00003
+pass:slot wheel,TE2,Strength,0.00001
+pass:slot wheel,OT1,PassBlocking,0.00155
+pass:slot wheel,OT2,PassBlocking,0.00419
+pass:slot wheel,IOL2,RunBlocking,0.00001
+pass:tunnel screen,QB,ArmStrength,0.01118
+pass:tunnel screen,QB,ShortAccuracy,-0.00577
+pass:tunnel screen,QB,PocketPresence,0.00032
+pass:tunnel screen,QB,Decisions,0.00352
+pass:tunnel screen,QB,Anticipation,0.00119
+pass:tunnel screen,QB,EyeManipulation,0.00753
+pass:tunnel screen,WR2,Speed,0.01067
+pass:tunnel screen,WR2,Acceleration,0.00731
+pass:tunnel screen,WR2,Agility,0.00281
+pass:tunnel screen,WR2,RouteRunning,0.01957
+pass:tunnel screen,WR2,Release,-0.00909
+pass:tunnel screen,WR2,Catching,0.00415
+pass:tunnel screen,WR2,Elusiveness,0.00977
+pass:tunnel screen,WR2,Weight,-0.00472
+pass:tunnel screen,WR3,Acceleration,0.00323
+pass:tunnel screen,WR3,Agility,0.00057
+pass:tunnel screen,WR3,RouteRunning,0.00571
+pass:tunnel screen,WR3,Weight,0.00609
+pass:tunnel screen,TE1,RouteRunning,0.00235
+pass:tunnel screen,TE1,Release,-0.00118
+pass:tunnel screen,TE2,Release,0.00003
+pass:tunnel screen,TE2,Strength,0.00001
+pass:tunnel screen,OT1,Agility,0.00547
+pass:tunnel screen,OT1,BlockingInSpace,0.00122
+pass:tunnel screen,OT1,Weight,-0.00086
+pass:tunnel screen,IOL1,Agility,0.00254
+pass:tunnel screen,IOL2,RunBlocking,0.00001
+pass:tunnel screen,IOL2,Agility,0.00062
+pass:RPO glance,QB,ShortAccuracy,0.00014
+pass:RPO glance,QB,MediumAccuracy,0.01020
+pass:RPO glance,QB,Touch,0.00042
+pass:RPO glance,QB,Decisions,0.00255
+pass:RPO glance,QB,EyeManipulation,0.02345
+pass:RPO glance,QB,BallHandling,0.00812
+pass:RPO glance,WR1,Speed,0.02160
+pass:RPO glance,WR1,Acceleration,0.00773
+pass:RPO glance,WR1,Agility,0.00542
+pass:RPO glance,WR1,RouteRunning,0.01627
+pass:RPO glance,WR1,Catching,0.00413
+pass:RPO glance,WR1,ContestedCatch,0.01139
+pass:RPO glance,WR1,BallTracking,0.00264
+pass:RPO glance,WR1,Elusiveness,0.00085
+pass:RPO glance,WR1,Weight,-0.00525
+pass:RPO glance,WR2,Speed,0.00931
+pass:RPO glance,WR2,Acceleration,0.00436
+pass:RPO glance,WR2,RouteRunning,-0.01011
+pass:RPO glance,WR2,Release,0.00089
+pass:RPO glance,WR2,Catching,0.00125
+pass:RPO glance,WR2,ContestedCatch,0.00435
+pass:RPO glance,WR2,BallTracking,0.00306
+pass:RPO glance,TE2,Release,0.00003
+pass:RPO glance,TE2,Strength,0.00001
+pass:RPO glance,IOL2,RunBlocking,0.00001
+pass:RPO bubble,QB,ArmStrength,0.00955
+pass:RPO bubble,QB,ShortAccuracy,0.01096
+pass:RPO bubble,QB,BallHandling,0.03390
+pass:RPO bubble,WR2,Speed,0.02244
+pass:RPO bubble,WR2,Acceleration,0.00649
+pass:RPO bubble,WR2,Agility,0.00883
+pass:RPO bubble,WR2,BlockingInSpace,0.00676
+pass:RPO bubble,WR2,Weight,-0.00325
+pass:RPO bubble,WR3,Speed,0.01894
+pass:RPO bubble,WR3,Acceleration,0.02167
+pass:RPO bubble,WR3,Agility,0.02293
+pass:RPO bubble,WR3,RouteRunning,0.00901
+pass:RPO bubble,WR3,Catching,0.00625
+pass:RPO bubble,WR3,ContestedCatch,0.00226
+pass:RPO bubble,WR3,BallTracking,-0.00364
+pass:RPO bubble,WR3,Elusiveness,0.00323
+pass:RPO bubble,WR3,Weight,-0.02243
+pass:RPO bubble,TE2,Release,0.00003
+pass:RPO bubble,TE2,Strength,0.00001
+pass:RPO bubble,IOL2,PassBlocking,0.00067
+pass:RPO bubble,IOL2,RunBlocking,0.00001
+pass:RPO slant,QB,ArmStrength,0.00787
+pass:RPO slant,QB,ShortAccuracy,0.00502
+pass:RPO slant,QB,MediumAccuracy,0.00299
+pass:RPO slant,QB,Touch,0.00014
+pass:RPO slant,QB,Decisions,0.03071
+pass:RPO slant,QB,BallHandling,-0.00101
+pass:RPO slant,RB,Speed,-0.00069
+pass:RPO slant,RB,Balance,0.00001
+pass:RPO slant,WR1,Speed,0.00946
+pass:RPO slant,WR1,Acceleration,0.00962
+pass:RPO slant,WR1,Agility,0.01858
+pass:RPO slant,WR1,RouteRunning,0.02105
+pass:RPO slant,WR1,Release,0.01143
+pass:RPO slant,WR1,Catching,0.00297
+pass:RPO slant,WR1,ContestedCatch,0.00073
+pass:RPO slant,WR1,Weight,-0.00908
+pass:RPO slant,WR2,Acceleration,0.00001
+pass:RPO slant,WR2,Agility,0.00534
+pass:RPO slant,WR2,RouteRunning,-0.02435
+pass:RPO slant,WR2,Release,0.00743
+pass:RPO slant,WR3,Speed,0.00695
+pass:RPO slant,WR3,Acceleration,0.00631
+pass:RPO slant,WR3,Agility,0.00829
+pass:RPO slant,WR3,RouteRunning,0.03642
+pass:RPO slant,WR3,Catching,0.00216
+pass:RPO slant,WR3,Elusiveness,0.00064
+pass:RPO slant,WR3,Weight,-0.00513
+pass:RPO slant,TE2,Release,0.00003
+pass:RPO slant,TE2,Strength,0.00001
+pass:RPO slant,IOL2,RunBlocking,0.00001
+pass:TE screen,QB,ArmStrength,0.01154
+pass:TE screen,QB,ShortAccuracy,0.00477
+pass:TE screen,WR2,Speed,-0.00037
+pass:TE screen,WR2,Acceleration,0.00083
+pass:TE screen,WR2,Agility,0.00355
+pass:TE screen,WR2,RouteRunning,0.00426
+pass:TE screen,WR2,BlockingInSpace,0.00145
+pass:TE screen,WR2,Weight,0.00001
+pass:TE screen,WR3,Weight,0.00056
+pass:TE screen,TE1,Speed,0.02027
+pass:TE screen,TE1,RouteRunning,0.03330
+pass:TE screen,TE1,Catching,0.00691
+pass:TE screen,TE1,Weight,-0.00312
+pass:TE screen,TE2,Release,0.00003
+pass:TE screen,TE2,Strength,0.00001
+pass:TE screen,IOL1,Agility,0.00216
+pass:TE screen,IOL2,PassBlocking,0.00038
+pass:TE screen,IOL2,RunBlocking,0.00001
 fake:slant-flat,QB,ArmStrength,0.01789
 fake:slant-flat,QB,ThrowOnMove,0.00080
 fake:slant-flat,QB,QuickRelease,0.00017
@@ -1242,449 +1421,457 @@ fake:TE screen,OT1,Agility,-0.00025
 fake:TE screen,OT1,Weight,0.00061
 fake:TE screen,IOL1,PassBlocking,0.00059
 fake:TE screen,IOL3,Agility,0.00184
-run:InsideZone,QB,Touch,-0.00011
-run:InsideZone,RB,Speed,0.00562
-run:InsideZone,RB,Acceleration,0.00074
-run:InsideZone,RB,Elusiveness,0.00620
-run:InsideZone,RB,LegDrive,0.00388
-run:InsideZone,RB,Balance,0.00346
-run:InsideZone,RB,BallSecurity,0.00067
-run:InsideZone,FB,HandUse,-0.00017
-run:InsideZone,WR1,Acceleration,0.00052
-run:InsideZone,WR1,BlockingInSpace,0.00009
-run:InsideZone,WR2,Agility,0.00032
-run:InsideZone,TE1,Catching,-0.00034
-run:InsideZone,TE1,RunBlocking,0.00271
-run:InsideZone,TE1,Weight,0.00126
-run:InsideZone,TE2,ContestedCatch,-0.00009
-run:InsideZone,TE2,Strength,0.00008
-run:InsideZone,OT1,RunBlocking,0.00708
-run:InsideZone,OT1,HandUse,0.00437
-run:InsideZone,OT1,Strength,0.00014
-run:InsideZone,OT1,Weight,0.00403
-run:InsideZone,IOL1,RunBlocking,0.02831
-run:InsideZone,IOL1,HandUse,0.00967
-run:InsideZone,IOL1,Strength,0.00111
-run:InsideZone,IOL1,Weight,0.01833
-run:InsideZone,IOL2,RunBlocking,0.00001
-run:InsideZone,IOL2,Strength,0.00002
-run:InsideZone,IOL2,BlockingInSpace,0.00044
-run:InsideZone,IOL3,RunBlocking,0.00108
-run:InsideZone,IOL3,Strength,0.00024
-run:InsideZone,IOL3,Weight,0.00057
-run:OutsideZone,QB,Touch,-0.00011
-run:OutsideZone,RB,Speed,0.00830
-run:OutsideZone,RB,Acceleration,0.00198
-run:OutsideZone,RB,Elusiveness,0.00614
-run:OutsideZone,RB,LegDrive,0.00219
-run:OutsideZone,RB,Balance,0.00368
-run:OutsideZone,RB,BallSecurity,0.00067
-run:OutsideZone,FB,HandUse,-0.00017
-run:OutsideZone,WR1,Acceleration,0.00052
-run:OutsideZone,WR1,BlockingInSpace,0.00009
-run:OutsideZone,WR2,Agility,0.00032
-run:OutsideZone,TE1,RunBlocking,0.02518
-run:OutsideZone,TE1,Weight,0.01507
-run:OutsideZone,TE2,ContestedCatch,-0.00009
-run:OutsideZone,TE2,Strength,0.00008
-run:OutsideZone,OT1,RunBlocking,0.00539
-run:OutsideZone,IOL1,RunBlocking,0.00920
-run:OutsideZone,IOL1,HandUse,0.00220
-run:OutsideZone,IOL1,Weight,0.00471
-run:OutsideZone,IOL2,Strength,0.00002
-run:OutsideZone,IOL2,Agility,0.00050
+run:InsideZone,RB,Speed,0.00418
+run:InsideZone,RB,Acceleration,0.00127
+run:InsideZone,RB,Agility,0.00031
+run:InsideZone,RB,Elusiveness,0.00736
+run:InsideZone,RB,BallCarrierVision,0.00119
+run:InsideZone,RB,LegDrive,0.00410
+run:InsideZone,RB,Balance,0.00241
+run:InsideZone,RB,BallSecurity,0.00110
+run:InsideZone,RB,Weight,0.00022
+run:InsideZone,WR1,Agility,0.00007
+run:InsideZone,TE1,RunBlocking,0.00382
+run:InsideZone,TE1,Weight,0.00227
+run:InsideZone,TE2,Speed,0.00010
+run:InsideZone,OT1,RunBlocking,0.00530
+run:InsideZone,OT1,HandUse,0.00072
+run:InsideZone,OT1,Anchor,-0.00005
+run:InsideZone,OT1,Weight,0.00355
+run:InsideZone,IOL1,RunBlocking,0.02675
+run:InsideZone,IOL1,HandUse,0.01023
+run:InsideZone,IOL1,Strength,0.00174
+run:InsideZone,IOL1,Weight,0.01879
+run:InsideZone,IOL2,RunBlocking,0.00174
+run:InsideZone,IOL2,HandUse,0.00027
+run:InsideZone,IOL2,Strength,0.00007
+run:InsideZone,IOL2,Agility,0.00024
+run:InsideZone,IOL2,Weight,0.00177
+run:InsideZone,IOL3,RunBlocking,0.00232
+run:InsideZone,IOL3,HandUse,0.00043
+run:InsideZone,IOL3,Weight,0.00221
+run:OutsideZone,QB,BallHandling,0.00041
+run:OutsideZone,RB,Speed,0.01117
+run:OutsideZone,RB,Acceleration,0.00712
+run:OutsideZone,RB,Agility,0.00289
+run:OutsideZone,RB,Elusiveness,0.00708
+run:OutsideZone,RB,BallCarrierVision,0.00173
+run:OutsideZone,RB,LegDrive,0.00408
+run:OutsideZone,RB,Balance,0.00533
+run:OutsideZone,RB,BallSecurity,0.00069
+run:OutsideZone,WR1,Speed,0.00003
+run:OutsideZone,WR2,Agility,0.00065
+run:OutsideZone,WR3,Acceleration,0.00076
+run:OutsideZone,TE1,RunBlocking,0.01913
+run:OutsideZone,TE1,Strength,0.00298
+run:OutsideZone,TE1,Weight,0.01788
+run:OutsideZone,TE2,Speed,0.00010
+run:OutsideZone,OT1,RunBlocking,0.00182
+run:OutsideZone,OT1,HandUse,0.00034
+run:OutsideZone,OT1,Anchor,-0.00005
+run:OutsideZone,OT1,Weight,0.00023
+run:OutsideZone,IOL1,RunBlocking,0.00965
+run:OutsideZone,IOL1,HandUse,0.00443
+run:OutsideZone,IOL1,Strength,0.00056
+run:OutsideZone,IOL1,Weight,0.00740
+run:OutsideZone,IOL2,RunBlocking,0.00084
+run:OutsideZone,IOL2,Strength,0.00007
+run:OutsideZone,IOL2,Agility,0.00286
 run:OutsideZone,IOL2,BlockingInSpace,0.00044
-run:OutsideZone,IOL3,RunBlocking,0.00316
-run:OutsideZone,IOL3,HandUse,0.00177
-run:OutsideZone,IOL3,Strength,0.00024
-run:Power,QB,Touch,-0.00011
-run:Power,RB,Speed,0.00724
-run:Power,RB,Acceleration,0.00199
-run:Power,RB,Agility,0.00112
-run:Power,RB,Elusiveness,0.00615
-run:Power,RB,LegDrive,0.00174
-run:Power,RB,Balance,0.00239
-run:Power,RB,BallSecurity,0.00067
-run:Power,FB,HandUse,-0.00017
-run:Power,WR1,Acceleration,0.00052
-run:Power,WR1,BlockingInSpace,0.00009
-run:Power,WR2,Agility,0.00032
-run:Power,TE1,RunBlocking,0.01595
-run:Power,TE1,Weight,0.01263
-run:Power,TE2,ContestedCatch,-0.00009
-run:Power,TE2,Strength,0.00008
-run:Power,OT1,RunBlocking,0.02748
-run:Power,OT1,HandUse,0.00848
-run:Power,OT1,Weight,0.02351
-run:Power,OT2,Weight,0.00032
-run:Power,IOL1,Agility,0.00020
-run:Power,IOL2,Strength,0.00002
-run:Power,IOL2,BlockingInSpace,0.00044
-run:Power,IOL3,RunBlocking,0.00616
-run:Power,IOL3,HandUse,0.00030
-run:Power,IOL3,Strength,0.00024
-run:Counter,QB,Touch,-0.00011
-run:Counter,RB,Speed,0.00701
-run:Counter,RB,Acceleration,0.00143
-run:Counter,RB,Elusiveness,0.00947
-run:Counter,RB,BallCarrierVision,0.00064
-run:Counter,RB,LegDrive,0.00343
-run:Counter,RB,Balance,0.00455
-run:Counter,RB,BallSecurity,0.00067
-run:Counter,FB,HandUse,-0.00017
-run:Counter,WR1,Acceleration,0.00052
-run:Counter,WR1,BlockingInSpace,0.00009
-run:Counter,WR2,Agility,0.00032
-run:Counter,TE1,RunBlocking,0.01986
-run:Counter,TE1,Strength,0.00024
-run:Counter,TE1,Weight,0.01575
-run:Counter,TE2,ContestedCatch,-0.00009
-run:Counter,TE2,Strength,0.00008
-run:Counter,OT1,RunBlocking,0.03688
-run:Counter,OT1,HandUse,0.01308
-run:Counter,OT1,Weight,0.02697
-run:Counter,IOL1,RunBlocking,0.00042
-run:Counter,IOL1,Agility,0.00007
-run:Counter,IOL1,Weight,0.00059
-run:Counter,IOL2,Strength,0.00002
-run:Counter,IOL2,BlockingInSpace,0.00044
+run:OutsideZone,IOL3,RunBlocking,0.00249
+run:OutsideZone,IOL3,HandUse,0.00122
+run:OutsideZone,IOL3,Weight,0.00206
+run:Power,RB,Speed,0.00627
+run:Power,RB,Acceleration,0.00442
+run:Power,RB,Agility,0.00261
+run:Power,RB,Elusiveness,0.00808
+run:Power,RB,LegDrive,0.00321
+run:Power,RB,Balance,0.00542
+run:Power,RB,BallSecurity,0.00085
+run:Power,RB,Weight,0.00066
+run:Power,WR2,Agility,0.00073
+run:Power,WR3,Agility,0.00016
+run:Power,WR3,RouteRunning,0.00004
+run:Power,TE1,RunBlocking,0.01449
+run:Power,TE1,Strength,0.00073
+run:Power,TE1,Weight,0.01507
+run:Power,TE2,Speed,0.00010
+run:Power,OT1,RunBlocking,0.02819
+run:Power,OT1,HandUse,0.01092
+run:Power,OT1,Anchor,-0.00005
+run:Power,OT1,Strength,0.00325
+run:Power,OT1,Weight,0.02150
+run:Power,IOL1,RunBlocking,0.00197
+run:Power,IOL1,HandUse,0.00062
+run:Power,IOL1,Agility,0.00042
+run:Power,IOL1,Weight,0.00273
+run:Power,IOL2,RunBlocking,0.00113
+run:Power,IOL2,Strength,0.00007
+run:Power,IOL2,Agility,0.00043
+run:Power,IOL2,Weight,0.00053
+run:Power,IOL3,RunBlocking,0.00889
+run:Power,IOL3,HandUse,0.00181
+run:Power,IOL3,Weight,0.00449
+run:Counter,RB,Speed,0.01005
+run:Counter,RB,Acceleration,0.00379
+run:Counter,RB,Agility,0.00124
+run:Counter,RB,Elusiveness,0.00800
+run:Counter,RB,LegDrive,0.00264
+run:Counter,RB,Balance,0.00474
+run:Counter,RB,BallSecurity,0.00140
+run:Counter,WR1,Acceleration,0.00072
+run:Counter,WR1,Agility,0.00075
+run:Counter,WR2,Agility,0.00075
+run:Counter,WR3,Acceleration,0.00023
+run:Counter,TE1,RunBlocking,0.02361
+run:Counter,TE1,Strength,0.00130
+run:Counter,TE1,Weight,0.01519
+run:Counter,TE2,Speed,0.00010
+run:Counter,OT1,RunBlocking,0.03468
+run:Counter,OT1,HandUse,0.01435
+run:Counter,OT1,Anchor,-0.00005
+run:Counter,OT1,Strength,0.00331
+run:Counter,OT1,Weight,0.02640
+run:Counter,IOL1,RunBlocking,0.00035
+run:Counter,IOL1,Agility,0.00125
+run:Counter,IOL1,Weight,0.00165
+run:Counter,IOL2,RunBlocking,0.00064
+run:Counter,IOL2,Strength,0.00007
 run:Counter,IOL3,RunBlocking,0.01396
-run:Counter,IOL3,HandUse,0.00254
-run:Counter,IOL3,Strength,0.00024
-run:Counter,IOL3,Weight,0.00781
-run:Draw,QB,Touch,-0.00011
-run:Draw,RB,Speed,0.00205
-run:Draw,RB,Acceleration,0.00458
-run:Draw,RB,Agility,0.00172
-run:Draw,RB,Elusiveness,0.00720
-run:Draw,RB,LegDrive,0.00038
-run:Draw,RB,Balance,0.00275
-run:Draw,RB,BallSecurity,0.00067
-run:Draw,RB,Weight,-0.00031
-run:Draw,FB,HandUse,-0.00017
-run:Draw,WR1,Acceleration,0.00052
-run:Draw,WR1,BlockingInSpace,0.00009
-run:Draw,WR2,Agility,0.00032
-run:Draw,TE1,RunBlocking,0.00750
-run:Draw,TE1,Weight,0.00333
-run:Draw,TE2,ContestedCatch,-0.00009
-run:Draw,TE2,Strength,0.00008
-run:Draw,OT1,RunBlocking,0.00804
-run:Draw,OT1,HandUse,0.00128
-run:Draw,IOL1,RunBlocking,0.01939
-run:Draw,IOL1,HandUse,0.00295
-run:Draw,IOL1,Strength,0.00039
-run:Draw,IOL1,Weight,0.00931
-run:Draw,IOL2,RunBlocking,0.00320
-run:Draw,IOL2,Strength,0.00002
-run:Draw,IOL2,BlockingInSpace,0.00044
-run:Draw,IOL3,RunBlocking,0.00427
-run:Draw,IOL3,Strength,0.00024
-run:Draw,IOL3,Weight,0.00206
-run:Sneak,QB,Touch,-0.00011
-run:Sneak,RB,BallSecurity,0.00067
-run:Sneak,RB,PassBlocking,0.00024
-run:Sneak,FB,HandUse,-0.00017
-run:Sneak,WR1,Acceleration,0.00052
-run:Sneak,WR1,BlockingInSpace,0.00009
-run:Sneak,WR2,Agility,0.00032
-run:Sneak,TE2,ContestedCatch,-0.00009
-run:Sneak,TE2,Strength,0.00008
-run:Sneak,IOL2,RunBlocking,0.00780
-run:Sneak,IOL2,HandUse,0.00068
-run:Sneak,IOL2,Strength,0.00002
-run:Sneak,IOL2,BlockingInSpace,0.00044
-run:Sneak,IOL2,Weight,0.00331
-run:Sneak,IOL3,Strength,0.00024
-run:ZoneRead,QB,Touch,-0.00011
-run:ZoneRead,QB,Decisions,0.00741
-run:ZoneRead,QB,Speed,-0.00462
-run:ZoneRead,QB,Acceleration,0.00181
-run:ZoneRead,QB,Elusiveness,-0.00029
-run:ZoneRead,RB,Speed,0.00181
-run:ZoneRead,RB,Acceleration,0.00006
-run:ZoneRead,RB,Agility,0.00094
-run:ZoneRead,RB,LegDrive,0.00077
-run:ZoneRead,RB,Balance,0.00102
-run:ZoneRead,RB,BallSecurity,0.00067
-run:ZoneRead,FB,HandUse,-0.00017
-run:ZoneRead,WR1,Acceleration,0.00052
-run:ZoneRead,WR1,BlockingInSpace,0.00009
-run:ZoneRead,WR2,Speed,0.00090
-run:ZoneRead,WR2,Agility,0.00032
-run:ZoneRead,WR3,Acceleration,0.00213
-run:ZoneRead,WR3,Agility,0.00170
-run:ZoneRead,TE1,RunBlocking,0.01442
-run:ZoneRead,TE1,Weight,0.01031
-run:ZoneRead,TE2,ContestedCatch,-0.00009
-run:ZoneRead,TE2,Strength,0.00008
-run:ZoneRead,OT1,Weight,0.00025
-run:ZoneRead,IOL1,RunBlocking,0.00805
-run:ZoneRead,IOL1,HandUse,0.00123
-run:ZoneRead,IOL1,Weight,0.00537
-run:ZoneRead,IOL2,Strength,0.00002
-run:ZoneRead,IOL2,BlockingInSpace,0.00044
-run:ZoneRead,IOL3,Strength,0.00024
-run:Toss,QB,Touch,-0.00011
-run:Toss,RB,Acceleration,0.02394
-run:Toss,RB,Agility,0.05662
-run:Toss,RB,Elusiveness,0.00691
-run:Toss,RB,BallCarrierVision,0.00118
-run:Toss,RB,LegDrive,0.00293
-run:Toss,RB,Balance,0.00977
-run:Toss,RB,BallSecurity,0.00067
-run:Toss,RB,Weight,-0.03287
-run:Toss,FB,HandUse,-0.00017
-run:Toss,WR1,Acceleration,0.00052
-run:Toss,WR1,BlockingInSpace,0.00009
-run:Toss,WR2,Agility,0.00032
-run:Toss,WR3,Weight,0.00267
-run:Toss,TE1,RunBlocking,0.06120
-run:Toss,TE1,Weight,0.02969
-run:Toss,TE2,ContestedCatch,-0.00009
-run:Toss,TE2,Strength,0.00008
-run:Toss,IOL2,Strength,0.00002
-run:Toss,IOL2,BlockingInSpace,0.00044
-run:Toss,IOL3,Strength,0.00024
-run:BuckSweep,QB,Touch,-0.00011
-run:BuckSweep,RB,Speed,0.00526
-run:BuckSweep,RB,Elusiveness,0.00591
-run:BuckSweep,RB,LegDrive,0.00190
-run:BuckSweep,RB,Balance,0.00169
-run:BuckSweep,RB,BallSecurity,0.00067
-run:BuckSweep,RB,Weight,0.00119
-run:BuckSweep,FB,HandUse,-0.00017
-run:BuckSweep,WR1,Acceleration,0.00052
-run:BuckSweep,WR1,BlockingInSpace,0.00009
-run:BuckSweep,WR2,Agility,0.00032
-run:BuckSweep,TE1,RunBlocking,0.00474
-run:BuckSweep,TE1,Weight,0.00293
-run:BuckSweep,TE2,ContestedCatch,-0.00009
-run:BuckSweep,TE2,Strength,0.00008
-run:BuckSweep,OT1,RunBlocking,0.00734
-run:BuckSweep,OT1,HandUse,0.00149
-run:BuckSweep,OT1,Weight,0.00650
-run:BuckSweep,IOL1,Agility,0.00102
-run:BuckSweep,IOL2,RunBlocking,0.00108
-run:BuckSweep,IOL2,HandUse,0.00153
-run:BuckSweep,IOL2,Strength,0.00002
-run:BuckSweep,IOL2,BlockingInSpace,0.00044
-run:BuckSweep,IOL2,Weight,0.00154
-run:BuckSweep,IOL3,RunBlocking,0.02611
-run:BuckSweep,IOL3,HandUse,0.00811
-run:BuckSweep,IOL3,Strength,0.00024
-run:BuckSweep,IOL3,Weight,0.01496
-run:Duo,QB,Touch,-0.00011
-run:Duo,RB,Speed,0.00117
-run:Duo,RB,Elusiveness,0.00738
-run:Duo,RB,LegDrive,0.00202
-run:Duo,RB,Balance,0.00190
-run:Duo,RB,BallSecurity,0.00067
-run:Duo,FB,HandUse,-0.00017
-run:Duo,WR1,Acceleration,0.00052
-run:Duo,WR1,BlockingInSpace,0.00009
-run:Duo,WR2,Agility,0.00032
-run:Duo,TE2,ContestedCatch,-0.00009
-run:Duo,TE2,Strength,0.00008
-run:Duo,OT1,RunBlocking,0.00194
-run:Duo,OT1,HandUse,0.00090
-run:Duo,IOL1,RunBlocking,0.02488
-run:Duo,IOL1,HandUse,0.00885
-run:Duo,IOL1,Strength,0.00033
-run:Duo,IOL1,Weight,0.01753
-run:Duo,IOL2,RunBlocking,0.00149
-run:Duo,IOL2,Strength,0.00002
-run:Duo,IOL2,BlockingInSpace,0.00044
-run:Duo,IOL2,Weight,0.00034
-run:Duo,IOL3,Strength,0.00024
-run:Trap,QB,Touch,-0.00011
-run:Trap,RB,Speed,0.00760
-run:Trap,RB,Acceleration,0.00357
-run:Trap,RB,Elusiveness,0.00538
-run:Trap,RB,LegDrive,0.00249
-run:Trap,RB,Balance,0.00328
-run:Trap,RB,BallSecurity,0.00067
-run:Trap,FB,HandUse,-0.00017
-run:Trap,WR1,Acceleration,0.00052
-run:Trap,WR1,BlockingInSpace,0.00009
-run:Trap,WR2,Agility,0.00032
-run:Trap,WR3,Agility,0.00019
-run:Trap,TE1,RunBlocking,0.00471
-run:Trap,TE1,Weight,0.00322
-run:Trap,TE2,ContestedCatch,-0.00009
-run:Trap,TE2,Strength,0.00008
-run:Trap,OT1,RunBlocking,0.02917
-run:Trap,OT1,HandUse,0.00884
-run:Trap,OT1,Strength,0.00001
-run:Trap,OT1,Weight,0.02089
-run:Trap,IOL1,Agility,0.00038
-run:Trap,IOL2,RunBlocking,0.01084
-run:Trap,IOL2,HandUse,0.00090
-run:Trap,IOL2,Strength,0.00002
-run:Trap,IOL2,BlockingInSpace,0.00044
-run:Trap,IOL2,Weight,0.00776
-run:Trap,IOL3,RunBlocking,0.00137
-run:Trap,IOL3,Strength,0.00024
-run:Trap,IOL3,Weight,0.00239
-run:Iso,QB,Touch,-0.00011
-run:Iso,RB,Speed,0.00633
-run:Iso,RB,Acceleration,0.00155
-run:Iso,RB,Elusiveness,0.00756
-run:Iso,RB,LegDrive,0.00392
-run:Iso,RB,Balance,0.00279
-run:Iso,RB,BallSecurity,0.00067
-run:Iso,FB,HandUse,-0.00017
-run:Iso,WR1,Acceleration,0.00052
-run:Iso,WR1,Agility,0.00097
-run:Iso,WR1,BlockingInSpace,0.00009
-run:Iso,WR2,Agility,0.00032
-run:Iso,TE2,ContestedCatch,-0.00009
-run:Iso,TE2,Strength,0.00008
-run:Iso,OT1,Weight,-0.00018
-run:Iso,IOL1,RunBlocking,0.02226
-run:Iso,IOL1,HandUse,0.00818
-run:Iso,IOL1,Strength,0.00031
-run:Iso,IOL1,Weight,0.01541
-run:Iso,IOL2,RunBlocking,0.00579
-run:Iso,IOL2,HandUse,0.00024
-run:Iso,IOL2,Strength,0.00002
-run:Iso,IOL2,BlockingInSpace,0.00044
-run:Iso,IOL2,Weight,0.00366
-run:Iso,IOL3,RunBlocking,0.00437
-run:Iso,IOL3,Strength,0.00024
-run:Iso,IOL3,Weight,0.00016
-run:JetSweep,QB,Touch,-0.00011
-run:JetSweep,RB,BallSecurity,0.00067
-run:JetSweep,FB,HandUse,-0.00017
-run:JetSweep,WR1,Acceleration,0.00052
-run:JetSweep,WR1,BlockingInSpace,0.00009
-run:JetSweep,WR2,Agility,0.00032
-run:JetSweep,WR3,Speed,0.06715
-run:JetSweep,WR3,Acceleration,0.02972
-run:JetSweep,WR3,Agility,0.02200
-run:JetSweep,WR3,Elusiveness,0.00646
-run:JetSweep,WR3,Weight,-0.02918
-run:JetSweep,TE2,ContestedCatch,-0.00009
-run:JetSweep,TE2,Strength,0.00008
-run:JetSweep,OT2,RunBlocking,0.11332
-run:JetSweep,OT2,HandUse,0.02384
-run:JetSweep,OT2,Weight,0.05285
-run:JetSweep,IOL2,Strength,0.00002
-run:JetSweep,IOL2,BlockingInSpace,0.00044
-run:JetSweep,IOL3,RunBlocking,0.01167
-run:JetSweep,IOL3,Strength,0.00024
-run:QbPower,QB,Touch,-0.00011
-run:QbPower,QB,Acceleration,0.00043
-run:QbPower,QB,Elusiveness,0.00534
-run:QbPower,RB,Agility,0.00042
-run:QbPower,RB,BallSecurity,0.00067
-run:QbPower,FB,HandUse,-0.00017
-run:QbPower,WR1,Acceleration,0.00052
-run:QbPower,WR1,BlockingInSpace,0.00009
-run:QbPower,WR2,Agility,0.00032
-run:QbPower,WR3,Agility,0.00141
-run:QbPower,TE1,RunBlocking,0.01620
-run:QbPower,TE1,Strength,0.00254
-run:QbPower,TE1,Weight,0.01098
-run:QbPower,TE2,ContestedCatch,-0.00009
-run:QbPower,TE2,Strength,0.00008
-run:QbPower,OT1,RunBlocking,0.03296
-run:QbPower,OT1,HandUse,0.00938
-run:QbPower,OT1,Strength,0.00168
-run:QbPower,OT1,Weight,0.02304
-run:QbPower,IOL2,Strength,0.00002
-run:QbPower,IOL2,BlockingInSpace,0.00044
-run:QbPower,IOL3,RunBlocking,0.00034
-run:QbPower,IOL3,Strength,0.00024
-run:SpeedOption,QB,Touch,-0.00011
-run:SpeedOption,QB,Speed,0.00141
-run:SpeedOption,QB,Acceleration,0.00096
-run:SpeedOption,QB,Elusiveness,0.00510
-run:SpeedOption,QB,BallCarrierVision,0.00352
-run:SpeedOption,QB,Weight,-0.00319
-run:SpeedOption,RB,LegDrive,0.00127
-run:SpeedOption,RB,BallSecurity,0.00067
-run:SpeedOption,FB,HandUse,-0.00017
-run:SpeedOption,WR1,Acceleration,0.00052
-run:SpeedOption,WR1,BlockingInSpace,0.00009
-run:SpeedOption,WR2,Agility,0.00032
-run:SpeedOption,WR3,Acceleration,0.00162
-run:SpeedOption,WR3,Weight,0.00471
-run:SpeedOption,TE2,ContestedCatch,-0.00009
-run:SpeedOption,TE2,Strength,0.00008
-run:SpeedOption,IOL2,Strength,0.00002
-run:SpeedOption,IOL2,BlockingInSpace,0.00044
-run:SpeedOption,IOL2,Weight,-0.00067
-run:SpeedOption,IOL3,RunBlocking,0.00174
-run:SpeedOption,IOL3,Strength,0.00024
-run:TripleOption,QB,Touch,-0.00011
-run:TripleOption,QB,Speed,-0.02376
-run:TripleOption,QB,Elusiveness,-0.01324
-run:TripleOption,QB,Weight,0.00636
-run:TripleOption,RB,Speed,0.00206
-run:TripleOption,RB,Acceleration,0.00129
-run:TripleOption,RB,Agility,0.00044
-run:TripleOption,RB,BallSecurity,0.00067
-run:TripleOption,FB,HandUse,-0.00017
-run:TripleOption,WR1,Acceleration,0.00052
-run:TripleOption,WR1,BlockingInSpace,0.00009
-run:TripleOption,WR2,Agility,0.00032
-run:TripleOption,WR3,Speed,0.02520
-run:TripleOption,WR3,Acceleration,0.01119
-run:TripleOption,WR3,Agility,0.00608
-run:TripleOption,WR3,Elusiveness,0.00061
-run:TripleOption,WR3,Weight,-0.00450
-run:TripleOption,TE2,ContestedCatch,-0.00009
-run:TripleOption,TE2,Strength,0.00008
-run:TripleOption,IOL2,Strength,0.00002
-run:TripleOption,IOL2,BlockingInSpace,0.00044
-run:TripleOption,IOL2,Weight,0.00075
-run:TripleOption,IOL3,RunBlocking,0.00644
-run:TripleOption,IOL3,Strength,0.00024
-run:TripleOption,IOL3,Weight,0.00080
-run:Midline,QB,Touch,-0.00011
-run:Midline,QB,Speed,0.00527
-run:Midline,QB,Acceleration,0.00121
-run:Midline,QB,Elusiveness,0.00443
-run:Midline,QB,Weight,-0.00053
-run:Midline,RB,Speed,0.00445
-run:Midline,RB,Acceleration,0.00080
-run:Midline,RB,Agility,0.00034
-run:Midline,RB,Balance,0.00006
-run:Midline,RB,BallSecurity,0.00067
-run:Midline,FB,HandUse,-0.00017
-run:Midline,WR1,Acceleration,0.00052
-run:Midline,WR1,BlockingInSpace,0.00009
-run:Midline,WR2,Agility,0.00032
-run:Midline,TE1,Weight,0.00018
-run:Midline,TE2,ContestedCatch,-0.00009
-run:Midline,TE2,Strength,0.00008
-run:Midline,IOL1,Agility,0.00034
-run:Midline,IOL2,RunBlocking,0.00384
-run:Midline,IOL2,Strength,0.00002
-run:Midline,IOL2,Agility,0.00169
-run:Midline,IOL2,BlockingInSpace,0.00044
-run:Midline,IOL2,Weight,0.00187
-run:Midline,IOL3,RunBlocking,0.00747
-run:Midline,IOL3,HandUse,0.00190
-run:Midline,IOL3,Strength,0.00024
-run:Midline,IOL3,Weight,0.00275
-run:RocketToss,QB,Touch,-0.00011
-run:RocketToss,RB,BallSecurity,0.00067
-run:RocketToss,FB,HandUse,-0.00017
-run:RocketToss,WR1,Acceleration,0.00052
-run:RocketToss,WR1,BlockingInSpace,0.00009
-run:RocketToss,WR2,Agility,0.00032
-run:RocketToss,WR3,Speed,0.03148
-run:RocketToss,WR3,Acceleration,0.01312
-run:RocketToss,WR3,Agility,0.01486
-run:RocketToss,WR3,Elusiveness,0.00344
-run:RocketToss,WR3,Weight,-0.01433
-run:RocketToss,TE2,ContestedCatch,-0.00009
-run:RocketToss,TE2,Strength,0.00008
-run:RocketToss,IOL2,Strength,0.00002
-run:RocketToss,IOL2,BlockingInSpace,0.00044
-run:RocketToss,IOL3,Strength,0.00024
+run:Counter,IOL3,HandUse,0.00485
+run:Counter,IOL3,Agility,0.00014
+run:Counter,IOL3,Weight,0.00772
+run:Draw,QB,BallHandling,-0.00076
+run:Draw,RB,Speed,0.00562
+run:Draw,RB,Acceleration,0.00435
+run:Draw,RB,Agility,0.00528
+run:Draw,RB,Elusiveness,0.00760
+run:Draw,RB,BallCarrierVision,0.00129
+run:Draw,RB,LegDrive,0.00538
+run:Draw,RB,Balance,0.00569
+run:Draw,RB,BallSecurity,0.00200
+run:Draw,WR1,Agility,0.00012
+run:Draw,TE1,RunBlocking,0.00874
+run:Draw,TE1,Weight,0.00372
+run:Draw,TE2,Speed,0.00010
+run:Draw,OT1,RunBlocking,0.00726
+run:Draw,OT1,HandUse,0.00233
+run:Draw,OT1,Anchor,-0.00005
+run:Draw,OT1,Weight,0.00215
+run:Draw,IOL1,RunBlocking,0.02170
+run:Draw,IOL1,HandUse,0.00597
+run:Draw,IOL1,Strength,0.00037
+run:Draw,IOL1,Weight,0.00986
+run:Draw,IOL2,RunBlocking,0.00539
+run:Draw,IOL2,Strength,0.00007
+run:Draw,IOL2,Agility,0.00199
+run:Draw,IOL2,Weight,0.00128
+run:Draw,IOL3,RunBlocking,0.00349
+run:Draw,IOL3,Weight,0.00200
+run:Sneak,QB,BallHandling,0.00054
+run:Sneak,QB,Elusiveness,0.00100
+run:Sneak,QB,Weight,0.00019
+run:Sneak,TE1,BlockingInSpace,0.00013
+run:Sneak,TE2,Speed,0.00010
+run:Sneak,OT1,Anchor,-0.00005
+run:Sneak,IOL2,RunBlocking,0.00510
+run:Sneak,IOL2,HandUse,0.00073
+run:Sneak,IOL2,Strength,0.00007
+run:Sneak,IOL2,Weight,0.00203
+run:ZoneRead,QB,Decisions,0.01049
+run:ZoneRead,QB,Speed,-0.00435
+run:ZoneRead,QB,Acceleration,0.00394
+run:ZoneRead,QB,Elusiveness,-0.00758
+run:ZoneRead,QB,BallCarrierVision,0.00123
+run:ZoneRead,RB,Speed,0.00526
+run:ZoneRead,RB,Acceleration,0.00294
+run:ZoneRead,RB,Agility,0.00122
+run:ZoneRead,RB,Elusiveness,0.00427
+run:ZoneRead,RB,BallCarrierVision,0.00029
+run:ZoneRead,RB,LegDrive,0.00158
+run:ZoneRead,RB,Balance,0.00339
+run:ZoneRead,RB,BallSecurity,0.00020
+run:ZoneRead,WR1,Agility,0.00062
+run:ZoneRead,WR2,Acceleration,0.00135
+run:ZoneRead,WR2,Agility,0.00420
+run:ZoneRead,WR3,Agility,0.00098
+run:ZoneRead,TE1,RunBlocking,0.01089
+run:ZoneRead,TE1,Strength,0.00013
+run:ZoneRead,TE1,Weight,0.00941
+run:ZoneRead,TE2,Speed,0.00010
+run:ZoneRead,OT1,RunBlocking,0.00136
+run:ZoneRead,OT1,HandUse,0.00380
+run:ZoneRead,OT1,Anchor,-0.00005
+run:ZoneRead,OT1,Weight,0.00197
+run:ZoneRead,OT2,Agility,0.00041
+run:ZoneRead,IOL1,RunBlocking,0.00817
+run:ZoneRead,IOL1,HandUse,0.00445
+run:ZoneRead,IOL1,Weight,0.00658
+run:ZoneRead,IOL2,Strength,0.00007
+run:ZoneRead,IOL3,BlockingInSpace,0.00005
+run:Toss,QB,BallHandling,0.00060
+run:Toss,RB,Speed,0.00596
+run:Toss,RB,Acceleration,0.02908
+run:Toss,RB,Agility,0.05898
+run:Toss,RB,Elusiveness,0.01277
+run:Toss,RB,BallCarrierVision,0.00276
+run:Toss,RB,LegDrive,0.00598
+run:Toss,RB,Balance,0.01000
+run:Toss,RB,BallSecurity,0.00291
+run:Toss,RB,Weight,-0.03833
+run:Toss,WR2,Acceleration,0.00018
+run:Toss,WR2,RouteRunning,-0.00005
+run:Toss,WR2,Weight,0.00110
+run:Toss,WR3,Acceleration,0.00269
+run:Toss,WR3,Elusiveness,0.00044
+run:Toss,WR3,Weight,0.00772
+run:Toss,TE1,RunBlocking,0.04543
+run:Toss,TE1,Strength,0.00314
+run:Toss,TE1,Weight,0.02802
+run:Toss,TE2,Speed,0.00010
+run:Toss,OT1,Anchor,-0.00005
+run:Toss,OT1,Weight,-0.00102
+run:Toss,IOL1,RunBlocking,-0.00057
+run:Toss,IOL2,Strength,0.00007
+run:Toss,IOL2,Agility,0.00097
+run:BuckSweep,RB,Speed,0.00624
+run:BuckSweep,RB,Acceleration,0.00137
+run:BuckSweep,RB,Agility,-0.00159
+run:BuckSweep,RB,Elusiveness,0.00644
+run:BuckSweep,RB,LegDrive,0.00476
+run:BuckSweep,RB,Balance,0.00435
+run:BuckSweep,RB,BallSecurity,0.00026
+run:BuckSweep,RB,Weight,0.00283
+run:BuckSweep,WR2,Agility,0.00062
+run:BuckSweep,WR2,ContestedCatch,-0.00006
+run:BuckSweep,TE1,RunBlocking,0.00652
+run:BuckSweep,TE1,BlockingInSpace,0.00055
+run:BuckSweep,TE1,Weight,0.00397
+run:BuckSweep,TE2,Speed,0.00010
+run:BuckSweep,OT1,RunBlocking,0.00959
+run:BuckSweep,OT1,HandUse,0.00251
+run:BuckSweep,OT1,Anchor,-0.00005
+run:BuckSweep,OT1,Weight,0.00612
+run:BuckSweep,IOL1,Agility,0.00167
+run:BuckSweep,IOL2,RunBlocking,0.00214
+run:BuckSweep,IOL2,HandUse,0.00082
+run:BuckSweep,IOL2,Strength,0.00007
+run:BuckSweep,IOL2,Weight,0.00259
+run:BuckSweep,IOL3,RunBlocking,0.03056
+run:BuckSweep,IOL3,HandUse,0.01316
+run:BuckSweep,IOL3,Strength,0.00259
+run:BuckSweep,IOL3,BlockingInSpace,0.00079
+run:BuckSweep,IOL3,Weight,0.01875
+run:Duo,QB,BallHandling,0.00050
+run:Duo,RB,Speed,0.00334
+run:Duo,RB,Acceleration,0.00143
+run:Duo,RB,Agility,0.00069
+run:Duo,RB,Elusiveness,0.00559
+run:Duo,RB,LegDrive,0.00577
+run:Duo,RB,Balance,0.00288
+run:Duo,RB,BallSecurity,0.00115
+run:Duo,RB,Weight,0.00121
+run:Duo,WR2,Agility,0.00031
+run:Duo,TE1,RunBlocking,0.00010
+run:Duo,TE1,BlockingInSpace,0.00008
+run:Duo,TE1,Weight,0.00058
+run:Duo,TE2,Speed,0.00010
+run:Duo,OT1,RunBlocking,0.00332
+run:Duo,OT1,Anchor,-0.00005
+run:Duo,IOL1,RunBlocking,0.02509
+run:Duo,IOL1,HandUse,0.01027
+run:Duo,IOL1,Strength,0.00227
+run:Duo,IOL1,Weight,0.01690
+run:Duo,IOL2,RunBlocking,0.00169
+run:Duo,IOL2,HandUse,0.00019
+run:Duo,IOL2,Strength,0.00007
+run:Duo,IOL2,Agility,0.00011
+run:Duo,IOL2,Weight,0.00097
+run:Trap,RB,Speed,0.00661
+run:Trap,RB,Acceleration,0.00278
+run:Trap,RB,Agility,0.00222
+run:Trap,RB,Elusiveness,0.00638
+run:Trap,RB,BallCarrierVision,0.00076
+run:Trap,RB,LegDrive,0.00343
+run:Trap,RB,Balance,0.00469
+run:Trap,RB,BallSecurity,0.00176
+run:Trap,WR2,Acceleration,0.00079
+run:Trap,WR2,Agility,0.00111
+run:Trap,WR2,Weight,-0.00036
+run:Trap,WR3,Acceleration,0.00059
+run:Trap,WR3,Agility,0.00078
+run:Trap,WR3,Elusiveness,0.00014
+run:Trap,TE1,RunBlocking,0.00858
+run:Trap,TE1,BlockingInSpace,0.00101
+run:Trap,TE1,Weight,0.00551
+run:Trap,TE2,Speed,0.00010
+run:Trap,OT1,RunBlocking,0.02843
+run:Trap,OT1,HandUse,0.01174
+run:Trap,OT1,Anchor,-0.00005
+run:Trap,OT1,Strength,0.00256
+run:Trap,OT1,Weight,0.02265
+run:Trap,IOL1,Agility,0.00329
+run:Trap,IOL1,BlockingInSpace,0.00088
+run:Trap,IOL2,RunBlocking,0.01272
+run:Trap,IOL2,HandUse,0.00363
+run:Trap,IOL2,Strength,0.00007
+run:Trap,IOL2,Weight,0.00997
+run:Trap,IOL3,RunBlocking,0.00167
+run:Trap,IOL3,HandUse,0.00039
+run:Trap,IOL3,Weight,0.00119
+run:Iso,QB,BallHandling,0.00015
+run:Iso,RB,Speed,0.00401
+run:Iso,RB,Acceleration,0.00262
+run:Iso,RB,Agility,0.00266
+run:Iso,RB,Elusiveness,0.00629
+run:Iso,RB,LegDrive,0.00542
+run:Iso,RB,Balance,0.00410
+run:Iso,RB,BallSecurity,0.00102
+run:Iso,WR1,Acceleration,0.00027
+run:Iso,WR2,Agility,0.00208
+run:Iso,TE1,RunBlocking,-0.00073
+run:Iso,TE2,Speed,0.00010
+run:Iso,TE2,RunBlocking,0.00085
+run:Iso,TE2,Weight,0.00048
+run:Iso,OT1,RunBlocking,0.00020
+run:Iso,OT1,Anchor,-0.00005
+run:Iso,OT2,Agility,0.00070
+run:Iso,IOL1,RunBlocking,0.02024
+run:Iso,IOL1,HandUse,0.00778
+run:Iso,IOL1,Strength,0.00080
+run:Iso,IOL1,Agility,0.00066
+run:Iso,IOL1,Weight,0.01571
+run:Iso,IOL2,RunBlocking,0.01072
+run:Iso,IOL2,HandUse,0.00263
+run:Iso,IOL2,Strength,0.00007
+run:Iso,IOL2,Agility,0.00214
+run:Iso,IOL2,BlockingInSpace,0.00012
+run:Iso,IOL2,Weight,0.00460
+run:Iso,IOL3,RunBlocking,0.00449
+run:Iso,IOL3,HandUse,0.00083
+run:Iso,IOL3,Strength,0.00004
+run:Iso,IOL3,Weight,0.00424
+run:JetSweep,RB,Speed,0.00004
+run:JetSweep,WR1,Acceleration,0.00007
+run:JetSweep,WR1,Agility,0.00046
+run:JetSweep,WR1,Weight,0.00414
+run:JetSweep,WR3,Speed,0.06769
+run:JetSweep,WR3,Acceleration,0.03306
+run:JetSweep,WR3,Agility,0.03646
+run:JetSweep,WR3,RouteRunning,-0.00445
+run:JetSweep,WR3,Elusiveness,0.00973
+run:JetSweep,WR3,Weight,-0.04013
+run:JetSweep,TE2,Speed,0.00010
+run:JetSweep,OT1,Anchor,-0.00005
+run:JetSweep,OT2,RunBlocking,0.04157
+run:JetSweep,OT2,HandUse,0.00624
+run:JetSweep,OT2,Strength,0.00023
+run:JetSweep,OT2,Weight,0.01769
+run:JetSweep,IOL2,Strength,0.00007
+run:JetSweep,IOL3,RunBlocking,0.00173
+run:QbPower,QB,Speed,0.00167
+run:QbPower,QB,Acceleration,0.00060
+run:QbPower,QB,Elusiveness,0.00646
+run:QbPower,QB,BallCarrierVision,-0.00072
+run:QbPower,RB,BallCarrierVision,0.00026
+run:QbPower,TE1,RunBlocking,0.01677
+run:QbPower,TE1,BlockingInSpace,0.00150
+run:QbPower,TE1,Strength,0.00201
+run:QbPower,TE1,Weight,0.01400
+run:QbPower,TE2,Speed,0.00010
+run:QbPower,OT1,RunBlocking,0.02873
+run:QbPower,OT1,HandUse,0.01372
+run:QbPower,OT1,Anchor,-0.00005
+run:QbPower,OT1,Strength,0.00320
+run:QbPower,OT1,Agility,0.00024
+run:QbPower,OT1,Weight,0.02118
+run:QbPower,IOL1,Agility,0.00110
+run:QbPower,IOL1,BlockingInSpace,0.00012
+run:QbPower,IOL2,RunBlocking,-0.00006
+run:QbPower,IOL2,Strength,0.00007
+run:SpeedOption,QB,Speed,0.00521
+run:SpeedOption,QB,Acceleration,0.00329
+run:SpeedOption,QB,Elusiveness,0.00511
+run:SpeedOption,QB,BallCarrierVision,0.00409
+run:SpeedOption,QB,Weight,-0.00422
+run:SpeedOption,RB,Speed,0.00138
+run:SpeedOption,WR1,RouteRunning,0.00076
+run:SpeedOption,WR2,Acceleration,0.00086
+run:SpeedOption,WR2,Agility,0.00073
+run:SpeedOption,WR2,Weight,0.00107
+run:SpeedOption,WR3,Acceleration,0.00396
+run:SpeedOption,WR3,Weight,0.00921
+run:SpeedOption,TE1,RunBlocking,0.00396
+run:SpeedOption,TE1,Weight,0.00009
+run:SpeedOption,TE2,Speed,0.00010
+run:SpeedOption,OT1,Anchor,-0.00005
+run:SpeedOption,OT2,Weight,-0.00039
+run:SpeedOption,IOL1,Agility,0.00035
+run:SpeedOption,IOL2,Strength,0.00007
+run:SpeedOption,IOL2,Agility,0.00176
+run:SpeedOption,IOL2,BlockingInSpace,0.00085
+run:SpeedOption,IOL2,Weight,-0.00093
+run:TripleOption,QB,Speed,-0.02826
+run:TripleOption,QB,Elusiveness,-0.01580
+run:TripleOption,QB,Weight,0.01071
+run:TripleOption,RB,Speed,0.00342
+run:TripleOption,RB,Acceleration,0.00343
+run:TripleOption,RB,Agility,0.00776
+run:TripleOption,RB,Elusiveness,0.00284
+run:TripleOption,RB,Weight,-0.00312
+run:TripleOption,WR1,Speed,0.00105
+run:TripleOption,WR1,Agility,0.00242
+run:TripleOption,WR3,Speed,0.02544
+run:TripleOption,WR3,Acceleration,0.01166
+run:TripleOption,WR3,Agility,0.01114
+run:TripleOption,WR3,RouteRunning,-0.00048
+run:TripleOption,WR3,Elusiveness,0.00041
+run:TripleOption,WR3,Weight,-0.01206
+run:TripleOption,TE2,Speed,0.00010
+run:TripleOption,OT1,Anchor,-0.00005
+run:TripleOption,OT2,Agility,0.00136
+run:TripleOption,IOL2,RunBlocking,0.00135
+run:TripleOption,IOL2,Strength,0.00007
+run:TripleOption,IOL2,Agility,0.00217
+run:TripleOption,IOL2,BlockingInSpace,0.00092
+run:TripleOption,IOL2,Weight,0.00265
+run:TripleOption,IOL3,RunBlocking,0.00523
+run:TripleOption,IOL3,HandUse,0.00401
+run:TripleOption,IOL3,Agility,0.00026
+run:TripleOption,IOL3,BlockingInSpace,0.00038
+run:TripleOption,IOL3,Weight,0.00426
+run:Midline,QB,Decisions,0.00058
+run:Midline,QB,Speed,0.00839
+run:Midline,QB,Acceleration,0.00186
+run:Midline,QB,Elusiveness,0.00546
+run:Midline,RB,Speed,0.00645
+run:Midline,RB,Acceleration,0.00340
+run:Midline,RB,Elusiveness,0.00220
+run:Midline,RB,LegDrive,0.00055
+run:Midline,RB,Balance,0.00095
+run:Midline,TE2,Speed,0.00010
+run:Midline,OT1,Anchor,-0.00005
+run:Midline,IOL1,Agility,0.00075
+run:Midline,IOL1,BlockingInSpace,0.00105
+run:Midline,IOL2,RunBlocking,0.00347
+run:Midline,IOL2,HandUse,0.00059
+run:Midline,IOL2,Strength,0.00007
+run:Midline,IOL2,Agility,0.00086
+run:Midline,IOL2,Weight,0.00227
+run:Midline,IOL3,RunBlocking,0.00742
+run:Midline,IOL3,Weight,0.00345
+run:RocketToss,WR1,Speed,0.00403
+run:RocketToss,WR1,Acceleration,0.00354
+run:RocketToss,WR1,Agility,0.00180
+run:RocketToss,WR2,Speed,0.00021
+run:RocketToss,WR3,Speed,0.03379
+run:RocketToss,WR3,Acceleration,0.01931
+run:RocketToss,WR3,Agility,0.02047
+run:RocketToss,WR3,Elusiveness,0.00709
+run:RocketToss,WR3,Weight,-0.02035
+run:RocketToss,TE2,Speed,0.00010
+run:RocketToss,OT1,Anchor,-0.00005
+run:RocketToss,IOL2,Strength,0.00007
 group:11:run,RB,Speed,0.00900
 group:11:run,RB,Acceleration,0.00882
 group:11:run,RB,Agility,0.01128
