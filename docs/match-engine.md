@@ -8554,3 +8554,55 @@ The level's own numbers were held with what every passer shares: when he gives i
 - High school passers are sacked 1.8 times a team game, real 1.1, as before.
 
 **Tests:** `qb_pocket` in `crates/afm-tools-tests/tests/ab_direction.rs`. **Tool:** `ab_check qb_pocket <nfl|fbs|hs>`. **Real numbers:** `data/real-world/scripts/sack_avoiders.py`.
+
+## First downs gain what real ones do (2026-12-31)
+
+**The gap.** On main 6b4fbc5 an FBS team faced third and 10 on 10.4% of its third downs (six test leagues), real ones 8.7%. Second and 10 came too often as well: 24.9% of second downs, real 22.1%. A first and ten too often gained nothing, by the run or by an incomplete pass, and too rarely 3 to 5 yards.
+
+**Real numbers:** `data/real-world/first_downs.json` (103,358 FBS and 34,075 NFL first and tens, 2023-25; both books count a scramble as a run) and `run_tracking.json` (1,863 tracked runs by NFL backs, 2022: how deep each group stands every half second, first contact, what comes after it, how the tackle ends, when a toss is caught).
+
+**Four causes:**
+
+1. **A tackle was one instant.** The tackler's weight and speed were spent in the hit, and he then kept the speed he had come with and spent it a second time in the push. A quarter of all runners stopped dead where they were touched, and the tackle was over 0.17 seconds later. Real backs keep moving upfield at 1.6 to 1.8 yards a second and gain a median 2.2 yards after first contact.
+2. **The offensive line drove everybody.** Each blocker walked his man downfield from the snap, so the defenders inside stood 2.2 yards past the line after two seconds. Real ones stand 0.2 past it. That is why runs were nothing (hit at the line, stopped dead) or long (nobody left behind the wall), and rarely 3 to 5.
+3. **Wide runs got outside too soon.** A toss was in the back's hands half a yard from the passer, a jet man ran at full speed from the start.
+4. **College staffs threw behind the line too rarely:** 16% of their passes on first and ten, real 24%. Longer throws fall incomplete more often, and each one is a second and 10.
+
+**The fix**, where each starts:
+
+- **The tackle takes its time** (`game/sim.rs`). The hit leaves both men with the speed they share. The grip then comes on over 0.8 seconds (`WRAP_TIME`, `WRAP_GRIP`), less on legs that were cut down at once. In the push a runner keeps most of the pace he has, tick by tick (`PILE_TAKES`), and a man going down falls the way he was moving (`FALL_TIME`, `FALL_REACH`). A second man who joins has to be there a moment before he is credited (`JOINED`).
+- **The line holds** (`RUN_EVEN`, `RUN_DRIVE`, `RUN_WALK`, `RUN_PUSH`). A blocker moves his man by how clearly he is winning, and an even block stands still. The better man still drives the worse one off the ball.
+- **Tosses and jets take the time real ones do** (`game/scrimmage.rs`, `TOSS_CAUGHT` 1.5 seconds, `TOSS_WIDE` 4.8 yards, `JET_GUN`, `JET_UNDER`), and linebackers fill half again as hard (`LB_FILL`).
+- **College staffs call what real ones do** (`game/calling.rs`). `rpo_chance` has a college column by system (spread 0.75, air raid 0.7, West Coast and power 0.45, wide zone 0.25), and `COLLEGE_SCREENS` weighs screens up a little. Now 21% of FBS first-and-ten passes go to the line or behind it.
+
+Nothing reads the down or the distance, and no gain is set. Strength, weight and technique still decide who wins each block and each tackle.
+
+**First and ten at the FBS** (three test leagues, the same men and seeds):
+
+| | Before | Now | Real |
+|---|---|---|---|
+| Third and 10, share of third downs | 10.2% | 8.8% | 8.7% |
+| Second and 10, share of second downs | 24.6% | 22.0% | 22.1% |
+| Third and 7 or more | 49.9% | 47.8% | 47.9% |
+| Runs that lose yards | 5.8% | 6.1% | 8.4% |
+| Runs for nothing | 10.2% | 7.6% | 7.1% |
+| Runs of 1 or 2 | 23.3% | 23.3% | 22.2% |
+| Runs of 3 to 5 | 24.8% | 28.2% | 29.7% |
+| Runs of 6 to 9 | 16.7% | 16.9% | 17.6% |
+| Runs of 10 to 19 | 14.1% | 13.6% | 10.5% |
+| Runs of 20 and more | 5.1% | 4.3% | 4.6% |
+| Passes that fall incomplete, of all first and tens | 16.2% | 15.2% | 15.0% |
+
+<!-- GAMES -->
+
+**Left.**
+
+- The line still ends 1.3 yards deeper than a real one, so too few runs lose yards, and runs of 10 to 19 stay too common: about 15% of FBS runs are first touched 6 yards or more past the line, real NFL 6%.
+- FBS sacks fall to 1.9 a team game (real 2.0), as short throws take the place of long drops.
+- Draws are 11% to 14% of first-down runs by backs (real NFL 2%), and NFL staffs call outside zone on about 10% (real 31%).
+- Linebackers sure of a pass sprint back about 4 yards on a fifth of all runs. Real ones give a yard at most.
+- A speed option gains 9 to 12 yards a carry.
+
+All sizes proposed, not confirmed.
+
+**Test:** `crates/afm-engine/src/tests/first_down.rs`. **Real numbers:** `first_downs.py`, `run_tracking.py`.

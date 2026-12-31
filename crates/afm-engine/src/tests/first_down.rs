@@ -30,7 +30,7 @@ fn mean(x: &[f64]) -> f64 {
     x.iter().sum::<f64>() / x.len() as f64
 }
 
-fn runs(level: Level) -> Runs {
+fn runs(level: Level, scheme: OffScheme) -> Runs {
     let snap = PracticeSnap {
         down: 1,
         togo: 10.0,
@@ -39,7 +39,7 @@ fn runs(level: Level) -> Runs {
         run: Some(true),
         drill: Drill::Team,
     };
-    let team = |name, seed| synthetic_team(name, level, 0.0, OffScheme::SpreadOption, seed);
+    let team = |name, seed| synthetic_team(name, level, 0.0, scheme, seed);
     let mut r = Runs::default();
     for k in 0..10 {
         let (off, def) = (team("A", 11 + k), team("B", 91 + k));
@@ -69,21 +69,21 @@ fn runs(level: Level) -> Runs {
 /// quarter of them stopped dead in the instant they were hit.
 #[test]
 fn the_line_holds_and_the_runner_churns_on() {
-    let r = runs(Level::NFL);
+    let r = runs(Level::NFL, OffScheme::SpreadOption);
     let n = r.after.len() as f64;
     let (inside, dead) = (mean(&r.inside), r.after.iter().filter(|y| **y < 0.1).count() as f64 / n);
     let zeros = r.zeros as f64 / n;
     println!("{n} runs: inside men {inside:.2} yards past the line, {dead:.3} stopped dead, {zeros:.3} for nothing");
     assert!(n > 1500.0, "{n} runs");
     assert!(inside < 1.9, "the line drove them {inside:.2} yards back");
-    assert!(dead < 0.15, "{dead:.3} of runners stopped where they were hit");
+    assert!(dead < 0.1, "{dead:.3} of runners stopped where they were hit");
 }
 
 /// A toss is caught on the way outside, 1.6 seconds after the snap, not
 /// half a yard from the quarterback at once.
 #[test]
 fn a_toss_is_caught_on_the_way_outside() {
-    let r = runs(Level::FBS);
+    let r = runs(Level::FBS, OffScheme::PowerGap);
     let at = mean(&r.tosses);
     println!("{} tosses, caught {at:.2} s after the snap", r.tosses.len());
     assert!(r.tosses.len() > 20, "{} tosses", r.tosses.len());
