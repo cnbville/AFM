@@ -1,6 +1,6 @@
 # The living NFL: how it works today
 
-How a man works, and what a club pays for it (`world/character.rs`) over main 76ed275 on 2026-12-31, before it merged.
+How a man works, and what a club pays for it (`world/character.rs`) over main ac2b913 on 2026-12-31, before it merged.
 
 Who starts in a standard career (`pro::standing`, `held_for`), what a free agent asks (`market::calls`, `heard`) and an older man's years in a club's price (`worth_of`) over main a87662f0 on 2026-12-30, before it merged.
 

@@ -30,8 +30,9 @@ use afm_engine::world::folk::persona::Them;
 use afm_engine::world::folk::persona::ear::{ActKind, Action, Confirm, Turn};
 use afm_engine::world::folk::persona::mind_player;
 use afm_engine::world::folk::persona::talk::dates::Dated;
-use afm_engine::world::folk::persona::talk::wrap;
+use afm_engine::world::folk::persona::talk::{wrap, your_call};
 use afm_engine::world::folk::persona::terms::{Decision, Request};
+use afm_engine::world::folk::scene::Scene;
 use afm_engine::world::folk::{self as folk, arrests, talks};
 use afm_engine::world::front_office::{Duty, Owner, redshirt, reserve, walk_ons};
 use serde_json::{Value, json};
@@ -42,7 +43,8 @@ use crate::lane_frontoffice::dates as desk_dates;
 use crate::lane_training::projects;
 
 /// Every action the ear may name with `do`, and what it means.
-pub const ROWS: [(&str, &str); 23] = [
+pub const ROWS: [(&str, &str); 24] = [
+    (your_call::CALL, "give one of the answers this meeting waits on, listed on the card (value: its tag, a1, a2...)"),
     ("skill_project", "start a skill project for a player of the coach's (value: the skill, from the actions list)"),
     ("end_skill_project", "end a player's skill project"),
     ("body_project", "start a body project for a player (value: strength or speed)"),
@@ -502,7 +504,7 @@ fn duty(w: &World, value: &str) -> Result<Action, String> {
 /// What the line's `do` acts come to: each one that can run waits on your
 /// confirm with its card; each one that can't is said to him and noted
 /// under his line. The man across hears what you're doing.
-pub fn said(w: &World, er: &EarReply, keys: &EarKeys, t: &mut Turn, notes: &mut Vec<String>) {
+pub fn said(w: &World, s: &Scene, er: &EarReply, keys: &EarKeys, t: &mut Turn, notes: &mut Vec<String>) {
     for x in read(w, er, keys) {
         match x {
             Ok(x) => {
@@ -521,6 +523,42 @@ pub fn said(w: &World, er: &EarReply, keys: &EarKeys, t: &mut Turn, notes: &mut 
             }
         }
     }
+    meeting_call(s, er, keys, t);
+}
+
+/// Your answer to what the meeting waits on, said in your words
+/// (`your_call`): one waits on your confirm, and the meeting lands it as its
+/// own pick (`wrap::own_answer`). A line that already holds the same answer
+/// by another word (the young man first on the depth chart, a plan change
+/// you put in yourself) brings no second card.
+fn meeting_call(s: &Scene, er: &EarReply, keys: &EarKeys, t: &mut Turn) {
+    // A do with no key that says one of the answers is that answer (the
+    // real ear, "Yes, rest him": a do, "rest him", its key left empty).
+    let said = er.acts.iter().filter(|a| a.act == ActKind::Do && ["", your_call::CALL].contains(&a.what.trim()));
+    let Some(p) = said.filter_map(|a| your_call::named(s, &a.value, &a.words)).next() else { return };
+    let Some(him) = keys.people.first().map(|x| x.1) else { return };
+    let twice =
+        |c: &Confirm| matches!(c, Confirm::Request(Request::Plan(_))) || wrap::own_answer(s, him, c) == Some(p.code);
+    if t.confirm.iter().any(twice) {
+        return;
+    }
+    let what = your_call::words(p);
+    t.say.heard.push(format!(
+        "The coach's answer to what this meeting is about: \"{what}\". It was his to decide and he has: it stands."
+    ));
+    t.settled.push(format!("open: the coach's answer, \"{what}\""));
+    t.confirm.push(Confirm::Action(Action {
+        key: your_call::CALL.into(),
+        about: None,
+        card: format!("Your answer: {what}. {}", p.hint).trim_end().to_string(),
+        steps: vec![("people_answer".into(), json!({ "id": s.id, "code": p.code, "confirmed": true }))],
+        word: None,
+    }));
+}
+
+/// The ear card's list of the answers the meeting waits on.
+pub fn call_lines(s: &Scene) -> Vec<String> {
+    your_call::listed(s).into_iter().zip(1..).map(|(p, n)| format!("a{n}: \"{}\"", your_call::words(p))).collect()
 }
 
 /// The ear's `do` acts in a reply, each read against the screens' rules:
@@ -533,7 +571,8 @@ pub fn read(w: &World, er: &EarReply, keys: &EarKeys) -> Vec<Result<Action, (Str
     let mut out: Vec<Result<Action, (String, String)>> = Vec::new();
     for a in er.acts.iter().filter(|a| a.act == ActKind::Do) {
         let key = keyed(a.what.trim(), &a.words, &a.value);
-        if !ROWS.iter().any(|r| r.0 == key) {
+        // The meeting's own answer isn't a screen's action (`meeting_call`).
+        if key == your_call::CALL || !ROWS.iter().any(|r| r.0 == key) {
             continue;
         }
         let about = player_id(w, keys, a.about.as_deref());
