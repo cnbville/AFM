@@ -29,8 +29,7 @@
 //!   me if he's slipping"); told to work with one, "push him".
 //!
 //! The rest of 8.3 is weighed here and run by its facet lane (a position
-//! move by your depth chart, a pay cut by the contract lane, a plan setting
-//! by the staff lane): `run` says so in `Ran::done` and changes nothing.
+//! move by your depth chart, a plan setting by the staff lane): `run` says so in `Ran::done` and changes nothing.
 //! Every size here is Claude's (proposed, not confirmed).
 
 use super::Them;
@@ -177,12 +176,12 @@ fn threat(w: &World, i: usize, j: usize) -> bool {
 }
 
 /// Whether an ask goes against his own interest (talk direction item 17:
-/// a starter asked to change positions, a pay cut): weighed as for anyone,
+/// a starter asked to change positions, playing hurt): weighed as for anyone,
 /// from his trust in you, not from your word as his head coach.
 fn against_interest(w: &World, i: usize, ask: &Request) -> bool {
     let p = &w.people[i];
     match *ask {
-        Request::Position(_) | Request::PayCut | Request::PlayHurt | Request::Report => true,
+        Request::Position(_) | Request::PlayHurt | Request::Report => true,
         Request::SpecialTeams => p.last_role == Some(PlayingTime::Starter),
         Request::Mentor(kid) => person(w, kid).is_some_and(|j| threat(w, i, j)),
         _ => false,
@@ -354,7 +353,9 @@ fn score(w: &World, him: Them, ask: &Request, put_up: f64) -> Option<f64> {
             base + TRAIT * core(per.work_ethic) + 0.1 * prof + for_himself(p, ask)
         }
         Request::Report => base + TRAIT * prof - TRAIT * z(w, i, Trait::Greed) - 0.05 * temper,
-        Request::PayCut => base - 0.1 + TRAIT * loyal - TRAIT * z(w, i, Trait::Greed),
+        // Only a man you pay takes less, and that is an offer on his deal
+        // (`negotiate::pay_cut`): nobody owes it as a favor.
+        Request::PayCut => 0.0,
         Request::Commit | Request::ShutDown | Request::EnrolEarly => base + 0.1 * loyal,
         // His word he's staying: where he leans now, his loyalty and his
         // drive, and what he has from you to stay for, your open word on his

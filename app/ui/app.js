@@ -1134,6 +1134,10 @@ async function render(scroll) {
   const r = S.route;
   const app = $("#app");
   const n = ++S.drawn;
+  // The same page drawn again keeps each of its own boxes where you scrolled
+  // it. Read now: a slow page draws its loading page over them.
+  const same = S.shown && S.shown.screen === r.screen && JSON.stringify(S.shown.args) === JSON.stringify(r.args);
+  const boxes = same ? [...app.querySelectorAll(".view [data-keep]")].map((el) => [el.dataset.keep, el.scrollTop]) : [];
   const wait = setTimeout(() => { if (n === S.drawn) pageLoading(r); }, LOADING_AFTER);
   try {
     if (outside(r)) {
@@ -1172,6 +1176,7 @@ async function render(scroll) {
     fitBoxes();
     if (S.stopCard && typeof dsDraw === "function") dsDraw();
     if (keepY) $(".view").scrollTop = keepY;
+    for (const [k, top] of boxes) { const el = app.querySelector(`[data-keep="${k}"]`); if (el) el.scrollTop = top; }
   } catch (e) {
     // A newer page was asked for meanwhile: it draws instead.
     if (n !== S.drawn) return;
@@ -1319,7 +1324,8 @@ function refresh(el) {
 // never throws you back up the page (Cain, 2026-11-02: the page beside
 // jumped up on each tab).
 function anchorOf(el, box) {
-  if (!el || !el.dataset || !box || !el.closest || !el.closest(".st-tabs, .st-switch, .st-toggle")) return null;
+  // In a box that keeps its own scroll (data-keep) the page stays put.
+  if (!el || !el.dataset || !box || !el.closest || !el.closest(".st-tabs, .st-switch, .st-toggle") || el.closest("[data-keep]")) return null;
   const d = el.dataset;
   const sel = ["act", "key", "t", "v", "host", "on"].filter((k) => d[k] != null).map((k) => `[data-${k}="${CSS.escape(d[k])}"]`).join("");
   return sel ? { sel, y: el.getBoundingClientRect().top - box.getBoundingClientRect().top } : null;

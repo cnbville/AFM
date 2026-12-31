@@ -193,7 +193,7 @@ pub enum DealKind {
     Nil,
     /// An NFL contract: years, money, guarantees, bonus, incentives.
     Contract,
-    /// An extension, a restructure, a pay cut.
+    /// A restructure: the same money moved to later years' caps.
     Restructure,
     /// A trade: players, picks, conditional picks, cap room.
     Trade,
@@ -207,6 +207,8 @@ pub enum DealKind {
     Favour,
     /// Outside the rules (`finals.rs`): read as one, with its risk.
     Outside,
+    /// Less pay on the deal he has with you (`negotiate::pay_cut`).
+    PayCut,
 }
 
 /// An offer: terms you put together, or he does (11).
@@ -332,7 +334,8 @@ pub enum Request {
     TellMe(Option<u32>),
     /// Report to workouts or camp (a holdout).
     Report,
-    /// Take a pay cut, restructure.
+    /// Take a pay cut. From a man you pay it is an offer on his deal
+    /// (`negotiate::pay_cut::read_acts`).
     PayCut,
     /// Play hurt: the medical system decides the risk.
     PlayHurt,

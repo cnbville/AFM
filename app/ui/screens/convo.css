@@ -2,7 +2,7 @@
    Talk look: a st-room in the team's colours behind three glass columns.
    Every class is cv-. Ported from the agreed mock-ups (afm/live-talks/v3-mockups/lib.py). */
 
-.cv.st-room { height: calc(100vh - var(--topbar, 60px)); min-height: 560px; display: block; font-variant-numeric: tabular-nums; }
+.cv.st-room { height: calc(100vh - var(--topbar, 60px)); min-height: 560px; display: block; container-type: size; font-variant-numeric: tabular-nums; }
 .cv-grid { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(260px, .9fr) minmax(0, 1.55fr) minmax(250px, .85fr); gap: 16px; padding: 20px 24px; align-items: stretch; }
 .cv-grid-deal { grid-template-columns: minmax(240px, .72fr) minmax(0, 1.12fr) minmax(360px, 1.06fr); }
 .cv-grid-room { grid-template-columns: minmax(260px, .9fr) minmax(0, 1.55fr) minmax(250px, .85fr); }
@@ -242,15 +242,6 @@ st-table.cv-dt { --st-table-zebra: transparent; }
 .cv-end { display: grid; gap: 8px; padding: 14px 16px; border-radius: 18px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--edge); }
 .cv-end p { font-size: 14px; line-height: 1.4; }
 
-/* narrow windows: stack, the talk first */
-@media (max-width: 1100px) {
-  .cv.st-room { height: auto; min-height: calc(100vh - var(--topbar, 60px)); }
-  .cv-grid, .cv-grid-deal { grid-template-columns: minmax(240px, .72fr) minmax(0, 1.12fr) minmax(360px, 1.06fr); }
-.cv-grid-room { position: relative; inset: auto; grid-template-columns: 1fr; }
-  .cv-mid { order: -1; min-height: 70vh; }
-  .cv-col { overflow: visible; }
-}
-
 .cv-namerow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .cv-whoh { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .cv-whoh b { font-size: 15px; }
@@ -325,3 +316,25 @@ st-table.cv-dt { --st-table-zebra: transparent; }
 .cv-stand-read .sub { color: var(--fg2); font-size: 12.5px; }
 .cv-stand-read .sub.cv-good { color: var(--good); }
 .cv-stand-read .sub.cv-bad { color: var(--live); }
+
+/* Narrow: three columns' minimums squeezed the talk into a sliver, so the talk
+   keeps a column of its own and the other two stack beside it, in one scroll.
+   It reads the room's own width, not the window's: the sidebar takes 232px of
+   the window. Last in the file, so no grid's columns above override it. */
+@container (max-width: 999px) {
+  .cv-grid { grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr); grid-template-rows: auto 1fr; overflow-y: auto; }
+  .cv-col { overflow: visible; min-height: auto; }
+  .cv-time b { font-size: 44px; }
+  .cv-mid { grid-area: 1 / 1 / span 2; position: sticky; top: 0; height: calc(100cqh - 40px); min-height: 0; overflow: hidden; }
+  .cv-right { grid-area: 1 / 2; }
+  .cv-left { grid-area: 2 / 2; }
+  /* The deal table is cut off in anything narrower. */
+  .cv-grid-deal { grid-template-columns: minmax(0, 1fr) minmax(340px, 1fr); }
+  /* Asking for you: the list keeps its own scroll, so the man you pick and
+     your answers sit beside it, not under everyone else who is waiting. */
+  .cv-grid-ask { grid-template-columns: minmax(290px, 1fr) minmax(0, 1.4fr); }
+  .cv-grid-ask .cv-left { grid-area: 1 / 1 / span 2; position: sticky; top: 0; height: calc(100cqh - 40px); min-height: 0; overflow-y: auto; }
+  .cv-grid-ask .cv-mid { grid-area: 1 / 2; position: static; height: auto; min-height: auto; overflow: visible; }
+  .cv-grid-ask .cv-mid:has(.cv-log) { height: calc(100cqh - 200px); overflow: hidden; }
+  .cv-grid-ask .cv-right { grid-area: 2 / 2; }
+}

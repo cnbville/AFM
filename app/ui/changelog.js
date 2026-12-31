@@ -17,6 +17,28 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1482", date: "31 Dec", title: "College and NFL red zones finish like real ones",
+    notes: [
+      "Red zones play like real ones: more drives stall near the goal, and field goals matter again.",
+      "Safeties and corners come up as the field gets short, so long runs inside the 20 are rarer.",
+      "Offenses call different passes near the goal: corners, outs and drags instead of quick throws all the time.",
+      "Receivers cut their routes short near the goal line instead of running to midfield depth.",
+      "Quarterbacks hold the ball for an open man before they force a tight throw, so there are more sacks near the goal.",
+      "College coaches run more on second and third down down there, as real ones do.",
+    ],
+  },
+  {
+    v: "0.2.1481", date: "31 Dec", title: "Screens keep up with the season and 4 more",
+    notes: [
+      "Ask a college player to go to summer school and his yes now earns him real credits. Try it on someone behind on his hours.",
+      "He takes one class in each of two summer sessions, up to 6 hours toward his degree.",
+      "Whether he signs up and shows up depends on the man and on how he meant it.",
+      "His hours and grades count before fall camp, when it is settled who can play.",
+      "Your academic staff tells you if he didn't sign up, and how his summer went.",
+      "Tell him in June or July and he joins the session still to come.",
+    ],
+  },
+  {
     v: "0.2.1476", date: "31 Dec", title: "Draft room says when nobody has asked",
     notes: [
       "In the draft room, \"No concerns\" on a player's card now means your staff looked into him and found nothing. If nobody has asked, it says so.",
