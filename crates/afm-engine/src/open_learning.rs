@@ -101,7 +101,7 @@ pub(crate) fn own_job(pos: Position) -> f64 {
 
 /// Trial only: what a year of everyday work gives one skill of a spot over
 /// the spot's others (`AFM_SKILL_YEAR`: a file of `pos,skill,units` lines, or
-/// `SKILL=1` or `SKILL=2` in `AFM_TUNE` for the repo's trial files).
+/// `SKILL=1` to `SKILL=3` in `AFM_TUNE` for the repo's trial files).
 fn skill_year(pos: Position, a: Attr) -> f64 {
     static OFF: std::sync::LazyLock<Vec<[f64; ATTRIBUTE_COUNT]>> = std::sync::LazyLock::new(|| {
         let mut t = vec![[0.0; ATTRIBUTE_COUNT]; POSITION_COUNT];
@@ -109,6 +109,7 @@ fn skill_year(pos: Position, a: Attr) -> f64 {
         let rows = match std::env::var("AFM_SKILL_YEAR").ok().filter(|f| !f.is_empty()) {
             Some(f) => std::fs::read_to_string(f).expect("AFM_SKILL_YEAR"),
             None if size == 2.0 => include_str!("../data/trial_skill_year2.csv").to_string(),
+            None if size == 3.0 => include_str!("../data/trial_skill_year3.csv").to_string(),
             None if size > 0.0 => include_str!("../data/trial_skill_year.csv").to_string(),
             None => return t,
         };
