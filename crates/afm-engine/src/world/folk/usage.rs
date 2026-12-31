@@ -417,6 +417,13 @@ impl Usage {
         matches!(self.what, What::TeamPunts | What::Wins | What::Postseason | What::Title | What::Rank | What::Style)
     }
 
+    /// Whether two terms are on the same thing, whatever their numbers: his
+    /// blitzes, his targets in the red zone.
+    pub fn same_thing(&self, o: &Usage) -> bool {
+        let on = |u: &Usage| (u.what, u.kind, u.spot, u.down, u.inside, u.far, u.pkg, u.look);
+        on(self) == on(o)
+    }
+
     /// A measure read off the season only (an outcome, an honor, the
     /// team's record): never a game-by-game promise.
     pub fn season_only(&self) -> bool {
@@ -1556,6 +1563,29 @@ pub fn shown(w: &World, i: usize, u: &Usage) -> Option<f64> {
     if games == 0 { None } else { best.or(Some(0.0)) }
 }
 
+/// What he gets of it a game lately: the average of his last four healthy
+/// games (a count, or a share of his chances). None with no game that says.
+pub fn lately(w: &World, i: usize, u: &Usage) -> Option<f64> {
+    let id = w.people[i].player.id;
+    let games = super::seen::games(w, id, w.today.add(-super::seen::SEASON_DAYS), w.today, None);
+    let got: Vec<f64> = games
+        .iter()
+        .rev()
+        .filter(|g| !g.hurt)
+        .filter_map(|g| {
+            let stats = &w.seat_games.get(g.at)?.stats;
+            let c = if stats.plays.is_empty() {
+                u.box_count(&stats.players[g.side], id)?
+            } else {
+                u.count(&stats.plays, g.side, id)
+            };
+            if u.share { (c.of > 0.0).then(|| c.n / c.of) } else { Some(c.n) }
+        })
+        .take(4)
+        .collect();
+    (!got.is_empty()).then(|| got.iter().sum::<f64>() / got.len() as f64)
+}
+
 /// How likely the term looks to him (P1's "likely" part, 0.3-1): a number
 /// your football hasn't come near is a pitch to a sharp man; a big ego
 /// takes it as his due. A kicker's field goal line past his range reads
@@ -2023,7 +2053,7 @@ pub fn warnings(w: &World) -> Vec<String> {
             && !specialist
             && !matches!(u.what, What::Returns | What::Teams | What::PlaceKicks | What::Kickoffs | What::Punts);
         let line = if p.terms.off {
-            Some(format!("You turned off the plan setting for {who} ({said}): we won't keep it."))
+            Some(format!("The plan setting for {who} ({said}) is off: we won't keep it."))
         } else if field && !super::seen::with_the_ones(w, id) {
             Some(format!(
                 "{who} isn't with the ones, so the plan alone won't keep {said}: your depth chart has to put him there."

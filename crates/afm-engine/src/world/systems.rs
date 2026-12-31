@@ -538,7 +538,7 @@ pub fn offense(pos: Position) -> bool {
 }
 
 /// Which kinds of system a position plays in.
-fn kinds(pos: Position) -> &'static [Kind] {
+pub(crate) fn kinds(pos: Position) -> &'static [Kind] {
     use Position as P;
     match pos {
         P::QB | P::RB | P::WR | P::TE | P::OT | P::IOL => &[Kind::Offense],
@@ -1018,10 +1018,10 @@ pub(crate) fn weigh(
     seed: u64,
 ) -> Option<Weighed> {
     let coach = &w.coaches[c];
-    let scheme = coach.ability().scheme;
+    let scheme = coach.measured().scheme;
     let n = kind.slots().len();
     let cur = inst.at(kind);
-    let read_sd = 0.8 * (20.0 - scheme) / 10.0;
+    let read_sd = 0.8 * (20.0 - scheme).max(1.0) / 10.0;
     let read = |i: usize| {
         let slot = kind.slot(i);
         value[slot] + read_sd * key_normal(seed ^ (prog.id as u64) << 4, (c as u64) << 8 | slot as u64)

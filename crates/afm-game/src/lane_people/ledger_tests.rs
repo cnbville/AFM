@@ -22,13 +22,10 @@ use crate::Game;
 use crate::views::date_text;
 
 fn you() -> You {
-    let teaching = vec![12.0; afm_engine::world::coach::GROUP_COUNT];
     serde_json::from_value(json!({
         "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 60.0,
-        "teaching": teaching, "scheme": 12.0, "game_management": 12.0,
-        "motivation": 12.0, "discipline": 12.0, "recruiting": 12.0, "network": 12.0, "relationships": 12.0,
-        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 },
-        "yours": { "play_calling": 12.0, "adaptation": 12.0, "evaluation": 12.0, "negotiating": 12.0 }
+        "ability": afm_engine::world::ten::Ability::all(12.0), "contacts": 12.0,
+        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 }
     }))
     .unwrap()
 }
@@ -221,6 +218,7 @@ fn a_clean_program_reads_behind_on_the_first_arrest_since() {
         star: false,
         court: false,
         held: 0,
+        captain: 0,
     });
     w.today = today.add(4);
     let a = ok(&mut g, "people_agenda", json!({}));
@@ -361,6 +359,68 @@ fn an_arrest_ruling_shows_on_the_rules_tab_and_its_suspension_ends_there() {
     assert!(rows(&r, "out").is_empty() && r["said"].as_str().unwrap().contains("reinstated"), "{r}");
     assert_eq!(r["rulings"][0]["response"], "reinstated");
     assert_eq!(rows(&r, "rulings").len(), 2);
+}
+
+/// The Rules tab says how your men show up to lifts, and a skipped lift
+/// opens his case from the stop once.
+#[test]
+fn a_skipped_lift_is_taken_up_under_your_rules() {
+    use afm_engine::training::attend::rule::Skips;
+    use afm_engine::world::folk::rules::RuleKind;
+    let (mut w, _, ids) = world(2);
+    w.folk.rules.set_rule(RuleKind::Lifts, 1);
+    let who = ids[0];
+    let two = [0, 2, 0, 0, 0];
+    w.training.skips.men.insert(who, Skips { weeks: two, open: two, ..Default::default() });
+    let mut g = game_with(w);
+    let r = ok(&mut g, "people_rules", json!({}));
+    let line = rows(&r, "kinds").into_iter().find(|x| x["key"] == "lifts").expect("its own line");
+    assert_eq!(line["strict"], 1);
+    assert!(line["now"].as_str().unwrap().contains("skipped 2 lifts"), "{line}");
+    assert!(g.call("people_rule_case", &json!({ "id": ids[1] })).unwrap_err().contains("no skipped lift"));
+    let sid = ok(&mut g, "people_rule_case", json!({ "id": who }))["scene"].clone();
+    let s = ok(&mut g, "people_scene", json!({ "id": sid }));
+    assert!(s.to_string().contains("lift"), "{s}");
+    assert!(g.call("people_rule_case", &json!({ "id": who })).unwrap_err().contains("already"));
+}
+
+/// A captaincy taken away stands in your rulings with the way to give it
+/// back, on his moves too; giving it back asks first, and both go once it is
+/// done.
+#[test]
+fn a_captaincy_taken_away_is_given_back_from_the_rules_tab() {
+    use afm_engine::world::folk::captain::taken;
+    let (mut w, p, ids) = world(3);
+    let who = ids[0];
+    let i = afm_engine::world::folk::person(&w, who).unwrap();
+    w.programs[p].captains = vec![i];
+    afm_engine::world::folk::courts::amateur(&mut w, i, "a DUI", 1);
+    let s = w.folk.scenes.iter().find(|s| s.a == who as u64 && !s.done).cloned().expect("it comes to you");
+    w.today = s.date;
+    let moves = |w: &World| {
+        let v = crate::lane_core::moves::player(w, who);
+        v.into_iter().find(|m| m["k"] == "captaincy_back")
+    };
+    assert!(moves(&w).is_none(), "nothing to give back yet");
+    let mut g = game_with(w);
+    let w = g.world.as_mut().unwrap();
+    afm_engine::world::folk::scene::open(w, s.id).unwrap();
+    afm_engine::world::folk::scene::answer(w, s.id, taken::SEASON).unwrap();
+    afm_engine::world::folk::scene::answer(w, s.id, taken::ALONE).unwrap();
+    assert!(w.programs[p].captains.is_empty());
+    assert!(moves(w).is_some_and(|m| m["why"].is_null()));
+    let r = ok(&mut g, "people_rules", json!({}));
+    let row = &r["rulings"][0];
+    assert_eq!((&row["response"], &row["captaincy_back"]), (&json!("stripped of his captaincy"), &json!(who)), "{row}");
+    let e = g.call("people_captaincy_back", &json!({ "id": who })).unwrap_err();
+    assert!(e.contains("captaincy back?"), "it asks first: {e}");
+    let r = ok(&mut g, "people_captaincy_back", json!({ "id": who, "confirmed": true }));
+    assert!(
+        r["said"].as_str().unwrap().contains("a captain again") && r["rulings"][0]["captaincy_back"].is_null(),
+        "{r}"
+    );
+    let w = g.world.as_ref().unwrap();
+    assert!(w.programs[p].captains == [i] && moves(w).is_none());
 }
 
 /// A pro's status says he is suspended, and by whom, for as long as he sits.

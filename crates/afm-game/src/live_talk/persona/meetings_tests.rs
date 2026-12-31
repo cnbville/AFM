@@ -36,7 +36,9 @@ fn tag(g: &Game, id: u32, starts: &str) -> (String, String) {
     let s = scene_of(g, id);
     let room = super::room_of(w, &s);
     let (c, _) = cards::ear(w, &s, &room, &super::parts_of(s.kind), "");
-    let t = c.items.iter().find(|i| i.text.starts_with(starts)).map(|i| i.tag.clone());
+    // A woman's pride is hers.
+    let hers = starts.replace("his ", "her ");
+    let t = c.items.iter().find(|i| i.text.starts_with(starts) || i.text.starts_with(&hers)).map(|i| i.tag.clone());
     (t.unwrap_or_else(|| panic!("{c:?}")), c.them.clone())
 }
 

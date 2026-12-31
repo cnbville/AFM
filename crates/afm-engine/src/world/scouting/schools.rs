@@ -497,6 +497,9 @@ pub fn free_on(w: &World, d: Date) -> Result<(), String> {
     if life::out_on(w, d).is_some() {
         return Err("You're off your feet on your doctor's orders that day.".into());
     }
+    if crate::world::infractions::sitting::barred(w, d) {
+        return Err("You're suspended that day.".into());
+    }
     if d.month() == 7 {
         return Err("Nobody is on campus in July.".into());
     }
@@ -861,7 +864,7 @@ fn teller(w: &World, school: usize, s: Stop, at: Level) -> Teller {
                 // He talks his own man up to everyone; to a club he trusts
                 // he says it straight.
                 shade: if at >= Level::Trusted { Shade::True } else { Shade::Warm },
-                eye: w.coaches[c].ability().recruiting,
+                eye: w.coaches[c].measured().evaluation,
                 warmth: network::warmth(w, c) as f64,
                 who: c as u64,
             }
@@ -870,7 +873,7 @@ fn teller(w: &World, school: usize, s: Stop, at: Level) -> Teller {
         Stop::Academic => other(ACADEMIC_SOURCE, &[2], Kind::School, rated(pr.support.academic.rating)),
         // The meeting is your own look at how he takes coaching.
         _ => {
-            let eye = readers::you(w).map_or(10.0, |c| w.coaches[c].ability().relationships);
+            let eye = readers::you(w).map_or(10.0, |c| w.coaches[c].measured().relationships);
             other(MEETING_SOURCE, &[1], Kind::Practice, eye)
         }
     }
@@ -1206,6 +1209,9 @@ fn blocked(w: &World, d: Date) -> Option<String> {
     let t = club(w).ok()?;
     if life::out_on(w, d).is_some() {
         return Some("you're off your feet on your doctor's orders".into());
+    }
+    if crate::world::infractions::sitting::barred(w, d) {
+        return Some("you're suspended".into());
     }
     let playing = !fall(d) && crate::world::plans::upcoming(w).iter().any(|g| g.date.add(-7) <= d && d <= g.date);
     if playing {

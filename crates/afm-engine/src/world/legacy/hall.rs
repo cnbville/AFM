@@ -12,12 +12,12 @@
 use crate::same::Same;
 use std::sync::OnceLock;
 
-use super::{Bank, key, memo, pay};
+use super::{key, memo, pay};
 use crate::calendar::{Date, Level};
 use crate::world::World;
 use crate::world::coach::{Coach, Employer, Role};
 use crate::world::stories::TeamKey;
-use crate::world::storylines::catalogue::Rating;
+use crate::world::ten::Attr;
 
 /// One coach voted into a hall.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -428,7 +428,7 @@ fn yours_in(w: &mut World, c: usize, hall: &str) {
         format!("You're going into {hall}"),
         vec![format!("The vote came in today: {hall} takes you in its class of {}.", w.year)],
     );
-    pay(w, key("G5", c as u64, 0x4A11), "G5", format!("Inducted into {hall}"), 1.0, Bank::Rating(Rating::Network), 3.0);
+    pay(w, key("G5", c as u64, 0x4A11), "G5", format!("Inducted into {hall}"), 1.0, Attr::Relationships, 3.0);
 }
 
 /// A bar of the race: what it reads, what you have and what the line needs
@@ -663,7 +663,7 @@ pub(crate) fn season(w: &mut World) {
                 "G5",
                 format!("{m} wins as a head coach"),
                 lesson,
-                Bank::Rating(Rating::GameManagement),
+                Attr::GameManagement,
                 rep,
             );
             if paid {
@@ -686,7 +686,7 @@ pub(crate) fn season(w: &mut World) {
             "G5",
             format!("{}: {}", case.rank_label, ordinal(case.rank)),
             0.25,
-            Bank::Rating(Rating::Network),
+            Attr::Relationships,
             0.5,
         );
     }

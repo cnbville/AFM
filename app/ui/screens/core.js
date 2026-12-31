@@ -1041,6 +1041,7 @@ async function runMove(m, who, at) {
     case "ir": return moveDo("ir_place", { id });
     case "ir_back": return moveDo("ir_back", { id });
     case "reinstate": return moveDo("people_reinstate", { id });
+    case "captaincy_back": return moveDo("people_captaincy_back", { id });
     case "to_squad": return moveDo("fo_to_squad", { id });
     // Your answer to his trade request.
     case "trade_yes":
@@ -1061,6 +1062,7 @@ async function runMove(m, who, at) {
     case "plan_release": return pmvMenu(at, { coach: m.coach });
     case "scholarship": return moveDo("college_scholarship", { id });
     case "nil_deal": return fcNilDeal(id, who.name);
+    case "pay_cut": return foPayCut(id, who.name);
     case "portal": return go("portal_file", { id });
     case "pcall": {
       try {
@@ -1135,7 +1137,7 @@ async function depthStep(id, dir) {
 // The moves on a menu, in the order the game gives them.
 function moveItems(moves, who, at) {
   // After the menu's own click has closed it, so a choice it opens stays.
-  return moves.map((m) => ({ why: m.why, label: m.t + (!m.why && (["talk", "ask", "stay_go", "raise", "to_squad", "ir", "ir_back", "reinstate", "cut", "release", "cut_season", "plan_cut", "plan_release", "scholarship", "redshirt", "hire", "fire", "junior_hire", "nil_deal", "force_sign"].includes(m.k)) ? "…" : ""), run: () => setTimeout(() => runMove(m, who, at), 0) }));
+  return moves.map((m) => ({ why: m.why, label: m.t + (!m.why && (["talk", "ask", "stay_go", "raise", "to_squad", "ir", "ir_back", "reinstate", "captaincy_back", "cut", "release", "cut_season", "plan_cut", "plan_release", "scholarship", "redshirt", "hire", "fire", "junior_hire", "nil_deal", "force_sign"].includes(m.k)) ? "…" : ""), run: () => setTimeout(() => runMove(m, who, at), 0) }));
 }
 // What a page adds to a player's menu, after his moves: each entry takes his
 // row there (or null) and his id, and gives menu items or null.
@@ -2913,7 +2915,6 @@ screens.you = async (a) => {
   if (!y) return `<div class="pad">${pageHead({ title: "No career yet" })}</div>`;
   title("Your profile");
   const row = (t, v) => `<div class="attr"><span>${esc(t)}</span><span class="rg"><span class="t"><i style="left:0;width:${(v / 20) * 100}%;background:${rateColor(v * 5)}"></i></span><b>${v.toFixed(1)}</b></span></div>`;
-  const x = y.extra;
   const p = y.profile || {};
   const tab = tabOf("ytab", YOU_TABS, a);
   let body = "";
@@ -2926,10 +2927,9 @@ screens.you = async (a) => {
     const fm = y.family || {};
     const to = fm.partner && (fm.status === "Married" || fm.status === "Engaged") ? `to ${fm.partner.name}` : "";
     const family = [fm.status, to].filter(Boolean).join(" ") + (kids ? `; children: ${kids}` : "");
-    body = `<div class="grid2"><div class="panel"><h2>You</h2><div class="kv"><dt>Age</dt><dd>${y.age}</dd>${y.road ? `<dt>Came up as</dt><dd>${esc(y.road)}</dd>` : ""}<dt>Reputation</dt><dd>${esc(y.reputation)}${y.stock && y.stock !== y.reputation ? ` · <span class="muted">${esc(y.stock)}</span>` : ""}${y.standing_among ? ` <small class="muted">${esc(y.standing_among)}</small>` : ""}</dd><dt>Record</dt><dd>${y.record === "0-0" && !(S.status && S.status.seat && S.status.seat.head) ? '<span class="sub">No games as a head coach yet</span>' : esc(y.record)}</dd><dt>Titles</dt><dd>${y.titles}</dd>${x && x.calls ? `<dt>Calls the plays</dt><dd>${esc(x.calls)}</dd>` : ""}${from ? `<dt>From</dt><dd>${esc(from)}${p.high_school ? ` · ${esc(p.high_school)}` : ""}</dd>` : ""}${school.trim() ? `<dt>College</dt><dd>${esc(school)}</dd>` : ""}${family.trim() ? `<dt>Family</dt><dd>${esc(family)}</dd>` : ""}${y.mentor ? `<dt>Learned under</dt><dd>${coachLink(y.mentor.id, y.mentor.name)}${y.mentor.job ? ` <small class="muted">${esc(y.mentor.job.role)}, ${esc(y.mentor.job.name)}</small>` : ""}</dd>` : ""}</div></div>
-      <div class="panel"><h2>Teaching <small>your own ratings, 1-20; nobody else sees them</small></h2>${y.teaching.map((t) => row(cap(t.group), t.value)).join("")}</div></div>
-      <div class="grid2"><div class="panel"><h2>The rest</h2>${[["Scheme", y.scheme], ["Game management", y.game_management], ...(x ? [["Play calling", x.play_calling], ["In-game adaptation", x.adaptation]] : []), ["Motivation", y.motivation], ["Discipline", y.discipline], ["Relationships", y.relationships], ["Recruiting", y.recruiting], ...(x ? [["Evaluation", x.evaluation]] : []), ["Network", y.network], ...(x ? [["Negotiating", x.negotiating]] : [])].filter((r) => r[1] != null).map(([t, v]) => row(t, v)).join("")}</div>
-      ${y.style ? `<div class="panel"><h2>Your coaching style <small>1-20</small></h2>${STYLE.map(([k, t, lo, hi]) => `<div class="attr"><span>${esc(t)} <small class="sub">${esc(lo)} to ${esc(hi)}</small></span><span class="rg"><span class="t"><i style="left:0;width:${(y.style[k] / 20) * 100}%;background:${rateColor(y.style[k] * 5)}"></i></span><b>${Math.round(y.style[k])}</b></span></div>`).join("")}</div>` : ""}</div>${typeof youLife === "function" ? youLife(y) : ""}`;
+    body = `<div class="grid2"><div class="panel"><h2>You</h2><div class="kv"><dt>Age</dt><dd>${y.age}</dd>${y.road ? `<dt>Came up as</dt><dd>${esc(y.road)}</dd>` : ""}<dt>Reputation</dt><dd>${esc(y.reputation)}${y.stock && y.stock !== y.reputation ? ` · <span class="muted">${esc(y.stock)}</span>` : ""}${y.standing_among ? ` <small class="muted">${esc(y.standing_among)}</small>` : ""}</dd><dt>Record</dt><dd>${y.record === "0-0" && !(S.status && S.status.seat && S.status.seat.head) ? '<span class="sub">No games as a head coach yet</span>' : esc(y.record)}</dd><dt>Titles</dt><dd>${y.titles}</dd>${y.calls ? `<dt>Calls the plays</dt><dd>${esc(y.calls)}</dd>` : ""}${from ? `<dt>From</dt><dd>${esc(from)}${p.high_school ? ` · ${esc(p.high_school)}` : ""}</dd>` : ""}${school.trim() ? `<dt>College</dt><dd>${esc(school)}</dd>` : ""}${family.trim() ? `<dt>Family</dt><dd>${esc(family)}</dd>` : ""}${y.mentor ? `<dt>Learned under</dt><dd>${coachLink(y.mentor.id, y.mentor.name)}${y.mentor.job ? ` <small class="muted">${esc(y.mentor.job.role)}, ${esc(y.mentor.job.name)}</small>` : ""}</dd>` : ""}</div></div>
+      <div class="panel"><h2>Your ten attributes <small>5 is weak, 10 ordinary, 16 one of the best</small></h2>${(y.ten || []).map((t) => row(t.name, t.value)).join("")}<p class="sub" style="margin-top:10px">${y.archetype ? `${esc(y.archetype)} · ` : ""}${linkTo("coachdev", {}, "Coach development ›", "link")}</p></div></div>
+      ${y.style ? `<div class="grid2"><div class="panel"><h2>Your coaching style <small>1-20</small></h2>${STYLE.map(([k, t, lo, hi]) => `<div class="attr"><span>${esc(t)} <small class="sub">${esc(lo)} to ${esc(hi)}</small></span><span class="rg"><span class="t"><i style="left:0;width:${(y.style[k] / 20) * 100}%;background:${rateColor(y.style[k] * 5)}"></i></span><b>${Math.round(y.style[k])}</b></span></div>`).join("")}</div></div>` : ""}${typeof youLife === "function" ? youLife(y) : ""}`;
   } else if (tab === "Contract") {
     body = await ydContract(y);
     if (y.stand && typeof ppStand === "function") body += ppStand(y.stand, "Where your job stands", "as your staff would tell you", "What holds it", "What puts it at risk");

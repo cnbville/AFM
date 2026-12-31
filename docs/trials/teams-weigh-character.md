@@ -37,7 +37,7 @@ One reader, `world/character.rs`, for all four markets.
 - **Who tells them.** His own team sees him every day. A coach who had him before knows him well. Everybody else calls people, and hears less the poorer its eye for people. What is heard counts by how sure it is. No market reads a hidden number, and none reads what a big contract would do to him: that stays with your own Judging Character.
 - **What it is worth.** What his work adds over the seasons the team would have him, or what real teams pay for it where that is more: 0.75 points of play a spread. A man the calls speak well of costs about 8% more in the NFL. College bids count the same share of a man's pay (9% a spread of what a staff heard). On a recruiting board a spread is worth 0.2 spreads of film, a little less than scheme fit.
 - **Who needs it most.** The worst NFL rosters count it 1.4 times, the best 0.6.
-- **What it moves.** The price and the place on a board. Never the read of how he plays, so depth charts and cuts don't move.
+- **What it moves.** The price and the place on a board. Never the read of how he plays, so depth charts don't move. Since 2026-12-31 it also counts, beside that read, when a team picks who stays (`who-stays-by-work.md`).
 - **Not twice.** In an Open career a recruit's projection already holds the hours he will put in, so recruiting boards add nothing there.
 - **Yours.** Your NFL club goes by your own file. At a college the figure you see stays the market's.
 
@@ -64,7 +64,6 @@ The first try counted only a man's own growth: a spread was worth 0.5% of an NFL
 
 ## Still open
 
-- **What a staff keeps and cuts.** College roster calls (`folk/roster_call.rs`), NFL cuts and practice squads don't ask how a man works, so two men who play the same are a coin toss there.
 - **The forecast in Open careers.** Stars, offers and the portal's forecast count his future hours from what he really is (`training/hours.rs`, `foreseen`), so every school knows it equally well and nobody can be wrong about it.
 - **College teams don't differ in need.** A bad NFL roster counts work more than a contender. College staffs all count it the same.
 - **The real size for veterans and college.** The study is about drafted men's first-year pay. We found none for free agents, transfers or keep offers, so those use the same share.

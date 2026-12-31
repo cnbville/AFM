@@ -476,7 +476,7 @@ pub fn finish(w: &mut World, s: &mut Scene, id: u32) {
     let mut dt = 0.0;
     if let Some(i) = folk::person(w, id) {
         let before = w.people[i].trust;
-        let after = trust_after(before, &st);
+        let after = (before + crate::world::ten::trust_won(w, trust_after(before, &st) - before)).clamp(0.0, 1.0);
         w.people[i].trust = after;
         dt = after - before;
     }

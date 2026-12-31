@@ -33,11 +33,11 @@ use std::sync::LazyLock;
 use rayon::prelude::*;
 
 use super::{NATIONAL, PortalMarket, Why, competition_discount, counted_rosters, goes, in_reach, plays_far_down};
-use super::{portal_left, transfer_level};
+use super::{portal_left, sits_by_level, transfer_level};
 use crate::calendar::Date;
 use crate::positions::{POSITION_COUNT, Position};
 use crate::world::coach::Group;
-use crate::world::data::Division;
+use crate::world::data::{DIVISION_COUNT, Division};
 use crate::world::scouting::file::{Norms, Reader, now_read};
 use crate::world::scouting::footage::{Footage, footage};
 use crate::world::scouting::portal_tape::{self, Listed, PASS_SD};
@@ -115,6 +115,12 @@ impl PortalMarket {
     }
 }
 
+/// The seasons a new staff gets of the `left` he has: one fewer when he sits
+/// out his first there.
+pub(super) fn gets(left: u32, sits: bool) -> u32 {
+    left - (sits as u32).min(left)
+}
+
 /// An entrant as every staff has him before its own tape.
 struct Man {
     i: usize,
@@ -131,6 +137,8 @@ struct Man {
     play: f64,
     off: f64,
     left: u32,
+    /// Where he would sit out his first season (`would_sit`), by division.
+    sits: [bool; DIVISION_COUNT],
     /// He would play on two levels down (`plays_far_down`).
     down: bool,
     /// A junior college can still play him.
@@ -158,9 +166,15 @@ fn pool(w: &World, mk: &PortalMarket, d: Date) -> Vec<Man> {
             let (k, left) = (pos.index(), portal_left(w, mk, i));
             let play = crate::world::nil_bid::market_read(w, p, &mk.unproven);
             let foot = footage(w, i);
+            let sits = sits_by_level(w, p);
             let clears = NATIONAL.map(|level| {
                 let there = if level == Division::FCS as usize { Division::FCS } else { Division::FBS };
-                mk.clears(level, k, play - competition_discount(from) + competition_discount(there), left)
+                mk.clears(
+                    level,
+                    k,
+                    play - competition_discount(from) + competition_discount(there),
+                    gets(left, sits[there as usize]),
+                )
             });
             Some(Man {
                 i,
@@ -175,6 +189,7 @@ fn pool(w: &World, mk: &PortalMarket, d: Date) -> Vec<Man> {
                 play,
                 off: if crate::world::nil_bid::shown(w, p).is_some() { SEASON_OFF } else { UNPROVEN_OFF },
                 left,
+                sits,
                 down: plays_far_down(w, mk.label, i),
                 juco: crate::world::eligibility::juco_open(p),
                 clears,
@@ -228,7 +243,7 @@ fn listed(n: &Night, j: usize, files: &[File]) -> Vec<Listed> {
             let (grade, sd) = file.map_or((m.play, m.off), |f| (f.grade as f64, f.sd as f64));
             let play = grade - competition_discount(m.from) + competition_discount(d);
             let two = deep * prog.installed.places(m.pos).starters;
-            let over = mk.makes(j, m.k, play, two).min(mk.clears(level, m.k, play, m.left));
+            let over = mk.makes(j, m.k, play, two).min(mk.clears(level, m.k, play, gets(m.left, m.sits[d as usize])));
             let tie = n.ties.contains(&(m.id, j));
             if !tie {
                 let far = d as usize >= m.from as usize + 2 && !m.down && m.why != Why::Dismissed;
@@ -241,7 +256,7 @@ fn listed(n: &Night, j: usize, files: &[File]) -> Vec<Listed> {
                     return None;
                 }
             }
-            if m.left < 2 && crate::world::sports_act::sits(w, &w.people[m.i], d) {
+            if m.left < 2 && m.sits[d as usize] {
                 return None;
             }
             let gone = m.clears[..better].iter().fold(0.0, |a: f64, &x| a.max(x));

@@ -18,6 +18,7 @@
 use super::playbook::Personnel;
 use super::roster::{Front, OffScheme, Shell};
 use super::sideline::logistic;
+use super::tables::Book;
 use crate::rng::{Rng, clamp};
 
 /// How hard a guideline pulls.
@@ -196,10 +197,27 @@ pub fn habit_pressure(aggressiveness: f64) -> f64 {
     clamp(0.24 + 0.012 * (aggressiveness - 10.0), 0.05, 0.6)
 }
 
+/// The usual share of called passes over a game: real NFL teams 58%, college
+/// teams half, high schools about 41% (the engine's dropbacks on
+/// `tables::real_pass_rate`, which holds MaxPreps' 36% of plays thrown).
+pub fn usual_pass(book: Book) -> f64 {
+    match book {
+        Book::Nfl => 0.58,
+        Book::College => 0.5,
+        Book::School => 0.41,
+    }
+}
+
+/// The most runs a head coach asks for: 15 points past the usual high school
+/// share where teams run most, two thirds of the plays elsewhere.
+pub fn most_run(book: Book) -> f64 {
+    if book == Book::School { 0.74 } else { 0.65 }
+}
+
 /// A play caller's own pass share over a game: the level's real rate,
 /// his system's lean and his aggressiveness (`call_offense`).
-pub fn habit_pass(college: bool, scheme: OffScheme, aggressiveness: f64) -> f64 {
-    clamp((if college { 0.5 } else { 0.58 }) + scheme.pass_lean() + 0.006 * (aggressiveness - 10.0), 0.15, 0.85)
+pub fn habit_pass(book: Book, scheme: OffScheme, aggressiveness: f64) -> f64 {
+    clamp(usual_pass(book) + scheme.pass_lean() + 0.006 * (aggressiveness - 10.0), 0.15, 0.85)
 }
 
 /// A play caller's own share of hurried snaps outside the two-minute drill.
@@ -301,7 +319,7 @@ pub fn steer_man(w: &mut [(super::playbook::Coverage, f64)], shift: f64) {
 /// about half of head coaches say something on each side, mostly as a
 /// lean, rarely the opposite of what the staff already does (proposed,
 /// not confirmed).
-pub fn draw(rng: &mut Rng, college: bool, scheme: OffScheme, shell: Shell, aggressiveness: f64) -> Guidelines {
+pub fn draw(rng: &mut Rng, book: Book, scheme: OffScheme, shell: Shell, aggressiveness: f64) -> Guidelines {
     let firm = |rng: &mut Rng| *rng.pick(&[Firm::Firm, Firm::Lean, Firm::Lean, Firm::Lean, Firm::Theirs]);
     let mut g = Guidelines::default();
     if rng.chance(0.5) {
@@ -313,10 +331,10 @@ pub fn draw(rng: &mut Rng, college: bool, scheme: OffScheme, shell: Shell, aggre
         g.pressure = Want::new(clamp(own + rng.normal(0.0, 0.08), 0.08, 0.5), firm(rng));
     }
     if rng.chance(0.45) {
-        let own = 1.0 - habit_pass(college, scheme, 10.0);
-        g.run = Want::new(clamp(own + rng.normal(0.0, 0.06), 0.25, 0.65), firm(rng));
+        let own = 1.0 - habit_pass(book, scheme, 10.0);
+        g.run = Want::new(clamp(own + rng.normal(0.0, 0.06), 0.25, most_run(book)), firm(rng));
     }
-    if college && rng.chance(0.2) {
+    if book != Book::Nfl && rng.chance(0.2) {
         g.front = Want::new(BaseFront::FourTwoFive, firm(rng));
     }
     if rng.chance(0.15) {

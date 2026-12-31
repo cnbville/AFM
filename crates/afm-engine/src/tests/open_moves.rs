@@ -1,5 +1,5 @@
-//! A college staff moving your men to new positions (`world::season`): in an
-//! open career it moves them for less, and it tells you.
+//! A college staff moving your men to new positions (`world::season`): it
+//! tells you, in every career.
 
 use super::legacy::seat;
 use crate::positions::Position;
@@ -35,19 +35,15 @@ fn told(w: &World) -> Vec<&str> {
 }
 
 #[test]
-fn an_open_careers_staff_tells_you_whom_it_moved() {
-    let (w, moved) = look(true);
-    assert!(!moved.is_empty(), "nobody of yours moved, so the test says nothing");
-    let said = told(&w);
-    assert_eq!(said.len(), 1, "{said:?}");
-    for (i, from, to) in moved {
-        let line = format!("{} ({from} to {to})", w.people[i].name);
-        assert!(said[0].contains(&line), "{line} is missing from: {}", said[0]);
+fn your_staff_tells_you_whom_it_moved() {
+    for open in [true, false] {
+        let (w, moved) = look(open);
+        assert!(!moved.is_empty(), "nobody of yours moved, so the test says nothing (open: {open})");
+        let said = told(&w);
+        assert_eq!(said.len(), 1, "{said:?}");
+        for (i, from, to) in moved {
+            let line = format!("{} ({from} to {to})", w.people[i].name);
+            assert!(said[0].contains(&line), "{line} is missing from: {}", said[0]);
+        }
     }
-}
-
-#[test]
-fn a_standard_career_stays_as_it_was() {
-    let (w, _) = look(false);
-    assert!(told(&w).is_empty());
 }

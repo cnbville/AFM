@@ -182,7 +182,7 @@ pub(crate) fn read(w: &World, kind: Kind) -> Option<systems::Weighed> {
     // sense.
     let value = systems::roster_fit(w, w.seat_roster());
     let coach = &w.coaches[c];
-    let read_sd = 0.8 * (20.0 - coach.ability().scheme) / 10.0;
+    let read_sd = 0.8 * (20.0 - coach.measured().scheme).max(1.0) / 10.0;
     let seed = systems::install_seed(w) ^ (t as u64) << 4 ^ 0x4A18;
     let know = &coach.systems.know;
     let pick =

@@ -75,7 +75,9 @@ function dsHere(c) {
     const act = m.checked
       ? `<span class="ds-mdone">You stopped for him</span>`
       : `<button class="ds-go" data-act="dscheckin" data-id="${esc(m.id)}" title="A short talk with him here, at no talk hour">Check in ›</button>`;
-    return `<li class="ds-m${kind}${m.yours ? " yours" : ""}"><i aria-hidden="true"></i><span class="ds-mx">${rich(m.sign)}${m.from ? ` <small>${rich(dsUp(m.from))}</small>` : ""}</span>${act}</li>`;
+    // A lift he skipped with no excuse goes to your office, under your rules.
+    const rule = m.rules ? `<button class="ds-go" data-act="dsrulecase" data-id="${esc(m.id)}" title="Take his skipped lift up under your team rules, in your office">Team rules ›</button>` : "";
+    return `<li class="ds-m${kind}${m.yours ? " yours" : ""}"><i aria-hidden="true"></i><span class="ds-mx">${rich(m.sign)}${m.from ? ` <small>${rich(dsUp(m.from))}</small>` : ""}</span>${rule ? `<span class="ds-acts">${rule}${act}</span>` : act}</li>`;
   }).join("");
   const q = c.quiet;
   const btn = q ? `<button class="st-btn small glass" data-act="foryou" title="Play on to the next thing that is yours (Shift+Space)">${icon("ffwd")}<span>Next for you</span></button>` : "";
@@ -174,6 +176,8 @@ async function dsAgain() {
 }
 
 Object.assign(CORE_MORE, {
+  // A skipped lift taken up under your team rules: his meeting opens.
+  dsrulecase: (el) => ppGoScene(api("people_rule_case", { id: Number(el.dataset.id) })),
   // Stop for a man's moment (lane CD2): the talk opens where you are.
   dscheckin: (el) => ppGoScene(api("people_check_in", { id: Number(el.dataset.id) })),
   dsplanstaff: () => {

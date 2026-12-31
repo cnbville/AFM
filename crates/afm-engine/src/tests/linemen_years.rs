@@ -26,6 +26,8 @@ pub(super) fn years(position: Position) -> Vec<f64> {
                     _ => Level::NFL,
                 };
                 if level == Level::NFL {
+                    // Who makes it works like the usual pro (`pro_year`).
+                    p.personality.work_ethic = crate::development::USUAL_PRO_ETHIC;
                     by.push(p.overall());
                 }
                 develop_season(&mut p, &SeasonContext::new(level, 12.0, PlayingTime::Starter), &mut rng);

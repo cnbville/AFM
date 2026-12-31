@@ -71,6 +71,9 @@ const FACTS: &str = concat!(
     // lines that deny or admit something about his own conduct: the
     // one-on-ones set them from his fact sheet (voice.rs, CLAIM_FACTS)
     "blameless at_fault ",
+    // the break he is in your office for is a skipped lift (rules.rs,
+    // `speak_first`)
+    "lift ",
     // the coach a booster who wants a say in hires has followed for years
     // (takeover.rs, `booster_open`; backers.rs, `his_coach`)
     "his_coach coach_tie coach_level ",
@@ -433,6 +436,9 @@ fn asked() -> Vec<String> {
     }
     for k in ["cleared", "guilty"] {
         v.push(format!("rules.court.{k}"));
+    }
+    for k in ["owns", "hurt", "angry"] {
+        v.push(format!("rules.captain.{k}"));
     }
     // Your own lines (lane L12, own_lines_run.txt): the moves and answers on
     // a point, the moves on a subject and the pitch, each asked by the code.

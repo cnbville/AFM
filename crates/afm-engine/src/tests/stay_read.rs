@@ -512,6 +512,7 @@ fn a_keep_him_offer_goes_by_his_own_staffs_call() {
         mv,
         why: Why::InTime,
         plain: mv,
+        unasked: mv,
         own: false,
     };
     let calls = [Move::Keep, Move::Over, Move::MoveOn].map(|mv| vec![(c, vec![call(mv)])]);

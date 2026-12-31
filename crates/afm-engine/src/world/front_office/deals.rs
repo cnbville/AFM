@@ -521,6 +521,9 @@ pub(crate) fn waives_not(w: &World, i: usize, from: usize, to: usize) -> bool {
     if !c.contract.as_ref().is_some_and(|k| k.no_trade) {
         return false;
     }
+    if crate::world::ten::headhunter::asked_for(w, i) == Some(to) {
+        return false;
+    }
     let better = w.nfl[to].strength() - w.nfl[from].strength();
     if c.wants_out {
         return c.open_ask().is_some_and(|a| a.why == pro::asks::Reason::Losing) && better <= 0.0;

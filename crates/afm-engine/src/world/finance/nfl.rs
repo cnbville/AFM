@@ -1271,7 +1271,7 @@ fn report_cards(w: &mut World, year: i32) {
         let am = c.amenities as f64;
         let mood = cl.team_mood as f64;
         let hc = w.nfl[t].head_coach.and_then(|h| w.coaches.get(h));
-        let coach = hc.map_or(0.0, |h| (h.ability().relationships - 10.0) / 10.0);
+        let coach = hc.map_or(0.0, |h| (h.measured().relationships - 10.0) / 10.0);
         // The rooms move their own lines once they live (Capital lane C6,
         // CP35); before that the lines read the one facility number.
         let rooms = crate::world::capital::nfl::card_lines(

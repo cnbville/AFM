@@ -151,6 +151,8 @@ pub fn words(w: &World, him: Them) -> Vec<String> {
                 courted(w, i, Voice::You, &mut out);
             }
             promises(w, |to| *to == PromiseTo::Player(id), Voice::You, false, &mut out);
+            // His word on summer school, and whether he goes.
+            out.extend(crate::training::word::to_him(w, id));
         }
         (Kind::Staff, Them::Coach(c)) => {
             staff(w, c, &mut out);
@@ -1077,6 +1079,11 @@ fn discipline(w: &World, id: u32, out: &mut Vec<String>) {
             Response::Reinstate if matches!(r.over, Broke::Rule { .. }) => "the coach took you back".into(),
             Response::Reinstate => "the coach took you back before your case was settled".into(),
             Response::Wait => "the coach let you keep playing while your case runs".into(),
+        };
+        let did = match r.captain {
+            0 => did,
+            crate::world::folk::captain::taken::FOR_A_GAME => format!("{did}, and took your captaincy for a game"),
+            _ => format!("{did}, and took your captaincy away"),
         };
         let when = upper_first(&when(w, r.date));
         out.push(match r.over {

@@ -342,7 +342,7 @@ fn suitors(w: &World, i: usize, from: usize) -> usize {
 
 /// Whether club `b` grades him above the last man of its starters and
 /// rotation at his spot.
-fn plays_there(w: &World, b: usize, i: usize) -> bool {
+pub(crate) fn plays_there(w: &World, b: usize, i: usize) -> bool {
     let pos = w.people[i].player.position;
     let s = depth_slots(pos);
     let mine = super::grade(w, b, i);
@@ -351,8 +351,12 @@ fn plays_there(w: &World, b: usize, i: usize) -> bool {
 }
 
 /// Whether man `i` would go to club `b`: one tired of losing won't join a
-/// club that isn't trying to win.
+/// club that isn't trying to win, and one who asked to come to you
+/// (the Headhunter's First Call) goes nowhere else.
 pub(crate) fn would_join(w: &World, i: usize, b: usize) -> bool {
+    if let Some(t) = crate::world::ten::headhunter::asked_for(w, i) {
+        return t == b;
+    }
     let losing = w.people[i].pro.as_ref().and_then(|c| c.open_ask()).is_some_and(|a| a.why == Reason::Losing);
     !losing || w.clubs[b].office.mode != Mode::Rebuild
 }
@@ -387,6 +391,16 @@ pub(crate) fn open(w: &mut World, i: usize, d: Date, why: Reason, public: bool) 
     my.trade_asks[why as usize] += 1;
     if public {
         tell(w, i, d);
+    }
+}
+
+/// He asks to be traded to you (the Headhunter's First Call), and his club
+/// lets him: between the two clubs and him, so no news and no other club.
+pub(crate) fn for_you(w: &mut World, i: usize, d: Date, why: Reason) {
+    open(w, i, d, why, false);
+    if let Some(a) = w.people[i].pro.as_mut().and_then(|c| c.ask.as_mut()) {
+        a.said = Said::Seek;
+        a.said_on = Some(d);
     }
 }
 

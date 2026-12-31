@@ -7,13 +7,14 @@
 //! near you pick your system up, and a coach who knows a system well
 //! enough installs it in the spring. Sizes are proposed, not confirmed.
 
-use super::{Bank, key, memo, pay};
+use super::{key, memo, pay};
 use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::Employer;
 use crate::world::stories::TeamKey;
-use crate::world::storylines::catalogue::{K, Rating};
+use crate::world::storylines::catalogue::K;
 use crate::world::systems::{FRONTS, Kind, OFFENSES, PerSystem, SHELLS};
+use crate::world::ten::Attr;
 
 /// Your scheme as the world reads it.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -270,15 +271,7 @@ pub(crate) fn season(w: &mut World) {
             w.legacy.scheme.edge_then = edge(w, team);
             w.legacy.scheme.named =
                 Some(Named { name: name.clone(), by: by.clone(), year, fp, offense, base: running });
-            pay(
-                w,
-                key("G3", 1, year as u64),
-                "G3",
-                format!("{by} named your system: {name}"),
-                0.75,
-                Bank::Rating(Rating::Scheme),
-                2.0,
-            );
+            pay(w, key("G3", 1, year as u64), "G3", format!("{by} named your system: {name}"), 0.75, Attr::Scheme, 2.0);
             super::story(w, K::SchemeNamed, 1, name.clone(), format!("{by} named it: {name} ({}).", words(fp)));
             memo(
                 w,
@@ -366,21 +359,13 @@ pub(crate) fn season(w: &mut World) {
     // Rewards for the spread.
     let total = sp.total() as u32;
     for (n, lesson, into, rep) in [
-        (5u32, 0.5f32, Rating::PlayCalling, 0.5),
-        (10, 0.5, Rating::Scheme, 1.0),
-        (25, 0.75, Rating::Scheme, 1.5),
-        (50, 1.0, Rating::Scheme, 2.0),
+        (5u32, 0.5f32, Attr::Scheme, 0.5),
+        (10, 0.5, Attr::Scheme, 1.0),
+        (25, 0.75, Attr::Scheme, 1.5),
+        (50, 1.0, Attr::Scheme, 2.0),
     ] {
         if total >= n {
-            pay(
-                w,
-                key("G3", 2, n as u64),
-                "G3",
-                format!("{} run by {n} teams", named.name),
-                lesson,
-                Bank::Rating(into),
-                rep,
-            );
+            pay(w, key("G3", 2, n as u64), "G3", format!("{} run by {n} teams", named.name), lesson, into, rep);
         }
     }
     if total >= 10 {
@@ -496,7 +481,7 @@ pub(crate) fn answer_clinic(w: &mut World, target: u32) {
         "G3",
         format!("Spoke at a clinic: {n} head coaches in the room"),
         0.25,
-        Bank::Rating(Rating::Network),
+        Attr::Relationships,
         0.3,
     );
 }

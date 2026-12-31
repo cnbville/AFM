@@ -57,7 +57,7 @@ fn main() {
             p.prestige_rel,
             hc.map_or(-1, |c| c as i64),
             hc.map_or(0.0, |c| afm_engine::world::fortunes::head_skill(&w, c)),
-            a.map_or(0.0, |a| a.recruiting),
+            a.map_or(0.0, |a| a.recruiting()),
             hc.and_then(|c| w.coaches[c].job).map_or(0, |job| job.first_season()),
             score,
             3 * five + four,

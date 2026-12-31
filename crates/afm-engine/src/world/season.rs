@@ -5,6 +5,7 @@
 //! slumps and breakouts included), plus home field and luck.
 
 use crate::same::Same;
+use crate::world::ten::field::Bench;
 use std::collections::HashMap;
 
 use rayon::prelude::*;
@@ -17,7 +18,7 @@ use crate::athlete::Eye;
 use crate::attributes::Attr;
 use crate::development::{SeasonContext, develop_season};
 use crate::game::playbook::{FAMILY_COUNT, Family};
-use crate::game::{Caller, GamePlayer, GameTeam, Staff as GameStaff};
+use crate::game::{GamePlayer, GameTeam, Staff as GameStaff};
 use crate::league::{DepthSlots, depth_slots};
 use crate::player::{Level, PlayingTime};
 use crate::positions::{POSITION_COUNT, Position};
@@ -233,15 +234,14 @@ pub(crate) fn depth_chart(
 }
 
 /// How much better another spot must look, as a share of a man's fit where he
-/// is, for a college staff to move him.
-const MOVE_MARGIN: f64 = 0.015;
-/// The same in an open career: at `MOVE_MARGIN` four worlds settled at 2.7 of
+/// is, for a college staff to move him. At 0.015 careers settled at 2 to 3 of
 /// 100 returning men moved a year against real football's 4.4 to 6.3 (Cain,
-/// 2026-12-30; `docs/trials/gen2-fine-tuning.md`). A move back to a spot he
-/// came from still takes what it does in every career (`athlete::BACK` times
-/// `MOVE_MARGIN`): at three times this one, 8 of 100 moves were undone the
-/// next fall.
-const OPEN_MOVE_MARGIN: f64 = 0.003;
+/// 2026-12-30; `docs/trials/gen2-fine-tuning.md`; standard careers since
+/// 2026-12-31, `docs/trials/position-switches.md`). Proposed, not confirmed.
+const MOVE_MARGIN: f64 = 0.003;
+/// The same for a move back to a spot he came from: at three times
+/// `MOVE_MARGIN`, 8 of 100 moves were undone the next fall.
+const MOVE_BACK: f64 = 0.045;
 
 /// Staffs take a fresh look before each season (topic 5.2): a boy who grew,
 /// a new college staff, an athlete signed without a set position.
@@ -304,12 +304,11 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
             };
             let men: Vec<usize> = roster.iter().copied().filter(|&i| may_move(i)).collect();
             let players: Vec<&crate::player::Player> = men.iter().map(|&i| &r.people[i].player).collect();
-            let (eye, margin) = if college {
-                let skill = r.programs[t].head_coach.map_or(10.0, |h| r.coaches[h].ability().head_coach_value());
-                let margin = if r.open_development() { OPEN_MOVE_MARGIN } else { MOVE_MARGIN };
-                (Eye::coach(skill).staff(0x434F_0000 ^ t as u32), margin)
+            let (eye, margin, back) = if college {
+                let skill = r.programs[t].head_coach.map_or(10.0, |h| r.coaches[h].measured().head_coach_value());
+                (Eye::coach(skill).staff(0x434F_0000 ^ t as u32), MOVE_MARGIN, MOVE_BACK)
             } else {
-                (r.hs_eye(t - schools_from), 0.03)
+                (r.hs_eye(t - schools_from), 0.03, 0.03 * crate::athlete::BACK)
             };
             // The roster read as one class: the places a college carries
             // are not a high school's.
@@ -325,10 +324,9 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
             let keeps = |pos: Position| {
                 two_deep(pos, if college { r.programs[t].installed.places(pos) } else { depth_slots(pos) })
             };
-            let back = crate::athlete::BACK * if college { MOVE_MARGIN } else { margin };
-            // In an open career a college staff also weighs who is ahead of
-            // a man, over the seasons he still has here.
-            let left: Vec<f64> = if college && r.open_development() {
+            // A college staff also weighs who is ahead of a man, over the
+            // seasons he still has here.
+            let left: Vec<f64> = if college {
                 let left =
                     |i: usize| super::eligibility::seasons_here(&r.people[i], r.programs[t].division, r.year).max(1);
                 men.iter().map(|&i| f64::from(left(i))).collect()
@@ -375,10 +373,10 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
     });
 }
 
-/// The men your college staff is about to move, in your inbox: an open career
-/// moves enough of them that a note on each man's page isn't enough.
+/// The men your college staff is about to move, in your inbox: it moves enough
+/// of them that a note on each man's page isn't enough.
 fn tell_your_moves(w: &mut World, made: &[(usize, Position)]) {
-    let Some(yours) = w.seat_college().filter(|_| w.open_development()) else { return };
+    let Some(yours) = w.seat_college() else { return };
     let yours: Vec<(usize, Position)> = made
         .iter()
         .copied()
@@ -831,7 +829,9 @@ pub(crate) fn hurt_for_step(
 /// every group; with none, the head coach runs it) and his room's teaching
 /// (`room_teaching`).
 fn college_parts(prog: &super::program::Program, coaches: &[super::coach::Coach], group: Group) -> (f64, f64, f64) {
-    let hc = prog.head_coach.map_or(9.0, |c| coaches[c].teaching(group));
+    // The head coach teaches through his Player Development, on top of all of
+    // this (`ten::usual`), so his part here is the level's typical man's.
+    let hc = super::ten::measured_head(super::staff::tier_of(prog.division));
     let coord = if group.offense() { prog.oc } else { prog.dc };
     let off = group.offense();
     let unit = coord.or(prog.head_coach).map_or(9.0, |c| super::staff::side_quality(&coaches[c], off));
@@ -1249,6 +1249,7 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
         super::recruiting::era_factor(label, w.changes.rules(label).transfer)
     };
     let (people, schools, programs, coaches) = (&mut w.people, &w.high_schools, &w.programs, &w.coaches);
+    let usual = &w.usual;
     let capital = &w.capital;
     people.par_iter_mut().zip(role_of.par_iter()).enumerate().for_each(|(i, (p, role))| {
         let Some(role) = *role else { return };
@@ -1268,10 +1269,12 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
         let mut scheme = None;
         let mut physical_coaching = None;
         let mut strength_dev = 0.0;
+        let mut head = 0.0;
         let (level, coaching, team_situation) = match p.stage {
             Stage::HighSchool => {
                 let s = &schools[p.hs];
-                let teach = s.coach.map_or(7.0, |c| coaches[c].teaching(group));
+                let teach = super::ten::measured_head(super::coach::CoachTier::HighSchool);
+                head = usual.develops(coaches, s.coach, super::coach::CoachTier::HighSchool);
                 style = s.coach.map(|c| coaches[c].style());
                 // Bigger, richer staffs add position coaches beside the head
                 // coach; your own school's are people you can see. An AI
@@ -1297,6 +1300,7 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
                 p.college_staff.reserve_exact(1);
                 p.college_staff.push((year as i32, prog.id, prog.head_coach, prog.position_coaches[group as usize]));
                 let (hc, unit, _) = college_parts(prog, coaches, group);
+                head = usual.develops(coaches, prog.head_coach, super::staff::tier_of(prog.division));
                 let coord = if group.offense() { prog.oc } else { prog.dc };
                 let hs = prog.head_coach.map(|c| coaches[c].style());
                 let cs = coord.map(|c| coaches[c].style());
@@ -1414,6 +1418,7 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
             physical,
             medical,
             diet: dep.map_or(0.0, |d| d.diet[tier]),
+            head,
             physical_coaching,
             strength_dev,
             focus: focus.get(&i).map(|x| x.0),
@@ -1662,7 +1667,7 @@ pub(crate) fn college_results(w: &World) -> Vec<TeamResult> {
                 _ if n == 0.0 => (30.0, 30.0),
                 _ => (sum / n, pre / n),
             };
-            let gm = p.head_coach.map_or(0.0, |c| (w.coaches[c].ability().game_management - 10.0) * 0.12);
+            let gm = p.head_coach.map_or(0.0, |c| (w.coaches[c].measured().game_management - 10.0) * 0.12);
             TeamResult {
                 strength: strength + gm,
                 preseason: preseason + gm,
@@ -1715,12 +1720,8 @@ pub(crate) fn record_lineups(w: &mut World) {
                 _ => {}
             }
         }
-        let call = |c: Option<usize>, off: bool| {
-            play_caller(w, c, p.head_coach, off).map_or(0.0, |c| {
-                let a = w.coaches[c].ability();
-                0.6 * a.scheme + 0.4 * a.game_management
-            })
-        };
+        let call =
+            |c: Option<usize>, off: bool| play_caller(w, c, p.head_coach, off).map_or(0.0, |c| w.coaches[c].calling());
         w.game_log.extras.insert(
             (w.year, p.id),
             [rot.0 / rot.1.max(1.0), rot.1, exp.0 / exp.1.max(1.0), kick, call(p.oc, true), call(p.dc, false)],
@@ -1883,39 +1884,6 @@ pub fn level_pool(level: Level) -> Option<crate::level_rating::Pool> {
 /// slowly (proposed, not confirmed).
 pub(crate) const SEASON_SNAPS: u32 = 750;
 
-/// A play caller from the coach who calls (S4: he runs a system he knows
-/// less well worse; plays and tactics topic 6.2: his four calling skills).
-/// None calls at a middling 9.
-pub(crate) fn coach_caller(w: &World, who: Option<usize>, slot: usize) -> Caller {
-    let a = who.map(|c| *w.coaches[c].ability());
-    let temper = who.map_or(10.0, |c| w.coaches[c].personality.ambition);
-    let know = who.map_or(0.8, |c| w.coaches[c].systems.know[slot]);
-    // His four calling skills (plays and tactics topic 6.2): reading
-    // leans on scheme, situational on game management, creativity is
-    // scheme with more of his own spread; nerve from ambition (proposed,
-    // not confirmed).
-    let id = who.unwrap_or(usize::MAX) as u64;
-    let spread = |k: u64, sd: f64| if who.is_some() { sd * key_normal(k, id) } else { 0.0 };
-    let fit = 0.7 + 0.3 * know;
-    let base = a.map_or(9.0, |a| 0.6 * a.scheme + 0.4 * a.game_management);
-    let (shift, adaptation) = your_calls(w, who, base, a.map_or(9.0, |a| a.game_management));
-    let reading =
-        a.map_or(9.0, |a| clamp(0.7 * a.scheme + 0.3 * a.game_management + spread(0x5EAD, 2.0) + shift, 1.0, 20.0));
-    let situational =
-        a.map_or(9.0, |a| clamp(0.7 * a.game_management + 0.3 * a.scheme + spread(0x517A, 2.0) + shift, 1.0, 20.0));
-    let creativity = a.map_or(9.0, |a| clamp(a.scheme + spread(0xC4EA, 3.0) + shift, 1.0, 20.0));
-    let nerve = clamp(0.04 * (temper - 10.0) + spread(0x4E4E, 0.4), -1.0, 1.0);
-    Caller {
-        skill: (base + shift) * fit,
-        adaptation,
-        aggressiveness: temper,
-        reading: reading * fit,
-        situational,
-        creativity: creativity * fit,
-        nerve,
-    }
-}
-
 /// A head coach's boldness on his own decisions (`Staff::bold`), as his
 /// play caller's is read: his ambition, and his nerve under pressure.
 pub(crate) fn coach_bold(w: &World, c: usize) -> crate::game::roster::Bold {
@@ -1941,17 +1909,6 @@ pub(crate) fn play_caller(w: &World, coordinator: Option<usize>, head: Option<us
             head
         }
         _ => coordinator.or(head),
-    }
-}
-
-/// Your own play calling and in-game adaptation (people topic 15) when you
-/// call the plays: they take the place of what an AI coach's scheme and
-/// game management give, and his four calling skills move with your
-/// rating, each by the same amount. Returns the shift and the adaptation.
-pub(crate) fn your_calls(w: &World, who: Option<usize>, base: f64, adaptation: f64) -> (f64, f64) {
-    match who.and_then(|c| w.coaches[c].yours) {
-        Some(y) => (y.play_calling - base, y.adaptation),
-        None => (0.0, adaptation),
     }
 }
 
@@ -2047,24 +2004,16 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
         .filter(|p| p.last_snaps >= 350 && p.college_staff.last().is_some_and(|s| s.1 == prog.id && s.0 == w.year - 1))
         .count();
     let line_chem = 0.25 + 0.15 * back as f64;
-    let ab = |c: Option<usize>| c.map(|c| *w.coaches[c].ability());
+    let ab = |c: Option<usize>| c.map(|c| w.coaches[c].measured());
     let hc = ab(head);
-    // A caller runs a system he knows less well worse (S4): his calling
-    // skill scales with what he knows of the installed system.
-    let caller = |c: Option<usize>, slot: usize| coach_caller(w, c.or(head), slot);
+    let bench = Bench { head, oc: prog.oc, dc: prog.dc, tier: super::staff::tier_of(prog.division) };
+    let caller = |c: Option<usize>, slot: usize| bench.caller(w, c, Some(slot));
     let (oc_call, dc_call) = (play_caller(w, prog.oc, head, true), play_caller(w, prog.dc, head, false));
-    // Film study (topic 5.1): the coordinators' eye and the quality-control
-    // staff a budget buys (proposed, not confirmed).
-    let eye = |c: Option<usize>| ab(c.or(head)).map_or(9.0, |a| a.scheme);
-    // The film rooms stand where the facilities did (Capital lane C2); the
-    // analysts and quality control do the budget's part around the
-    // division's typical staff (support departments).
-    let film_study = clamp(
-        0.35 * (eye(prog.oc) + eye(prog.dc))
-            + 7.0 * super::capital::rooms::film(prog) * super::departments::film_budget(w, prog.id),
-        1.0,
-        20.0,
-    );
+    // What they know of the opponent (topic 5.1): the staff's Preparation,
+    // the film rooms (Capital lane C2) and the analysts and quality control
+    // around the division's typical staff (support departments).
+    let film_study =
+        bench.film(w, 7.0 * super::capital::rooms::film(prog) * super::departments::film_budget(w, prog.id));
     let dc = dc_call;
     // The install (T6.2): the staff sizes the weekly plan to what its
     // players can absorb; a poor staff misjudges it, an aggressive one puts
@@ -2090,8 +2039,13 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
         GameStaff {
             offense: caller(oc_call, inst.slot(super::systems::Kind::Offense)),
             defense: caller(dc_call, inst.slot(super::systems::Kind::Shell)),
-            game_management: hc.map_or(9.0, |a| a.game_management),
+            game_management: bench.manages(w),
             strictness: hc.map_or(10.0, |a| a.discipline),
+            flags: 1.0,
+            advice: bench.advice(w),
+            // `Bench::coached` below.
+            knows: [0.0; 2],
+            answers: [0.0; 2],
             off_scheme: inst.offense(),
             front: inst.front(),
             shell: inst.shell(),
@@ -2117,7 +2071,7 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
             install,
             style: head.map_or_else(Default::default, |c| w.coaches[c].style()),
             guide: Default::default(),
-            motivation: hc.map_or(10.0, |a| a.motivation),
+            motivation: hc.map_or(10.0, |a| a.leadership),
             temper: head.map_or(10.0, |c| w.coaches[c].personality.temper),
             head: head.map(|c| coach_bold(w, c)),
         },
@@ -2147,6 +2101,8 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
     // His division's own typical men this season (realism audit, the run
     // lean), once the season has worked them out.
     team.league = w.college.as_ref().and_then(|c| super::college::league_of(w, c, prog.id));
+    // The head coach's Scheme and Discipline.
+    bench.coached(w, &mut team, Some(&inst));
     // The man who took the quarterback's job after a benching.
     super::qb_job::apply(w, super::stories::TeamKey::College(prog.id as u32), &mut team);
     Some(team)

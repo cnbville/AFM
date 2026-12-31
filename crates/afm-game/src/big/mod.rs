@@ -85,6 +85,7 @@ pub const TABLE: &[Big] = &[
     big("recruit_offer_many", Kind::Offer, said::recruit_offer_many),
     big("camp_offer", Kind::Offer, said::recruit_offer),
     big("recruit_force", Kind::Offer, said::recruit_force),
+    big("coach_spot", Kind::Offer, said::coach_spot),
     big("recruit_pull", Kind::Offer, said::recruit_pull),
     big("recruit_pull_many", Kind::Offer, said::recruit_pull_many),
     big("recruit_reset", Kind::Offer, said::recruit_reset),
@@ -112,6 +113,7 @@ pub const TABLE: &[Big] = &[
     big("fo_tender", Kind::Contract, said::fo_tender),
     big("fo_rescind", Kind::Contract, said::fo_rescind),
     big("fo_restructure", Kind::Contract, said::fo_restructure),
+    big("pay_cut_ask", Kind::Contract, said::pay_cut_ask),
     big("fo_release", Kind::Roster, said::fo_release),
     big("fo_trade_propose", Kind::Roster, said::fo_trade_propose),
     big("fo_trade_backout", Kind::Roster, said::fo_trade_backout),
@@ -136,6 +138,7 @@ pub const TABLE: &[Big] = &[
     big("cfl_offer", Kind::Roster, said::cfl_offer),
     // Your staff: hires, raises and your own job.
     big("people_reinstate", Kind::Roster, said::reinstate),
+    big("people_captaincy_back", Kind::Roster, said::captaincy_back),
     big("people_offer", Kind::Staff, said::staff_offer),
     big("hiring_offer", Kind::Staff, said::staff_offer),
     big("people_raise", Kind::Contract, said::people_raise),
@@ -301,8 +304,10 @@ pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
         "tf_accept" | "tf_revised" => {
             w.front_office.trades.shop.as_ref().map(|s| Act::Trade(s.player)).into_iter().collect()
         }
-        "recruit_offer" | "recruit_force" | "camp_offer" | "portal_offer" | "portal_force" | "fo_offer"
-        | "fo_sign_squad" | "draft_pick" | "cfl_pick" | "l7_outside_sign" => id.map(Act::Sign).into_iter().collect(),
+        "recruit_offer" | "recruit_force" | "coach_spot" | "camp_offer" | "portal_offer" | "portal_force"
+        | "fo_offer" | "fo_sign_squad" | "draft_pick" | "cfl_pick" | "l7_outside_sign" => {
+            id.map(Act::Sign).into_iter().collect()
+        }
         "chain_sign" => id
             .filter(|i| w.front_office.chain.recs.iter().any(|r| r.id == *i && !r.pull))
             .map(Act::Sign)
@@ -335,6 +340,12 @@ pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
         && (args.get("amount").is_some()
             || args.get("coll").is_some()
             || afm_engine::world::front_office::quiet_cut::of(w, id).is_none())
+    {
+        out.extend(warn::pay_cut(w, id));
+    }
+    // So does a pay cut put to him from a contract menu.
+    if cmd == "pay_cut_ask"
+        && let Some(id) = id
     {
         out.extend(warn::pay_cut(w, id));
     }

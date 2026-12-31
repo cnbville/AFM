@@ -8594,10 +8594,113 @@ The level's own numbers were held with what every passer shares: when he gives i
 
 **Left.**
 
-- Throws from the 6 to the 20 are still caught 5 to 7 in 100 too often (FBS 57.7, 60.9 and 63.7%, real 51.3, 54.5 and 56.4%). Real passers miss more there even to open men, leave the pocket on about 20% of dropbacks (ours about half as often) and throw 7.7% away (ours 4.5%). This is most of what is left of the touchdowns.
+- Throws from the 6 to the 20 were still caught 5 to 7 in 100 too often: fixed on 2026-12-31, "Throws near the goal", below.
 - College passers throw too few touchdowns from the 16 to the 35: 12.5 and 6.0% of throws, real 16.0 and 8.1%.
 - College teams still reach the red zone too often: FBS 3.6 trips a game (real 3.5), FCS 3.8 (3.4).
 - College staffs go for it on 38% of fourth downs inside the 20, real 35%.
 - High school teams score 23.8 points, real 25.2: the shorter field took 0.7 off. No open data says how real high school trips inside the 20 end.
 
 **Tests:** `crates/afm-engine/src/tests/red_zone.rs`. **Tool:** `safety_check <nfl|fbs|fcs|hs> [games] [seed]`, how deep safeties and corners stand and come. **Real numbers:** `data/real-world/red_zone.json` (`scripts/red_zone.py`).
+
+## High school teams run the ball (2026-12-31)
+
+The question: high school passers were sacked 1.8 to 1.9 times a team game, real 1.08. Every size below is proposed, not confirmed.
+
+**What the 1.08 counted.** On MaxPreps a sack is only on the defense's sheet, and the read (`hs_games.json`) took an empty box as no sacks. One school in five types in no defense at all. The same seeded teams read again, with how much of each defense was kept (`data/real-world/hs_sacks.json`):
+
+| The defense opposite | Team games | Sacked a game | 95% | Of throws and sacks |
+|---|---|---|---|---|
+| Every line | 227 | 1.13 | 0.90 to 1.38 | 5.8% |
+| Typed in nothing | 48 | 0.00 | | |
+| Tackles on 7 plays in 10 or more | 173 | 1.49 | 1.20 to 1.80 | 7.5% |
+| Tackles on 9 in 10, losses kept | 160 | **1.59** | 1.28 to 1.93 | 7.9% |
+
+So the rush was never twice too good: the engine's passers went down on 7.4% of throws and sacks. They threw too often.
+
+**The cause.** High school coaches called from the college pass table, since there is no high school play-by-play to build one from. Counted as MaxPreps counts them, 41.9% of plays were passes, real 36.3%.
+
+**The fix.**
+
+- `SCHOOL_LEAN` (`game/tables.rs`): a high school coach's odds of a pass sit 0.4 (log odds) under the college table's on every down, distance, score and clock. The defense's guess, the groups on the field and the film read the same table, so everybody expects the same game.
+- `guide::usual_pass`: a high school caller's own habit is 41% called passes, where it was college's 50%, so a head coach's run or pass guideline and the Identity screen measure from the right place. AI high school head coaches may ask for up to 74% runs (`most_run`; 65% before).
+- `Memory::prepare`: a high school defense starts its week expecting a high school offense, not the NFL's 58% passes.
+
+**Whole games** (12 test leagues of 1,000 games, `docs/engine-baseline.md`; the same seeds; before is main with the red zones of the same night, its shares from the build just before them):
+
+| A team game | Before | Now | Real | Winners now | Real | Losers now | Real |
+|---|---|---|---|---|---|---|---|
+| Passes, of all plays | 41.9% | 36.0% | 36.3% | 32.5% | 32.6% | 39.7% | 40.0% |
+| Passes | 22.1 | 18.5 | 16.6 | | | | |
+| Sacked | 1.86 | 1.56 | 1.59 | 0.89 | 1.10 | 2.24 | 2.06 |
+| Plays | 51.9 | 50.6 | 45.8 | 52.3 | 46.0 | 50.7 | 45.7 |
+| Yards a carry, sacks in | 5.47 | 5.55 | 5.99 | 6.63 | 7.49 | 4.29 | 4.30 |
+| Points | 23.8 | 22.9 | 25.2 | 32.5 | 39.4 | 13.2 | 13.4 |
+
+- One lean lands the winners' and the losers' share both, which it wasn't fitted to.
+- **It costs 0.9 points a game**: fewer passes stop the clock less, so there are 0.4 fewer drives, and points a drive hold (2.52 to 2.53). The losers now score what real ones do. What is missing is the winners', who don't pull away as real ones do.
+- The NFL, FBS and FCS play every game the same (the same games on both builds, every number equal).
+
+**Tried and not built.** Going for it more on fourth down (points a game moved 0.1 at most).
+
+**Fitted again:** high school's expected pass model (`XPASS`) and what the usual high school man does on the field (`job_mix.csv`; `AFM_LEVEL=HS job_mix fit` reads one level and keeps the others).
+
+**Left.**
+
+- High school winners score 32.5 points a game, real 39: 0.62 points a play against 0.86.
+- A tenth too many plays, half again as many punts and about four times the field goals tried (1.00, MaxPreps 0.23).
+- Picks on 2.7% of high school passes, MaxPreps 3.9%.
+
+**Tests:** `college_third_down`. **Real numbers:** `data/real-world/scripts/hs_sacks.py`.
+
+## Throws near the goal (2026-12-31)
+
+**The gap.** College passes from the 6 to the 20 were caught 6 to 8 times in 100 too often. Real passers miss more there, leave the pocket more and throw more balls away.
+
+**The cause in one line.** Near the goal real throws go over the goal line, and ours came down a few yards short of it. From the 6 to the 15 a third of our throws landed 1 to 5 yards short and were caught seven times in ten. A short, open throw comes out fast, so the pressure, the escapes and the throwaways that real passers have near the goal never came. It was the same in the NFL.
+
+**The parts, each fixed where it starts** (sizes proposed, not confirmed):
+
+1. **Receivers broke short of the goal line.** A dig, an out, a curl, a sit or a drag ran to its own depth, or to the shorter one of 2026-12-30. Real receivers are coached to get their feet in the end zone: 85% of NFL digs from the 6 to the 10 and 47% from the 11 to the 15 are thrown into it. A route that would end within 2.5 yards of the goal line runs to it now and breaks 1.5 yards past it (`to_goal_line`).
+2. **Staffs called too few plays that send men over the line.** A concept now gains by how many of its reads end in the end zone, and college staffs lean further, since they throw into it more than the pros (`over_the_line`).
+3. **The boot was blind.** Its passer read nothing for 2.65 seconds and threw at 3.7 (real play action out of the pocket 2.8), so it was worth 2 yards and hardly called. He now reads as he comes out of the fake and runs to the edge flat out (`BOOT_EYES`). It throws at 2.6 to 2.8 seconds and is worth 4 yards in the coaches' table, whose row was measured again. Near the goal, where real play action moves the passer most, staffs call it more (`BOOT_CALL`, `BOOT_NEAR`).
+4. **Zone defenders didn't use the end line.** Only a man defender sat on the break when nothing was left behind him. A zone defender does too now (`END_LINE_SIT`, 0.4 to 0.6).
+5. **Passers held on to covered plays as in the field.** Near the goal the field goal is already there, so a passer gives a covered play up sooner (`POINTS_SAFE`, `POINTS_AWAY`).
+
+**Snap by snap** (FBS before 500 and now 800 games, NFL before 500 and now 1,000, on each of two leagues; before > now (real)):
+
+| From the | FBS caught | FBS thrown into the end zone | FBS touchdowns a throw | NFL caught | NFL into the end zone | NFL out of the pocket | NFL thrown away |
+|---|---|---|---|---|---|---|---|
+| 1 to 5 | 56.6 > 48.5% (52.0) | 78 > 81% (67) | 49.3 > 42.5% (43.3) | 56.8 > 53.3% (51.7) | 67 > 69% (73) | 24.7 > 28.8% (28.4) | 7.5 > 8.8% (7.8) |
+| 6 to 10 | 58.9 > 51.1% (51.3) | 39 > 52% (53) | 32.9 > 30.4% (30.2) | 59.0 > 57.1% (52.2) | 37 > 45% (46) | 19.1 > 23.3% (25.2) | 5.2 > 6.7% (7.6) |
+| 11 to 15 | 62.1 > 52.9% (54.5) | 21 > 39% (38) | 18.9 > 20.9% (20.4) | 63.3 > 59.3% (58.0) | 21 > 32% (29) | 17.7 > 20.9% (22.2) | 4.3 > 6.2% (5.4) |
+| 16 to 20 | 63.7 > 57.2% (56.4) | 14 > 21% (24) | 10.5 > 12.4% (16.0) | 64.3 > 61.5% (62.7) | 15 > 19% (19) | 16.6 > 19.1% (18.1) | 3.5 > 4.1% (4.8) |
+
+FBS passers leave the pocket on 22.9, 19.5, 15.4 and 15.7% of those dropbacks (18.1, 15.6, 12.7 and 12.1% before) and throw 5.5, 5.9, 4.2 and 3.6% of their throws away (4.6, 3.5, 2.6 and 2.8%). No open data has either for college.
+
+**A better quarterback gets more out of it.** With his accuracy and Decisions 12 points up or down, a college passer's throws from the 6 to the 15 are caught 54.9 against 50.5% of the time, and 29.1 against 23.5% of them are touchdowns.
+
+**Whole games** (the same test leagues of 1,000 games on both builds, six a level; high school on top of the run lane above):
+
+| A team game | NFL before | Now | Real | FBS before | Now | Real | FCS before | Now | Real | HS before | Now | Real |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Red zone trips that end in a touchdown | 59.0% | 57.3% | 56.2% | 64.8% | 63.2% | 61.1% | 63.3% | 61.4% | 60.8% | 65.9% | 65.5% |  |
+| Red zone trips | 3.15 | 3.14 | 3.28 | 3.66 | 3.67 | 3.53 | 3.79 | 3.77 | 3.42 | 3.23 | 3.21 |  |
+| Field goals tried | 1.96 | 2.02 | 1.97 | 1.49 | 1.54 | 1.58 | 1.55 | 1.61 |  | 1.01 | 1.01 |  |
+| Points | 22.8 | 22.4 | 22.5 | 27.1 | 26.7 | 27.0 | 26.9 | 26.5 | 26.3 | 22.7 | 22.4 | 25.2 |
+| Touchdown passes | 1.47 | 1.43 | 1.46 | 1.62 | 1.60 | 1.57 | 1.55 | 1.50 | 1.58 | 1.09 | 1.06 |  |
+| Touchdown runs | 0.87 | 0.84 | 0.91 | 1.55 | 1.50 | 1.58 | 1.65 | 1.61 | 1.53 | 1.81 | 1.80 |  |
+| Completed | 65.2% | 64.8% | 64.9% | 59.2% | 58.8% | 60.6% | 58.1% | 57.6% | 59.4% | 56.0% | 56.1% | 56.3% |
+| Yards a pass | 6.94 | 6.86 | 7.09 | 7.15 | 7.10 | 7.29 | 7.06 | 7.00 | 7.04 | 7.07 | 7.08 | 7.85 |
+| Interceptions | 0.78 | 0.80 | 0.76 | 0.85 | 0.85 |  | 0.91 | 0.93 |  | 0.49 | 0.48 |  |
+| Sacks | 2.49 | 2.49 | 2.41 | 2.16 | 2.12 | 2.00 | 2.16 | 2.12 | 1.82 | 1.55 | 1.53 | 1.59 |
+
+**Tried and not built.** More shots from the 21 to the 35 and a wider spread for goes: neither moved the throws into the end zone from there, and both cost completions.
+
+**Left.**
+
+- College passers still throw too few touchdowns from the 16 to the 35: 5% of throws from the 21 to the 35 go into the end zone, real 11% (NFL 7%). Too few men run deep there and many throws land 1 to 10 yards short.
+- A catch short of the goal line from the 6 to the 20 is run in too often (from 10 to 15 yards short 16%, real 11%).
+- Goes and seams into the end zone are caught about 20% of the time, real 30%.
+- The boot's crosser is thrown too seldom (the flat gets about 7 in 10, real about half), and boots in the field are 2.5% of dropbacks, real about 4.5%.
+
+**Tests:** `crates/afm-engine/src/tests/red_zone.rs` and `college_throws_near_the_goal_go_over_the_line` in `crates/afm-tools-tests/tests/end_zone.rs`. **Real numbers:** `data/real-world/goal_passing.json` (`scripts/goal_passing.py`).

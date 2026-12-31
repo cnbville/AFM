@@ -3,7 +3,7 @@
 //! take the place of the standard career's fixed work ethic number in what
 //! he learns, because anyone can see them and they change: his drive sets
 //! where they start, then his job, the man pushing him or in his way, the
-//! men he shares a room with (`room`), his mood, his contract, another sport and your talks move them.
+//! men he shares a room with (`room`), his mood, his contract, another sport, summer classes and your talks move them.
 //!
 //! Twice the typical man's hours teach him 41% more and half of them 29%
 //! less (`worth`), which puts about 20% between two typical pros, 30%
@@ -239,10 +239,11 @@ pub enum Cause {
     Mood,
     Contract,
     Sport,
+    Study,
     Talk,
 }
 
-pub const CAUSES: usize = 10;
+pub const CAUSES: usize = 11;
 
 impl Cause {
     pub const ALL: [Cause; CAUSES] = [
@@ -255,6 +256,7 @@ impl Cause {
         Cause::Mood,
         Cause::Contract,
         Cause::Sport,
+        Cause::Study,
         Cause::Talk,
     ];
 }
@@ -379,6 +381,13 @@ fn cause_words(w: &World, i: usize, own: &Own, c: Cause) -> String {
             Some(s) => format!("It's {} season.", s.name()),
             None => "His other sport is in season.".into(),
         },
+        Cause::Study => match super::study::words(w, p) {
+            Some(takes) if more => {
+                format!("Summer class takes {takes}, but he holds on to his football more than most.")
+            }
+            Some(takes) => format!("Summer class takes {takes}."),
+            None => "He has no summer class: more of the day is his.".into(),
+        },
         Cause::Talk => {
             let day = w.training.urged_day(id, w.today).map_or_else(String::new, |d| format!(" on {}", date_text(d)));
             format!("Your talk with him{day} {}.", if more { "pushed him" } else { "put him off it" })
@@ -401,6 +410,9 @@ pub(crate) struct Life {
     pub home: f64,
     /// He is in another sport's season.
     pub sport: bool,
+    /// What summer classes do to his week beside the usual man's of his level
+    /// (`study::Study::of`).
+    pub study: f64,
     /// What your last talk about it still does (`SeatTraining::urged`).
     pub talk: f64,
     /// The hours of extra film and technique in his plan that he really
@@ -455,6 +467,7 @@ pub(crate) fn read(p: &Person, tier: Tier, (year, d): (i32, Date), life: Life) -
     if life.sport {
         set(Cause::Sport, -0.35);
     }
+    set(Cause::Study, life.study);
     set(Cause::Talk, life.talk);
     Own { typical: typical(tier), parts, asked: life.asked, sworn: life.sworn, spot: life.spot }
 }
@@ -465,13 +478,15 @@ pub(crate) fn read(p: &Person, tier: Tier, (year, d): (i32, Date), life: Life) -
 pub fn everyone(w: &World) -> Vec<Option<Own>> {
     let (homes, usual, fire) = (homes(w, w.today), usual(w), usual_fire(w));
     let (spots, rooms) = spots(w, usual);
+    let study = super::study::Study::read(w, w.today);
     let one = |(i, p): (usize, &Person)| {
         let level = level(p, &w.programs)?;
         let tier = tier_of(level);
         let home = homes.get(&p.player.id).copied().unwrap_or(0.0);
         let (usual, fire) = (usual[level as usize].into(), Some(fire[level as usize].into()));
         let felt = rooms.felt[level as usize].into();
-        let life = Life { usual, felt, fire, spot: spots[i], home, ..Default::default() };
+        let study = study.of(p, &w.programs);
+        let life = Life { usual, felt, fire, spot: spots[i], home, study, ..Default::default() };
         Some(read(p, tier, (w.year, w.today), life))
     };
     w.people.par_iter().enumerate().map(one).collect()
