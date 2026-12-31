@@ -65,7 +65,7 @@ def beside(title, got, arms, real=None):
             v = [cells[n][k] for n in arms[a] if n in cells and cells[n].get(k) is not None]
             v = [x for x in v if np.isfinite(x)]
             row += f"{'-':>18}" if not v else f"{np.mean(v):>11.2f}" + (f" +-{np.std(v, ddof=1):<4.2g}" if len(v) > 1 else " " * 7)
-        print(f"{": ".join(k):66}" + row)
+        print(f"{': '.join(k):66}" + row)
 
 
 def skills_over_time(files, arms):
