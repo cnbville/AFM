@@ -1410,8 +1410,13 @@ pub(crate) fn sheet_match(w: &World, s: &Sheet) -> Option<bool> {
         return None;
     }
     let id = w.people[s.person].player.id;
-    // Undecided at the deadline: not matched, as the rule has it.
-    Some(w.front_office.nfl.sheets.iter().find(|x| x.0 == id).is_some_and(|x| x.1))
+    let choice = w.front_office.nfl.sheets.iter().find(|x| x.0 == id).map(|x| x.1);
+    // Undecided at the deadline: not matched, as the rule has it. Barred for
+    // a stretch, your front office decides as any club's does.
+    if choice.is_none() && crate::world::infractions::sitting::stretch(w) {
+        return None;
+    }
+    Some(choice.unwrap_or(false))
 }
 
 /// Your fifth-year option choice on a player of yours.
@@ -1444,6 +1449,8 @@ pub(crate) fn talking(w: &World, t: usize, i: usize) -> bool {
         let last = x.lines.last().map_or(x.opened, |l| l.date);
         match x.state {
             TalkState::Standing | TalkState::Agreed => true,
+            // Barred for a stretch, your front office takes an open talk over.
+            TalkState::Open if crate::world::infractions::sitting::stretch(w) => false,
             TalkState::Open => negotiable(w, i) == Some(x.kind) && last.days_to(today) <= 21,
             _ => false,
         }
@@ -2162,6 +2169,9 @@ pub(crate) fn day(w: &mut World, d: Date) {
     // Offer sheets other clubs signed with your restricted players.
     let mine: Vec<(usize, Date, Offer)> =
         w.market.sheets.iter().filter(|s| s.old == t).map(|s| (s.person, s.until, s.offer)).collect();
+    // Barred for a stretch, your front office decides them: told once you're
+    // back, if a sheet is still open then.
+    let mine = if crate::world::infractions::sitting::stretch(w) { Vec::new() } else { mine };
     for (i, until, o) in mine {
         let id = w.people[i].player.id;
         if w.front_office.nfl.sheets_told.contains(&(id, year)) {

@@ -218,7 +218,7 @@ pub fn staff_duty_lines(w: &World) -> Vec<String> {
     let Some(level) = w.seat.map(|s| s.level) else { return Vec::new() };
     Duty::ALL
         .into_iter()
-        .filter(|d| d.level() == level && *d != Duty::Nil && w.front_office.owner(*d) == Owner::Staff)
+        .filter(|d| d.level() == level && *d != Duty::Nil && w.duty_owner(*d) == Owner::Staff)
         .map(|d| format!("{}: {}", d.name(), d.staff_does()))
         .collect()
 }
@@ -305,10 +305,23 @@ impl FrontOffice {
     }
 }
 
+impl World {
+    /// Who has duty `d` today: your own choice (`FrontOffice::owner`), except
+    /// while a suspension takes you off the job for a stretch of days, when
+    /// your front office or acting head coach has it, as a real one would.
+    /// NIL stays yours: nobody else sets it, so it waits until you're back.
+    pub fn duty_owner(&self, d: Duty) -> Owner {
+        match self.front_office.owner(d) {
+            Owner::You if d != Duty::Nil && crate::world::infractions::sitting::stretch(self) => Owner::Staff,
+            o => o,
+        }
+    }
+}
+
 /// Whether NFL club `t` is your club and the duty is yours: the AI's code
 /// then leaves your club to you.
 pub(crate) fn yours(w: &World, t: usize, d: Duty) -> bool {
-    w.career.is_some() && w.seat_club(t) && w.seat_head() && w.front_office.owner(d) == Owner::You
+    w.career.is_some() && w.seat_club(t) && w.seat_head() && w.duty_owner(d) == Owner::You
 }
 
 /// Whether NFL club `t` is your club as its head man, whoever holds each
@@ -320,7 +333,7 @@ pub(crate) fn seat_head_club(w: &World, t: usize) -> bool {
 
 /// Whether college program `p` is yours and the duty is yours.
 pub(crate) fn yours_program(w: &World, p: usize, d: Duty) -> bool {
-    w.career.is_some() && w.seat_program(p) && w.seat_head() && w.front_office.owner(d) == Owner::You
+    w.career.is_some() && w.seat_program(p) && w.seat_head() && w.duty_owner(d) == Owner::You
 }
 
 /// Your NFL club, if you hold one.
@@ -460,6 +473,28 @@ pub(crate) fn day(w: &mut World, d: Date) {
     your_deal::day(w, d);
     race::day(w, d);
     planned::day(w, d);
+    acting_day(w, d);
+}
+
+/// While a suspension keeps you off the job for a stretch of days (PR 1787),
+/// whoever runs the club or program for you settles what can't wait: your
+/// duties go to your staff (`World::duty_owner`), and the answers only you
+/// could give are theirs.
+fn acting_day(w: &mut World, d: Date) {
+    use crate::world::infractions::sitting;
+    if !sitting::stretch(w) {
+        return;
+    }
+    if !sitting::barred(w, d.add(-1)) {
+        let until = sitting::back_from(w).map_or_else(|| "you're back".to_string(), crate::calendar::date_text);
+        let text = format!(
+            "You're suspended. Your staff runs your roster and answers what can't wait until {until}. NIL stays yours and waits for you."
+        );
+        tell(w, d, text, false);
+    }
+    chain::sign_for_you(w);
+    deals::answer_for_you(w);
+    finder::answer_for_you(w);
 }
 
 /// Money in words: "$12.4M", "$850K".

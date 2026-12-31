@@ -195,8 +195,8 @@ pub(crate) fn day(w: &mut World, j: usize, d: Date) {
     let ready_now = w.front_office.chain.recs.iter().filter(|r| r.answer == Answer::Waiting && r.ready <= d).count();
     let added = recommend(w, j, d);
     let n = w.front_office.chain.recs.iter().filter(|r| r.answer == Answer::Waiting && r.ready <= d.add(7)).count();
-    if added > 0 || (n > 0 && ready_now > 0) {
-        let staff = w.front_office.owner(Duty::Board) == Owner::Staff;
+    if !crate::world::infractions::sitting::stretch(w) && (added > 0 || (n > 0 && ready_now > 0)) {
+        let staff = w.duty_owner(Duty::Board) == Owner::Staff;
         let text = if staff {
             format!(
                 "Your recruiting staff has {} waiting for your signature: nothing goes out until you sign.",
@@ -363,7 +363,7 @@ fn recommend(w: &mut World, j: usize, d: Date) -> usize {
                     flag: stars >= 4 && rank >= half,
                     back: false,
                 });
-            } else if on && c < line - 6.0 && w.front_office.owner(Duty::Board) == Owner::Staff {
+            } else if on && c < line - 6.0 && w.duty_owner(Duty::Board) == Owner::Staff {
                 // A staff-run board: an offer the staff wants back.
                 let committed = p.cal.commit.is_some_and(|x| x.0 == j);
                 if !committed && !chain.recs.iter().any(|r| r.id == id && r.pull && r.answer == Answer::Waiting) {
@@ -493,6 +493,24 @@ fn overrule(w: &mut World, coach: usize, id: u32, wanted: bool, conviction: u8) 
 
 /// Signs a recommendation: the offer (or pull) goes out.
 pub fn sign(w: &mut World, id: u32) -> Result<String, String> {
+    sign_as(w, id, true)
+}
+
+/// Signs what waits, as your acting head coach, while a suspension keeps you
+/// off the job (`acting`): you watch no film.
+pub(crate) fn sign_for_you(w: &mut World) {
+    let Some(j) = program(w) else { return };
+    let ids: Vec<u32> = waiting(w).iter().map(|r| r.id).collect();
+    for id in ids {
+        let Ok(text) = sign_as(w, id, false) else { continue };
+        let who = scouting::place(w, id);
+        let why = "your suspension keeps you off the job, and it couldn't wait".to_string();
+        let door = super::report::Door::to("recruit_board", "See your board");
+        super::report::program(w, j, Duty::Board, who, text.trim_end_matches('.').to_string(), why, door);
+    }
+}
+
+fn sign_as(w: &mut World, id: u32, yourself: bool) -> Result<String, String> {
     let j = program(w).ok_or("You have no college job.")?;
     let today = w.today;
     let r = w
@@ -506,7 +524,8 @@ pub fn sign(w: &mut World, id: u32) -> Result<String, String> {
     let text = if r.pull {
         desk::pull_by_chain(w, j, id)?
     } else {
-        let why = format!("{} recommended him; you signed it.", coach_name(w, r.coach));
+        let signer = if yourself { "you" } else { "your acting head coach" };
+        let why = format!("{} recommended him; {signer} signed it.", coach_name(w, r.coach));
         desk::offer_by_chain(w, j, id, why)?
     };
     let chain = &mut w.front_office.chain;
@@ -525,7 +544,9 @@ pub fn sign(w: &mut World, id: u32) -> Result<String, String> {
             settled: None,
             turned: None,
         });
-        your_film(w, id);
+        if yourself {
+            your_film(w, id);
+        }
     }
     Ok(text)
 }
@@ -668,5 +689,5 @@ fn settle(w: &mut World, d: Date) {
 
 /// Whether you hold the board yourself (else your staff's offers wait).
 pub fn board_is_yours(w: &World) -> bool {
-    w.front_office.owner(Duty::Board) == Owner::You
+    w.duty_owner(Duty::Board) == Owner::You
 }

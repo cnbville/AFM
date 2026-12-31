@@ -1246,7 +1246,7 @@ fn ready_to_move_up(w: &mut World, h: usize, d: Date) {
                 if v.len() >= need { "last man" } else { "players" },
                 pos.name()
             );
-            if w.front_office.owner(Duty::Squads) == Owner::You || !w.front_office.school.mine.contains(&l.id) {
+            if w.duty_owner(Duty::Squads) == Owner::You || !w.front_office.school.mine.contains(&l.id) {
                 ups.push((staff_read(w, i), pos, l.id, to, why));
             }
         }
@@ -1266,7 +1266,7 @@ fn ready_to_move_up(w: &mut World, h: usize, d: Date) {
         seen.push(u.1);
         new
     });
-    let staff = w.front_office.owner(Duty::Squads) == Owner::Staff;
+    let staff = w.duty_owner(Duty::Squads) == Owner::Staff;
     for (_, _, id, to, why) in ups.into_iter().take(3) {
         let Some(i) = super::index_of(w, id) else { continue };
         let name = w.people[i].name.clone();
@@ -1310,8 +1310,7 @@ fn call_ups(w: &mut World, d: Date) {
         .iter()
         .filter(|x| x.1 == Squad::Jv && grade(w, &w.people[x.0]) >= 10)
         .filter(|x| {
-            w.front_office.owner(Duty::Squads) == Owner::You
-                || !w.front_office.school.mine.contains(&w.people[x.0].player.id)
+            w.duty_owner(Duty::Squads) == Owner::You || !w.front_office.school.mine.contains(&w.people[x.0].player.id)
         })
         .map(|x| (staff_read(w, x.0), x.0))
         .collect();
@@ -1322,7 +1321,7 @@ fn call_ups(w: &mut World, d: Date) {
     let picks: Vec<usize> = jv.iter().take(6).map(|x| x.1).collect();
     let names: Vec<String> =
         picks.iter().map(|&i| format!("{} {}", w.people[i].player.position.name(), w.people[i].name)).collect();
-    if w.front_office.owner(Duty::Squads) == Owner::Staff {
+    if w.duty_owner(Duty::Squads) == Owner::Staff {
         for &i in &picks {
             let id = w.people[i].player.id;
             w.front_office.school.moves.retain(|m| m.0 != id);
@@ -1991,7 +1990,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         if fr {
             text += &format!(", {} freshmen", n(Squad::Freshman));
         }
-        let yours = w.front_office.owner(Duty::Squads) == Owner::You && (jv || fr);
+        let yours = w.duty_owner(Duty::Squads) == Owner::You && (jv || fr);
         if yours {
             text += ". Move anyone before the first game: the year's growth lands with it, and a player who would start on varsity gets only a JV starter's reps on JV.";
         } else {

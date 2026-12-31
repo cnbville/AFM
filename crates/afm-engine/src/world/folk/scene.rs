@@ -1188,10 +1188,26 @@ pub fn can_hold(w: &World, kind: Kind) -> Result<(), String> {
         return Ok(());
     }
     let why = if suspended { "You're suspended" } else { "You're home on your doctor's orders" };
-    Err(match back_on_duty(w) {
+    Err(off_words(why, back_on_duty(w)))
+}
+
+/// Whether you may make a roster move today (an offer, a cut, NIL, a trade
+/// answer): not while your suspension bars you, by the same rule and words as
+/// `can_hold`. Your doctor's orders leave these yours.
+pub fn can_move(w: &World) -> Result<(), String> {
+    use crate::world::infractions::sitting;
+    if !sitting::barred(w, w.today) {
+        return Ok(());
+    }
+    Err(off_words("You're suspended", sitting::back_from(w)))
+}
+
+/// Why you can't, and the first day you can again.
+fn off_words(why: &str, back: Option<crate::calendar::Date>) -> String {
+    match back {
         Some(d) => format!("{why}. You can do this again on {}.", crate::calendar::date_text(d)),
         None => format!("{why}. You can do this again once it's over."),
-    })
+    }
 }
 
 /// The first day you're back on the job, within a year and more.
@@ -1266,10 +1282,16 @@ fn take_while_out(w: &mut World, id: u32, who: &str) {
         Kind::Recruiting | Kind::FlightRisks | Kind::Trainer => super::takeover::settle(w, &mut s),
         _ => hand_away(w, &mut s, None),
     }
+    close_for_you(w, s);
+}
+
+/// Closes a meeting somebody else settled for you.
+pub(crate) fn close_for_you(w: &mut World, mut s: Scene) {
     s.done = true;
     s.picks.clear();
     clear_mark(w, &s);
     log_scene(w, &s);
+    let id = s.id;
     if let Some(slot) = w.folk.scenes.iter_mut().find(|x| x.id == id) {
         *slot = s;
     }
