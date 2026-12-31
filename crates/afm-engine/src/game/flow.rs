@@ -12654,6 +12654,24 @@ pub fn third_backs(teams: &[&GameTeam], level: Level) -> [f64; 2] {
     [0, 1].map(|k| all.iter().map(|x| x[k]).sum::<f64>() / n)
 }
 
+/// How far the third safeties were ahead of the third corners when an open
+/// career starts, at the nickel's job and at the strong safety's: the league
+/// `FLEX_COVER` keeps at the real number of safeties and corners on the field
+/// (2.15 and 2.70 a club, real 2.14 and 2.69). The mean of four full worlds,
+/// -2.8 to -0.5 and 1.0 to 3.8. Proposed, not confirmed.
+const THIRDS_SIZED: [f64; 2] = [-1.7, 2.5];
+
+/// What a league's third safeties have gained on its third corners since the
+/// packages were sized (`LeagueMen::thirds`). The bare ratings put a third
+/// safety on the field for a third corner a little more often each year, and
+/// in an open career a man grows by what he plays: the safeties learned the
+/// corner's work and the corners stopped, from 0.7 points between them to 5.4
+/// in twelve seasons.
+pub fn thirds_ahead(teams: &[&GameTeam], level: Level) -> [f32; 2] {
+    let now = third_backs(teams, level);
+    [0, 1].map(|k| (now[k] - THIRDS_SIZED[k]) as f32)
+}
+
 /// Adds a batch of a league's teams to its sum, in order: each read on all
 /// cores, then summed one by one.
 pub fn league_add(sum: &mut roster_fit::LeagueSum, teams: &[&GameTeam], level: Level) {

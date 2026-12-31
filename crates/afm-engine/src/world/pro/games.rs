@@ -433,11 +433,7 @@ pub(crate) fn ensure_league(w: &mut World, d: crate::calendar::Date) {
     let refs: Vec<&GameTeam> = teams.iter().collect();
     let mut men = crate::game::league_men(&refs, crate::player::Level::NFL);
     if w.open_development() {
-        let now = crate::game::third_backs(&refs, crate::player::Level::NFL);
-        static SCRATCH: std::sync::OnceLock<[f64; 2]> = std::sync::OnceLock::new();
-        let first = *SCRATCH.get_or_init(|| now);
-        eprintln!("THIRDS {year} {now:.2?} first {first:.2?}");
-        men.thirds = [0, 1].map(|k| (now[k] - first[k]) as f32);
+        men.thirds = crate::game::thirds_ahead(&refs, crate::player::Level::NFL);
     }
     w.nfl_season.as_mut().unwrap().men = Some(std::sync::Arc::new(men));
 }

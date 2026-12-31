@@ -42,6 +42,12 @@ name: Draft check (world)
 # - entry: who leaves college early (entry_check play): each draft's men by
 #   years out of high school and age beside real ones, and who went of those
 #   the December board read. Games on the stand-in, 15 minutes a draft.
+# - history: the same table for a small world's own past drafts (entry_check,
+#   scale 0.2, 14 seasons on the stand-in, `seasons` the world's seed), 2017
+#   on, before and after NIL. No world is downloaded.
+# - fit: the round a junior was told beside the one he went in, and who goes
+#   under other sizes, tried on the choices finished standard growth runs
+#   wrote down (tools/gen2/entry_fit.py).
 # - quarterbacks: who plays quarterback and tackle in the NFL, how good they are
 #   and how they grow (qb_check), beside real careers
 #   (tools/nfl/quarterbacks.py). A standard career's world is played on with
@@ -66,7 +72,7 @@ on:
       check:
         description: "What to read"
         type: choice
-        options: [demand, production, growth, risers, undrafted, playing, careers, ageing, entry, quarterbacks, signing, young, misses]
+        options: [demand, production, growth, risers, undrafted, playing, careers, ageing, entry, quarterbacks, signing, young, misses, fit, history]
         default: demand
       drafts:
         description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth, ageing)"
@@ -96,7 +102,7 @@ jobs:
   # go to the job's log and summary in about two minutes. `playing` reads who
   # plays in the NFL by age and draft slot (tools/gen2/playing_time.py).
   risers:
-    if: contains(fromJSON('["risers", "undrafted", "playing", "careers", "young", "misses"]'), inputs.check)
+    if: contains(fromJSON('["risers", "undrafted", "playing", "careers", "young", "misses", "fit"]'), inputs.check)
     runs-on: ubuntu-latest
     permissions: { contents: read, actions: read }
     steps:
@@ -123,6 +129,8 @@ jobs:
           done
           if [ "$CHECK" = undrafted ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/undrafted.py 2026 2032 5 2027 "${arms[@]}" | tee risers.txt
+          elif [ "$CHECK" = fit ]; then
+            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/entry_fit.py $SEASONS "${whole[@]}" 2>&1 | tee risers.txt
           elif [ "$CHECK" = careers ]; then
             # Every read at once, each on its own core.
             py="$RUNNER_TEMP/py/bin/python -I tools/gen2" out="$RUNNER_TEMP/out" last=${SEASONS#* }
@@ -138,13 +146,9 @@ jobs:
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/order.py $SEASONS $SEASONS "${pros[@]}" | tee risers.txt
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/young.py $SEASONS "${arms[@]}" | tee -a risers.txt
           elif [ "$CHECK" = misses ]; then
-            new=(); for a in "${arms[@]}"; do [ "${a:0:1}" = n ] && new+=("$a"); done
-            py="$RUNNER_TEMP/py/bin/python -I tools/gen2" out="$RUNNER_TEMP/out"; mkdir -p "$out"
-            $py/third_back.py $SEASONS "${arms[@]}" > "$out/1" 2>&1 &
-            $py/undrafted_why.py $SEASONS "${new[@]}" > "$out/2" 2>&1 &
-            $py/misses.py $SEASONS "${new[@]}" > "$out/3" 2>&1 &
-            wait
-            cat "$out"/* | tee risers.txt
+            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/filled.py 2027 "${SEASONS#* }" "${pros[@]}" | tee risers.txt
+            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/holds.py $SEASONS "${pros[@]}" | tee -a risers.txt
+            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/misses.py $SEASONS "${arms[@]}" | tee -a risers.txt
           elif [ "$CHECK" = playing ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/playing_time.py $SEASONS "${arms[@]}" | tee risers.txt
           else
@@ -152,7 +156,7 @@ jobs:
           fi
           { echo '```'; cat risers.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
   run:
-    if: ${{ !contains(fromJSON('["risers", "undrafted", "playing", "careers", "young", "misses"]'), inputs.check) }}
+    if: ${{ !contains(fromJSON('["risers", "undrafted", "playing", "careers", "young", "misses", "fit"]'), inputs.check) }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
@@ -172,12 +176,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tool
         env:
-          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || inputs.check == 'entry' && '-p afm-tools --bin entry_check' || inputs.check == 'signing' && '-p afm-tools --bin signing_check' || inputs.check == 'quarterbacks' && '-p afm-tools --bin qb_check --bin match_check' || '--bin draft_need_check' }}
+          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || (inputs.check == 'entry' || inputs.check == 'history') && '-p afm-tools --bin entry_check' || inputs.check == 'signing' && '-p afm-tools --bin signing_check' || inputs.check == 'quarterbacks' && '-p afm-tools --bin qb_check --bin match_check' || '--bin draft_need_check' }}
           # Same results, a faster build.
           CARGO_PROFILE_RELEASE_LTO: "off"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
         run: .github/scripts/compile_tools.sh $TOOL
       - name: Download the world
+        if: inputs.check != 'history'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
@@ -195,6 +200,10 @@ jobs:
           SEASONS: ${{ inputs.seasons }}
           AFM_LUCK: ${{ inputs.luck }}
         run: |
+          if [ "$CHECK" = history ]; then
+            target/release/entry_check 0.2 14 "$SEASONS" 2>&1 | tee draft-check.txt
+            exit 0
+          fi
           f=$(realpath "$(ls out/*.afmworld | head -1)")
           if [ "$CHECK" = production ]; then
             target/release/production_check "$f" "$DRAFTS" draft-check.csv 2>&1 | tee draft-check.txt
