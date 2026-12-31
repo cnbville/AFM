@@ -34,8 +34,8 @@ name: Draft check (world)
 #   draft day (tools/gen2/young.py), of finished growth runs.
 # - misses: whether clubs draft at places they have a man for and keep their
 #   starters (tools/gen2/filled.py), and why first-rounders never start and
-#   starters went undrafted, man by man (tools/gen2/misses.py), of finished
-#   growth runs.
+#   starters went undrafted, man by man (tools/gen2/misses.py) and position by
+#   position (tools/gen2/undrafted_why.py), of finished growth runs.
 # - juniors: what a college year adds to the best men, and how many years out
 #   of high school the season's best and the first round are, beside real ones
 #   (tools/gen2/juniors.py), of finished growth runs.
@@ -157,6 +157,7 @@ jobs:
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/filled.py 2027 "${SEASONS#* }" "${pros[@]}" | tee risers.txt
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/holds.py $SEASONS "${pros[@]}" | tee -a risers.txt
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/misses.py $SEASONS "${arms[@]}" | tee -a risers.txt
+            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/undrafted_why.py $SEASONS "${arms[@]}" | tee -a risers.txt
           elif [ "$CHECK" = playing ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/playing_time.py $SEASONS "${arms[@]}" | tee risers.txt
           else

@@ -1053,7 +1053,7 @@ impl<'a> Side<'a> {
         }
         let mut rated: [Vec<f64>; crate::positions::POSITION_COUNT] = Default::default();
         for pos in Position::ALL {
-            rated[pos.index()] = depth.list(pos).iter().map(|&i| team.players[i].overall_at(pos)).collect();
+            rated[pos.index()] = depth.list(pos).iter().map(|&i| seen_at(&team.players[i], pos)).collect();
         }
         let lung = [crate::links::Link::Lungs];
         Side {
@@ -1179,7 +1179,7 @@ impl<'a> Side<'a> {
                     Some(b) => list.swap(a, b),
                     None => list.insert(a, inn),
                 }
-                self.rated[pos.index()] = list.iter().map(|&i| self.team.players[i].overall_at(pos)).collect();
+                self.rated[pos.index()] = list.iter().map(|&i| seen_at(&self.team.players[i], pos)).collect();
             }
             if self.job[out].is_some() {
                 self.job[inn] = self.job[out];
@@ -2092,7 +2092,7 @@ impl<'a> Side<'a> {
     }
 
     fn rating(&self, i: usize, pos: Position) -> f64 {
-        self.team.players[i].overall_at(pos)
+        seen_at(&self.team.players[i], pos)
     }
 
     /// The first player on a list who is still in the game.
@@ -8570,12 +8570,16 @@ impl<'a> Game<'a> {
             && d.team.prep.package(b).is_none()
         {
             let wr = call.formation.personnel.wide_receivers();
+            let [nb, ss, _] = d.team.league.as_deref().map_or([0.0; 3], |l| l.thirds.map(f64::from));
             let mut spare: Option<usize> = None;
             for slot in [DSlot::NCB, DSlot::DCB] {
                 let Some(k) = def.iter().position(|x| x.0 == slot) else { continue };
                 let w = flex_cover(slot, wr);
-                let value =
-                    |i: usize| w * d.at_spot(i, Spot::NB) + (1.0 - w) * d.team.players[i].spot_r[Spot::SS.index()];
+                let value = |i: usize| {
+                    let p = &d.team.players[i];
+                    let ahead = if p.position == Position::S { w * nb + (1.0 - w) * ss } else { 0.0 };
+                    w * d.at_spot(i, Spot::NB) + (1.0 - w) * p.spot_r[Spot::SS.index()] + p.held - ahead
+                };
                 if let Some(c) = spare.take()
                     && value(c) > value(def[k].1)
                     && !d.owed[def[k].1]
@@ -12722,6 +12726,44 @@ pub fn league_men(teams: &[&GameTeam], level: Level) -> roster_fit::LeagueMen {
     sum.finish(level)
 }
 
+/// How far a league's third safeties are ahead of its third corners as their
+/// staffs see them, at the nickel's job, at the strong safety's and on the
+/// corners' own list, where a safety pays for a spot he never played: the
+/// mean over the teams that dress both.
+pub fn third_backs(teams: &[&GameTeam]) -> [f64; 3] {
+    use rayon::prelude::*;
+    let of = |t: &&GameTeam| -> Option<[f64; 3]> {
+        let third = |pos: Position| {
+            let mut men: Vec<&GamePlayer> = t.players.iter().filter(|p| p.position == pos).collect();
+            men.sort_by(|a, b| seen_at(b, pos).same_cmp(&seen_at(a, pos)));
+            men.get(2).copied()
+        };
+        let (s, c) = (third(Position::S)?, third(Position::CB)?);
+        let [nb, ss] = [Spot::NB, Spot::SS].map(|x| s.spot_r[x.index()] + s.held - c.spot_r[x.index()] - c.held);
+        Some([nb, ss, seen_at(s, Position::CB) - s.cross_cost(Position::CB) - seen_at(c, Position::CB)])
+    };
+    let all: Vec<[f64; 3]> = teams.par_iter().filter_map(of).collect();
+    let n = all.len().max(1) as f64;
+    [0, 1, 2].map(|k| all.iter().map(|x| x[k]).sum::<f64>() / n)
+}
+
+/// How far the third safeties were ahead of the third corners when an open
+/// career starts (`third_backs`): the league `FLEX_COVER` keeps at the real
+/// number of safeties and corners on the field (2.15 and 2.70 a club, real
+/// 2.14 and 2.69). The mean of four full worlds. Proposed, not confirmed.
+const THIRDS_SIZED: [f64; 3] = [-1.7, 2.5, -6.1];
+
+/// What a league's third safeties have gained on its third corners since the
+/// packages were sized (`LeagueMen::thirds`). The bare ratings put a third
+/// safety on the field for a third corner a little more often each year, and
+/// in an open career a man grows by what he plays: the safeties learned the
+/// corner's work and the corners stopped, from 0.7 points between them to 5.4
+/// in twelve seasons.
+pub fn thirds_ahead(teams: &[&GameTeam]) -> [f32; 3] {
+    let now = third_backs(teams);
+    [0, 1, 2].map(|k| (now[k] - THIRDS_SIZED[k]) as f32)
+}
+
 /// Adds a batch of a league's teams to its sum, in order: each read on all
 /// cores, then summed one by one.
 pub fn league_add(sum: &mut roster_fit::LeagueSum, teams: &[&GameTeam], level: Level) {
@@ -13541,6 +13583,13 @@ fn dslot_spot(s: DSlot) -> Spot {
 /// the nickel and the dime. Proposed, not confirmed.
 const FLEX_COVER: [f64; 4] = [0.3, 0.35, 0.72, 0.72];
 const FLEX_DIME: f64 = 0.42;
+
+/// How good his staff takes him for at a position: what he gives there and,
+/// for an NFL club in an open career, what it holds him for beside what he is
+/// (`GamePlayer::held`).
+fn seen_at(p: &GamePlayer, pos: Position) -> f64 {
+    p.overall_at(pos) + p.held
+}
 
 fn flex_cover(slot: DSlot, wr: usize) -> f64 {
     if slot == DSlot::DCB { FLEX_DIME } else { FLEX_COVER[wr.clamp(1, 4) - 1] }

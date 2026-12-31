@@ -350,6 +350,13 @@ pub struct LeagueMen {
     /// Empty in a table from before it kept them.
     #[serde(default)]
     snapper: Vec<f32>,
+    /// How far the league's third safeties have pulled ahead of its third
+    /// corners since the clubs' packages were sized (`flow::third_backs`), at
+    /// the nickel's job, at the strong safety's and on the corners' own list:
+    /// taken off a safety who wants a corner's place. Only an open career's
+    /// NFL has one.
+    #[serde(default)]
+    pub thirds: [f32; 3],
 }
 
 /// A league's typical men being summed, team by team in the league's order,
@@ -450,7 +457,7 @@ impl LeagueSum {
             })
             .collect();
         let snapper = self.snapper.0.iter().map(|v| (v / self.snapper.1 as f64) as f32).collect();
-        LeagueMen { men, cols: ROW as u16, teams: self.teams, weight, hit, snapper }
+        LeagueMen { men, cols: ROW as u16, teams: self.teams, weight, hit, snapper, thirds: [0.0; 3] }
     }
 }
 
