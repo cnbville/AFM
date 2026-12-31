@@ -141,7 +141,7 @@ fn the_list_reaches_the_limit_heeds_you_and_binds_the_evening_before_the_first_g
     // keeps it.
     under_limit::keep(&mut w, go[0], true).unwrap();
     let bytes = rmp_serde::to_vec_named(&w.front_office.college).unwrap();
-    let back: crate::world::front_office::college::CollegeDesk = rmp_serde::from_slice(&bytes).unwrap();
+    let back: crate::world::front_office::college::CollegeDesk = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back.keep, vec![go[0]]);
     let list = under_limit::list(&w, j);
     let row = list.iter().find(|r| r.id == go[0]).expect("still shown, so you can take it back");
