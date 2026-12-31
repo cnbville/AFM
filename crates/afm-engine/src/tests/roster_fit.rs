@@ -154,7 +154,9 @@ fn heavy_back_converts_short() {
 /// backs are all 15 points faster than the level's typical men has a
 /// typical back that fast, and read about its own men the league's teams
 /// lean nowhere on average, on any call or look, where read about the
-/// level's typical men they all lean to the toss.
+/// level's typical men they all lean to the outside zone. (It read the toss
+/// until 2026-12-31: a back takes a pitch at the pace of its timing now, so
+/// his speed pays half as much there as on the outside zone.)
 #[test]
 fn a_league_reads_its_own_men() {
     use crate::game::playbook::{PASS_CONCEPTS, RunConcept};
@@ -194,10 +196,10 @@ fn a_league_reads_its_own_men() {
     }
     let worst = own.pass.iter().chain(&own.fake).chain(&own.run).chain(&def.look).fold(0.0f32, |m, v| m.max(v.abs()));
     assert!(worst < 0.02, "the league's mean lean reaches {worst}");
-    let toss = RunConcept::Toss as usize;
-    let (inside, toss_lean) = (level_men.run[RunConcept::InsideZone as usize], level_men.run[toss]);
-    assert!(toss_lean - inside > 0.1, "about the level's men: toss {toss_lean}, inside zone {inside}");
-    assert!(own.run[toss].abs() < 0.02, "about its own men the toss leans {}", own.run[toss]);
+    let wide = RunConcept::OutsideZone as usize;
+    let (inside, wide_lean) = (level_men.run[RunConcept::InsideZone as usize], level_men.run[wide]);
+    assert!(wide_lean - inside > 0.08, "about the level's men: outside zone {wide_lean}, inside zone {inside}");
+    assert!(own.run[wide].abs() < 0.02, "about its own men the outside zone leans {}", own.run[wide]);
 }
 
 /// The league's men ride with the team: a replay or a live game packed and

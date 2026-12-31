@@ -10310,6 +10310,7 @@ impl<'a> Game<'a> {
         r.missed_tackles = res.notes.missed.clone();
         r.broke_down = res.notes.broke_down.clone();
         r.reached = res.notes.reached;
+        r.contested = res.notes.contested;
         r.felt_rush = res.notes.felt_rush;
         r.chased = res.notes.chased.clone();
         r.doubled = res.notes.doubled.clone();

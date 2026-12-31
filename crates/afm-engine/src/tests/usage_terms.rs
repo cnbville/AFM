@@ -288,7 +288,8 @@ fn the_defense_settings_move_their_measures() {
     let mut home = t[1].clone();
     home.prep.keep.side = vec![(cb, 1)];
     home.prep.keep.post = vec![s];
-    home.prep.keep.one_high = 0.6;
+    // Staffs play one deep safety on about 58 of 100 snaps by themselves.
+    home.prep.keep.one_high = 0.8;
     let kept = games(&home, &t[0], 16, 7_000);
     let (b0, b1) = (rate(&base, &boundary, cb), rate(&kept, &boundary, cb));
     let (p0, p1) = (rate(&base, &post, s), rate(&kept, &post, s));

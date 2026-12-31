@@ -42,20 +42,36 @@ fn runs(a: &GameTeam, b: &GameTeam) -> Vec<(Vec<Frame>, u32)> {
     seen.filter_map(|(play, frames)| Some((frames?, play.carrier?))).collect()
 }
 
-/// A linebacker fills his gap to the line of scrimmage. Every linebacker
-/// used to follow the back 2.6 yards past it until he had crossed it, so the
-/// front was the only one there to stop a run for no gain.
+/// A linebacker fills his gap and comes at the runner in it. Every
+/// linebacker used to follow the back at one depth until he had crossed the
+/// line, so linebackers ended 21% of the runs (real 28%), and with the line
+/// holding its ground those who filled far and came late 24%.
 #[test]
-fn linebackers_fill_their_gaps_up_to_the_line() {
-    let (a, b) = teams(11);
-    let (mut seen, mut filled) = (0, 0);
-    for (frames, runner) in runs(&a, &b) {
-        let Some(f) = frames.iter().find(|f| depth(f, runner) > -1.0) else { continue };
-        seen += 1;
-        filled += u32::from(b.players.iter().any(|p| p.position == Position::LB && depth(f, p.id) < 1.75));
+fn linebackers_fill_their_gaps_and_end_their_share_of_the_runs() {
+    let (mut deep, mut tackled, mut theirs) = (Vec::new(), 0, 0);
+    for seed in 11..15 {
+        let (a, b) = teams(seed);
+        let lb = |id: u32| b.players.iter().any(|p| p.id == id && p.position == Position::LB);
+        let (stats, film) = practice_film(&a, &b, Level::NFL, &vec![first_down(true); 200], 5, true);
+        for (play, frames) in stats.plays.iter().zip(film) {
+            if let Some(&first) = play.tacklers.first() {
+                tackled += 1;
+                theirs += u32::from(lb(first));
+            }
+            let (Some(frames), Some(runner)) = (frames, play.carrier) else { continue };
+            let Some(f) = frames.iter().find(|f| depth(f, runner) > -1.0) else { continue };
+            let backers = f.players.iter().filter(|p| lb(p.0)).map(|p| f64::from(p.1) - LINE);
+            deep.push(backers.fold(f64::INFINITY, f64::min));
+        }
     }
-    assert!(seen > 150, "{seen} runs came to the line");
-    assert!(filled * 5 > seen * 2, "a linebacker was at the line for {filled} of {seen} runs");
+    let depth = deep.iter().sum::<f64>() / deep.len() as f64;
+    println!(
+        "{} runs, the nearest linebacker {depth:.2} yards past the line, {theirs} of {tackled} theirs",
+        deep.len()
+    );
+    assert!(deep.len() > 600, "{} runs came to the line", deep.len());
+    assert!((1.0..2.5).contains(&depth), "the nearest linebacker {depth:.2} yards past the line");
+    assert!(theirs * 4 > tackled, "linebackers ended {theirs} of {tackled} runs");
 }
 
 /// A safety stays behind the front until the runner is through it. One

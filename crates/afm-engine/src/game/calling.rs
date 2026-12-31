@@ -2524,15 +2524,16 @@ const BOOT_NEAR: f64 = 1.5;
 /// the real NFL's (`data/real-world/screens.json`, of 100 dropbacks: a
 /// back's 2.4 and 0.9, a tight end's 0.6 and 0.45, a receiver's 2.4 and
 /// 0.6). They weigh on top of what the coaches' table says each is worth, so
-/// a rebuilt table (`call_values`) asks for them again. College staffs call
+/// a rebuilt table (`call_values`) asks for them again (last on the table of
+/// 2026-12-31). College staffs call
 /// about an eighth more on the same sizes, as PFF counts them. Every size
 /// here is proposed, not confirmed.
 fn screen_kind(name: &str, fake: bool) -> f64 {
     let (straight, faked) = match name {
-        "bubble screen" => (1.05, 0.75),
-        "tunnel screen" => (0.67, 0.6),
-        "RB screen" => (1.09, 1.25),
-        _ => (0.45, 3.4),
+        "bubble screen" => (1.0, 1.5),
+        "tunnel screen" => (0.62, 0.8),
+        "RB screen" => (1.1, 1.0),
+        _ => (0.42, 1.55),
     };
     if fake { faked } else { straight }
 }
@@ -3194,56 +3195,64 @@ fn coverage_values(mem: &Memory, sharp: f64, shaken: f64) -> [f64; COVERAGE_COUN
 /// lane's table, which reads 250 casts in place of one picture and rates man
 /// coverage better: Cover 1 and robber × 0.865, Cover 0 × 0.57, Cover 2 and
 /// Tampa 2 × 1.35, Cover 3 and its match × 1.18, Cover 4 × 0.94, Cover 6 ×
-/// 1.32, 2-man × 0.78. Proposed, not confirmed.
+/// 1.32, 2-man × 0.78. And on 2026-12-31 with men at real speeds in the open
+/// field and screens that play out like real ones, when staffs called Cover 1
+/// on 35% of dropbacks and two-high on 38%: Cover 1 and robber × 0.84, Cover
+/// 0 × 1.10, Cover 2 and Tampa 2 × 1.04, Cover 3 and its match × 1.08, Cover
+/// 4 × 1.18, Cover 6 × 1.21. And once more the same day, when that met the
+/// line that holds and the tackle that takes its time (two-high 47%): Cover
+/// 1 and robber × 1.12, Cover 0 × 1.04, Cover 2 and Tampa 2 × 0.96, Cover 3 and
+/// its match × 1.08, Cover 4 × 0.76, Cover 6 × 0.80, 2-man × 1.15. Proposed,
+/// not confirmed.
 pub fn shell_mix(shell: Shell) -> [(Coverage, f64); COVERAGE_COUNT] {
     match shell {
         Shell::Cover3 => [
-            (Coverage::Cover3, 36.8),
-            (Coverage::Cover3Match, 22.3),
-            (Coverage::Cover1, 22.1),
-            (Coverage::Cover1Robber, 7.4),
-            (Coverage::Cover4, 7.1),
-            (Coverage::Cover2, 10.9),
-            (Coverage::Cover6, 4.8),
-            (Coverage::Cover2Man, 2.7),
-            (Coverage::Cover0, 2.3),
-            (Coverage::Tampa2, 6.2),
+            (Coverage::Cover3, 43.1),
+            (Coverage::Cover3Match, 26.1),
+            (Coverage::Cover1, 20.9),
+            (Coverage::Cover1Robber, 6.9),
+            (Coverage::Cover4, 6.4),
+            (Coverage::Cover2, 10.8),
+            (Coverage::Cover6, 4.6),
+            (Coverage::Cover2Man, 3.1),
+            (Coverage::Cover0, 2.6),
+            (Coverage::Tampa2, 6.1),
         ],
         Shell::Quarters => [
-            (Coverage::Cover3, 13.6),
-            (Coverage::Cover3Match, 11.6),
-            (Coverage::Cover1, 14.7),
-            (Coverage::Cover1Robber, 5.9),
-            (Coverage::Cover4, 21.4),
-            (Coverage::Cover2, 14.0),
-            (Coverage::Cover6, 10.7),
-            (Coverage::Cover2Man, 3.5),
-            (Coverage::Cover0, 1.7),
+            (Coverage::Cover3, 15.9),
+            (Coverage::Cover3Match, 13.6),
+            (Coverage::Cover1, 13.9),
+            (Coverage::Cover1Robber, 5.6),
+            (Coverage::Cover4, 19.2),
+            (Coverage::Cover2, 13.9),
+            (Coverage::Cover6, 10.3),
+            (Coverage::Cover2Man, 4.0),
+            (Coverage::Cover0, 2.0),
             (Coverage::Tampa2, 4.7),
         ],
         Shell::ManPressure => [
-            (Coverage::Cover3, 19.4),
-            (Coverage::Cover3Match, 11.6),
-            (Coverage::Cover1, 38.2),
-            (Coverage::Cover1Robber, 17.6),
-            (Coverage::Cover4, 5.7),
-            (Coverage::Cover2, 6.2),
-            (Coverage::Cover6, 2.9),
-            (Coverage::Cover2Man, 6.2),
-            (Coverage::Cover0, 5.1),
+            (Coverage::Cover3, 22.7),
+            (Coverage::Cover3Match, 13.6),
+            (Coverage::Cover1, 36.1),
+            (Coverage::Cover1Robber, 16.7),
+            (Coverage::Cover4, 5.1),
+            (Coverage::Cover2, 6.1),
+            (Coverage::Cover6, 2.8),
+            (Coverage::Cover2Man, 7.1),
+            (Coverage::Cover0, 5.8),
             (Coverage::Tampa2, 3.1),
         ],
         Shell::Cover2 => [
-            (Coverage::Cover3, 19.4),
-            (Coverage::Cover3Match, 8.7),
-            (Coverage::Cover1, 13.2),
-            (Coverage::Cover1Robber, 4.4),
-            (Coverage::Cover4, 7.1),
-            (Coverage::Cover2, 32.9),
-            (Coverage::Cover6, 5.9),
-            (Coverage::Cover2Man, 3.5),
-            (Coverage::Cover0, 1.1),
-            (Coverage::Tampa2, 15.7),
+            (Coverage::Cover3, 22.7),
+            (Coverage::Cover3Match, 10.2),
+            (Coverage::Cover1, 12.4),
+            (Coverage::Cover1Robber, 4.1),
+            (Coverage::Cover4, 6.4),
+            (Coverage::Cover2, 32.7),
+            (Coverage::Cover6, 5.7),
+            (Coverage::Cover2Man, 4.0),
+            (Coverage::Cover0, 1.2),
+            (Coverage::Tampa2, 15.6),
         ],
     }
 }
