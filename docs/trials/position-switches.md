@@ -107,4 +107,26 @@ His legs move the count little and the kind of move a lot. No defensive lineman 
 
 A high school boy of a standard career still takes his new spot's weight at once. Keeping his pounds there too moved drafted bodies up to 3 lb away from the combine's, and those are set on the old way.
 
-RESULTS
+**Result.** Full worlds played on from 1 January 2026 with every college and NFL game, before and after on the same luck (601), read from one 1 September to the next (seeds 431 and 451, falls 2027 to 2036) and at the levels every January (421, 431 and 451):
+
+| | Before | Now | Real |
+| --- | --- | --- | --- |
+| FBS, falls 2027-31 | 2.2 and 2.3 | 4.5 and 4.5 | 4.8 to 6.8 |
+| FBS, later falls | 2.3 and 2.3 | 4.7 and 4.7 | 4.8 to 6.8 |
+| FCS, falls 2027-31 | 1.9 and 1.9 | 4.1 and 4.0 | 4.1 to 6.7 |
+| FCS, later falls | 2.0 and 2.0 | 4.2 and 4.3 | 4.1 to 6.7 |
+| Smaller colleges, later falls | 2.1 and 2.1 | 4.1 and 4.1 | |
+| Switches undone the next fall, in 100 | 4.7 and 5.0 | 9.3 and 9.4 | 14.9 |
+| Linebacker to defensive back, in 100 switches | 10 | 5 | 5 |
+| Defensive back to linebacker | 10 | 18 | 10 |
+| Receiver to tight end | 4 | 6 and 7 | 3 |
+
+- FBS stands a touch under the real range, FCS at its low end. The rate doesn't dry up: the tenth fall moves as many as the first.
+- College players are as good as before (FBS average 54.9 in January 2037 in both), and so are the stars: the men over the mark of the first January's best one in a hundred were 121 to 147 in FBS in January 2037 before and 107 to 172 now, with no lean over the years.
+- FBS rosters come out nearer real at three spots: backs 7.1 of 100 (7.6 before, real 6.8), offensive linemen 17.1 (16.5; 16.9), defensive linemen 15.4 (14.8; 15.5). Tight ends are a little fewer: 5.5 (5.8; 6.2).
+- NFL linebackers are a point weaker (71.8, 72.8 before), since fewer fast men come to the spot and more heavy safeties do. The average NFL player is the same within 0.3.
+- Points a game stayed the same in FBS (28.4 before, 28.5 now). In the NFL nine leagues read 24.2 on average before (22.7 to 25.4) and 25.0 now (22.8 to 26.1): no bigger than the spread between leagues, but on the high side.
+
+Your college staff's moves now come to your inbox in a standard career too, in one message (`tell_your_moves`).
+
+What is left is the same as above: the lean toward heavier spots, and switches undone less often than in real life.
