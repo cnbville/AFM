@@ -45,8 +45,8 @@ The long run hasn't been played again on the new code. The four classes are the 
 
 ## Tried and left out
 
-- **A higher draft price for receivers.** Round one looked as if it priced them too low. With both causes fixed, today's price gives 12.5 of 100 in round one (real 13.4). At .124 it gives 17.2 and at .136 20.3, so the price stays.
-- **Coaches' calls, position value and need.** Each was switched off on the same mornings. None moved the shares by much.
+- **A higher draft price for receivers.** Round one looked as if it priced them too low. With both causes fixed, today's price gives 12.5 of 100 in round one on seed 421's first two classes (real 13.4). At .124 it gives 17.2 and at .136 20.3, so the price stays.
+- **Coaches' calls, position value and need.** Each was switched off on the same mornings. None moved the shares over the whole draft by much.
 - **Empty backup places in the late rounds.** The late rounds' need reads an empty backup place as the biggest hole there is, as the demand did. Reading it by the free agent who would fill it changed no round by more than 0.3 of 100 on the four mornings, so it was left out.
 
 ## Open development
