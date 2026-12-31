@@ -12488,24 +12488,22 @@ impl<'a> Game<'a> {
         // NFL staffs hit the cap, threw only on sure things and won 54%):
         // "throw it" or "don't".
         let gm = self.sides[against].team.staff.game_management;
-        // On your sideline it is the advice on your screen, right as often as
-        // every other (`ten::sizes::advice_right`).
-        let acc = if self.user_is(against) {
-            self.sides[against].team.staff.advice
-        } else {
-            clamp(0.80 + 0.025 * (gm - super::rules::coach_norm(self.rules().level)), 0.55, 0.92)
-        };
-        let trust = if self.user_is(against) { 1.0 } else { 0.6 };
-        let says = if wrong { self.refs.chance(acc) } else { self.refs.chance((1.0 - acc) * trust) };
+        let acc = clamp(0.80 + 0.025 * (gm - super::rules::coach_norm(self.rules().level)), 0.55, 0.92);
+        let says = if wrong { self.refs.chance(acc) } else { self.refs.chance((1.0 - acc) * 0.6) };
         let swing = (self.ruling_value(&counter) - self.ruling_value(&ruled)).abs();
         let worth = swing >= 0.8 || self.refs.chance(swing / 0.8);
         let staff_throw = can_challenge && says && worth;
         let mut throw = staff_throw;
         let ruled_text = self.ruling_text(call, &ruled);
         if can_challenge && self.user_is(against) {
+            // At a stop it is the advice on your screen, right as often as
+            // every other (`advice_right`). A game nobody stops plays on the
+            // staff's own word above, live or not.
+            let says = wrong == self.advice_right(against);
+            let staff_throw = says && worth;
             match self.ask(Ask::Challenge, false) {
                 Some(Input::Challenge(b)) => throw = b,
-                Some(_) => {}
+                Some(_) => throw = staff_throw,
                 None if self.probe == Some(Ask::Challenge) => {
                     let mut p = self.pending(Ask::Challenge);
                     p.staff_challenge = staff_throw;

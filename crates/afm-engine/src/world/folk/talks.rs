@@ -3305,7 +3305,7 @@ pub(crate) fn expect_parts(w: &World, s: &Scene, code: u32) -> Option<Expected> 
 pub(crate) fn staff_eye(w: &World, i: usize) -> (f32, Option<usize>) {
     let adviser = position_coach_now(w, i);
     let rel = adviser.map_or(9.0, |c| w.coaches[c].measured().relationships) as f32;
-    let you = w.your_ability().map_or(10.0, |a| a.relationships) as f32;
+    let you = w.your_measured().map_or(10.0, |a| a.relationships) as f32;
     let known = w.folk.mine.since.map_or(0, |d| d.days_to(w.today)) as f32 / 180.0;
     let q = (0.45 * rel / 20.0 + 0.35 * you / 20.0 + 0.2 * known.min(1.0)).clamp(0.1, 1.0);
     (q, adviser)
@@ -3768,7 +3768,7 @@ pub(crate) fn read_tell(w: &World, i: usize, sign: i32) -> Option<String> {
 /// How sharp your read of people is: your relationships rating and how
 /// long you've known them (0 to about 1.2; under 0.45 is a weak read).
 pub(crate) fn sharpness(w: &World) -> f64 {
-    let you = w.your_ability().map_or(10.0, |a| a.relationships);
+    let you = w.your_measured().map_or(10.0, |a| a.relationships);
     let known = w.folk.mine.since.map_or(0, |d| d.days_to(w.today)) as f64 / 120.0;
     you / 20.0 + 0.2 * known.min(1.0)
 }
@@ -6007,7 +6007,7 @@ pub(crate) fn hand_one(w: &World, s: &Scene) -> Option<HandOne> {
     let adviser = position_coach_now(w, i);
     let by = cover_words(covering(w, adviser)).1;
     let rel = adviser.and_then(|c| crate::world::staff_read::coach_read(w, c, "relationships"));
-    let (lo, hi) = rel.map_or((9.0, 9.0), |r| (r.0 as f64, r.1 as f64));
+    let (lo, hi) = crate::world::staff_read::ends(crate::world::ten::Attr::Relationships, rel).unwrap_or((9.0, 9.0));
     let (a, b) = (hand_step(lo), hand_step(hi));
     Some(HandOne {
         adviser,

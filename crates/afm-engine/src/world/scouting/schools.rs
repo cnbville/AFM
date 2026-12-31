@@ -870,7 +870,7 @@ fn teller(w: &World, school: usize, s: Stop, at: Level) -> Teller {
         Stop::Academic => other(ACADEMIC_SOURCE, &[2], Kind::School, rated(pr.support.academic.rating)),
         // The meeting is your own look at how he takes coaching.
         _ => {
-            let eye = readers::you(w).map_or(10.0, |c| w.coaches[c].ability.relationships);
+            let eye = readers::you(w).map_or(10.0, |c| w.coaches[c].measured().relationships);
             other(MEETING_SOURCE, &[1], Kind::Practice, eye)
         }
     }

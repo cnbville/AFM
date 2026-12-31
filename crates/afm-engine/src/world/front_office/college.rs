@@ -4445,7 +4445,7 @@ pub fn keep_rule(w: &World, id: u32) -> Result<usize, String> {
 pub fn keep_talk(w: &mut World, id: u32) -> Result<String, String> {
     let i = keep_rule(w, id)?;
     let p = &w.people[i];
-    let rel = w.career.as_ref().map_or(10.0, |c| w.coaches[c.coach].ability.relationships);
+    let rel = w.career.as_ref().map_or(10.0, |c| w.coaches[c.coach].measured().relationships);
     let factor = (1.0 - 0.03 * (rel - 10.0)).clamp(0.75, 1.25);
     let first = p.name.split_whitespace().next().unwrap_or("He").to_string();
     let lean = p.cal.lean;

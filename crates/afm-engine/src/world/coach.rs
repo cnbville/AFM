@@ -830,7 +830,7 @@ impl Coach {
             freedom: clamp(21.0 - self.ability.discipline + self.freedom_norm + 1.5 * n(0xF4EE), 1.0, 20.0),
             physical: clamp(10.5 + 0.4 * (self.personality.temper - 10.0) + 2.5 * n(0x9A11), 1.0, 20.0),
             ball_hunting: clamp(10.5 + 3.0 * n(0xBA11), 1.0, 20.0),
-            mould: clamp(10.5 - 0.25 * (self.ability.relationships - 10.0) + 2.5 * n(0x40D1), 1.0, 20.0),
+            mould: clamp(10.5 - 0.25 * (self.measured().relationships - 10.0) + 2.5 * n(0x40D1), 1.0, 20.0),
         }
     }
 

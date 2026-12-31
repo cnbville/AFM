@@ -27,6 +27,8 @@ use super::{Team, arrests, boss, boss_moments, farewell, pitch, rules, takeover,
 use crate::calendar::{Date, Level};
 use crate::text::upper_first;
 use crate::world::World;
+use crate::world::staff_read::ends;
+use crate::world::ten::Attr;
 use serde::Serialize;
 
 /// What kind of hand-off it is.
@@ -694,15 +696,15 @@ fn sure_words(q: f32) -> &'static str {
 /// What keeping him does to his lean to leave at a Relationships rating, in
 /// 100 (`takeover::position_coach_word`: a factor of 1 - 0.02 × (R - 8),
 /// held to 0.85-1.05): positive eases it, negative grows it.
-fn keep_ease(rel: u8) -> i32 {
-    ((1.0 - (1.0 - 0.02 * (rel as f64 - 8.0)).clamp(0.85, 1.05)) * 100.0).round() as i32
+fn keep_ease(rel: f64) -> i32 {
+    ((1.0 - (1.0 - 0.02 * (rel - 8.0)).clamp(0.85, 1.05)) * 100.0).round() as i32
 }
 
 /// The three aims of a stay-or-go talk, each with what the coach does and
 /// what it does to his lean to leave (sanity check J12, `aim`), at both
 /// ends of your read of the coach's Relationships.
 fn aim_views(rel: Option<(u8, u8)>, by: &str) -> Vec<AimView> {
-    let (lo, hi) = rel.unwrap_or((9, 9));
+    let (lo, hi) = ends(Attr::Relationships, rel).unwrap_or((9.0, 9.0));
     let (a, b) = (keep_ease(lo), keep_ease(hi));
     let read = if rel.is_some() { ", by your read" } else { "" };
     let lean = match (a.min(b), a.max(b)) {

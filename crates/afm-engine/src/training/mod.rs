@@ -125,7 +125,7 @@ pub struct GrowthYear {
     pub pcoach: u8,
     /// Growth from results: the form of the skills results test when
     /// results replace the dice (item 14), against the year's `form`, as
-    /// 2^((v - 128) / 32) (a byte, so the store stays 40 bytes: 1/16 to 16
+    /// 2^((v - 128) / 32) (a byte, so the store stays small: 1/16 to 16
     /// times, steps of 2%). Flags bit 3: snaps land in season; bit 4:
     /// results replace the dice; bits 5-7: the level the year opened at
     /// (`Level as u8`).
@@ -157,7 +157,7 @@ pub struct Train {
     /// high four bits: his minutes a week on his plan's focus last week
     /// (individual practice, topic 5b), 0 never read (the usual 30), else
     /// 5 × (v − 1) minutes, 0 to 70 (a focus lifts no more past 60), so
-    /// the store stays 40 bytes.
+    /// the store stays small.
     #[serde(default)]
     pub pos: u8,
     /// Load: this week's and the last weeks' (chronic), in tens of units.

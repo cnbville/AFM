@@ -28,6 +28,7 @@ use super::sizes;
 use crate::calendar::{Date, Weekday};
 use crate::positions::Position;
 use crate::same::Same;
+use crate::text::lower_first;
 use crate::world::coach::{Employer, Group, Role};
 use crate::world::desk::Head;
 use crate::world::ground::leads;
@@ -560,18 +561,13 @@ fn upgrades(w: &mut World, d: Date) {
             "Coach development".into(),
             format!("{} just got better", gift.name),
         );
-        m.body = vec![format!("You earned it: {}", lower(earned)), format!("From today: {}", lower(what))];
+        m.body = vec![format!("You earned it: {}", lower_first(earned)), format!("From today: {}", lower_first(what))];
         m.date = d;
         crate::world::storylines::credit::send(w, m);
     }
     if let Some(h) = hunter(w) {
         h.told = now;
     }
-}
-
-fn lower(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_lowercase().chain(c).collect())
 }
 
 const SALT: u64 = 0x7E4_CA11_0000_0000;

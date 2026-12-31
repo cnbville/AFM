@@ -789,7 +789,8 @@ fn your_week(w: &mut World, d: Date) {
     let roster = team.roster(w);
     // How much your staff sees (topic 8): your discipline and the position
     // coaches' relationships.
-    let you = w.career.as_ref().map(|c| c.coach).and_then(|c| w.coaches.get(c)).map_or(10.0, |c| c.ability.discipline);
+    let you =
+        w.career.as_ref().map(|c| c.coach).and_then(|c| w.coaches.get(c)).map_or(10.0, |c| c.measured().discipline);
     let see = (0.45 + 0.025 * you as f32).clamp(0.4, 0.95);
     stranded(w, team, d);
     let open = w.folk.cases.len();

@@ -2117,6 +2117,14 @@ impl World {
         self.coaches.get(c.coach).map(|co| &co.ability)
     }
 
+    /// Your ten as the world's older formulas read a coach
+    /// (`Coach::measured`): every one that reads you beside other coaches,
+    /// or that was sized before the ten, reads these.
+    pub(crate) fn your_measured(&self) -> Option<super::coach::Ability> {
+        let c = self.career.as_ref()?;
+        self.coaches.get(c.coach).map(|co| co.measured())
+    }
+
     /// The plays you call yourself.
     pub fn your_extra(&self) -> Option<super::coach::Yours> {
         let c = self.career.as_ref()?;

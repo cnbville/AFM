@@ -981,6 +981,13 @@ pub fn read(w: &World, m: &Member, f: usize, at: Date) -> Option<(u8, u8)> {
     Some((lo, hi.max(lo)))
 }
 
+/// The ends of your read of one of his ten as the world's older formulas
+/// read them (`Coach::measured`), for what a talk he has would do.
+pub(crate) fn ends(a: Attr, r: Option<(u8, u8)>) -> Option<(f64, f64)> {
+    let at = |v: u8| super::ten::sizes::measured(a, v as f64).min(20.0);
+    r.map(|(lo, hi)| (at(lo), at(hi)))
+}
+
 /// Your read of one rating of a coach on your staff, now (low and high on
 /// 1-20): None when he isn't on your staff or his job never shows it.
 /// Hand-off projections work from this, never his true rating.

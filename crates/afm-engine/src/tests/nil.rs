@@ -4,12 +4,14 @@
 use super::legacy::seat;
 use crate::calendar::Date;
 use crate::same::Same;
+use crate::world::coach::CoachTier;
 use crate::world::front_office::college::{
     MoneyKind, Mood, budget, clear_deals, collective_deals, deal_of, fill_deals, offer, race, reaction, set_deal,
     set_promise, set_usual_deals, stage_board, usual_deals, weighed_offer,
 };
 use crate::world::front_office::{Duty, Owner};
 use crate::world::recruiting as rec;
+use crate::world::ten::{Attr, sizes::ORDINARY};
 use crate::world::{Stage, World, ncaa};
 
 /// A college seat with money in both pots and thirty men of its own in place
@@ -521,6 +523,12 @@ fn double_the_money_moves_a_recruit_more_than_the_dollars_alone() {
         w.programs[x].collective.budget = budget;
         w.programs[x].collective.school = 0.6 * budget;
         w.people[i].cal.offers.push(x);
+    }
+    // Three men who negotiate alike, so a dollar is a dollar.
+    for x in [j, others[0], others[1]] {
+        let c = w.programs[x].head_coach.unwrap();
+        let usual = w.usual.head(CoachTier::Fbs, Attr::Negotiation);
+        w.coaches[c].ability.negotiation = if x == j { ORDINARY } else { usual };
     }
     offer(&mut w, id).unwrap();
     let money: Vec<f64> = others.iter().map(|&x| rec::usual_nil_offer(&w, x, i)).collect();

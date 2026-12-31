@@ -50,6 +50,8 @@ use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::background::{Bloodline, Decider, FamilyStructure};
 use crate::world::front_office::portal;
+use crate::world::staff_read::ends;
+use crate::world::ten::Attr;
 use crate::world::{Stage, World};
 
 /// After his first question, how often an exchange opens on another
@@ -504,7 +506,7 @@ fn shown(w: &World, t: &Talk, g: Group, truth: Took) -> Took {
 fn catches(w: &World, coach: Option<usize>, salt: u64) -> bool {
     let r = match coach {
         Some(c) => w.coaches[c].measured().relationships,
-        None => w.your_ability().map_or(10.0, |a| a.relationships),
+        None => w.your_measured().map_or(10.0, |a| a.relationships),
     };
     let p = CATCH.0 + (CATCH.1 - CATCH.0) * ((r - 1.0) / 19.0).clamp(0.0, 1.0);
     super::roll(w, 0xCA7C ^ salt, w.today.0 as u64) < p
@@ -2341,7 +2343,7 @@ pub(crate) fn hand_pitch(w: &World, s: &Scene) -> Option<HandPitch> {
     let t = talk(w, s)?;
     let st = St::of(s);
     let caller = dialogue::caller(w, t.i, t.j);
-    let you = w.your_ability()?;
+    let you = w.your_measured()?;
     // With nobody else at the seat, the talk is handed to your own coach
     // record: no read, you know your own ratings.
     let is_you = caller == w.career.as_ref().map(|c| c.coach);
@@ -2349,7 +2351,7 @@ pub(crate) fn hand_pitch(w: &World, s: &Scene) -> Option<HandPitch> {
     let read = |key: &str| {
         let c = caller?;
         if is_you {
-            let a = w.coaches[c].measured();
+            let a = w.coaches[c].ability;
             return Some(own(if key == "evaluation" { a.evaluation } else { a.relationships }));
         }
         crate::world::staff_read::coach_read(w, c, key)
@@ -2371,8 +2373,8 @@ pub(crate) fn hand_pitch(w: &World, s: &Scene) -> Option<HandPitch> {
             .sum::<f32>()
             / DRAWS as f32
     };
-    let (el, eh) = eval.map_or((10.0, 10.0), |r| (r.0 as f64, r.1 as f64));
-    let (pl, ph) = rel.map_or((10.0, 10.0), |r| (r.0 as f64, r.1 as f64));
+    let (el, eh) = ends(Attr::Evaluation, eval).unwrap_or((10.0, 10.0));
+    let (pl, ph) = ends(Attr::Relationships, rel).unwrap_or((10.0, 10.0));
     let mut file = super::pulls::file(w, t.i);
     file.retain(|r| r.rows > 0 && r.score > 0.0);
     let top = file.iter().take(2).map(|r| (r.group, Tier::of(back[r.group as usize] as f32))).collect();

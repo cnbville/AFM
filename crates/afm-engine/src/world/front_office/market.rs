@@ -730,7 +730,7 @@ pub(crate) fn offer(w: &mut World, e: Employer, r: Role, prestige: f64, rank: us
     let need = || format!("they need {} and your name came up", crate::text::with_article(r.name()));
     why.push(match r {
         Role::HeadCoach => "they want your plan for the program".into(),
-        Role::PositionCoach(g) if w.coaches[c.coach].teaching(g) >= 13.0 => {
+        Role::PositionCoach(g) if y.development >= 13.0 => {
             let name = g.name();
             format!("they like how you teach {}{name}", if name.ends_with(" line") { "the " } else { "" })
         }
