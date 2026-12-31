@@ -164,7 +164,7 @@ pub fn picture(w: &World, id: u32, opening: &[String]) -> Picture {
     // reasons each way.
     let captain = folk::person(w, id)
         .zip(folk::Team::seat(w))
-        .is_some_and(|(i, t)| afm_engine::world::folk::takeover::captains_of(w, t).contains(&i));
+        .is_some_and(|(i, t)| afm_engine::world::folk::captain::is_captain(w, t, i));
     if captain && !hand {
         sit.push("You're a captain: the room listens to you.".to_string());
     }

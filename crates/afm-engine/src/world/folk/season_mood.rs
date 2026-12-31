@@ -286,6 +286,22 @@ fn settle(w: &mut World, team: Team, room: &mut Room, roster: &[usize], to: f32,
         }
         why(p, LIVE * s.win * to as f64);
     }
+    read_again(w, team, room, roster, now, stories);
+}
+
+/// The room named its captains: its mood is read again with the men who
+/// hold it now, and its men take that in with the next game.
+pub(crate) fn reread(w: &mut World, team: Team) {
+    let mut room = take(w, team);
+    let roster = team.roster(w);
+    let now = talks::team_mood(w, team);
+    read_again(w, team, &mut room, &roster, now, 1.0);
+    w.folk.season.0.insert(team.key(), room);
+}
+
+/// The room's mood from its men's moods, over what stories put on it
+/// (`stories` of it stays). `now` is the mood it had.
+fn read_again(w: &mut World, team: Team, room: &mut Room, roster: &[usize], now: f32, stories: f32) {
     let men = &room.men;
     let role = |i: usize| {
         let p = &w.people[i];
