@@ -10,8 +10,8 @@ use std::collections::{HashMap, HashSet};
 use afm_engine::positions::Position;
 use afm_engine::world::World;
 use afm_engine::world::pro::scouts::Role;
-use afm_engine::world::scouting::file::{Evidence, PROFESSIONALISM, TEMPER, TraitRead};
-use afm_engine::world::scouting::{self as sc, Kind, board, jobs, live, readers};
+use afm_engine::world::scouting::file::{Evidence, PROFESSIONALISM, TEMPER, TraitRead, worry_depth};
+use afm_engine::world::scouting::{self as sc, Kind, board, jobs, live, nature, readers};
 use serde_json::{Value, json};
 
 use super::sim::{self, DRAFT_POS};
@@ -73,12 +73,21 @@ fn asked(looks: &[Evidence], traits: &[TraitRead]) -> bool {
         || [TEMPER, PROFESSIONALISM].iter().any(|&k| traits.get(k).is_some_and(|t| t.seen))
 }
 
-/// The card's character line, from the board's read of him. A worry shows
-/// however the club came by it, since the board docks him for it.
-fn character_word(risk: Option<f32>, asked: bool) -> &'static str {
+/// Whether your staff noticed anything on the worrying side, of what the
+/// card shows under the character line: a trait they flagged (his work in the
+/// week among them), or how he plays without the ball.
+fn noticed(traits: &[TraitRead], without_ball: i8) -> bool {
+    without_ball < 0 || traits.iter().enumerate().any(|(k, t)| t.seen && worry_depth(k, t.centre).is_some())
+}
+
+/// The card's character line: the board's read of him and your staff's notes
+/// under it, so the two can't disagree. A worry shows however the club came by
+/// it.
+fn character_word(risk: Option<f32>, asked: bool, noticed: bool) -> &'static str {
     match risk {
         Some(r) if r >= 1.0 => "Concern",
         Some(r) if r >= 0.5 => "Some questions",
+        _ if noticed => "Some questions",
         Some(_) if asked => "No concerns",
         _ => "Not read yet",
     }
@@ -173,8 +182,11 @@ pub fn view(w: &World) -> Reply {
         r["fit"] = json!(gone.is_none() && top3.contains(p.player.position.name()));
         r["flags"] = json!(flags);
         r["serve"] = json!(serve);
-        let looked = file.as_ref().is_some_and(|(_, looks, f)| asked(looks, &f.traits));
-        r["character"] = json!(character_word(character, looked));
+        let (looked, flagged) = file.as_ref().map_or((false, false), |(rds, looks, f)| {
+            let lines = nature::read(w, p, readers::staff_key(staff), rds, looks, f);
+            (asked(looks, &f.traits), noticed(&f.traits, lines.ball.tone))
+        });
+        r["character"] = json!(character_word(character, looked, flagged));
         // The job your staff graded him for in your scheme.
         r["job"] = json!(mine.and_then(|b| b.role.get(&i)).map(|j| j.words()));
         r["there"] = json!(th.map(|x| (x * 100.0).round()));
@@ -312,10 +324,31 @@ mod tests {
         told[TEMPER].seen = true;
         assert!(asked(&film, &told), "a background check or a call told you");
 
-        assert_eq!(character_word(Some(0.0), false), "Not read yet");
-        assert_eq!(character_word(Some(0.0), true), "No concerns");
-        assert_eq!(character_word(Some(0.7), false), "Some questions", "the board docks him for it");
-        assert_eq!(character_word(Some(1.2), true), "Concern");
-        assert_eq!(character_word(None, true), "Not read yet");
+        assert_eq!(character_word(Some(0.0), false, false), "Not read yet");
+        assert_eq!(character_word(Some(0.0), true, false), "No concerns");
+        assert_eq!(character_word(Some(0.7), false, false), "Some questions", "the board docks him for it");
+        assert_eq!(character_word(Some(1.2), true, false), "Concern");
+        assert_eq!(character_word(None, true, false), "Not read yet");
+    }
+
+    #[test]
+    fn a_clean_word_never_sits_over_a_flagged_note() {
+        let read = |k: usize, centre: f64| {
+            let mut t = vec![TraitRead::default(); 13];
+            t[k].seen = true;
+            t[k].centre = centre;
+            t
+        };
+        assert!(noticed(&read(TEMPER, 14.0), 0), "a short fuse");
+        assert!(noticed(&read(2, 6.0), 0), "shies from the fight");
+        assert!(!noticed(&read(TEMPER, 10.0), 0), "can flare up is no worry");
+        assert!(!noticed(&read(2, 10.0), 1), "competes is no worry");
+        assert!(noticed(&read(2, 10.0), -1), "eases off without the ball");
+        assert!(!noticed(&vec![TraitRead::default(); 13], 0), "nothing read");
+
+        assert_eq!(character_word(Some(0.0), true, true), "Some questions");
+        assert_eq!(character_word(Some(0.0), false, true), "Some questions", "film alone can flag him");
+        assert_eq!(character_word(None, false, true), "Some questions");
+        assert_eq!(character_word(Some(1.2), true, true), "Concern");
     }
 }
