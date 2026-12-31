@@ -1003,7 +1003,7 @@ impl Coach {
         }
         let speed = if head { 1.0 } else { 0.5 };
         // What the results say he is.
-        let shown = seen.up(self.ability.head_coach_value() + 12.0 * vs_expectation);
+        let shown = seen.up(self.measured().head_coach_value() + 12.0 * vs_expectation);
         self.reputation += speed * 0.3 * (shown - self.reputation);
         self.reputation -= speed * 0.6 * locker_room * seen.shows;
         self.reputation = clamp(self.reputation, 1.0, 20.0);
@@ -1030,7 +1030,7 @@ impl Coach {
         if self.recent.len() > 6 {
             self.recent.remove(0);
         }
-        let shown = seen.up(self.ability.head_coach_value() + 12.0 * vs_expectation);
+        let shown = seen.up(self.measured().head_coach_value() + 12.0 * vs_expectation);
         self.reputation = clamp(self.reputation + 0.5 * 0.3 * (shown - self.reputation), 1.0, 20.0);
     }
 

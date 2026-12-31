@@ -169,7 +169,9 @@ fn a_position_coach_up_for_coordinator_measures_himself_in_that_job() {
     assert_eq!((r.role, r.level), (Role::OffensiveCoordinator, Level::College(Division::FBS)));
     let fs: Vec<usize> = r.gaps.iter().map(|x| x.0).collect();
     let Some(Role::PositionCoach(g)) = w.coaches[c].job.map(|j| j.role) else { unreachable!() };
-    assert!(fs.contains(&8) && fs.contains(&10) && fs.contains(&(g as usize)), "scheme, calls and his room: {fs:?}");
+    for a in [Attr::Scheme, Attr::Adjustments, Attr::Development] {
+        assert!(fs.contains(&(a as usize)), "{a:?}: {fs:?}");
+    }
     assert!(r.firsts.contains(&oc::First::Coordinator), "{:?}", r.firsts);
     let card = oc::words(&w, Them::Coach(c)).join(" | ");
     assert!(card.contains("this job would be new to you: you've never been a coordinator"), "{card}");
@@ -184,11 +186,10 @@ fn a_position_coach_up_for_coordinator_measures_himself_in_that_job() {
     let football = knowing::knows(&w, Them::Coach(c), Topic::Football, None);
     let words = |v: &[Known]| v.iter().map(|k| k.words.clone()).collect::<Vec<_>>();
     assert_eq!(words(&football), words(&said), "{football:?}");
-    // The typical man he reads himself against is the coordinators': his
-    // room's teaching reads the room's coaches.
-    let oc_men = oc::typical(&w, Role::OffensiveCoordinator, r.level, &[8, g as usize]);
-    let room_men = oc::typical(&w, Role::PositionCoach(g), r.level, &[g as usize]);
-    assert_eq!(oc_men[1], room_men[0]);
+    // The typical man he reads himself against is the coordinators', not the
+    // men who coach a room like his.
+    let men = |role: Role| oc::typical(&w, role, r.level, &fs);
+    assert_ne!(men(Role::OffensiveCoordinator), men(Role::PositionCoach(g)));
 }
 
 #[test]
