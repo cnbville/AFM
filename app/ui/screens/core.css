@@ -5,12 +5,41 @@
    news, the calendar, brackets, history and settings. Everything reads
    Showtime's tokens, so the light theme follows by itself. */
 
-/* ---------- the top bar: the trail gives way, the date never wraps ---------- */
-.topbar .crumb { flex: 1; min-width: 0; }
+/* ---------- the top bar: the page's name stays, the rest gives way ----------
+   In this order: the search box, the next event's line, the steps behind
+   the page. The name is cut only when nothing else is left to give. The
+   huge shrink numbers are that order: each takes all of a squeeze until it
+   reaches its floor. */
+.topbar .crumb { flex: 0 1 auto; min-width: 0; display: flex; align-items: baseline; margin-right: auto; }
+.crumb .steps { flex: 0 1000000 auto; min-width: 22px; overflow: hidden; text-overflow: ellipsis; }
+.crumb > .sep { flex: none; }
+.crumb b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .crumb .sep { margin: 0 7px; opacity: .55; }
-.topbar .search { margin-left: 0; }
+.topbar .search { margin-left: 0; flex: 0 1000000000 270px; min-width: 172px; }
+.topbar .search input { box-sizing: border-box; width: 100%; padding-right: 44px; }
+.datebox { flex: 0 1000000 auto; min-width: 150px; }
 .datebox, .datebox small { white-space: nowrap; }
 .datebox small { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+/* A small window: search folds to its icon (a click or ⌘K opens it). */
+@media (max-width: 1160px) {
+  .topbar .search { flex: none; min-width: 0; width: 34px; height: 34px; }
+  .topbar .search input { height: 34px; padding: 0; color: transparent; cursor: pointer; }
+  .topbar .search input::placeholder { color: transparent; }
+  .topbar .search .sicon { display: grid; place-items: center; position: absolute; inset: 0; color: var(--fg2); pointer-events: none; }
+  .topbar .search .sicon svg { width: 16px; height: 16px; }
+  .topbar .search kbd { display: none; }
+}
+@media (max-width: 1080px) {
+  .topbar { gap: 8px; padding: 0 12px; }
+  .topbar .continue { padding-left: 14px; padding-right: 14px; }
+  .topbar .datebox { min-width: 140px; }
+}
+/* Smaller still: the day over its hour, without the next event. */
+@media (max-width: 960px) {
+  .topbar .datebox { flex: none; min-width: 0; max-width: 96px; }
+  .topbar .datebox b { white-space: normal; }
+  .topbar .datebox small { display: none; }
+}
 
 /* ---------- must-answer items pinned under Continue (S10) ---------- */
 .pinned { padding: 10px 26px 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
