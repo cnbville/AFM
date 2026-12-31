@@ -188,6 +188,12 @@ impl Team {
         if n > 0 { sum / n as f64 } else { 0.0 }
     }
 
+    /// The club's places at a position with nobody in them.
+    fn empty_places(&self, pos: Position) -> f64 {
+        let held = self.depth[pos.index()].iter().filter(|m| m.on_roster()).count();
+        (places_kept(pos) - held as f64).max(0.0)
+    }
+
     /// How many of the club's places at a position it has to fill in a year:
     /// those that stand empty, and the chance each man holding one is gone
     /// ([`leave_chance`]).
@@ -196,8 +202,8 @@ impl Team {
         let held = self.roster_ratings(pos);
         // A place half the clubs keep counts half.
         let counts = |k: usize| (places - k as f64).clamp(0.0, 1.0);
-        let empty = (places - held.len() as f64).max(0.0);
-        empty + held.iter().enumerate().map(|(k, &(_, age))| counts(k) * leave_chance(pos, age as f64)).sum::<f64>()
+        self.empty_places(pos)
+            + held.iter().enumerate().map(|(k, &(_, age))| counts(k) * leave_chance(pos, age as f64)).sum::<f64>()
     }
 
     /// Weakest starter at a position (the spot a team most wants to fill): his rating and age.
@@ -212,8 +218,35 @@ impl Team {
 /// they have to fill ([`Team::openings`]), kickers, punters and long snappers
 /// left out (a draft takes them on a scale of their own).
 pub fn demand(teams: &[Team]) -> [f64; POSITION_COUNT] {
-    let mut out = Position::ALL
-        .map(|pos| if pos.is_specialist() { 0.0 } else { teams.iter().map(|t| t.openings(pos)).sum::<f64>() });
+    demand_past(teams, &[])
+}
+
+/// [`demand`] with the men on no club's books counted, each as (position,
+/// rating, age). A place that stands empty in the spring is no job for the
+/// draft while a man who can hold it is on the market: clubs carry eight
+/// receivers and five corners into April with corners enough unsigned, and
+/// counted as a whole job each, the empty corner's places took the draft from
+/// receivers. The best free men fill the empty places, those at least as good
+/// as the middle club's last man there, and a place one of them fills opens
+/// as often as one a club's own man holds ([`leave_chance`]; proposed, not
+/// confirmed: he may be gone sooner).
+pub fn demand_past(teams: &[Team], free: &[(Position, f64, u32)]) -> [f64; POSITION_COUNT] {
+    let lines = if free.is_empty() { Vec::new() } else { depth_lines(teams) };
+    let mut out = Position::ALL.map(|pos| {
+        if pos.is_specialist() {
+            return 0.0;
+        }
+        let open = teams.iter().map(|t| t.openings(pos)).sum::<f64>();
+        let empty = teams.iter().map(|t| t.empty_places(pos)).sum::<f64>();
+        let line = lines.get(pos.index()).and_then(|l| l.last()).copied().unwrap_or(f64::MAX);
+        let mut men: Vec<(f64, u32)> = free.iter().filter(|m| m.0 == pos && m.1 >= line).map(|m| (m.1, m.2)).collect();
+        men.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
+        open - men
+            .iter()
+            .enumerate()
+            .map(|(k, &(_, age))| (empty - k as f64).clamp(0.0, 1.0) * (1.0 - leave_chance(pos, age as f64)))
+            .sum::<f64>()
+    });
     let all: f64 = out.iter().sum();
     if all > 0.0 {
         out.iter_mut().for_each(|x| *x /= all);

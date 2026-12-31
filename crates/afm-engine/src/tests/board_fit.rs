@@ -4,8 +4,8 @@
 //! edge rusher apart. Your department's looks stay in your file.
 
 use super::legacy::seat;
-use crate::level_rating::PositionAligner;
 use crate::positions::Position;
+use crate::world::draft_scale::DraftScale;
 use crate::world::pro::office::Power;
 use crate::world::pro::scouts::{self, GM, HC, Look, LookKind};
 use crate::world::scouting::readers::{self, Staff};
@@ -53,8 +53,8 @@ fn edge() -> (World, usize, usize, usize, usize) {
 
 fn board(w: &World, t: usize, i: usize) -> scouts::Board {
     let pos = w.people[i].player.position;
-    let align = PositionAligner::for_draft(&[(pos, 60.0)], 1, &crate::league::demand(&w.nfl), 1);
-    scouts::board_for(w, t, &[(i, 60.0)], &align)
+    let scale = DraftScale::on(&[(pos, 60.0)], 1, 1, &crate::league::demand(&w.nfl));
+    scouts::board_for(w, t, &[(i, 60.0)], &scale)
 }
 
 fn fit_read(w: &World, t: usize, i: usize) -> f64 {

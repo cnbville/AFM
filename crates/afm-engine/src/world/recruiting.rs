@@ -1673,7 +1673,7 @@ impl DraftRun {
 /// Sets the draft up: the class moves to its pro positions, the pool in
 /// public order, the slots with their owners, and every club's board.
 pub(crate) fn draft_begin(w: &mut World) -> DraftRun {
-    let demand = crate::league::demand(&w.nfl);
+    let demand = super::pro::demand(w);
     draft_begin_on(w, Some(&demand))
 }
 
@@ -1763,7 +1763,7 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
     pool.sort_by(|a, b| b.1.same_cmp(&a.1));
     // Each club picks from its own board, read from its own scouts' files
     // (section 7, topic 9); the public grade only fills in what it barely saw.
-    let mut boards = super::pro::scouts::boards(w, &pool, &scale.align);
+    let mut boards = super::pro::scouts::boards(w, &pool, &scale);
     super::scouting::predraft::on_boards(w, &board, &mut boards);
     // The public's order prices each position and the spring's news on him
     // (his workout, his medicals), as its boards did all spring.
