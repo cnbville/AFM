@@ -316,7 +316,7 @@ fn a_search_waits_for_the_man_the_law_holds() {
     w.recording = true;
     sign(&mut w);
     let mine = w.seat.and_then(|s| s.program).unwrap();
-    let open: Vec<usize> = fbs.iter().copied().filter(|&p| p != mine).take(12).collect();
+    let open: Vec<usize> = fbs.iter().copied().filter(|&p| p != mine).take(30).collect();
     for &p in &open {
         let c = w.programs[p].head_coach.unwrap();
         w.coaches[c].retired = true;

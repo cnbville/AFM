@@ -394,21 +394,31 @@ fn just_under_no_yards_reads_as_none() {
 #[test]
 fn he_asks_as_often_as_his_hand_is_in_it() {
     for (role, side) in [(OC, 0), (DC, 1)] {
-        let (w, _, n) = week(role);
+        let (mut w, _, n) = week(role);
         let team = plans::our_team(&w).expect("a team");
         let mut hcs: Vec<usize> = w.programs.iter().filter_map(|p| p.head_coach).collect();
         hcs.sort_by(|&a, &b| w.coaches[a].style().mould.same_cmp(&w.coaches[b].style().mould));
-        let share = |hcs: &[usize]| {
-            let weeks = (0..4).flat_map(|k| hcs.iter().map(move |&hc| (hc, n.date.add(7 * k))));
-            let asks = weeks.clone().filter(|&(hc, date)| {
-                side_plan::sees(&w, &team, &plans::Next { date, due: date, ..n }, side, hc)
-                    .first()
-                    .is_some_and(|x| x.over >= 0.0)
-            });
-            asks.count() as f64 / weeks.count() as f64
+        // Four games in each of eight worlds: every head coach looks at the
+        // same plan for a game, so a few games alone measure those plans.
+        let mut share = |hcs: &[usize]| {
+            let (mut asks, mut weeks) = (0, 0);
+            for seed in 1..=8 {
+                w.options.seed = seed;
+                for date in (0..4).map(|k| n.date.add(7 * k)) {
+                    let next = plans::Next { date, due: date, ..n };
+                    for &hc in hcs {
+                        weeks += 1;
+                        asks += usize::from(
+                            side_plan::sees(&w, &team, &next, side, hc).first().is_some_and(|x| x.over >= 0.0),
+                        );
+                    }
+                }
+            }
+            asks as f64 / weeks as f64
         };
         let fifth = hcs.len() / 5;
         let (off, on) = (share(&hcs[..fifth]), share(&hcs[hcs.len() - fifth..]));
+        println!("side {side}: {off:.2} and {on:.2}");
         assert!((0.12..0.34).contains(&off) && (0.52..0.8).contains(&on), "side {side}: {off:.2} and {on:.2}");
     }
 }

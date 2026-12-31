@@ -55,7 +55,7 @@ pub enum Progress {
 /// `REPEAT_TOP` at 20, even steps on a log scale between. A coach who's good
 /// with people can ask twice without annoying him.
 pub fn repeat_wear(relationships: f32) -> f32 {
-    let r = relationships.clamp(1.0, 20.0);
+    let r = relationships.clamp(1.0, 25.0);
     if r >= REPEAT_MID {
         REPEAT_TOP.same_powf((r - REPEAT_MID) / (20.0 - REPEAT_MID))
     } else {
@@ -66,7 +66,7 @@ pub fn repeat_wear(relationships: f32) -> f32 {
 /// Your Relationships rating (1-20): your coach's in the world, 10 with no
 /// career.
 pub fn your_relationships(w: &World) -> f32 {
-    w.your_ability().map_or(10.0, |a| a.relationships) as f32
+    w.your_measured().map_or(10.0, |a| a.relationships) as f32
 }
 
 /// How a talk heats him up and wears him down (lane N1's to size).

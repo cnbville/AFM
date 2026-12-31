@@ -92,6 +92,8 @@ fn a_staff_that_goes_around_the_cap_pays_what_nil_go_refused() {
     let v = acts(&w, RuleId::CapEvasion, j);
     assert!(!v.is_empty() && v.len() < men.len(), "{} of {} men", v.len(), men.len());
     let (n, head) = (v.len(), w.programs[j].head_coach.unwrap());
+    let at: Vec<u32> =
+        v.iter().map(|&a| w.infractions.acts.iter().position(|x| std::ptr::eq(x, a)).unwrap() as u32).collect();
     let paid: Vec<u32> = v.iter().map(|a| if let Some(Party::Player(id)) = a.other { id } else { 0 }).collect();
     for a in &v {
         assert_eq!(a.by, Party::Aide(Org::Program(j), Aide::Recruiting));
@@ -110,7 +112,7 @@ fn a_staff_that_goes_around_the_cap_pays_what_nil_go_refused() {
     assert_eq!(acts(&w, RuleId::CapEvasion, j).len(), n);
     // It is the Commission's, and it takes the school most of a year.
     for k in 0..200 {
-        knowers::lead(&mut w, k % n as u32, Channel::Paper, None);
+        knowers::lead(&mut w, at[k % n], Channel::Paper, None);
         case::day(&mut w);
         if let Some(c) = w.infractions.cases.iter().find(|c| c.forum == Forum::Rules(Body::Commission)) {
             let next = c.steps.as_ref().unwrap().next;

@@ -19,13 +19,10 @@ pub(super) fn nfl_world() -> (World, usize) {
         .filter(|&t| crate::world::franchise::active_in(&w, t, w.year))
         .max_by_key(|&t| w.clubs[t].roster.len())
         .unwrap();
-    let teaching = vec![12.0; crate::world::coach::GROUP_COUNT];
     let you: You = serde_json::from_value(serde_json::json!({
         "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 60.0,
-        "teaching": teaching, "scheme": 12.0, "game_management": 12.0,
-        "motivation": 12.0, "discipline": 12.0, "recruiting": 12.0, "network": 12.0, "relationships": 12.0,
-        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 },
-        "yours": { "play_calling": 12.0, "adaptation": 12.0, "evaluation": 12.0, "negotiating": 12.0 }
+        "ability": crate::world::ten::Ability::all(12.0), "contacts": 12.0,
+        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 }
     }))
     .unwrap();
     w.start_career(&you, Job::Nfl(t), 7);
@@ -148,7 +145,9 @@ fn the_agents_number_moves_with_what_his_client_wants_besides_money() {
     };
     let ideal = pro::market::ideal(&w, i, w.today);
     let greed = pro::market::goals(&w, i).greed;
-    let plain = ideal.apy * (1.02 + 0.06 * greed);
+    // Your Negotiation comes off the number he opens at.
+    let price = crate::world::ten::sizes::price(nfl::negotiating(&w));
+    let plain = ideal.apy * (1.02 + 0.06 * greed) * price;
     let moved = (plain * f).max(min);
     // Agents talk in round numbers: a quarter million, or $25,000 under $2M.
     assert!((moved - plain).abs() > 130_000.0, "a want that moves his number past the rounding: {f}");

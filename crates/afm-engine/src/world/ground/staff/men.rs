@@ -137,13 +137,13 @@ pub fn mood(w: &World, prog: usize, man: usize) -> Mood {
 /// outworks. Cut points proposed, not confirmed.
 pub fn style(w: &World, man: usize) -> (&'static str, String) {
     let Some(c) = w.coaches.get(man) else { return ("grinder", String::new()) };
-    let ab = c.ability();
+    let ab = c.measured();
     let mk = people::makeup(w, Who::Coach(man as u32));
     if mk.straight <= 8.0 && ab.relationships >= 11.0 {
         ("salesman", "he sells hard, and his claims to families are his to keep or break".into())
     } else if mk.straight >= 14.0 {
         ("straight shooter", "families believe what he says, and he says what he sees".into())
-    } else if ab.recruiting >= 14.0 && c.personality.ambition >= 12.0 {
+    } else if ab.recruiting() >= 14.0 && c.personality.ambition >= 12.0 {
         ("closer", "he gets the yes in the living room".into())
     } else {
         ("grinder", "he wins on miles and visits".into())

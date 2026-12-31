@@ -198,17 +198,23 @@ fn he_answers_another_schools_date_by_the_rule_he_answers_yours() {
 #[test]
 fn your_date_before_his_official_visit_with_you_comes_early() {
     let (mut w, mine) = seat();
-    let i = open(&w)[0];
-    let id = w.people[i].player.id;
-    w.people[i].cal.commit_timing = Some(CommitTiming::Late);
-    let x = date(&w, i, mine, w.today.add(8), Ends::Place);
-    w.deadlines.put(x);
-    let read = |w: &World| yours::weigh(w, i, yours::open(w, id).unwrap()).unwrap();
-    let before = read(&w);
+    let read = |w: &World, i: usize| yours::weigh(w, i, yours::open(w, w.people[i].player.id).unwrap()).unwrap();
+    // A man your date asks something of: one who needs nothing more from you
+    // needs no less for a visit.
+    let i = open(&w)
+        .into_iter()
+        .find(|&i| {
+            w.people[i].cal.commit_timing = Some(CommitTiming::Late);
+            let x = date(&w, i, mine, w.today.add(8), Ends::Place);
+            w.deadlines.put(x);
+            read(&w, i).need > 0.0
+        })
+        .expect("a man who weighs it");
+    let before = read(&w, i);
     assert!(before.push.early > 0.0, "weeks before his own day, and he hasn't been here");
     let day = w.today;
     w.people[i].cal.visits.push((mine, day, Visit::Official));
-    let after = read(&w);
+    let after = read(&w, i);
     assert!(after.push.early == 0.0 && after.need < before.need, "{} {}", after.need, before.need);
 }
 

@@ -3338,8 +3338,8 @@ pub(crate) fn expect_parts(w: &World, s: &Scene, code: u32) -> Option<Expected> 
 /// (`expect`; `stay_seen`).
 pub(crate) fn staff_eye(w: &World, i: usize) -> (f32, Option<usize>) {
     let adviser = position_coach_now(w, i);
-    let rel = adviser.map_or(9.0, |c| w.coaches[c].ability().relationships) as f32;
-    let you = w.your_ability().map_or(10.0, |a| a.relationships) as f32;
+    let rel = adviser.map_or(9.0, |c| w.coaches[c].measured().relationships) as f32;
+    let you = w.your_measured().map_or(10.0, |a| a.relationships) as f32;
     let known = w.folk.mine.since.map_or(0, |d| d.days_to(w.today)) as f32 / 180.0;
     let q = (0.45 * rel / 20.0 + 0.35 * you / 20.0 + 0.2 * known.min(1.0)).clamp(0.1, 1.0);
     (q, adviser)
@@ -3807,7 +3807,7 @@ pub(crate) fn read_tell(w: &World, i: usize, sign: i32) -> Option<String> {
 /// How sharp your read of people is: your relationships rating and how
 /// long you've known them (0 to about 1.2; under 0.45 is a weak read).
 pub(crate) fn sharpness(w: &World) -> f64 {
-    let you = w.your_ability().map_or(10.0, |a| a.relationships);
+    let you = w.your_measured().map_or(10.0, |a| a.relationships);
     let known = w.folk.mine.since.map_or(0, |d| d.days_to(w.today)) as f64 / 120.0;
     you / 20.0 + 0.2 * known.min(1.0)
 }
@@ -3907,6 +3907,7 @@ fn one_on_one_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
         super::persona::Them::Player(w.people[i].player.id),
         super::persona::manner::Manner::of_talk(t),
     );
+    let dt = crate::world::ten::trust_won(w, dt);
     s.f[0] += dt;
     s.f[1] += dm;
     let p = &mut w.people[i];
@@ -5035,6 +5036,7 @@ fn answer_question(w: &mut World, s: &mut Scene, i: usize, a: Answer, picked: &P
         s.c |= used_bit(m);
     }
     let (dt, dm) = answer_landing(w, i, a, subject, rest, s.id as u64 ^ (s.step as u64) << 8);
+    let dt = crate::world::ten::trust_won(w, dt);
     s.f[0] += dt;
     s.f[1] += dm;
     let p = &mut w.people[i];
@@ -5883,6 +5885,7 @@ fn parent_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     }
     let said = scene::bank_line(w, s, 2, key, &spk, &f, line);
     s.them(parent_word(w, i), said, None);
+    let dtrust = crate::world::ten::trust_won(w, dtrust);
     let p = &mut w.people[i];
     p.trust = (p.trust + dtrust).clamp(0.0, 1.0);
     if above && let Some(team) = s.team {
@@ -6054,7 +6057,7 @@ pub(crate) fn hand_one(w: &World, s: &Scene) -> Option<HandOne> {
     let adviser = position_coach_now(w, i);
     let by = cover_words(covering(w, adviser)).1;
     let rel = adviser.and_then(|c| crate::world::staff_read::coach_read(w, c, "relationships"));
-    let (lo, hi) = rel.map_or((9.0, 9.0), |r| (r.0 as f64, r.1 as f64));
+    let (lo, hi) = crate::world::staff_read::ends(crate::world::ten::Attr::Relationships, rel).unwrap_or((9.0, 9.0));
     let floor = if super::calm::waits(w) { 0.0 } else { f32::MIN };
     let (a, b) = (hand_step(lo).max(floor), hand_step(hi).max(floor));
     Some(HandOne {
@@ -6107,7 +6110,7 @@ pub(crate) fn hold_one(w: &World, s: &Scene) -> Option<HoldOne> {
 /// follow-up it read the last row of his `college_staff`, last season's
 /// coach (a transfer's old school's; nobody for a freshman).
 fn position_coach_rel(w: &World, i: usize) -> f64 {
-    position_coach_now(w, i).map_or(9.0, |c| w.coaches[c].ability().relationships)
+    position_coach_now(w, i).map_or(9.0, |c| w.coaches[c].measured().relationships)
 }
 
 /// The man covering an empty position coach's seat, when he isn't a

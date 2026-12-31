@@ -510,7 +510,7 @@ All in `world/recruiting.rs`, `run_signing_stage` (the board per position):
 `world/staff_read.rs` (for coaches and support staff, not players):
 
 - Each rating shows as a 1-20 range: half = 0.75 + 2.6 / (1 + 0.6 × evidence); centre = truth + your fixed lean × half × 0.6 (`read`, `lean`).
-- Evidence = what you knew on day one (0.4 if kept on; else 1.5 × network warmth + 0.6 if interviewed) + rate × years with you × room size (teaching only) (`evidence`, `members`). Rates per season: his group's teaching 1.0 (0.6 for a head coach or coordinator), calling 1.2, scheme 1.0 for a head coach or coordinator (0.35 for a position coach), game management 1.0 for a head coach (0.6 for a coordinator), motivation, discipline and relationships 0.7, recruiting 0.8, network 0.5 (`coach_facets`).
+- Evidence = what you knew on day one (0.4 if kept on; else 1.5 × network warmth + 0.6 if interviewed) + rate × years with you × room size (teaching only) (`evidence`, `members`). Rates per season, by his ten attributes: Player Development 1.0 (0.6 for a head coach or coordinator), Scheme 1.2 for the man who calls plays, 1.0 for another head coach or coordinator, 0.35 for a position coach, Preparation 0.7 (0.35 for a position coach), Adjustments 0.8 for a play caller, Game Management 1.0 for a head coach (0.6 for a coordinator), Leadership, Discipline and Relationships 0.7, Evaluation 0.6 at a college and 0.4 elsewhere, Negotiation 0.5 at a college; what his job never shows says why (`coach_facets`).
 - Words: width ≤2 sure, 3 fairly sure, 4-5 not sure, wider too early (`sure_words`). Other teams' staffs stay reputation only.
 
 ## Opponent film

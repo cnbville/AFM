@@ -763,7 +763,7 @@ fn decides(w: &World, team: Team, i: usize, sev: i32, police: bool) -> u8 {
         return 0;
     }
     let id = w.people[i].player.id;
-    let disc = team.head_coach(w).filter(|&c| c < w.coaches.len()).map_or(10.0, |c| w.coaches[c].ability().discipline);
+    let disc = team.head_coach(w).filter(|&c| c < w.coaches.len()).map_or(10.0, |c| w.coaches[c].measured().discipline);
     let key = 0xCA97_0001 ^ (w.today.0 as u64) << 8;
     if folk::roll(w, key, id as u64) >= chance(sev, police, disc, rules::is_star(w, i)) {
         return 0;

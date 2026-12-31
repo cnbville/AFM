@@ -6,42 +6,11 @@
 //! puts on his page, in words. No number reaches the writer.
 
 use afm_engine::world::World;
-use afm_engine::world::coach::{Group, Role};
 use afm_engine::world::folk::coach_look::{self, AMBITION, FACETS};
 use afm_engine::world::folk::scene::{Kind, Scene};
 use afm_engine::world::folk::staffing;
 
 use crate::live_talk::card::Card;
-
-/// The reads each question puts on his page: the same facets as
-/// `staffing::interview_facets` (60, his scheme and his teaching for the
-/// role; 61, relationships and discipline; 62, recruiting and network; 63,
-/// ambition). A test holds the two together.
-pub fn facets(code: u32, role: Role) -> Vec<usize> {
-    match code {
-        60 => {
-            let mut v = vec![8];
-            match role {
-                Role::PositionCoach(g) => v.push(g as usize),
-                Role::OffensiveCoordinator | Role::DefensiveCoordinator => {
-                    let off = role == Role::OffensiveCoordinator;
-                    v.extend(
-                        Group::ALL
-                            .iter()
-                            .filter(|g| g.offense() == off && **g != Group::Specialists)
-                            .map(|g| *g as usize),
-                    );
-                }
-                Role::HeadCoach => {}
-            }
-            v
-        }
-        61 => vec![13, 12],
-        62 => vec![14, 15],
-        63 => vec![AMBITION],
-        _ => Vec::new(),
-    }
-}
 
 /// What your read of him shows for one facet, in words: the page's range,
 /// told the way a staff member would say it. Proposed, not confirmed: a
@@ -52,7 +21,7 @@ pub fn facets(code: u32, role: Role) -> Vec<usize> {
 pub fn read_words(w: &World, c: usize, f: usize) -> String {
     let (lo, hi) = coach_look::read(w, c, f);
     let mid = (f32::from(lo) + f32::from(hi)) / 2.0;
-    let name = if f == AMBITION { "Ambition" } else { FACETS.get(f).map_or("His work", |x| x.1) };
+    let name = if f == AMBITION { "Ambition" } else { FACETS.get(f).map_or("His work", |a| a.name()) };
     let words = if hi.saturating_sub(lo) >= 9 {
         "still hard to read"
     } else if f == AMBITION {
@@ -87,7 +56,7 @@ pub fn writer(w: &World, s: &Scene, code: u32, card: &mut Card) {
     if c >= w.coaches.len() {
         return;
     }
-    for f in facets(code, staffing::role_from(s.b)) {
+    for f in staffing::interview_facets(code) {
         card.released.push(read_words(w, c, f));
     }
 }

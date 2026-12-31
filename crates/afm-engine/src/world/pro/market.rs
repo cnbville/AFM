@@ -1224,7 +1224,8 @@ pub fn lowest(w: &World, i: usize, t: usize, ideal: &Ideal, own: bool) -> f64 {
 pub fn lowest_with(w: &World, i: usize, t: usize, ideal: &Ideal, own: bool, extra: f64) -> f64 {
     let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
     let d = (discount(w, i, t, own).total + extra).clamp(0.0, FLOOR_MAX);
-    (market_apy(w, i, ideal) * (1.0 - d)).max(money::minimum(w.year, credited))
+    // Your Negotiation: he signs with you for less (`ten::said_pro`).
+    (market_apy(w, i, ideal) * (1.0 - d) / super::super::ten::said_pro(w, t)).max(money::minimum(w.year, credited))
 }
 
 /// How close an offer comes to his ideal, 0 to about 1.1: each part met
@@ -1247,7 +1248,8 @@ pub(crate) fn raw_score(w: &World, i: usize, o: &Offer, ideal: &Ideal, own: Opti
     let year = w.year;
     let g = goals(w, i);
     let p = &w.people[i];
-    let take = o.apy * (1.0 - state_tax(w, o.team, year)) / (ideal.apy * 0.95).max(1.0);
+    let take = o.apy * super::super::ten::said_pro(w, o.team) * (1.0 - state_tax(w, o.team, year))
+        / (ideal.apy * 0.95).max(1.0);
     let money_q = take.min(1.2);
     let gtd_q = if ideal.gtd < 0.05 { 1.0 } else { (o.gtd / ideal.gtd).min(1.2) };
     let years_q = 1.0 - 0.12 * (o.years as f64 - ideal.years as f64).abs();
@@ -1287,6 +1289,8 @@ pub(crate) fn raw_score(w: &World, i: usize, o: &Offer, ideal: &Ideal, own: Opti
     if !w.folk.backchannel.first.is_empty() && super::super::folk::backchannel::first_word(w, i, o.team) {
         s *= 1.02;
     }
+    // The Headhunter's First Call.
+    s *= 1.0 + super::super::ten::headhunter::offer_lean(w, i, o.team);
     (s, gtd_q < 0.75 && g.security > 0.5)
 }
 
@@ -1770,6 +1774,7 @@ fn lay_out(w: &World, i: usize, o: &Offer, start: i32, extends: Option<(i32, f64
 /// Signs a negotiated deal.
 pub(crate) fn sign_offer(w: &mut World, i: usize, o: &Offer, d: Date, kind: money::Kind, why: &str) {
     let year = w.year;
+    super::super::ten::headhunter::signed(w, i, o.team);
     let terms = terms_for(w, i, o, year);
     let mut deal = money::build(o.team, kind, year, &terms);
     super::pay::in_season(w, &mut deal, d);
@@ -1959,12 +1964,12 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
                 && super::late::place_for(w, t, i, coming_in[t], limit, &cuts[t])
             {
                 let s = score(w, i, &o, &ideal, former);
-                offers.push((o, s));
+                offers.push((o, s + super::super::ten::headhunter::sways(w, i, t, s)));
             }
         }
         // Your offer, when free agency is yours (lane 10).
-        if let Some(x) = fo::nfl::seat_offer(w, i, &ideal, former) {
-            offers.push(x);
+        if let Some((o, s)) = fo::nfl::seat_offer(w, i, &ideal, former) {
+            offers.push((o, s + super::super::ten::headhunter::sways(w, i, o.team, s)));
         }
         let held = w.market.pending.iter().position(|p| p.person == i);
         let Some(&(best, s)) = offers.iter().max_by(|a, b| a.1.same_cmp(&b.1)) else {
@@ -2010,6 +2015,7 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
                 w.market.pending[k].offer = best;
                 w.market.pending[k].score = s;
                 if best.team != cur.offer.team {
+                    super::super::ten::headhunter::turned(w, i, best.team);
                     w.market.year_mut(year).swayed += 1;
                     let (from, to) = (w.nfl[cur.offer.team].name, w.nfl[best.team].name);
                     let p = &mut w.people[i];
@@ -2220,10 +2226,10 @@ fn bluff(w: &mut World, i: usize, o: Offer, ideal: &Ideal, former: Option<usize>
         return (o, score(w, i, &o, ideal, former));
     }
     w.market.year_mut(year).bluffs += 1;
-    // At your club you are the GM (people topic 15): your negotiating
+    // At your club you are the GM (people topic 15): your Negotiation
     // reads the bluff in his place.
     let yours = w.seat.filter(|s| s.nfl_team == Some(o.team)).and(w.career.as_ref());
-    let gm = yours.and_then(|c| w.coaches[c.coach].yours).map_or(w.clubs[o.team].office.gm.skill, |y| y.negotiating);
+    let gm = yours.map_or(w.clubs[o.team].office.gm.skill, |c| w.coaches[c.coach].ability.negotiation);
     let rel = w.market.agents[a].rel[o.team];
     let read = clamp(0.3 + 0.03 * (gm - 10.0) - 0.4 * rel.min(0.0) - 0.1 * rel.max(0.0), 0.05, 0.9);
     let called = key_uniform(w.options.seed as u64 ^ 0xB1F0 ^ d.0 as u64, id) < read;

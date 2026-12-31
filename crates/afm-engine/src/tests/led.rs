@@ -278,7 +278,9 @@ fn program(w: &mut World) -> (usize, usize) {
     let p = (0..w.programs.len())
         .find(|&p| {
             let q = &w.programs[p];
-            q.division == Division::FBS && q.head_coach.is_some() && q.oc.is_some() && q.dc.is_some()
+            // Whose season it is: a man hired during it sits nowhere.
+            let his = |c: usize| w.coaches[c].job.is_some_and(|j| j.first_season() <= w.dates.season);
+            q.division == Division::FBS && q.head_coach.is_some_and(his) && q.oc.is_some() && q.dc.is_some()
         })
         .expect("a staffed program");
     w.college = Some(cs);

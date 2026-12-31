@@ -699,7 +699,7 @@ fn calls(w: &mut World) {
 /// in about what you can, a cold one little).
 fn coach_work(w: &World, h: usize) -> f64 {
     let Some(c) = w.high_schools[h].coach.and_then(|c| w.coaches.get(c)) else { return 0.0 };
-    let rel = c.ability().relationships;
+    let rel = c.measured().relationships;
     let u = super::draw(w, 69, h as u64 ^ (w.year as u64) << 20);
     0.07 * clamp((rel - 5.0) / 15.0, 0.0, 1.0) * (0.4 + 0.6 * u)
 }

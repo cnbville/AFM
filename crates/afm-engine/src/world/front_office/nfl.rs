@@ -261,10 +261,10 @@ fn person(w: &World, id: u32) -> Result<usize, String> {
     super::index_of(w, id).ok_or_else(|| "No such player.".to_string())
 }
 
-/// Your negotiating, 1-20 (your general manager's skill when you have none).
+/// Your Negotiation, 1-20.
 pub fn negotiating(w: &World) -> f64 {
     let Some(c) = w.career.as_ref() else { return 10.0 };
-    w.coaches.get(c.coach).and_then(|co| co.yours).map_or(10.0, |y| y.negotiating)
+    w.coaches.get(c.coach).map_or(10.0, |co| co.ability.negotiation)
 }
 
 /// What talk a player is open to with your club today, if any.
@@ -429,7 +429,7 @@ fn offer_score(w: &World, i: usize, o: &Offer, ideal: &Ideal, own: Option<usize>
     if !visited {
         return s;
     }
-    let rel = w.career.as_ref().map_or(10.0, |c| w.coaches[c.coach].ability().relationships);
+    let rel = w.career.as_ref().map_or(10.0, |c| w.coaches[c.coach].measured().relationships);
     s * (1.0 + 0.03 * clamp((rel - 4.0) / 16.0, 0.0, 1.0))
 }
 
@@ -561,7 +561,9 @@ fn round_q(x: f64) -> f64 {
 fn agent_ask(w: &World, i: usize, kind: TalkKind, ideal: &Ideal, want: f64) -> Proposal {
     let g = market::goals(w, i);
     let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
-    let apy = round_q(ideal.apy * (1.02 + 0.06 * g.greed) * want).max(money::minimum(w.year, credited));
+    // Your Negotiation takes its part off the number he opens at too.
+    let price = crate::world::ten::sizes::price(negotiating(w));
+    let apy = round_q(ideal.apy * (1.02 + 0.06 * g.greed) * want * price).max(money::minimum(w.year, credited));
     let gtd = ((ideal.gtd + 0.03).min(0.95) * 20.0).round() / 20.0;
     // Agents write the deal as every club does (`Terms::spread_first_year`):
     // about a year's pay in year one, as a bonus over a minimum salary. On an
@@ -1356,6 +1358,49 @@ pub(crate) fn seat_offer(w: &World, i: usize, ideal: &Ideal, former: Option<usiz
     }
     let o = p.offer(t);
     Some((o, offer_score(w, i, &o, ideal, former)))
+}
+
+/// Why a free agent can't say yes to you on the spot today (the
+/// Headhunter's Not Signed Yet), or Ok: a fair offer of yours is on his
+/// table.
+pub(crate) fn spot_open(w: &World, i: usize) -> Result<(), String> {
+    if talk_open(w, i)? != TalkKind::FreeAgent {
+        return Err("He isn't a free agent.".into());
+    }
+    spot_offer(w, i).map(|_| ())
+}
+
+fn spot_offer(w: &World, i: usize) -> Result<Offer, String> {
+    let former = w.people[i].pro.as_ref().and_then(|c| c.teams.last().copied());
+    let ideal = ideal_of(w, i, TalkKind::FreeAgent);
+    let (o, _) = seat_offer(w, i, &ideal, former).ok_or("Put an offer on his table first, one that fits your cap.")?;
+    if o.apy < market::lowest(w, i, o.team, &ideal, former == Some(o.team)) {
+        return Err("Your offer is under what he can take. Raise it first.".into());
+    }
+    Ok(o)
+}
+
+/// He says yes on the spot: signed today, or the day the league year opens.
+pub(crate) fn spot_yes(w: &mut World, id: u32) -> Result<String, String> {
+    let i = person(w, id)?;
+    let offer = spot_offer(w, i)?;
+    let d = w.today;
+    let agreed = w.market.pending.iter().position(|p| p.person == i);
+    if agreed.is_some_and(|k| w.market.pending[k].offer.team != offer.team) {
+        crate::world::ten::headhunter::turned(w, i, offer.team);
+    }
+    if let Some(k) = agreed {
+        w.market.pending.remove(k);
+    }
+    let name = w.people[i].name.clone();
+    if d < w.dates.league_year.date && w.people[i].pro.as_ref().is_some_and(|c| c.team.is_some()) {
+        let until = w.dates.league_year.date;
+        // No other offer tops a yes on the spot.
+        w.market.pending.push(market::Pending { person: i, offer, score: 9.0, until, verbal: true });
+        return Ok(format!("{name} said yes on the spot. He signs the day the league year opens."));
+    }
+    pro::late::close(w, i, &offer, d, "said yes on the spot");
+    Ok(format!("{name} said yes on the spot. He signed today."))
 }
 
 /// Your answer to an offer sheet on one of your restricted players.

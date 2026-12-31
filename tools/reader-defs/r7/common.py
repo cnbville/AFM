@@ -44,5 +44,11 @@ def PCT(p, v="v"):
     return f"MAX(CASE WHEN r = CAST({p} * (n - 1) AS INTEGER) + 1 THEN {v} END)"
 
 # Head coach value from the hidden parts (world/coach.rs head_coach_value).
-HCV = """(0.3 * (SELECT AVG(value) FROM json_each(ability__teaching)) + 0.2 * ability__scheme + 0.15 * ability__game_management
-        + 0.15 * ability__motivation + 0.1 * ability__discipline + 0.1 * ability__relationships)"""
+HCV = """(0.05 * ability__evaluation + 0.075 * ability__relationships + 0.3 * ability__development + 0.125 * ability__leadership + 0.15 * ability__scheme
+        + 0.1 * ability__preparation + 0.05 * ability__adjustments + 0.1 * ability__game_management + 0.05 * ability__discipline)"""
+# What brings players in (`Ability::recruiting`: no attribute of its own).
+RECRUITS = "(0.5 * ability__relationships + 0.25 * ability__evaluation + 0.25 * ability__negotiation)"
+# How well coach `c` teaches group `k` (`Coach::teaching`: Player Development
+# and what knowing the room adds, `ten::sizes::familiar`).
+TEACHES = """(c.ability__development + CASE WHEN {k} = CASE c.came_up WHEN 'QB' THEN 0 WHEN 'RB' THEN 1 WHEN 'Receivers' THEN 2 WHEN 'OL' THEN 3 WHEN 'DL' THEN 4 WHEN 'LB' THEN 5 WHEN 'DB' THEN 6 ELSE 7 END THEN 3.0
+        WHEN {k} < 7 AND ({k} < 4) = (c.came_up IN ('QB', 'RB', 'Receivers', 'OL')) THEN 0.3 ELSE -1.0 END)"""

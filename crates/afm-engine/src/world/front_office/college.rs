@@ -4447,7 +4447,7 @@ pub fn keep_rule(w: &World, id: u32) -> Result<usize, String> {
 pub fn keep_talk(w: &mut World, id: u32) -> Result<String, String> {
     let i = keep_rule(w, id)?;
     let p = &w.people[i];
-    let rel = w.career.as_ref().map_or(10.0, |c| w.coaches[c.coach].ability().relationships);
+    let rel = w.career.as_ref().map_or(10.0, |c| w.coaches[c.coach].measured().relationships);
     let factor = (1.0 - 0.03 * (rel - 10.0)).clamp(0.75, 1.25);
     let first = p.name.split_whitespace().next().unwrap_or("He").to_string();
     let lean = p.cal.lean;
@@ -4606,11 +4606,9 @@ pub fn cut(w: &mut World, id: u32) -> Result<String, String> {
 /// hand it over.
 pub fn coordinator(w: &World, j: usize) -> Option<usize> {
     let prog = &w.programs[j];
-    [prog.oc, prog.dc]
-        .into_iter()
-        .chain(prog.position_coaches)
-        .flatten()
-        .max_by(|&a, &b| w.coaches[a].ability().recruiting.same_cmp(&w.coaches[b].ability().recruiting).then(b.cmp(&a)))
+    [prog.oc, prog.dc].into_iter().chain(prog.position_coaches).flatten().max_by(|&a, &b| {
+        w.coaches[a].measured().recruiting().same_cmp(&w.coaches[b].measured().recruiting()).then(b.cmp(&a))
+    })
 }
 
 pub fn coordinator_name(w: &World, j: usize) -> String {
@@ -4891,6 +4889,45 @@ pub fn take_yes(w: &mut World, id: u32) -> Result<String, String> {
         super::class_places::force(w, id, full);
     }
     Ok(text)
+}
+
+/// Why a recruit or a transfer can't say yes to you on the spot today (the
+/// Headhunter's Not Signed Yet), or Ok: he holds your offer and has sat
+/// across from you.
+pub(crate) fn spot_open(w: &World, j: usize, i: usize) -> Result<(), String> {
+    let p = &w.people[i];
+    let id = p.player.id;
+    if p.cal.portal.is_some() {
+        return super::portal::spot_open(w, id);
+    }
+    if p.stage != Stage::HighSchool && p.stage != Stage::PrepSchool || p.cal.signed.is_some() {
+        return Err("He isn't a recruit who can still say yes.".into());
+    }
+    if p.cal.commit.is_some_and(|c| c.0 == j) {
+        return Err("He's committed to you already.".into());
+    }
+    if !offered_here(w, id) {
+        return Err("Offer him first.".into());
+    }
+    let sat = p.cal.visits.iter().any(|v| v.0 == j) || crate::world::folk::dialogue::home_talk(p, j) != 0.0;
+    if !sat {
+        return Err("He says it to your face: have him on a visit or sit down in his home first.".into());
+    }
+    Ok(())
+}
+
+/// He says yes on the spot, whatever he told anybody else.
+pub(crate) fn spot_yes(w: &mut World, j: usize, id: u32) -> Result<String, String> {
+    let i = super::index_of(w, id).ok_or("No such player.")?;
+    if w.people[i].cal.portal.is_some() {
+        return super::portal::spot_yes(w, id);
+    }
+    let full = crate::world::counts::places_left(w, j).open == 0;
+    commit_here(w, j, id).ok_or("No such player.")?;
+    if full {
+        super::class_places::force(w, id, true);
+    }
+    Ok(format!("{} said yes on the spot. He's yours, and nobody talks him out of it.", w.people[i].name))
 }
 
 /// What Force Sign leads to, for its confirm: where his yes puts the class.
@@ -5539,14 +5576,9 @@ mod tests {
             reputation: 10.0,
             renown: 10.0,
             played: None,
-            teaching: [10.0; crate::world::coach::GROUP_COUNT],
-            scheme: 10.0,
-            game_management: 10.0,
-            motivation: 10.0,
-            discipline: 10.0,
-            recruiting: 12.0,
-            network: 10.0,
-            relationships: 12.0,
+            ability: crate::world::ten::Ability::all(10.0),
+            contacts: 10.0,
+            path: Default::default(),
             style: Default::default(),
             road: String::new(),
             yours: Default::default(),

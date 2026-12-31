@@ -389,6 +389,39 @@ pub fn take_yes(w: &mut World, id: u32) -> Result<String, String> {
     Ok(text)
 }
 
+/// Why a transfer can't say yes to you on the spot today, or Ok.
+pub(crate) fn spot_open(w: &World, id: u32) -> Result<(), String> {
+    let j = program(w).ok_or("Only a head coach can ask a transfer for that.")?;
+    let i = index_of(w, id).ok_or("No such player.")?;
+    super::college::may_transfer(w, i, j)?;
+    let t = target(w, id).filter(|t| t.offered.is_some()).ok_or("Offer him first.")?;
+    if t.committed.is_some() {
+        return Err("He's told you yes already. He signs tonight.".into());
+    }
+    if !shopping(w, i) {
+        return Err("He isn't in the portal today.".into());
+    }
+    Ok(())
+}
+
+/// A transfer says yes on the spot and signs tonight.
+pub(crate) fn spot_yes(w: &mut World, id: u32) -> Result<String, String> {
+    let i = index_of(w, id).ok_or("No such player.")?;
+    let full = your_room(w).is_some_and(|(n, limit)| n >= limit);
+    let today = w.today;
+    if let Some(t) = target_mut(w, id) {
+        t.committed = Some(today);
+        t.forced = full;
+    }
+    if let Some(e) = w.people[i].cal.portal.as_mut() {
+        e.decide_by = today;
+    }
+    close_visits(w, id, "He told you yes on the spot.");
+    let text = format!("{} said yes on the spot. He signs tonight.", w.people[i].name);
+    note(w, text.clone(), Some(id));
+    Ok(text)
+}
+
 /// Whether your offer is out to a transfer (lane N5a).
 pub(crate) fn offered_to(w: &World, id: u32) -> bool {
     target(w, id).is_some_and(|t| t.offered.is_some())

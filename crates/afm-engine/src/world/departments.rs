@@ -491,7 +491,7 @@ fn ops_staff(w: &mut World) {
             && p < tally.len()
         {
             tally[p].0 += 1;
-            tally[p].1 += c.ability().scheme;
+            tally[p].1 += c.measured().scheme;
         }
     }
     for (p, (n, sum)) in tally.into_iter().enumerate() {

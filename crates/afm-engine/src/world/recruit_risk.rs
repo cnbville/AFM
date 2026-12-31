@@ -253,7 +253,7 @@ pub(crate) fn stance(w: &World, j: usize) -> Stance {
         Division::JUCO => 2.0,
         _ => 1.0,
     };
-    let strict = hc.map_or(0.0, |c| (c.ability().discipline - 10.0) / 10.0);
+    let strict = hc.map_or(0.0, |c| (c.measured().discipline - 10.0) / 10.0);
     let name = super::program::academic_reach(prog);
     let doctors = clamp(super::departments::sideline(w, super::people::Who::Prog(j)) / 4.0, -1.0, 1.0);
     let hurt = LEAN * key_normal(key, 1) - 0.15 * desperate - 0.15 * level - 0.1 * doctors;

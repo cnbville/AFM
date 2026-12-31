@@ -756,6 +756,7 @@ fn talk(w: &World, id: u32) -> Reply {
     v["room"] = json!(pro::cap_room(w, t, year).round());
     v["room_next"] = json!(pro::cap_room(w, t, year + 1).round());
     v["cap"] = json!(money::price_cap(year).round());
+    v["archetype"] = crate::lane_coach::on_him(w, i);
     v["negotiating"] = json!(nfl::negotiating(w).round());
     v["year"] = json!(year);
     Ok(v)

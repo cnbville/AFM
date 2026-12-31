@@ -828,6 +828,7 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
         }
         hour::EVENING => {
             ensure_base(w);
+            season_mood::over_it(w, d);
             season_mood::month(w, d);
             ties::day(w, d);
             life::day(w, d);

@@ -150,7 +150,7 @@ fn college(w: &mut World, d: Date) {
             new.push((j, g, GEN));
             continue;
         }
-        let p_hunt = (0.2 + 0.03 * (coach.personality.ambition - 10.0) + 0.02 * (coach.ability().recruiting - 10.0))
+        let p_hunt = (0.2 + 0.03 * (coach.personality.ambition - 10.0) + 0.02 * (coach.measured().recruiting() - 10.0))
             .clamp(0.05, 0.6);
         if key_uniform(seed ^ (class_of as u64) << 32, j as u64) >= p_hunt {
             continue;

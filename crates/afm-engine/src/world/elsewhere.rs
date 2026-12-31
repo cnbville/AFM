@@ -265,7 +265,7 @@ pub(crate) fn best(w: &World, b: &Board, label: i32, i: usize, (here, buyout): (
             } else {
                 0.0
             };
-            (j, purse.over(there, here), place(j) - home)
+            (j, purse.over(there * super::ten::said(w, j), here * super::ten::said(w, c)), place(j) - home)
         })
         .map(|(j, m, s)| {
             // Who he knows there: a coach of his who left and wants him

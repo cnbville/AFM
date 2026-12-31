@@ -2495,7 +2495,10 @@ fn camp(w: &mut World, d: Date) {
         let typ = live.first().and_then(|&t| {
             super::departments::typical_head(w, super::people::Who::Club(t), super::departments::Area::Strength)
         });
-        (live.iter().map(|&t| w.nfl[t].coaching).sum::<f64>() / n, typ.unwrap_or_else(|| heads.sum::<f64>() / n))
+        (
+            live.iter().map(|&t| super::staff::nfl_teaching(w, t)).sum::<f64>() / n,
+            typ.unwrap_or_else(|| heads.sum::<f64>() / n),
+        )
     };
     for i in pros {
         let (team, first, new_team, payday) = {
@@ -2515,7 +2518,7 @@ fn camp(w: &mut World, d: Date) {
                 // The body's rooms around the league's typical (Capital
                 // lane C6).
                 let rooms = crate::world::capital::nfl::physical_lift(&w.capital, t);
-                (Some(0.6 * w.nfl[t].coaching + 0.4 * (t_coach + dev) + rooms), dev)
+                (Some(0.6 * super::staff::nfl_teaching(w, t) + 0.4 * (t_coach + dev) + rooms), dev)
             }
             None => (None, 0.0),
         };
@@ -2529,7 +2532,7 @@ fn camp(w: &mut World, d: Date) {
                     Position::WR | Position::TE | Position::RB => 0.7,
                     _ => 0.4,
                 };
-                (tm.coaching, clamp(reliance * (0.5 * cast + 0.5 * org), -1.0, 1.0))
+                (super::staff::nfl_teaching(w, t), clamp(reliance * (0.5 * cast + 0.5 * org), -1.0, 1.0))
             }
             None => (6.0, 0.0),
         };
@@ -2621,6 +2624,7 @@ fn camp(w: &mut World, d: Date) {
             physical,
             medical,
             diet: team.map_or(0.0, |t| reads[t].2[tier]),
+            head: team.map_or(0.0, |t| w.usual.develops(&w.coaches, w.nfl[t].head_coach, super::coach::CoachTier::Nfl)),
             physical_coaching,
             strength_dev,
             focus: focus.get(&i).map(|x| x.0),

@@ -254,16 +254,16 @@ pub fn trail(w: &World, coach: usize) -> f64 {
     w.folk.ai_promises.trail.get(&(coach as u32)).copied().unwrap_or(0.0) as f64
 }
 
-/// How readily he uses a promise to land or keep a man: his recruiting,
+/// How readily he uses a promise to land or keep a man: his negotiation,
 /// 0.1-0.9 (0.5 at 10).
 pub fn sells(w: &World, coach: usize) -> f64 {
-    (0.5 + 0.04 * (w.coaches[coach].ability().recruiting - 10.0)).clamp(0.1, 0.9)
+    (0.5 + 0.04 * (w.coaches[coach].measured().negotiation - 10.0)).clamp(0.1, 0.9)
 }
 
 /// How careful he is to promise only what his roster allows: his
 /// relationships, 0.1-0.9 (0.5 at 10).
 pub fn careful(w: &World, coach: usize) -> f64 {
-    (0.5 + 0.04 * (w.coaches[coach].ability().relationships - 10.0)).clamp(0.1, 0.9)
+    (0.5 + 0.04 * (w.coaches[coach].measured().relationships - 10.0)).clamp(0.1, 0.9)
 }
 
 /// What he promises, if anything, from his reads of each kind, strongest
@@ -319,7 +319,7 @@ pub fn burned(w: &World, id: u32) -> bool {
 pub fn belief(w: &World, i: usize, coach: usize, ear: Ear, likely: f64, own: bool) -> f64 {
     let p = &w.people[i];
     let name = trail(w, coach);
-    let rel = w.coaches[coach].ability().relationships;
+    let rel = w.coaches[coach].measured().relationships;
     let trust = if own {
         if p.trust_in == coach as u32 { p.trust as f64 } else { 0.5 }
     } else {

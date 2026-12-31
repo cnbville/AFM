@@ -607,7 +607,7 @@ pub(crate) struct Ruling {
 fn ruling(w: &World, i: usize, team: Team, kind: Kind, d: Date, again: bool, on_notice: bool) -> Ruling {
     let id = w.people[i].player.id;
     let u = |k: u64| key_uniform(w.options.seed as u64 ^ 0x5E17 ^ k << 40 ^ (d.0 as u64) << 8, id as u64);
-    let disc = team.head_coach(w).filter(|&c| c < w.coaches.len()).map_or(10.0, |c| w.coaches[c].ability().discipline);
+    let disc = team.head_coach(w).filter(|&c| c < w.coaches.len()).map_or(10.0, |c| w.coaches[c].measured().discipline);
     let star = disc < 12.0 && rules::is_star(w, i);
     let shift = i32::from(disc >= 14.0) - i32::from(disc <= 6.0) - i32::from(star) + i32::from(again);
     let coach = |n: i32| (n + shift).clamp(0, 6) as u8;

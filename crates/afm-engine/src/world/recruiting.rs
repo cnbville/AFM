@@ -265,7 +265,7 @@ fn boarding_intake(
                 pull *= clamp(1.0 - p.family.decider_wants.close_to_home * miles / BOARDING_MILES, 0.3, 1.0);
                 if let Some(c) = cur.coach {
                     let coach = &w.coaches[c];
-                    if coach.ability().relationships >= 13.0 && super::staff::hs_standing(w, c) >= 11.0 {
+                    if coach.measured().relationships >= 13.0 && super::staff::hs_standing(w, c) >= 11.0 {
                         pull *= 0.35;
                     }
                 }
@@ -5952,6 +5952,7 @@ pub(crate) fn tonight(w: &World, d: Date) -> Vec<(usize, usize)> {
 pub(crate) fn commit_now(w: &mut World, i: usize, j: usize, d: Date, walk_on: bool) {
     let month = d.month() as usize - 1;
     let p = &w.people[i];
+    let was = p.cal.commit.map(|c| c.0);
     let prog_name = w.program_name(j).to_string();
     let flipped = p.cal.commit.filter(|c| c.0 != j).map(|c| (w.program_name(c.0).to_string(), drawn_by(w, i, c.0, j)));
     // His senior season: once his state's season has started, the yearly
@@ -5992,6 +5993,7 @@ pub(crate) fn commit_now(w: &mut World, i: usize, j: usize, d: Date, walk_on: bo
         Some((old, why)) => format!("Flipped his commitment from {old} to {prog_name} at {age}, {when}: {why}."),
         None => format!("Committed to {prog_name} at {age}, {when}."),
     });
+    super::ten::headhunter::committed(w, i, j, was);
     // His commitment lifts the program's brand exposure for a year (GR44),
     // and his following makes news as well as his stars (GR43).
     super::following::committed(w, i, j, d);
@@ -7023,9 +7025,9 @@ fn recruit_visibility(w: &World, p: &Person, film: f64, all_mean_sd: (f64, f64),
         hs.prestige
     };
     let network = if juco_mover {
-        p.college.and_then(|c| w.programs[c].head_coach).map_or(0.5, |c| w.coaches[c].ability().network / 20.0)
+        p.college.and_then(|c| w.programs[c].head_coach).map_or(0.5, |c| w.coaches[c].contacts / 20.0)
     } else {
-        hs.coach.map_or(0.4, |c| w.coaches[c].ability().network / 20.0)
+        hs.coach.map_or(0.4, |c| w.coaches[c].contacts / 20.0)
     };
     // The camps and showcases he has tested at (S6d): none reads as the
     // old floor, two or more as full.
@@ -8843,10 +8845,14 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // What a school's money is to him: its two pots as NIL Go clears the
     // third party's part, plus a rogue booster's cash before NIL (11.6),
     // weighed with its term.
+    // And what it is to him from the man who offers it (`ten::said`).
+    let said: Vec<f64> = (0..programs.len()).map(|j| super::ten::said(w, j)).collect();
     let weigh = |j: usize, k: usize, gross: f64| -> f64 {
         let prog = &programs[j];
         let p = &w.people[pool[k].person];
-        cleared(prog, &w.changes, w.today, gross, go_top_recruit(w, j, p), go_free == Some(j)) * term_of(j, k, gross).1
+        cleared(prog, &w.changes, w.today, gross, go_top_recruit(w, j, p), go_free == Some(j))
+            * term_of(j, k, gross).1
+            * said[j]
             + super::ncaa::booster_cash(prog, pool[k].person) * rich(j)
     };
     // A school's offer: (what he weighs, the bid itself). A rising program
@@ -8857,7 +8863,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         if Some(j) == mj
             && let Some(&x) = promise.get(&k)
         {
-            return (x + super::ncaa::booster_cash(prog, pool[k].person), x);
+            return (x * said[j] + super::ncaa::booster_cash(prog, pool[k].person), x);
         }
         let p = &w.people[pool[k].person];
         let top = bid_top(j, k);
@@ -8965,8 +8971,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                             // some want a hard coach, most don't want one
                             // who goes at the man.
                             + prog.head_coach.map_or(0.0, |c| super::folk::persona::manner::recruit_fit(w, c, p));
-                        let pc_skill =
-                            prog.position_coaches[group as usize].map_or(9.0, |c| w.coaches[c].ability().recruiting);
+                        let pc_skill = prog.position_coaches[group as usize]
+                            .map_or(9.0, |c| w.coaches[c].measured().relationships);
                         // Most of a staff's recruiting time goes to the kids
                         // it can drive to, its own state's first (fix list
                         // 2.5, lane RW4).
@@ -9052,6 +9058,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     }
     // Your former players' pull (update 2, L-guys).
     let leans = super::legacy::guys::leans(w);
+    let hunts = super::ten::headhunter::program(w);
     // How hard he holds to the school he committed to. Before he can sign,
     // leaving is breaking his word in public for another promise, so the
     // other school has to beat his hold by a bar of his own (`word_bar`); on
@@ -9075,6 +9082,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         }
         if let Some(l) = leans.as_ref().filter(|l| l.prog == j) {
             u += l.of(p.player.id, p.hs);
+        }
+        // The Headhunter's First Call and Not Signed Yet.
+        if hunts == Some(j) {
+            u += super::ten::headhunter::lean(w, p, j, word_to[k].map_or(0.0, |q| hold(q as usize, k)));
         }
         // A school that holds his position's name (L8).
         u + super::legacy::college::u_lean(w, j, p.player.position, p.stars)
@@ -10543,8 +10554,9 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 // Your promise weighed your own term (`fo::college::stage_board`).
                 let weighed_term =
                     if Some(j) == mj { fo::college::promise_years(w, w.people[i].player.id) } else { offered };
-                let nil =
-                    held_offer[k] / super::nil_bid::term_weight(super::nil_bid::guarantee(&w.people[i]), weighed_term);
+                let nil = held_offer[k]
+                    / super::nil_bid::term_weight(super::nil_bid::guarantee(&w.people[i]), weighed_term)
+                    / said[j];
                 let deal_year = super::nil_bid::deal_year(today);
                 let term = if offered >= 2 && Some(j) != mj && nil > 0.0 && super::ncaa::nil_era(year) {
                     let m = multi.get_or_insert_with(|| super::nil_bid::committed(w, deal_year));
@@ -12220,7 +12232,7 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
             .iter()
             .map(|p| {
                 p.head_coach
-                    .map_or(1.0, |c| clamp(1.0 - 0.03 * (w.coaches[c].ability().relationships - 10.0), 0.75, 1.25))
+                    .map_or(1.0, |c| clamp(1.0 - 0.03 * (w.coaches[c].measured().relationships - 10.0), 0.75, 1.25))
             })
             .collect();
         // Your own program (lane 10): the players you sat down with get
@@ -13161,7 +13173,7 @@ fn suitors(
                 let p = &wr.people[i];
                 let (role, nil, perf, edge) = place_at(wr, mk, i, from, j, Some((o.nil, o.coll)));
                 // Your term weighs with him as an AI school's does (item 12).
-                let nil = nil * super::nil_bid::term_weight(super::nil_bid::guarantee(p), o.years);
+                let nil = nil * super::nil_bid::term_weight(super::nil_bid::guarantee(p), o.years) * super::ten::said(wr, j);
                 // His room there as he reads it (room read lane RR2), over
                 // the seasons he has left.
                 let me = super::spot_room::me(wr, i, j);
@@ -13188,6 +13200,8 @@ fn suitors(
                         + bond
                         + old
                         + if o.called { 0.0 } else { calls }
+                        // The Headhunter's First Call.
+                        + super::ten::headhunter::transfer_lean(wr, p, j)
                         + money.extra(nil);
                 // What you promised him, as far as he believes it, and your
                 // staff's call when it works the portal and you didn't call.
@@ -13351,6 +13365,7 @@ fn bid_for(w: &World, i: usize, out: &mut [Suitor], money: &TransferMoney, norms
             go_top(w, s.0, p, s.3, s.4),
             go_free == Some(s.0),
         ) * portal_term(w, p, s.3, s.4, money.left, g - buyout).1
+            * super::ten::said(w, s.0)
     };
     // Each AI suitor's top bid and its appeal without the money terms.
     let tops: Vec<Option<f64>> = out.iter().map(|s| s.6).collect();
@@ -13822,6 +13837,7 @@ fn portal_ranked_hosts(
         && let Some(r) = ranked.iter_mut().find(|r| r.0 == j)
     {
         let (was, role) = (r.2, r.3);
+        let nil = nil * super::ten::said(w, j);
         let at = |x: f64| {
             // The room's part is the same at any money, so it cancels.
             utility(
@@ -14206,6 +14222,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         let (term, nil) = {
             let p = &w.people[i];
             let gv = super::nil_bid::guarantee(p);
+            let nil = nil / super::ten::said(w, j);
             match bid {
                 Some(_) => {
                     let g = bid.unwrap_or(0.0) - buyout;
@@ -14331,6 +14348,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
                     .school_link(j, &to_name),
             );
         }
+        super::ten::headhunter::landed(w, i, j);
         // The stories at his new school about his position hear it (sanity
         // check J3).
         crate::world::storylines::decided::joined(
@@ -16266,6 +16284,9 @@ fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo, v: View) -
     let p = &w.people[i];
     let prog = &w.programs[j];
     let wants = super::family_say::wants(p, v);
+    // What the money is to him from the man who offers it: a head coach's
+    // Negotiation (`ten::said`).
+    let nil = nil * super::ten::said(w, j);
     let mut u = utility(
         &w.system_norms,
         &w.high_schools,
@@ -16309,6 +16330,8 @@ fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo, v: View) -
         + super::legacy::college::u_lean(w, j, p.player.position, p.stars)
         // Your son leans to your program (coach life CL6).
         + super::folk::program_family::son_lean(w, p.player.id, j)
+        // The Headhunter's First Call and Not Signed Yet.
+        + super::ten::headhunter::lean(w, p, j, if v == View::Theirs { 0.0 } else { commitment_hold(w, i) })
         + top_money(recruit_top_weight_by(p, &wants, w.year), nil, field.other(j))
 }
 
@@ -16332,9 +16355,10 @@ fn reasons_in(w: &World, i: usize, j: usize, nil: f64, v: View) -> [(f64, f64); 
     let wants = super::family_say::wants(p, v);
     let field = money_field(w, i, None);
     let room = super::spot_room::open(w, i, j);
-    let mut six = six_parts(w, p, &w.programs[j], &wants, nil, room, home_weight(&w.programs, p, w.year));
+    let felt = nil * super::ten::said(w, j);
+    let mut six = six_parts(w, p, &w.programs[j], &wants, felt, room, home_weight(&w.programs, p, w.year));
     // The money that tops his list counts once more (F3), under money.
-    six[2].0 += top_money(recruit_top_weight_by(p, &wants, w.year), nil, field.other(j));
+    six[2].0 += top_money(recruit_top_weight_by(p, &wants, w.year), felt, field.other(j));
     let rest = appeal_in(w, i, j, nil, &field, v) - six.iter().map(|x| x.0).sum::<f64>();
     [six[0], six[1], six[2], six[3], six[4], six[5], (rest, clamp(0.5 + rest / 0.4, 0.0, 1.0))]
 }
@@ -16729,8 +16753,8 @@ pub(crate) fn money_field(w: &World, i: usize, with: Option<(usize, f64)>) -> To
     let schools = p.cal.offers.iter().copied().chain(p.cal.early_offers.iter().map(|o| o.0));
     for j in schools.chain(p.cal.commit.map(|c| c.0)).chain(mine).chain(with.map(|x| x.0)) {
         match with {
-            Some((x, money)) if x == j => field.add(j, money),
-            _ => field.add(j, offer_money(w, j, i)),
+            Some((x, money)) if x == j => field.add(j, money * super::ten::said(w, j)),
+            _ => field.add(j, offer_money(w, j, i) * super::ten::said(w, j)),
         }
     }
     field
