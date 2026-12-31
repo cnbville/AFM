@@ -46,7 +46,9 @@ fn screens_are_called_and_gain_like_the_real_ones() {
         let mut kinds = [[Kind::default(); 2]; 3];
         // Caught, caught for nothing or less, caught for 20 or more.
         let (mut caught, mut nothing, mut long) = (0.0, 0.0, 0.0);
-        for r in games(level, 640) {
+        // College tight ends get about 100 screens off a fake in 640 games, and
+        // their average is only sure to 1.6 yards; it is sure to 0.5 in these.
+        for r in games(level, if level == Level::FBS { 2560 } else { 640 }) {
             for p in &r.stats.plays {
                 if p.nullified || p.down == 0 || !matches!(p.kind, PlayType::Pass | PlayType::Sack | PlayType::Scramble)
                 {
