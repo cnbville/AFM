@@ -1705,3 +1705,74 @@ pub fn plant_trouble(w: &mut crate::world::World, i: usize, what: &str, games: u
     }
     true
 }
+
+/// The film room's yardsticks (`film_check`): a rating of a man in the
+/// tape's five bands as it was read before 31 December 2026, on the level's
+/// one mark for every position, and as it is read now.
+pub fn film_bands(w: &World, i: usize, a: crate::attributes::Attr) -> (usize, usize) {
+    use crate::world::scouting::{film::words, usual};
+    let p = &w.people[i];
+    let r = crate::world::grade::skills::yours(w, i, a);
+    let now = words::band_at(usual::stands(w, p, a, r));
+    let old = if usual::is_like(a) { now } else { words::band_at((r - words::level_mark(p.stage)) / words::BAND) };
+    (old, now)
+}
+
+/// Each question his tape can answer for a staff at a level: its name and
+/// how far he clears it, on one bar for every position (`bar`) and on the
+/// level's own starters'.
+pub fn film_questions(
+    w: &World,
+    i: usize,
+    y: crate::world::scouting::usual::Yard,
+    bar: f64,
+) -> Vec<(&'static str, f64, f64)> {
+    use crate::world::scouting::{film::words, usual};
+    let p = &w.people[i];
+    let (now, r) = (p.player.overall(), |a| p.player.attributes.get(a));
+    let mean = |ask: &words::Ask, over: &dyn Fn(crate::attributes::Attr) -> f64| {
+        ask.attrs.iter().map(|&a| over(a)).sum::<f64>() / ask.attrs.len().max(1) as f64
+    };
+    let new = |a| usual::clears(w, y, p, now, a, r(a));
+    let old = |a| if usual::is_like(a) { new(a) } else { r(a) - bar };
+    words::asks(p.player.position).iter().map(|q| (q.key, mean(q, &old), mean(q, &new))).collect()
+}
+
+/// The starters at a position on a level (`norms`), as the yardsticks read
+/// them.
+pub fn film_starters(w: &World, pool: crate::world::norms::Pool, pos: crate::positions::Position) -> Vec<usize> {
+    crate::world::norms::starters_in(w, pool, pos)
+}
+
+/// A man's best and worst of what matters at his position, against his own
+/// overall (the old way) and beside the men there as good as he is.
+pub fn film_best_worst(w: &World, i: usize) -> [(crate::attributes::Attr, crate::attributes::Attr); 2] {
+    use crate::attributes::Attr;
+    let p = &w.people[i];
+    let (pos, now) = (p.player.position, p.player.overall());
+    let pick = |over: &dyn Fn(Attr, f64) -> f64| {
+        let mut v: Vec<(f64, Attr)> = Attr::ALL
+            .iter()
+            .map(|&a| (crate::positions::weight(pos, a), a))
+            .filter(|x| x.0 > 0.0)
+            .map(|(wt, a)| (wt * over(a, p.player.attributes.get(a)), a))
+            .collect();
+        v.sort_by(|a, b| b.0.same_cmp(&a.0));
+        (v[0].1, v[v.len() - 1].1)
+    };
+    [pick(&|_, r| r - now), pick(&|a, r| crate::world::scouting::usual::beside(w, p, now, a, r))]
+}
+
+/// Whether a college man would turn an NFL coach's head at practice, seen
+/// as he is: over one mark, and over the FBS's starters at his position.
+pub fn film_turns_heads(w: &World, i: usize) -> (bool, bool) {
+    use crate::world::scouting::{film::words, usual};
+    let p = &w.people[i];
+    let r = |a| p.player.attributes.get(a);
+    let any = |over: &dyn Fn(crate::attributes::Attr) -> f64| {
+        words::asks(p.player.position).iter().flat_map(|q| q.attrs).any(|&a| over(a) >= 1.2)
+    };
+    let new = |a| usual::stands(w, p, a, r(a));
+    let old = |a| if usual::is_like(a) { new(a) } else { (r(a) - words::level_mark(p.stage)) / words::BAND };
+    (any(&old), any(&new))
+}

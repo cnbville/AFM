@@ -58,11 +58,11 @@ fn a_save_keeps_its_shape() {
     form.path.learning.reps[Attr::Scheme as usize] = 2.5;
     form.path.hunter.called = vec![7, 9];
     let old = rmp_serde::to_vec_named(&form).unwrap();
-    let me: Me = rmp_serde::from_slice(&old).expect("it loads");
+    let me: Me = crate::save::from_bytes(&old).expect("it loads");
     assert_eq!(me.name, form.name);
     assert_eq!(me.aura(), 11.5);
     assert_eq!(rmp_serde::to_vec_named(&me).unwrap(), old, "written back as it was read");
-    let back: You = rmp_serde::from_slice(&rmp_serde::to_vec_named(&me).unwrap()).unwrap();
+    let back: You = crate::save::from_bytes(&rmp_serde::to_vec_named(&me).unwrap()).unwrap();
     assert_eq!(back.ability, form.ability);
     assert_eq!(back.path.archetype, Some(Archetype::Headhunter));
 }
@@ -105,7 +105,7 @@ fn a_career_from_before_the_ten_turns_into_them() {
     as_before(&mut file["you"]);
     file["you"]["aura"] = serde_json::json!(0.0);
     let bytes = rmp_serde::to_vec_named(&file).unwrap();
-    let career: Career = rmp_serde::from_slice(&bytes).expect("an old career loads");
+    let career: Career = crate::save::from_bytes(&bytes).expect("an old career loads");
     assert!(career.you.aura() >= 1.0, "a file from before Aura draws it on load");
     let s = career.you.at_setup();
     let a = &s.ability;
@@ -121,7 +121,7 @@ fn a_career_from_before_the_ten_turns_into_them() {
     assert!(s.yours.calls_offense && !s.yours.calls_defense);
     assert_eq!(career.you.path.archetype, None);
     // Written again it is the new shape, and reads back the same.
-    let again: Career = rmp_serde::from_slice(&rmp_serde::to_vec_named(&career).unwrap()).unwrap();
+    let again: Career = crate::save::from_bytes(&rmp_serde::to_vec_named(&career).unwrap()).unwrap();
     assert_eq!(&again.you.at_setup().ability, a);
 }
 
@@ -139,7 +139,7 @@ fn a_coach_from_before_the_ten_turns_into_them() {
         "recruiting": 15.0, "network": 13.0, "relationships": 11.0
     });
     let read = |f: &serde_json::Value| -> crate::world::coach::Coach {
-        rmp_serde::from_slice(&rmp_serde::to_vec_named(f).unwrap()).expect("an old coach loads")
+        crate::save::from_bytes(&rmp_serde::to_vec_named(f).unwrap()).expect("an old coach loads")
     };
     let co = read(&file);
     assert_eq!(

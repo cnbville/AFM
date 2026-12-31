@@ -262,7 +262,7 @@ fn it_saves_with_him() {
     let i = men(&mut w, j, 1)[0];
     week(&mut w, monday.add(7));
     let p = &w.people[i];
-    let back: Person = rmp_serde::from_slice(&rmp_serde::to_vec_named(p).unwrap()).unwrap();
+    let back: Person = crate::save::from_bytes(&rmp_serde::to_vec_named(p).unwrap()).unwrap();
     assert!(p.cal.going.is_some());
     assert_eq!(back.cal.going, p.cal.going);
     let mut v = serde_json::to_value(p).unwrap();
@@ -416,7 +416,7 @@ fn a_warning_stays_with_the_school_that_gave_it() {
     week(&mut w, spring);
     let g = w.people[i].cal.going.unwrap();
     assert_eq!((g.kind, g.told.map(|t| (t.hard, t.days))), (TermKind::Spring, Some((1, 0))));
-    let back: Person = rmp_serde::from_slice(&rmp_serde::to_vec_named(&w.people[i]).unwrap()).unwrap();
+    let back: Person = crate::save::from_bytes(&rmp_serde::to_vec_named(&w.people[i]).unwrap()).unwrap();
     assert_eq!(back.cal.going, Some(g));
     // A save from before it: no word, no pull.
     let mut v = serde_json::to_value(g).unwrap();

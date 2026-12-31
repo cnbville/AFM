@@ -86,7 +86,7 @@ fn every_college_and_club_keeps_an_office_by_level_and_money() {
     assert!(full >= standard && size(&w) <= standard && full > size(&w), "{full} {standard} {}", size(&w));
     // It round-trips, and an older file's program without one reads.
     let bytes = rmp_serde::to_vec_named(&w.programs[mine].support).unwrap();
-    let back: people::Support = rmp_serde::from_slice(&bytes).unwrap();
+    let back: people::Support = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back.compliance.director.name, w.programs[mine].support.compliance.director.name);
     let mut old = serde_json::to_value(&w.programs[mine].support).unwrap();
     old.as_object_mut().unwrap().remove("compliance");
