@@ -160,7 +160,7 @@ fn every_road_out_of_work() {
     assert!(w.coaches[c].junior_now().is_none());
     assert!(roads::sitting_out(&w, c));
     let bytes = rmp_serde::to_vec_named(&w.coaches[c]).unwrap();
-    let back: Coach = rmp_serde::from_slice(&bytes).unwrap();
+    let back: Coach = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back.away, w.coaches[c].away);
     let ends = roads::back_on(&w);
     w.today = ends.add(-1);
@@ -181,7 +181,7 @@ fn a_coach_on_no_road_keeps_the_old_file_shape() {
     assert!(c.away.is_none());
     let bytes = rmp_serde::to_vec_named(&c).unwrap();
     assert!(!bytes.windows(4).any(|x| x == b"away"));
-    let back: Coach = rmp_serde::from_slice(&bytes).unwrap();
+    let back: Coach = crate::save::from_bytes(&bytes).unwrap();
     assert!(back.away.is_none());
 }
 

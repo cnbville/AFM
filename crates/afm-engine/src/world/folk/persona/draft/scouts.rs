@@ -199,7 +199,7 @@ pub fn own_centre(
         den += wt;
         if let Some((c, _)) = mine.get(a.index()).copied().flatten() {
             num += wt * (c - f.centres.get(a));
-            seen.push((wt * (c - f.now.0), a));
+            seen.push((wt * crate::world::scouting::usual::beside(w, &w.people[i], f.now.0, a, c), a));
         }
     }
     if seen.is_empty() {
