@@ -285,6 +285,9 @@ fn meeting_ideas(w: &World, s: &Scene, him: Them, read: &after::After) -> Option
         (SceneKind::Interview, Them::Coach(c)) => interview(&job::of(w, c)?, read, &asked, &put_off(w, s), &mut out),
         (SceneKind::Discipline, Them::Player(pid)) => {
             discipline(s, &mut out);
+            if s.picks.iter().any(|p| p.code == afm_engine::world::folk::captain::taken::SEASON) {
+                add(&mut out, "You're not going to be a captain after this.".into());
+            }
             your_word(w, him, 1, &mut out);
             // His life away from football can be why: a coach asks.
             if let Some(i) = folk::person(w, pid) {
@@ -311,6 +314,11 @@ fn meeting_ideas(w: &World, s: &Scene, him: Them, read: &after::After) -> Option
             add(&mut out, "I need you to help me lead this room.".into());
         }
         // A captain about the place that opened (`folk::captain::meet`).
+        (SceneKind::Captains, Them::Player(_)) if s.b == afm_engine::world::folk::captain::taken::ASKS => {
+            add(&mut out, "What have you seen from him since?".into());
+            add(&mut out, "How does the room see him now?".into());
+            add(&mut out, "He has to earn it a while longer.".into());
+        }
         (SceneKind::Captains, Them::Player(_)) => {
             add(&mut out, "Who do the guys look to?".into());
             add(&mut out, "How is the room taking it?".into());

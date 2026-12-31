@@ -303,6 +303,7 @@ fn rule_broken(w: &mut World, i: usize, response: Response) {
         response,
         star: false,
         held: 0,
+        captain: 0,
     });
 }
 

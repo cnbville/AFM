@@ -32,6 +32,7 @@ mod capital_seats;
 mod capital_week;
 mod captain_places;
 mod captain_promise;
+mod captain_taken;
 mod career_end;
 mod carousel;
 mod catch_point;

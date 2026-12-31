@@ -410,6 +410,11 @@ fn fixed_any(w: &World, s: &Scene) -> Fixed {
         Kind::Firing => skip("Let it drop", "You let it drop. He stays.")
             .gets(&["The decision, made your way."])
             .hold("Your decision", "Keep him or let him go."),
+        Kind::Captains if s.b == super::captain::taken::ASKS => {
+            skip("Leave it for now", "He waits; the captains can ask again in three weeks.")
+                .gets(&["The choice: give it back, wait, or not this season."])
+                .hold("Your choice", "Whether he is a captain again.")
+        }
         Kind::Captains => Fixed::new(
             Tone::Standard,
             "Let the room vote",

@@ -629,6 +629,7 @@ fn open(facet: &str) -> Option<(Game, u32)> {
                     response: Response::Running,
                     star: false,
                     held: 0,
+                    captain: 0,
                 });
                 println!(
                     "  [setup] you and the coach: {}",
