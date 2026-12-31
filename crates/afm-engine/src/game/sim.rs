@@ -2515,8 +2515,11 @@ pub(super) const IN_PADS: f64 = 0.94;
 /// with a man on him 0.4 (real 1.0 lost), a man chasing him 1.6 to 1.9 (real
 /// none). Real runners set up blocks, cut and look, and the men after them
 /// come under control. The runner's: with a defender within `PUSH_NEAR`
-/// yards, and with none within `PUSH_ROOM`.
-const PUSH_CARRY: (f64, f64) = (0.3, 0.65);
+/// yards, and with none within `PUSH_ROOM`. With 0.65 there an NFL receiver
+/// caught with 7 yards of room gained 8.0 after it (real 10.0); once screens
+/// stopped giving yards away NFL teams were 1.3 points a game short for it. A
+/// run of 40 yards still tops out at 9.9 yards a second (real 9.8).
+const PUSH_CARRY: (f64, f64) = (0.3, 0.8);
 const PUSH_NEAR: f64 = 2.0;
 const PUSH_ROOM: f64 = 8.0;
 /// A kick returner's: the wall opens his lane, so he hits it harder.
@@ -2532,7 +2535,7 @@ const PUSH_CHASE: f64 = 0.5;
 /// once he knows where it goes. The NFL's starter reads about 81, an FBS one
 /// 60, a high schooler 36.
 const PUSH_MEET: f64 = 0.45;
-const PUSH_MEET_READ: f64 = 0.005;
+const PUSH_MEET_READ: f64 = 0.003;
 /// How much of that push a defender in front of him keeps by how far off he
 /// is: he comes under control near the runner and hard from far off. A real
 /// one at 5 to 6 yards a second loses 0.6 to 0.9 in half a second 3 to 5 yards
