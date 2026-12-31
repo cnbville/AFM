@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1522", date: "31 Dec", title: "Stop talks you start while suspended or on doctor's orders and 2 more",
+    notes: [
+      "Undrafted players can now grow into NFL starters and stars in standard careers. Look at how your late picks and undrafted men work, not only at where they were drafted.",
+      "A pro's work, his fit with his coaches and club and his mood now shape how good he gets.",
+      "For a few pros a year the game slows down, and they take a big step.",
+      "Two rookies who arrive alike can end up far apart after five seasons.",
+      "High picks who coast can fade, and hard workers can pass them.",
+      "Each position keeps its own ages: a receiver stays open to growth longer than a running back.",
+    ],
+  },
+  {
     v: "0.2.1519", date: "31 Dec", title: "Punish a skipped lift under your team rules",
     notes: [
       "You can now punish a player who skips a lift, and it works: he shows up more. Set how strict you are on lifts under Rules.",
