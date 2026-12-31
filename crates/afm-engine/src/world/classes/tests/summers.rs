@@ -295,7 +295,7 @@ fn it_saves_and_goes_with_him() {
     summer(&mut w, Date::ymd(y, 7, 27));
     assert!(!his(&w, i).is_empty());
     let bytes = rmp_serde::to_vec_named(&w.folk).unwrap();
-    let back: crate::world::folk::Folk = rmp_serde::from_slice(&bytes).unwrap();
+    let back: crate::world::folk::Folk = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back.school_summers, w.folk.school_summers);
     let mut v = serde_json::to_value(&w.training.words[0]).unwrap();
     assert!(v.as_object_mut().unwrap().remove("from").is_some());
