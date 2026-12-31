@@ -4,14 +4,140 @@
 //! filed at the start and as the first days play on (your staff takes what
 //! stops Continue, so every scene still lands).
 //!
-//! `first_days_check <world file | new [scale] [years] [seed]> [days] [team]`
-//! (defaults: new 0.03 1 647, 14 days, the third job listed). A built world
-//! is kept in the temp folder.
+//! `first_days_check <world file | new [scale] [years] [seed]> [days] [team] [calm|full]`
+//! (defaults: new 0.03 1 647, 14 days, the third job listed, calm); `summer`
+//! in place of `new` builds one that stands three weeks before fall camp
+//! 2025. A built world is kept in the temp folder. With `calm` or `full` it also counts,
+//! for the calmer first month (`docs/design/calm-month.md`), what stopped
+//! the day and why, the men who may leave, the letters in the inbox and
+//! the ones behind the staff's daily note, and the trust in you lost
+//! between one stop and the next (`AFM_ROWS=0` leaves the scene list out).
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use afm_engine::same::Same;
 use afm_game::Game;
 use serde_json::json;
+
+/// What one run showed you: what stopped the day, the letters and the trust.
+#[derive(Default)]
+struct Seen {
+    /// Meetings that stop the day: by kind, and by the day they are for.
+    stops: BTreeMap<u32, (String, i32)>,
+    letters: BTreeMap<u64, String>,
+    /// The inbox as it reads now: letters in the list, and behind notes.
+    listed: usize,
+    behind: usize,
+    players: BTreeMap<u32, f32>,
+    people: BTreeMap<u64, f32>,
+    /// Trust lost and won between two stops: players, then the others.
+    lost: [f64; 2],
+    won: [f64; 2],
+    /// Of the players' losses, those of men whose meeting or call ended
+    /// between the two stops, by its kind.
+    after: BTreeMap<String, (usize, f64)>,
+    ended: BTreeSet<u32>,
+    /// The biggest losses: how much, who, the day.
+    worst: Vec<(f32, String, i32)>,
+}
+
+impl Seen {
+    fn look(&mut self, g: &mut Game, begin: afm_engine::calendar::Date) {
+        if let Ok(x) = g.call("mail", &json!({})) {
+            self.listed = x["total"].as_u64().unwrap_or(0) as usize;
+            self.behind = x["tucked"].as_u64().unwrap_or(0) as usize;
+        }
+        let w = g.world.as_ref().unwrap();
+        let day = begin.days_to(w.today);
+        for s in w.folk.scenes.iter().filter(|s| s.stops && s.date >= begin) {
+            let leaves = afm_engine::world::portal_day::is_asked(s);
+            let k = if leaves { "Wants to leave".to_string() } else { format!("{:?}", s.kind) };
+            self.stops.insert(s.id, (k, begin.days_to(s.date)));
+        }
+        if let Some(c) = &w.career {
+            for m in &c.desk.mails {
+                self.letters.entry(m.id).or_insert_with(|| m.from.clone());
+            }
+        }
+        let Some(afm_engine::world::folk::Team::College(j)) = afm_engine::world::folk::Team::seat(w) else { return };
+        let mut met: BTreeMap<u32, String> = BTreeMap::new();
+        for s in w.folk.scenes.iter().filter(|s| s.done && s.date >= begin) {
+            if self.ended.insert(s.id) {
+                for x in &s.who {
+                    if let afm_engine::world::folk::scene::Who::Player(id) = x {
+                        met.insert(*id, format!("{:?}", s.kind));
+                    }
+                }
+            }
+        }
+        let mut now: BTreeMap<u32, f32> = BTreeMap::new();
+        for p in w.people.iter().filter(|p| p.college == Some(j)) {
+            now.insert(p.player.id, p.trust);
+            if let Some(&was) = self.players.get(&p.player.id) {
+                let by = p.trust - was;
+                if by < -0.0005 {
+                    self.lost[0] -= by as f64;
+                    let k = met.get(&p.player.id).cloned().unwrap_or_else(|| "no meeting".into());
+                    let x = self.after.entry(k).or_default();
+                    (x.0, x.1) = (x.0 + 1, x.1 - by as f64);
+                    self.worst.push((by, p.name.clone(), day));
+                } else if by > 0.0 {
+                    self.won[0] += by as f64;
+                }
+            }
+        }
+        self.players = now;
+        let me = afm_engine::world::folk::Team::College(j);
+        let names: BTreeMap<u64, String> = afm_engine::world::folk::takeover::roles_around(me)
+            .into_iter()
+            .flat_map(|r| afm_engine::world::folk::cast::all(w, me, r))
+            .map(|c| (c.key(), format!("{} ({})", c.name, c.title)))
+            .collect();
+        for &(k, t) in &w.folk.mine.trust {
+            if let Some(was) = self.people.insert(k, t) {
+                let by = t - was;
+                if by < -0.0005 {
+                    self.lost[1] -= by as f64;
+                    self.worst.push((by, names.get(&k).cloned().unwrap_or_else(|| format!("a coach ({k:x})")), day));
+                } else if by > 0.0 {
+                    self.won[1] += by as f64;
+                }
+            }
+        }
+    }
+
+    fn print(&mut self) {
+        let mut by_kind: BTreeMap<&str, usize> = BTreeMap::new();
+        let mut by_day: BTreeMap<i32, usize> = BTreeMap::new();
+        for (k, d) in self.stops.values() {
+            *by_kind.entry(k).or_default() += 1;
+            *by_day.entry(*d).or_default() += 1;
+        }
+        println!("\nstopped the day: {} meetings {by_kind:?}", self.stops.len());
+        println!("  by day {by_day:?}");
+        println!(
+            "letters filed: {}; in the inbox now {}, behind a staff note {}",
+            self.letters.len(),
+            self.listed,
+            self.behind
+        );
+        println!(
+            "trust lost between stops: players {:.2}, everyone else {:.2}; won: {:.2} and {:.2}",
+            self.lost[0], self.lost[1], self.won[0], self.won[1]
+        );
+        for (k, (n, by)) in &self.after {
+            println!("  players' losses after {k}: {n}, {by:.2}");
+        }
+        self.worst.sort_by(|a, b| a.0.same_cmp(&b.0));
+        let others = |x: &&(f32, String, i32)| x.1.ends_with(')');
+        for (by, who, d) in self.worst.iter().filter(others).take(12) {
+            println!("  day {d:>2} {by:+.3} {who}");
+        }
+        for (by, who, d) in self.worst.iter().filter(|x| !others(x)).take(6) {
+            println!("  day {d:>2} {by:+.3} {who}");
+        }
+    }
+}
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
@@ -34,11 +160,37 @@ fn main() {
             eprintln!("world at {}", p.display());
         }
         (path.to_string_lossy().to_string(), 5)
+    } else if first == "summer" {
+        // A world that stands three weeks before fall camp 2025, as the
+        // summer library worlds are made (`docs/design/summer-start.md`).
+        let scale: f64 = a.get(2).and_then(|x| x.parse().ok()).unwrap_or(0.03);
+        let years: u32 = a.get(3).and_then(|x| x.parse().ok()).unwrap_or(1);
+        let seed: u32 = a.get(4).and_then(|x| x.parse().ok()).unwrap_or(647);
+        let worlds = std::env::temp_dir().join("afm-first-days-worlds");
+        std::fs::create_dir_all(&worlds).expect("worlds folder");
+        let path = worlds.join(format!("world-2025-seed{seed}-{years}y-takeover.afmworld"));
+        if !path.exists() {
+            let mut w = afm_engine::world::World::new(afm_engine::world::WorldOptions {
+                seed,
+                history_years: years,
+                scale,
+                start_year: 2025,
+                stop_jan1: true,
+                engine_from: Some(2100),
+                ..Default::default()
+            });
+            let day = afm_game::dated::day("takeover", w.today.year()).expect("a takeover day");
+            assert!(w.play_on_to(day, |_| true), "played to July");
+            afm_game::setup::write(&w, &path).expect("write");
+            eprintln!("world at {}", path.display());
+        }
+        (path.to_string_lossy().to_string(), 5)
     } else {
         (first, 2)
     };
     let days: i32 = a.get(rest).and_then(|x| x.parse().ok()).unwrap_or(14);
     let team = a.get(rest + 1).cloned();
+    let pace = a.get(rest + 2).cloned().unwrap_or_else(|| "calm".into());
     let mut g = Game::new(dir);
     g.call("open_world", &json!({ "path": world })).expect("open");
     let jobs = g.call("jobs", &json!({ "level": "college" })).expect("jobs");
@@ -48,14 +200,20 @@ fn main() {
         .expect("a job");
     g.call(
         "start_career",
-        &json!({ "name": "Count Tester", "age": 44, "background": "college_assistant", "job": job["ref"], "seed": 3 }),
+        &json!({ "name": "Count Tester", "age": 44, "background": "college_assistant", "job": job["ref"], "seed": 3, "pace": pace }),
     )
     .expect("start");
+    // A build from before the switch has no such command and plays as Full.
+    if let Err(e) = g.call("calm", &json!({})) {
+        println!("no Calm / Full switch in this build ({e})");
+    }
     let begin = g.world.as_ref().unwrap().today;
     println!("college at {}, started {}", job["name"].as_str().unwrap_or(""), begin.0);
     let mut seen: BTreeSet<u32> = BTreeSet::new();
     // (offset of its date, minute, kind, title, filed on day k)
     let mut rows: Vec<(i32, u16, String, String, i32)> = Vec::new();
+    let mut seen2 = Seen::default();
+    seen2.look(&mut g, begin);
     let mut take = |g: &Game, filed: i32, rows: &mut Vec<(i32, u16, String, String, i32)>| {
         let w = g.world.as_ref().unwrap();
         for s in &w.folk.scenes {
@@ -84,11 +242,15 @@ fn main() {
             filed = begin.days_to(w.today);
         }
         take(&g, filed, &mut rows);
+        seen2.look(&mut g, begin);
     }
     rows.sort();
-    for (off, m, k, t, f) in &rows {
-        println!("day {off:>2} {:>5} filed d{f:<2} {k:<14} {t}", afm_engine::calendar::clock(*m));
+    if std::env::var("AFM_ROWS").as_deref() != Ok("0") {
+        for (off, m, k, t, f) in &rows {
+            println!("day {off:>2} {:>5} filed d{f:<2} {k:<14} {t}", afm_engine::calendar::clock(*m));
+        }
     }
+    seen2.print();
     let mut by_day: BTreeMap<i32, usize> = BTreeMap::new();
     let mut by_kind: BTreeMap<String, usize> = BTreeMap::new();
     let mut later: BTreeMap<String, usize> = BTreeMap::new();

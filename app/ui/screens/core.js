@@ -1431,6 +1431,16 @@ function letterTable(t) {
   const body = t.slice(1).map((r) => (sec(r) ? `<tr class="group"><td colspan="${t[0].length}">${esc(String(r[0]).slice(3))}</td></tr>` : `<tr>${r.map((c) => `<td>${rich(c)}</td>`).join("")}</tr>`)).join("");
   return stTable('class="lt-table plain"', head, body, { pin: 0, find: false });
 }
+// The day's staff note (the calm first month): what waits on you stands
+// over it, and the letters that ask nothing of you are listed under it.
+function letterNeeds(m) {
+  if (!m.needs || !m.needs.length) return "";
+  return `<div class="lt-list"><b>Needs you</b>${m.needs.map((p) => `<a class="link" ${needOpen(p)}>${esc(p.text)}</a>`).join("")}</div>`;
+}
+function letterBehind(m) {
+  if (!m.behind || !m.behind.length) return "";
+  return `<div class="lt-list"><b>${m.behind.length === 1 ? "One letter came in" : `${m.behind.length} letters came in`}</b>${m.behind.map((l) => `<a class="link" data-act="openmail" data-id="${l.id}">${esc(l.subject)} <small>${esc(l.from)}</small></a>`).join("")}</div>`;
+}
 function letterHtml(m) {
   const paper = m.head === "paper";
   const tableHtml = m.table && m.table.length > 1 ? letterTable(m.table) : "";
@@ -1439,7 +1449,7 @@ function letterHtml(m) {
     ? `<div class="clips">${m.body.map((l, i) => (i === 0 ? `<p class="clip-intro">${rich(l)}</p>` : `<article class="clip"><p>${rich(l)}</p></article>`)).join("")}</div>`
     : m.body.map((l) => `<p>${rich(l)}</p>`).join("");
   const sign = m.head === "paper" ? `<p class="lt-sign small muted">${esc(m.sign || "")}</p>` : `<div class="lt-sign">${m.sign ? `<p>${esc(m.sign)}</p>` : ""}${m.head === "email" ? "" : `<p class="sig">${esc(m.from)}</p><small>${esc(m.role)}</small>`}</div>`;
-  return `<div class="lt-paper head-${m.head}">${letterHead(m)}${formal ? `<div class="lt-to"><small>To</small> ${esc(m.to)}</div><div class="lt-subject">${esc(m.subject)}</div>` : m.head === "paper" ? `<div class="lt-subject paper">${esc(m.subject)}</div>` : ""}<div class="lt-body">${body}${aiLetterHtml(m)}${tableHtml}${typeof hpWhy === "function" ? hpWhy(m.why) : ""}</div>${sign}${m.attach && m.attach.length ? `<div class="lt-attach">${m.attach.map((a) => `<span class="att">${icon("note")}${esc(a)}</span>`).join("")}</div>` : ""}</div>`;
+  return `<div class="lt-paper head-${m.head}">${letterHead(m)}${formal ? `<div class="lt-to"><small>To</small> ${esc(m.to)}</div><div class="lt-subject">${esc(m.subject)}</div>` : m.head === "paper" ? `<div class="lt-subject paper">${esc(m.subject)}</div>` : ""}<div class="lt-body">${letterNeeds(m)}${body}${letterBehind(m)}${aiLetterHtml(m)}${tableHtml}${typeof hpWhy === "function" ? hpWhy(m.why) : ""}</div>${sign}${m.attach && m.attach.length ? `<div class="lt-attach">${m.attach.map((a) => `<span class="att">${icon("note")}${esc(a)}</span>`).join("")}</div>` : ""}</div>`;
 }
 function letterSide(m, pane) {
   const about = m.about;
@@ -1452,7 +1462,7 @@ function letterSide(m, pane) {
   const clears = `${filed}${m.clears_in != null ? `<div class="muted small">Clears in ${m.clears_in} d unless saved.</div>` : ""}`;
   const noteBtn = `<button class="st-btn glass" data-act="letternote">Add a note</button>`;
   const notes = m.notes && m.notes.length ? `<div class="lt-notes">${m.notes.map((n) => `<div class="ns-note"><div class="ns-meta"><span>${esc(n.date)}</span></div>${esc(n.text)}</div>`).join("")}</div>` : "";
-  const nav = `<div class="lt-nav"><button class="st-btn small glass" data-act="letterprev" ${MAIL.at > 0 ? "" : "disabled"}>‹ Newer</button><span class="muted small">${MAIL.at + 1} of ${MAIL.list.length}</span><button class="st-btn small glass" data-act="letternext" ${MAIL.at < MAIL.list.length - 1 ? "" : "disabled"}>Older ›</button></div>`;
+  const nav = m.note ? `<div class="lt-nav"><button class="st-btn small glass" data-act="openmail" data-id="${m.note}">‹ Staff note</button></div>` : `<div class="lt-nav"><button class="st-btn small glass" data-act="letterprev" ${MAIL.at > 0 ? "" : "disabled"}>‹ Newer</button><span class="muted small">${MAIL.at + 1} of ${MAIL.list.length}</span><button class="st-btn small glass" data-act="letternext" ${MAIL.at < MAIL.list.length - 1 ? "" : "disabled"}>Older ›</button></div>`;
   // Beside the inbox the letter has its own pane: the tools sit over the
   // sheet and the answers under it.
   if (pane) return { bar: `<div class="ib-bar">${tools}<span class="tspace"></span>${nav}</div>`, foot: `<div class="lt-side">${clears}${answers}${aboutBtn}${noteBtn}${notes}</div>` };
@@ -3384,7 +3394,7 @@ screens.settings = async () => {
   title("Settings");
   const seg = (k, list, cur) => stSwitch("", list, cur, { act: "set", k });
   const row = (t, sub, ctl) => `<div class="setrow"><div><b>${t}</b><small>${sub}</small></div>${ctl}</div>`;
-  const [nf, sb] = await Promise.all([api("no_fire").catch(() => null), api("sandbox").catch(() => null)]);
+  const [nf, sb, cm] = await Promise.all([api("no_fire").catch(() => null), api("sandbox").catch(() => null), api("calm").catch(() => null)]);
   const keys = [["Space", "Continue"], ["⌘K", "Search anything"], ["⌘[ and ⌘]", "Back and forward"], ["Shift-click", "Open beside this screen"], ["⌘-click", "Open in its own window"], ["Right-click a name", "Add to my players, add a note, compare"], ["↑ ↓ and return", "Move through a table and open the row"], ["← →", "Older and newer letter"], ["Esc", "Close the letter or panel"]];
   return `<div class="pad">${pageHead({ title: "Settings" })}<div class="grid2"><div class="panel"><h2>Look</h2>
     ${row("Theme", "Showtime dark, or light for daytime", seg("theme", [["", "Dark"], ["light", "Light"]], prefs.theme || ""))}
@@ -3394,6 +3404,7 @@ screens.settings = async () => {
     <div class="panel"><h2>Reading</h2>
     ${row("Hover cards", "A card when you rest on a name", stToggle(`data-act="set" data-k="hover" data-v="${prefs.hover === "off" ? "" : "off"}" aria-label="Hover cards"`, prefs.hover !== "off"))}
     ${row("Hover delay", "How long to rest first", seg("hoverDelay", [["250", "Quick"], ["", "Normal"], ["900", "Slow"]], prefs.hoverDelay || ""))}</div></div>
+    ${cmSettings(cm, row)}
     ${sb && sb.career ? sandboxPanel(sb, nf, row) : ""}
     ${typeof editorPanel === "function" ? await editorPanel(row) : ""}
     ${await aiSettingsPanel()}

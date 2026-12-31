@@ -1068,8 +1068,9 @@ pub(crate) fn postgame(s: &Scene) -> bool {
 /// in college and high school the reporters dig instead.
 pub(crate) fn hand(w: &mut World, s: &mut Scene) {
     let Some(team) = s.team.or(Team::seat(w)) else { return };
+    let cost = super::calm::waiting_cost(w, 0.04);
     for r in reporters(w, team) {
-        w.folk.mine.nudge(r.key(), -0.04);
+        w.folk.mine.nudge(r.key(), -cost);
     }
     s.handed = Some("the communications office".into());
     // The NFL's media policy and its fines; another league has neither

@@ -261,6 +261,10 @@ pub fn class_lift(p: &crate::world::Person, close: f64) -> f64 {
 /// trust in you, at most `WALKED_SEASON` a season. Any check-in resets the
 /// weeks.
 pub(crate) fn week(w: &mut World, d: Date) {
+    // Nobody counts the weeks you walked past him in your first month.
+    if super::calm::waits(w) {
+        return;
+    }
     let Some(team) = Team::seat(w) else { return };
     let Some(me) = w.career.as_ref().map(|c| c.coach) else { return };
     let since = *w.folk.checks.since.get_or_insert(d);
@@ -285,6 +289,7 @@ pub(crate) fn week(w: &mut World, d: Date) {
         // or he came to you, whichever is latest.
         let with_you = bonds::bond(w, id, me).map_or(0, |b| b.weeks as i32);
         let from = last_day(w, id).map_or(since, |x| x.max(since));
+        let from = super::calm::counts_from(w).map_or(from, |f| from.max(f));
         let weeks = (from.days_to(d) / 7).min(with_you);
         if weeks < WALKED_WEEKS {
             continue;
