@@ -1582,13 +1582,16 @@ fn settle_room(
         .map(|&i| (i, ballot(w, room, strict, i, role(i))))
         .collect();
     votes.sort_by(|a, b| b.1.same_cmp(&a.1));
-    let mut captains: Vec<usize> = votes.iter().take(n).map(|x| x.0).collect();
-    // Your room: a captaincy you promised is your word to keep when the
-    // room names its captains (`folk::captain`).
     let team = match room {
         Room::College(k) => super::folk::Team::College(k),
         Room::Club(t) => super::folk::Team::Nfl(t),
     };
+    // The vote goes to men who play this season (`folk::captain::plays`).
+    let last_game = super::folk::captain::season_end(w, team);
+    let mut captains: Vec<usize> =
+        votes.iter().map(|x| x.0).filter(|&i| super::folk::captain::plays(w, team, i, last_game)).take(n).collect();
+    // Your room: a captaincy you promised is your word to keep when the
+    // room names its captains (`folk::captain`).
     if super::folk::Team::seat(w) == Some(team) {
         super::folk::captain::name(w, team, &votes, strict, &mut captains);
     }

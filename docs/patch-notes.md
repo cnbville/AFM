@@ -8,6 +8,17 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1475 (31 Dec, shipped): free agents ask what clubs would pay, and the depth chart decides who starts (PR #1747)
+**TLDR:** NFL jobs change hands more like in real life. Good free agents sign in March, and old backups no longer walk into a starting job in August so easily.
+- A free agent asks for what clubs would really pay him, and comes down quickly when nobody calls. (PR #1747)
+- Clubs no longer mark an older free agent down twice for his age. (PR #1747)
+- At every position your club's depth chart now decides who starts, not only who dresses. (PR #1747)
+- Men past 30 with a job stay at their club far more often. (PR #1747)
+- When a club drafts a quarterback in round one, last year's starter has no head start on him. (PR #1747)
+- Value tables measured again: FBS, FCS, NFL, HS on engine fd9ef43 [skip ci]
+- Look at: free agency in March, and the depth charts of AI clubs at safety and receiver. Gen 2 careers are unchanged. (PR #1747)
+- Docs and tooling merged too, no game change: Good starters signed: NFL points a game in the report (PR #1745).
+
 ## 0.2.1474 (30 Dec, shipped): college staffs weigh who is ahead of a player before they move him (PR #1740)
 **TLDR:** College players in Open development careers now change position when it gets them on the field, all career long.
 - College coaches look at who is ahead of a player before they move him, so buried players get a new spot and starters stay put. (PR #1740)
