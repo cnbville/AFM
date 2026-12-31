@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1519", date: "31 Dec", title: "Punish a skipped lift under your team rules",
+    notes: [
+      "You can now punish a player who skips a lift, and it works: he shows up more. Set how strict you are on lifts under Rules.",
+      "Lifts have their own line in your team rules, from off to strict.",
+      "When you hear that a player skipped a lift, a \"Team rules\" button opens his case on the spot.",
+      "Your strength staff handles the odd one and brings you the men who keep doing it.",
+      "A strict rule, a talk or a punishment means more lifts made, and more strength over the year. Some players listen better than others.",
+      "Other head coaches punish skipped lifts too.",
+    ],
+  },
+  {
     v: "0.2.1518", date: "31 Dec", title: "Your coach, your way: ten attributes and the Headhunter and 2 more",
     notes: [
       "Summer school now counts for high school players and recruits. Get a boy with a failed class to go, and it can clear him for the fall or for college.",

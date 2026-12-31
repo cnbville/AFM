@@ -9533,6 +9533,21 @@
   "title": "Pay cuts count",
   "tldr": "Ask a player or a coach to take less money, and when he agrees his deal really changes. Try it on a veteran who makes more than he's worth."
  },
+ "1756": {
+  "auto": false,
+  "bullets": [
+   "Lifts have their own line in your team rules, from off to strict.",
+   "When you hear that a player skipped a lift, a \"Team rules\" button opens his case on the spot.",
+   "Your strength staff handles the odd one and brings you the men who keep doing it.",
+   "A strict rule, a talk or a punishment means more lifts made, and more strength over the year. Some players listen better than others.",
+   "Other head coaches punish skipped lifts too."
+  ],
+  "h": "107c2980bc98",
+  "look": "People, then Rules, for your line on lifts and how many your team skips.",
+  "players": true,
+  "title": "Punish a skipped lift under your team rules",
+  "tldr": "You can now punish a player who skips a lift, and it works: he shows up more. Set how strict you are on lifts under Rules."
+ },
  "1757": {
   "auto": false,
   "bullets": [
@@ -10014,6 +10029,15 @@
   "look": "",
   "players": false,
   "title": "Report: middling NFL starters through spring 2029",
+  "tldr": ""
+ },
+ "1799": {
+  "auto": false,
+  "bullets": [],
+  "h": "1495f893696f",
+  "look": "",
+  "players": false,
+  "title": "Report: big extensions count like real ones",
   "tldr": ""
  },
  "318": {

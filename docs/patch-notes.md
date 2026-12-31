@@ -8,6 +8,16 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1519 (31 Dec, shipped): punish a skipped lift under your team rules (PR #1756)
+**TLDR:** You can now punish a player who skips a lift, and it works: he shows up more. Set how strict you are on lifts under Rules.
+- Lifts have their own line in your team rules, from off to strict. (PR #1756)
+- When you hear that a player skipped a lift, a "Team rules" button opens his case on the spot. (PR #1756)
+- Your strength staff handles the odd one and brings you the men who keep doing it. (PR #1756)
+- A strict rule, a talk or a punishment means more lifts made, and more strength over the year. Some players listen better than others. (PR #1756)
+- Other head coaches punish skipped lifts too. (PR #1756)
+- Look at: People, then Rules, for your line on lifts and how many your team skips. (PR #1756)
+- Docs and tooling merged too, no game change: Report: big extensions count like real ones (PR #1799).
+
 ## 0.2.1518 (31 Dec, shipped): make high school summer school count (PR #1783), ask for a pay cut from the contract menus (PR #1794), your coach, your way: ten attributes and the Headhunter (PR #1760)
 **TLDR:** 3 changes ship together. Summer school now counts for high school players and recruits. Get a boy with a failed class to go, and it can clear him for the fall or for college. You can now ask a player to take a pay cut straight from his contract menus. You see what it frees before you ask. Plus 1 more below.
 - Make high school summer school count (PR #1783): Summer school now counts for high school players and recruits. Get a boy with a failed class to go, and it can clear him for the fall or for college.
