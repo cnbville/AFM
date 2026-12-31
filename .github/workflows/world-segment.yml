@@ -110,6 +110,7 @@ jobs:
           LOG: ${{ fromJSON(inputs.build).log }}
           SCALE: ${{ fromJSON(inputs.build).scale }}
           START: ${{ fromJSON(inputs.build).start }}
+          OPEN: ${{ fromJSON(inputs.build).open }}
           PAUSE: ${{ fromJSON(inputs.build).pause }}
           FINISH_PAUSE: ${{ fromJSON(inputs.build).finish_pause }}
         run: |
@@ -123,7 +124,7 @@ jobs:
             # A world with its log never stops.
             log=on pause=
             if [ "$LOG" = no ]; then log=off pause="$PAUSE"; fi
-            AFM_WORLD_LOG="$log" AFM_PAUSE_AFTER="$pause" AFM_STOP="$STOP" AFM_START="$START" \
+            AFM_WORLD_LOG="$log" AFM_PAUSE_AFTER="$pause" AFM_STOP="$STOP" AFM_START="$START" AFM_OPEN="$OPEN" \
               tools/afm_world "$SEED" "$YEARS" out "$SCALE"
           fi
           ls -la out/ && du -sh out/* && df -h / /mnt

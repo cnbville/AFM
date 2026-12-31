@@ -184,13 +184,13 @@ pub(crate) fn usual(w: &World) -> Usual {
 
 /// The usual man's `natural` at each level as of this week.
 fn usual_now(w: &World) -> Usual {
-    w.career.as_ref().and_then(|c| c.usual_drive).unwrap_or(GROWN)
+    w.usual_drive().unwrap_or(GROWN)
 }
 
 /// That at this man's level, and what a room does to the usual man there.
 pub(super) fn beside(w: &World, p: &Person) -> (f64, f64) {
     let Some(l) = level(p, &w.programs).map(|l| l as usize) else { return (0.0, 0.0) };
-    let felt = w.career.as_ref().and_then(|c| c.rooms.as_ref()).map_or(0.0, |r| r.felt[l]);
+    let felt = w.open_rooms().map_or(0.0, |r| r.felt[l]);
     (usual_now(w)[l].into(), felt.into())
 }
 
@@ -212,7 +212,7 @@ pub(crate) fn usual_fire(w: &World) -> Usual {
 
 /// That at this man's level, as of this week.
 pub(super) fn fire_beside(w: &World, p: &Person) -> Option<f64> {
-    let usual = w.career.as_ref()?.usual_fire?;
+    let usual = w.usual_fire()?;
     level(p, &w.programs).map(|l| usual[l as usize].into())
 }
 
@@ -681,7 +681,7 @@ pub(crate) fn team_spots(w: &World, roster: &[usize]) -> HashMap<usize, Spot> {
     let mut rows: Vec<Row> = roster.iter().filter_map(|&i| row(w, i)).collect();
     sort(&mut rows);
     let none = Rooms::default();
-    let rooms = w.career.as_ref().and_then(|c| c.rooms.as_ref()).unwrap_or(&none);
+    let rooms = w.open_rooms().unwrap_or(&none);
     line_up(w, &rows, usual_now(w), rooms, |i, s| {
         out.insert(i, s);
     });

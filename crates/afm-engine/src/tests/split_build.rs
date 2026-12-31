@@ -61,8 +61,23 @@ fn tally_files(dir: &std::path::Path) -> Vec<(String, Vec<u8>)> {
 
 #[test]
 fn a_world_stopped_between_seasons_carries_on_as_one_that_never_stopped() {
-    let opts = WorldOptions { scale: 0.004, history_years: 2, ..Default::default() };
-    let base = std::env::temp_dir().join(format!("afm-split-{}", std::process::id()));
+    stops_and_carries_on(WorldOptions { scale: 0.004, history_years: 2, ..Default::default() });
+}
+
+/// The same with its past on Open development (`world/open_past.rs`), whose
+/// weeks keep notes of their own on the world.
+#[test]
+fn an_open_past_stopped_between_seasons_carries_on_the_same() {
+    let w =
+        stops_and_carries_on(WorldOptions { scale: 0.004, history_years: 1, open_history: true, ..Default::default() });
+    assert!(w.open_development() && w.usual_drive().is_some() && w.open_rooms().is_some());
+    assert!(w.people.iter().filter(|p| p.stage == crate::world::Stage::College).all(|p| p.player.learning.is_some()));
+}
+
+/// Builds the world whole and in three parts, compares them and returns the
+/// one that stopped.
+fn stops_and_carries_on(opts: WorldOptions) -> World {
+    let base = std::env::temp_dir().join(format!("afm-split-{}-{}", opts.open_history, std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let (dir_a, dir_b) = (base.join("whole"), base.join("split"));
 
@@ -106,4 +121,5 @@ fn a_world_stopped_between_seasons_carries_on_as_one_that_never_stopped() {
         assert!(a == b, "tally file {name} differs in the build that stopped");
     }
     let _ = std::fs::remove_dir_all(&base);
+    w
 }

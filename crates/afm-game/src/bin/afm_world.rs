@@ -8,6 +8,9 @@
 //! summer start (lane SS1) builds a 2025 world with 29 years of history,
 //! stopped on Jan 1 2025, for `afm_dated takeover` to play on to July.
 //!
+//! `AFM_OPEN=1` plays the whole history on Open development (Gen 2,
+//! `world/open_past.rs`): every career from that world is an open one.
+//!
 //! With `AFM_PAUSE_AFTER=<minutes>` (over 0, and the world log off) the build stops
 //! at the first season's end after that many minutes and writes the world
 //! so far as `name.afmworld.half`, beside its tallies so far
@@ -88,7 +91,9 @@ fn main() {
             .ok()
             .and_then(|v| v.trim().parse().ok())
             .unwrap_or(afm_engine::world::WorldOptions::default().start_year);
-        jobs::build_world_in_parts(&dir, start, seed, years, scale, jan1, pause)
+        // AFM_OPEN=1: its past on Open development.
+        let open = std::env::var("AFM_OPEN").is_ok_and(|v| matches!(v.trim(), "1" | "yes"));
+        jobs::build_world_in_parts(&dir, start, seed, years, scale, jan1, open, pause)
     };
     match part.unwrap_or_else(|e| panic!("{e}")) {
         Part::Done(to) => eprintln!("{} written in {:.0}s", to.display(), t.elapsed().as_secs_f64()),

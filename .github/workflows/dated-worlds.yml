@@ -9,7 +9,10 @@ name: Dated worlds
 #
 # takeover is the summer start's day (lane SS1, docs/design/summer-start.md):
 # three weeks before fall camp in 2025. Its Jan 1 world is a 2025 one: Build a
-# world with start 2025, years 29, stop jan1.
+# world with start 2025, years 29, stop jan1. jan1 plays that same world on to
+# 1 January 2026 for the pro jobs, as the game does itself for one taken in a
+# summer world, so one build gives both starts; its finished name is the one a
+# 2026 world built to Jan 1 has.
 on:
   workflow_dispatch:
     inputs:
@@ -17,7 +20,7 @@ on:
         description: "The worlds page release of a world that stops on Jan 1 (empty: only the small smoke check runs)"
         default: ""
       kinds:
-        description: "Which dates (space apart): spring summer season takeover (takeover needs a 2025 Jan 1 world)"
+        description: "Which dates (space apart): spring summer season takeover jan1 (the last two need a 2025 Jan 1 world)"
         default: "spring summer season"
 jobs:
   tools:
@@ -50,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [spring, summer, season, takeover]
+        kind: [spring, summer, season, takeover, jan1]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -64,7 +67,7 @@ jobs:
           AFM_WORLD_LOG: "off"
           AFM_SMOKE: "1"
           # The summer start plays a 2025 world on (lane SS1).
-          AFM_START: ${{ matrix.kind == 'takeover' && '2025' || '2026' }}
+          AFM_START: ${{ contains(fromJSON('["takeover","jan1"]'), matrix.kind) && '2025' || '2026' }}
         run: |
           mkdir -p small out
           tools/afm_world 7 1 small 0.03
@@ -79,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [spring, summer, season, takeover]
+        kind: [spring, summer, season, takeover, jan1]
     steps:
       - uses: actions/checkout@v4
       - name: Make room
@@ -90,7 +93,7 @@ jobs:
           path: tools
       - run: chmod +x tools/*
       - name: Download the world and its tallies
-        if: contains(inputs.kinds, matrix.kind)
+        if: contains(format(' {0} ', inputs.kinds), format(' {0} ', matrix.kind))
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
@@ -104,14 +107,14 @@ jobs:
           done
           ls -la && du -sh ./* && df -h / /mnt
       - name: Play it on
-        if: contains(inputs.kinds, matrix.kind)
+        if: contains(format(' {0} ', inputs.kinds), format(' {0} ', matrix.kind))
         run: |
           f=$(realpath "$(ls in/*.afmworld | head -1)")
           tools/afm_dated "$f" "${{ matrix.kind }}" out 2>&1 | tee dated.txt
           ls -la out/ && du -sh out/* && df -h / /mnt
           { echo '```'; cat dated.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Publish it on the worlds page
-        if: contains(inputs.kinds, matrix.kind)
+        if: contains(format(' {0} ', inputs.kinds), format(' {0} ', matrix.kind))
         env:
           GH_TOKEN: ${{ secrets.WORLDS_TOKEN }}
           SEED: ${{ inputs.tag }}

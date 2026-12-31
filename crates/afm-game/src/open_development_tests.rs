@@ -1,7 +1,7 @@
 //! Exercise the same commands as the coaching-style and Development screens.
 //! Only the generated fixture and its disposable copies are ever opened.
 use crate::Game;
-use afm_engine::save::{FORMAT_VERSION, OPEN_FORMAT_VERSION, read_world, write_world};
+use afm_engine::save::{FORMAT_VERSION, OPEN_FORMAT_VERSION, OPEN_WORLD_VERSION, read_meta, read_world, write_world};
 use afm_engine::{Attr, Position};
 use serde_json::{Value, json};
 use std::io::Read;
@@ -160,6 +160,55 @@ fn open_development_career_commands_and_saved_week() {
     assert!(standard.world.as_ref().unwrap().people.iter().all(|person| person.player.learning.is_none()));
     drop(standard);
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// A world whose past is on Open development (`WorldOptions::open_history`)
+/// says so in its file, starts open careers only, an NFL job's too, and
+/// hands its weeks over to the career.
+#[test]
+fn an_open_world_starts_open_careers_only() {
+    use afm_engine::world::{World, WorldOptions};
+    let dir = std::env::temp_dir().join(format!("afm-open-past-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let mut g = Game::new(dir.clone());
+    let opts = WorldOptions {
+        seed: 33,
+        scale: 0.001,
+        history_years: 0,
+        start_year: 2038,
+        open_history: true,
+        ..Default::default()
+    };
+    let mut w = World::begin_recorded(opts, None, None);
+    // Two Mondays of its own, before anybody's career.
+    let on = w.today.add(14);
+    assert!(w.play_on_to(on, |_| true));
+    assert!(w.open_development() && w.career.is_none() && w.options.observed_draft);
+    let boys = |w: &World| w.people.iter().filter(|p| p.player.learning.is_some()).count();
+    assert!(boys(&w) > 100);
+    let fresh = dir.join("open.afmworld");
+    write_world(&w, &fresh, "open-test", "", None).unwrap();
+    assert_eq!(version(&fresh), OPEN_WORLD_VERSION);
+    assert!(read_meta(&fresh).unwrap().open_development);
+    g.world = Some(read_world(&fresh).unwrap());
+    assert_eq!(boys(g.world.as_ref().unwrap()), boys(&w));
+    assert_eq!(call(&mut g, "setup", json!({}))["open_world"], true);
+    let job = call(&mut g, "jobs", json!({"level":"nfl"}))["jobs"][0]["ref"].clone();
+    let mut args = json!({"name":"Test Coach","age":41,"background":"college_assistant","job":job,
+                          "start":"head","seed":92,"open_development":false});
+    let no = g.call("start_career_seat", &args).unwrap_err();
+    assert!(no.contains("Open development"), "{no}");
+    assert!(g.world.as_ref().unwrap().career.is_none());
+    args.as_object_mut().unwrap().remove("open_development");
+    assert_eq!(call(&mut g, "start_career_seat", args)["open_development"], true);
+    let c = g.world.as_ref().unwrap().career.as_ref().unwrap();
+    assert!(c.open_development && c.logs_begun && c.usual_drive.is_some() && c.rooms.is_some());
+    assert!(c.last_instruction.is_some_and(|d| d >= on.add(-7)));
+    let saved = call(&mut g, "save", json!({"name":"Open past"}))["saved"].as_str().unwrap().to_string();
+    assert_eq!(version(Path::new(&saved)), OPEN_FORMAT_VERSION);
+    call(&mut g, "load", json!({"path":saved}));
+    assert!(g.world.as_ref().unwrap().open_development());
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// A seeded pro roster needs no historical college seasons. Exercise both
