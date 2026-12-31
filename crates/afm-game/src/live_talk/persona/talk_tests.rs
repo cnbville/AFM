@@ -39,6 +39,9 @@ pub(super) fn world() -> (World, u32) {
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
     let job = Job::College(w.programs.iter().position(|p| p.division == Division::FBS).unwrap());
     w.start_career(&you(), job, 7);
+    // An ordinary man with people: trust in him moves at its plain pace.
+    let me = w.career.as_ref().unwrap().coach;
+    w.coaches[me].ability.relationships = 10.0;
     let p = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(19);
     let year = w.year;

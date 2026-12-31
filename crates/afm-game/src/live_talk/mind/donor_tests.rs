@@ -39,6 +39,9 @@ fn world() -> (World, usize, u32, Them, String) {
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
     let job = Job::College(w.programs.iter().position(|p| p.division == Division::FBS).unwrap());
     w.start_career(&you(), job, 7);
+    // An ordinary man with people: trust in him moves at its plain pace.
+    let me = w.career.as_ref().unwrap().coach;
+    w.coaches[me].ability.relationships = 10.0;
     // A day of the world draws the program's donors.
     if w.capital.donors.is_empty() {
         w.advance_day();

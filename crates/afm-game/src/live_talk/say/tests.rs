@@ -147,7 +147,7 @@ fn a_staff_interview_can_be_typed_on_the_fake() {
     // in words, and no number but those in its card.
     let asked = f.asked();
     let wr = asked.iter().find(|r| r.label == WRITER).unwrap();
-    assert!(wr.user.contains("Scheme: ") && wr.user.contains("Teaching, quarterbacks: "), "{}", wr.user);
+    assert!(wr.user.contains("Scheme: ") && wr.user.contains("Player Development: "), "{}", wr.user);
     let rd = asked.iter().find(|r| r.label == READER).unwrap();
     assert!(rd.schema.is_some() && rd.user.contains("- o1: Ask about his scheme"), "{}", rd.user);
     // The scene saved what was shown.

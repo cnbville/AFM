@@ -24,8 +24,12 @@ use crate::world::{SPIN_UP_YEARS, World, WorldOptions, ncaa};
 
 /// A world before its first season, `year`.
 fn world(year: i32) -> World {
+    world_of(year, WorldOptions::default().seed)
+}
+
+fn world_of(year: i32, seed: u32) -> World {
     let start_year = year + SPIN_UP_YEARS as i32;
-    let w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year, ..Default::default() });
+    let w = World::empty(WorldOptions { seed, scale: 0.001, history_years: 0, start_year, ..Default::default() });
     assert_eq!(w.year, year);
     w
 }
@@ -212,29 +216,33 @@ fn an_academys_search_puts_the_men_who_run_it_first() {
     }
     staff::fill_now(&mut w, Employer::College(navy), Role::HeadCoach, 0.5);
 
-    // Search after search at the three: most hire a man from it, and what
-    // he runs follows from who was hired.
+    // Search after search at the three, in five worlds: most hire a man from
+    // it, and what he runs follows from who was hired.
     let mut from = 0;
     let mut n = 0;
-    for _ in 0..4 {
-        for p in academies(&w) {
-            let old = w.programs[p].head_coach.expect("a head coach");
-            staff::leave(&mut w, old, "fired");
-            let prestige = w.programs[p].prestige;
-            staff::fill_now(&mut w, Employer::College(p), Role::HeadCoach, prestige);
-            let new = w.programs[p].head_coach.expect("a new head coach");
-            n += 1;
-            from += opt::from_it(&w, new) as i32;
-        }
-        w.year += 1;
-        systems::spring_install(&mut w);
-        for p in academies(&w) {
-            let prog = &w.programs[p];
-            if opt::from_it(&w, prog.head_coach.unwrap()) {
-                assert!(opt::runs_it(prog), "{} hired him to run it", prog.real_name);
+    for seed in [1, 2, 3, 4, 5] {
+        let mut w = world_of(2026, seed);
+        for _ in 0..4 {
+            for p in academies(&w) {
+                let old = w.programs[p].head_coach.expect("a head coach");
+                staff::leave(&mut w, old, "fired");
+                let prestige = w.programs[p].prestige;
+                staff::fill_now(&mut w, Employer::College(p), Role::HeadCoach, prestige);
+                let new = w.programs[p].head_coach.expect("a new head coach");
+                n += 1;
+                from += opt::from_it(&w, new) as i32;
+            }
+            w.year += 1;
+            systems::spring_install(&mut w);
+            for p in academies(&w) {
+                let prog = &w.programs[p];
+                if opt::from_it(&w, prog.head_coach.unwrap()) {
+                    assert!(opt::runs_it(prog), "{} hired him to run it", prog.real_name);
+                }
             }
         }
     }
+    println!("{from} of {n} searches hired a man from the option");
     assert!(from * 2 > n, "{from} of {n} searches hired a man from the option");
 }
 

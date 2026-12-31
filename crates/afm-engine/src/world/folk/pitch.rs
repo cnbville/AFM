@@ -2361,8 +2361,18 @@ pub(crate) fn hand_pitch(w: &World, s: &Scene) -> Option<HandPitch> {
     let back = backing(w, &t);
     let points = t.limit() as usize;
     let scale = t.scale();
-    let mine =
-        case::one_step_rated(&care, back, case::skill_of(you.relationships), 0.0, t.j, points, scale, 0, w.today);
+    // Your own talk: only what your sheet holds for him, at its own proof. A
+    // staff makes its case on what the school has to offer; you can't bring
+    // up draft picks nobody has had.
+    let sheet = claims::recruit(w, t.i, t.j, t.ear);
+    let (mut my_care, mut my_back) = ([0.0f32; 7], [0.0f64; 7]);
+    for p in on_table(w, &t, s.id, &sheet) {
+        let Some(k) = p.kind.group().map(|g| g as usize) else { continue };
+        my_care[k] = care[k];
+        my_back[k] = my_back[k].max(p.tier().unwrap_or(Tier::Fair).value() as f64);
+    }
+    let skill = case::skill_of(you.relationships);
+    let mine = case::one_step_rated(&my_care, my_back, skill, 0.0, t.j, points, scale, 0, w.today);
     // The handed talk, over a fixed set of draws of his man's read of the
     // listener, at each end of your read of his ratings.
     let pull = |e: f64, p: f64| -> f32 {

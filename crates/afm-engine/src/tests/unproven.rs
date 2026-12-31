@@ -212,6 +212,8 @@ fn a_high_pick_plays_over_a_better_man_in_his_own_club() {
     pro::order_depth(&mut w, t);
     assert!(starts(&w, t, him), "its own plays");
     let id = w.people[him].player.id;
+    let head = w.nfl[t].head_coach.unwrap();
+    w.coaches[head].ability.scheme = w.usual.head(CoachTier::Nfl, Ten::Scheme);
     let side = games::game_side(&w, t).unwrap();
     let p = side.team.players.iter().find(|p| p.id == id).unwrap();
     assert!((p.impression - pro::held_for(&w, t, him)).abs() < 1e-9);

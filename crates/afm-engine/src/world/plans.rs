@@ -30,7 +30,6 @@ use crate::rng::{Rng, clamp};
 use crate::same::Same;
 use crate::tendencies::Instruction;
 use crate::training::seat::{SheetKind, SheetPlay};
-use crate::world::ten::field::Bench;
 
 /// Your plans, kept with the career.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -1268,12 +1267,7 @@ pub(super) fn week_by(w: &World, team: &GameTeam, next: &Next, c: usize, own: [f
     let idea = |k: super::systems::Kind| {
         let know = &w.coaches[c].systems.know;
         let best = k.slots().iter().copied().max_by(|&a, &b| know[a].same_cmp(&know[b]).then(b.cmp(&a)));
-        {
-            let tier = super::coach::CoachTier::Fbs;
-            Bench { head: Some(c), oc: None, dc: None, tier }
-                .caller(w, None, Some(best.unwrap_or(k.slot(0))))
-                .creativity
-        }
+        crate::world::ten::field::creativity(w, c, best.unwrap_or(k.slot(0)))
     };
     let mut staff = team.staff;
     staff.offense.creativity = idea(super::systems::Kind::Offense);

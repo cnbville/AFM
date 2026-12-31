@@ -179,3 +179,12 @@ fn by_fit(w: &World, team: &GameTeam, inst: &Installed) -> Vec<usize> {
     men.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     men.into_iter().map(|m| m.2).collect()
 }
+
+/// How far one coach's own ideas go in a system, 1-20: his scheme with his
+/// own spread, less in a system he knows less well. What a head coach would
+/// plan himself, whatever his level.
+pub(crate) fn creativity(w: &World, c: usize, slot: usize) -> f64 {
+    let co = &w.coaches[c];
+    let own = clamp(co.measured().scheme + 3.0 * key_normal(0xC4EA, c as u64), 1.0, 20.0);
+    own * (0.7 + 0.3 * co.systems.know[slot])
+}
