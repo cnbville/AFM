@@ -175,6 +175,14 @@ fn main() {
     if let Some(f) = std::env::var("AFM_SLOW_FROM").ok().and_then(|v| v.parse::<f64>().ok()) {
         progression::set_slow_from(f);
     }
+    // `prog_check tables`: writes what every limit is read from again, after
+    // a change to how players are made or grow.
+    if args.get(1).is_some_and(|a| a == "tables") {
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../afm-engine/data/limit_tables.csv");
+        std::fs::write(file, progression::fit_tables()).expect("write limit_tables.csv");
+        println!("wrote {file}");
+        return;
+    }
     if args.get(1).is_some_and(|a| a == "drift") {
         use afm_engine::attributes::Attr as A;
         for pos in Position::ALL {
