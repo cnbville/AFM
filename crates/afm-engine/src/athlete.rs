@@ -1368,16 +1368,16 @@ pub(crate) fn rates_at(p: &Player) -> [f64; POSITION_COUNT] {
 }
 
 /// The same for a man who has a spot: what a staff weighing a move counts
-/// on. In an open career it knows he would be taught what the new job asks
-/// and his own never did (`new_job`), and what his legs are worth among the
-/// men there (`legs_there`).
+/// on. A college staff knows what his legs are worth among the men there
+/// (`legs_there`), and in an open career every staff knows he would be
+/// taught what the new job asks and his own never did (`new_job`).
 fn fits_moved(p: &Player, eye: Eye) -> [f64; POSITION_COUNT] {
     let level = p.train.ctx(p, None, None).level;
     fits_as(p, perceived(p, eye), |pos, seen| {
-        if p.learning.is_none() || pos.is_specialist() {
+        if pos.is_specialist() {
             return;
         }
-        if pos != p.position {
+        if p.learning.is_some() && pos != p.position {
             crate::new_job::Move::new(p.position, pos, level).in_time(seen);
         }
         if level != Level::HS {
@@ -1469,16 +1469,18 @@ pub fn set_position(p: &mut Player, pos: Position) {
     p.spot = s;
     p.spots_played |= s.bit();
     // His weight follows the spot's, and he keeps what his program has put
-    // on him: it moves by what his frame plays at there against here. In an
-    // open career he shows up at what he weighs, and the new spot's program
-    // takes it from there, a third of the way a year
+    // on him. A college man shows up at what he weighs, and the new spot's
+    // program takes it from there, a third of the way a year
     // (`development::weight_room_room`): an edge rusher moved to receiver
     // used to be 20 lb lighter the same day, as fast as before for his size.
+    // So does everyone in an open career. A high school boy of a standard
+    // career moves by what his frame plays at there against here: he is
+    // still growing, and the draft's bodies are set on it.
     let frame = p.body.frame_weight;
     let to = playing_weight(frame, pos);
     p.body.weight = match from {
         _ if pos == Position::LS => to,
-        Some(_) if p.learning.is_some() => p.body.weight,
+        Some(_) if p.learning.is_some() || p.train.ctx(p, None, None).level != Level::HS => p.body.weight,
         Some(from) => p.body.weight * to / playing_weight(frame, from),
         None => to * (1.0 - boy_share(pos)),
     };
@@ -1785,7 +1787,8 @@ struct SpotLook {
 /// `data/real-world/position_moves.json`). Until 2026-12-30 they never read
 /// who was ahead of him, so once a class had been looked at nothing gave
 /// them a reason to look again, and a settled career moved 3 of 100 a year
-/// (real 4.6 to 6.3). Open careers only. Proposed, not confirmed.
+/// (real 4.6 to 6.3). High school coaches still don't. Proposed, not
+/// confirmed.
 pub const IN_LINE: f64 = 0.2;
 
 /// Who stands ahead of whom at each spot, for a staff that weighs it.

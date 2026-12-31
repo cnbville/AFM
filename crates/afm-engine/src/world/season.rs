@@ -233,15 +233,14 @@ pub(crate) fn depth_chart(
 }
 
 /// How much better another spot must look, as a share of a man's fit where he
-/// is, for a college staff to move him.
-const MOVE_MARGIN: f64 = 0.015;
-/// The same in an open career: at `MOVE_MARGIN` four worlds settled at 2.7 of
+/// is, for a college staff to move him. At 0.015 careers settled at 2 to 3 of
 /// 100 returning men moved a year against real football's 4.4 to 6.3 (Cain,
-/// 2026-12-30; `docs/trials/gen2-fine-tuning.md`). A move back to a spot he
-/// came from still takes what it does in every career (`athlete::BACK` times
-/// `MOVE_MARGIN`): at three times this one, 8 of 100 moves were undone the
-/// next fall.
-const OPEN_MOVE_MARGIN: f64 = 0.003;
+/// 2026-12-30; `docs/trials/gen2-fine-tuning.md`; standard careers since
+/// 2026-12-31, `docs/trials/position-switches.md`). Proposed, not confirmed.
+const MOVE_MARGIN: f64 = 0.003;
+/// The same for a move back to a spot he came from: at three times
+/// `MOVE_MARGIN`, 8 of 100 moves were undone the next fall.
+const MOVE_BACK: f64 = 0.045;
 
 /// Staffs take a fresh look before each season (topic 5.2): a boy who grew,
 /// a new college staff, an athlete signed without a set position.
@@ -304,12 +303,11 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
             };
             let men: Vec<usize> = roster.iter().copied().filter(|&i| may_move(i)).collect();
             let players: Vec<&crate::player::Player> = men.iter().map(|&i| &r.people[i].player).collect();
-            let (eye, margin) = if college {
+            let (eye, margin, back) = if college {
                 let skill = r.programs[t].head_coach.map_or(10.0, |h| r.coaches[h].ability().head_coach_value());
-                let margin = if r.open_development() { OPEN_MOVE_MARGIN } else { MOVE_MARGIN };
-                (Eye::coach(skill).staff(0x434F_0000 ^ t as u32), margin)
+                (Eye::coach(skill).staff(0x434F_0000 ^ t as u32), MOVE_MARGIN, MOVE_BACK)
             } else {
-                (r.hs_eye(t - schools_from), 0.03)
+                (r.hs_eye(t - schools_from), 0.03, 0.03 * crate::athlete::BACK)
             };
             // The roster read as one class: the places a college carries
             // are not a high school's.
@@ -325,10 +323,9 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
             let keeps = |pos: Position| {
                 two_deep(pos, if college { r.programs[t].installed.places(pos) } else { depth_slots(pos) })
             };
-            let back = crate::athlete::BACK * if college { MOVE_MARGIN } else { margin };
-            // In an open career a college staff also weighs who is ahead of
-            // a man, over the seasons he still has here.
-            let left: Vec<f64> = if college && r.open_development() {
+            // A college staff also weighs who is ahead of a man, over the
+            // seasons he still has here.
+            let left: Vec<f64> = if college {
                 let left =
                     |i: usize| super::eligibility::seasons_here(&r.people[i], r.programs[t].division, r.year).max(1);
                 men.iter().map(|&i| f64::from(left(i))).collect()
@@ -375,10 +372,10 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
     });
 }
 
-/// The men your college staff is about to move, in your inbox: an open career
-/// moves enough of them that a note on each man's page isn't enough.
+/// The men your college staff is about to move, in your inbox: it moves enough
+/// of them that a note on each man's page isn't enough.
 fn tell_your_moves(w: &mut World, made: &[(usize, Position)]) {
-    let Some(yours) = w.seat_college().filter(|_| w.open_development()) else { return };
+    let Some(yours) = w.seat_college() else { return };
     let yours: Vec<(usize, Position)> = made
         .iter()
         .copied()
