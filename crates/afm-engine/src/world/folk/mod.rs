@@ -27,6 +27,7 @@ pub mod bonds;
 pub mod boss;
 pub mod boss_moments;
 pub mod building;
+pub mod calm;
 pub mod captain;
 pub mod case;
 pub mod cast;
@@ -502,6 +503,9 @@ pub struct Folk {
     /// Your people log: everything the meetings, talks and reports told you.
     pub log: Vec<Entry>,
     pub promises: Vec<talks::Promise>,
+    /// What your staff took off your desk in your first month (`calm`).
+    #[serde(default)]
+    pub calm: calm::Calm,
     /// The plans you told your players (`plans`): no promise, but one you
     /// don't do costs you his trust.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

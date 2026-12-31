@@ -616,6 +616,7 @@ fn scene_brief(w: &World, s: &Scene) -> Value {
         "late": s.date < w.today,
         "place": s.place,
         "stops": s.stops,
+        "withStaff": s.with_staff && !s.done,
         "opened": s.opened,
         "done": s.done,
         "handed": s.handed,
@@ -694,6 +695,8 @@ fn scene(w: &mut World, id: u32) -> Reply {
     }
     let mut v = scene_brief(w, &s);
     v["future"] = json!(future);
+    // The calm month's page of the men who may leave.
+    v["leavers"] = json!(crate::lane_core::calm::page(w, &s));
     v["canMoveUp"] = json!(future && folk::scene::can_move_up(w, &s));
     // The talk a story meeting's private answer opened (J9): the screen goes to it.
     v["opens"] = json!(afm_engine::world::storylines::private::opened_by(w, s.id));
@@ -863,8 +866,11 @@ fn face_cue(tell: Option<&str>, mood: f32) -> Value {
 fn agenda(w: &World) -> Value {
     let Some(team) = Team::seat(w) else { return json!({ "none": true }) };
     let level = team.level();
-    let mut waiting: Vec<&Scene> = w.folk.scenes.iter().filter(|s| !s.done).collect();
+    // What your staff has in your calm first month waits on them.
+    let (mut theirs, mut waiting): (Vec<&Scene>, Vec<&Scene>) =
+        w.folk.scenes.iter().filter(|s| !s.done).partition(|s| s.with_staff);
     waiting.sort_by_key(|s| (s.date, s.id));
+    theirs.sort_by_key(|s| (s.date, s.id));
     let recent: Vec<Value> = w.folk.scenes.iter().rev().filter(|s| s.done).take(8).map(|s| scene_brief(w, s)).collect();
     let b = boss::over_you(w, team);
     let mood = talks::team_mood(w, team);
@@ -889,6 +895,7 @@ fn agenda(w: &World) -> Value {
         "run": Team::run(w).is_some(),
         "expectation": w.folk.mine.expectation,
         "waiting": waiting.iter().map(|s| scene_brief(w, s)).collect::<Vec<_>>(),
+        "withStaff": theirs.iter().map(|s| json!({ "id": s.id, "title": s.title, "date": date_text(s.date) })).collect::<Vec<_>>(),
         "waitingOn": holds::waiting(w),
         "recent": recent,
         "goals": goals,

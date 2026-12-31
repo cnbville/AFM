@@ -1714,7 +1714,8 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
                 _ => Some(coach_key(s.a as usize)),
             };
             if let Some(k) = who {
-                w.folk.mine.nudge(k, -0.02);
+                let cost = super::calm::waiting_cost(w, 0.02);
+                w.folk.mine.nudge(k, -cost);
             }
         }
         Kind::Firing => {

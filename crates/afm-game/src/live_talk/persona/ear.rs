@@ -50,6 +50,30 @@ pub fn request(body: &str) -> Call {
     Call::new(EAR, EAR_RULES, body).schema(schema()).max_tokens(EAR_TOKENS).think(EAR_THINK)
 }
 
+/// The same call in a meeting that waits on your answer (`your_call`): its
+/// form also asks for the answer, so the ear says on every line which one
+/// it gives, or none. Left to an act it may list or not, the real model
+/// left it out of one answer in ten. Every other talk's form stays as it is.
+pub fn request_waiting(body: &str) -> Call {
+    request(body).schema(schema_waiting())
+}
+
+pub fn schema_waiting() -> Value {
+    static FORM: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    let form = FORM.get_or_init(|| {
+        let mut v = form();
+        v["properties"]["meeting_answer"] = text_field(ANSWER);
+        if let Some(r) = v["required"].as_array_mut() {
+            r.insert(0, json!("meeting_answer"));
+        }
+        v
+    });
+    form.clone()
+}
+
+/// What the form asks for the answer.
+const ANSWER: &str = "which of the answers this meeting waits on (listed on the card) the coach's line gives, in whatever words he puts it: its tag and its words as the card lists them (a2: ...). A plain yes or no to what the listener asked or proposed is one of them, and so is an order, a ruling, or saying what he'll do. The one closest to what he said, read against all of them. Empty when the line settles none: a question, weighing it out loud, putting it off, or talk about something else.";
+
 /// Every request the ear may name, in the schema's words.
 pub const REQUESTS: [&str; 49] = [
     "mentor",

@@ -20,10 +20,10 @@ function pdAsked(r) {
   const s = r.stay;
   const word = s ? `<span class="st-pill${pdTone(s.tone)}" title="${esc(s.who || "")} · ${esc(s.sure || "")}">${esc(s.word)}</span>` : "";
   const why = s && s.told ? `<small>${esc(s.told)}</small>` : s && s.pushes && s.pushes.length ? `<small>${esc(s.pushes.join(" · "))}</small>` : "";
-  const talk = r.talk ? (r.talk.today ? `Today${r.talk.at ? ", " + esc(r.talk.at) : ""}` : esc(r.talk.date)) : "–";
+  const talk = r.talk ? (r.talk.today ? `Today${r.talk.at ? ", " + esc(r.talk.at) : ""}` : esc(r.talk.date)) + (r.talk.coach ? ", with his coach" : "") : "–";
   const acts = r.talk
     ? `<span class="pdy-acts"><button class="st-btn small glass" data-act="pdsee" data-id="${r.id}" ${r.can_see ? "" : "disabled"} title="Book his talk in one of today's six hours">See him today</button>
-        <button class="st-btn small glass" data-act="pdhand" data-scene="${r.talk.scene}" title="His position coach has the talk instead">Hand it</button>
+        <button class="st-btn small glass" data-act="pdhand" data-scene="${r.talk.scene}" ${r.can_hand ? "" : "disabled"} title="His position coach has the talk instead">Hand it</button>
         <button class="st-btn small glass" data-act="pdgo" data-id="${r.id}" title="No talk: he decides tomorrow">Let him go</button></span>`
     : "";
   return `<li class="pdy-man"><span class="sg-st">${stars(r.stars) || '<span class="sg-dim">–</span>'}</span><span><b>${pdWho(r)}</b><small>${pdSub(r)}</small>${why}</span><span class="sg-r">${word}<small>${talk}</small></span>${acts}</li>`;

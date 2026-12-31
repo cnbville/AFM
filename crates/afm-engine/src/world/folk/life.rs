@@ -1253,8 +1253,12 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         }
         Kind::StarPower => {
             s.handed = Some("nobody".into());
-            s.outcome.push("You never got back to him. He took that as an answer.".into());
-            talks::mood_event(w, s.a as u32, Reason::Talk, -0.12);
+            if super::calm::waits(w) {
+                s.outcome.push("You didn't get to him in your first month. He let it go.".into());
+            } else {
+                s.outcome.push("You never got back to him. He took that as an answer.".into());
+                talks::mood_event(w, s.a as u32, Reason::Talk, -0.12);
+            }
         }
         Kind::Family if s.a == super::you::PUSH => super::you::push_hand(w, s),
         Kind::Family if s.a == super::life_events::EVENT => super::life_events::hand(w, s),
