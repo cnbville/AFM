@@ -8555,6 +8555,53 @@ The level's own numbers were held with what every passer shares: when he gives i
 
 **Tests:** `qb_pocket` in `crates/afm-tools-tests/tests/ab_direction.rs`. **Tool:** `ab_check qb_pocket <nfl|fbs|hs>`. **Real numbers:** `data/real-world/scripts/sack_avoiders.py`.
 
+## The short field (2026-12-30)
+
+**The gap.** On main 128f256 FBS teams scored a touchdown on 67.1% of their trips inside the 20 (real 61.1%), FCS teams on 66.2% (60.8%) and NFL teams on 62.0% (56.2%), and kicked too few field goals there (12 leagues of 1,000 games a level; real cfbfastR 2022-24 and nflverse 2021-25).
+
+**The cause in one line.** Hardly anything read how little field was left: safeties, corners, routes, play calls and passers played the 12 as they play midfield. It reached all four levels.
+
+**The parts, each fixed where it starts** (sizes proposed, not confirmed):
+
+1. **Safeties waited too deep on runs.** From the 11 to the 20 they came up as from midfield, so 17.5% of FBS runs from the 11 to the 15 went 10 yards or more (real 14.1%), 13.4% of NFL runs (9.2%). A deep man now waits and starts by the field behind him (`FIT_ROOM`, `room_behind`).
+2. **The deep men and a zone's corners stood too deep**, and dropped as far as at midfield (`STAND_ROOM`). A man corner stands where he did.
+3. **Digs, outs and curls ran to their midfield depth.** From the 6 to the 10 a dig was caught 15 yards deep (real 6). They shorten toward the goal line now (`short_field`). A post, a corner or a go still runs on into the end zone.
+4. **One flat rule called the passes near the goal.** It doubled the quick game and the fades from the 20 in: 58 of 100 dropbacks inside the 10 were quick game, 32 in the field. Each concept is now worth what its routes are worth there, by how often real NFL passers throw each route (`near_goal`).
+5. **College staffs leaned to the run and the pass near the goal as NFL staffs do.** Real ones run more there on second and third down, where the NFL throws (`COLLEGE_RED_ZONE_PASS`).
+6. **Passers took the tight window at the first look.** The ball was out after 2.4 seconds, real 2.6 and 2.7 to 3.0 into the end zone, with half of the real sacks. Now they hold for something better first and take the tight window later (`TRUST_FROM` 2.2 s to `TRUST_FULL` 3.2 s; `END_ZONE_TRUST` and `RED_ZONE_TRUST` 0.8 to 1.2).
+
+**Snap by snap** (1,000 games a seed, FBS seeds 1 and 2, NFL seed 1; before > now (real)):
+
+| From the | FBS sacked | FBS yards a run | FBS run TD | FBS runs of 10+ | NFL sacked | NFL yards a run | NFL run TD | NFL runs of 10+ |
+|---|---|---|---|---|---|---|---|---|
+| 1 to 5 | 3.2 > 5.6% (4.8) | 1.42 > 1.42 (1.33) | 50.7 > 50.2% (48.1) | | 3.1 > 7.0% (5.4) | 1.14 > 1.22 (1.06) | 42.8 > 43.4% (41.0) | |
+| 6 to 10 | 3.3 > 5.0% (5.8) | 3.41 > 3.34 (3.32) | 20.1 > 17.7% (17.4) | 3.9 > 2.8% (2.9) | 3.2 > 5.0% (7.0) | 3.10 > 2.78 (2.85) | 14.3 > 11.9% (11.7) | 3.0 > 1.6% (1.6) |
+| 11 to 15 | 3.7 > 5.0% (6.0) | 4.56 > 4.33 (4.19) | 10.7 > 10.3% (9.2) | 17.5 > 15.9% (14.1) | 3.5 > 5.0% (6.3) | 3.99 > 3.50 (3.58) | 6.9 > 4.9% (5.6) | 13.4 > 8.4% (9.2) |
+| 16 to 20 | 3.7 > 4.4% (5.7) | 5.15 > 5.03 (4.76) | 6.3 > 6.7% (6.1) | 19.5 > 18.0% (16.2) | 3.6 > 4.0% (6.2) | 4.49 > 4.11 (3.96) | 3.7 > 3.2% (3.5) | 13.6 > 11.8% (10.7) |
+
+**Whole games** (12 test leagues of 1,000 games a level, `docs/engine-baseline.md`):
+
+| A team game | NFL before | Now | Real | FBS before | Now | Real | FCS before | Now | Real | HS before | Now | Real |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Red zone trips that end in a touchdown | 62.0% | 58.2% | 56.2% | 67.1% | 64.5% | 61.1% | 66.2% | 63.2% | 60.8% | 68.7% | 66.0% |  |
+| Red zone trips | 3.18 | 3.16 | 3.28 | 3.68 | 3.64 | 3.53 | 3.83 | 3.81 | 3.42 | 3.34 | 3.33 |  |
+| Field goals tried | 1.88 | 1.95 | 1.97 | 1.42 | 1.49 | 1.58 | 1.47 | 1.55 |  | 0.97 | 1.03 |  |
+| Points | 23.3 | 22.6 | 22.5 | 27.5 | 26.9 | 27.0 | 28.0 | 27.1 | 26.3 | 24.5 | 23.8 | 25.2 |
+| Touchdown passes | 1.51 | 1.44 | 1.46 | 1.69 | 1.61 | 1.57 | 1.65 | 1.56 | 1.58 | 1.36 | 1.32 |  |
+| Touchdown runs | 0.93 | 0.87 | 0.91 | 1.58 | 1.53 | 1.58 | 1.72 | 1.67 | 1.53 | 1.80 | 1.71 |  |
+| Sacks | 2.31 | 2.36 | 2.41 | 2.11 | 2.16 | 2.00 | 2.01 | 2.07 | 1.82 | 1.79 | 1.86 | 1.08 |
+| Yards a carry | 4.64 | 4.59 | 4.51 | 5.20 | 5.13 | 5.12 | 5.56 | 5.50 | 5.10 | 6.46 | 6.39 |  |
+
+**Left.**
+
+- Throws from the 6 to the 20 are still caught 5 to 7 in 100 too often (FBS 57.7, 60.9 and 63.7%, real 51.3, 54.5 and 56.4%). Real passers miss more there even to open men, leave the pocket on about 20% of dropbacks (ours about half as often) and throw 7.7% away (ours 4.5%). This is most of what is left of the touchdowns.
+- College passers throw too few touchdowns from the 16 to the 35: 12.5 and 6.0% of throws, real 16.0 and 8.1%.
+- College teams still reach the red zone too often: FBS 3.6 trips a game (real 3.5), FCS 3.8 (3.4).
+- College staffs go for it on 38% of fourth downs inside the 20, real 35%.
+- High school teams score 23.8 points, real 25.2: the shorter field took 0.7 off. No open data says how real high school trips inside the 20 end.
+
+**Tests:** `crates/afm-engine/src/tests/red_zone.rs`. **Tool:** `safety_check <nfl|fbs|fcs|hs> [games] [seed]`, how deep safeties and corners stand and come. **Real numbers:** `data/real-world/red_zone.json` (`scripts/red_zone.py`).
+
 ## First downs gain what real ones do (2026-12-31)
 
 **The gap.** On main 6b4fbc5 an FBS team faced third and 10 on 10.4% of its third downs (six test leagues), real ones 8.7%. Second and 10 came too often as well: 24.9% of second downs, real 22.1%. A first and ten too often gained nothing, by the run or by an incomplete pass, and too rarely 3 to 5 yards.
@@ -8593,10 +8640,24 @@ Nothing reads the down or the distance, and no gain is set. Strength, weight and
 | Runs of 20 and more | 5.1% | 4.3% | 4.6% |
 | Passes that fall incomplete, of all first and tens | 16.2% | 15.2% | 15.0% |
 
-<!-- GAMES -->
+**Whole games** (12 test leagues of 1,000 games a level over the short field's work, the same men and seeds on both builds; `docs/engine-baseline.md`):
+
+| A team game | FBS before | Now | Real | NFL before | Now | Real | FCS before | Now | Real | HS before | Now | Real |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Points | 26.9 | 25.8 | 27.0 | 22.6 | 22.1 | 22.5 | 27.1 | 26.3 | 26.3 | 23.8 | 22.6 | 25.2 |
+| Plays | 66.6 | 65.8 | 66.1 | 60.4 | 60.2 | 61.7 | 67.6 | 66.7 | 65.7 | 51.9 | 51.3 | 45.8 |
+| Yards a carry | 5.13 | 5.03 | 5.12 | 4.59 | 4.49 | 4.51 | 5.50 | 5.36 | 5.10 | 6.39 | 6.15 |  |
+| Runs for nothing or a loss | 20.4% | 18.0% |  | 22.1% | 19.3% | 18.2% | 19.0% | 17.2% |  | 18.1% | 16.8% |  |
+| Third downs converted | 37.5% | 38.8% | 39.7% | 39.4% | 40.3% | 39.8% | 39.0% | 40.0% | 39.6% | 37.4% | 37.6% |  |
+| Completed | 59.2% | 61.1% | 60.6% | 65.2% | 65.0% | 64.9% | 58.4% | 60.5% | 59.4% | 56.4% | 56.5% | 56.3% |
+| Yards a pass | 7.15 | 7.06 | 7.29 | 6.87 | 6.83 | 7.09 | 7.05 | 7.02 | 7.04 | 7.11 | 7.04 | 7.85 |
+| Sacks | 2.16 | 1.90 | 2.00 | 2.36 | 2.35 | 2.41 | 2.07 | 1.83 | 1.82 | 1.86 | 1.86 | 1.08 |
+
+**Points.** An FBS drive scores as much as before (2.31 points), but a team gets 0.4 drives fewer: more passes are caught, so the clock runs and drives last longer, and plays land on the real number. That leaves 1.2 points under real. Long runs and the double count of the tackler's weight had hidden it. What is short is the pass (7.06 yards, real 7.29), not the run. High school is the same, and further off.
 
 **Left.**
 
+- FBS teams score 1.2 points too few and high school teams 2.6, since a pass gains too little (above).
 - The line still ends 1.3 yards deeper than a real one, so too few runs lose yards, and runs of 10 to 19 stay too common: about 15% of FBS runs are first touched 6 yards or more past the line, real NFL 6%.
 - FBS sacks fall to 1.9 a team game (real 2.0), as short throws take the place of long drops.
 - Draws are 11% to 14% of first-down runs by backs (real NFL 2%), and NFL staffs call outside zone on about 10% (real 31%).

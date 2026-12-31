@@ -118,6 +118,7 @@ mod league_men;
 pub mod pace;
 pub mod raw;
 pub mod rush_timing;
+pub mod safeties;
 pub mod schedule;
 pub mod stats;
 pub mod throws;
