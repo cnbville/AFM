@@ -7,7 +7,8 @@
 //!
 //! Now each signee's last three core courses get their grades, drawn as a
 //! college term's are (`grades::draw`) around his academic level, a little
-//! under it (the senior slump), and he is certified on all 16:
+//! under it (the senior slump) and less for the class he skipped that
+//! spring (`classes::school`), and he is certified on all 16:
 //!
 //! - **A core course he failed** the staffs that wanted him
 //!   (`recruiting::pursued`) have him make up before he graduates, a night
@@ -28,7 +29,7 @@
 //! the junior colleges have nobody to certify him. Early enrollees finished
 //! their courses in December. Sizes proposed, not confirmed.
 
-use super::classes::Class;
+use super::classes::{self, Class};
 use super::data::Division;
 use super::grades::{self, HOURS, SUMMER_LIFT};
 use super::recruiting::{self, Eligibility, eligibility_gpa, ncaa_tier};
@@ -71,7 +72,7 @@ pub(crate) fn certify(p: &Person, d: Division, pursued: f64, class: i32, seed: u
     let support = 0.3 + 0.7 * pursued;
     let work = recruiting::PURSUED_WORK * pursued;
     let mut rng = Rng::new((seed ^ p.player.id as u64 ^ 0x7E12) as u32);
-    let last = grades::draw(p, support, LEFT, -SLUMP, seed, true, Class::NONE);
+    let last = grades::draw(p, support, LEFT, -SLUMP, seed, true, classes::last_semester(p));
     let failed = LEFT - last.passed / HOURS;
     // The classes the staffs have him make up before he graduates.
     let made_up = (0..failed).filter(|_| rng.chance(work)).count() as u8;
