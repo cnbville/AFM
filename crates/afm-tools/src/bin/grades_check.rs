@@ -9,8 +9,10 @@
 //! Usage: grades_check [scale] [history_years] [seed] [world file to write]
 //! (defaults 0.05, 4, 641: games on the stand-in, the history stopping on
 //! January 1 as a new career's world does), or
-//! grades_check world <world or save file> [days]: that world played on, then
-//! only the Academic Progress Rate (`world::apr`) beside the NCAA's report.
+//! grades_check world <world or save file> [days] [days] ...: that world played
+//! on, with its grades, who took summer classes and why (stop between fall
+//! camp and the end of the fall term: 230 days from January 1) and the
+//! Academic Progress Rate (`world::apr`) beside the NCAA's report each time.
 
 use afm_engine::same::Same;
 use std::collections::BTreeMap;
@@ -25,15 +27,22 @@ fn main() {
         let mut w = afm_engine::save::open_world(std::path::Path::new(&args[2])).expect("read the world");
         w.options.engine_from = Some(2100);
         afm_engine::debug::hs_stand_in(&mut w);
-        let days: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(0);
-        for _ in 0..days {
-            w.advance_day();
+        // A few stops on the way: `world <file> 230 135`.
+        let stops: Vec<u32> = args.iter().skip(3).filter_map(|s| s.parse().ok()).collect();
+        for days in if stops.is_empty() { vec![0] } else { stops } {
+            for _ in 0..days {
+                w.advance_day();
+            }
+            println!("\nworld: {} played {days} days on, today {:?}", args[2], w.today);
+            usual(&w);
+            going(&w);
+            school(&w);
+            college(&w);
+            terms(&w);
+            yearly(&w);
+            summer(&w);
+            progress(&w);
         }
-        println!("world: {} played {days} days on, today {:?}", args[2], w.today);
-        usual(&w);
-        going(&w);
-        school(&w);
-        progress(&w);
         return;
     }
     let scale: f64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0.05);
@@ -705,6 +714,62 @@ fn yearly(w: &World) {
     println!(
         "(real: NCAA APR 2026 report, FBS football's four-year eligibility rate 967 for 2021-22 to 2024-25, FCS 955: about 3.3% and 4.5% of scholarship terms end ineligible or leaving school ineligible)"
     );
+}
+
+/// Who took summer classes last summer and why (`world::classes::summer`),
+/// read from the last term on each college man's record, so only after fall
+/// camp and before the fall term's grades. Beside the NCAA's own survey: 31%
+/// of Division I athletes in all sports planned summer courses in 2026, 29%
+/// in men's sports (29% of first- and second-year men, 36% of third-year
+/// men, 23% of older ones).
+fn summer(w: &World) {
+    use afm_engine::world::grades::TermKind;
+    let last = w.people.iter().filter_map(|p| p.cal.term).map(|t| (t.season, t.kind as u8)).max();
+    let Some((season, _)) = last.filter(|x| x.1 == TermKind::Summer as u8) else { return };
+    println!("\n## Summer school before fall camp (men on a college roster today)");
+    println!(
+        "who | men | % in summer school | classes each | hours on the record | summer GPA | made up hours or GPA %"
+    );
+    let year = i32::from(season);
+    let mut by: BTreeMap<(u8, String), [f64; 6]> = BTreeMap::new();
+    for j in 0..w.programs.len() {
+        let d = w.programs[j].division;
+        for p in on_roster(w, j).into_iter().map(|i| &w.people[i]) {
+            let t = p.cal.term.filter(|t| (t.season, t.kind) == (season, TermKind::Summer));
+            let own = p.cal.going.filter(|g| g.kind == TermKind::Summer && g.sessions > 0 && g.season == season);
+            let row = [
+                1.0,
+                f64::from(u8::from(t.is_some())),
+                t.map_or(0.0, |t| f64::from(t.took) / 3.0),
+                p.cal.term.map_or(0.0, |t| f64::from(t.total)),
+                t.map_or(0.0, |t| f64::from(t.gpa)),
+                f64::from(u8::from(t.is_some() && own.is_none())),
+            ];
+            let years = afm_engine::world::eligibility::school_year(p, year);
+            let old = afm_engine::world::eligibility::years_on_team(p, year + 1) > 0;
+            let paid = if p.walk_on { "walk-on" } else { "scholarship" };
+            let k = d as u8;
+            let mut keys = vec![(k, format!("{d:?}")), (k, format!("{d:?} {paid}"))];
+            keys.push((k, format!("{d:?} {}", if old { "back" } else { "new on campus" })));
+            if old {
+                keys.push((k, format!("{d:?} back, after year {} in school", years.clamp(1, 5))));
+            }
+            for key in keys {
+                by.entry(key).or_default().iter_mut().zip(row).for_each(|(a, b)| *a += b);
+            }
+        }
+    }
+    for ((_, who), r) in &by {
+        let (n, went) = (r[0], r[1].max(1.0));
+        println!(
+            "{who} | {n:.0} | {:.1} | {:.2} | {:.1} | {:.2} | {:.1}",
+            100.0 * r[1] / n,
+            r[2] / went,
+            r[3] / n,
+            r[4] / went,
+            100.0 * r[5] / n
+        );
+    }
 }
 
 /// High schoolers' grades by class and the report's line for them.

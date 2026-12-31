@@ -232,7 +232,7 @@ pub fn say(g: &mut Game, id: u32, text: String) -> Reply {
     let (card, keys) =
         if group::is_group(s) { super::group::ear(w, s, &room, &p, &text) } else { cards::ear(w, s, &room, &p, &text) };
     let body = card.text(&format!("{} ({})", crate::views::date_text(w.today), w.today));
-    let req = ear::request(&body);
+    let req = if card.calls.is_empty() { ear::request(&body) } else { ear::request_waiting(&body) };
     if let Some(f) = g.ai.browser_fake() {
         f.push(ear::EAR, Ok(stand_in(&card)));
     }
@@ -1069,6 +1069,10 @@ mod tests;
 mod your_call_tests;
 
 #[cfg(test)]
+#[path = "your_call_player_tests.rs"]
+mod your_call_player_tests;
+
+#[cfg(test)]
 #[path = "purpose_tests.rs"]
 mod purpose_tests;
 
@@ -1095,6 +1099,10 @@ mod fact_tests;
 #[cfg(test)]
 #[path = "stay_tests.rs"]
 mod stay_tests;
+
+#[cfg(test)]
+#[path = "cut_tests.rs"]
+mod cut_tests;
 
 #[cfg(test)]
 #[path = "n7_tests.rs"]

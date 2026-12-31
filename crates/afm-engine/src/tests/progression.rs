@@ -18,6 +18,19 @@ fn athlete(id: u32) -> Player {
     generate_prospect(&mut rng, ProspectOptions { id: Some(id), position: None, age: None, talent_z: None })
 }
 
+/// The tables the game ships are the ones the generator's own boys give today,
+/// to the last bit of every number: a decimal in the file is the shortest one
+/// that reads back as the same number, so equal text is equal numbers.
+#[test]
+fn shipped_limit_tables() {
+    let fitted = progression::fit_tables();
+    assert!(
+        fitted == progression::TABLES_CSV,
+        "how players are made or grow has changed: cargo run --release --bin prog_check -- tables, then commit"
+    );
+    assert!(progression::Tables::read(&fitted).text() == fitted, "the file doesn't read back as it was written");
+}
+
 #[test]
 fn limits_never_sit_under_the_ceiling_and_knacks_are_his_own() {
     for id in 0..400u32 {
