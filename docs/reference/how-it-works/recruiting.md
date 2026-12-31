@@ -18,6 +18,8 @@ The linebacker spots on the Needs map (`world/needs.rs`, `best_fill`) checked ov
 
 How a new world's rosters fill (`ncaa::opening_share`): built over main 07d6aee2 on 2026-12-27, before it merged.
 
+How a man works, and what a staff pays for it (`world/character.rs`) over main e4f349a on 2026-12-31, before it merged.
+
 What keeps a signing evening quick (`recruiting.rs`, `Glance`, `Fixed`, `Kept`, `fit_ends`; `kept.rs`, `offers_reach`), with the same results as before: built over main 62ff8156 on 2026-12-26, before it merged.
 
 Signing day's class page, the honest reason a recruit went elsewhere, a coordinator's first offers on signing morning and Force Sign for transfers (`front_office/signing_day.rs`, `portal::take_yes`): built over main 71017cd2 on 2026-12-25, before it merged.
@@ -380,6 +382,17 @@ Recruiting gap 5 (2026-12-22; every size proposed, not confirmed). Before it an 
 - **Money** (`bid_share`): every NIL bid, a recruit's and a transfer's, is cut by the worry (about a fifth for a fresh torn knee) and by the games he will miss in the season the money is for (up to 70%). A place in a school's July paid set keeps its floor. For a transfer the line rises with how much better he is than the level's typical starter; a staff that knows him (a bond, his old head coach) isn't put off.
 - **Yours:** your offers and commitments are never pulled for you, and the usual price you see at your school is the market's, read by a typical staff.
 - **Real cases it was set by:** Drue Tranquill kept eight of nine offers after a torn ACL ([Rivals](https://n.rivals.com/news/injury-changes-tranquills-recruiting-outlook)); Northwestern pulled an open offer after Damari Roberson's second and said it would have honored a commitment made before it ([Yahoo](https://ca.sports.yahoo.com/news/northwestern-pulling-offer-injured-wr-shows-cold-world-recruiting-can-171123970.html)); Georgia dropped a recruit over his posts in 2014 ([EdWeek](https://www.edweek.org/leadership/georgia-football-coach-dropped-recruit-due-to-twitter-activity/2014/08)); SI and CBS found two of 25 top programs ran regular background checks in 2010 ([SI](https://vault.si.com/vault/2011/03/07/rap-sheets-recruits-and-repercussions)). No study gives rates, so the sizes are Claude's reading of these cases.
+
+## How a man works, on a staff's board and in its bids
+
+2026-12-30; every size proposed, not confirmed (`world/character.rs`; `docs/trials/teams-weigh-character.md`). Before it only the NFL draft asked: a recruit, a transfer and a returning man who worked cost what one who coasts did.
+
+- **Recruits** (standard careers): a staff in touch with him (an offer out, his commitment, or his high school coach knows it) asks his coach how he works. What it hears, counted by how sure it is (off by about 3 trait points, less with a better eye), moves his place on the board by 0.2 spreads of the class's film for each spread (3.5 trait points) from the usual recruit (`recruit`, `ON_BOARD`): a little less than scheme fit does, less than half a star. In an Open development career the projection already counts the hours he will put in (`training/hours.rs`, `foreseen`), so nothing is added.
+- **Transfers**: whether a staff calls (the bar it holds out for) counts his work in points of play (`college`): 0.32 a spread for each fall on (0.72 in an Open career), averaged over the falls he has left, and never less than what teams pay for it (0.38 points with one fall left, 0.56 with two, 0.75 with more).
+- **What it bids** (`bid_share`, `college_money`): 9% a spread of what it heard, the same share of his pay as in the NFL (`PAY_SHARE`), half that with one fall left. A point of play moves a bid by only 3%, so this is counted as a share. It never moves the place a staff tells him he'd have.
+- **Who tells a staff** (`told_program`): a coach who had him at another school knows him well (off by 1.8); the rest call (3.0).
+- **Keeping its own**: his own staff sees him every day (off by 1.0), so what it would pay to keep him counts his work too (`nil_bid.rs`, `StaffRead::keep`), and a rival's bid is the season it watched.
+- **Yours**: the figure shown at your school is the market's. What his work is worth to you is your own call.
 
 ## Class plans (how many a staff signs)
 
