@@ -300,7 +300,7 @@ impl Train {
         self.pending() && self.year.flags & 8 != 0
     }
 
-    fn level(&self) -> Level {
+    pub(crate) fn level(&self) -> Level {
         [Level::HS, Level::FBS, Level::FCS, Level::SmallCollege, Level::NFL][((self.year.flags >> 5) as usize).min(4)]
     }
 

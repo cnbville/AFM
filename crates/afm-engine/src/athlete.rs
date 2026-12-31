@@ -1480,7 +1480,7 @@ pub fn set_position(p: &mut Player, pos: Position) {
     let to = playing_weight(frame, pos);
     p.body.weight = match from {
         _ if pos == Position::LS => to,
-        Some(_) if p.learning.is_some() || p.train.ctx(p, None, None).level != Level::HS => p.body.weight,
+        Some(_) if p.learning.is_some() || p.train.level() != Level::HS => p.body.weight,
         Some(from) => p.body.weight * to / playing_weight(frame, from),
         None => to * (1.0 - boy_share(pos)),
     };
