@@ -4,7 +4,7 @@
 //! at 11.2 and 20.5. `route_check` prints the whole read.
 
 use afm_engine::player::Level;
-use afm_tools::pace::{STEPS, read};
+use afm_tools::pace::{GAINS, STEPS, read};
 
 #[test]
 fn receivers_get_deep_as_real_ones_do() {
@@ -22,4 +22,23 @@ fn receivers_get_deep_as_real_ones_do() {
         // A break costs him ground on a man who runs straight on.
         assert!(r.men["hitch"].depth[at(30)] < b, "{:?}", r.men["hitch"].depth);
     }
+}
+
+/// Nobody runs a forty with the ball in the open field (`docs/match-engine.md`,
+/// "Nobody runs a forty with the ball"): NFL runs of 40 yards and more topped
+/// out at 10.3 yards a second (real 9.8), and a receiver with room picked up
+/// three times the speed a real one does.
+#[test]
+fn men_run_in_the_open_field_as_real_ones_do() {
+    let r = read(Level::NFL, 60, 11);
+    let top = |name: &str| r.tops.iter().find(|t| t.0 == name).unwrap_or_else(|| panic!("no {name}")).1;
+    let long = top("runner, 20 to 39 yards");
+    assert!(long.2 > 20 && (8.4..9.6).contains(&long.0) && long.1 < 10.4, "runs of 20 to 39 yards: {long:?}");
+    let gain = |name: &str| &r.gains[GAINS.iter().position(|g| *g == name).expect("a gain")];
+    // From 5 to 6 yards a second: real +0.42 with nobody near him, and he
+    // loses speed with a man on him.
+    let free = gain("after a catch, the carrier, nearest defender 8 to 60 yards off")[1];
+    let close = gain("after a catch, the carrier, nearest defender 0 to 2 yards off")[1];
+    assert!(free.0 > 40 && free.1 < 1.4, "with room {free:?}");
+    assert!(close.0 > 40 && close.1 < free.1 - 0.4, "with a man on him {close:?}, with room {free:?}");
 }

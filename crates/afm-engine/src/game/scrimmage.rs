@@ -3565,7 +3565,7 @@ const FORCE_WIDE: f64 = 4.0;
 /// safeties ended 49% of NFL backs' runs of 5-9 yards (real 23.3%) and 74%
 /// of 10-19 (46.8%), and 11% of the runs that reached 10 went on to 20 (real
 /// 21.8%, nflverse 2024). Sizes measured with `sim.rs`'s `SHUFFLE`,
-/// `SQUARE_UP` and `CARRY_PACE` on the NFL test league (proposed, not
+/// `SQUARE_UP` and the carrier's pace on the NFL test league (proposed, not
 /// confirmed). The alley was still 9.75 yards deep and came at 0.85 of his
 /// speed once the back was 4.75 past the line, so too many runs reached 8 to
 /// 12 yards and died there on a man waiting for them (college long runs,
