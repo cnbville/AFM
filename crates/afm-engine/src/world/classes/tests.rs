@@ -4,6 +4,8 @@
 //! and the adviser and the team rules only name men who really skipped. On
 //! the tiny seat worlds, so the quick check runs it.
 
+mod school;
+
 use super::*;
 use crate::calendar::Weekday;
 use crate::player::PlayingTime;
@@ -79,7 +81,7 @@ fn spread(v: &[f64]) -> f64 {
 /// The same men on the same luck, with and without the record: the class as
 /// a whole has the same grades, and the men who skipped have the worse ones.
 /// The program is the typical one: its class rule is between firm and strict
-/// (`heed::TYPICAL_CLASS`), so the term runs once under each.
+/// (`heed::COLLEGE`), so the term runs once under each.
 #[test]
 fn his_usual_attendance_is_paid_for_once() {
     let (mut w, j, monday) = fall();
@@ -277,7 +279,7 @@ fn it_saves_with_him() {
 }
 
 /// Under team rules a missed class or study hall comes from the record of
-/// the week before; everything else as before, and high schools too.
+/// the week before, in college and in high school; everything else as before.
 #[test]
 fn the_class_report_reads_the_record() {
     use crate::calendar::Level;
@@ -300,7 +302,8 @@ fn the_class_report_reads_the_record() {
     let hall = kinds(0, 0b1, Level::College);
     assert!(of(&hall, RuleKind::StudyHall) > 60 && of(&hall, RuleKind::Class) == 0);
     let high = kinds(0, 0, Level::HighSchool);
-    assert!([RuleKind::Class, RuleKind::StudyHall, RuleKind::Curfew].iter().all(|k| of(&high, *k) >= 33));
+    assert_eq!(of(&high, RuleKind::Curfew), 100);
+    assert!(of(&kinds(0b11, 0, Level::HighSchool), RuleKind::Class) > 80);
     // Only class in the book, and he was there: nothing broken.
     assert_eq!(which(&w.people[i], Level::College, &book[..2], d.add(70), 0.5), None);
 }

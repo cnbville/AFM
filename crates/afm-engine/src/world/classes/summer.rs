@@ -38,9 +38,11 @@
 //! response). About a fifth of all four-year students take a class in their
 //! first summer. The sizes are Claude's, proposed, not confirmed.
 
+use std::collections::HashMap;
+
 use rayon::prelude::*;
 
-use super::{Going, SKIPS, STOPPED, WEEK, chance, heed};
+use super::{Going, SKIPS, STOPPED, USUAL, WEEK, chance, heed, makeup};
 use crate::calendar::Date;
 use crate::player::Trait;
 use crate::same::Same;
@@ -253,12 +255,11 @@ fn wants(p: &Person, prog: &Program, season: i32, support: f64, home: f64, seed:
 /// as in any term, on the same record. A man who only has to make up hours
 /// or his GPA takes his classes as before (`grades::summer`) and keeps no
 /// record.
-pub(super) fn monday(w: &mut World, monday: Date, k: u8) {
+pub(super) fn monday(w: &mut World, monday: Date, k: u8, homes: &HashMap<u32, f64>) {
     let season = monday.year() - 1;
     let opens = monday == grades::session(monday.year(), k).0;
     let seed = grades::term_seed(w, season, TermKind::Summer);
     let week = (monday.0 as u64 & 0xFFFF) << 8;
-    let homes = crate::training::hours::homes(w, monday);
     let sup = grades::supports(w);
     let firm = heed::Firm::all(w);
     let mut sworn = crate::training::word::summer_men(w, monday);
@@ -295,7 +296,7 @@ pub(super) fn monday(w: &mut World, monday: Date, k: u8) {
         if g.sessions & (1 << k) != 0 {
             let id = u64::from(p.player.id);
             g.pull = heed::pull(world, &firm, p, monday).0 as f32;
-            let mut ch = chance(p, home, false, f64::from(g.pull), seed);
+            let mut ch = chance(p, USUAL * makeup(p), home, false, f64::from(g.pull), seed);
             if grades::lost_under(p, f64::from(g.pull), support, false, seed) {
                 ch.now = STOPPED;
             }

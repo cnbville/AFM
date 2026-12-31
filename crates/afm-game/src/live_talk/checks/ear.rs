@@ -125,6 +125,8 @@ pub struct SetCard {
     pub people: Vec<SetTag>,
     pub items: Vec<SetTag>,
     pub on_table: Vec<String>,
+    /// The answers the meeting waits on (`EarCard::calls`).
+    pub calls: Vec<String>,
     pub so_far: Vec<SetSpoken>,
     /// The seasons "this season" and "next season" name (the card's
     /// Seasons line), where the set gives them.
@@ -262,6 +264,7 @@ impl EarSet {
             items: tags(&self.card.items),
             measures: Vec::new(),
             actions: Vec::new(),
+            calls: self.card.calls.clone(),
             on_table: self.card.on_table.clone(),
             settled: Vec::new(),
             so_far: so_far.iter().map(|s| Spoken { who: s.who.clone(), text: s.text.clone() }).collect(),

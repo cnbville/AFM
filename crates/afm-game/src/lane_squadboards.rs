@@ -385,7 +385,7 @@ fn team_reads(w: &World, t: TeamRef, own: bool) -> Vec<Vec<f32>> {
     by
 }
 
-type UnitKey = (u32, i32, (i32, u64), TeamRef, usize);
+type UnitKey = (u32, i32, afm_engine::world::DayKey, TeamRef, usize);
 
 /// The table for your team, kept for the day.
 pub(crate) fn unit_table(w: &World, t: TeamRef) -> std::sync::Arc<UnitTable> {

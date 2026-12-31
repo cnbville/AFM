@@ -3,7 +3,7 @@
 //! and last term's grades on the morning the world stops, the players the
 //! academic report lists for each FBS roster and why, the term checks'
 //! yearly counts against the NCAA's eligibility rates, and the high
-//! schools' grades and grade-outs.
+//! schools' grades, days of class skipped and grade-outs.
 //! The last term on the record and the report's own rows come from
 //! `world::grades`.
 //! Usage: grades_check [scale] [history_years] [seed] [world file to write]
@@ -36,6 +36,7 @@ fn main() {
             println!("\nworld: {} played {days} days on, today {:?}", args[2], w.today);
             usual(&w);
             going(&w);
+            school(&w);
             college(&w);
             terms(&w);
             yearly(&w);
@@ -67,6 +68,7 @@ fn main() {
     }
     usual(&w);
     going(&w);
+    school(&w);
     college(&w);
     signing(&w);
     terms(&w);
@@ -78,7 +80,7 @@ fn main() {
     goal(&w);
 }
 
-/// What the class rule is read against (`classes::heed`'s `TYPICAL_*`): how
+/// What the class rule is read against (`classes::heed::COLLEGE`): how
 /// strict the college programs are over their men, the men's trust in their
 /// head coach and closeness to him, how they listen, and what the rules
 /// alone do to the average man's skipped days.
@@ -96,7 +98,7 @@ fn usual(w: &World) {
             let f = firm[c];
             let ear = heed::listens(w, p, f.coach);
             let close = f.coach.map_or(0.0, |k| afm_engine::world::folk::bonds::close(w, p.player.id, Some(k)));
-            let trust = f.coach.filter(|&k| p.trust_in == k as u32).map_or(heed::TYPICAL_TRUST, |_| f64::from(p.trust));
+            let trust = f.coach.filter(|&k| p.trust_in == k as u32).map_or(heed::COLLEGE.trust, |_| f64::from(p.trust));
             let row = [
                 1.0,
                 f64::from(f.class),
@@ -105,7 +107,7 @@ fn usual(w: &World) {
                 f64::from(close),
                 ear.0,
                 ear.1,
-                heed::rule(ear, f.class, heed::TYPICAL_CLASS).same_exp(),
+                heed::rule(ear, f.class, heed::COLLEGE.class).same_exp(),
             ];
             n.iter_mut().zip(row).for_each(|(a, b)| *a += b);
         }
@@ -193,6 +195,84 @@ fn going(w: &World) {
         println!("{}: class rule {:.2}, study hall rule {:.2} a man", ["FBS", "other"][l], strict[l] / n, hall[l] / n);
     }
     println!("told off or punished for it, by how hard (a talk, running, the start, a game, more): {told:?}");
+}
+
+/// Going to class in high school (`classes::school`): what the class rule is
+/// read against there (`heed::HIGH`), the days skipped by class and by the
+/// rule, the share who skipped a whole day in the last 30 (half the days on
+/// the record are part ones) beside the real 16% of sophomores and 35% of
+/// seniors, and what the days cost.
+fn school(w: &World) {
+    use afm_engine::world::classes;
+    use afm_engine::world::classes::heed::{self, Firm};
+    let firm = Firm::schools(w);
+    // boys, class rule, hall rule, trust, close, own, now, rule alone
+    let mut u = [0.0f64; 8];
+    // boys, days, missed, 10% or more, a day in the last 30, over, GPA
+    let mut t = vec![[0.0f64; 7]; 9];
+    let (mut last, mut owes) = (Vec::new(), 0.0);
+    for p in w.people.iter().filter(|p| p.stage == Stage::HighSchool) {
+        let f = firm[p.hs];
+        let ear = heed::listens(w, p, f.coach);
+        let close = f.coach.map_or(0.0, |k| f64::from(afm_engine::world::folk::bonds::close(w, p.player.id, Some(k))));
+        let trust = f.coach.filter(|&k| p.trust_in == k as u32).map_or(heed::HIGH.trust, |_| f64::from(p.trust));
+        let rule = heed::rule(ear, f.class, heed::HIGH.class).same_exp();
+        let row = [1.0, f64::from(f.class), f64::from(f.hall), trust, close, ear.0, ear.1, rule];
+        u.iter_mut().zip(row).for_each(|(a, b)| *a += b);
+        last.push(p.cal.hs_going.last_cost());
+        let Some(g) = classes::of(p) else { continue };
+        owes += f64::from(u8::from(g.owes));
+        let (days, missed) = (f64::from(g.days), f64::from(g.missed));
+        let month = 1.0 - (1.0 - 0.5 * missed / days).same_powf(21.0f64.min(days));
+        let row = [
+            1.0,
+            days,
+            missed,
+            f64::from(u8::from(g.share() >= 0.1)),
+            month,
+            f64::from(g.over),
+            afm_engine::world::scouting::file::gpa(p),
+        ];
+        let season = i32::from(g.season);
+        let year = (3 - (p.class_of - (season + 1))).clamp(0, 3) as usize;
+        for k in [year, 4, 5 + usize::from(f.class.min(3))] {
+            t[k].iter_mut().zip(row).for_each(|(a, b)| *a += b);
+        }
+    }
+    let n = u[0].max(1.0);
+    println!("\n## Going to class in high school");
+    println!(
+        "class rule {:.2}, study hall rule {:.2}, trust {:.3}, close {:.3}, listens {:.2} {:.2}, the rules alone do x{:.3}",
+        u[1] / n,
+        u[2] / n,
+        u[3] / n,
+        u[4] / n,
+        u[5] / n,
+        u[6] / n,
+        u[7] / n
+    );
+    println!(
+        "who | boys | days on it | skipped | 10% or more | a whole day in the last 30 (real 16% of sophomores, 35% of seniors) | days past usual | GPA"
+    );
+    let names = ["freshmen", "sophomores", "juniors", "seniors", "all", "no rule", "lenient", "firm", "strict"];
+    for (name, r) in names.iter().zip(&t).filter(|(_, r)| r[0] > 0.0) {
+        let n = r[0];
+        println!(
+            "{name} | {n:.0} | {:.0} | {:.2}% | {:.1}% | {:.0}% | {:+.2} | {:.3}",
+            r[1] / n,
+            100.0 * r[2] / r[1],
+            100.0 * r[3] / n,
+            100.0 * r[4] / n,
+            r[5] / n,
+            r[6] / n
+        );
+    }
+    println!(
+        "last semester's class cost {:.3} of a grade point a boy, sd {:.3}; {owes:.0} owe study hall; {} told off or punished in a year",
+        mean(&last),
+        sd(&last),
+        w.folk.school_told.len()
+    );
 }
 
 /// The Academic Progress Rate (`world::apr`): each closed year's points by

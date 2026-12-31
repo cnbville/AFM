@@ -19,6 +19,10 @@ fn none<T>(v: &&Option<T>) -> bool {
 fn empty<T>(v: &&Vec<T>) -> bool {
     v.is_empty()
 }
+/// Written only for a high schooler who has started.
+fn no_school(v: &&crate::world::classes::school::School) -> bool {
+    v.is_none()
+}
 /// Written only when it is true.
 fn not(v: &&bool) -> bool {
     !**v
@@ -190,6 +194,8 @@ pub(crate) mod file {
         pub(crate) term: Option<crate::world::grades::Term>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub(crate) going: Option<crate::world::classes::Going>,
+        #[serde(default)]
+        pub(crate) hs_going: crate::world::classes::school::School,
     }
 }
 
@@ -324,6 +330,8 @@ pub(crate) mod view {
         pub(crate) term: &'a Option<crate::world::grades::Term>,
         #[serde(skip_serializing_if = "super::none")]
         pub(crate) going: &'a Option<crate::world::classes::Going>,
+        #[serde(skip_serializing_if = "super::no_school")]
+        pub(crate) hs_going: &'a crate::world::classes::school::School,
     }
 }
 
@@ -655,6 +663,7 @@ impl From<file::PersonCal> for PersonCal {
             cases,
             term,
             going,
+            hs_going,
         } = f;
         PersonCal {
             count_pending,
@@ -669,6 +678,7 @@ impl From<file::PersonCal> for PersonCal {
             graduated,
             all_state,
             service_read: service_read.into(),
+            hs_going,
             may_graduate,
             payday,
             late,
@@ -729,6 +739,7 @@ impl PersonCal {
             graduated,
             all_state,
             service_read,
+            hs_going,
             may_graduate,
             payday,
             late,
@@ -822,6 +833,7 @@ impl PersonCal {
             cases,
             term,
             going,
+            hs_going,
         }
     }
 }

@@ -60,6 +60,28 @@ fn an_open_career_keeps_its_ages() {
     );
 }
 
+/// Cain, 2026-12-30 (`docs/trials/gen2-fine-tuning-2.md`): four spots of an
+/// open career fade earlier than they did, craft and body alike. The rest,
+/// and every spot of a standard career, keep their years.
+#[test]
+fn an_open_careers_big_men_and_corners_fade_earlier() {
+    for (pos, open, standard) in [
+        (Position::OT, -1.5, 0.5),
+        (Position::IOL, -1.5, 0.5),
+        (Position::TE, -0.5, 0.5),
+        (Position::CB, -1.5, -0.5),
+        (Position::S, -0.5, -0.5),
+        (Position::WR, 0.0, 0.0),
+        (Position::LB, 0.0, 0.0),
+        (Position::DT, 0.5, 0.5),
+    ] {
+        for a in [Attr::Speed, Attr::Strength, Attr::HandUse, Attr::RouteRunning] {
+            let of = |open| usual_decline_age(pos, a, open) - a.profile().decline_age;
+            assert_eq!((of(true), of(false)), (open, standard), "{pos:?} {a:?}");
+        }
+    }
+}
+
 /// The club's quarterbacks in their first season, the veteran `ahead` points
 /// better, and the young man picked at `pick` by the club: `(club, vet, him)`.
 fn room(ahead: f64, pick: u32) -> (World, usize, usize, usize) {
