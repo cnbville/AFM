@@ -78,6 +78,9 @@ pub struct EarCard {
     /// The game's actions that fit each player in the room today, with
     /// their values (talk replies item 13, `actions::card_lines`).
     pub actions: Vec<String>,
+    /// The answers this meeting waits on, with their tags
+    /// (`actions::call_lines`).
+    pub calls: Vec<String>,
     pub so_far: Vec<Spoken>,
     /// Your line, quoted (`card::quoted`).
     pub line: String,

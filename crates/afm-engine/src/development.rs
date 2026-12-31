@@ -428,6 +428,9 @@ pub(crate) struct GrowthCtx {
     /// much of it his elusiveness gets (`feet_lesson`).
     pub pro_lesson: f64,
     pub feet_lesson: f64,
+    /// The spot he learns, which has its own years in the NFL
+    /// (`open_learning::pace_at`).
+    pub spot: Position,
 }
 
 /// The reads a player learns from teaching and film, which his learning
@@ -536,12 +539,12 @@ impl GrowthCtx {
     }
 
     /// An open career: how fast he learns, against a college man of 20 with
-    /// typical coaches. Only what anyone can see and change: his age and
-    /// level, his coaches and his mood. His own hours come on top where the
+    /// typical coaches. Only what anyone can see and change: his age, level
+    /// and spot, his coaches and his mood. His own hours come on top where the
     /// work lands (`training::hours`).
     pub(crate) fn learning(&self, age: u32) -> f64 {
-        use crate::open_learning::{pace, teaching};
-        pace(age, self.level) * teaching(self.coaching_boost, self.level) * self.morale_mult
+        use crate::open_learning::{pace_at, teaching};
+        pace_at(age, self.level, self.spot) * teaching(self.coaching_boost, self.level) * self.morale_mult
     }
 
     /// What his coaches are worth to him in an open career.
@@ -625,17 +628,30 @@ fn decline_onset(position: crate::positions::Position, longevity: f64, key: Attr
 }
 
 /// Years a position's craft and its bodies start to go after the usual age:
-/// the profile's, or in a standard career a quarterback's craft and an
-/// offensive lineman's and an edge rusher's both by real careers
-/// (`QB_CRAFT_AGES`, `LINE_AGES`).
+/// the profile's, or by real careers: in a standard career a quarterback's
+/// craft and an offensive lineman's and an edge rusher's both
+/// (`QB_CRAFT_AGES`, `LINE_AGES`), in an open one `OPEN_LATER_YEARS`.
 pub(crate) fn later_years(position: Position, open: bool) -> (f64, f64) {
     let at = position.profile();
+    if open && let Some(&(_, years)) = OPEN_LATER_YEARS.iter().find(|x| x.0 == position) {
+        return (years, years);
+    }
     match position {
         Position::QB if !open => (QB_CRAFT_AGES, at.body_aging_offset),
         Position::OT | Position::IOL | Position::EDGE if !open => (LINE_AGES, LINE_AGES),
         _ => (at.aging_offset, at.body_aging_offset),
     }
 }
+
+/// Years after the usual age, craft and body alike, at the spots an open
+/// career's men held too long (Cain, 2026-12-30: "agreed", each spot its own
+/// yes; `docs/trials/gen2-fine-tuning-2.md`). A lineman's were a year and a
+/// half late, a tight end's half a year late and a corner's half a year
+/// early; every other spot keeps the profile's, which already fit. What they
+/// come to beside real men of 31 and older is at `open_learning::PRO_TILT`,
+/// sized with them.
+const OPEN_LATER_YEARS: [(Position, f64); 4] =
+    [(Position::OT, -1.5), (Position::IOL, -1.5), (Position::TE, -0.5), (Position::CB, -1.5)];
 
 /// Whether he is a quarterback of a standard career, whose years are read
 /// against real quarterbacks' (`pro_lesson`, `QB_CRAFT_AGES`). An open
@@ -1752,6 +1768,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         level: ctx.level,
         pro_lesson,
         feet_lesson: feet_lesson(position, pro_lesson),
+        spot: position,
     };
     // Speed and burst come with the body (S4): what his growing body has
     // reached by the end of the year, he has.

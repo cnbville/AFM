@@ -2114,11 +2114,13 @@ fn combine_answer(w: &mut World, s: &mut Scene, code: u32) {
         s.f[2] = crate::world::scouting::own::TOPICS.iter().position(|x| *x == t).unwrap_or(4) as f32;
     } else if code == 967 {
         // The follow-up: pushed, a composed man answers, a hot one bristles.
+        // Composed beside the men at his position as good as he is.
         let p = &w.people[i];
-        let comp = p.player.attributes.get(crate::attributes::Attr::Composure);
+        let nerve = crate::attributes::Attr::Composure;
+        let comp = crate::world::scouting::usual::stands(w, p, nerve, p.player.attributes.get(nerve));
         let temper = p.player.personality.traits.get(Trait::Temper);
         let sp = Speaker::player(w, i);
-        let mood = if comp >= 60.0 && temper < 13.0 {
+        let mood = if comp >= 0.0 && temper < 13.0 {
             "steady"
         } else if temper >= 14.0 {
             "bristles"
