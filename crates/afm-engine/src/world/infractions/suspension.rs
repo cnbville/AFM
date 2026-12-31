@@ -161,6 +161,29 @@ fn runs(w: &World, s: &Sits) -> bool {
         }
 }
 
+/// Whether day `d` is one he is barred from the job on: from 12:01 a.m. of
+/// the first game he misses to 11:59 p.m. of the last, the days between
+/// too (the NCAA's since January 2024, and a school's own); a conference's
+/// takes the game days only (Harbaugh ran practice, November 2023).
+pub(crate) fn bars(w: &World, s: &Sits, d: Date) -> bool {
+    let Some(cs) = w.college.as_ref().filter(|cs| cs.year == s.season && !cs.finished) else { return false };
+    if s.served >= s.games {
+        return false;
+    }
+    let from = |x: Date| s.from.is_none_or(|f| x >= f);
+    let days: Vec<Date> = game_days(w, s.at, s.season).into_iter().filter(|&x| from(x)).collect();
+    let Some(&first) = days.first() else { return false };
+    // What he sat in an earlier season comes off what he misses in this one.
+    let here =
+        cs.games.iter().filter(|g| g.involves(s.at) && from(g.date) && g.played.is_some_and(|x| !x.cancelled)).count();
+    let n = (s.games as usize).saturating_sub((s.served as usize).saturating_sub(here)).max(1);
+    if s.by == By::Conference {
+        return days.iter().take(n).any(|&x| x == d);
+    }
+    let last = days.get(n - 1).copied().unwrap_or_else(|| after_games(w, s.at, s.season, s.from, n as u8).add(-1));
+    first <= d && d <= last
+}
+
 /// The suspensions running today.
 pub(crate) fn today(w: &World) -> Vec<Sits> {
     let Some(season) = w.college.as_ref().filter(|cs| cs.started && !cs.finished).map(|cs| cs.year) else {
