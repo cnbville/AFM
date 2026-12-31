@@ -49,6 +49,8 @@ Six national classes (250,000 boys each) in each kind of career, read the same w
 | Years the pros of 27 last beyond the usual body | +0.19 | +0.17 | +0.13 | +0.20 |
 | The same at 30 | +0.48 | +0.38 | +0.37 | +0.46 |
 
+These 24 were read with the old count of injuries and its 0.25, which in a class come to about the same. Eight of them again on the final rules: men of 30 and older are 8.85 in 100 of all pros on file, 8.87 on the old rules.
+
 So old men play about as much as before. Who they are is different, read beside men of the same rating and position who play at 27:
 
 | Seasons after 27 | Real | Standard | Open |
@@ -63,7 +65,17 @@ In Open careers an injury and weight cost what they cost real men. In standard c
 
 ## Worlds after
 
-Four full worlds of 12 seasons, two of each kind, are the check before this merges (the Draft check workflow, `growth`); what they say goes here.
+A small world (seed 907, the whole NFL, every NFL game played) for nine seasons twice from the same morning, on the old rules and the new.
+
+| Standard career, last five seasons | Old | New |
+| --- | --- | --- |
+| Snaps in 100 taken by men of 31 and older | 13.0 | 13.0 |
+| By men of 28 to 30 | 30.5 | 30.5 |
+| By men of 24 and younger | 18.1 | 18.5 |
+| Men of 30 and 31 in the league, last season | 283 | 296 |
+| Men of 32 and older | 234 | 237 |
+
+Position by position the two differ by up to 3 points, as two worlds of the same rules do. Men of 27 have lost 0.40 to 0.46 seasons there, the 0.4 the rule expects.
 
 ## What a coach sees
 
