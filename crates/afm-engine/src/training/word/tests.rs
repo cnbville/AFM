@@ -91,17 +91,29 @@ fn schoolwork_is_read_for_what_it_is() {
         ("going to class and seeing my tutor twice a week", vec![On::Class, On::Tutor]),
         ("lifting for my upper body and going to class", vec![On::Skill(Attr::Strength), On::Class]),
         ("studying Georgia's fronts", vec![On::Film]),
+        ("summer school", vec![On::Summer]),
+        ("taking classes on campus this summer", vec![On::Summer]),
+        ("picking up six credits this summer", vec![On::Summer]),
+        ("going to class and summer school", vec![On::Class, On::Summer]),
+        ("lifting this summer and going to class", vec![On::Skill(Attr::Strength), On::Class]),
+        ("a tutor for my summer class", vec![On::Tutor]),
     ] {
         assert_eq!(own(&w, s), on, "{s}");
     }
     assert_eq!(ask(&w, "be at study hall every night"), [On::Hall]);
     assert_eq!(ask(&w, "stop skipping class"), [On::Class]);
-    for s in ["get the freshmen to class", "make sure the young guys go to class", "go to summer school"] {
+    for s in ["go to summer school", "take summer classes", "stay here this summer and take two classes"] {
+        assert_eq!(ask(&w, s), [On::Summer], "{s}");
+    }
+    for s in
+        ["get the freshmen to class", "make sure the young guys go to class", "get the freshmen into summer school"]
+    {
         assert_eq!(ask(&w, s), [], "{s}");
     }
     // A high school keeps no record of class, and a pro has none.
     w.people[i].stage = Stage::HighSchool;
     assert_eq!(all(&w, i, &Request::Class), []);
+    assert_eq!(own(&w, "summer school"), []);
     assert_eq!(own(&w, "see a tutor"), [On::Tutor]);
     w.people[i].stage = Stage::Pro;
     assert_eq!(own(&w, "see a tutor"), []);
@@ -301,4 +313,24 @@ fn it_comes_back_in_later_talks() {
     // Asked again, it is a new word.
     give(&mut w, id, On::Skill(Attr::Strength), Effort::Does).unwrap();
     assert_eq!(w.training.words.len(), 2);
+}
+
+/// A yes to summer school in a talk is his word, and one from a man in his
+/// last year is told for what it is.
+#[test]
+fn a_yes_to_summer_school_is_his_word() {
+    let (mut w, i) = one_man();
+    let him = Them::Player(w.people[i].player.id);
+    let ask = Request::OwnWork("go to summer school".into());
+    let done = Asks.run(&mut w, him, &ask).done;
+    assert!(done[0].starts_with("He gave you his word to go to summer school, "), "{done:?}");
+    let x = &w.training.words[0];
+    assert_eq!((x.on, x.pace()), (On::Summer, Pace::New));
+    assert!(at_school(&w, x.id)[0].0.contains("his first day is "));
+    assert!(to_him(&w, x.id)[0].contains("and your first day is "));
+    w.training.words.clear();
+    w.people[i].college_seasons = 9;
+    let done = Asks.run(&mut w, him, &ask).done;
+    assert!(done[0].contains("he'll be gone before summer school starts"), "{done:?}");
+    assert!(w.training.words.is_empty());
 }
