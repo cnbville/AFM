@@ -30,13 +30,13 @@ fn the_state_or_the_board_decides() {
     assert_eq!(some, at("OH"), "a board keeps its rule");
 }
 
-/// 14 days skipped by early December put a Texan past the tenth he may miss.
+/// 18 days skipped by November put a Texan past the tenth he may miss.
 /// He hears it before he loses anything; most make it up or are let off, and
 /// a boy who was there loses none.
 #[test]
 fn he_is_told_before_he_loses_credit() {
     let (mut w, h, monday) = fall();
-    let team = boys(&mut w, h, 800, 1);
+    let team = boys(&mut w, h, 800, 2);
     let (there, cut) = team.split_at(400);
     let turn = Date::ymd(w.year, 11, 9).on_or_after(Weekday::Mon);
     weeks(&mut w, monday, turn);
@@ -45,7 +45,7 @@ fn he_is_told_before_he_loses_credit() {
         w.people[i].cal.hs_going.set_missed(1);
     }
     for &i in cut {
-        w.people[i].cal.hs_going.set_missed(14);
+        w.people[i].cal.hs_going.set_missed(18);
     }
     let past = |w: &World, who: &[usize]| {
         who.iter().filter(|&&i| credit::look(w, &w.people[i]).is_some_and(|l| l.letter() == 2)).count()
@@ -64,7 +64,7 @@ fn he_is_told_before_he_loses_credit() {
     };
     let (a, b) = (lost(&w, there), lost(&w, cut));
     println!("lost credit: {:.1}% of those there, {:.1}% of those not", 100.0 * a, 100.0 * b);
-    assert!(a < 0.03 && (0.03..0.5).contains(&b), "{a} {b}");
+    assert!(a < 0.03 && (0.03..0.45).contains(&b), "{a} {b}");
     let log = &w.log;
     assert!(log.hs_credit_let > 0 && log.hs_credit_lost > 0 && log.hs_credit_over >= log.hs_credit_lost, "{log:?}");
     let i = *cut.iter().find(|&&i| credit::owed(&w, w.people[i].player.id).is_some()).unwrap();

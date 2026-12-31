@@ -27,10 +27,13 @@
 //!   he can make the hours up on Saturdays and after school (`sits_down`),
 //!   and when the semester ends the attendance committee hears him (`close`).
 //!   Few come out of it without credit: a federal review of one district
-//!   found two students in a year and none the next.
+//!   found two students in a year and none the next, and in Washington, DC,
+//!   937 of 2,758 graduates of 2017 had their diplomas against its
+//!   attendance or recovery rules.
 //! - **Winning it back** (`win_back`): the class again at night, online or in
 //!   the summer. 76% passed in a classroom and 66% online (Chicago's
-//!   algebra trial, 1,224 freshmen).
+//!   algebra trial, 1,224 freshmen). A senior's counselor signs him up for
+//!   all of it, on his own pace online, before the caps are handed out.
 //! - **What it costs him** until he has: his state association asks for five
 //!   classes passed the semester before, Texas for five credits a year, and
 //!   North Carolina that he was there for 85% of it (`opening`); he can't
@@ -317,21 +320,28 @@ fn sits_down(p: &Person, pull: f64, wanted: f64) -> f64 {
     clamp(SITS_DOWN * cares(p) - 0.3 * pull + 0.3 * wanted, 0.05, 0.95)
 }
 
+/// How often a usual committee lets a boy off who made up nothing.
+const LET_OFF: f64 = 0.75;
+
 /// How often the committee gives him credit all the same: more for the hours
 /// he did make up and for trouble at home, less for a boy who missed a
-/// quarter of his days (Texas lets no plan reach him), and `strict`, 0 to 1,
-/// is the committee.
-fn let_off(look: &Look, trouble: f64, missed: f64, strict: f64) -> f64 {
+/// quarter of his days (Texas lets no plan reach him), a little more for a
+/// senior with his diploma on it, and `strict`, 0 to 1, is the committee.
+fn let_off(look: &Look, trouble: f64, missed: f64, strict: f64, senior: bool) -> f64 {
     let made = look.made / look.hours.max(1.0);
     let far = if missed > 0.25 { 0.35 } else { 0.0 };
-    clamp(0.55 + 0.3 * made + trouble - far - 0.4 * (strict - 0.5), 0.02, 0.97)
+    let cap = if senior { 0.1 } else { 0.0 };
+    clamp(LET_OFF + 0.3 * made + trouble + cap - far - 0.4 * (strict - 0.5), 0.02, 0.97)
 }
 
-/// He takes a class again and passes it.
+/// He takes a class again, a senior nearly always, and passes it.
 const AGAIN: f64 = 0.6;
+const SENIOR_AGAIN: f64 = 0.95;
 const PASSES: f64 = 0.71;
-/// Classes he can take again beside a semester's own, and in a summer.
+/// Classes he can take again beside a semester's own, a senior online at
+/// his own pace, and in a summer.
 const AT_NIGHT: u8 = 2;
+const SENIOR_NIGHTS: u8 = 6;
 const IN_SUMMER: u8 = 3;
 
 /// Tries at the classes he owes, core courses first. Returns how many he won
@@ -471,14 +481,15 @@ fn close(w: &World, i: usize, rule: Option<Rule>, pull: f64, home: f64) -> Optio
     let mut c = old.unwrap_or_default();
     let mut news = News { i, look, done: last(p), ..News::default() };
     let k = key(seed, r.term);
-    // At night, beside the semester that just ended. A senior's school does
-    // all it can before the caps are handed out.
+    // At night, beside the semester that just ended.
+    let senior = year(p, r.semester().0) == 3;
+    let (again, nights) = if senior { (SENIOR_AGAIN, SENIOR_NIGHTS) } else { (AGAIN, AT_NIGHT) };
     let wanted = recruiting::pursued(&w.programs, p);
-    let chance = clamp(AGAIN * cares(p) + 0.3 * wanted - 0.2 * pull, 0.1, 0.95) * PASSES;
-    news.won = win_back(&mut c, AT_NIGHT, chance, k ^ 0x91, id);
+    let chance = clamp(again * cares(p) + 0.3 * wanted - 0.2 * pull, 0.1, 0.95) * PASSES;
+    news.won = win_back(&mut c, nights, chance, k ^ 0x91, id);
     if look.left() > 0.0 {
         let strict = key_uniform(seed as u64 ^ 0x57_21C7, p.hs as u64);
-        if key_uniform(k ^ 0xC0, u64::from(id)) < let_off(&look, -home, gone, strict) {
+        if key_uniform(k ^ 0xC0, u64::from(id)) < let_off(&look, -home, gone, strict, senior) {
             news.pardoned = true;
         } else {
             let (core, other) = look.lost(worst_is_core(id, r.term, seed));
@@ -488,7 +499,8 @@ fn close(w: &World, i: usize, rule: Option<Rule>, pull: f64, home: f64) -> Optio
     }
     (c.lost_in, c.lost) = (r.term, news.lost);
     if news.done {
-        news.won += win_back(&mut c, AT_NIGHT, chance, k ^ 0x92, id);
+        // What he has just lost, before the caps are handed out.
+        news.won += win_back(&mut c, nights, chance, k ^ 0x92, id);
     }
     if few {
         c.away_in = r.term;
