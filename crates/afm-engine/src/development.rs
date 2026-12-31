@@ -1092,6 +1092,15 @@ pub fn take_why() -> Option<GrowthWhy> {
 }
 
 /// Develop a player through one year and age him by one. Mutates the player.
+pub fn knob(i: usize, or: f64) -> f64 {
+    static K: std::sync::OnceLock<Vec<f64>> = std::sync::OnceLock::new();
+    K.get_or_init(|| {
+        std::env::var("AFM_K").map(|s| s.split(',').map(|x| x.parse().unwrap()).collect()).unwrap_or_default()
+    })
+    .get(i)
+    .copied()
+    .unwrap_or(or)
+}
 pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -> SeasonReport {
     let personality = player.personality;
     let takes = player.takes_teaching();
@@ -1661,6 +1670,34 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             why.veteran_learned += learned;
             player.ceilings.add(key, learned);
             player.attributes.add(key, learned * 0.8);
+        }
+    }
+    if !open && ctx.level == Level::NFL && ctx.trouble.is_none() && knob(0, 0.0) > 0.0 {
+        let mut r = Rng::new(player.id.wrapping_mul(0x9E37_79B9) ^ player.age.wrapping_mul(0x0100_0193) ^ 0x50_52_4F);
+        let work = ((personality.work_ethic - knob(1, 11.0)) / 10.0) * 0.75;
+        let coachability = ((takes - 10.0) / 10.0) * 0.25 * ((ctx.coaching - 10.0) / 10.0 + 0.5);
+        let around = 0.25 * situation;
+        let mood = 0.10 * clamp(ctx.morale, -1.5, 1.5);
+        let snaps = match (ctx.snaps, pt) {
+            (Some(x), _) => clamp(x, 0.0, 1.0),
+            (_, PlayingTime::Starter) => 0.9,
+            (_, PlayingTime::Rotation) => 0.5,
+            _ => 0.1,
+        };
+        let own = knob(0, 0.0) * (work + coachability + around + mood)
+            + knob(2, 0.0) * (snaps - 0.5)
+            + r.normal(0.0, knob(3, 0.45))
+            - setback
+            - knob(4, 0.0);
+        for key in Attr::ALL {
+            if key.fades_with_body() || unrelated(position, key, false) {
+                continue;
+            }
+            let left = clamp((decline_onset(position, player.longevity, key, open) - age) / knob(5, 4.0), 0.0, 1.0);
+            let k = crate::progression::kind_of(key).map_or(0.0, |k| crate::progression::knack(player, k));
+            let d = (own + knob(6, 0.0) * k) * 1.7 * left;
+            player.ceilings.set(key, clamp(player.ceilings.get(key) + d, MIN_RATING, RATING_BOUND));
+            player.attributes.set(key, clamp(player.attributes.get(key) + d * 0.8, MIN_RATING, RATING_BOUND));
         }
     }
     if breakout_lift > 0.0 || lift_mean > 0.0 {

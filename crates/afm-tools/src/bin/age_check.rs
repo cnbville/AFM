@@ -43,18 +43,36 @@ fn class(a: &[String]) {
     let size: usize = a[1].parse().expect("class size");
     let classes: usize = a[2].parse().expect("classes");
     let mut f = BufWriter::new(File::create(&a[4]).expect("the csv"));
-    head(&mut f, "seasons,role");
+    head(&mut f, "seasons,role,work,coachab,kn0,kn1,kn2,kn3,kn4,kn5");
+    let mut g = BufWriter::new(File::create(format!("{}.pick", &a[4])).unwrap());
     for s in 0..classes {
         let mut o = CohortOptions::new(size, format!("age-{s}"));
         if a[3] == "open" {
             o = o.open();
         }
-        watch_cohort(o, &mut |l| {
+        let res = watch_cohort(o, &mut |l| {
             if l.level == Level::NFL {
                 let id = s * 1_000_000 + l.player.id as usize;
-                writeln!(f, "{id},{},{},{:?}", ratings(l.player), l.seasons, l.role).unwrap();
+                writeln!(
+                    f,
+                    "{id},{},{},{:?},{:.1},{:.1},{}",
+                    ratings(l.player),
+                    l.seasons,
+                    l.role,
+                    l.player.personality.work_ethic,
+                    l.player.personality.coachability,
+                    afm_engine::progression::KINDS
+                        .map(|k| format!("{:.2}", afm_engine::progression::knack(l.player, k)))
+                        .join(",")
+                )
+                .unwrap();
             }
         });
+        for r in &res.records {
+            if r.draft_pick.is_some() || r.udfa {
+                writeln!(g, "{},{}", s * 1_000_000 + r.player.id as usize, r.draft_pick.unwrap_or(300)).unwrap();
+            }
+        }
     }
 }
 
