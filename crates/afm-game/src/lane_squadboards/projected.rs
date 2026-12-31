@@ -30,7 +30,7 @@
 //! Display only: nothing here moves him or feeds a world step.
 
 use afm_engine::same::Same;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use afm_engine::body::{self, DAY_SD, Drills, TRACK_SD};
 use afm_engine::calendar::Date;
@@ -170,20 +170,10 @@ pub(crate) struct Proj {
     pub whose: &'static str,
 }
 
-/// The world's fit of a year's physical growth, kept for the season.
+/// The world's fit of a year's physical growth (`road::Fit`).
 pub(crate) fn fit(w: &World) -> Arc<PhysFit> {
-    type Cached = ((u32, i32), Arc<PhysFit>);
-    static CACHE: Mutex<Option<Cached>> = Mutex::new(None);
-    let key = (w.options.seed, w.year);
-    let mut g = CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((k, v)) = g.as_ref()
-        && *k == key
-    {
-        return v.clone();
-    }
-    let v = Arc::new(physical::physical_fit(w));
-    *g = Some((key, v.clone()));
-    v
+    static CACHE: road::Fit<PhysFit> = road::Fit::new();
+    CACHE.get(w, physical::physical_fit)
 }
 
 /// One draw of everything the projection doesn't know.
