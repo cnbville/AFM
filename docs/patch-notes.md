@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1474 (30 Dec, shipped): college staffs weigh who is ahead of a player before they move him (PR #1740)
+**TLDR:** College players in Open development careers now change position when it gets them on the field, all career long.
+- College coaches look at who is ahead of a player before they move him, so buried players get a new spot and starters stay put. (PR #1740)
+- The moves keep coming in later seasons instead of drying up after five years. (PR #1740)
+- Edge rushers no longer turn into slow, heavy receivers. (PR #1740)
+- A player who moves keeps his weight that day, and his new position's program changes it over the years. (PR #1740)
+- Look at: the August message from your staff that names the players it moved. (PR #1740)
+
 ## 0.2.1473 (30 Dec, shipped): a new NFL expansion club starts with a normal cap; report on starters signed in March (PR #1743)
 **TLDR:** A new NFL expansion club now starts with a normal salary cap.
 - Before, it brought along two years of cap room from before it played, almost three times the cap. (PR #1743)

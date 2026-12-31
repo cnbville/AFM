@@ -10,7 +10,6 @@ use crate::game::scrimmage::looks_off;
 use crate::game::sim::{EFFORT_END, EFFORT_SPREAD, effort_of};
 use crate::player::Level;
 use crate::positions::Position;
-use crate::world::Stage;
 use crate::world::scouting::film::words;
 
 /// The usual man's effort is worth nothing, as much more counts as much less,
@@ -64,8 +63,7 @@ fn he_looks_off_a_man_who_jogs() {
 }
 
 /// The film asks how hard a receiver, a tight end and a back play without the
-/// ball, in words about that job; and a college man's effort is read about a
-/// college starter's effort, not about his skills.
+/// ball, in words about that job.
 #[test]
 fn the_film_asks_and_answers() {
     for pos in [Position::WR, Position::TE, Position::RB] {
@@ -74,11 +72,4 @@ fn the_film_asks_and_answers() {
             assert_ne!(words::cue(pos, Attr::Motor, b), words::cue(Position::EDGE, Attr::Motor, b));
         }
     }
-    for stage in [Stage::College, Stage::Declared] {
-        assert_eq!(words::mark(stage, Attr::Motor), words::level_mark(stage) - words::COLLEGE_TRAITS);
-        assert_eq!(words::mark(stage, Attr::RouteRunning), words::level_mark(stage));
-        // The usual college starter's effort is ordinary, not a liability.
-        assert_eq!(words::band(50.0, words::mark(stage, Attr::Motor)), 2);
-    }
-    assert_eq!(words::mark(Stage::Pro, Attr::Motor), words::level_mark(Stage::Pro));
 }

@@ -444,8 +444,9 @@ fn line_spots(g: &mut Game) {
         // one to spare (two outside, the nickel and a fourth dressed); a team
         // down to three dressed corners has no corner to give it, and its
         // staff fills the job as it can (a safety, as in the real game), so
-        // only that the nickel is not still in it is asked there.
-        let (corners, who) = {
+        // only that the nickel is not still in it is asked there. A free
+        // safety who is himself a corner may be that corner.
+        let (corners, fs_corner, who) = {
             let w = g.world.as_ref().unwrap();
             let (team, _) = w.seat_game_team().expect("a team that can dress");
             let name = |id: Option<u32>| {
@@ -453,8 +454,11 @@ fn line_spots(g: &mut Game) {
                     .map_or("nobody".to_string(), |p| format!("{} {:?}", p.id, p.position))
             };
             let corners = team.players.iter().filter(|p| p.position == afm_engine::positions::Position::CB).count();
+            let corner =
+                |id: u32| team.players.iter().any(|p| p.id == id && p.position == afm_engine::positions::Position::CB);
             (
                 corners,
+                corner(fs),
                 format!(
                     "nickel {}, free safety {}, now nickel {}",
                     name(Some(nickel)),
@@ -465,7 +469,7 @@ fn line_spots(g: &mut Game) {
         };
         if corners >= 4 {
             assert!(
-                now.at("NICKEL", 0).is_some_and(|x| x != nickel && x != fs),
+                now.at("NICKEL", 0).is_some_and(|x| x != nickel && (x != fs || fs_corner)),
                 "another corner plays nickel ({corners} corners dressed: {who})"
             );
         } else {
