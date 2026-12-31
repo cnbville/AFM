@@ -56,7 +56,7 @@ name: Draft check (world)
 #   (tools/gen2/order.py), playing time, the undrafted and late risers.
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
-run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }} ${{ inputs.knobs }}"
+run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }}"
 on:
   workflow_dispatch:
     inputs:
@@ -66,7 +66,7 @@ on:
       check:
         description: "What to read"
         type: choice
-        options: [demand, production, growth, risers, undrafted, playing, careers, ageing, entry, quarterbacks, signing, young, misses, keep]
+        options: [demand, production, growth, risers, undrafted, playing, careers, ageing, entry, quarterbacks, signing, young, misses]
         default: demand
       drafts:
         description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth, ageing)"
@@ -86,9 +86,6 @@ on:
         default: "99"
       runs:
         description: "Finished growth runs to read, named (risers, undrafted, playing): a=123 b=456:open"
-        default: ""
-      knobs:
-        description: "TEMPORARY arm switches"
         default: ""
       seasons:
         description: "First and last season to read (playing)"
@@ -171,7 +168,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tool
         env:
-          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || inputs.check == 'entry' && '-p afm-tools --bin entry_check' || inputs.check == 'keep' && '-p afm-tools --bin keep_check' || inputs.check == 'signing' && '-p afm-tools --bin signing_check' || inputs.check == 'quarterbacks' && '-p afm-tools --bin qb_check --bin match_check' || '--bin draft_need_check' }}
+          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || inputs.check == 'entry' && '-p afm-tools --bin entry_check' || inputs.check == 'signing' && '-p afm-tools --bin signing_check' || inputs.check == 'quarterbacks' && '-p afm-tools --bin qb_check --bin match_check' || '--bin draft_need_check' }}
           # Same results, a faster build.
           CARGO_PROFILE_RELEASE_LTO: "off"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
@@ -190,29 +187,12 @@ jobs:
         env:
           CHECK: ${{ inputs.check }}
           DRAFTS: ${{ inputs.drafts }}
-          KNOBS: ${{ inputs.knobs }}
           GAMES: ${{ inputs.games }}
           SEASONS: ${{ inputs.seasons }}
           AFM_LUCK: ${{ inputs.luck }}
         run: |
           f=$(realpath "$(ls out/*.afmworld | head -1)")
-          if [ "$CHECK" != keep ]; then for k in $KNOBS; do export "${k?}"; done; fi
-          if [ "$CHECK" = keep ]; then
-            # TEMPORARY: the trace, then one spring again under each arm.
-            at="$(dirname "$f")/eve.afmworld"
-            K_TALK=1 target/release/keep_check "$f" open "$DRAFTS" keep-base.csv "$at" > base.txt 2> base-talk.txt || tail -20 base-talk.txt
-            rm "$f"
-            { echo "=== ARM base"; cat base.txt; grep -hE '^(TALK|CUT),' base-talk.txt; cat keep-base.csv; } | tee draft-check.txt
-            n=0
-            for arm in $KNOBS; do n=$((n + 1))
-              ( export K_TALK=1; for k in ${arm//;/ }; do export "${k?}"; done; target/release/keep_check "$at" as-is 1 "keep-$n.csv" > "arm-$n.txt" 2> "talk-$n.txt" ) &
-              [ $((n % 2)) = 1 ] || wait
-            done
-            wait; n=0
-            for arm in $KNOBS; do n=$((n + 1))
-              echo "=== ARM $arm"; cat "arm-$n.txt"; grep -hE '^(TALK|CUT),' "talk-$n.txt"; cat "keep-$n.csv"
-            done | tee -a draft-check.txt
-          elif [ "$CHECK" = production ]; then
+          if [ "$CHECK" = production ]; then
             target/release/production_check "$f" "$DRAFTS" draft-check.csv 2>&1 | tee draft-check.txt
           elif [ "$CHECK" = entry ]; then
             target/release/entry_check play "$f" "$DRAFTS" standard stand-in 2>&1 | tee draft-check.txt
