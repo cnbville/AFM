@@ -2799,7 +2799,7 @@ const FRESH_CATCH_FUMBLE: f64 = 2.6;
 /// miss is this many points short. Proposed, not confirmed.
 const FRESH_CATCH_MOVE: f64 = 20.0;
 /// How far a defender reaches for a man who caught the ball less than
-/// `FRESH_CATCH` ago: (arm's length, seconds of his closing speed he covers
+/// `CATCH_LOOSE` ago: (arm's length, seconds of his closing speed he covers
 /// as he reaches), in yards. He was covering or playing the ball, with no
 /// runner lined up to lunge or dive at, so he has to get to him: real
 /// tacklers first touch a receiver at 0.85 yards, nine in ten inside 1.35
@@ -2808,8 +2808,14 @@ const FRESH_CATCH_MOVE: f64 = 20.0;
 /// held 2.5 times as fast that soon (`FRESH_CATCH_DOWN`, gone): with his man
 /// 1.25 to 1.75 yards away a receiver was down at once, real a second later
 /// (`catch_check`; a real catch that was no screen gained 4.5 yards after
-/// it, the engine's 3.7). Proposed, not confirmed.
-const CATCH_GRAB: (f64, f64) = (1.1, 0.25);
+/// it, the engine's 3.7). (1.1, 0.25) before men picked up speed as real ones
+/// do (`Sim::open_field`): the receiver gets away from him more slowly now,
+/// so the same reach caught him too often. Proposed, not confirmed.
+const CATCH_GRAB: (f64, f64) = (1.0, 0.12);
+/// How long after a catch that holds, in seconds: `FRESH_CATCH` until the
+/// receiver, too, took longer to be a runner at speed (an NFL catch that was
+/// no screen gained 4.2 yards after it, real 4.5). Proposed, not confirmed.
+const CATCH_LOOSE: f64 = 0.7;
 
 /// Taken down in the first `UPFIELD_TIME` seconds after a catch he isn't
 /// going forward yet, so he doesn't fall forward: from nothing as he catches it
@@ -5504,7 +5510,7 @@ impl<'a> Sim<'a> {
         // In space (past the line, no bodies around) a free man can dive.
         let in_space = (c_pos.x - self.los) * self.goal > 3.0;
         // He has only just caught it: nobody has him lined up yet.
-        let fresh = t - self.caught < FRESH_CATCH;
+        let fresh = t - self.caught < CATCH_LOOSE;
         // Arm's length standing; a free man can lunge or dive a bit farther
         // at a worse chance (see first_hit).
         let mut new_tacklers = Vec::new();
