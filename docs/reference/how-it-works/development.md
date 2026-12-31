@@ -1,5 +1,7 @@
 # Development: how it works today
 
+What a pro makes of himself after the draft (`pro_year`) over main ac2b913 on 2026-12-31, before it merged.
+
 Which positions learn the pro game in their first seasons, and when an edge rusher fades, over main 9e58360 on 2026-12-29, before it merged.
 
 A standard career's offensive linemen (their first pro seasons, when they fade) over main 168250a on 2026-12-28, before it merged.
@@ -25,7 +27,7 @@ This page is the standard career. A career started with Open development teaches
 - What is potential? The position overall of his ceilings: `overall_for(position, ceilings)` (`player.rs`, `Player::potential`). Every one of the 67 attributes has its own hidden ceiling (`player.rs`, `Player.ceilings`).
 - Can I see why a step went the way it did? Yes, in the world log: the step keeps every term it drew (injury, form, the year's event and its size, the drive and its parts, veteran learning, growth rates, decline, fades) in `GrowthWhy`, taken by `take_why` right after `develop_season` on the same thread; it changes nothing (`development.rs`; `world/wlog/why.rs`, `growth`; [world-log.md](world-log.md)).
 - How far can potential move in a year? The yearly drift is capped at 5 overall points, one band (`development.rs`, `MAX_POTENTIAL_SHIFT`). Injuries, a stalled body, a breakout lift, veteran learning and outgrowing a ceiling are outside the cap (`develop_season`).
-- Until what age does potential move? Full plasticity to 17, 0.75 at 18-20, 0.5 at 21-23, 0.2 at 24-26, 0 from 27 (`development.rs`, `potential_plasticity`). After that ceilings only fall with ageing.
+- Until what age does potential move? Full plasticity to 17, 0.75 at 18-20, 0.5 at 21-23, 0.2 at 24-26, 0 from 27 (`development.rs`, `potential_plasticity`). A pro of a standard career also moves his craft and his reads by what he makes of himself, both ways, until about four years before each starts to fade and less each year after (`pro_year`, `craft_open`; "What a pro makes of himself" below). After that ceilings only fall with ageing.
 - Does a skill his position doesn't use still grow? Only if it is related (A6). A skill is clearly unrelated when neither his position nor any spot he really moves to uses it (`development.rs`, `unrelated`, `moves_to`: QB to WR, RB, S, TE; RB to WR, CB, S, LB; WR to CB, S, TE, RB; TE to WR, OT, EDGE, LB; OT to IOL, TE, DT; IOL to OT, DT; EDGE to LB, DT, TE; DT to EDGE, IOL, OT; LB to EDGE, S, RB, TE; CB to S, WR; S to CB, LB, WR; K and P to each other; LS to IOL, TE, LB). An unrelated skill gets no growth and no veteran learning, so a tackle's man coverage stays where it was at 14. The body and elusiveness (rated for his size, A2) always grow; in high school kicking and snapping always grow, since high school kickers and snappers play another spot. Related skills grow toward their ceilings; the ones his position uses land through training, the rest at the checkpoint (`training/mod.rs`, `defers`).
 - Do high school corners learn ball skills? Yes (A7): a high school corner plays offense or returns kicks, so each high school year his elusiveness and vision ceilings rise 2.5% and grow without high school's technique lag (`develop_season`, `carries`).
 - Do old-position skills fade? Yes, 1.5 points a year off rating and ceiling, for a non-physical skill his current position doesn't use (weight <= 0.01) but an old position held from age 18 used (weight >= 0.04) (`develop_season`, "Old skills fade"; `OLD_SKILL_FADE`).
@@ -59,7 +61,7 @@ All in `development.rs`, `develop_season(player, ctx, rng)`. The steps run in th
 6. Form and the year's event: suspension/dismissal, breakout, lost season, slump or stagnation (below).
 7. Weight gain roll (below).
 8. Poor-coaching roll (below).
-9. Dynamic potential drift, then veteran learning, then the breakout lift.
+9. Dynamic potential drift, then veteran learning, then a standard career's pro year (`pro_year`), then the breakout lift.
 10. Speed with the body (S4), a high school corner's ball skills (A7), then growth toward the ceilings (unrelated skills skipped, A6).
 11. Slump and poor-coaching losses land (`late_loss`), after growth, so growth can't hide them.
 12. Ageing decline.
@@ -95,6 +97,20 @@ What it reads from the world: `SeasonContext` (`development.rs`): level, coachin
 - Veteran learning, ages 21-31, not in trouble years: each attribute with `experience >= 0.6` (all reads and most technique) gains ceiling `U(0, 1.2) * experience * snaps_share * snaps_factor` and rating 0.8 of that. snaps_share: real snaps clamped 0.2-1.0, else Starter 1.0, Rotation 0.6, other 0.2. Not capped.
 - Breakout lift: see "Breakouts". Not capped.
 - Scouting reads the same plasticity to widen potential reads (`world/scouting/file.rs` and `world/pro/scouts.rs`, `potential_plasticity`).
+
+## What a pro makes of himself
+
+Standard careers only, every NFL season without a suspension (`development.rs`, `pro_year`; 2026-12-31, sizes proposed, not confirmed). An open career has its own (`open_learning.rs`, `STAKES`).
+
+- Why it is there: how good a man could become was all but settled when he turned pro (half open at 21 to 23, a fifth at 24 to 26, shut from 27), so the draft's order held for good and hardly an undrafted man became a star. Measured in `docs/trials/undrafted-stars-standard.md`.
+- What sets him apart from the usual pro: `own = 2 * (0.75 * (WE - 13.3)/10 + 0.25 * (CO - 10)/10 * ((coach - 10)/10 + 0.5) + 0.25 * situation + 0.1 * morale) - 0.2` (`PRO_STAKES`, `USUAL_PRO_ETHIC`, `PRO_KEEPS_UP`). 13.3 is the usual pro's work ethic. The 0.2 holds the league's level: men who rise stay, men who fall leave.
+- His knack: a skill with a kind (coverage, routes, blocking, rushing, passing, tackling) adds `0.5 * knack` of that kind (`PRO_KNACK`, `progression::knack`), for that craft alone. It stays hidden.
+- Luck: N(0, 0.6), one draw a year for all his craft (`PRO_LUCK`), on its own stream.
+- Each craft and read his position uses moves `(own + knack + luck) * 1.7 * 0.72 / craft_share * open`: the ceiling by all of it, the rating by 0.8 of it. Never his body or his elusiveness.
+- `craft_share` is the part of his position's overall that is craft (quarterback 0.96, back 0.46, most others 0.65 to 0.8), so a year is worth the same overall at every position.
+- `open` is 1 until four years before the skill starts to fade at his position with his longevity, then falls to 0 at that age (`craft_open`, `PRO_SETTLES`). A receiver stays open longer than a back.
+- His snaps are not in it: they already set how fast he grows.
+- The world log keeps both parts (`GrowthWhy.pro_own`, `pro_luck`).
 
 ## Growth toward the ceiling
 
