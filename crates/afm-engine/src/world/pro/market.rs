@@ -627,20 +627,6 @@ pub(crate) fn price_cut(w: &World, t: usize, i: usize) -> f64 {
     case_cut(w, t, i, worth_clean(w, t, i, 0.0, false).2)
 }
 
-/// What a man's work in the week does to club `t`'s price for him, as a share
-/// (`character::pro`): the trades' draft read of a man the league hasn't seen
-/// play moves with it too.
-pub(crate) fn work_share(w: &World, t: usize, i: usize) -> f64 {
-    let points = super::super::character::pro(w, t, i, false);
-    if points == 0.0 {
-        return 1.0;
-    }
-    let (view, _, rel) = worth_clean(w, t, i, 0.0, false);
-    let pos = w.people[i].player.position;
-    let share = |rel: f64| money::market_share(top5(w, w.year, pos), rel);
-    share(market_grade(w, pos, view + points)) / share(rel).max(1e-9)
-}
-
 /// The most a recent case takes off a club's price (proposed, not
 /// confirmed).
 pub const CASE_CAP: f64 = 0.15;

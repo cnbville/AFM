@@ -47,15 +47,24 @@ One full-size world (seed 421), played from 1 January to 11 April 2026 as each k
 
 | What a spread of work adds to the same man | Standard | Open |
 | --- | --- | --- |
-| NFL deals over $2M (333 and 304 men) | +2.6% ± 0.5 | +4.3% ± 0.6 |
+| NFL deals over $2M (372 and 304 men) | +4.7% ± 0.8 | +4.3% ± 0.6 |
 | Transfers' money, FBS (1,968 and 2,117) | +5.1% ± 2.1 | +7.9% ± 2.1 |
 | What a school pays to keep its own (4,406 and 4,320) | +6.0% | +6.1% |
 
-- **Free agency.** The third of the men who work least got 2.2% less than before in a standard career and 3.8% less in an Open one; the third who work most got 3.7% and 5.1% more. In the Open world hard workers had been paid 4% *less* than others as good; now they are paid about the same or a little more.
-- **Clubs keep the workers.** The men re-signed by their own club work harder (13.31 to 13.46 on average, 13.12 to 13.29 in the Open world), because their own club knows them best. The good men still without a club in April had worked a little harder than the usual pro; now they work a little less (13.19 to 12.97, 13.34 to 12.98).
+The standard runs are on main with PR 1747 (`old-backups.md`), where a free agent asks what clubs would pay, so a hard worker's agent hears it. Before that PR an NFL deal moved by 2.6% ± 0.5.
+
+- **Free agency.** Set beside the middle third, the men who work least lost 5.5% in a standard career and 4.3% in an Open one; those who work most gained 4.4% and 4.6%. Before, hard workers were paid 2% (standard) and 4% (Open) *less* than others as good; now they are paid about the same or a little more.
+- **Clubs keep the workers.** The men re-signed by their own club work a little harder (13.32 to 13.40 on average, 13.12 to 13.29 in the Open world), because their own club knows them best.
 - **The portal.** Men who land at a higher level than they did before the fix work harder than men who land lower (12.4 against 11.7, and 12.5 against 10.8 in the Open world).
-- **Recruiting** (standard). Two-star recruits who reach the Power Four went from 11.37 to 11.56. Most of the class had committed before 1 January, so this is only February's part of it.
-- **Trades.** About 20 in both, too few to read. A trade price is built on the same club price, and a test holds that it moves.
-- **Nothing else moved.** Deals (801 to 810, 780 to 773), money (+2% and +1%), men over $5M a year, entrants, landings and Power Four landings are within what luck does. A day takes as long as before.
+- **Recruiting** (standard, played on to 11 December 2026, a full recruiting year). The 1,227 recruits who went to a higher level than before work harder than the 1,245 who went to a lower one (11.8 against 10.7). Three-star men at the Power Four went from 11.50 to 11.73, two-star men at the rest of the FBS from 11.25 to 11.57. As many men of each star get there as before.
+- **Trades.** 67 and 58 over the year, a gap luck makes on its own, and too few to read who goes. A trade price is built on the same club price, and a test holds that it moves. After these runs a young man still worth his draft slot was given the plain 9% a spread; before, his slot moved on the steeper curve of a veteran's price.
+- **Nothing else moved.** Deals (800 to 814, 780 to 773), money (0% and +1%), men over $5M a year, entrants, landings and Power Four landings are within what luck does. A day takes as long as before.
 
 The first try counted only a man's own growth: a spread was worth 0.5% of an NFL deal in a standard career, far under what real teams pay. The second gave college 0.75 points of play, but a point moves a college bid by only 3%, so nothing showed. Both sizes are gone.
+
+## Still open
+
+- **What a staff keeps and cuts.** College roster calls (`folk/roster_call.rs`), NFL cuts and practice squads don't ask how a man works, so two men who play the same are a coin toss there.
+- **The forecast in Open careers.** Stars, offers and the portal's forecast count his future hours from what he really is (`training/hours.rs`, `foreseen`), so every school knows it equally well and nobody can be wrong about it.
+- **College teams don't differ in need.** A bad NFL roster counts work more than a contender. College staffs all count it the same.
+- **The real size for veterans and college.** The study is about drafted men's first-year pay. We found none for free agents, transfers or keep offers, so those use the same share.

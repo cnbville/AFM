@@ -200,6 +200,13 @@ pub(crate) fn pro(w: &World, t: usize, i: usize, one_year: bool) -> f64 {
     worth * need * word
 }
 
+/// The same as a share of what he costs, for a man still worth his draft slot
+/// in a trade (`trades::draft_read`): a slot is no veteran's price, so his
+/// work moves it by the share of a drafted man's pay the study found.
+pub(crate) fn pro_share(w: &World, t: usize, i: usize) -> f64 {
+    (PAY_SHARE / PAID * pro(w, t, i, false)).same_exp()
+}
+
 /// What your club's file on him says of his work in the week, in spreads,
 /// counted by how sure it is: nothing until somebody has told you.
 fn on_file(w: &World, t: usize, p: &Person, (usual, apart): (f64, f64)) -> f64 {

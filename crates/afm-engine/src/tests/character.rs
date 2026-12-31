@@ -93,6 +93,13 @@ fn a_step_of_work_is_worth_about_a_tenth_of_his_pay() {
         works(&mut w, i, 16.2);
         logs += (market::worth(&w, t, i).1 / less).same_ln() / 2.0;
     }
+    // A man worth his draft slot in a trade moves by about the same.
+    let (t, i) = men[0];
+    works(&mut w, i, 9.4);
+    let less = character::pro_share(&w, t, i);
+    works(&mut w, i, 16.2);
+    let share = character::pro_share(&w, t, i) / less;
+    assert!((1.05..1.35).contains(&share), "{share:.3}");
     let step = (logs / men.len() as f64).same_exp() - 1.0;
     assert!((0.04..0.16).contains(&step), "{step:.3}");
 }
@@ -169,5 +176,5 @@ fn the_draft_grade_never_asks() {
         }
     }
     readers.sort();
-    assert_eq!(readers, ["market.rs", "nil_bid.rs", "recruiting.rs"]);
+    assert_eq!(readers, ["market.rs", "nil_bid.rs", "recruiting.rs", "trades.rs"]);
 }

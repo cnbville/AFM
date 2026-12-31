@@ -547,7 +547,8 @@ pub(crate) fn unproven(w: &World, i: usize) -> f64 {
 /// What club `t` reads of a man from where he was drafted, in picks: his
 /// slot (an undrafted man just past the last pick), for the share of his
 /// deal still to run, times `BELIEF` at the club and GM that drafted him,
-/// less what a recent off-field case takes off its price.
+/// less what a recent off-field case takes off its price, and moved by what it
+/// heard of his work in the week.
 fn draft_read(w: &World, t: usize, i: usize) -> f64 {
     let Some(c) = w.people[i].pro.as_ref() else { return 0.0 };
     let Some(k) = c.contract.as_ref() else { return 0.0 };
@@ -563,7 +564,7 @@ fn draft_read(w: &World, t: usize, i: usize) -> f64 {
     pts * share
         * if ours { BELIEF } else { 1.0 }
         * (1.0 - super::market::price_cut(w, t, i))
-        * super::market::work_share(w, t, i)
+        * super::super::character::pro_share(w, t, i)
 }
 
 /// What money buys: the first 5% of the cap of a man's worth a year, a good
