@@ -457,6 +457,9 @@ fn run_step(w: &mut World, t: u16) {
     timed("nfl", || nfl_year::step(w, d, t));
     super::front_office::finder::step(w, d, t);
     timed("people", || super::folk::step(w, d, t));
+    // What this step put on your calendar while you're out goes to your
+    // acting head coach.
+    super::folk::scene::cover(w);
     // News written in this step comes out at its moment.
     for n in w.news.iter_mut().rev() {
         if n.date.is_some() {
