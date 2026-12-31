@@ -7,6 +7,8 @@ use std::sync::Arc;
 use afm_ai::Fake;
 use afm_engine::calendar::Level;
 use afm_engine::positions::Position;
+use afm_engine::world::folk::persona::talk::store;
+use afm_engine::world::folk::persona::terms::{Give, Offer};
 use afm_engine::world::folk::usage::MEASURES;
 use afm_engine::world::front_office::{dollars, nfl};
 use serde_json::{Value, json};
@@ -64,15 +66,14 @@ fn a_contract_call_shows_your_offer_beside_his_counter() {
     let bars = deal["chart"]["bars"].as_array().unwrap();
     assert!(bars.len() >= ask.years as usize, "{deal}");
     assert!(deal["chart"]["note"].as_str().unwrap().starts_with("Cap room after it: "), "{deal}");
-    // The contract page's own talk shows no list of promises: he is his agent's client here.
+    // The one on the phone is his agent: no list of what to promise a player.
     assert_eq!(section(&mut g, sid, "promises"), None);
 }
 
 /// A trade call: what you send beside what you get.
 #[test]
 fn a_trade_call_shows_both_sides() {
-    let (mut g, f, t, id) = calls_tests::game("table-gm", true);
-    let f = f.unwrap();
+    let (mut g, _f, t, _) = calls_tests::game("table-gm", true);
     let (club, his) = {
         let w = g.world.as_ref().unwrap();
         let club = (0..w.clubs.len())
@@ -80,27 +81,16 @@ fn a_trade_call_shows_both_sides() {
             .unwrap();
         (club, w.people[w.clubs[club].roster[0]].player.id)
     };
-    let mut o = afm_engine::world::folk::persona::terms::Offer::default();
-    {
-        use afm_engine::world::folk::persona::terms::Give;
-        o.gives = vec![Give::Player(his), Give::Pick(6)];
-    }
+    let o = Offer { gives: vec![Give::Player(his), Give::Pick(6)], ..Default::default() };
     let sid = ok(&mut g, "talk_gm", json!({ "club": club, "id": his }))["scene"].as_u64().unwrap() as u32;
     assert_eq!(section(&mut g, sid, "deal"), None);
-    let _ = id;
     // The offer as his counter left it on the talk.
     let w = g.world.as_mut().unwrap();
-    use afm_engine::world::folk::persona::talk::store;
     let s = w.folk.scenes.iter().find(|s| s.id == sid).unwrap().clone();
     let room = super::room_of(w, &s);
     w.folk.live.persona.open.retain(|x| x.scene != sid);
     let mut open = store::Open::new(sid, &room);
-    open.counter = Some(store::OnTable {
-        line: 1,
-        gives: vec![afm_engine::world::folk::persona::terms::Give::Pick(5)],
-        offer: Some(o),
-        ..Default::default()
-    });
+    open.counter = Some(store::OnTable { line: 1, gives: vec![Give::Pick(5)], offer: Some(o), ..Default::default() });
     w.folk.live.persona.open.push(open);
     let deal = section(&mut g, sid, "deal").expect("the trade is on the table");
     assert_eq!(deal["cols"], json!(["You send", "You get"]));
@@ -115,8 +105,7 @@ fn a_trade_call_shows_both_sides() {
 /// word on it marked once given, and no money anywhere.
 #[test]
 fn a_talk_about_his_role_lists_promises_and_no_money() {
-    let (mut g, f, him) = game("table-role", true);
-    let _f = f.unwrap();
+    let (mut g, _f, him) = game("table-role", true);
     let sid = talk(&mut g, him, "role");
     assert_eq!(section(&mut g, sid, "deal"), None, "nothing is on the table");
     let list = section(&mut g, sid, "promises").expect("what you can promise");

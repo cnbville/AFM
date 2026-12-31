@@ -252,8 +252,9 @@ pub fn say(g: &mut Game, id: u32, text: String) -> Reply {
 /// The browser build's stand-in ear (`AFM_AI_FAKE=1`): a line with a
 /// question mark is a question about how he's doing, one that says
 /// "promise" a promise of a start by midseason, one that says "bench" a
-/// decision to bench him (it waits on your confirm); anything else touches
-/// nothing. It lets the page's marks and confirm cards be checked in the
+/// decision to bench him (it waits on your confirm), one that says "offer"
+/// a deal with its first number as millions a year and its second as years
+/// ("I'll offer 8 for 3"); anything else touches nothing. It lets the page's marks and confirm cards be checked in the
 /// browser with no key.
 pub(crate) fn stand_in(card: &super::EarCard) -> Value {
     let line = card.line.to_lowercase();
@@ -270,6 +271,16 @@ pub(crate) fn stand_in(card: &super::EarCard) -> Value {
     }
     if line.contains("bench") {
         acts.push(act("decision", "benched", "none", ""));
+    }
+    if line.contains("offer") {
+        let mut n = line.split(|c: char| !c.is_ascii_digit() && c != '.').filter_map(|x| x.parse::<f64>().ok());
+        let mut a = act("offer", "", "none", "");
+        a["words"] = json!(card.line);
+        a["gives"] = [("money", 1.0e6), ("years", 1.0)]
+            .iter()
+            .filter_map(|(k, by)| n.next().map(|x| json!({ "give": k, "number": x * by, "who": "" })))
+            .collect();
+        acts.push(a);
     }
     // A promise on a fact the game doesn't keep (custom promises lane PW2):
     // "Heard as" names what's missing.
