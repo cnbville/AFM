@@ -8,7 +8,7 @@
 # denies, defiant, shaken). Facts: the player's (name, coach, team), rule
 # (curfew, being on time, weight targets ...), again (yes when he broke
 # one before), stance. Your staff saw it, so a denial here denies nothing
-# outright.
+# outright. lift (yes): it is a lift he skipped.
 #
 # rules.court.<cleared|guilty>: his words the morning after his case
 # closed. Facts: charge (a DUI, an arrest after a fight), outcome (the
@@ -19,6 +19,7 @@
 @key rules.speak.owns
 That's on me, Coach. I knew the rule.
 No excuses. I was wrong.
+I should have been there, Coach. The guys were. ~ lift=yes
 I'm not going to stand here and tell you a story. I messed up.
 Whatever you decide, I'll take it.
 I let the guys down. That's the part that bothers me.
@@ -27,17 +28,20 @@ I know it's the second time. I don't have anything to say for myself. ~ again=ye
 I know what I did. I'm ready for whatever comes. ~ quiet
 
 @key rules.speak.plays_down
-Coach, it was a few minutes. It's not a big deal.
+Coach, it was a few minutes. It's not a big deal. ~ !lift=yes
 Everybody does it. I just got caught.
 I didn't think it was that serious.
 It's one thing, Coach. It's not like I'm in trouble.
-I was right there. It's not like I skipped out.
+I was right there. It's not like I skipped out. ~ !lift=yes
+It was one lift, Coach. I'll make it up. ~ lift=yes
+I got my work in on my own that day. ~ lift=yes
 I'll fix it. It doesn't need to be a whole thing.
 Come on, Coach. It's {rule}. ~ young
 
 @key rules.speak.denies
 That's not how it went, Coach.
-Whoever told you that wasn't there the whole time.
+Whoever told you that wasn't there the whole time. ~ !lift=yes
+I thought I told somebody I wouldn't make it. ~ lift=yes
 There's more to it than that.
 I had a reason. Nobody asked me what it was.
 Somebody's making it bigger than it was.
@@ -46,6 +50,7 @@ I was handling something. It's not what it looks like.
 
 @key rules.speak.defiant
 So what happens now? Just tell me.
+I show up on Saturdays. That's the job, right? ~ lift=yes college
 Do what you've got to do, Coach.
 I'm not going to beg about it.
 You already made up your mind. I can see it.
