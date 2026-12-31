@@ -1754,6 +1754,11 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     };
                 }
             }
+            // The quarterback pitches it and stays where he is.
+            if rc == RunConcept::Toss {
+                let q = sim.agents[qb].pos;
+                sim.agents[qb].job = Job::Fake { to: v2(q.x - 1.0, q.y + 0.5 * dir) };
+            }
             assign_defense(&mut sim, s, off_n, &slot_of, &role_of, false, travel);
             sim.gap_run = match rc {
                 RunConcept::InsideZone
@@ -1818,7 +1823,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 && let Some(m) = motion_man
             {
                 // The mesh sits on his path in front of the quarterback, who
-                // steps to meet him.
+                // steps to meet him: where his run takes him by the time the
+                // ball is there (`JET_TIME`).
                 let (q, jp) = (sim.agents[qb].pos, sim.agents[m].pos);
                 sim.agents[m].job = Job::Handoff { aim: aim_pt, mesh: v2(jp.x + 0.2, q.y), at: JET_TIME };
                 sim.press = JET_PACE * sim.agents[m].vmax;
@@ -12797,8 +12803,10 @@ const MISFIT_GAP: f64 = 2.5;
 /// only the man at the hole or the bounce fills to the line and the cutback
 /// man keeps the 2.6 (blocks and tackles, 2026-12-25; proposed, not
 /// confirmed). `LB_FLOW` is the hold of a man who goes with the ball on the
-/// option.
-const LB_FILL: f64 = 1.0;
+/// option. The fill was 1.0 until first downs (2026-12-31): with the line no
+/// longer driven back a linebacker a yard past it stood among the linemen
+/// and was run past; real ones are 2.2 yards past it two seconds into a run.
+const LB_FILL: f64 = 1.5;
 const LB_HOLD: f64 = 0.5;
 const LB_CUTBACK: f64 = 2.6;
 const LB_FLOW: f64 = 2.0;

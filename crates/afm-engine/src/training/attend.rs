@@ -20,9 +20,16 @@
 //!   home adds is on top. Technique and the mental side have the days he
 //!   missed through his prep (`prep::slow`), so they aren't taken here too.
 //!
+//! - **With no excuse** (`Went::skipped`): sick, a make-up exam and trouble
+//!   at home are excused, and nobody can be punished for them. What his work
+//!   ethic, his professionalism and a summer he coasts through add is his
+//!   own doing: that part his head coach's rule on lifts and his answers
+//!   move, and only that part is a break of the rule (`rule`).
+//!
 //! Every team's men follow the same rule, in standard and Open development
 //! careers. The sizes are Claude's, proposed, not confirmed.
 
+pub mod rule;
 #[cfg(test)]
 mod tests;
 
@@ -34,6 +41,7 @@ use super::{FAMILIES, Family};
 use crate::calendar::Date;
 use crate::player::{Player, Trait};
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::Person;
 use crate::world::season::key_uniform;
 
@@ -48,6 +56,9 @@ const LOOSE_COST: f64 = 0.5;
 /// to 0.3 the week a parent falls ill, fading over three months) as a daily
 /// chance to miss: up to 6 days in a hundred more.
 pub const HOME: f64 = 0.2;
+/// What anybody misses with an excuse, as a daily chance: sick, a make-up
+/// exam, a doctor.
+const EXCUSED: f64 = 0.012;
 /// Most a man's week can be missing, so that what he misses, sleepwalks
 /// through and comes late to fit in one draw.
 const MOST: f64 = 0.5;
@@ -58,6 +69,8 @@ const MOST: f64 = 0.5;
 pub struct Went {
     /// Days with the staff he wasn't there for.
     pub missed: u8,
+    /// Those of them he had no excuse for.
+    pub skipped: u8,
     /// Lifts he was late to.
     pub late: u8,
     /// Lifts he went through the motions in.
@@ -68,6 +81,11 @@ impl Went {
     pub fn days_missed(self) -> u8 {
         self.missed.count_ones() as u8
     }
+
+    /// The lifts he skipped with no excuse, of the week's.
+    pub fn lifts_skipped(self, lifts: u8) -> u8 {
+        (self.skipped & lifts).count_ones() as u8
+    }
 }
 
 /// The daily chance he misses.
@@ -75,15 +93,39 @@ impl Went {
 pub struct Chance {
     /// A man of his makeup's, at this time of the year.
     pub usual: f64,
-    /// With what goes on at home.
+    /// With what goes on at home, and what his head coach does about it.
     pub now: f64,
+    /// The part of `now` he has no excuse for.
+    pub own: f64,
+}
+
+impl Chance {
+    fn of(usual: f64, home: f64) -> Chance {
+        let own = usual - usual.min(EXCUSED);
+        Chance { usual, now: clamp(usual - HOME * home.min(0.0), 0.0, MOST), own }
+    }
+
+    /// His head coach's rule on lifts and what he has said or done about
+    /// them (`rule::pull`, on a log scale) move what is his own doing.
+    pub fn led(self, pull: f64) -> Chance {
+        if pull == 0.0 || self.own <= 0.0 {
+            return self;
+        }
+        let own = clamp(self.own * pull.same_exp(), 0.0, MOST);
+        Chance { now: clamp(self.now - self.own + own, 0.0, MOST), own, ..self }
+    }
+
+    /// A week he may choose to come to: nobody has to account for a day of it.
+    pub fn voluntary(self) -> Chance {
+        Chance { own: 0.0, ..self }
+    }
 }
 
 /// The chance he misses a session day (late, sick, academics, a family
 /// matter), by work ethic and professionalism.
 fn makeup(p: &Player) -> f64 {
     let t = &p.personality.traits;
-    clamp(0.012 + 0.008 * (10.0 - p.personality.work_ethic).max(0.0) - 0.012 * t.z(Trait::Professionalism), 0.0, 0.14)
+    clamp(EXCUSED + 0.008 * (10.0 - p.personality.work_ethic).max(0.0) - 0.012 * t.z(Trait::Professionalism), 0.0, 0.14)
 }
 
 /// What a staff-run summer adds, by how hard he works when football is
@@ -102,27 +144,30 @@ fn summer(tier: Tier, effort: f64) -> f64 {
 /// reads it (0 or less).
 pub fn chance(p: &Person, tier: Tier, block: Block, home: f64, year: i32, d: Date) -> Chance {
     let off = if block == Block::Summer { summer(tier, own_effort(p, year, d)) } else { 0.0 };
-    let usual = clamp(makeup(&p.player) + off, 0.0, MOST);
-    Chance { usual, now: clamp(usual - HOME * home.min(0.0), 0.0, MOST) }
+    Chance::of(clamp(makeup(&p.player) + off, 0.0, MOST), home)
 }
 
 /// His makeup's chance on an ordinary week.
 pub fn ordinary(p: &Player) -> Chance {
-    let c = makeup(p);
-    Chance { usual: c, now: c }
+    Chance::of(makeup(p), 0.0)
 }
 
 /// Rolls his week: one draw a day, on the week's key (`prep::key`) and the
 /// man, so every reader of the week sees the same days. The worst comes
-/// first, so more going on never makes a day better. `on` are the days
-/// with the staff and `lifts` those with a lift.
-pub fn roll(id: u32, chance: f64, on: u8, lifts: u8, key: u64) -> Went {
+/// first, so more going on never makes a day better, and a day he had an
+/// excuse for before one he hadn't, so no rule cures a fever. `on` are the
+/// days with the staff and `lifts` those with a lift.
+pub fn roll(id: u32, c: Chance, on: u8, lifts: u8, key: u64) -> Went {
     let mut out = Went::default();
+    let (chance, excused) = (c.now, c.now - c.own);
     for (k, day) in (0..7).filter(|day| on & 1 << day != 0).enumerate() {
         let u = key_uniform(key ^ 0x9E9 ^ (k as u64) << 40, id as u64);
         let bit = 1 << day;
         if u < chance {
             out.missed |= bit;
+            if u >= excused {
+                out.skipped |= bit;
+            }
         } else if lifts & bit == 0 {
         } else if u < chance * (1.0 + LOOSE) {
             out.loose |= bit;
@@ -222,6 +267,8 @@ pub enum Miss {
     Away {
         lift: bool,
         room: bool,
+        /// He had an excuse for it.
+        excused: bool,
     },
     Late,
     Loose,
@@ -267,7 +314,8 @@ impl TeamWent {
     fn day(&self, id: u32, k: i32) -> Option<Miss> {
         let (went, bit) = (self.of(id), 1u8 << k);
         if went.missed & bit != 0 {
-            let miss = Miss::Away { lift: self.lifts & bit != 0, room: self.room & bit != 0 };
+            let excused = went.skipped & bit == 0;
+            let miss = Miss::Away { lift: self.lifts & bit != 0, room: self.room & bit != 0, excused };
             Some(miss)
         } else if went.late & bit != 0 {
             Some(Miss::Late)
@@ -287,6 +335,19 @@ impl super::seat::SeatTraining {
     /// What he missed on day `d`.
     pub fn missed_on(&self, id: u32, d: Date) -> Option<Miss> {
         self.went.iter().find(|x| (0..7).contains(&x.monday.days_to(d))).and_then(|x| x.day(id, x.monday.days_to(d)))
+    }
+
+    /// The lifts he skipped with no excuse in the last four weeks, up to and
+    /// with day `d`, oldest first.
+    pub fn lifts_skipped(&self, id: u32, d: Date) -> Vec<Date> {
+        let from = d.add(1 - KEEP);
+        let days = self.went.iter().flat_map(|x| {
+            let bits = x.of(id).skipped & x.lifts;
+            (0..7).filter(move |k| bits & 1 << k != 0).map(|k| x.monday.add(k))
+        });
+        let mut v: Vec<Date> = days.filter(|x| *x >= from && *x <= d).collect();
+        v.sort();
+        v
     }
 
     /// Whether he skipped anything on the record before day `d`.

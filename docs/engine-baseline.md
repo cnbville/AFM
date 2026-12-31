@@ -180,7 +180,7 @@ What is off, in order of what it does to a game:
 | Red zone trips | 3.17 | 0.051 | 0.090 |  |  |  |
 | Red zone TD rate | 65.4% | 0.7% | 1.3% |  |  |  |
 
-- Measured again 2026-12-31, with high school coaches who throw as often as real ones (`docs/match-engine.md`, "High school teams run the ball").
+- Measured again 2026-12-31, with high school coaches who throw as often as real ones and first downs that gain what real ones do (`docs/match-engine.md`, "High school teams run the ball", "First downs gain what real ones do").
 - **Sacks are at real.** The 1.08 this table held until then read a defense nobody typed in as no sacks (`hs_sacks.json`). Under "Real seasons" the two sack rows hold the read's own 95% range, since it is one season of few games.
 - **Teams score 2.1 points too few, and it is the winners' part**: losers score 12.9 (MaxPreps 13.4), winners 31.0 (39.4; one league). There are still a tenth too many plays, half again as many punts, and picks on 2.7% of passes (3.9%). `match_check hs` sets winners, losers and margins beside MaxPreps one by one, and a world's own schools with `AFM_AB_WORLD`.
 

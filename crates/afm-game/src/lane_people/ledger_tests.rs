@@ -361,6 +361,29 @@ fn an_arrest_ruling_shows_on_the_rules_tab_and_its_suspension_ends_there() {
     assert_eq!(rows(&r, "rulings").len(), 2);
 }
 
+/// The Rules tab says how your men show up to lifts, and a skipped lift
+/// opens his case from the stop once.
+#[test]
+fn a_skipped_lift_is_taken_up_under_your_rules() {
+    use afm_engine::training::attend::rule::Skips;
+    use afm_engine::world::folk::rules::RuleKind;
+    let (mut w, _, ids) = world(2);
+    w.folk.rules.set_rule(RuleKind::Lifts, 1);
+    let who = ids[0];
+    let two = [0, 2, 0, 0, 0];
+    w.training.skips.men.insert(who, Skips { weeks: two, open: two, ..Default::default() });
+    let mut g = game_with(w);
+    let r = ok(&mut g, "people_rules", json!({}));
+    let line = rows(&r, "kinds").into_iter().find(|x| x["key"] == "lifts").expect("its own line");
+    assert_eq!(line["strict"], 1);
+    assert!(line["now"].as_str().unwrap().contains("skipped 2 lifts"), "{line}");
+    assert!(g.call("people_rule_case", &json!({ "id": ids[1] })).unwrap_err().contains("no skipped lift"));
+    let sid = ok(&mut g, "people_rule_case", json!({ "id": who }))["scene"].clone();
+    let s = ok(&mut g, "people_scene", json!({ "id": sid }));
+    assert!(s.to_string().contains("lift"), "{s}");
+    assert!(g.call("people_rule_case", &json!({ "id": who })).unwrap_err().contains("already"));
+}
+
 /// A captaincy taken away stands in your rulings with the way to give it
 /// back, on his moves too; giving it back asks first, and both go once it is
 /// done.

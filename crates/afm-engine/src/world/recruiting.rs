@@ -4401,6 +4401,30 @@ pub fn sits_there(w: &World, p: &Person, to: Division, one_time: bool) -> bool {
     transfer_sits(w.today, one_time, to, from, p.cal.graduated, four_year_transfers(w, p))
 }
 
+/// [`sits_there`] by the rules of the next fall, as he, his staff and every
+/// staff that wants him know them before he moves. It keeps men home
+/// (`sports_act::sit_hold`), lowers what a school pays for him
+/// (`sports_act::bid_share`), and it is a season he and the staff that takes
+/// him give up (`suitors`). Until 2026-12-30 only the college sports law's
+/// year was weighed before the move. The NCAA's own, before 2021 and for a
+/// second transfer until April 2024, was booked once he had landed, so men
+/// moved between FBS schools in the 2010s as if they would play at once. A
+/// man whose school drops football never sits.
+pub fn would_sit(w: &World, p: &Person, to: Division) -> bool {
+    // A move from September on counts toward the next season.
+    let fall = if w.today.month() >= 9 { w.today.year() + 1 } else { w.today.year() };
+    p.college.is_none_or(|c| w.programs[c].plays(fall)) && sits_there(w, p, to, w.changes.rules(fall).one_time_transfer)
+}
+
+/// [`would_sit`] at every division.
+fn sits_by_level(w: &World, p: &Person) -> [bool; DIVISION_COUNT] {
+    let mut v = [false; DIVISION_COUNT];
+    for d in Division::ALL {
+        v[d as usize] = would_sit(w, p, d);
+    }
+    v
+}
+
 /// The FBS's limit on official visitors a school hosts in a cycle, and the
 /// cycle's first day (minor bug B2): 56 a year from August 1 to July 31,
 /// from April 2020 (Proposal 2019-36) April 1 to March 31, 70 from April
@@ -5206,6 +5230,30 @@ impl RosterView {
     ) -> f64 {
         let room = super::spot_room::worth_over(pos, self.starters(j, pos), self.men(j, pos), who, me, h);
         room_weight(wants, early) * room + (0.04 + 0.15 * wants.development) * self.cast(j, pos)
+    }
+
+    /// [`Self::open`] and [`Self::fit`] for a man who would sit out his first
+    /// season at `j` ([`would_sit`]): a year without a snap, then the seasons
+    /// he has after it against the men who will still be there. `h` counts
+    /// the year he sits.
+    #[allow(clippy::too_many_arguments)]
+    fn after_a_year(
+        &self,
+        j: usize,
+        who: usize,
+        pos: Position,
+        wants: &super::background::Wants,
+        me: f64,
+        h: u8,
+        early: f64,
+    ) -> (f64, f64) {
+        use super::spot_room::{GRADE_LOW, grade_over, worth_over};
+        let (starters, later) = (self.starters(j, pos), h.saturating_sub(1));
+        let men: Vec<_> = self.men(j, pos).iter().map(|&(x, l, k)| (x, l.saturating_sub(1), k)).collect();
+        let share = later as f64 / h.max(1) as f64;
+        let open = GRADE_LOW + (grade_over(starters, &men, who, me, later) - GRADE_LOW) * share;
+        let worth = worth_over(pos, starters, &men, who, me, later) * share - (1.0 - share);
+        (open, room_weight(wants, early) * worth + (0.04 + 0.15 * wants.development) * self.cast(j, pos))
     }
 
     /// The units around a man at `pos` at `j` against the level's typical
@@ -11879,8 +11927,10 @@ fn release_held(w: &mut World, market: &mut PortalMarket) {
 
 /// How much of the yearly transfer flow an era had (T11 and part B 10;
 /// proposed, not confirmed): before the portal a transfer needed his
-/// school's release and sat a year, so about half as many moved; the first
-/// portal years about four in five. The one-time free transfer and NIL
+/// school's release, so about half as many looked round; the first portal
+/// years about four in five. The year he would sit is weighed man by man
+/// (`would_sit`), and with both FBS rosters hold 5.5% transfers in 2019 and
+/// 5.6% in 2020 (real 4.9% and 5.6%, `transfer_stock`). The one-time free transfer and NIL
 /// (2021) set the 2022 flow (NCAA: 2,918 FBS entrants). Revenue sharing,
 /// NIL and unlimited transfers took it to more than 4,900 FBS players in
 /// the 2025 cycle (ESPN, all players), about 1.68 times 2022. The world's
@@ -11930,11 +11980,11 @@ fn moves_up(
 
 /// A standout's yearly chance to move up, before the era's flow: more where
 /// his collective has little to hold him with.
-fn move_up_chance(w: &World, prog: &Program, p: &Person, label: i32) -> f64 {
+fn move_up_chance(w: &World, prog: &Program, p: &Person, up: Division, label: i32) -> f64 {
     let tampered = prog.collective.budget < 2.0e6;
-    // A man who'd sit a season up there under the college sports law goes
-    // less often (`sports_act::sit_hold`).
-    let sit = super::sports_act::sit_hold(w, p, label).unwrap_or(1.0);
+    // A man who'd sit a season up there goes less often
+    // (`sports_act::sit_hold`).
+    let sit = super::sports_act::sit_hold(w, p, up, label).unwrap_or(1.0);
     PIPELINE.transfer_chance * if tampered { 1.6 } else { 1.0 } * sit
 }
 
@@ -11946,15 +11996,15 @@ pub(crate) fn moves_up_all(w: &World, label: i32) -> Vec<(usize, f64)> {
     let era = era_factor(label, w.changes.rules(label).transfer);
     (0..w.programs.len())
         .flat_map(|j| w.programs[j].roster.iter().map(move |&i| (j, i)))
-        .filter(|&(j, i)| {
+        .filter_map(|(j, i)| {
             let (p, div) = (&w.people[i], w.programs[j].division);
-            p.stage == Stage::College
+            let there = p.stage == Stage::College
                 && p.college == Some(j)
                 && p.cal.portal.is_none()
-                && p.last_performance.get().is_some_and(|x| moves_up(&medians, div, p.player.position, x).is_some())
-                && !super::college::no_season_left(p, div, label)
+                && !super::college::no_season_left(p, div, label);
+            let up = moves_up(&medians, div, p.player.position, p.last_performance.get().filter(|_| there)?)?;
+            Some((i, move_up_chance(w, &w.programs[j], p, up, label) * era))
         })
-        .map(|(j, i)| (i, move_up_chance(w, &w.programs[j], &w.people[i], label) * era))
         .collect()
 }
 
@@ -12455,7 +12505,7 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         let perf = p.last_performance.get().unwrap_or(0.0);
         // Standouts below FBS get noticed; richer programs quietly reach out first (never punished).
         if let Some(up) = moves_up(&medians, div, pos, perf) {
-            let chance = move_up_chance(w, &w.programs[c], p, label) * era;
+            let chance = move_up_chance(w, &w.programs[c], p, up, label) * era;
             if u < chance {
                 entrants.push((i, Why::MoveUp));
                 if up as usize + 1 < div as usize || matches!(div, Division::NAIA | Division::D3) {
@@ -12849,28 +12899,36 @@ fn market_cuts(w: &World, mk: &PortalMarket, counted: &[usize]) -> [Option<f64>;
             places[l] += super::ncaa::roster_limits(prog, mk.season).0.saturating_sub(counted[j]);
         }
     }
-    let men: Vec<(usize, f64, u32)> = w
+    let men: Vec<Called> = w
         .portal_pending
         .par_iter()
         .filter_map(|&i| {
             let p = &w.people[i];
             let from = w.programs[p.college?].division;
             let play = super::nil_bid::market_read(w, p, &mk.unproven) - competition_discount(from);
-            Some((p.player.position.index(), play, portal_left(w, mk, i)))
+            // The seasons he would play at each level.
+            let left = portal_left(w, mk, i);
+            let gets =
+                [Division::FBS, Division::FBS, Division::FCS].map(|d| portal_files::gets(left, would_sit(w, p, d)));
+            Some((p.player.position.index(), play, gets))
         })
         .collect();
     cut_by_level(&mk.bars, places, &men)
 }
 
-/// The cuts for these `men` (spot, play less his old level's discount, seasons
-/// left) and the places each level has left.
-fn cut_by_level(bars: &DepthBars, places: [usize; 3], men: &[(usize, f64, u32)]) -> [Option<f64>; 3] {
+/// An entrant as [`cut_by_level`] reads him: his spot, his play less his old
+/// level's discount, the seasons he would play at each of [`NATIONAL`].
+type Called = (usize, f64, [u32; 3]);
+
+/// The cuts for these `men` and the places each level has left.
+fn cut_by_level(bars: &DepthBars, places: [usize; 3], men: &[Called]) -> [Option<f64>; 3] {
     let mut called = 0.0;
     std::array::from_fn(|l| {
         called += places[l] as f64 * CALLS_A_PLACE;
         let level = NATIONAL[l];
         let here = competition_discount(if l == 2 { Division::FCS } else { Division::FBS });
-        let mut worth: Vec<f64> = men.iter().map(|&(k, play, left)| bars.worth(level, k, play + here, left)).collect();
+        let mut worth: Vec<f64> =
+            men.iter().map(|&(k, play, left)| bars.worth(level, k, play + here, left[l])).collect();
         worth.sort_by(|a, b| b.same_cmp(a));
         worth.get(called as usize).copied()
     })
@@ -13139,6 +13197,17 @@ fn suitors(
     // His first days are over, and the staffs have had their nights at the
     // tape (`portal_files`).
     let called = mk.worked() && p0.cal.portal.is_some_and(|e| e.entered.add(portal_files::CALL_DAYS) <= w.today);
+    // Where he would sit out his first season, and what the room is to him
+    // over the seasons he has.
+    let sits_at = sits_by_level(w, p0);
+    let room_there = |j: usize, d: Division, me: f64, h: u8| {
+        let (wants, early) = (&p0.family.own_wants, early_weight(p0.stars));
+        if sits_at[d as usize] {
+            mk.view.after_a_year(j, i, pos, wants, me, h, early)
+        } else {
+            (mk.view.open(j, i, pos, me, h), mk.view.fit(j, i, pos, wants, me, h, early))
+        }
+    };
     let mut out = (0..pn)
         .into_par_iter()
         .filter_map(|j| {
@@ -13152,6 +13221,11 @@ fn suitors(
             // A junior college plays nobody who has used its two seasons
             // (`eligibility::juco_open`), whoever knows him there.
             if d == Division::JUCO && !super::eligibility::juco_open(&wr.people[i]) {
+                return None;
+            }
+            // Nobody moves to sit out the last season he has (`would_sit`).
+            let sits = sits_at[d as usize];
+            if sits && left < 2 {
                 return None;
             }
             let bond = bonds.get(&(wr.people[i].player.id, j)).copied().unwrap_or(0.0);
@@ -13178,8 +13252,7 @@ fn suitors(
                 // the seasons he has left.
                 let me = super::spot_room::me(wr, i, j);
                 let h = super::spot_room::horizon(wr, p);
-                let room = mk.view.open(j, i, p.player.position, me, h);
-                let fit = mk.view.fit(j, i, p.player.position, &p.family.own_wants, me, h, early_weight(p.stars));
+                let (room, fit) = room_there(j, d, me, h);
                 // His bond with your staff (program fortunes item 4): what
                 // your coaches built recruiting him out of high school, and
                 // your staff's calls when you didn't make your own.
@@ -13226,6 +13299,8 @@ fn suitors(
             // is discounted against FBS and FCS the way FCS play is
             // against FBS.
             let perf = own.unwrap_or(perf) - competition_discount(from) + competition_discount(d);
+            // The year he sits is one his new staff doesn't get.
+            let gets = portal_files::gets(left, sits);
             // Your staff's portal board reads his file itself.
             if let Some(r) = record.as_ref().filter(|_| s.board.is_none_or(|b| b.0 != j)) {
                 let worry = super::recruit_risk::worry(super::recruit_risk::stance(wr, j), p0.player.id, r, true);
@@ -13249,7 +13324,10 @@ fn suitors(
             let board = s.board.filter(|b| b.0 == j).map(|b| b.1);
             let wanted = match board {
                 Some(fits) => fits.binary_search(&wr.people[i].player.id).is_ok(),
-                None => ahead < deep * slots(j) || (mk.open[j][k] > 0 && heard > mk.backups_best[j][k]),
+                None => {
+                    // A man who sits next fall fills no hole there next fall.
+                    ahead < deep * slots(j) || (!sits && mk.open[j][k] > 0 && heard > mk.backups_best[j][k])
+                }
             };
             // No count of transfers stops a staff: only its places under
             // the roster limit and whether he'd make its two-deep (realism
@@ -13287,16 +13365,11 @@ fn suitors(
             // (`PortalMarket::clears`). Your staff's board has its own bar,
             // from its reads.
             let level = transfer_level(&wr.programs[j], wr.year);
-            let floored = board.is_none() && bond == 0.0 && mk.clears(level, k, heard, left) < 0.0;
+            let floored = board.is_none() && bond == 0.0 && mk.clears(level, k, heard, gets) < 0.0;
             if !allowed || floored {
                 return None;
             }
             let p = &wr.people[i];
-            // Nobody signs a man who would sit out the last season he has
-            // (the college sports law, `sports_act::sits`).
-            if super::sports_act::sits(wr, p, d) && left < 2 {
-                return None;
-            }
             let role = role_at(ahead, slots(j));
             if full && s.held.pushes(wr, j, i, role, perf - median(d)).is_none() {
                 return None;
@@ -13313,8 +13386,7 @@ fn suitors(
             // recruiting): his position coach's pitch, as yours makes it.
             let me = super::spot_room::me(wr, i, j);
             let h = super::spot_room::horizon(wr, p);
-            let room = mk.view.open(j, i, p.player.position, me, h);
-            let fit = mk.view.fit(j, i, p.player.position, &p.family.own_wants, me, h, early_weight(p.stars));
+            let (room, fit) = room_there(j, d, me, h);
             // His bond with the staff pitching him (program fortunes item
             // 4, Cain 2026-11-24): its calls at each coach's recruiting
             // rate, and what any of them built recruiting him out of high
@@ -13329,7 +13401,8 @@ fn suitors(
                 + super::folk::dialogue::staff_call(wr, i, j, role, nil)
                 // Its head coach's word on his role, as far as he believes
                 // it (promises lane P2).
-                + super::folk::ai_promise::transfer(wr, i, j, role).map_or(0.0, |x| x.1);
+                // Nobody can promise him next fall when he sits it.
+                + super::folk::ai_promise::transfer(wr, i, j, role).filter(|_| !sits).map_or(0.0, |x| x.1);
             Some((j, u, nil, role, perf - median(d), fit, bid))
         })
         .collect::<Vec<Suitor>>();
@@ -13951,7 +14024,6 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
     due.sort_by(|&a, &b| yes(b).cmp(&yes(a)).then(seen(b).same_cmp(&seen(a))).then(a.cmp(&b)));
     let pn = w.programs.len();
     let season = market.season;
-    let one_time = w.changes.rules(season).one_time_transfer;
     // The rosters change only after the day's decisions, so each program's
     // count under its limit is read once. Earlier days' landings are on the
     // rosters already, so only the day's own add to it (the market's `adds`
@@ -14168,7 +14240,8 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         // The room counts him as the staff that took him does, at its level.
         let play = market.own(j, id).unwrap_or(perf) - competition_discount(from)
             + competition_discount(w.programs[j].division);
-        if market.open[j][k] > 0 && play > market.backups_best[j][k] {
+        let sits = would_sit(w, &w.people[i], w.programs[j].division);
+        if !sits && market.open[j][k] > 0 && play > market.backups_best[j][k] {
             market.open[j][k] -= 1;
             if w.people[i].last_role != Some(PlayingTime::Starter) {
                 market.filled.resize(pn, [0; POSITION_COUNT]);
@@ -14193,7 +14266,6 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         } else {
             Step::Down
         };
-        let sits = why != Why::ProgramDropped && sits_there(w, &w.people[i], to, one_time);
         super::sports_act::moved(w, i, to);
         let (stars, starter, name) =
             (w.people[i].stars, w.people[i].last_role == Some(PlayingTime::Starter), w.people[i].name.clone());
@@ -14212,7 +14284,9 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
             );
         }
         // An AI head coach's word to him goes in the book (promises lane P2).
-        super::folk::ai_promise::log_transfer(w, i, j, role);
+        if !sits {
+            super::folk::ai_promise::log_transfer(w, i, j, role);
+        }
         // His multi-year deal's buyout (the new NIL scheme, item 12): the
         // school that takes him pays it to his old one out of its bid (an
         // AI school) or its revenue share (yours); his term there, and the
@@ -15411,7 +15485,7 @@ pub(crate) fn portal_nil(
     // range reads the payroll's weight, on his division's medians.
     let lift = lifts[super::nil_bid::level(prog)][p.player.position.index()];
     let talent = super::nil_bid::bid_talent(Some(role), recruiting_stars(p), edge - lift);
-    // A man the college sports law has sit a season is worth less to it, a
+    // A man who would sit a season is worth less to it, a
     // torn knee or an arrest costs him money (`recruit_risk`), and what the
     // staff heard of how he works moves it (`character`).
     let gross = super::nil_bid::top_bid(super::sports_act::newcomer_budget(w, j), p.player.position, talent)
@@ -17031,7 +17105,7 @@ mod tests {
         // Forty Division II men who played better on paper than thirty FBS
         // men did: read against the FBS they are no better.
         let d2 = 51.0 - competition_discount(Division::D2);
-        let men: Vec<(usize, f64, u32)> = (0..70).map(|n| if n < 30 { (0, 49.0, 2) } else { (0, d2, 2) }).collect();
+        let men: Vec<Called> = (0..70).map(|n| if n < 30 { (0, 49.0, [2; 3]) } else { (0, d2, [2; 3]) }).collect();
         assert_eq!(cut_by_level(&bars, [100, 100, 100], &men), [None; 3], "more places than men: no cut");
         let [p4, rest, fcs] = cut_by_level(&bars, [5, 10, 40], &men);
         assert_eq!(rest, Some(bars.worth(fbs, 0, 49.0, 2)), "15 places call 19 men, all of them FBS men");

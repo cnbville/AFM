@@ -81,7 +81,7 @@ const CONTRACT: &str = "a multi-year NIL deal with a buyout";
 pub(crate) const LIMIT: &str = "the day's read held at its limit";
 /// The college sports law (`sports_act`): his free transfer is used, so
 /// he'd sit his first season anywhere at his level.
-pub(crate) const WOULD_SIT: &str = "would sit out a season after another transfer";
+pub(crate) const WOULD_SIT: &str = "would sit out his first season at another school";
 /// Bad news from home (`Background::news`): what it does to him by how far
 /// from home he is.
 const ILL_FAR: &str = "a sick parent back home";
@@ -528,7 +528,7 @@ pub(crate) fn read_if(w: &World, ctx: &Ctx, i: usize, what: &What) -> Vec<(&'sta
     // A rule, not a feeling: outside the levelling and the limit, so the
     // men it holds don't push the rest of the division out.
     let mut held = held;
-    if let Some(f) = super::sports_act::sit_hold(w, &w.people[i], ctx.label) {
+    if let Some(f) = super::sports_act::sit_hold(w, &w.people[i], div, ctx.label) {
         parts.push((WOULD_SIT, f));
         held *= f;
     }

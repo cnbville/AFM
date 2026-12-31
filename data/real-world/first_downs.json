@@ -1,0 +1,39 @@
+{
+ "source": "cfbfastR play-by-play (FBS against FBS) and nflverse, regular seasons 2023-2025 (first_downs.py)",
+ "fbs": {
+  "first_and_10": 103358,
+  "runs": 0.545,
+  "run_mean": 5.51,
+  "run_gains": {
+   "lost": 0.0841,
+   "0": 0.0706,
+   "1-2": 0.2222,
+   "3-5": 0.297,
+   "6-9": 0.1759,
+   "10-19": 0.1047,
+   "20+": 0.0456
+  },
+  "incomplete": 0.15,
+  "second_and_10": 0.2205,
+  "third_and_10": 0.0869,
+  "third_and_7_plus": 0.4791
+ },
+ "nfl": {
+  "first_and_10": 34075,
+  "runs": 0.511,
+  "run_mean": 4.84,
+  "run_gains": {
+   "lost": 0.0813,
+   "0": 0.0706,
+   "1-2": 0.2226,
+   "3-5": 0.3219,
+   "6-9": 0.184,
+   "10-19": 0.0916,
+   "20+": 0.0281
+  },
+  "incomplete": 0.137,
+  "second_and_10": 0.2015,
+  "third_and_10": 0.0821,
+  "third_and_7_plus": 0.4637
+ }
+}

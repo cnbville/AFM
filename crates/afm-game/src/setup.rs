@@ -728,9 +728,12 @@ pub fn jobs(w: &World, level: &str) -> Value {
                     j["coach"] = json!(coach(p.head_coach));
                     // A summer takeover (summer start, question 2): why the
                     // man you'd replace is gone, and the job an interim's.
+                    // `left` where he is gone already and the job stands open.
                     if let Some(why) = afm_engine::world::staff::interim::summer_why_for(w, p.id) {
+                        let left = afm_engine::world::staff::interim::left_this_summer(w, p.id);
                         j["summer"] = json!({
                             "why": afm_engine::world::staff::interim::why_words(why),
+                            "left": left.map(|x| w.coaches[x.0].name.clone()),
                             "season": w.dates.season,
                         });
                     }

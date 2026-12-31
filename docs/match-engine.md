@@ -8602,6 +8602,79 @@ The level's own numbers were held with what every passer shares: when he gives i
 
 **Tests:** `crates/afm-engine/src/tests/red_zone.rs`. **Tool:** `safety_check <nfl|fbs|fcs|hs> [games] [seed]`, how deep safeties and corners stand and come. **Real numbers:** `data/real-world/red_zone.json` (`scripts/red_zone.py`).
 
+## First downs gain what real ones do (2026-12-31)
+
+**The gap.** On main 6b4fbc5 an FBS team faced third and 10 on 10.4% of its third downs (six test leagues), real ones 8.7%. Second and 10 came too often as well: 24.9% of second downs, real 22.1%. A first and ten too often gained nothing, by the run or by an incomplete pass, and too rarely 3 to 5 yards.
+
+**Real numbers:** `data/real-world/first_downs.json` (103,358 FBS and 34,075 NFL first and tens, 2023-25; both books count a scramble as a run) and `run_tracking.json` (1,863 tracked runs by NFL backs, 2022: how deep each group stands every half second, first contact, what comes after it, how the tackle ends, when a toss is caught).
+
+**Four causes:**
+
+1. **A tackle was one instant.** The tackler's weight and speed were spent in the hit, and he then kept the speed he had come with and spent it a second time in the push. A quarter of all runners stopped dead where they were touched, and the tackle was over 0.17 seconds later. Real backs keep moving upfield at 1.6 to 1.8 yards a second and gain a median 2.2 yards after first contact.
+2. **The offensive line drove everybody.** Each blocker walked his man downfield from the snap, so the defenders inside stood 2.2 yards past the line after two seconds. Real ones stand 0.2 past it. That is why runs were nothing (hit at the line, stopped dead) or long (nobody left behind the wall), and rarely 3 to 5.
+3. **Wide runs got outside too soon.** A toss was in the back's hands half a yard from the passer, a jet man ran at full speed from the start.
+4. **College staffs threw behind the line too rarely:** 16% of their passes on first and ten, real 24%. Longer throws fall incomplete more often, and each one is a second and 10.
+
+**The fix**, where each starts:
+
+- **The tackle takes its time** (`game/sim.rs`). The hit leaves both men with the speed they share. The grip then comes on over 0.8 seconds (`WRAP_TIME`, `WRAP_GRIP`), less on legs that were cut down at once. In the push a runner keeps most of the pace he has, tick by tick (`PILE_TAKES`), and a man going down falls the way he was moving (`FALL_TIME`, `FALL_REACH`). A second man who joins has to be there a moment before he is credited (`JOINED`).
+- **The line holds** (`RUN_EVEN`, `RUN_DRIVE`, `RUN_WALK`, `RUN_PUSH`). A blocker moves his man by how clearly he is winning, and an even block stands still. The better man still drives the worse one off the ball.
+- **Tosses and jets take the time real ones do** (`game/scrimmage.rs`, `TOSS_CAUGHT` 1.5 seconds, `TOSS_WIDE` 4.8 yards, `JET_GUN`, `JET_UNDER`), and linebackers fill half again as hard (`LB_FILL`).
+- **College staffs call what real ones do** (`game/calling.rs`). `rpo_chance` has a college column by system (spread 0.75, air raid 0.7, West Coast and power 0.45, wide zone 0.25), and `COLLEGE_SCREENS` weighs screens up a little. Now 20% of FBS first-and-ten passes go to the line or behind it.
+- **Run-pass options leave the pass rate alone** (`rpo_for_pass`). One could take the place of a called pass as easily as of a called run, and three in five are handed off. That evened out while they were rare. With college's real share it cost FBS teams passes, most of all a team far behind: down 17 or more late it threw on 50% of early downs (53% before, real 64%). An option now takes a pass's place only as often as its throws make up for it.
+
+Nothing reads the down or the distance, and no gain is set. Strength, weight and technique still decide who wins each block and each tackle.
+
+**First and ten at the FBS** (three test leagues, the same men and seeds):
+
+| | Before | Now | Real |
+|---|---|---|---|
+| Third and 10, share of third downs | 10.2% | 9.0% | 8.7% |
+| Second and 10, share of second downs | 24.6% | 22.3% | 22.1% |
+| Third and 7 or more | 49.9% | 48.2% | 47.9% |
+| Runs that lose yards | 5.8% | 6.2% | 8.4% |
+| Runs for nothing | 10.2% | 7.7% | 7.1% |
+| Runs of 1 or 2 | 23.3% | 23.2% | 22.2% |
+| Runs of 3 to 5 | 24.8% | 28.1% | 29.7% |
+| Runs of 6 to 9 | 16.7% | 16.5% | 17.6% |
+| Runs of 10 to 19 | 14.1% | 14.0% | 10.5% |
+| Runs of 20 and more | 5.1% | 4.3% | 4.6% |
+| Passes that fall incomplete, of all first and tens | 16.2% | 15.6% | 15.0% |
+
+**Whole games** (12 test leagues of 1,000 games a level over the short field's work, high school over its own run share too, the next section; the same men and seeds on both builds; `docs/engine-baseline.md`):
+
+| A team game | FBS before | Now | Real | NFL before | Now | Real | FCS before | Now | Real | HS before | Now | Real |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Points | 26.9 | 26.2 | 27.0 | 22.6 | 22.3 | 22.5 | 27.1 | 26.6 | 26.3 | 22.9 | 21.6 | 25.2 |
+| Plays | 66.6 | 66.3 | 66.1 | 60.4 | 60.3 | 61.7 | 67.6 | 67.1 | 65.7 | 50.6 | 50.0 | 45.8 |
+| Yards a carry | 5.13 | 5.04 | 5.12 | 4.59 | 4.49 | 4.51 | 5.50 | 5.39 | 5.10 | 6.37 | 6.12 |  |
+| Runs for nothing or a loss | 20.4% | 17.9% |  | 22.1% | 19.2% | 18.2% | 19.0% | 17.1% |  | 18.2% | 16.9% |  |
+| Third downs converted | 37.5% | 39.0% | 39.7% | 39.4% | 40.5% | 39.8% | 39.0% | 40.2% | 39.6% | 37.6% | 37.5% |  |
+| Completed | 59.2% | 60.3% | 60.6% | 65.2% | 65.0% | 64.9% | 58.4% | 59.9% | 59.4% | 56.3% | 56.3% | 56.3% |
+| Yards a pass | 7.15 | 7.06 | 7.29 | 6.87 | 6.84 | 7.09 | 7.05 | 7.01 | 7.04 | 7.05 | 6.97 | 7.85 |
+| Sacks | 2.16 | 2.05 | 2.00 | 2.36 | 2.41 | 2.41 | 2.07 | 1.96 | 1.82 | 1.56 | 1.60 | 1.59 |
+
+**With the throws near the goal** (below, merged the same morning), all four levels again on the same leagues: points FBS 26.0, NFL 22.1, FCS 26.2 and high school 21.5; third downs 38.8%, 40.4%, 39.9% and 37.5%; completed 60.1%, 64.6%, 59.4% and 56.2%; red zone trips that end in a touchdown 64.0%, 57.1%, 62.3% and 64.7%. FBS third and 10s are 9.3% of third downs over 6,000 games, second and 10s 22.3% of second downs, and runs of 3 to 5 yards 28.2% of first-down runs.
+
+**Points.** An FBS drive scores as much as before (2.32 points), but a team gets 0.3 drives fewer: more passes are caught, so the clock runs and drives last longer, and plays land on the real number. That leaves 0.8 points under real. Long runs and the double count of the tackler's weight had hidden it. What is short is the pass (7.06 yards, real 7.29), not the run. High school loses more, 1.3 points a game (22.9 to 21.6, real 25.2): it runs more, its winners and losers both lose 1.2, and with sacks in a team now gains 5.3 yards a carry (5.6 before, MaxPreps 6.0).
+
+**Left.**
+
+- FBS teams score 1.0 points too few and high school teams 3.7, since a pass gains too little and, in high school, a run too (above).
+- The line still ends 1.3 yards deeper than a real one, so too few runs lose yards, and runs of 10 to 19 stay too common: about 15% of FBS runs are first touched 6 yards or more past the line, real NFL 6%.
+- FBS staffs pass too rarely on early downs, before and after this: 44% of first and second downs (real 47%), and 52% down 17 or more late (real 64%).
+- Draws are 11% to 14% of first-down runs by backs (real NFL 2%), and NFL staffs call outside zone on about 10% (real 31%).
+- Linebackers sure of a pass sprint back about 4 yards on a fifth of all runs. Real ones give a yard at most.
+- A speed option gains 9 to 12 yards a carry.
+- FBS screens gain too much: 10.0 yards after a catch at or behind the line (real 8.2). Catches there are near the real share (26%, 21% before, real 29%), but more come off screens and options than off swings and checkdowns: a screen is 13 of 100 dropbacks (10 before). A receiver's screen off a fake gains 8.0 yards (8.0 before, real NFL 5.5), a tight end's 11.9 (11.4, real NFL 6.8).
+- Fades to the end zone land 6.8 yards deep before and after this (real 3.7).
+
+All sizes proposed, not confirmed.
+
+**Tables refitted on it, over the short field, the high school calls and the throws near the goal:** the usual man's jobs for Open development (`job_mix fit`), and for the Data section the expected rush, yards after the catch, pass and completion models (`xyards_fit`, `xpass_fit`, `xcomp_fit`, 600 games each) and the fourth-down, kicking and win expectancy tables (`decide_fit 1500 1`). The play callers' table (`call_values`) was not: it still rates runs and throws as before this.
+
+**Test:** `crates/afm-engine/src/tests/first_down.rs`. **Real numbers:** `first_downs.py`, `run_tracking.py`.
+
 ## High school teams run the ball (2026-12-31)
 
 The question: high school passers were sacked 1.8 to 1.9 times a team game, real 1.08. Every size below is proposed, not confirmed.

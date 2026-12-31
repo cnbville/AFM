@@ -89,9 +89,10 @@ const LASTS_STEP: f64 = 20.0;
 const SITS: [f64; 3] = [0.4, 0.25, 0.1];
 /// Talks count as the same one within a week, and are forgotten in a year.
 const SAME: i32 = 7;
-pub(super) const YEAR: i32 = 365;
+pub const YEAR: i32 = 365;
 
-/// The last answer he got for skipping class or study hall.
+/// The last answer he got for skipping class or study hall, or lifts
+/// (`training::attend::rule`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Told {
@@ -103,7 +104,8 @@ pub struct Told {
     pub hard: u8,
     /// Talks before it that nothing followed.
     pub words: u8,
-    /// Days of class on his term's record then, and how many he had skipped.
+    /// Days of class on his term's record then, and how many he had skipped
+    /// (0 for lifts).
     pub days: u8,
     pub missed: u8,
 }
@@ -119,16 +121,8 @@ pub struct Firm {
 
 impl Firm {
     pub fn at(w: &World, t: Team) -> Firm {
-        let coach = t.head_coach(w).filter(|&c| c < w.coaches.len());
-        let of =
-            |b: &rules::Rulebook| Firm { class: b.strict(RuleKind::Class), hall: b.strict(RuleKind::StudyHall), coach };
-        let level = t.level();
-        let yours = &w.folk.rules;
-        match coach {
-            _ if Team::run(w) == Some(t) && (yours.set || !yours.rules.is_empty()) => of(yours),
-            Some(c) if Team::run(w) != Some(t) => of(&rules::ai_book(w, c, level)),
-            _ => of(&rules::standard(level)),
-        }
+        let (b, coach) = rules::book_of(w, t);
+        Firm { class: b.strict(RuleKind::Class), hall: b.strict(RuleKind::StudyHall), coach }
     }
 
     /// Every college program's.
@@ -147,14 +141,20 @@ impl Firm {
 /// between them.
 pub fn listens(w: &World, p: &Person, coach: Option<usize>) -> (f64, f64) {
     let usual = Usual::of(p);
+    listens_as(w, p, coach, (usual.trust, usual.close))
+}
+
+/// The same against a given usual bond: men's average trust in their head
+/// coach and closeness to him.
+pub fn listens_as(w: &World, p: &Person, coach: Option<usize>, usual: (f64, f64)) -> (f64, f64) {
     let per = &p.player.personality;
     let z = |t: Trait| per.traits.z(t);
     let own = LISTENS + COACHABLE * clamp((per.coachability - 10.0) / 3.5, -3.0, 3.0)
         - EGO * z(Trait::Ego)
         - TEMPER * z(Trait::Temper);
-    let trust = if coach.is_some_and(|c| p.trust_in == c as u32) { f64::from(p.trust) } else { usual.trust };
+    let trust = if coach.is_some_and(|c| p.trust_in == c as u32) { f64::from(p.trust) } else { usual.0 };
     let close = f64::from(folk::bonds::close(w, p.player.id, coach));
-    let bond = TRUST * (trust - usual.trust) + CLOSE * (close - usual.close);
+    let bond = TRUST * (trust - usual.0) + CLOSE * (close - usual.1);
     let least = |x: f64| clamp(x, 0.05, 1.0);
     (least(own), least(own + bond))
 }
@@ -166,7 +166,7 @@ pub fn rule((own, now): (f64, f64), strict: u8, typical: f64) -> f64 {
 }
 
 /// What an answer still does on day `d`, on a log scale (0 or less).
-fn after(p: &Person, listens: f64, t: &Told, d: Date) -> f64 {
+pub(crate) fn after(p: &Person, listens: f64, t: &Told, d: Date) -> f64 {
     let hard = usize::from(t.hard).min(ANSWER.len() - 1);
     let gone = f64::from(t.on.days_to(d).max(0)) / (LASTS + LASTS_STEP * hard as f64);
     let sits = match p.last_role {
@@ -224,22 +224,28 @@ pub(crate) fn told(w: &mut World, id: u32, hard: u8, by: usize) {
     let p = &w.people[i];
     let school = p.stage == Stage::HighSchool;
     let last = if school { w.folk.school_told.get(&id).copied() } else { p.cal.going.and_then(|g| g.told) };
-    let old = last.filter(|t| stands(w, p, t) && t.on.days_to(d) < YEAR);
-    let words = match old {
-        Some(t) if hard == 0 && t.hard == 0 => t.words.saturating_add(u8::from(t.on.days_to(d) >= SAME)),
-        _ => 0,
-    };
+    let old = last.filter(|t| stands(w, p, t));
     let (days, missed) = super::of(p).map_or((0, 0), |g| (g.days, g.missed));
-    let new = Told { on: d, by: by as u32, hard, words, days, missed };
-    let ear = listens(w, p, Some(by)).1;
-    if old.is_some_and(|t| t.hard > hard && after(p, ear, &t, d) < after(p, ear, &new, d)) {
-        return;
-    }
+    let Some(new) = answered(p, listens(w, p, Some(by)).1, old, hard, by, d) else { return };
+    let new = Told { days, missed, ..new };
     if school {
         w.folk.school_told.insert(id, new);
     } else {
         w.people[i].cal.going.get_or_insert_default().told = Some(new);
     }
+}
+
+/// What an answer from coach `by` leaves him with on day `d`, after the
+/// last one `old`. None when the harder one still works on him more.
+pub(crate) fn answered(p: &Person, ear: f64, old: Option<Told>, hard: u8, by: usize, d: Date) -> Option<Told> {
+    let old = old.filter(|t| t.on.days_to(d) < YEAR);
+    let words = match old {
+        Some(t) if hard == 0 && t.hard == 0 => t.words.saturating_add(u8::from(t.on.days_to(d) >= SAME)),
+        _ => 0,
+    };
+    let new = Told { on: d, by: by as u32, hard, words, days: 0, missed: 0 };
+    let kept = old.is_some_and(|t| t.hard > hard && after(p, ear, &t, d) < after(p, ear, &new, d));
+    (!kept).then_some(new)
 }
 
 /// The coach whose word a ruling at your seat is: your head coach when you

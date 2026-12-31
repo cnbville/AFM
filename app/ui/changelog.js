@@ -17,6 +17,70 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1522", date: "31 Dec", title: "Stop talks you start while suspended or on doctor's orders",
+    notes: [
+      "While you're suspended or home on doctor's orders, you can no longer start the talks your acting head coach has, and the game says when you can again.",
+      "Talks with players, staff and recruits wait until you're back, by the same rules as your meetings.",
+      "Each button tells you why and gives the date.",
+      "A game-day ban still leaves your week, and doctor's orders still leave your own calls.",
+    ],
+  },
+  {
+    v: "0.2.1521", date: "31 Dec", title: "Transfers think about the year they would sit out and 1 more",
+    notes: [
+      "Undrafted players can now grow into NFL starters and stars in standard careers. Look at how your late picks and undrafted men work, not only at where they were drafted.",
+      "A pro's work, his fit with his coaches and club and his mood now shape how good he gets.",
+      "For a few pros a year the game slows down, and they take a big step.",
+      "Two rookies who arrive alike can end up far apart after five seasons.",
+      "High picks who coast can fade, and hard workers can pass them.",
+      "Each position keeps its own ages: a receiver stays open to growth longer than a running back.",
+    ],
+  },
+  {
+    v: "0.2.1519", date: "31 Dec", title: "Punish a skipped lift under your team rules",
+    notes: [
+      "You can now punish a player who skips a lift, and it works: he shows up more. Set how strict you are on lifts under Rules.",
+      "Lifts have their own line in your team rules, from off to strict.",
+      "When you hear that a player skipped a lift, a \"Team rules\" button opens his case on the spot.",
+      "Your strength staff handles the odd one and brings you the men who keep doing it.",
+      "A strict rule, a talk or a punishment means more lifts made, and more strength over the year. Some players listen better than others.",
+      "Other head coaches punish skipped lifts too.",
+    ],
+  },
+  {
+    v: "0.2.1518", date: "31 Dec", title: "Your coach, your way: ten attributes and the Headhunter and 2 more",
+    notes: [
+      "Summer school now counts for high school players and recruits. Get a boy with a failed class to go, and it can clear him for the fall or for college.",
+      "A high school player who gives you his word goes to his state's own summer school, or skips it, by who he is.",
+      "He makes up the class he failed first. A pass lifts his GPA and can clear him to play in the fall where his state allows it.",
+      "A class he lost credit for by missing too much can be won back there too.",
+      "You can ask a recruit too. His counselor tells your staff how he goes.",
+      "A signee who is one core course short takes it at home after graduation and joins you once he passes.",
+    ],
+  },
+  {
+    v: "0.2.1515", date: "31 Dec", title: "Teams weigh how a man works when they pick who stays and 4 more",
+    notes: [
+      "Throwing near the goal line is as hard as in real football now, so the good quarterbacks stand out there.",
+      "Receivers run their routes to the goal line instead of stopping a few yards short of it.",
+      "Coaches call more plays into the end zone, and more bootlegs that get the quarterback on the move.",
+      "Quarterbacks scramble around more near the goal and throw the ball away when nobody is open.",
+      "A few more drives end in a field goal, close to the real rate in college and the NFL.",
+      "When your star asks for something and you say yes, it now counts. It goes on your promises, and he remembers whether you kept it.",
+    ],
+  },
+  {
+    v: "0.2.1510", date: "31 Dec", title: "Take a captaincy away for misconduct",
+    notes: [
+      "You can now take a captaincy away from a player who broke the rules or got arrested, for one game or the season. He, his friends and the whole locker room react to how fair it was.",
+      "When you rule on a captain, his captaincy is on the table too, alone or with a benching or suspension.",
+      "The game first tells you what it would come to, and only your next choice does it.",
+      "Take it over something small and you lose trust with him and the room.",
+      "He can earn it back with four clean weeks. His fellow captains may come and ask you for him.",
+      "Other head coaches do it too, about as rarely as real ones.",
+    ],
+  },
+  {
     v: "0.2.1509", date: "31 Dec", title: "Answer the NCAA in your own words and 4 more",
     notes: [
       "College coaches in standard careers now move players to new positions about as often as real ones, and your own staff tells you whom it moved. A man stuck behind better players gets a new chance.",

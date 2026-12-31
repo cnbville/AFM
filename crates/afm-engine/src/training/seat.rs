@@ -666,6 +666,10 @@ pub struct SeatTraining {
     /// what your people see a man skip is read from here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub went: Vec<super::attend::TeamWent>,
+    /// The lifts every team's men skipped with no excuse in the last month
+    /// and what they were told about it (`attend::rule`).
+    #[serde(default, skip_serializing_if = "super::attend::rule::Roll::is_empty")]
+    pub skips: super::attend::rule::Roll,
 }
 
 /// A testing day's results (TR5).
@@ -2091,7 +2095,7 @@ pub fn prep_detail(
     // before that.
     let went = w.training.week_of(id, d).unwrap_or_else(|| {
         let shape = super::attend::Shape::of(&mine, role, camp, 1.0);
-        super::attend::roll(id, chance_of(w, st, pw, i).now, shape.on, shape.lifts, key)
+        super::attend::roll(id, chance_of(w, st, pw, i), shape.on, shape.lifts, key)
     });
     (read(&p.player, &r, x.game, x.test, x.days, status, st.tier, st.frame.season, years, went), x, n)
 }
@@ -2099,7 +2103,15 @@ pub fn prep_detail(
 /// The chance a man of yours misses a day of this week (`attend`).
 fn chance_of(w: &World, st: &SeatTeam, pw: &PlannedWeek, i: usize) -> super::attend::Chance {
     let (p, d) = (&w.people[i], pw.monday);
-    super::attend::chance(p, st.tier, pw.block, super::hours::home_of(w, p.player.id, d), w.year, d)
+    let c = super::attend::chance(p, st.tier, pw.block, super::hours::home_of(w, p.player.id, d), w.year, d);
+    // His head coach's rule and his answers move what is his own doing, in
+    // the weeks he has to be there (`attend::rule`).
+    let away = st.tier == Tier::High && super::sports::ratio_now(p.sports, pw.block, d).is_some();
+    if away || pw.books.iter().any(|b| b.voluntary) {
+        c.voluntary()
+    } else {
+        c.led(super::attend::rule::pull_one(w, p, d))
+    }
 }
 
 /// Words for how a family is coming along, from your staff's read.
@@ -2214,6 +2226,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
     let mut craft_minutes: HashMap<usize, (f64, f64)> = HashMap::new();
     // Your staff's attendance record for the week.
     let mut short: Vec<super::attend::Short> = Vec::new();
+    let mut skips: Vec<(u32, u8)> = Vec::new();
     let (spots, homes) =
         if open { (super::hours::team_spots(w, &st.roster), super::hours::homes(w, d)) } else { Default::default() };
     let firm = if open { super::lived::firm(w, crate::world::folk::Team::seat(w)) } else { 1.0 };
@@ -2319,6 +2332,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         let usually = super::attend::chance(p, st.tier, pw.block, 0.0, w.year, d).usual;
         if went != Default::default() {
             short.push(super::attend::Short { id, went });
+            skips.push((id, went.lifts_skipped(shape.lifts)));
         }
         let focus_of = focus.get(&i).map(|&(a, b)| {
             // Two skills in a standard career share the first one's minutes.
@@ -2576,6 +2590,9 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         let all = super::attend::Shape::of(&pw.week, Role::Starter, camp, 1.0);
         let week = super::attend::TeamWent { monday: d, lifts: all.lifts, room: all.room, short };
         super::attend::keep(&mut w.training.went, week);
+        for (id, n) in skips {
+            w.training.skips.add(id, n);
+        }
     }
     super::word::field::came(w, d, pw.books.iter().any(|b| b.voluntary), &absent_ids);
     // Practice injuries (college and high school; the NFL's come from its

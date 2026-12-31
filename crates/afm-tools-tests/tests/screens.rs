@@ -42,6 +42,7 @@ impl Kind {
 fn screens_are_called_and_gain_like_the_real_ones() {
     for level in [Level::NFL, Level::FBS] {
         let (mut all, mut screens) = (0.0, 0.0);
+        let (mut caught, mut behind) = (0.0, 0.0);
         // To a back, a tight end and a receiver; straight, off a fake.
         let mut kinds = [[Kind::default(); 2]; 3];
         // Caught, caught for nothing or less, caught for 20 or more.
@@ -55,6 +56,10 @@ fn screens_are_called_and_gain_like_the_real_ones() {
                     continue;
                 }
                 all += 1.0;
+                if p.kind == PlayType::Pass && p.complete {
+                    caught += 1.0;
+                    behind += (p.air_yards.round() <= 0.0) as u8 as f64;
+                }
                 if p.call.contains("RPO bubble") {
                     screens += 1.0;
                 }
@@ -82,9 +87,17 @@ fn screens_are_called_and_gain_like_the_real_ones() {
         for (who, k) in ["back", "tight end", "receiver"].iter().zip(&kinds) {
             println!("  {who}: {:.1} yards straight, {:.1} off a fake", k[0].mean(), k[1].mean());
         }
-        // Real: 8.8 in the NFL, 10 to 15% more in college.
-        assert!((7.0..=11.5).contains(&share), "{level:?}: {share} of 100");
-        if level == Level::NFL {
+        println!("  {:.1}% of catches at or behind the line", 100.0 * behind / caught);
+        if level == Level::FBS {
+            // No open count of college screens. What is counted is where the
+            // balls are caught: 28.8% of FBS catches come at or behind the
+            // line (cfbfastR 2025, `fbs_depth.json`), and a tag on a run
+            // gives many of them. The game's were 21% before first downs and
+            // are 26% since.
+            assert!((0.23..=0.34).contains(&(behind / caught)), "{behind} of {caught} catches");
+        } else {
+            // Real: 8.8 of 100.
+            assert!((7.0..=11.5).contains(&share), "{level:?}: {share} of 100");
             // Real: 3.3 and 1.1 without the ones tagged on runs.
             assert!((2.5..=4.2).contains(&to(0)) && (0.7..=1.6).contains(&to(1)), "{} and {}", to(0), to(1));
         }

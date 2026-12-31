@@ -485,6 +485,7 @@ fn trait_base(kind: Kind, k: usize) -> Option<f64> {
 
 /// The trait that is his work in the week (`TRAIT_NAMES`).
 pub const WORK: usize = 0;
+const PROFESSIONAL: usize = 10;
 /// His temper and his professionalism (`TRAIT_NAMES`): what trouble is made of.
 pub const TEMPER: usize = 7;
 pub const PROFESSIONALISM: usize = 10;
@@ -1111,7 +1112,7 @@ pub fn read_in(
         let same = |l: &Evidence| (l.reader, l.kind, l.date) == (m.reader, m.kind, m.date);
         t.main = file.iter().position(same).unwrap_or(file.len());
     }
-    let medical = medical_read(w, i, readers, &looks, medical_rating, says.is_some());
+    let medical = medical_read(w, i, readers, &looks, &traits, medical_rating, says.is_some());
     FileRead { attrs, traits, now: (now, now_sd), ceiling, medical, per_reader, centres }
 }
 
@@ -1238,7 +1239,15 @@ pub fn on_record(p: &crate::world::Person) -> Vec<String> {
 /// `record`: a prospect in an NFL club's file while the combined draft grade
 /// is on. Its doctors know what has happened to him and not how he is built
 /// to last, as the other 31 clubs' do (`pro::scouts`).
-fn medical_read(w: &World, i: usize, readers: &[Reader], looks: &[Evidence], rating: f64, record: bool) -> MedicalRead {
+fn medical_read(
+    w: &World,
+    i: usize,
+    readers: &[Reader],
+    looks: &[Evidence],
+    traits: &[TraitRead],
+    rating: f64,
+    record: bool,
+) -> MedicalRead {
     let p = &w.people[i];
     let id = p.player.id as u64;
     let examined = looks.iter().any(|l| matches!(l.kind, Kind::Medical | Kind::Visit | Kind::LocalDay));
@@ -1279,6 +1288,17 @@ fn medical_read(w: &World, i: usize, readers: &[Reader], looks: &[Evidence], rat
         }
     } else if seen_any {
         notes.push("Records and film only: our doctors haven't examined him.".to_string());
+    }
+    // How long he'll last, from what anyone can see: his build, and how the
+    // people around him say he looks after himself (`lasts`).
+    if seen_any && !matches!(p.stage, crate::world::Stage::HighSchool | crate::world::Stage::PrepSchool) {
+        notes.extend(super::lasts::build_sign(p).map(|s| s.text));
+        let (work, pro) = (&traits[WORK], &traits[PROFESSIONAL]);
+        if work.seen && pro.seen {
+            let z = |t: &TraitRead| (t.centre - 10.0) / 3.5;
+            let habits = (z(work) + z(pro)) / 1.643 - super::lasts::college_habits(&p.player);
+            notes.extend(super::lasts::habit_sign("", habits).map(|s| s.text));
+        }
     }
     let grade = if !seen_any {
         0
@@ -1336,7 +1356,8 @@ pub fn medical_truth(p: &crate::world::Person) -> f64 {
         }
     }
     let prone = (p.player.injury_proneness - 10.0) / 5.0;
-    let long = p.player.longevity / 2.0;
+    // Each injury is counted above, so only the body itself here.
+    let long = (crate::lasting::born(&p.player) + crate::lasting::build(&p.player)) / 2.0;
     let miles = (p.player.wear - crate::development::MAJOR_WEAR * majors as f64).max(0.0);
     0.45 * prone + injuries - 0.2 * long + 0.3 * miles
 }
