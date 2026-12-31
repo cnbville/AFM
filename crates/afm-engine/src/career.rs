@@ -20,6 +20,7 @@ use crate::athlete::{self, Eye};
 use crate::attributes::{Attr, AttributeGroup};
 use crate::development::{SeasonContext, SeasonReport, Trouble, develop_season};
 use crate::game::{Front, OffScheme};
+use crate::lasting::Usual;
 use crate::league::{DepthSlots, Member, Team, advance_league, depth_slots, make_league};
 use crate::level_rating::{
     LevelGroup, LevelScale, Pool, PositionAligner, build_level_scale, level_group, level_rating, sets_level_scale,
@@ -1916,6 +1917,7 @@ fn simulate_league_years(
         records[s.rec].running_qb = is_running_qb(&records[s.rec].player);
     }
     let mut centres = Centres::new();
+    let mut usual = Usual::default();
     for year in 0..30 {
         if !states.iter().any(|s| !s.done) {
             break;
@@ -2089,6 +2091,7 @@ fn simulate_league_years(
         for &k in live.iter().filter(|&&k| !states[k].free_agent) {
             let p = &records[states[k].rec].player;
             centres.add(Level::NFL, p.position, &p.attributes);
+            usual.add(p);
         }
         for &k in &live {
             let s = &mut states[k];
@@ -2163,6 +2166,7 @@ fn simulate_league_years(
                 adjustment,
                 situation,
                 payday,
+                usual_habits: usual.get(r.player.position),
                 ..season_context(&r.player, Level::NFL, coaching, role, &centres)
             };
             if team.is_some() {
@@ -2423,10 +2427,11 @@ fn retires(s: &ProState, r: &mut CareerRecord, report: &SeasonReport, rng: &mut 
         }
         return false;
     }
-    let wear_drag = clamp(1.0 - 0.15 * p.longevity, 0.5, 1.5);
+    let lasts = crate::lasting::years(p);
+    let wear_drag = clamp(1.0 - 0.15 * lasts, 0.5, 1.5);
     let typical = retire_age(p.position)
         + if r.running_qb { PIPELINE.running_qb_retire_offset } else { 0.0 }
-        + p.longevity * 0.8
+        + lasts * 0.8
         + (love - 10.0) * 0.2
         - (p.wear - 6.0).max(0.0) * 0.3 * wear_drag;
     let after = report.overall_after;
@@ -2458,14 +2463,14 @@ fn retires(s: &ProState, r: &mut CareerRecord, report: &SeasonReport, rng: &mut 
     if early && p.wear >= 7.0 {
         why.push(format!("a heavy workload had worn his body down (wear {:.1})", p.wear));
     }
-    if early && p.longevity <= -1.5 {
-        why.push(format!("a body that aged early (longevity {:.1})", p.longevity));
+    if early && lasts <= -1.5 {
+        why.push(format!("a body that aged early ({})", crate::lasting::why(p, false)));
     }
     if early && love <= 6.0 {
         why.push(format!("little love of the grind ({love}/20)"));
     }
-    if late && p.longevity >= 1.5 {
-        why.push(format!("a body that aged slowly (longevity +{:.1})", p.longevity));
+    if late && lasts >= 1.5 {
+        why.push(format!("a body that aged slowly ({})", crate::lasting::why(p, true)));
     }
     if late && love >= 15.0 {
         why.push(format!("a deep love of the game ({love}/20)"));

@@ -9533,6 +9533,21 @@
   "title": "Pay cuts count",
   "tldr": "Ask a player or a coach to take less money, and when he agrees his deal really changes. Try it on a veteran who makes more than he's worth."
  },
+ "1756": {
+  "auto": false,
+  "bullets": [
+   "Lifts have their own line in your team rules, from off to strict.",
+   "When you hear that a player skipped a lift, a \"Team rules\" button opens his case on the spot.",
+   "Your strength staff handles the odd one and brings you the men who keep doing it.",
+   "A strict rule, a talk or a punishment means more lifts made, and more strength over the year. Some players listen better than others.",
+   "Other head coaches punish skipped lifts too."
+  ],
+  "h": "107c2980bc98",
+  "look": "People, then Rules, for your line on lifts and how many your team skips.",
+  "players": true,
+  "title": "Punish a skipped lift under your team rules",
+  "tldr": "You can now punish a player who skips a lift, and it works: he shows up more. Set how strict you are on lifts under Rules."
+ },
  "1757": {
   "auto": false,
   "bullets": [
@@ -9790,6 +9805,21 @@
   "title": "Keep the page name readable in the top bar",
   "tldr": "The top bar now keeps the name of the page you're on readable, also in a small window."
  },
+ "1777": {
+  "auto": false,
+  "bullets": [
+   "A player who would have to sit thinks twice, and nobody moves just to sit out his last season.",
+   "He looks at the new school's depth chart as it will be when he can play.",
+   "Schools pay less for a player they can't use next fall, and keep looking for someone who can start now.",
+   "Before 2021 far fewer players change schools, as in real life. Today's transfer numbers stay at real.",
+   "A head job that is already open in the summer now tells you who left and why."
+  ],
+  "h": "bc9b0b5f7834",
+  "look": "rosters and careers from the 2010s in a newly built world.",
+  "players": true,
+  "title": "Transfers think about the year they would sit out",
+  "tldr": "When the rules make a transfer sit out a season, he and every school now weigh that year before he moves, so college rosters look like the real ones in every era."
+ },
  "1778": {
   "auto": false,
   "bullets": [
@@ -9963,6 +9993,21 @@
   "title": "Summer classes take hours from a player's own football",
   "tldr": "Summer school now takes real hours from a college player's week. Players in class give up some of their own film and extra work, and players with a free summer pull a little ahead."
  },
+ "1792": {
+  "auto": false,
+  "bullets": [
+   "A pro's work, his fit with his coaches and club and his mood now shape how good he gets.",
+   "For a few pros a year the game slows down, and they take a big step.",
+   "Two rookies who arrive alike can end up far apart after five seasons.",
+   "High picks who coast can fade, and hard workers can pass them.",
+   "Each position keeps its own ages: a receiver stays open to growth longer than a running back."
+  ],
+  "h": "13a20762776e",
+  "look": "the undrafted men on your NFL roster after their second and third seasons.",
+  "players": true,
+  "title": "Let undrafted stars emerge in standard careers",
+  "tldr": "Undrafted players can now grow into NFL starters and stars in standard careers. Look at how your late picks and undrafted men work, not only at where they were drafted."
+ },
  "1793": {
   "auto": false,
   "bullets": [
@@ -9992,6 +10037,20 @@
   "title": "Ask for a pay cut from the contract menus",
   "tldr": "You can now ask a player to take a pay cut straight from his contract menus. You see what it frees before you ask."
  },
+ "1795": {
+  "auto": false,
+  "bullets": [
+   "Film at night and work after practice teach a college player most in his first two years, and less from the third on.",
+   "From his third year on, the plays he runs decide more of his growth.",
+   "More third-year players go in the first round, and a few more late risers get drafted.",
+   "A college player's Development tab says when extra work pays most."
+  ],
+  "h": "892d57b21607",
+  "look": "His own hours, on a college player's Development tab.",
+  "players": true,
+  "title": "Gen 2: extra work counts most in the first two college years, so more juniors go in round one",
+  "tldr": "In careers with Open development, the best juniors now stand beside the best seniors, so more of them hear their names early in the draft. Get your young players working on their own from day one."
+ },
  "1796": {
   "auto": false,
   "bullets": [
@@ -10015,6 +10074,50 @@
   "players": false,
   "title": "Report: middling NFL starters through spring 2029",
   "tldr": ""
+ },
+ "1799": {
+  "auto": false,
+  "bullets": [],
+  "h": "1495f893696f",
+  "look": "",
+  "players": false,
+  "title": "Report: big extensions count like real ones",
+  "tldr": ""
+ },
+ "1800": {
+  "auto": false,
+  "bullets": [
+   "Talks with players, staff and recruits wait until you're back, by the same rules as your meetings.",
+   "Each button tells you why and gives the date.",
+   "A game-day ban still leaves your week, and doctor's orders still leave your own calls."
+  ],
+  "h": "e19eacb01537",
+  "look": "a player's menu while you serve a suspension.",
+  "players": true,
+  "title": "Stop talks you start while suspended or on doctor's orders",
+  "tldr": "While you're suspended or home on doctor's orders, you can no longer start the talks your acting head coach has, and the game says when you can again."
+ },
+ "1801": {
+  "auto": false,
+  "bullets": [
+   "The number another club would pay sits close to your cap manager's read.",
+   "Some agents still talk their man up more than others.",
+   "Players whose pay really is above the market are now easier to talk down."
+  ],
+  "h": "a06ba0415ae6",
+  "look": "ask a veteran for a pay cut from his Contract talks screen.",
+  "players": true,
+  "title": "Agents quote believable money",
+  "tldr": "Agents now quote believable money when they turn down a pay cut."
+ },
+ "1802": {
+  "auto": false,
+  "bullets": [],
+  "h": "3cb0f3d535bf",
+  "look": "",
+  "players": false,
+  "title": "The results of undrafted stars in standard careers",
+  "tldr": "_Generated by Claude Code_"
  },
  "318": {
   "auto": true,

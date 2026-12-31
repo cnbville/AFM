@@ -17,6 +17,48 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1524", date: "31 Dec", title: "Gen 2: extra work counts most in the first two college years, so more juniors go in round one and 1 more",
+    notes: [
+      "Agents now quote believable money when they turn down a pay cut.",
+      "The number another club would pay sits close to your cap manager's read.",
+      "Some agents still talk their man up more than others.",
+      "Players whose pay really is above the market are now easier to talk down.",
+      "In careers with Open development, the best juniors now stand beside the best seniors, so more of them hear their names early in the draft. Get your young players working on their own from day one.",
+      "Film at night and work after practice teach a college player most in his first two years, and less from the third on.",
+    ],
+  },
+  {
+    v: "0.2.1522", date: "31 Dec", title: "Stop talks you start while suspended or on doctor's orders",
+    notes: [
+      "While you're suspended or home on doctor's orders, you can no longer start the talks your acting head coach has, and the game says when you can again.",
+      "Talks with players, staff and recruits wait until you're back, by the same rules as your meetings.",
+      "Each button tells you why and gives the date.",
+      "A game-day ban still leaves your week, and doctor's orders still leave your own calls.",
+    ],
+  },
+  {
+    v: "0.2.1521", date: "31 Dec", title: "Transfers think about the year they would sit out and 1 more",
+    notes: [
+      "Undrafted players can now grow into NFL starters and stars in standard careers. Look at how your late picks and undrafted men work, not only at where they were drafted.",
+      "A pro's work, his fit with his coaches and club and his mood now shape how good he gets.",
+      "For a few pros a year the game slows down, and they take a big step.",
+      "Two rookies who arrive alike can end up far apart after five seasons.",
+      "High picks who coast can fade, and hard workers can pass them.",
+      "Each position keeps its own ages: a receiver stays open to growth longer than a running back.",
+    ],
+  },
+  {
+    v: "0.2.1519", date: "31 Dec", title: "Punish a skipped lift under your team rules",
+    notes: [
+      "You can now punish a player who skips a lift, and it works: he shows up more. Set how strict you are on lifts under Rules.",
+      "Lifts have their own line in your team rules, from off to strict.",
+      "When you hear that a player skipped a lift, a \"Team rules\" button opens his case on the spot.",
+      "Your strength staff handles the odd one and brings you the men who keep doing it.",
+      "A strict rule, a talk or a punishment means more lifts made, and more strength over the year. Some players listen better than others.",
+      "Other head coaches punish skipped lifts too.",
+    ],
+  },
+  {
     v: "0.2.1518", date: "31 Dec", title: "Your coach, your way: ten attributes and the Headhunter and 2 more",
     notes: [
       "Summer school now counts for high school players and recruits. Get a boy with a failed class to go, and it can clear him for the fall or for college.",

@@ -962,6 +962,46 @@ pub fn accept(w: &mut World, club: usize) -> Result<(), String> {
     Ok(())
 }
 
+/// Barred for a stretch, your front office answers what the shop can't wait
+/// for: the buyer's new terms after a physical, and offers on their last day.
+/// It takes the best one if it meets what the club asks, as an AI seller would.
+pub(crate) fn answer_for_you(w: &mut World) {
+    let Ok((me, i, s)) = player(w) else { return };
+    if let Some(pk) = s.closing.as_ref().filter(|c| c.result.is_none()).and_then(|c| c.revised.clone()) {
+        let yes = trades::would_sell(w, me, i, &pk);
+        let _ = revised(w, yes);
+        return;
+    }
+    let today = w.today;
+    let offers: Vec<&Bid> = s.bids.iter().filter(|b| b.state == State::Offer).collect();
+    if s.closing.as_ref().is_some_and(|c| c.result.is_none()) || !offers.iter().any(|b| b.until <= today) {
+        return;
+    }
+    let best = offers
+        .iter()
+        .filter_map(|b| b.package.as_ref().map(|pk| (b.club, pk)))
+        .filter(|(_, pk)| trades::would_sell(w, me, i, pk))
+        .max_by(|a, b| bargain::priced(w, me, i, a.1).same_cmp(&bargain::priced(w, me, i, b.1)).then(b.0.cmp(&a.0)))
+        .map(|(club, _)| club);
+    if let Some(club) = best {
+        let name = w.people[i].name.clone();
+        let buyer = w.nfl[club].name;
+        if accept(w, club).is_ok() {
+            let door = super::report::Door::to("fo_finder", "See your trade talks");
+            let why = "their offer met what the club asks and was about to lapse".to_string();
+            super::report::club(
+                w,
+                me,
+                super::Duty::Trades,
+                Some(i),
+                format!("Took the {buyer}'s offer for {name}"),
+                why,
+                door,
+            );
+        }
+    }
+}
+
 fn closing_day(w: &mut World, d: Date) {
     let Ok((me, i, mut s)) = player(w) else { return };
     let Some(mut c) = s.closing.clone().filter(|c| c.result.is_none() && c.revised.is_none()) else { return };

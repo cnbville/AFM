@@ -1494,16 +1494,20 @@ fn spring_savings(w: &World, t: usize, i: usize, y: i32) -> f64 {
 /// from 2018 to 2020 and on none of 141 since (`nfl_deal_shape.json`).
 const EXTENSION_FRONT_TO: i32 = 2017;
 
-/// The most any of `clubs` would pay man `i` a year today, whatever he asks:
-/// the price of each with a use for him and the room for it. None when nobody
-/// would sign him. The clubs he hears from in the tampering window and at the
-/// combine: his agent knows what they think of him before he names a number.
+/// The most any of `clubs` would pay man `i` a year today: each with a use for
+/// him and the room offers him his number (`ideal.apy`), or its own where that
+/// is lower. None when nobody would sign him. The clubs he hears from in the
+/// tampering window and at the combine: his agent knows what they think of him
+/// before he names a number. Before, this asked each club at its ceiling, a
+/// price no offer ever reaches (`make_offer` stops at his number), so his side
+/// was told of money about 1.8 times what the men who reach the market sign
+/// for.
 fn calls(w: &World, i: usize, ideal: &Ideal, clubs: impl Iterator<Item = usize>, cap_year: i32) -> Option<f64> {
     let least = money::minimum(w.year, w.people[i].pro.as_ref().map_or(0, |c| c.credited));
     clubs
         .filter_map(|t| {
             let (_, walk, _) = bid(w, t, i, ideal, cap_year);
-            let asked = Ideal { apy: walk.max(least), ..*ideal };
+            let asked = Ideal { apy: walk.min(ideal.apy).max(least), ..*ideal };
             make_offer(w, t, i, &asked, CLIMBED, 0.0, cap_year).map(|o| o.apy)
         })
         .max_by(f64::same_cmp)
@@ -4109,6 +4113,7 @@ pub(crate) fn claims(w: &mut World, d: Date) {
             // Your staff doesn't let a starter or a captain of yours go on
             // its own: it asks you, and holds its claim a day for your word.
             if fo::seat_head_club(w, t)
+                && !crate::world::infractions::sitting::stretch(w)
                 && let Some(j) = drop
                 && (starter(w, t, j) || w.clubs[t].captains.contains(&j))
             {

@@ -1163,8 +1163,9 @@ function dvHisHours(d) {
   const does = Math.abs(o.learns) < 1
     ? "He learns at the usual pace for it."
     : `He learns about ${Math.abs(o.learns)}% ${o.learns > 0 ? "faster" : "slower"} than a man who does ${o.typical}.`;
+  const when = o.college ? " Extra work teaches most in his first two college years, and less from the third on." : "";
   return `<div class="panel warm dv-own"><h2>His own hours <small>film at night and work after practice, beside the team's week</small></h2>
-    <p class="bigline">${o.hours.toFixed(1)} hours a week</p><p class="sub">Most players at your level do about ${o.typical}. ${does}</p>
+    <p class="bigline">${o.hours.toFixed(1)} hours a week</p><p class="sub">Most players at your level do about ${o.typical}. ${does}${when}</p>
     ${rows ? `<div class="items">${rows}</div>` : ""}
     <div class="st-actions"><button class="st-btn small glass" data-act="pptalkmenu" data-id="${d.id}">Talk to him</button><button class="st-btn small glass" data-act="tr-dvsub" data-t="Plan">Extra sessions</button></div></div>`;
 }

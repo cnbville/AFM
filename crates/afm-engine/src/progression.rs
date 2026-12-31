@@ -394,7 +394,9 @@ fn fit_drift() -> Drift {
                 v
             };
             let mut out = vec![read(&p)];
+            let luck = p.longevity;
             for _ in 1..DRIFT_AGES {
+                crate::lasting::stand_in(&mut p, luck);
                 let level = match p.age {
                     ..=17 => Level::HS,
                     18..=21 => Level::FBS,

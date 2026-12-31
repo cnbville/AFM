@@ -8,6 +8,53 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1524 (31 Dec, shipped): agents quote believable money (PR #1801), gen 2: extra work counts most in the first two college years, so more juniors go in round one (PR #1795)
+**TLDR:** 2 changes ship together. Agents now quote believable money when they turn down a pay cut. In careers with Open development, the best juniors now stand beside the best seniors, so more of them hear their names early in the draft. Get your young players working on their own from day one.
+- Agents quote believable money (PR #1801): Agents now quote believable money when they turn down a pay cut.
+- The number another club would pay sits close to your cap manager's read. (PR #1801)
+- Some agents still talk their man up more than others. (PR #1801)
+- Players whose pay really is above the market are now easier to talk down. (PR #1801)
+- Gen 2: extra work counts most in the first two college years, so more juniors go in round one (PR #1795): In careers with Open development, the best juniors now stand beside the best seniors, so more of them hear their names early in the draft. Get your young players working on their own from day one.
+- Film at night and work after practice teach a college player most in his first two years, and less from the third on. (PR #1795)
+- From his third year on, the plays he runs decide more of his growth. (PR #1795)
+- More third-year players go in the first round, and a few more late risers get drafted. (PR #1795)
+- A college player's Development tab says when extra work pays most. (PR #1795)
+- Look at: ask a veteran for a pay cut from his Contract talks screen. (PR #1801) His own hours, on a college player's Development tab. (PR #1795)
+
+## 0.2.1522 (31 Dec, shipped): stop talks you start while suspended or on doctor's orders (PR #1800)
+**TLDR:** While you're suspended or home on doctor's orders, you can no longer start the talks your acting head coach has, and the game says when you can again.
+- Talks with players, staff and recruits wait until you're back, by the same rules as your meetings. (PR #1800)
+- Each button tells you why and gives the date. (PR #1800)
+- A game-day ban still leaves your week, and doctor's orders still leave your own calls. (PR #1800)
+- Look at: a player's menu while you serve a suspension. (PR #1800)
+- Docs and tooling merged too, no game change: The results of undrafted stars in standard careers (PR #1802).
+
+## 0.2.1521 (31 Dec, shipped): let undrafted stars emerge in standard careers (PR #1792), transfers think about the year they would sit out (PR #1777)
+**TLDR:** 2 changes ship together. Undrafted players can now grow into NFL starters and stars in standard careers. Look at how your late picks and undrafted men work, not only at where they were drafted. When the rules make a transfer sit out a season, he and every school now weigh that year before he moves, so college rosters look like the real ones in every era.
+- Let undrafted stars emerge in standard careers (PR #1792): Undrafted players can now grow into NFL starters and stars in standard careers. Look at how your late picks and undrafted men work, not only at where they were drafted.
+- A pro's work, his fit with his coaches and club and his mood now shape how good he gets. (PR #1792)
+- For a few pros a year the game slows down, and they take a big step. (PR #1792)
+- Two rookies who arrive alike can end up far apart after five seasons. (PR #1792)
+- High picks who coast can fade, and hard workers can pass them. (PR #1792)
+- Each position keeps its own ages: a receiver stays open to growth longer than a running back. (PR #1792)
+- Transfers think about the year they would sit out (PR #1777): When the rules make a transfer sit out a season, he and every school now weigh that year before he moves, so college rosters look like the real ones in every era.
+- A player who would have to sit thinks twice, and nobody moves just to sit out his last season. (PR #1777)
+- He looks at the new school's depth chart as it will be when he can play. (PR #1777)
+- Schools pay less for a player they can't use next fall, and keep looking for someone who can start now. (PR #1777)
+- Before 2021 far fewer players change schools, as in real life. Today's transfer numbers stay at real. (PR #1777)
+- A head job that is already open in the summer now tells you who left and why. (PR #1777)
+- Look at: the undrafted men on your NFL roster after their second and third seasons. (PR #1792) rosters and careers from the 2010s in a newly built world. (PR #1777)
+
+## 0.2.1519 (31 Dec, shipped): punish a skipped lift under your team rules (PR #1756)
+**TLDR:** You can now punish a player who skips a lift, and it works: he shows up more. Set how strict you are on lifts under Rules.
+- Lifts have their own line in your team rules, from off to strict. (PR #1756)
+- When you hear that a player skipped a lift, a "Team rules" button opens his case on the spot. (PR #1756)
+- Your strength staff handles the odd one and brings you the men who keep doing it. (PR #1756)
+- A strict rule, a talk or a punishment means more lifts made, and more strength over the year. Some players listen better than others. (PR #1756)
+- Other head coaches punish skipped lifts too. (PR #1756)
+- Look at: People, then Rules, for your line on lifts and how many your team skips. (PR #1756)
+- Docs and tooling merged too, no game change: Report: big extensions count like real ones (PR #1799).
+
 ## 0.2.1518 (31 Dec, shipped): make high school summer school count (PR #1783), ask for a pay cut from the contract menus (PR #1794), your coach, your way: ten attributes and the Headhunter (PR #1760)
 **TLDR:** 3 changes ship together. Summer school now counts for high school players and recruits. Get a boy with a failed class to go, and it can clear him for the fall or for college. You can now ask a player to take a pay cut straight from his contract menus. You see what it frees before you ask. Plus 1 more below.
 - Make high school summer school count (PR #1783): Summer school now counts for high school players and recruits. Get a boy with a failed class to go, and it can clear him for the fall or for college.

@@ -207,6 +207,24 @@ fn broken(home: &Path, good: &Path) -> Vec<PathBuf> {
 }
 
 #[test]
+fn a_damaged_file_never_opens() {
+    in_home("damaged", |home| {
+        // Wherever the damage lies past the header: most of a file's bytes
+        // still unpack when they are changed, into other names and numbers.
+        let (_, own) = career(home, "Pat Mine");
+        let b = std::fs::read(&own).unwrap();
+        let bad = home.join("bad.afmsave");
+        for k in 1..20 {
+            let mut damaged = b.clone();
+            let n = b.len() * k / 20;
+            damaged[n..n + 16].fill(0xA5);
+            std::fs::write(&bad, damaged).unwrap();
+            assert!(afm_engine::save::check(&bad).is_err(), "damage at {n} of {} bytes opens", b.len());
+        }
+    });
+}
+
+#[test]
 fn a_file_that_wont_open_leaves_days_not_saved_open() {
     in_home("broken", |home| {
         let (mut g, own) = career(home, "Pat Mine");

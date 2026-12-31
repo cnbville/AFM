@@ -79,12 +79,12 @@ impl Report {
 
 /// Whether NFL club `t` is your club and `d` is held by your staff.
 fn staff_club(w: &World, t: usize, d: Duty) -> bool {
-    super::seat_head_club(w, t) && w.front_office.owner(d) == Owner::Staff
+    super::seat_head_club(w, t) && w.duty_owner(d) == Owner::Staff
 }
 
 /// Whether college program `p` is yours and `d` is held by your staff.
 fn staff_program(w: &World, p: usize, d: Duty) -> bool {
-    w.career.is_some() && w.seat_program(p) && w.seat_head() && w.front_office.owner(d) == Owner::Staff
+    w.career.is_some() && w.seat_program(p) && w.seat_head() && w.duty_owner(d) == Owner::Staff
 }
 
 /// Your staff's read of person `i`, in words: "your staff reads him 71 to
@@ -173,7 +173,7 @@ pub(crate) fn program_standing(
 
 /// The same for your high school: the squads duty has no club or program.
 pub(crate) fn school(w: &mut World, d: Duty, who: Option<usize>, what: String, why: String, door: Door) {
-    if w.career.is_some() && w.seat_head() && w.front_office.owner(d) == Owner::Staff {
+    if w.career.is_some() && w.seat_head() && w.duty_owner(d) == Owner::Staff {
         write(w, d, who, what, why, door);
     }
 }

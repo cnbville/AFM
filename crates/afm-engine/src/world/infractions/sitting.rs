@@ -168,6 +168,21 @@ pub fn barred(w: &World, d: Date) -> bool {
     }
 }
 
+/// Whether your suspension takes a stretch of days today and not only your
+/// games (`barred` on a neighbouring day too): your front office or acting
+/// head coach has your roster until you're back. A game-day ban leaves the
+/// week yours, so nothing has to be handed over.
+pub fn stretch(w: &World) -> bool {
+    let d = w.today;
+    barred(w, d) && (barred(w, d.add(-1)) || barred(w, d.add(1)))
+}
+
+/// The first day after today that your suspension doesn't bar you, within a
+/// year and more.
+pub fn back_from(w: &World) -> Option<Date> {
+    (1..=400).map(|k| w.today.add(k)).find(|&d| !barred(w, d))
+}
+
 /// Whether your team's games go on without you today: a ruling of the
 /// league's or your state's association holds you. (A college's is on its
 /// sideline: `Program::sideline`.)

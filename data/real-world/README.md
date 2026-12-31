@@ -98,6 +98,8 @@ Raw research data for section 2 (the world). The first pass came from an outside
 | `goal_passing.json` | FBS 371 games; NFL 4 seasons | **New 2026-12-31 (red zone throws).** Where throws come down by yards to the goal line (in the end zone, and how many yards short of it), how often those are caught and broken up, at FBS (2025 games whose scorers write the spot of every throw) and in the NFL (2022-25); how often NFL passers leave the pocket, throw the ball away, scramble and are sacked there, and on play action (FTN charting); and how often each NFL route is thrown into the end zone (2023-25). |
 | `end_zone.json` | 8,939 throws; 1,421 tracked | **New 2026-12-29 (throws into the end zone).** NFL throws from the 1 to the 20 at the goal line or past it against those short of it, throwaways out: how many are caught, picked, broken up, dropped, catchable and contested, by yards to the goal and by route (nflverse and FTN 2022-2025); and from player tracking (2022, weeks 1-9) where the deepest men in coverage stand, where a fade comes down, how often a throw is caught by the side the nearest defender is on, and how far from the receiver it lands by how near his man was. Script and method below. |
 | `after_catch.json` | 5,320 catches; 46,258 for the yards | **New 2026-12-28 (the moments after a catch).** How long NFL receivers stay up after a catch that was no screen and how far they get, by how near the nearest defender is just before it, and how near the tackler is when he first touches him, from player tracking (2022 weeks 1-9); yards after the catch by band, for screens, for the rest and by air yards (2022-2025). |
+| `first_downs.json` | 103,358 FBS and 34,075 NFL first and 10s | **New 2026-12-31 (first downs).** What a first and 10 brings, FBS and the NFL, 2023-2025: runs and throws, what the runs gain by band, throws that fall incomplete, and how often second down is second and 10 and third down third and 10 or third and 7 or more. |
+| `run_tracking.json` | 1,863 tracked runs | **New 2026-12-31 (first downs).** NFL designed runs by backs, from player tracking (2022 weeks 1-3): how deep each group on the line and behind it stands every half second, the deepest defender, where a runner is first touched, how long he stays up from there and what he gains, and when and where tosses and jet sweeps are caught and cross the line. |
 | `catch_point.json` | 67,904 throws | **New 2026-12-25 (what a defensive back's hands are worth).** What becomes of real NFL throws by air yards, coverage and whether a defender is on the receiver: caught, picked, broken up and untouched, who breaks them up and picks them off by position, how often each holds a ball he gets a hand on, and how far apart men are in it over a career. `match_check` prints the engine's beside it with `AFM_PICKS=1`. Script and method below. |
 | `package_rush.json` | 80,649 dropbacks | **New 2026-12-22 (nickel and dime sacks).** NFL dropbacks by the defense's backs on the field and the down: sacked, hit, pressured, five or more rushers, play action, time to throw, the interior men and edges on, sacks by position, and the four-man straight rush; how often a third edge is on for a tackle; which tackles are on by down. `match_check` reads it with `AFM_PACKAGE=1`. Script and method below. |
 | `cb_speed.json` | 503 corner seasons | **New 2026-12-20 (a corner's speed in coverage).** What a corner's forty is worth in real coverage counting the throws he takes away: targets, yards and yards after the catch a dropback he is on the field, per 0.1 s, draft slot and season held, 2018-2025; the share of two-high shells by the offense's fastest receiver; Next Gen Stats' cushion and separation by a receiver's forty. `tools/value/vs_real.py` reads it for the corner's speed row. Script and method below. |
@@ -551,6 +553,18 @@ Gaps (exact):
 - Found: with his man 1.25 to 1.75 yards away a receiver is up another second and gains 3.0 yards; fewer than one in ten is down within a fifth of a second. The tackler is 0.86 yards away when he first touches him (nine in ten within 1.4).
 - Gaps: the NFL only; the first touch is the charting's event, to the tenth of a second.
 
+### first_downs.json
+
+- Made by `scripts/first_downs.py` from cfbfastR play-by-play (both teams FBS) and nflverse play-by-play, regular seasons 2023-2025. A sack counts as a pass and a scramble as a run, as both books keep them.
+- Found: third and 10 is 8.7% of FBS third downs (NFL 8.2%), second and 10 22% of second downs. A first-and-10 run gains exactly 0 on 7.1%, loses yards on 8.4% and gains 3 to 5 on 29.7%.
+- Gaps: a gain is the scorer's whole yards, so the game's own decimals are read as a scorer spots them (`y - 0.31` rounded up) before they are compared.
+
+### run_tracking.json
+
+- Made by `scripts/run_tracking.py` from the NFL Big Data Bowl 2025 files (2022, weeks 1 to 3). It reads the tracking, the plays and the players, and none of the charting columns.
+- Found: two seconds into a run the inside blockers stand 0.4 yards past the line and the men they block 0.2, so a line holds even rather than drives, and the deepest defender is 1.7 yards in the backfield. A runner first touched near the line stays up another 1.6 to 1.8 s and gains 2.2 yards, 0.5 at the tenth percentile. A toss is caught 1.6 s after the snap, 5.9 yards deep.
+- Gaps: the NFL only; three weeks; 37 jet sweeps; the first touch is the charting's event, to the tenth of a second.
+
 ### catch_point.json
 
 - Made by `scripts/catch_point.py DIR > catch_point.json` from nflverse release files in DIR: play-by-play, participation and FTN charting 2022-2025 (regular seasons), and play-by-play 2010-2025 for `held_by_man`. A throw counts with a target; spikes and throwaways are out. `nobody` fell with no defender's hand on it, drops with them; `contested` is FTN's flag.
@@ -659,7 +673,9 @@ Downloads (all open, no key). nflverse: `https://github.com/nflverse/nflverse-da
 | `scripts/coach_awards.py DIR` | prints the fits | `coach_awards.json` (Wikipedia's award pages), cfb_schedules 2002-2025 |
 | `scripts/award_votes.py DIR` | prints the fits | `award_votes.json` (Wikipedia's season and award pages, by hand), `college_ap_polls.csv`, cfb_schedules and ESPN player boxes 2004-2025, nflverse season stats 1999-2025, nfldata games |
 | `scripts/nfl_ageing.py build DIR OUT` (`read ROWS.csv` sets `age_check` rows beside it) | `nfl_ageing.json` | nflverse players, season stats 1999-2025, snap counts 2013-2025, Next Gen Stats and PFR rushing: each position's snaps by age, who plays again next season, backs' carries, lead backs and 1,000-yard seasons by age, and the same men's yards a carry, long runs, broken tackles and separation against their own at 24; body speed by age from baseball and track, since no NFL source publishes it (needs pandas and numpy) |
+| `scripts/nfl_longevity.py build DIR OUT` (`read ROWS.csv` sets `age_check` rows beside it) | `nfl_longevity.json` | nflverse weekly rosters 2002-2026, snap counts, combine and contracts: the seasons 2,137 men who played at 27 still played, on their pay, games, seasons lost to injury, weight for the position and athletic tests; what a season's injury and a spread of weight cost (needs pandas and numpy) |
 | `scripts/production_draft.py DIR` | `production_draft.json` | the wikitext of Wikipedia's award pages and draft pages 2005-2026 (DIR), `college_players.json` (season leaders), `award_votes.json` (Heisman) |
+| `scripts/best_by_year.py RECRUITS NFLVERSE ALL_AMERICA.json [OUT]` | `best_by_year.json` | 247Sports' signing classes 2012-2025, nflverse draft picks and players, Wikipedia's All-America pages 2016-2025 |
 | `scripts/defenders.py DIR` | prints `defenders.json` | ESPN player boxes 2024-2025, team info, cfbfastR rosters; nflverse weekly defense lines and snap counts 2021-2024; nflverse play-by-play and participation 2023-2024 |
 | `scripts/rest_starters.py [DIR] [OUT]` | `rest_starters.json` | nfldata games; nflverse snap counts, injuries and players 2015-2025, depth charts 2015-2024 |
 | `scripts/blitz.py FILE` | prints `blitz.json` | nflverse-data `pfr_advstats` advstats_season_def.csv, 2018-2024 |
@@ -708,6 +724,12 @@ Checks that differ from the code (results-changing, so not changed here): Christ
 - NFL 2021-25 regular seasons, season by season, from nflverse play by play (`scripts/nfl_baseline.py`), every row counted as `match_check` counts the engine's: whole yards, sacks and scrambles apart from throws and runs, kneels and spikes out.
 - Red zone trips are 3.29 a team game, not `engine_targets.json`'s 3.98: that file counted a touchdown from outside the 20 as a trip, because the try after it starts at the 15.
 - Used by `match_check nfl` and `tools/engine-baseline/baseline.py` (`docs/engine-baseline.md`).
+
+### best_by_year.json (how far out of high school the best college men are)
+
+- Made by `scripts/best_by_year.py` (its head names the downloads) on 2026-12-30: 247Sports' signing classes 2012-2025 (sportsdataverse), nflverse's players and draft picks 2018-2026, and everybody a selector named to an All-America first team 2016-2025 on Wikipedia (CC BY-SA). In 100 men by years out of high school (two or fewer, three, four, five or more): the All-Americans and the first round, both by position, and the draft's rounds.
+- An All-American is found in a signing class by his name: 94 in 100 are, 453 men. The first rounds are 276 men.
+- Read by `tools/gen2/juniors.py` beside a world's college men (the Draft check workflow, `check` on `juniors`).
 
 ### playing_time.json (who plays in the NFL, by age and draft slot)
 
