@@ -7,7 +7,7 @@ use crate::tests::legacy::{seat, you};
 use crate::world::folk::persona::talk::feel;
 use crate::world::folk::talks;
 use crate::world::seat::{Career, Me, You};
-use crate::world::ten::{Ability, Attr, archetype::Archetype};
+use crate::world::ten::{Ability, Attr, archetype::Archetype, sizes::from_file};
 
 fn mine(w: &crate::world::World) -> usize {
     w.career.as_ref().unwrap().coach
@@ -109,14 +109,14 @@ fn a_career_from_before_the_ten_turns_into_them() {
     assert!(career.you.aura() >= 1.0, "a file from before Aura draws it on load");
     let s = career.you.at_setup();
     let a = &s.ability;
-    assert_eq!(a.scheme, 14.0);
-    assert_eq!(a.leadership, 16.0);
-    assert_eq!(a.game_management, 9.0);
-    assert_eq!(a.discipline, 7.0);
-    assert_eq!(a.relationships, 11.0);
-    assert_eq!(a.adjustments, 12.0);
-    assert_eq!(a.negotiation, 6.0);
-    assert!((8.0..=16.0).contains(&a.development), "{}", a.development);
+    assert_eq!(a.scheme, from_file(Attr::Scheme, 14.0));
+    assert_eq!(a.leadership, from_file(Attr::Leadership, 16.0));
+    assert_eq!(a.game_management, from_file(Attr::GameManagement, 9.0));
+    assert_eq!(a.discipline, from_file(Attr::Discipline, 7.0));
+    assert_eq!(a.relationships, from_file(Attr::Relationships, 11.0));
+    assert_eq!(a.adjustments, from_file(Attr::Adjustments, 12.0));
+    assert_eq!(a.negotiation, from_file(Attr::Negotiation, 6.0));
+    assert!((2.0..=11.0).contains(&a.development), "{}", a.development);
     assert_eq!(s.contacts, 13.0);
     assert!(s.yours.calls_offense && !s.yours.calls_defense);
     assert_eq!(career.you.path.archetype, None);
@@ -142,7 +142,10 @@ fn a_coach_from_before_the_ten_turns_into_them() {
         rmp_serde::from_slice(&rmp_serde::to_vec_named(f).unwrap()).expect("an old coach loads")
     };
     let co = read(&file);
-    assert_eq!((co.ability.scheme, co.ability.leadership, co.ability.discipline), (14.0, 16.0, 7.0));
+    assert_eq!(
+        (co.ability.scheme, co.ability.leadership, co.ability.discipline),
+        (from_file(Attr::Scheme, 14.0), from_file(Attr::Leadership, 16.0), from_file(Attr::Discipline, 7.0))
+    );
     assert_eq!(co.contacts, 13.0);
     for a in Attr::ALL {
         assert!((1.0..=20.0).contains(&co.ability.get(a)), "{a:?}: {}", co.ability.get(a));

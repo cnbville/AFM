@@ -143,7 +143,9 @@ fn the_agents_number_moves_with_what_his_client_wants_besides_money() {
     };
     let ideal = pro::market::ideal(&w, i, w.today);
     let greed = pro::market::goals(&w, i).greed;
-    let plain = ideal.apy * (1.02 + 0.06 * greed);
+    // Your Negotiation comes off the number he opens at.
+    let price = crate::world::ten::sizes::price(nfl::negotiating(&w));
+    let plain = ideal.apy * (1.02 + 0.06 * greed) * price;
     let moved = (plain * f).max(min);
     // Agents talk in round numbers: a quarter million, or $25,000 under $2M.
     assert!((moved - plain).abs() > 130_000.0, "a want that moves his number past the rounding: {f}");
@@ -154,7 +156,11 @@ fn the_agents_number_moves_with_what_his_client_wants_besides_money() {
         assert!(ask.apy > plain, "a club that misses his want hears more: {} against {plain}", ask.apy);
     } else {
         // He gives up only as much as still signs him.
-        assert!(ask.apy >= moved - 125_001.0 && ask.apy <= plain + 125_001.0, "{} not in {moved}..{plain}", ask.apy);
+        assert!(
+            ask.apy >= moved - 125_001.0 && ask.apy <= plain + 125_001.0,
+            "{} not in {moved}..{plain}, his price {price}",
+            ask.apy
+        );
     }
     let a = nfl::propose(&mut w, id, ask).unwrap();
     assert_eq!(a.verdict, nfl::Verdict::Signed, "his own ask didn't sign: {}", a.text);

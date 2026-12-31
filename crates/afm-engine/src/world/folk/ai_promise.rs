@@ -254,10 +254,10 @@ pub fn trail(w: &World, coach: usize) -> f64 {
     w.folk.ai_promises.trail.get(&(coach as u32)).copied().unwrap_or(0.0) as f64
 }
 
-/// How readily he uses a promise to land or keep a man: his recruiting,
+/// How readily he uses a promise to land or keep a man: his negotiation,
 /// 0.1-0.9 (0.5 at 10).
 pub fn sells(w: &World, coach: usize) -> f64 {
-    (0.5 + 0.04 * (w.coaches[coach].measured().recruiting() - 10.0)).clamp(0.1, 0.9)
+    (0.5 + 0.04 * (w.coaches[coach].measured().negotiation - 10.0)).clamp(0.1, 0.9)
 }
 
 /// How careful he is to promise only what his roster allows: his

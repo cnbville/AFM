@@ -209,7 +209,7 @@ const AROUND: [(&str, &str); 51] = [
     ("KS", "CO MO NE OK"),
     ("KY", "IL IN MO OH TN VA WV"),
     ("LA", "AR MS TX"),
-    ("ME", "NH MA"),
+    ("ME", "NH"),
     ("MD", "DC DE PA VA WV"),
     ("MA", "CT NH NY RI VT"),
     ("MI", "IN OH WI"),

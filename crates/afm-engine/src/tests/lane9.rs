@@ -663,6 +663,7 @@ fn a_weak_eye_stays_wide_after_a_season_of_tape() {
     let read = |w: &mut World, eye: f64| {
         let you = readers::you(w).unwrap();
         w.coaches[you].ability.evaluation = eye;
+        let eye = crate::world::ten::sizes::reads_as(eye);
         let sharp = sc::file::sharp(eye);
         w.scouting.film.catches.retain(|c| c.id != id);
         // Twelve games, twenty catches of the trait in each.
@@ -682,9 +683,9 @@ fn a_weak_eye_stays_wide_after_a_season_of_tape() {
         }
         fm::catches_of(w, id)[a.index()].unwrap().1
     };
-    let (elite, ordinary, weak) = (read(&mut w, 20.0), read(&mut w, 10.0), read(&mut w, 5.0));
-    assert!((1.0..1.2).contains(&elite), "a 20 eye after a season: sd {elite}");
-    assert!((4.2..4.8).contains(&ordinary), "a 10 eye after a season: sd {ordinary}");
+    let (elite, ordinary, weak) = (read(&mut w, 16.0), read(&mut w, 10.0), read(&mut w, 5.0));
+    assert!((0.1..1.2).contains(&elite), "a 16 eye after a season: sd {elite}");
+    assert!((2.8..4.0).contains(&ordinary), "a 10 eye after a season: sd {ordinary}");
     assert!(weak > ordinary + 2.0, "a 5 eye wider still: sd {weak}");
 }
 

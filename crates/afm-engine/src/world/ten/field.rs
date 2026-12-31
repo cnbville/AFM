@@ -137,12 +137,16 @@ impl Bench {
         let (from, to) = (had.min(have).min(men.len()), had.max(have).min(men.len()));
         let by = if have > had { fits } else { -fits };
         for &k in &men[from..to] {
-            let a = &mut team.players[k].attrs;
+            let p = &mut team.players[k];
+            let was = p.overall_at(p.position);
             for x in Skill::ALL {
                 if x.profile().group != AttributeGroup::Physical {
-                    a.set(x, clamp(a.get(x) + by, 1.0, 99.0));
+                    p.attrs.set(x, clamp(p.attrs.get(x) + by, 1.0, 99.0));
                 }
             }
+            // He plays better or worse in this system, but his place on the
+            // depth chart is still what he is.
+            p.impression += was - p.overall_at(p.position);
         }
     }
 }

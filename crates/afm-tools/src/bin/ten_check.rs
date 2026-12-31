@@ -71,6 +71,7 @@ fn main() {
 fn open(f: &str) -> World {
     let mut w = afm_engine::save::open_world(Path::new(f)).expect("a world file");
     w.options.engine_from = Some(2100);
+    afm_engine::debug::hs_stand_in(&mut w);
     w.set_tallies_off(true);
     w
 }
