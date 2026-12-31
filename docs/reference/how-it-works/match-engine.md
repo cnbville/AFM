@@ -1,5 +1,7 @@
 # Match engine: how it works today
 
+A safety's gain on the league's third corners in an Open career's fight for the fifth and sixth back's job (`flow::thirds_ahead`, `lineup`) over main 7b332159 on 2026-12-31, before it merged.
+
 The short field (how deep safeties, zone corners and deep zones stand and come near the goal, routes that shorten there, and the passer's wait before a tight window; `game/scrimmage.rs`, `room_behind`, `STAND_ROOM`, `FIT_ROOM`, `short_field`, `TRUST_FROM`; the red zone lane) checked over main 128f256 on 2026-12-30, before it merged.
 
 Linebackers and safeties who are sure of a pass (`scrimmage::pass_sure`, `SURE_READ`, `SURE_DROP`) and college's passing-down marks checked over main 08b0823 on 2026-12-30, before it merged.
