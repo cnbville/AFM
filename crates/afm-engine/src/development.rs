@@ -736,9 +736,16 @@ const PRO_CLICK_SIZE: f64 = 8.0;
 const PRO_CLICK_COMES: [f64; 3] = [0.5, 0.3, 0.2];
 
 /// What the usual pro gives back of it a year: what the clicks come to for
-/// everybody, and what keeps the league as good as it was, since the men who
-/// rise stay and the men who fall leave.
-const PRO_KEEPS_UP: f64 = 0.5;
+/// everybody, so the league's usual year stays as it was.
+const PRO_KEEPS_UP: f64 = PRO_CLICK * PRO_CLICK_SIZE;
+
+/// What his ceiling holds on draft day that he has yet to earn, on
+/// `pro_year`'s scale, about 2.6 of overall: it comes off once, in his first
+/// season, never below what he can do already. College settled all of it
+/// before. It keeps the league as good as it was, since the men who rise stay
+/// and the men who fall leave. Taken a little every year instead, the usual
+/// man was past his best two years early.
+const PRO_EARNS: f64 = 2.5;
 
 /// A pro's year moves him in full through his first four seasons, then a
 /// quarter less with each: he settles into what he is. Without it receivers of
@@ -775,6 +782,8 @@ struct ProYear {
     clicked: bool,
     /// How much of it he still takes in (`PRO_SETTLED`).
     takes: f64,
+    /// What comes off his ceiling for him to earn (`PRO_EARNS`).
+    to_earn: f64,
 }
 
 /// A pro's year in a standard career. It moves his craft and his reads both
@@ -789,7 +798,14 @@ fn pro_year(p: &Player, ctx: &SeasonContext, takes: f64, situation: f64) -> ProY
     let seasons = p.history.iter().filter(|h| h.level == Level::NFL).count();
     let click = (0..=seasons as u32).zip(PRO_CLICK_COMES).map(|(ago, share)| pro_click(p, p.age - ago) * share).sum();
     let takes = PRO_SETTLED.same_powi(seasons.saturating_sub(PRO_LEARNS) as i32);
-    ProYear { own, luck: r.normal(0.0, PRO_LUCK), click, clicked: pro_click(p, p.age) > 0.0, takes }
+    ProYear {
+        own,
+        luck: r.normal(0.0, PRO_LUCK),
+        click,
+        clicked: pro_click(p, p.age) > 0.0,
+        takes,
+        to_earn: if seasons == 0 { PRO_EARNS } else { 0.0 },
+    }
 }
 
 /// What it is worth in all if the game slows down for him at this age, else 0:
@@ -1795,15 +1811,15 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         why.pro_luck = year.luck;
         why.pro_click = year.click;
         clicked = year.clicked && year.takes * craft_open(position, player.longevity, Attr::FootballIq, age) >= 0.5;
-        let by_craft = year.takes * USUAL_CRAFT / craft_share(position);
         for key in Attr::ALL {
             if key.fades_with_body() || unrelated(position, key, false) {
                 continue;
             }
-            let moved = (year.own + pro_knack(player, key) + year.luck + year.click)
-                * 1.7
-                * by_craft
-                * craft_open(position, player.longevity, key, age);
+            // An overall point's worth of this skill at his position.
+            let worth = 1.7 * USUAL_CRAFT / craft_share(position) * craft_open(position, player.longevity, key, age);
+            let (top, now) = (player.ceilings.get(key), player.attributes.get(key));
+            player.ceilings.set(key, (top - year.to_earn * worth).max(now.min(top)));
+            let moved = (year.own + pro_knack(player, key) + year.luck + year.click) * worth * year.takes;
             for (set, share) in [(&mut player.ceilings, 1.0), (&mut player.attributes, 0.8)] {
                 set.set(key, clamp(set.get(key) + moved * share, MIN_RATING, RATING_BOUND));
             }
