@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1526", date: "31 Dec", title: "First downs gain what real ones do, so FBS teams face fewer third and 10s",
+    notes: [
+      "First downs play like real ones: runs grind out 3 to 5 yards more often, and college teams find themselves in third and 10 less.",
+      "Runners fight through contact and fall forward instead of stopping dead when they are hit.",
+      "Blockers have to win their man to move him, so a better line shows on the field.",
+      "Tosses and jet sweeps take longer to reach the edge, so fast defenses can run them down.",
+      "College offenses throw more quick screens and run-pass options on first down.",
+      "The Data section's expected yards and completions are measured again on the new games.",
+    ],
+  },
+  {
     v: "0.2.1525", date: "31 Dec", title: "Let build, injuries and habits decide who lasts",
     notes: [
       "You can now see who will last. A player's build, his injuries and how he looks after himself help decide how long his body holds up, so a future iron man can be spotted early.",

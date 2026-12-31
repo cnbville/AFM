@@ -8,6 +8,16 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1526 (31 Dec, shipped): first downs gain what real ones do, so FBS teams face fewer third and 10s (PR #1764)
+**TLDR:** First downs play like real ones: runs grind out 3 to 5 yards more often, and college teams find themselves in third and 10 less.
+- Runners fight through contact and fall forward instead of stopping dead when they are hit. (PR #1764)
+- Blockers have to win their man to move him, so a better line shows on the field. (PR #1764)
+- Tosses and jet sweeps take longer to reach the edge, so fast defenses can run them down. (PR #1764)
+- College offenses throw more quick screens and run-pass options on first down. (PR #1764)
+- The Data section's expected yards and completions are measured again on the new games. (PR #1764)
+- Look at: your first-down runs in the 2D view, and how often you face third and long. (PR #1764)
+- Docs and tooling merged too, no game change: Who lasts: the full Open career world beside real careers (PR #1804).
+
 ## 0.2.1525 (31 Dec, shipped): let build, injuries and habits decide who lasts (PR #1782)
 **TLDR:** You can now see who will last. A player's build, his injuries and how he looks after himself help decide how long his body holds up, so a future iron man can be spotted early.
 - A new card on the player page, "How long he'll last", tells you what your doctors, your strength coach, his record and his build say. (PR #1782)
