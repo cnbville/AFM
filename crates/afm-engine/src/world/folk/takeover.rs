@@ -1676,7 +1676,11 @@ fn one_by_one(w: &World, team: Team, phone: bool) -> Vec<(u64, String)> {
         .into_iter()
         .map(|i| {
             let p = &w.people[i];
-            let what = if voted.contains(&i) { "a captain" } else { "a leader in the room" };
+            let what = match (voted.contains(&i), super::captain::named_this_year(w, team)) {
+                (true, true) => "a captain",
+                (true, false) => "a captain last season",
+                _ => "a leader in the room",
+            };
             let title = if phone { format!("Calling {}, {what}", p.name) } else { format!("{}, {what}", p.name) };
             (ONE_LEADER | p.player.id as u64, title)
         })

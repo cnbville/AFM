@@ -4,6 +4,8 @@
 //! and the adviser and the team rules only name men who really skipped. On
 //! the tiny seat worlds, so the quick check runs it.
 
+mod school;
+
 use super::*;
 use crate::calendar::Weekday;
 use crate::player::PlayingTime;
@@ -79,7 +81,7 @@ fn spread(v: &[f64]) -> f64 {
 /// The same men on the same luck, with and without the record: the class as
 /// a whole has the same grades, and the men who skipped have the worse ones.
 /// The program is the typical one: its class rule is between firm and strict
-/// (`heed::TYPICAL_CLASS`), so the term runs once under each.
+/// (`heed::COLLEGE`), so the term runs once under each.
 #[test]
 fn his_usual_attendance_is_paid_for_once() {
     let (mut w, j, monday) = fall();
@@ -276,7 +278,7 @@ fn it_saves_with_him() {
 }
 
 /// Under team rules a missed class or study hall comes from the record of
-/// the week before; everything else as before, and high schools too.
+/// the week before, in college and in high school; everything else as before.
 #[test]
 fn the_class_report_reads_the_record() {
     use crate::calendar::Level;
@@ -299,7 +301,8 @@ fn the_class_report_reads_the_record() {
     let hall = kinds(0, 0b1, Level::College);
     assert!(of(&hall, RuleKind::StudyHall) > 60 && of(&hall, RuleKind::Class) == 0);
     let high = kinds(0, 0, Level::HighSchool);
-    assert!([RuleKind::Class, RuleKind::StudyHall, RuleKind::Curfew].iter().all(|k| of(&high, *k) >= 33));
+    assert_eq!(of(&high, RuleKind::Curfew), 100);
+    assert!(of(&kinds(0b11, 0, Level::HighSchool), RuleKind::Class) > 80);
     // Only class in the book, and he was there: nothing broken.
     assert_eq!(which(&w.people[i], Level::College, &book[..2], d.add(70), 0.5), None);
 }
@@ -664,4 +667,188 @@ fn an_older_record_loads() {
     v.as_object_mut().unwrap().retain(|k, _| k != "help" && k != "owes");
     let old: Going = serde_json::from_value(v).unwrap();
     assert_eq!(old, Going { help: 0.0, owes: false, ..g });
+}
+
+/// A summer school from its first Monday to fall camp's grades, his word on
+/// it given in May: how many signed up for each session, the hours and the
+/// grade points the summer put on their transcripts, and how each word ended.
+fn summer_of(w: &mut World, who: &[usize], how: Option<Effort>) -> ([usize; 2], f64, f64, [usize; 3]) {
+    let year = w.year;
+    w.training.words.clear();
+    let term = grades::Term {
+        season: (year - 1) as i16,
+        kind: TermKind::Spring,
+        took: 15,
+        passed: 15,
+        year: 27,
+        total: 54,
+        first: 1,
+        ..Default::default()
+    };
+    for &i in who {
+        let q = &mut w.people[i];
+        (q.class_of, q.cal.spring_ineligible, q.cal.going) = (year - 2, false, None);
+        let level = q.bg.gpa as f32;
+        q.cal.term = Some(grades::Term { gpa: level, cum: level, tried: 57, ..term });
+    }
+    w.today = Date::ymd(year, 5, 20);
+    for id in who.iter().map(|&i| w.people[i].player.id).collect::<Vec<_>>() {
+        if let Some(how) = how {
+            word::give(w, id, word::On::Summer, how).expect("your man");
+        }
+    }
+    let mut d = grades::session(year, 0).0;
+    while d <= grades::session(year, 1).1.add(7) {
+        w.today = d;
+        word::monday(w, d);
+        week(w, d);
+        d = d.add(7);
+    }
+    let mut signed = [0; 2];
+    for g in who.iter().filter_map(|&i| w.people[i].cal.going) {
+        (0..2).for_each(|k| signed[k] += usize::from(g.sessions & (1 << k) != 0));
+    }
+    w.today = d.add(2);
+    grades::summer(w);
+    let of = |f: &dyn Fn(&grades::Term) -> f64| {
+        mean(&who.iter().map(|&i| f(&w.people[i].cal.term.unwrap())).collect::<Vec<_>>())
+    };
+    let (hours, cum) = (of(&|t| f64::from(t.total) - 54.0), of(&|t| f64::from(t.cum)));
+    let mut ended = [0; 3];
+    for x in &w.training.words {
+        ended[match x.end.expect("over with the grades in").0 {
+            word::End::Kept => 0,
+            word::End::Partly => 1,
+            _ => 2,
+        }] += 1;
+    }
+    (signed, hours, cum, ended)
+}
+
+/// The gap of 2026-12-30: a man who agreed to summer school earned nothing.
+/// He takes a class in each session he signs up for, as far as he is a man
+/// who keeps his word, and the hours and grades are on his transcript; the
+/// men who gave no word are as they were.
+#[test]
+fn his_word_on_summer_school_earns_credits() {
+    let mut w = seat("college");
+    let j = mine(&w);
+    let team = men(&mut w, j, 600);
+    let mut hours = Vec::new();
+    for (x, how) in [(15.0, Effort::Owns), (10.0, Effort::Does), (5.0, Effort::Motions)] {
+        makeup_of(&mut w, &team, x);
+        let none = summer_of(&mut w, &team, None);
+        assert_eq!((none.0, none.1), ([0, 0], 0.0));
+        assert!(team.iter().all(|&i| w.people[i].cal.term.unwrap().kind == TermKind::Spring));
+        let (signed, h, cum, ended) = summer_of(&mut w, &team, Some(how));
+        println!("work ethic {x}: signed {signed:?} of 600, {h:.2} hours, GPA {:.3} to {cum:.3}, {ended:?}", none.2);
+        assert!(cum > none.2 - 0.02);
+        hours.push(h);
+        for &i in &team {
+            let (t, g) = (w.people[i].cal.term.unwrap(), w.people[i].cal.going.unwrap());
+            let n = g.sessions.count_ones() as u8;
+            assert_eq!(t.kind == TermKind::Summer, n > 0);
+            assert_eq!(g.days, 20 * n);
+            if n > 0 {
+                assert_eq!((t.took, t.total), (3 * n, 54 + u16::from(t.passed)));
+                assert_eq!(t.year, 27, "the fall and spring hours are their own");
+            }
+        }
+    }
+    assert!(hours[0] > 5.7 && hours[1] > 5.0 && hours[2] < 4.0 && hours[2] > 0.5, "{hours:?}");
+}
+
+/// Agreed once the first session is on, only the second is left; after both
+/// it is next year's; a man in his last year has none left.
+#[test]
+fn summer_school_is_the_sessions_still_to_come() {
+    let mut w = seat("college");
+    let j = mine(&w);
+    let i = men(&mut w, j, 1)[0];
+    let id = w.people[i].player.id;
+    let year = w.year;
+    w.people[i].class_of = year - 2;
+    let (one, two) = (grades::session(year, 0), grades::session(year, 1));
+    assert_eq!(one.1.days_to(two.0), 3);
+    assert!(two.1.add(3) < w.dates.fall_camp, "the last sheet is in before the grades");
+    for (d, y, k) in
+        [(one.0.add(-1), year, 0), (one.0, year, 1), (two.0, year + 1, 0), (Date::ymd(year, 10, 1), year + 1, 0)]
+    {
+        assert_eq!(grades::next_summer(d), (y, k), "{d:?}");
+    }
+    w.today = one.0.add(3);
+    let said = word::give(&mut w, id, word::On::Summer, Effort::Owns).unwrap();
+    assert!(said.contains("1 class for 3 hours"), "{said}");
+    week(&mut w, one.0.add(7));
+    assert!(w.people[i].cal.going.is_none(), "the first session went on without him");
+    week(&mut w, two.0);
+    let g = w.people[i].cal.going.unwrap();
+    assert!(g.sessions & 1 == 0 && (g.days == 5) == (g.sessions == 2), "{g:?}");
+    // His university suspended him: he can't sign up and nobody blames him.
+    w.training.words.clear();
+    w.people[i].cal.going = None;
+    w.people[i].cal.term = Some(grades::Term { short: grades::SHORT_SUSPENDED, ..Default::default() });
+    w.today = Date::ymd(year, 5, 20);
+    word::give(&mut w, id, word::On::Summer, Effort::Owns).unwrap();
+    week(&mut w, one.0);
+    word::monday(&mut w, one.0.add(7));
+    assert_eq!(w.people[i].cal.going.unwrap().sessions, 0);
+    assert_eq!((w.training.words[0].weeks[0].due, w.training.words[0].pace()), (0, word::Pace::New));
+}
+
+/// A man who can't be made eligible by a summer still banks its hours, and
+/// one it can clear takes what he needs and more.
+#[test]
+fn a_man_out_for_the_fall_still_earns_the_hours() {
+    let mut w = seat("college");
+    let j = mine(&w);
+    let i = men(&mut w, j, 1)[0];
+    let season = w.year - 1;
+    let short = |w: &mut World, short: u8, total: u16| {
+        let q = &mut w.people[i];
+        q.class_of = season - 1;
+        q.cal.spring_ineligible = true;
+        q.cal.term = Some(grades::Term {
+            season: season as i16,
+            kind: TermKind::Spring,
+            took: 15,
+            passed: 15,
+            year: 24,
+            total,
+            first: 1,
+            cum: 3.0,
+            tried: 57,
+            short,
+            ..Default::default()
+        });
+        q.cal.going =
+            Some(Going { season: season as i16, kind: TermKind::Summer, days: 40, sessions: 0b11, ..Going::default() });
+        grades::summer(w);
+        (w.people[i].cal.term.unwrap(), w.people[i].cal.spring_ineligible)
+    };
+    let (t, out) = short(&mut w, grades::SHORT_TERM, 54);
+    assert_eq!((t.kind, t.took, out), (TermKind::Summer, 6, true));
+    assert_eq!(t.short & grades::SHORT_TERM, grades::SHORT_TERM);
+    let (t, _) = short(&mut w, grades::SHORT_PACE, 39);
+    assert_eq!((t.kind, t.took), (TermKind::Summer, 9), "the hours he was short");
+}
+
+/// A summer class before his first fall leaves him a first-term man.
+#[test]
+fn a_summer_before_his_first_fall_is_no_first_term() {
+    let mut w = seat("college");
+    let j = mine(&w);
+    let i = men(&mut w, j, 1)[0];
+    let year = w.year;
+    let q = &mut w.people[i];
+    q.class_of = year;
+    q.cal.term = None;
+    q.cal.going =
+        Some(Going { season: (year - 1) as i16, kind: TermKind::Summer, days: 40, sessions: 3, ..Going::default() });
+    grades::summer(&mut w);
+    let t = w.people[i].cal.term.unwrap();
+    assert_eq!((t.kind, t.first, t.took), (TermKind::Summer, 1, 6));
+    assert_eq!(t.total, u16::from(t.passed));
+    w.today = Date::ymd(year, 9, 1);
+    assert!(grades::first_term(&w, &w.people[i]));
 }

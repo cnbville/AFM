@@ -43,10 +43,15 @@
 //!   Nor does a coordinator's case or a coach's proposal: the week's plan
 //!   and the depth chart stay as they were, and they are yours to change.
 //!
+//! - so does an answer to what your staff brought you, said in your own
+//!   words ("yes, rest him"): the ear's card lists the answers the meeting
+//!   waits on (`your_call`).
+//!
 //! Which meetings hold a decision, which move is each meeting's own answer
 //! and the follow-up meeting on a ruling are Claude's calls, proposed, not
 //! confirmed.
 
+use super::your_call;
 use crate::world::World;
 use crate::world::folk::persona::Them;
 use crate::world::folk::persona::ear::Confirm;
@@ -356,6 +361,13 @@ pub const DEPTH: &str = "depth";
 /// meeting still offers, and only on the man the meeting is about. None
 /// leaves the move to run as it always has. Proposed, not confirmed.
 pub fn own_answer(s: &Scene, him: Them, c: &Confirm) -> Option<u32> {
+    // One of the meeting's own answers, given in your words (`your_call`).
+    if let Confirm::Action(a) = c
+        && a.key == your_call::CALL
+    {
+        let code = a.steps.first()?.1.get("code")?.as_u64()?;
+        return your_call::listed(s).into_iter().map(|p| p.code).find(|&k| u64::from(k) == code);
+    }
     let (coach, player) = (Them::Coach(s.a as usize), s.a as u32);
     let codes: &[u32] = match (s.kind, c) {
         (Kind::Firing, Confirm::Decision(Decision::CoachLetGo)) if him == coach => &[70],

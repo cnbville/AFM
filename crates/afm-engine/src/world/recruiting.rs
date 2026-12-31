@@ -11864,8 +11864,10 @@ fn release_held(w: &mut World, market: &mut PortalMarket) {
 
 /// How much of the yearly transfer flow an era had (T11 and part B 10;
 /// proposed, not confirmed): before the portal a transfer needed his
-/// school's release and sat a year, so about half as many moved; the first
-/// portal years about four in five. The one-time free transfer and NIL
+/// school's release, so about half as many looked round; the first portal
+/// years about four in five. The year he would sit is weighed man by man
+/// (`would_sit`), and with both FBS rosters hold 5.5% transfers in 2019 and
+/// 5.6% in 2020 (real 4.9% and 5.6%, `transfer_stock`). The one-time free transfer and NIL
 /// (2021) set the 2022 flow (NCAA: 2,918 FBS entrants). Revenue sharing,
 /// NIL and unlimited transfers took it to more than 4,900 FBS players in
 /// the 2025 cycle (ESPN, all players), about 1.68 times 2022. The world's

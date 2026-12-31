@@ -164,7 +164,7 @@ pub fn picture(w: &World, id: u32, opening: &[String]) -> Picture {
     // reasons each way.
     let captain = folk::person(w, id)
         .zip(folk::Team::seat(w))
-        .is_some_and(|(i, t)| afm_engine::world::folk::takeover::captains_of(w, t).contains(&i));
+        .is_some_and(|(i, t)| afm_engine::world::folk::captain::is_captain(w, t, i));
     if captain && !hand {
         sit.push("You're a captain: the room listens to you.".to_string());
     }
@@ -1072,7 +1072,8 @@ fn stand_in(frame: &Frame, line: &str) -> Value {
     let more = frame.own_work && low.contains("film");
     // "Promise me you'll work on your upper body", "you'll go to class": he
     // says yes to it.
-    let sworn = low.contains("promise") && ["work on", "class", "tutor", "study hall"].iter().any(|x| low.contains(x));
+    let sworn = low.contains("promise")
+        && ["work on", "class", "tutor", "study hall", "summer school"].iter().any(|x| low.contains(x));
     let v = json!({
         "line": if decision.is_null() { "Yes, Coach. I hear you." } else { "Alright, Coach. I'm staying." },
         "note": "He talked straight with me.",
