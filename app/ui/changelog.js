@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1530", date: "31 Dec", title: "Gen 2: clubs stop drifting to three safeties, and undrafted rookies earn every place and 2 more",
+    notes: [
+      "In Open development careers, NFL teams hold on to good veterans the way real teams do.",
+      "Teams offer good players past 30 a fair new contract instead of letting them walk.",
+      "Far fewer starters of 30 and older leave for another team.",
+      "Free agents ask for what teams would really pay, so more of them sign in the spring.",
+      "Standard careers play as before.",
+      "A suspension now starts on the day of the first game you miss, so the week before it is still yours.",
+    ],
+  },
+  {
     v: "0.2.1527", date: "31 Dec", title: "Block roster moves while you're suspended",
     notes: [
       "A suspension now keeps you off roster moves, and your staff looks after what can't wait until you're back.",
