@@ -38,6 +38,8 @@ Six national classes (250,000 boys each) in each kind of career, read the same w
 
 **What the first full world showed.** Men of 32 and older fell by about a quarter in a played world (547 of the best-read men against 704 and 739 before), though the classes had held. The rule counted every "major" injury, which in the game is any of eight weeks or more. The real study counted a season a man lost, 45% of its games. In a class the two are the same. In a played world a broken bone in December is major and costs three games, so pros of 27 carried 0.61 of them against the 0.25 the rule expected, and every body gave out half a year early. Now the game counts lost seasons as the real study does. Read that way a season adds 0.087 lost seasons a man in a played world and 0.087 in today's NFL (2016 to 2024), so the injuries themselves were right. The usual man of 27 has lost 0.33 seasons in the NFL and a few in college, so the rule reads a man beside 0.4.
 
+**Two older checks read the wrong men.** The one on how backs age follows generated boys, lighter than pro backs, so their bodies last longer now; they stand in for the usual pro too, and it holds at its old limits. The one on when quarterbacks peak read a single class with 16 of them, which swings by a year and a half; read on all 32 classes they peak at 27.3 on the old rules and the new.
+
 ## Classes after
 
 24 national classes of 250,000 boys each, the old rules beside the new, the same boys' luck.
@@ -67,13 +69,13 @@ In Open careers an injury and weight cost what they cost real men. In standard c
 
 A small world (seed 907, the whole NFL, every NFL game played) for nine seasons twice from the same morning, on the old rules and the new.
 
-| Standard career, last five seasons | Old | New |
-| --- | --- | --- |
-| Snaps in 100 taken by men of 31 and older | 13.0 | 13.0 |
-| By men of 28 to 30 | 30.5 | 30.5 |
-| By men of 24 and younger | 18.1 | 18.5 |
-| Men of 30 and 31 in the league, last season | 283 | 296 |
-| Men of 32 and older | 234 | 237 |
+| Last five seasons | Standard, old | Standard, new | Open, old | Open, new |
+| --- | --- | --- | --- | --- |
+| Snaps in 100 taken by men of 31 and older | 13.0 | 13.0 | 13.2 | 13.3 |
+| By men of 28 to 30 | 30.5 | 30.5 | 26.1 | 25.8 |
+| By men of 24 and younger | 18.1 | 18.5 | 22.0 | 22.1 |
+| Men of 30 and 31 in the league, last season | 283 | 296 | 152 | 154 |
+| Men of 32 and older | 234 | 237 | 150 | 148 |
 
 Position by position the two differ by up to 3 points, as two worlds of the same rules do. Men of 27 have lost 0.40 to 0.46 seasons there, the 0.4 the rule expects.
 

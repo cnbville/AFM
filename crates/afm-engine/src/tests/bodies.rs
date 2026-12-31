@@ -111,7 +111,10 @@ fn backs_age_as_real_ones_do_and_the_rare_bodies_last() {
         .into_iter()
         .map(|mut p| {
             let (mut best, mut by, mut lasts) = (0.0f64, Vec::new(), 0.0);
+            let luck = p.longevity;
             while p.age < 33 {
+                // Most of these boys never weigh what a pro back does.
+                crate::lasting::stand_in(&mut p, luck);
                 let level = match p.age {
                     ..18 => Level::HS,
                     18..22 => Level::FBS,
@@ -156,6 +159,7 @@ fn backs_age_as_real_ones_do_and_the_rare_bodies_last() {
     let mut lasts: Vec<f64> = men.iter().map(|m| m.0).collect();
     lasts.sort_by(|a, b| b.same_cmp(a));
     let bar = lasts[men.len() / 15];
+    println!("the rare body lasts {bar:.2} years, the usual one {:.2}", mean(&lasts));
     assert!(bar > mean(&lasts) + 1.7, "{bar:.2} years beside {:.2}", mean(&lasts));
     let rare = |l: f64| l > bar;
     let kept = lost(31, &rare);
