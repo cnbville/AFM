@@ -118,7 +118,7 @@ fn the_flag_is_kept_in_files_and_old_files_keep_their_rule() {
         let bytes = rmp_serde::to_vec_named(&w.people[i]).unwrap();
         let has = bytes.windows(10).any(|b| b == b"designated");
         assert_eq!(has, k == 0, "the key only when designated");
-        let back: Person = rmp_serde::from_slice(&bytes).unwrap();
+        let back: Person = crate::save::from_bytes(&bytes).unwrap();
         assert_eq!(back.designated, k == 0);
         assert!(back.walk_on);
     }

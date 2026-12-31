@@ -124,7 +124,7 @@ fn half_a_week_of_contact_once_a_man_a_week() {
     assert_eq!(extra(&w), (0, true), "a check-in is half a week");
     // The half week owed saves and loads.
     let b = *bonds::bond(&w, m.id, you).unwrap();
-    let back: bonds::Bond = rmp_serde::from_slice(&rmp_serde::to_vec_named(&b).unwrap()).unwrap();
+    let back: bonds::Bond = crate::save::from_bytes(&rmp_serde::to_vec_named(&b).unwrap()).unwrap();
     assert_eq!(back, b);
     assert!(w.folk.checks.open.is_empty());
     // A second one the same week counts nothing more.

@@ -526,12 +526,13 @@ pub fn trait_good_high(k: usize) -> bool {
 }
 
 /// How far a trait's read lands on the worrying side (a good trait under 8,
-/// temper, ego or money over 12: about the file's two worst words), or None.
-/// The one rule for what your staff flagged: the worries you can ask him
+/// temper, ego or money from 12.5: where the file's words for it turn bad,
+/// `lines::trait_band`), or None. The one rule for what your staff flagged: the worries you can ask him
 /// about, the draft room's "What your staff noticed" and its character line.
 pub fn worry_depth(k: usize, centre: f64) -> Option<f64> {
-    let depth = if trait_good_high(k) { 8.0 - centre } else { centre - 12.0 };
-    (depth > 0.0).then_some(depth)
+    let (worry, depth) =
+        if trait_good_high(k) { (centre < 8.0, 8.0 - centre) } else { (centre >= 12.5, centre - 12.0) };
+    worry.then_some(depth)
 }
 
 /// One trait as a source tells it (live talks LT12): what he says on the

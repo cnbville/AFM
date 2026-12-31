@@ -27,6 +27,7 @@ pub mod bonds;
 pub mod boss;
 pub mod boss_moments;
 pub mod building;
+pub mod calm;
 pub mod captain;
 pub mod case;
 pub mod cast;
@@ -502,6 +503,9 @@ pub struct Folk {
     /// Your people log: everything the meetings, talks and reports told you.
     pub log: Vec<Entry>,
     pub promises: Vec<talks::Promise>,
+    /// What your staff took off your desk in your first month (`calm`).
+    #[serde(default)]
+    pub calm: calm::Calm,
     /// The plans you told your players (`plans`): no promise, but one you
     /// don't do costs you his trust.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -606,6 +610,8 @@ pub struct Folk {
     /// What high schoolers were last told for skipping class, by id
     /// (`classes::heed`): a college man's is on his own record.
     pub school_told: std::collections::BTreeMap<u32, crate::world::classes::heed::Told>,
+    /// High schoolers who owe class credit, by id (`classes::school::credit`).
+    pub school_credit: std::collections::BTreeMap<u32, crate::world::classes::school::credit::Credit>,
     /// Players you brought back early from an injury (P3), and when.
     pub rushed: Vec<(u32, Date)>,
     /// Bulletin-board material you handed a rival: who and when.
@@ -791,6 +797,8 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
                 backers::day(w, d);
                 takeover::day(w, d);
                 roster_call::day(w, d);
+                // Who plays hurt this week by his word to you.
+                crate::training::word::field::day(w, d);
                 scene::day(w, d);
                 // After the sweep: who asked to see you, an urgent ask a
                 // meeting that waits for you (`coming::day`).

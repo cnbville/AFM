@@ -139,7 +139,7 @@ fn league_request_collects_one_round_of_replies_at_the_next_local_section() {
         assert_eq!(s.bids.iter().filter(|b| b.club == club).count(), usize::from(club != me));
     }
     let packed = rmp_serde::to_vec_named(s).unwrap();
-    w.front_office.trades.shop = Some(rmp_serde::from_slice(&packed).unwrap());
+    w.front_office.trades.shop = Some(crate::save::from_bytes(&packed).unwrap());
     let start = crate::world::for_you::Start::new(&w);
     w.run_to(due.0, due.1 - 1);
     assert!(w.front_office.trades.shop.as_ref().unwrap().bids.iter().any(|b| b.state == finder::State::Waiting));

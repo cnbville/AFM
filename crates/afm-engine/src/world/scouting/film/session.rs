@@ -23,6 +23,7 @@ use crate::world::World;
 use crate::world::grade::skills::yours;
 use crate::world::scouting::file;
 use crate::world::scouting::readers::{self, COACH, Staff};
+use crate::world::scouting::usual::{self, Yard};
 use crate::world::season::{key_normal, key_uniform};
 use std::collections::HashSet;
 
@@ -194,9 +195,28 @@ pub struct Question {
     pub text: String,
     pub why: String,
     pub attrs: Vec<u8>,
-    /// The bar at our level for the skills in it; what a man is like has
-    /// none (`over_bar`).
-    pub bar: f32,
+    /// Whose starters set the bar for the skills in it (`usual::Yard`): our
+    /// level's. What a man is like has no bar (`over_bar`).
+    #[serde(default)]
+    pub yard: Option<Yard>,
+    /// What reports from before 31 December 2026 kept in its place: one
+    /// number for every position, which says the level (`Question::yard`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bar: Option<f32>,
+}
+
+impl Question {
+    /// Whose starters set the bar for the skills in it.
+    pub(crate) fn yard(&self) -> Yard {
+        self.yard.unwrap_or(match self.bar.unwrap_or(0.0) as i32 {
+            70.. => Yard::Nfl,
+            62.. => Yard::Fbs,
+            60.. => Yard::League(crate::world::pro::other::CFL),
+            57.. => Yard::Fcs,
+            50.. => Yard::Small,
+            _ => Yard::School,
+        })
+    }
 }
 
 /// One snap kept with a report, for the look-back (SK58).
@@ -355,32 +375,14 @@ pub fn notes(s: &Session, upto: usize) -> Vec<Note> {
 
 // --- Opening ----------------------------------------------------------------------------------
 
-/// The bar "at our level" for a question's attributes (SK47): an NFL
-/// starter's, an FBS starter's, and so on down.
-pub fn bar(w: &World) -> f32 {
-    use crate::world::data::Division;
-    match readers::seat_staff(w) {
-        Some(Staff::Club(_)) => 70.0,
-        // A CFL starter's level (SK77).
-        Some(Staff::League(_)) => 60.0,
-        Some(Staff::Program(p)) => match w.programs[p].division {
-            Division::FBS => 62.0,
-            Division::FCS => 57.0,
-            _ => 52.0,
-        },
-        Some(Staff::School(_)) => 46.0,
-        None => 60.0,
-    }
-}
-
 /// How far a man clears a question's bar, in rating points, the mean over
-/// its ratings: a skill over our level's bar, what a man is like (effort,
-/// nerve, discipline) over the usual man as good as he is (`usual::usual`),
-/// as the tape's lines read it.
+/// its ratings: a skill over the usual starter at his position at our level,
+/// what a man is like (effort, nerve, discipline) over the usual man as good
+/// as he is (`usual::clears`), as the tape's lines read them.
 pub(crate) fn over_bar(w: &World, i: usize, q: &Question, rating: impl Fn(Attr) -> f64) -> f64 {
     let p = &w.people[i];
-    let now = p.player.overall();
-    let over = |a: Attr| rating(a) - super::super::usual::usual(w, p, now, a).unwrap_or(q.bar as f64);
+    let (now, yard) = (p.player.overall(), q.yard());
+    let over = |a: Attr| usual::clears(w, yard, p, now, a, rating(a));
     q.attrs.iter().map(|&a| over(Attr::ALL[a as usize])).sum::<f64>() / q.attrs.len().max(1) as f64
 }
 
@@ -416,13 +418,14 @@ pub fn questions(w: &World, id: u32) -> Vec<Question> {
         }
         s
     };
-    let b = bar(w);
+    let yard = usual::ours(w);
     let make = |a: &words::Ask, why: String| Question {
         key: a.key.into(),
         text: a.text.into(),
         why,
         attrs: a.attrs.iter().map(|x| x.index() as u8).collect(),
-        bar: b,
+        yard,
+        bar: None,
     };
     // How far your read sits above your eye's floor there: what more of
     // his tape can still teach you (minor bug 352: each trait has its own
@@ -846,7 +849,8 @@ pub fn open_team(
             text: format!("What are {name} running when it matters?"),
             why: "Their habits on the downs that decide games.".into(),
             attrs: Vec::new(),
-            bar: 0.0,
+            yard: None,
+            bar: None,
         }),
         games,
         snaps,

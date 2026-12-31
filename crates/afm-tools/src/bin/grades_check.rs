@@ -3,7 +3,8 @@
 //! and last term's grades on the morning the world stops, the players the
 //! academic report lists for each FBS roster and why, the term checks'
 //! yearly counts against the NCAA's eligibility rates, and the high
-//! schools' grades, days of class skipped and grade-outs.
+//! schools' grades, days of class skipped, credit lost for it and
+//! grade-outs.
 //! The last term on the record and the report's own rows come from
 //! `world::grades`.
 //! Usage: grades_check [scale] [history_years] [seed] [world file to write]
@@ -43,6 +44,7 @@ fn main() {
             usual(&w);
             going(&w);
             school(&w);
+            credit(&w);
             college(&w);
             terms(&w);
             yearly(&w);
@@ -78,6 +80,7 @@ fn main() {
     usual(&w);
     going(&w);
     school(&w);
+    credit(&w);
     college(&w);
     signing(&w);
     terms(&w);
@@ -282,6 +285,61 @@ fn school(w: &World) {
         sd(&last),
         w.folk.school_told.len()
     );
+}
+
+/// Credit lost for missing too much class (`classes::school::credit`): the
+/// year's counts beside the boys in high school, and who owes credit today
+/// by class and by whose rule it is.
+fn credit(w: &World) {
+    use afm_engine::world::classes::school::{self, credit};
+    println!("\n## Class credit in high school");
+    println!(
+        "year | past the line | the committee let off | lost credit | won some back | sat a season's start | seniors not graduating on time"
+    );
+    for h in w.log_history.iter().chain(std::iter::once(&w.log)) {
+        println!(
+            "{} | {} | {} | {} | {} | {} | {}",
+            h.year,
+            h.hs_credit_over,
+            h.hs_credit_let,
+            h.hs_credit_lost,
+            h.hs_credit_back,
+            h.hs_credit_outs,
+            h.hs_not_graduated
+        );
+    }
+    // boys, a rule at his school, close to the line, past it, owes, classes
+    let mut t: BTreeMap<String, [f64; 6]> = BTreeMap::new();
+    for p in w.people.iter().filter(|p| p.stage == Stage::HighSchool) {
+        let code = school::code(w, p.hs).unwrap_or("");
+        let owed = credit::owed(w, p.player.id).map_or(0.0, |c| f64::from(c.owes()));
+        let letter = credit::look(w, p).map_or(0, |l| l.letter());
+        let row = [
+            1.0,
+            f64::from(u8::from(credit::rule(w, p.hs).is_some())),
+            f64::from(u8::from(letter == 1)),
+            f64::from(u8::from(letter == 2)),
+            f64::from(u8::from(owed > 0.0)),
+            owed,
+        ];
+        let state = if ["TX", "LA", "SC"].contains(&code) { code } else { "boards decide" };
+        for k in [format!("class of {}", p.class_of), format!("rule {state}")] {
+            t.entry(k).or_default().iter_mut().zip(row).for_each(|(a, b)| *a += b);
+        }
+    }
+    println!("who | boys | under a rule | close to the line | past it | owes credit | classes a boy who owes");
+    for (k, r) in &t {
+        let pct = |x: f64| 100.0 * x / r[0];
+        println!(
+            "{k} | {:.0} | {:.0}% | {:.2}% | {:.2}% | {:.2}% | {:.1}",
+            r[0],
+            pct(r[1]),
+            pct(r[2]),
+            pct(r[3]),
+            pct(r[4]),
+            r[5] / r[4].max(1.0)
+        );
+    }
 }
 
 /// The Academic Progress Rate (`world::apr`): each closed year's points by
