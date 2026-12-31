@@ -7,7 +7,8 @@
 //!   One course a session.
 //! - **What he takes** (`pick`): the core class he failed (his state's
 //!   August grade check reads the same spring, `hs_year::failed_spring`),
-//!   then a low mark he can raise, then a course he'd have in the fall. The
+//!   then a class he lost credit for by missing it (`school::credit`), then
+//!   a low mark he can raise, then a course he'd have in the fall. The
 //!   better grade counts, as the NCAA and most schools read a repeat, and it
 //!   moves his GPA by one course among all he has done.
 //! - **Whether he signs up and goes is the boy** (`training::word`, and
@@ -123,6 +124,8 @@ pub enum What {
     Failed(u8),
     /// One he passed with a low mark.
     Raise(u8),
+    /// One he lost credit for by missing too much of it.
+    Lost,
     /// One he'd have taken in the fall.
     New,
     /// The core course a signee still needs.
@@ -159,6 +162,7 @@ impl Course {
         match self.what {
             What::Failed(k) => format!("the {} class he failed as a {}", of(k).0, of(k).1),
             What::Raise(k) => format!("a {} class he had a {} in as a {}", of(k).0, letter(self.old), of(k).1),
+            What::Lost => "a class he lost credit for".into(),
             What::New => "a class he'd have in the fall".into(),
             What::Core => "the core course he still needs".into(),
         }
@@ -291,6 +295,9 @@ pub(crate) fn pick(w: &World, i: usize, y: i32) -> (What, f64) {
     {
         return (What::Failed(k), 0.0);
     }
+    if school::credit::owed(w, id).is_some() {
+        return (What::Lost, 0.0);
+    }
     match lowest(0) {
         Some((k, m)) if m < FAIL_UNDER => (What::Failed(k), 0.0),
         Some((k, m)) if m < RAISE => (What::Raise(k), m),
@@ -324,7 +331,7 @@ fn grade(w: &mut World, i: usize, y: i32, c: Course) -> Course {
     let level = p.bg.gpa;
     let lift = match c.what {
         What::Core => SUMMER_LIFT,
-        What::New => EARLY,
+        What::New | What::Lost => EARLY,
         What::Failed(k) => (mark(w, p, k).min(FAILED) - level) / 2.0 - HARD,
         What::Raise(_) => (f64::from(c.old) - level) / 2.0 + AGAIN,
     };
@@ -334,7 +341,9 @@ fn grade(w: &mut World, i: usize, y: i32, c: Course) -> Course {
     let n = f64::from(done(p, y));
     let p = &mut w.people[i];
     match c.what {
-        What::Core => {}
+        // The class itself is on his transcript already: he is after the
+        // credit.
+        What::Core | What::Lost => {}
         // One he walked away from never goes on his transcript.
         What::New if missed > MAY_MISS => {}
         What::New => p.bg.gpa = (level * n + new) / (n + 1.0),
@@ -367,11 +376,15 @@ fn over(w: &mut World, d: Date) {
         if let (true, What::Failed(k) | What::Raise(k)) = (c.passed(), c.what) {
             s.again |= 1 << k;
         }
+        let regained = c.passed() && c.what == What::Lost;
         if let Some(h) = s.hold.as_mut() {
             let got = s.courses.iter().filter(|c| c.passed()).count() as u8;
             if last || got >= h.needs {
                 h.back = Some(d);
             }
+        }
+        if regained {
+            school::credit::regain(w, id);
         }
     }
 }

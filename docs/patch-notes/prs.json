@@ -9365,6 +9365,21 @@
   "title": "A new NFL expansion club starts with a normal cap; report on starters signed in March",
   "tldr": "A new NFL expansion club now starts with a normal salary cap."
  },
+ "1744": {
+  "auto": false,
+  "bullets": [
+   "A club plays the man it took in the first three rounds for what it drafted him to be, until his snaps show what he is.",
+   "First-round picks who used to sit and never develop now get the snaps they learn from.",
+   "Tackles, guards, centers, tight ends and corners learn most in their first pro years and slow down earlier.",
+   "Quarterbacks, receivers, safeties and the other positions age as they did.",
+   "Careers with standard development play exactly as before."
+  ],
+  "h": "86916a30b2d2",
+  "look": "your club's rookies on the depth chart in an Open development career.",
+  "players": true,
+  "title": "Open careers: high picks get time, and linemen, tight ends and corners age earlier",
+  "tldr": "In Open development careers, NFL clubs give their high draft picks a real chance to play, and older linemen, tight ends and corners make room for younger men the way they do in real life."
+ },
  "1745": {
   "auto": false,
   "bullets": [],
@@ -9418,6 +9433,20 @@
   "players": true,
   "title": "Make agreed summer school earn credits",
   "tldr": "Ask a college player to go to summer school and his yes now earns him real credits. Try it on someone behind on his hours."
+ },
+ "1749": {
+  "auto": false,
+  "bullets": [
+   "A junior's projected round no longer counts the players ahead of him who are going back to school.",
+   "More early entrants fill the draft, and more places open up on college rosters.",
+   "When a player leaves or stays, his notes give his own reason for that choice.",
+   "Careers with Gen 2 player development already worked this way and don't change."
+  ],
+  "h": "99e9021bec10",
+  "look": "the notes and projected rounds of your best juniors in December.",
+  "players": true,
+  "title": "Standard careers: juniors hear the draft round they would really go in",
+  "tldr": "In a standard career, good juniors now hear the draft round they would really go in, so more of them leave early for the NFL, as real ones do."
  },
  "1750": {
   "auto": false,
@@ -9488,6 +9517,106 @@
   "players": true,
   "title": "Name captains who play the season",
   "tldr": "Your team's captains are now men who play that season."
+ },
+ "1755": {
+  "auto": false,
+  "bullets": [
+   "An NFL player's pay for the year comes down and your cap space goes up.",
+   "Give him guaranteed money or incentives to get him to a yes.",
+   "A college player who agrees plays for less from the next 1 July, and you can hand that money to someone else.",
+   "Ask without a number and he names his own.",
+   "A player whose money is guaranteed, or who would get as much elsewhere, tells you no and why."
+  ],
+  "h": "ffbec447b5b2",
+  "look": "a one-on-one with an overpaid veteran, or a call to his agent.",
+  "players": true,
+  "title": "Pay cuts count",
+  "tldr": "Ask a player or a coach to take less money, and when he agrees his deal really changes. Try it on a veteran who makes more than he's worth."
+ },
+ "1758": {
+  "auto": false,
+  "bullets": [
+   "Every high school player has his own attendance each semester, on his state's real school year. Seniors skip the most.",
+   "Skipped days lower his grades, can fail him at the next grade check during the season, and can cost a senior his scholarship.",
+   "A firm class rule, a talk or a punishment gets most boys back to class. Boys who listen to you change more.",
+   "Teachers tell you about a skipped class only when it really happened.",
+   "It works the same for every other high school team, so a recruit's grades tell you more about him."
+  ],
+  "h": "bcd9b47b2274",
+  "look": "a high school player's School tab, and the class rule under Team rules.",
+  "players": true,
+  "title": "High schoolers' skipped classes count",
+  "tldr": "High school players who skip class now pay for it, in their grades, on Friday nights and at signing time. Your rules and your word can get them back in their seats."
+ },
+ "1759": {
+  "auto": false,
+  "bullets": [
+   "NFL clubs pay a man who works hard a little more, and one who coasts a little less.",
+   "A man's own team knows him best, so good workers are kept more often.",
+   "College staffs bid more for transfers with a good name in the building, and fight harder to keep their own.",
+   "Bad teams want hard workers most. A contender can carry a man who coasts.",
+   "Teams only know what people tell them, so they can be wrong."
+  ],
+  "h": "34c4e508bd0e",
+  "look": "free agency in March, and which of your hard workers other schools come after.",
+  "players": true,
+  "title": "Teams weigh how a man works in free agency, trades, recruiting and the portal",
+  "tldr": "Hard workers are worth more everywhere now. Clubs and college staffs ask around about how a man works before they pay him, trade for him or give him a scholarship."
+ },
+ "1761": {
+  "auto": false,
+  "bullets": [
+   "\"Some questions\" shows when your staff has a worry about him.",
+   "\"What your staff noticed\" lists real worries only, not ordinary traits.",
+   "\"No concerns\" means someone asked and nothing worrying turned up."
+  ],
+  "h": "b948c0771414",
+  "look": "the Medical tab of a prospect's file in the draft room.",
+  "players": true,
+  "title": "Draft room: the character line agrees with what your staff noticed",
+  "tldr": "A prospect's character line in the draft room now agrees with what your staff noticed about him."
+ },
+ "1763": {
+  "auto": false,
+  "bullets": [
+   "College teams vote about a week and a half before their first game. NFL teams vote in the week of theirs, once the roster is set.",
+   "Last season's captains who are back lead the room through camp.",
+   "A player badly hurt in camp is no longer voted captain.",
+   "Your calendar shows the day of the vote, and your inbox brings you the names.",
+   "If you promised a player he'd be a captain, he waits for the vote before he judges you."
+  ],
+  "h": "3c19a2d33853",
+  "look": "the captains on Home and the vote on your calendar during camp.",
+  "players": true,
+  "title": "Captains are voted once camp is behind them",
+  "tldr": "Teams vote for captains at the end of camp now, as real ones do, so your captains are men who will be there for the opener."
+ },
+ "1765": {
+  "auto": false,
+  "bullets": [
+   "The talk and the box you type in stay in view while you scroll the rest beside it.",
+   "What the talk stands at, and your ideas, sit next to the conversation.",
+   "Clicking a tab about him no longer jumps you back to the top."
+  ],
+  "h": "e466d2d205e4",
+  "look": "any one-on-one with the window made narrow.",
+  "players": true,
+  "title": "Live talk: keep it readable in narrow windows",
+  "tldr": "Live talks stay readable in a small window: the conversation keeps a wide column of its own."
+ },
+ "1771": {
+  "auto": false,
+  "bullets": [
+   "Pros no longer have boyhood lines about school, offers or recruiting on their file.",
+   "College families talk about his games, not his offers.",
+   "The \"Plays like a young...\" card shows the full name and team.",
+   "A comparison to a retired player no longer looks like a button."
+  ],
+  "h": "c6903a5d1105",
+  "look": "a free agent's scouting file, on the Character tab and the comparison card.",
+  "players": true,
+  "title": "Player files that fit the man",
+  "tldr": "A player's file now reads like the man in front of you, from high school kid to grown pro, and his comparison shows the whole name."
  },
  "318": {
   "auto": true,

@@ -1045,6 +1045,12 @@ pub fn report_line(w: &World, p: &Person) -> Option<String> {
                 let n = p.cal.hs_grade_out;
                 return Some(format!("missed {n} game{} for grades this season", if n == 1 { "" } else { "s" }));
             }
+            // Past what he may miss, or short of credit from before.
+            if let Some((words, _)) =
+                classes::school::credit::words(w, p).into_iter().rev().find(|x| x.1 == Some(false))
+            {
+                return Some(crate::text::lower_first(&words));
+            }
             let line = crate::training::seat::eligibility_line(crate::training::rules::Tier::High, None, 0, 0);
             let cut = classes::now(w, p)
                 .filter(|g| g.days >= 10 && classes::a_lot(p, g))
@@ -1103,6 +1109,9 @@ pub fn sheet(w: &World, p: &Person) -> Vec<SheetLine> {
         }
         for (words, ok) in crate::training::word::at_school(w, p.player.id) {
             add("His word to you", words, ok);
+        }
+        for (words, ok) in classes::school::credit::words(w, p) {
+            add("Class credit", words, ok);
         }
         return out;
     }

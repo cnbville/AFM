@@ -614,6 +614,8 @@ pub struct Folk {
     /// boys who went, and the signees who have to.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub school_summers: crate::world::classes::summers::Summers,
+    /// High schoolers who owe class credit, by id (`classes::school::credit`).
+    pub school_credit: std::collections::BTreeMap<u32, crate::world::classes::school::credit::Credit>,
     /// Players you brought back early from an injury (P3), and when.
     pub rushed: Vec<(u32, Date)>,
     /// Bulletin-board material you handed a rival: who and when.

@@ -4341,7 +4341,23 @@ fn hs_lines(results: &[afm_engine::game::GameResult]) {
     let pl = hs_real_sums(&lines["paired_games"]["losers"]);
     let band =
         |k: &str| both(hs_real_sums(&lines["by_margin"][k]["winners"]), hs_real_sums(&lines["by_margin"][k]["losers"]));
-    let real_rows = [pw, pl, band("8_or_less"), band("9_to_27"), band("28_plus"), both(pw, pl)];
+    let mut real_rows = [pw, pl, band("8_or_less"), band("9_to_27"), band("28_plus"), both(pw, pl)];
+    // Times sacked comes from the games whose defense was kept: MaxPreps'
+    // own totals read a defense nobody typed in as no sacks (`hs_sacks.json`;
+    // too few of them to part by margin).
+    let sacks: Value = serde_json::from_str(include_str!("../../../../data/real-world/hs_sacks.json")).unwrap();
+    let kept = |k: &str| sacks[k]["sacked"].as_f64().unwrap_or(f64::NAN);
+    let kept = [
+        kept("winners"),
+        kept("losers"),
+        f64::NAN,
+        f64::NAN,
+        f64::NAN,
+        kept("tackles_on_9_plays_in_10_and_losses_kept"),
+    ];
+    for (row, k) in real_rows.iter_mut().zip(kept) {
+        row[10] = k * row[13];
+    }
     type Metric = (&'static str, fn(&[f64; HS_LINE]) -> f64);
     let metrics: [Metric; 16] = [
         ("team games", |v| v[13]),
@@ -4369,7 +4385,11 @@ fn hs_lines(results: &[afm_engine::game::GameResult]) {
         let cells: Vec<String> = (0..6)
             .map(|c| {
                 let (e, r) = (m(&acc[c]), m(&real_rows[c]));
-                if name == "team games" { format!("{e:>7.0} {r:>7.0}") } else { format!("{e:>7.3} {r:>7.3}") }
+                match name {
+                    "team games" => format!("{e:>7.0} {r:>7.0}"),
+                    _ if r.is_nan() => format!("{e:>7.3} {:>7}", ""),
+                    _ => format!("{e:>7.3} {r:>7.3}"),
+                }
             })
             .collect();
         println!("{:<26} {}", name, cells.join(" "));

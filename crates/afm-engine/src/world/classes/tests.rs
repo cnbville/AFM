@@ -4,6 +4,7 @@
 //! and the adviser and the team rules only name men who really skipped. On
 //! the tiny seat worlds, so the quick check runs it.
 
+mod credit;
 mod school;
 mod summers;
 

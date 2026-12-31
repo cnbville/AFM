@@ -328,3 +328,27 @@ fn a_recruit_who_needs_it_says_yes() {
     println!("yes to summer school at a 2.0, 2.5 and 3.6: {yes:.2?}");
     assert!(yes[0] > yes[1] && yes[1] > yes[2] && yes[0] > 0.8 && yes[2] < 0.6, "{yes:?}");
 }
+
+/// A boy who lost credit for missing class takes that class in the summer
+/// and has the credit back when he passes it.
+#[test]
+fn he_wins_back_the_credit_he_lost() {
+    use school::credit::{self, Credit};
+    let (mut w, h) = spring("GA");
+    let y = w.year;
+    let team = boys(&mut w, h, 100, 2, 2.9);
+    for &i in &team {
+        w.folk.school_credit.insert(w.people[i].player.id, Credit::owing(1, 0));
+    }
+    let clear: Vec<usize> = team.iter().copied().filter(|&i| hs_year::failed_spring(&w, i, y) == 0).collect();
+    assert!(clear.iter().all(|&i| summers::pick(&w, i, y).0 == What::Lost));
+    sworn(&mut w, &clear, Effort::Owns);
+    // The first session's marks are in, and July's classes not yet.
+    summer(&mut w, Date::ymd(y, 7, 10));
+    let owes = |i: usize| credit::owed(&w, w.people[i].player.id).is_some();
+    let took = |i: usize| his(&w, i).iter().find(|c| c.what == What::Lost && c.mark.is_some());
+    let (won, not): (Vec<usize>, Vec<usize>) = clear.iter().partition(|&&i| took(i).is_some_and(|c| c.passed()));
+    println!("{} of {} won it back in summer school", won.len(), clear.len());
+    assert!(won.len() > 50 && won.iter().all(|&i| !owes(i)) && not.iter().all(|&i| owes(i)));
+    assert!(won.iter().all(|&i| w.people[i].bg.gpa == 2.9 || his(&w, i).len() > 1), "no second grade for it");
+}

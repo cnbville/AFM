@@ -28,9 +28,14 @@
 //!   eligibility check reads (`report_card`), and when the semester ends on
 //!   his transcript, one semester among those he has done (`finish`). A
 //!   senior's last one is on his final transcript (`qualify::certify`).
+//! - **And on his credits** (`credit`): past what his state or his school
+//!   board lets him miss, he gets no credit for the class unless he makes the
+//!   hours up.
 //!
 //! The school year is his state's (`anchors::hs_semester`). The sizes are
 //! Claude's, proposed, not confirmed.
+
+pub mod credit;
 
 use std::collections::HashMap;
 
@@ -149,6 +154,11 @@ impl School {
     pub(crate) fn set_over(&mut self, over: f32) {
         self.over = over;
     }
+
+    #[cfg(test)]
+    pub(crate) fn set_missed(&mut self, missed: u8) {
+        self.missed = missed;
+    }
 }
 
 /// A high school's state, for its school year.
@@ -217,6 +227,10 @@ pub(super) fn week(w: &mut World, monday: Date, homes: &HashMap<u32, f64>, held:
         let world: &World = w;
         world.people.par_iter().map(|p| heed::school_pull(world, &firm, p, monday)).collect()
     };
+    let rules: Vec<_> = (0..w.high_schools.len()).map(|h| credit::rule(w, h)).collect();
+    let now: Vec<Option<i16>> = open.iter().map(|t| t.as_ref().map(|t| term(t.season, t.kind))).collect();
+    credit::week(w, monday, &rules, &now, &pulls, homes);
+    let seed = w.options.seed;
     let week = (monday.0 as u64 & 0xFFFF) << 8;
     w.people.par_iter_mut().enumerate().for_each(|(i, p)| {
         if p.stage != Stage::HighSchool {
@@ -242,7 +256,8 @@ pub(super) fn week(w: &mut World, monday: Date, homes: &HashMap<u32, f64>, held:
         let id = p.player.id;
         let home = homes.get(&id).copied().unwrap_or(0.0);
         let held = held.binary_search(&id).is_ok();
-        let pull = pulls.get(i).copied().unwrap_or_default();
+        let mut pull = pulls.get(i).copied().unwrap_or_default();
+        pull.0 += credit::nudge(p, &r, rules[p.hs], seed);
         let usual = usual(p, t.season, t.kind);
         let class_day = chance(p, usual, home, held, pull.0, t.seed);
         let hall_day = chance(p, usual, home, held, pull.1, t.seed);

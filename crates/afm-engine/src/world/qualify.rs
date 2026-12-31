@@ -23,6 +23,11 @@
 //!   `classes::summers`): he stays home for the three weeks of his state's
 //!   summer school, goes or doesn't, and enrolls the Monday after. Before,
 //!   it was always taken, on paper, the day he arrived.
+//! - **Credit he lost for missing class** (`classes::school::credit`) leaves
+//!   him a core course short for every two semesters he hasn't won back, and
+//!   without his diploma. The staffs that want him have him win it back as
+//!   they do a class he fails; one course he can still take in the summer. With
+//!   more he can't enroll anywhere but at a junior college.
 //! - **His core GPA** may now sit across a line: an academic redshirt who
 //!   finishes strong plays as a freshman, a qualifier who slips sits his
 //!   first year, and one under the floor can't enroll.
@@ -34,6 +39,7 @@
 //! the junior colleges have nobody to certify him. Early enrollees finished
 //! their courses in December. Sizes proposed, not confirmed.
 
+use super::classes::school::credit;
 use super::classes::{self, summers};
 use super::data::Division;
 use super::grades::{self, HOURS};
@@ -68,6 +74,8 @@ pub(crate) struct Final {
     pub core: f64,
     /// Core courses he never made up.
     pub missing: u8,
+    /// Those of them he lost credit for by missing class.
+    pub owed: u8,
 }
 
 /// His transcript the day he graduates, before any summer course.
@@ -77,14 +85,17 @@ pub(crate) struct Before {
     /// His lowest mark of the last term's.
     low: f64,
     missing: u8,
+    /// Those of them he lost credit for by missing class.
+    owed: u8,
 }
 
-/// His final transcript at a division, `class` his class's year, with the
-/// summer course he needs taken and never missed. The draws are keyed on
-/// him, so his own stream does not move.
+/// His final transcript at a division, `class` his class's year and `owed`
+/// the courses he lost credit for and hasn't won back, with the summer
+/// course he needs taken and never missed. The draws are keyed on him, so
+/// his own stream does not move.
 #[cfg(test)]
-pub(crate) fn certify(p: &Person, d: Division, pursued: f64, class: i32, seed: u64) -> Final {
-    let b = before(p, d, pursued, class, seed);
+pub(crate) fn certify(p: &Person, d: Division, pursued: f64, owed: u8, class: i32, seed: u64) -> Final {
+    let b = before(p, d, pursued, owed, class, seed);
     let course = |k: u8| {
         let went = super::classes::Class::NONE;
         let seed = seed ^ 0x5E4A ^ u64::from(k) << 40;
@@ -96,7 +107,7 @@ pub(crate) fn certify(p: &Person, d: Division, pursued: f64, class: i32, seed: u
 }
 
 /// What he graduated with.
-fn before(p: &Person, d: Division, pursued: f64, class: i32, seed: u64) -> Before {
+fn before(p: &Person, d: Division, pursued: f64, owed: u8, class: i32, seed: u64) -> Before {
     let level = p.bg.gpa;
     // The staffs behind him and his counselor walk him to class: the
     // held-out man's half chance of quitting on it (`grades::HELD_LOST`).
@@ -107,9 +118,11 @@ fn before(p: &Person, d: Division, pursued: f64, class: i32, seed: u64) -> Befor
     let failed = LEFT - last.passed / HOURS;
     // The classes the staffs have him make up before he graduates.
     let made_up = (0..failed).filter(|_| rng.chance(work)).count() as u8;
-    let missing = failed - made_up;
+    // Credit he lost for missing class they have him win back the same way.
+    let owed = (0..owed.min(CORE as u8 - LEFT)).filter(|_| !rng.chance(work)).count() as u8;
+    let missing = failed - made_up + owed;
     let low = if made_up > 0 { MADE_UP } else { last.low };
-    let points = level * (CORE - LEFT as f64) + last.gpa * LEFT as f64 + made_up as f64 * MADE_UP;
+    let points = level * (CORE - f64::from(LEFT + owed)) + last.gpa * LEFT as f64 + made_up as f64 * MADE_UP;
     let mut core = points / (CORE - missing as f64);
     // Close to a line, the staffs that want him get him over it with his
     // spring's work.
@@ -119,7 +132,7 @@ fn before(p: &Person, d: Division, pursued: f64, class: i32, seed: u64) -> Befor
             core = up;
         }
     }
-    Before { core, low, missing }
+    Before { core, low, missing, owed }
 }
 
 /// How a core GPA reads at a division.
@@ -127,12 +140,18 @@ fn tier(p: &Person, d: Division, class: i32, core: f64) -> Eligibility {
     ncaa_tier(d, eligibility_gpa(core, p.cal.test_score, class))
 }
 
+/// Whether a course he is short of keeps him out: the NAIA and Division III
+/// count none, but a man needs his diploma.
+fn counted(d: Division, b: &Before) -> bool {
+    b.owed > 0 || !matches!(d, Division::NAIA | Division::D3)
+}
+
 /// The core courses worth taking after he graduates: the ones he is short
 /// of, as many as his division counts, or one more where it can still lift
 /// him over a line.
 fn needs(p: &Person, d: Division, class: i32, b: &Before) -> u8 {
     let read = |g: f64| tier(p, d, class, g);
-    let short = if d == Division::NAIA { 0 } else { b.missing };
+    let short = if counted(d, b) { b.missing } else { 0 };
     let may = if d == Division::D2 { 2 } else { 1 };
     match short {
         0 if read(b.core) == Eligibility::Qualifier || read(b.core + ONE_MORE) == read(b.core) => 0,
@@ -155,20 +174,31 @@ fn after(p: &Person, d: Division, class: i32, b: &Before, marks: &[f64]) -> Fina
             core += (m - b.low).max(0.0) / CORE;
         }
     }
-    let short = missing > 0 && d != Division::NAIA;
-    Final { tier: if short { Eligibility::NonQualifier } else { tier(p, d, class, core) }, core, missing }
+    let short = missing > 0 && counted(d, b);
+    let tier = if short { Eligibility::NonQualifier } else { tier(p, d, class, core) };
+    Final { tier, core, missing, owed: b.owed }
+}
+
+/// The seed of a class's final transcripts.
+fn seed_of(w: &World, p: &Person) -> u64 {
+    w.options.seed as u64 ^ ((p.class_of as u64) << 32) ^ (0x4F1A << 20)
 }
 
 /// Reads a signee's transcript at his school: None for one nobody certifies.
-fn read(w: &World, i: usize) -> Option<(Division, u64, Before)> {
+/// His last semester is closed first (`credit::graduation`).
+fn read(w: &mut World, i: usize) -> Option<(Division, Before)> {
     let p = &w.people[i];
     let s = p.cal.signed.filter(|_| p.stage == Stage::HighSchool)?;
     let d = w.programs[s.program].division;
-    if s.early_enrollee || matches!(d, Division::D3 | Division::JUCO) {
+    if s.early_enrollee || d == Division::JUCO {
         return None;
     }
-    let seed = w.options.seed as u64 ^ ((p.class_of as u64) << 32) ^ (0x4F1A << 20);
-    Some((d, seed, before(p, d, recruiting::pursued(&w.programs, p), p.class_of, seed)))
+    let owed = credit::graduation(w, i);
+    if d == Division::D3 && owed == 0 {
+        return None;
+    }
+    let p = &w.people[i];
+    Some((d, before(p, d, recruiting::pursued(&w.programs, p), owed, p.class_of, seed_of(w, p))))
 }
 
 /// The signees who have just finished school and still need a core course to
@@ -181,7 +211,8 @@ pub(crate) fn hold(w: &mut World, men: &[usize]) {
         if summers::held(w, p).is_some() || !summers::in_time(w, p) {
             continue;
         }
-        let Some((d, _, b)) = read(w, i) else { continue };
+        let Some((d, b)) = read(w, i) else { continue };
+        let p = &w.people[i];
         let n = needs(p, d, p.class_of, &b);
         if n == 0 {
             continue;
@@ -193,6 +224,7 @@ pub(crate) fn hold(w: &mut World, men: &[usize]) {
             continue;
         }
         let short = match b.missing {
+            _ if b.owed > 0 => "a course short of his diploma after the credit he lost for missing class".into(),
             0 => format!("with a {:.2} core GPA, short of the NCAA's line", b.core),
             1 => "a core course short of the NCAA's 16".into(),
             n => format!("{n} core courses short of the NCAA's 16"),
@@ -227,13 +259,15 @@ pub(crate) fn final_transcripts(w: &mut World, men: &[usize]) {
     for &i in men {
         let p = &w.people[i];
         let Some(s) = p.cal.signed.filter(|_| p.stage == Stage::HighSchool) else { continue };
-        let prog = &w.programs[s.program];
-        let Some((d, seed, now)) = read(w, i) else { continue };
+        let (d, seed) = (w.programs[s.program].division, seed_of(w, p));
         let (b, marks) = match summers::held(w, p) {
             Some(h) => (h.before, summers::marks(w, p)),
-            None => (now, Vec::new()),
+            None => match read(w, i) {
+                Some((_, b)) => (b, Vec::new()),
+                None => continue,
+            },
         };
-        let end = after(p, d, p.class_of, &b, &marks);
+        let end = after(&w.people[i], d, w.people[i].class_of, &b, &marks);
         // His high school class is no college term's.
         w.people[i].cal.going = None;
         let p = &w.people[i];
@@ -246,7 +280,7 @@ pub(crate) fn final_transcripts(w: &mut World, men: &[usize]) {
         let age = p.row_age();
         let core = end.core;
         let told = stars >= 4 || w.seat_program(s.program);
-        let link = prog.real_name.clone();
+        let link = w.programs[s.program].real_name.clone();
         let mut post = |text: String, loud: bool| {
             if told {
                 let l = if loud { Loudness::Medium } else { Loudness::Small };
@@ -288,6 +322,10 @@ pub(crate) fn final_transcripts(w: &mut World, men: &[usize]) {
             Eligibility::NonQualifier => {
                 w.log.signees_not_qualified += 1;
                 let why = match end.missing {
+                    n if n > 0 && end.owed > 0 => format!(
+                        "no diploma, {} short after the credit he lost for missing class",
+                        if n == 1 { "a course".to_string() } else { format!("{n} courses") }
+                    ),
                     0 => format!("a {core:.2} core GPA, under the NCAA's line"),
                     1 => "a core course short of the NCAA's 16".to_string(),
                     n => format!("{n} core courses short of the NCAA's 16"),

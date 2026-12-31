@@ -17,6 +17,28 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1491", date: "31 Dec", title: "Standard careers: juniors hear the draft round they would really go in and 2 more",
+    notes: [
+      "Hard workers are worth more everywhere now. Clubs and college staffs ask around about how a man works before they pay him, trade for him or give him a scholarship.",
+      "NFL clubs pay a man who works hard a little more, and one who coasts a little less.",
+      "A man's own team knows him best, so good workers are kept more often.",
+      "College staffs bid more for transfers with a good name in the building, and fight harder to keep their own.",
+      "Bad teams want hard workers most. A contender can carry a man who coasts.",
+      "Teams only know what people tell them, so they can be wrong.",
+    ],
+  },
+  {
+    v: "0.2.1488", date: "31 Dec", title: "Pay cuts count and 5 more",
+    notes: [
+      "A prospect's character line in the draft room now agrees with what your staff noticed about him.",
+      "\"Some questions\" shows when your staff has a worry about him.",
+      "\"What your staff noticed\" lists real worries only, not ordinary traits.",
+      "\"No concerns\" means someone asked and nothing worrying turned up.",
+      "In Open development careers, NFL clubs give their high draft picks a real chance to play, and older linemen, tight ends and corners make room for younger men the way they do in real life.",
+      "A club plays the man it took in the first three rounds for what it drafted him to be, until his snaps show what he is.",
+    ],
+  },
+  {
     v: "0.2.1482", date: "31 Dec", title: "College and NFL red zones finish like real ones",
     notes: [
       "Red zones play like real ones: more drives stall near the goal, and field goals matter again.",
