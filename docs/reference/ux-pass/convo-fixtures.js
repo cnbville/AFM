@@ -104,7 +104,7 @@ const keon = {
       channel: "Phone call", minutes: { left: 3, of: 15 }, week: 10, lede: "Only you can talk to him until the window opens.",
       after: { 2: [{ k: "read", text: "Your read: the Jets number was air. Your cap people have the Jets at about $11M of room." }], 3: [{ k: "logged", badge: "Logged · your word, not in the contract", title: "He stays your X: lined up at X on most of his snaps, every game." }] },
       right: [{
-        k: "deal", title: "The deal on the table", cols: ["Your offer", "Ruiz's counter"],
+        k: "deal", title: "The deal on the table", cols: ["Your offer", "Their counter"],
         rows: [{ l: "Years", c: ["4", "4"] }, { l: "In all", c: ["$70M", "$74M"], hot: true }, { l: "A year", c: ["$17.5M", "$18.5M"], hot: true }, { l: "Guaranteed", c: ["$36M", "$42M"], hot: true }, { l: "Signing bonus", c: ["$20M", "$22M"], hot: true }, { l: "Incentives a year", c: ["$1M", "None"], hot: true }],
         text: "The gold rows are what's still between you.",
         chart: { type: "stack", label: "Your offer against the cap", legend: ["Bonus, spread", "Salary"], bars: [{ l: "2027", a: 9.8 * 0.4, b: 9.8 * 0.6, top: "$9.8M" }, { l: "2028", a: 7.5, b: 11.1, top: "$18.6M" }, { l: "2029", a: 7.5, b: 12.6, top: "$20.1M" }, { l: "2030", a: 7.5, b: 14, top: "$21.5M" }], note: "Cap room this year: $24.6M. The 90-catch incentive stays off this year's cap: he caught 81, so it's not likely to be earned." },

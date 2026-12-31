@@ -784,7 +784,7 @@ A typical season is about half that. The $50 cap stays. A Sonnet 5.5 ear would c
 | N5c | Staff, bosses, money | Coordinators, position coaches, scouts, the analyst, doctors, hiring and firing, the AD and owner, boosters, compliance | Opus |
 | N5d | Game day and the room | Speeches, the sideline, officials, captains, the council, team meetings | Opus |
 | N5e | Scouting and the draft | Prospects, sources, and whatever question 10 brings back | Opus |
-| N6 | Screens | The six agreed N0 boards, on N4's contract (the ear and voice cards, the ticket chain) | Sonnet |
+| N6 | Screens | The six agreed N0 boards, on N4's contract (the ear and voice cards, the ticket chain). Boards 3 and 5 (the deal table, what you can promise) were drawn but never filled until 2026-12-31 (`live_talk/persona/table.rs`) | Sonnet |
 | N7 | Checks | Labelled lines per facet, exploits, leaks, cost and time on Cain's Mac. Built 2026-11-15 (`live_talk/checks/ear/*.json`, `ear.rs`, `voice.rs`, `persona/n7_tests.rs`; how it works in `docs/reference/how-it-works/live-talks.md`, "lane N7"); its bars proposed, not confirmed; not yet run on the real model, which Cain's Mac does from Settings | Sonnet |
 | N8 | AI staffs on the same logic | Question 11. It changes every world, so it goes on the rebuild gate | Opus |
 

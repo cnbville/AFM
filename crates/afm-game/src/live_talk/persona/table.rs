@@ -15,7 +15,7 @@ use afm_engine::text::{self, upper_first};
 use afm_engine::world::World;
 use afm_engine::world::folk::parts::{Ctx, catalogue};
 use afm_engine::world::folk::persona::negotiate::{self, Facet, contract, trade};
-use afm_engine::world::folk::persona::talk::{across, channels, recruit, store};
+use afm_engine::world::folk::persona::talk::{across, recruit, store};
 use afm_engine::world::folk::persona::terms::{DealKind, Give, Offer, Request, money_words};
 use afm_engine::world::folk::persona::{Them, asks};
 use afm_engine::world::folk::scene::{Kind, Scene};
@@ -23,7 +23,6 @@ use afm_engine::world::folk::talks::Subject;
 use afm_engine::world::folk::usage::{self, MEASURES, Usage};
 use afm_engine::world::folk::{self as folk, Team, terms as season};
 use afm_engine::world::front_office::{deals, dollars, nfl};
-use afm_engine::world::pro::possessive;
 use serde_json::{Value, json};
 
 use super::talk::room_of;
@@ -61,10 +60,10 @@ pub fn deal(g: &Game, w: &World, s: &Scene) -> Option<Value> {
     let facet = negotiate::facet(w, s);
     let t = on_table(g, w, s, him);
     match facet {
-        Facet::Agent { client, .. } => contract_table(w, client, him, t),
-        Facet::Pro { i } if t.as_ref().is_some_and(is_contract) => contract_table(w, i, him, t),
-        Facet::Gm { club, .. } => trade_table(w, club, him, &t?),
-        _ => words_table(w, him, &t?),
+        Facet::Agent { client, .. } => contract_table(w, client, t),
+        Facet::Pro { i } if t.as_ref().is_some_and(is_contract) => contract_table(w, i, t),
+        Facet::Gm { club, .. } => trade_table(w, club, &t?),
+        _ => words_table(w, &t?),
     }
 }
 
@@ -101,7 +100,7 @@ fn on_table(g: &Game, w: &World, s: &Scene, him: Them) -> Option<Table> {
 
 // ---------- a pro's contract ----------
 
-fn contract_table(w: &World, i: usize, him: Them, t: Option<Table>) -> Option<Value> {
+fn contract_table(w: &World, i: usize, t: Option<Table>) -> Option<Value> {
     // What stands on the desk between you and his agent, from the boxes or
     // an earlier call: you know both sides of it.
     let desk = w.front_office.nfl.talk(w.people[i].player.id);
@@ -141,7 +140,7 @@ fn contract_table(w: &World, i: usize, him: Them, t: Option<Table>) -> Option<Va
     if let Some(o) = said.filter(|o| !o.terms.is_empty()) {
         put("Judged on", (Some(terms_words(&o.terms)), None));
     }
-    let mut v = drawn(w, him, &rows, mine.is_some(), his.is_some(), t.as_ref().map_or("", |t| t.next.as_str()));
+    let mut v = drawn(&rows, mine.is_some(), his.is_some(), t.as_ref().map_or("", |t| t.next.as_str()));
     if let Some(c) = mine.as_ref().and_then(|p| cap_chart(w, i, p)) {
         v["chart"] = c;
     }
@@ -178,7 +177,7 @@ fn cap_chart(w: &World, i: usize, p: &nfl::Proposal) -> Option<Value> {
 
 // ---------- a trade ----------
 
-fn trade_table(w: &World, club: usize, him: Them, t: &Table) -> Option<Value> {
+fn trade_table(w: &World, club: usize, t: &Table) -> Option<Value> {
     let p = trade::proposal(w, club, t.mine.as_ref()?)?;
     let man = |id: &u32| {
         folk::person(w, *id)
@@ -214,7 +213,7 @@ fn trade_table(w: &World, club: usize, him: Them, t: &Table) -> Option<Value> {
     } else if !t.says.is_empty() {
         put("Also wants", t.says.clone(), String::new(), true);
     }
-    let mut v = drawn(w, him, &rows, true, true, &t.next);
+    let mut v = drawn(&rows, true, true, &t.next);
     v["cols"] = json!(["You send", "You get"]);
     v["title"] = json!("The trade on the table");
     Some(v)
@@ -224,7 +223,7 @@ fn trade_table(w: &World, club: usize, him: Them, t: &Table) -> Option<Value> {
 
 /// A deal in words: a scholarship, NIL money, a staff contract, how you'll
 /// use him. Nothing to lay out without terms, or an answer to them.
-fn words_table(w: &World, him: Them, t: &Table) -> Option<Value> {
+fn words_table(w: &World, t: &Table) -> Option<Value> {
     let mine = t.mine.as_ref();
     let his = t.his.as_ref();
     let worth = |o: &Offer| !o.gives.is_empty() && (o.gives.len() + o.terms.len() > 1 || o.gives.iter().any(money));
@@ -274,7 +273,7 @@ fn words_table(w: &World, him: Them, t: &Table) -> Option<Value> {
     if rows.is_empty() {
         return None;
     }
-    Some(drawn(w, him, &rows, mine.is_some() || t.asked.is_some(), his.is_some() || !t.says.is_empty(), &t.next))
+    Some(drawn(&rows, mine.is_some() || t.asked.is_some(), his.is_some() || !t.says.is_empty(), &t.next))
 }
 
 fn money(g: &Give) -> bool {
@@ -325,9 +324,9 @@ fn terms_words(t: &[Usage]) -> String {
 
 /// The section as the page draws it. One side said nothing yet: its column
 /// is left out.
-fn drawn(w: &World, him: Them, rows: &[Row], mine: bool, his: bool, next: &str) -> Value {
-    let (a, b) = ("Your offer".to_string(), counter_title(w, him));
-    let cols: Vec<String> = [(mine, a), (his, b)].into_iter().filter(|x| x.0).map(|x| x.1).collect();
+fn drawn(rows: &[Row], mine: bool, his: bool, next: &str) -> Value {
+    let cols: Vec<&str> =
+        [(mine, "Your offer"), (his, "Their counter")].into_iter().filter(|x| x.0).map(|x| x.1).collect();
     let cells: Vec<Value> = rows
         .iter()
         .map(|r| {
@@ -343,18 +342,6 @@ fn drawn(w: &World, him: Them, rows: &[Row], mine: bool, his: bool, next: &str) 
         foot.push(next);
     }
     json!({ "k": "deal", "title": "The deal on the table", "cols": cols, "rows": cells, "text": foot.join(" ") })
-}
-
-/// "Ruiz's counter" (a family member's name is his son's, so theirs reads
-/// "Their counter").
-fn counter_title(w: &World, him: Them) -> String {
-    let name = folk::plain(&channels::name(w, him));
-    match name.split_whitespace().last() {
-        Some(last) if name.contains(' ') && last.starts_with(char::is_uppercase) => {
-            format!("{} counter", possessive(last))
-        }
-        _ => "Their counter".into(),
-    }
 }
 
 // ---------- what you can promise ----------
