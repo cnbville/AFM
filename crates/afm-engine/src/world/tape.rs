@@ -8,6 +8,7 @@ use crate::calendar::{Date, Level};
 use crate::game::GameStats;
 use crate::game::calling::Film;
 use crate::game::stats::PlayType;
+use crate::world::ten::field::Bench;
 
 use super::World;
 
@@ -592,29 +593,29 @@ impl World {
     }
 
     /// Your staff's film study (1-20), as the world builds it for your
-    /// games: the coordinators' eye and what the budget buys. Hidden; it
+    /// games: your staff's Preparation and what the budget buys. Hidden; it
     /// sizes how often your staff's tags are wrong in the opponent report.
     pub fn seat_film_study(&self) -> f64 {
         let Some((level, t)) = self.seat_team() else { return 10.0 };
-        let eye = |c: Option<usize>| c.and_then(|c| self.coaches.get(c)).map_or(9.0, |c| c.ability().scheme);
-        let v = match level {
+        match level {
             Level::College => {
                 let p = &self.programs[t];
-                0.35 * (eye(p.oc.or(p.head_coach)) + eye(p.dc.or(p.head_coach))) + 7.0 * super::capital::rooms::film(p)
+                let tier = super::staff::tier_of(p.division);
+                let rooms = super::capital::rooms::film(p) * super::departments::film_budget(self, t);
+                Bench { head: p.head_coach, oc: p.oc, dc: p.dc, tier }.film(self, 7.0 * rooms)
             }
             // The film rooms around the typical ones (Capital lane C6).
             Level::Nfl => {
                 let tm = &self.nfl[t];
-                0.35 * (eye(tm.oc.or(tm.head_coach)) + eye(tm.dc.or(tm.head_coach)))
-                    + 6.3
-                    + super::capital::nfl::film_lift(&self.capital, t)
+                Bench { head: tm.head_coach, oc: tm.oc, dc: tm.dc, tier: super::coach::CoachTier::Nfl }
+                    .film(self, 6.3 + super::capital::nfl::film_lift(&self.capital, t))
             }
             _ => {
                 let s = &self.high_schools[t];
-                0.7 * eye(s.coach) + 7.0 * s.resources + super::capital::hs::film_lift(self, t)
+                Bench { head: s.coach, oc: s.oc, dc: s.dc, tier: super::coach::CoachTier::HighSchool }
+                    .film(self, 7.0 * s.resources + super::capital::hs::film_lift(self, t))
             }
-        };
-        v.clamp(1.0, 20.0)
+        }
     }
 
     /// An opponent's tapes, newest first: this season's, and last

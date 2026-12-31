@@ -4,7 +4,9 @@
 use crate::same::Same;
 use crate::world::character::{self, Told};
 use crate::world::data::Division;
-use crate::world::pro::{market, trades};
+use crate::world::folk::roster_call;
+use crate::world::pro::{self, market, trades};
+use crate::world::scouting::{file, readers};
 use crate::world::{Stage, World};
 
 use super::legacy::seat;
@@ -159,6 +161,76 @@ fn a_recruits_work_counts_once() {
 }
 
 #[test]
+fn a_club_choosing_between_two_men_keeps_the_one_who_works() {
+    // The final cuts and the practice squad (2026-12-31).
+    let mut w = seat("nfl");
+    let (t, i) = pro(&w, 23..=25);
+    let score = |w: &World| pro::desk_scores(w, t).iter().find(|x| x.0 == i).map(|x| x.1);
+    let Some(_) = score(&w) else { panic!("he is on the club's list") };
+    works(&mut w, i, 4.0);
+    let (read, coasts, low) = (pro::grade(&w, t, i), score(&w).unwrap(), character::stays(&w, t, i));
+    works(&mut w, i, 19.0);
+    let (again, hard, high) = (pro::grade(&w, t, i), score(&w).unwrap(), character::stays(&w, t, i));
+    assert_eq!(read, again, "how he works moved the read of how he plays");
+    assert!(low < 0.0 && high > 0.0, "{low} {high}");
+    assert!((hard - coasts - (high - low)).abs() < 1e-9, "{coasts} to {hard}, {low} to {high}");
+    // It decides between men who are close: the whole way from a man who
+    // coasts to one who never leaves the building is a few points.
+    assert!(high - low < 9.0, "{:.1} points", high - low);
+    // A veteran on a deal that ends counts it for the season alone.
+    let year = w.year;
+    let c = w.people[i].pro.as_mut().unwrap();
+    c.ps_seasons = 3;
+    if let Some(k) = c.contract.as_mut() {
+        k.team = t;
+        k.years.retain(|y| y.year <= year);
+    }
+    assert_eq!(character::stays(&w, t, i), character::pro(&w, t, i, true));
+}
+
+#[test]
+fn a_college_staff_asks_less_of_a_man_who_works() {
+    let mut w = seat("scholarship");
+    let mine = w.seat.and_then(|s| s.program).unwrap();
+    let call = |w: &World, i: usize| {
+        roster_call::window_calls(w).into_iter().flat_map(|x| x.1).find(|c| c.i == i).expect("his staff's call")
+    };
+    let i = roster_call::window_calls(&w)
+        .into_iter()
+        .find(|x| x.0 != mine && w.programs[x.0].division == Division::FBS)
+        .and_then(|x| x.1.first().map(|c| c.i))
+        .expect("a man with a call");
+    works(&mut w, i, 3.0);
+    let coasts = call(&w, i);
+    works(&mut w, i, 19.0);
+    let hard = call(&w, i);
+    assert_eq!((coasts.now, coasts.last, coasts.good), (hard.now, hard.last, hard.good), "the read of him moved");
+    assert_eq!((coasts.place, coasts.line, coasts.unasked), (hard.place, hard.line, hard.unasked));
+    assert!(hard.bar < coasts.bar, "{} against {}", hard.bar, coasts.bar);
+    // Your own staff goes by your file: nothing until somebody has told you.
+    let ghost = w.programs[mine].roster.first().copied();
+    if let Some(k) = ghost {
+        let on = readers::read(&w, readers::Staff::Program(mine), w.people[k].player.id)
+            .is_some_and(|r| r.2.traits[file::WORK].seen);
+        let v = character::stays_at_college(&w, mine, &w.people[k], 2);
+        assert!(on || v == 0.0, "your staff heard something your file doesn't say: {v}");
+    }
+}
+
+#[test]
+fn a_clubs_coaches_dont_count_it_twice() {
+    // The front office counts his work itself, so the coaches' calls it hears
+    // are on his play alone.
+    let mut w = seat("nfl");
+    let (t, i) = pro(&w, 23..=25);
+    let bar = |w: &World| roster_call::club_calls(w, t).into_iter().find(|c| c.i == i).map(|c| (c.bar, c.mv));
+    works(&mut w, i, 3.0);
+    let coasts = bar(&w);
+    works(&mut w, i, 19.0);
+    assert_eq!(coasts, bar(&w));
+}
+
+#[test]
 fn the_draft_grade_never_asks() {
     // The combined grade of an Open career reads nothing hidden (D15): the
     // word on how a man works lives in the markets alone.
@@ -170,11 +242,24 @@ fn the_draft_grade_never_asks() {
             let path = e.path();
             if path.is_dir() {
                 open.push(path);
-            } else if std::fs::read_to_string(&path).is_ok_and(|s| s.contains("super::character::")) {
+            } else if std::fs::read_to_string(&path).is_ok_and(|s| s.contains("character::")) {
                 readers.push(e.file_name().into_string().unwrap());
             }
         }
     }
     readers.sort();
-    assert_eq!(readers, ["market.rs", "nil_bid.rs", "recruiting.rs", "trades.rs"]);
+    assert_eq!(
+        readers,
+        [
+            "market.rs",
+            "mod.rs",
+            "nil_bid.rs",
+            "recruiting.rs",
+            "roster.rs",
+            "roster_call.rs",
+            "squad.rs",
+            "trades.rs",
+            "under_limit.rs"
+        ]
+    );
 }

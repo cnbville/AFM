@@ -9,7 +9,9 @@ use super::fill_in::{club, starts};
 use crate::attributes::Attr;
 use crate::positions::Position;
 use crate::world::World;
+use crate::world::coach::CoachTier;
 use crate::world::pro::{self, ProSeason, games};
+use crate::world::ten::Attr as Ten;
 
 /// What the club holds him for.
 fn held(w: &World, t: usize, i: usize) -> f64 {
@@ -119,6 +121,10 @@ fn what_a_club_holds_its_men_for_decides_who_plays() {
     pro::order_depth(&mut w, t);
     assert!(!starts(&w, t, him), "nobody has seen him do it");
     let id = w.people[him].player.id;
+    // His head coach's system fits as many men as the usual one's: nobody
+    // plays above or below himself for it (`ten::field`).
+    let head = w.nfl[t].head_coach.unwrap();
+    w.coaches[head].ability.scheme = w.usual.head(CoachTier::Nfl, Ten::Scheme);
     let side = games::game_side(&w, t).unwrap();
     if let Some(p) = side.team.players.iter().find(|p| p.id == id) {
         assert!((p.impression - pro::held_for(&w, t, him)).abs() < 1e-9);
@@ -206,6 +212,8 @@ fn a_high_pick_plays_over_a_better_man_in_his_own_club() {
     pro::order_depth(&mut w, t);
     assert!(starts(&w, t, him), "its own plays");
     let id = w.people[him].player.id;
+    let head = w.nfl[t].head_coach.unwrap();
+    w.coaches[head].ability.scheme = w.usual.head(CoachTier::Nfl, Ten::Scheme);
     let side = games::game_side(&w, t).unwrap();
     let p = side.team.players.iter().find(|p| p.id == id).unwrap();
     assert!((p.impression - pro::held_for(&w, t, him)).abs() < 1e-9);

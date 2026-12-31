@@ -5,7 +5,9 @@
 //! market's own `claims`.
 
 use crate::calendar::{Date, Moment, Weekday, zone};
+use crate::same::Same;
 use crate::world::World;
+use crate::world::character;
 use crate::world::clock::hour;
 use crate::world::pro::{self, Status, market, money, squad};
 
@@ -514,6 +516,27 @@ pub fn staff_cut(w: &World, t: usize) -> (Vec<(usize, f64)>, Vec<usize>, Vec<usi
     let keep = pro::cut_scores(w, t);
     let (a, b, _) = pro::cut_split(w, t, &keep);
     (keep, a, b)
+}
+
+/// The men how they work in the week moves in your staff's cut, each with
+/// the reason in words: where the same cut without it would put them
+/// elsewhere (`character::stays`).
+pub fn by_work(w: &World, t: usize, keep: &[(usize, f64)]) -> Vec<(usize, &'static str)> {
+    let mut bare: Vec<(usize, f64)> = keep.iter().map(|&(i, s)| (i, s - character::stays(w, t, i))).collect();
+    bare.sort_by(|a, b| b.1.same_cmp(&a.1));
+    let (now, without) = (pro::cut_split(w, t, keep), pro::cut_split(w, t, &bare));
+    let place = |x: &(Vec<usize>, Vec<usize>, Vec<usize>), i: usize| match (x.0.contains(&i), x.1.contains(&i)) {
+        (true, _) => 2,
+        (_, true) => 1,
+        _ => 0,
+    };
+    keep.iter()
+        .filter_map(|&(i, _)| match place(&now, i).cmp(&place(&without, i)) {
+            std::cmp::Ordering::Greater => Some((i, "The way he works every day earns him the place.")),
+            std::cmp::Ordering::Less => Some((i, "Men who work harder took the place.")),
+            std::cmp::Ordering::Equal => None,
+        })
+        .collect()
 }
 
 /// The roster limit today for your moves: 90 from the football year's

@@ -1036,6 +1036,7 @@ impl World {
 
 /// You, as the setup builds you (section 8, topic 2; people topic 15).
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(from = "super::ten::old::YouFile")]
 pub struct You {
     pub name: String,
     pub age: u32,
@@ -1046,21 +1047,19 @@ pub struct You {
     pub home_state: usize,
     pub ex_pro: bool,
     pub reputation: f64,
-    /// Your ratings, 1-20, on the same scale as every coach.
-    pub teaching: [f64; super::coach::GROUP_COUNT],
-    pub scheme: f64,
-    pub game_management: f64,
-    pub motivation: f64,
-    pub discipline: f64,
-    pub recruiting: f64,
-    pub network: f64,
-    pub relationships: f64,
+    /// Your ten attributes, 1-20, on the same scale as every coach.
+    pub ability: super::coach::Ability,
+    /// The circle you know in football, from your road (`Coach::contacts`).
+    pub contacts: f64,
+    /// Your archetype and what you have done with it (`ten::archetype`).
+    #[serde(default)]
+    pub path: super::ten::archetype::Path,
     pub style: crate::tendencies::Style,
     /// Your road into coaching, in words ("Scout or personnel man"): what
     /// your coach page says you came up as.
     #[serde(default)]
     pub road: String,
-    /// Play calling, in-game adaptation, evaluation and negotiating.
+    /// The plays you call yourself.
     #[serde(default)]
     pub yours: super::coach::Yours,
     /// Who you are away from the ratings (people topic 15, first-playable
@@ -1099,7 +1098,7 @@ impl You {
             return self.aura;
         }
         let seed = self.name.bytes().fold(0x811C_9DC5u32, |h, b| (h ^ b as u32).wrapping_mul(0x0100_0193));
-        super::front_office::market::your_aura(&self.road, self.relationships, self.motivation, seed)
+        super::front_office::market::your_aura(&self.road, self.ability.relationships, self.ability.leadership, seed)
     }
 }
 
@@ -1107,9 +1106,9 @@ impl You {
 ///
 /// Your ratings, reputation, name and style are **not** here. They live on
 /// your coach record (`World::coaches[career.coach]`) and nowhere else, so
-/// what you earn and what you lose reaches everything that reads you
-/// (coach ratings lane RE-bug). Read them with `World::your_ability`,
-/// `World::your_extra` and `World::your_coach`.
+/// what you earn and what you lose reaches everything that reads you.
+/// Read them with `World::your_ability`, `World::your_extra` and
+/// `World::your_coach`.
 ///
 /// On disk this is still the setup form (`You`), so files from before the
 /// one store load unchanged.
@@ -1134,6 +1133,8 @@ pub struct Me {
     pub played: Option<u8>,
     /// She (true) or he (false).
     pub she: bool,
+    /// Your archetype and what you have done with it.
+    pub path: super::ten::archetype::Path,
     /// The numbers on the setup page, kept as a record.
     setup: Setup,
 }
@@ -1147,14 +1148,8 @@ pub struct Setup {
     pub age: u32,
     pub reputation: f64,
     pub renown: f64,
-    pub teaching: [f64; super::coach::GROUP_COUNT],
-    pub scheme: f64,
-    pub game_management: f64,
-    pub motivation: f64,
-    pub discipline: f64,
-    pub recruiting: f64,
-    pub network: f64,
-    pub relationships: f64,
+    pub ability: super::coach::Ability,
+    pub contacts: f64,
     pub style: crate::tendencies::Style,
     pub yours: super::coach::Yours,
 }
@@ -1194,18 +1189,13 @@ impl From<You> for Me {
             came_up: y.came_up,
             played: y.played,
             she: y.she,
+            path: y.path,
             setup: Setup {
                 age: y.age,
                 reputation: y.reputation,
                 renown: y.renown,
-                teaching: y.teaching,
-                scheme: y.scheme,
-                game_management: y.game_management,
-                motivation: y.motivation,
-                discipline: y.discipline,
-                recruiting: y.recruiting,
-                network: y.network,
-                relationships: y.relationships,
+                ability: y.ability,
+                contacts: y.contacts,
                 style: y.style,
                 yours: y.yours,
             },
@@ -1224,14 +1214,9 @@ impl From<Me> for You {
             home_state: m.home_state,
             ex_pro: m.ex_pro,
             reputation: s.reputation,
-            teaching: s.teaching,
-            scheme: s.scheme,
-            game_management: s.game_management,
-            motivation: s.motivation,
-            discipline: s.discipline,
-            recruiting: s.recruiting,
-            network: s.network,
-            relationships: s.relationships,
+            ability: s.ability,
+            contacts: s.contacts,
+            path: m.path,
             style: s.style,
             road: m.road,
             yours: s.yours,
@@ -2127,7 +2112,7 @@ impl World {
 
 impl World {
     /// Your coach record: the one place your ratings, reputation, name and
-    /// style live (coach ratings lane RE-bug).
+    /// style live.
     pub fn your_coach(&self) -> Option<&super::coach::Coach> {
         self.coaches.get(self.career.as_ref()?.coach)
     }
@@ -2135,14 +2120,26 @@ impl World {
     /// Your own ratings: you see them (people topic 15); nobody else's.
     pub fn your_ability(&self) -> Option<&super::coach::Ability> {
         let c = self.career.as_ref()?;
-        self.coaches.get(c.coach).map(|co| co.ability())
+        self.coaches.get(c.coach).map(|co| &co.ability)
     }
 
-    /// Your play calling, adaptation, evaluation and negotiating as they are
-    /// now (they grow like your other ratings).
+    /// Your ten as the world's older formulas read a coach
+    /// (`Coach::measured`): every one that reads you beside other coaches,
+    /// or that was sized before the ten, reads these.
+    pub(crate) fn your_measured(&self) -> Option<super::coach::Ability> {
+        let c = self.career.as_ref()?;
+        self.coaches.get(c.coach).map(|co| co.measured())
+    }
+
+    /// The plays you call yourself.
     pub fn your_extra(&self) -> Option<super::coach::Yours> {
         let c = self.career.as_ref()?;
         self.coaches.get(c.coach).and_then(|co| co.yours)
+    }
+
+    /// Your archetype and what you have done with it (`ten::archetype`).
+    pub fn your_path(&self) -> Option<&super::ten::archetype::Path> {
+        self.career.as_ref().map(|c| &c.you.path)
     }
 }
 
@@ -2248,6 +2245,7 @@ impl World {
         super::room_read::after_load(self);
         // What a first college season adds to a kid's film (lane RR1).
         super::spot_room::after_load(self);
+        super::ten::usual::after_load(self);
         // A portal market from before lane RR2 reads its public rooms.
         super::recruiting::market_after_load(self);
         // A file from before lane RW2 reads each program's pipeline and head

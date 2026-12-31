@@ -611,6 +611,10 @@ pub struct Folk {
     /// What high schoolers were last told for skipping class, by id
     /// (`classes::heed`): a college man's is on his own record.
     pub school_told: std::collections::BTreeMap<u32, crate::world::classes::heed::Told>,
+    /// High schoolers' summer school, by id (`classes::summers`): only the
+    /// boys who went, and the signees who have to.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub school_summers: crate::world::classes::summers::Summers,
     /// High schoolers who owe class credit, by id (`classes::school::credit`).
     pub school_credit: std::collections::BTreeMap<u32, crate::world::classes::school::credit::Credit>,
     /// Players you brought back early from an injury (P3), and when.
@@ -825,6 +829,7 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
         }
         hour::EVENING => {
             ensure_base(w);
+            season_mood::over_it(w, d);
             season_mood::month(w, d);
             ties::day(w, d);
             life::day(w, d);

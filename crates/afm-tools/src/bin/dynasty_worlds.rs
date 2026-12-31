@@ -109,7 +109,7 @@ fn main() {
                 s.wins,
                 s.losses,
                 if s.national_title { "yes" } else { "" },
-                a.map_or(0.0, |a| a.recruiting),
+                a.map_or(0.0, |a| a.recruiting()),
                 a.map_or(0.0, |a| a.game_management),
                 a.map_or(0.0, |a| a.scheme)
             );

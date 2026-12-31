@@ -179,7 +179,7 @@ pub(super) fn began(w: &World, h: usize, season: i32, kind: TermKind) -> Date {
 }
 
 /// His year in high school that school year, 0 a freshman.
-fn year(p: &Person, season: i32) -> usize {
+pub(super) fn year(p: &Person, season: i32) -> usize {
     (3 - (p.class_of - (season + 1))).clamp(0, 3) as usize
 }
 

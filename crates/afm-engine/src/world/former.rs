@@ -585,18 +585,14 @@ pub(crate) fn made_up(w: &World, c: &Coach, tier: CoachTier, college: bool) -> O
 pub(crate) fn apply(c: &mut Coach, p: Played, year: i32, standing: f64) {
     let g = p.group();
     if g != Group::Specialists {
-        // Coaches come up on the side they played: the side bonus of his
-        // generation (+1 on his side, -1 on the other) follows it.
-        if c.came_up.offense() != g.offense() {
-            for h in Group::ALL {
-                let d = if h.offense() == g.offense() { 2.0 } else { -2.0 };
-                c.ability.teaching[h as usize] = (c.ability.teaching[h as usize] + d).clamp(1.0, 20.0);
-            }
-        }
+        // Coaches come up in the room they played in: what he knows of it
+        // comes with it (`Coach::teaching`).
         c.came_up = g;
     }
-    let t = &mut c.ability.teaching[g as usize];
-    *t = t.max(p.floor());
+    let short = p.floor() - c.teaching(g);
+    if short > 0.0 {
+        c.ability.development = (c.ability.development + short).clamp(1.0, 20.0);
+    }
     c.ex_pro = p.nfl();
     // His name from playing fades slowly (proposed, not confirmed: 1% a
     // season since he last played).
@@ -607,7 +603,7 @@ pub(crate) fn apply(c: &mut Coach, p: Played, year: i32, standing: f64) {
 
 /// A coach from a former player (C11): the world's coach generation at the
 /// job's level, his own name, birth and past, his football IQ in his scheme
-/// and his leadership in his motivation (proposed, not confirmed: up to
+/// and his leadership in his Leadership (proposed, not confirmed: up to
 /// about a point and a half each).
 pub(crate) fn to_coach(w: &mut World, k: usize, tier: CoachTier) -> usize {
     let id = w.coaches.len();
@@ -632,7 +628,7 @@ pub(crate) fn to_coach(w: &mut World, k: usize, tier: CoachTier) -> usize {
     );
     c.born = f.born;
     c.ability.scheme = (c.ability.scheme + ((f.iq as f64 - 55.0) / 12.0).clamp(-1.5, 1.5)).clamp(1.0, 20.0);
-    c.ability.motivation = (c.ability.motivation + ((f.lead as f64 - 10.0) / 3.5).clamp(-1.5, 1.5)).clamp(1.0, 20.0);
+    c.ability.leadership = (c.ability.leadership + ((f.lead as f64 - 10.0) / 3.5).clamp(-1.5, 1.5)).clamp(1.0, 20.0);
     c.home_state = Some(f.home_state as usize);
     let local = crate::world::coach::seen_at(tier).local(c.reputation);
     apply(&mut c, f.played, w.year, local);

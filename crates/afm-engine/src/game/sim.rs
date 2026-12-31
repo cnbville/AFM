@@ -1925,15 +1925,23 @@ pub struct Mood {
     /// Head coach strictness, 1-20: a strict coach's instructions are
     /// followed more often.
     pub strict: [f64; 2],
+    /// How many flags each side draws against a typical coach's team
+    /// (`GameStaff::flags`, the head coach's Discipline).
+    #[serde(default = "even")]
+    pub flags: [f64; 2],
     /// The line to gain, in the sim's frame (None on returns).
     pub line: Option<f64>,
     /// Where the ball was snapped, across the field.
     pub snap_y: f64,
 }
 
+fn even() -> [f64; 2] {
+    [1.0; 2]
+}
+
 impl Default for Mood {
     fn default() -> Mood {
-        Mood { gamble: [0.0; 2], stakes: [0.0; 2], strict: [10.0; 2], line: None, snap_y: mid() }
+        Mood { gamble: [0.0; 2], stakes: [0.0; 2], strict: [10.0; 2], flags: even(), line: None, snap_y: mid() }
     }
 }
 
@@ -1944,6 +1952,7 @@ impl Mood {
             gamble: [self.gamble[1], self.gamble[0]],
             stakes: [self.stakes[1], self.stakes[0]],
             strict: [self.strict[1], self.strict[0]],
+            flags: [self.flags[1], self.flags[0]],
             line: None,
             snap_y: self.snap_y,
         }
@@ -4559,7 +4568,7 @@ impl<'a> Sim<'a> {
                     self.eng[k].w = 0.35;
                     // The crew's eye.
                     let eye = if e.pass { HOLD_CALLED_PASS } else { HOLD_CALLED };
-                    if self.rng.chance(eye * self.crew.holding) {
+                    if self.rng.chance(eye * self.crew.holding * self.mood.flags[self.agents[b].side]) {
                         let id = self.agents[b].id;
                         let at = self.agents[b].pos.x;
                         let side = self.agents[b].side;
@@ -6320,9 +6329,9 @@ impl<'a> Sim<'a> {
                 * (1.0 + self.agents[i].heat).max(0.3);
             let (id, side) = (self.agents[i].id, self.agents[i].side);
             let held = super::fouls::hit_restraint(self.fouls);
-            if self.rng.chance(FACE_MASK * self.crew.personal * technique * held) {
+            if self.rng.chance(FACE_MASK * self.crew.personal * technique * held * self.mood.flags[side]) {
                 self.notes.fouls.push(Foul { kind: FoulKind::FaceMask, side, player: id, at: x });
-            } else if self.rng.chance(LATE_HIT * self.crew.personal * temper * held) {
+            } else if self.rng.chance(LATE_HIT * self.crew.personal * temper * held * self.mood.flags[side]) {
                 // Some lead with the crown of the helmet: targeting where
                 // the level's rule has it (coach fire, item 4).
                 self.hit_foul(i, x, HIGH_ON_TACKLE, false);

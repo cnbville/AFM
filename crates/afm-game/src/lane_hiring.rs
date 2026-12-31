@@ -140,7 +140,7 @@ pub(crate) fn search(w: &World, r: Role, args: &Value) -> Value {
                 "known": c.known,
                 "read": range(c.read),
                 "scheme": c.scheme.map(range),
-                "calling": c.calling.map(range),
+                "adjustments": c.adjustments.map(range),
                 "potential": c.potential,
                 "hours": (c.hours * 2.0).round() / 2.0,
                 "asks": money(c.asks),
@@ -206,8 +206,11 @@ pub(crate) fn page(w: &World, c: usize) -> Value {
     let facets: Vec<Value> = FACETS
         .iter()
         .enumerate()
-        .map(|(f, (key, label, group))| {
-            json!({ "key": key, "label": label, "group": group, "read": range(coach_look::read_in(w, &x, c, f)) })
+        .map(|(f, a)| {
+            json!({
+                "key": a.key(), "label": a.name(), "group": if a.builds() { "Builds your team" } else { "Wins you games" },
+                "read": range(coach_look::read_in(w, &x, c, f)),
+            })
         })
         .collect();
     let amb = coach_look::read_in(w, &x, c, coach_look::AMBITION);

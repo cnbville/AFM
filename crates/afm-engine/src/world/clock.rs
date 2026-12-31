@@ -675,7 +675,10 @@ fn office(w: &mut World, d: Date, y: &YearDates) {
     // A senior in a state whose school year ends after that Monday (New
     // York, late June) comes the day after his last day of school, and
     // stays on his high school's roster until then.
-    if hs_year::late_enroll_day(d, y.summer_enrollment) && recruiting::enroll(w, false) > 0 {
+    // One who took a core course in summer school first comes when it is over.
+    let late = hs_year::late_enroll_day(d, y.summer_enrollment)
+        || d > y.summer_enrollment && super::classes::summers::back_on(w, d);
+    if late && recruiting::enroll(w, false) > 0 {
         recruiting::refresh_market(w);
     }
     if d == hs_transfer_day(y) {
@@ -1068,6 +1071,12 @@ fn late(w: &mut World, d: Date) {
     timed("stories", || super::stories::day(w, d));
     // The storyline engine (update 2): stories that last.
     timed("storylines", || super::storylines::day(w, d));
+    super::ten::usual::day(w, d);
+    // What the week behind you taught you as a coach (the ten).
+    if d.weekday() == crate::calendar::Weekday::Mon {
+        super::ten::growth::week(w, d);
+        super::ten::headhunter::day(w, d);
+    }
     // A starter back from injury whose staff stays with the other man.
     super::fill_in::day(w);
     // The systems to chase (update 2, lane 2) and the world's halls.

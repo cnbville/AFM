@@ -222,13 +222,13 @@ fn home(w: &World) -> Value {
         })
         .collect();
     // Your eye: your own looks settled by the look-back (SK14).
-    let gain = o.eye_gain;
+    let settled = o.eye_credited.len();
     let eye = json!({
-        "credited": o.eye_credited.len(),
-        "words": match gain {
-            g if g >= 2.0 => "Your own looks have made you a much sharper judge.",
-            g if g >= 0.8 => "Your own looks have sharpened your eye.",
-            g if g > 0.0 => "Your first look-backs are teaching you something.",
+        "credited": settled,
+        "words": match settled {
+            40.. => "Your own looks have made you a much sharper judge.",
+            15.. => "Your own looks have sharpened your eye.",
+            1.. => "Your first look-backs are teaching you something.",
             _ => "Your own looks haven't had their look-backs yet.",
         },
     });

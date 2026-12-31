@@ -1267,6 +1267,8 @@ fn hand_away(w: &mut World, s: &mut Scene, aim: Option<super::aim::Aim>) {
     // staff played it.
     s.release_held();
     dispatch_hand(w, s);
+    // Your staff's meeting teaches you nothing.
+    crate::world::ten::growth::handed(w, s.id);
 }
 
 /// Takes a meeting's line off the calendar: it moved, or it won't be held.

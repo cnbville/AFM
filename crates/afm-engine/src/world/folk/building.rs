@@ -636,7 +636,7 @@ fn seer(w: &World, i: usize, eye: Eye, captains: &[usize]) -> Option<Seer> {
         }
         Eye::Coach => {
             let c = his_coach(w, i)?;
-            let rel = w.coaches[c].ability().relationships;
+            let rel = w.coaches[c].measured().relationships;
             // The built "tell me if he's slipping" read (talks, `Line::Watch`):
             // asked, his coach watches him closer.
             let watch = w.folk.lines.iter().any(|x| x.0 == id && x.1 == super::talks::Line::Watch);

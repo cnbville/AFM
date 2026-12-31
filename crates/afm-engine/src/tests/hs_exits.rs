@@ -30,8 +30,7 @@ fn plain(w: &mut World) -> (usize, usize) {
     (job.since, job.first) = (season - 10, season - 9);
     let p = &mut co.personality;
     (p.ambition, p.loyalty, p.temper) = (10.0, 10.0, 10.0);
-    let a = &mut co.ability;
-    (a.discipline, a.relationships, a.network) = (8.0, 8.0, 8.0);
+    (co.ability.discipline, co.ability.relationships, co.contacts) = (8.0, 8.0, 8.0);
     carries(w, c, 0.3);
     (s, c)
 }

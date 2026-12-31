@@ -169,6 +169,8 @@ hostTabs("history", [
 ]);
 hostTabs("you", [
   { t: "Profile", go: "you" },
+  // Your ten attributes and your archetype (coachdev.js).
+  { t: "Coach development", go: "coachdev" },
   // You as a person (coach life CS1, life.js).
   { t: "Your life", go: "life" },
   { t: "Career story", go: "story" },

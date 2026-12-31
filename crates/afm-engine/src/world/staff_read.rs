@@ -12,8 +12,7 @@
 //! season book (`Book`) keeps what each season showed: his room's growth,
 //! player by player, and the ratings your read was centred on then.
 //!
-//! The ratings are the engine's own: a coach's ability parts, the calling
-//! the match engine uses (scheme and game management), a support head's
+//! The ratings are the engine's own: a coach's ten attributes, a support head's
 //! one rating split into the facets of his job around it (they average to
 //! it). People the world doesn't keep (an NFL position room, analysts,
 //! graduate assistants, a dietitian, a team physician) are drawn from their
@@ -29,6 +28,7 @@
 use super::coach::{Employer, GROUP_COUNT, Group, Role};
 use super::folk::{self, Team, staffing};
 use super::people::Staffer;
+use super::ten::Attr;
 use super::{Stage, World};
 use crate::calendar::Date;
 use crate::player::PlayingTime;
@@ -278,53 +278,36 @@ fn calls(w: &World, team: Team, c: usize) -> Option<bool> {
     }
 }
 
-/// A coach's rating by facet key (the read's truth).
+/// A coach's rating by facet key (the read's truth): one of the ten.
 fn coach_truth(w: &World, c: usize, key: &str) -> Option<f64> {
-    let co = w.coaches.get(c)?;
-    let a = co.ability();
-    Some(match key {
-        "scheme" => a.scheme,
-        "motivation" => a.motivation,
-        "discipline" => a.discipline,
-        "gm" => a.game_management,
-        "recruiting" => a.recruiting,
-        "network" => a.network,
-        "relationships" => a.relationships,
-        "calling" => match co.yours {
-            Some(y) => y.play_calling,
-            None => 0.6 * a.scheme + 0.4 * a.game_management,
-        },
-        "teach:rest" => {
-            let off = match co.job.map(|j| j.role) {
-                Some(Role::DefensiveCoordinator) => false,
-                Some(Role::OffensiveCoordinator) => true,
-                _ => co.came_up.offense(),
-            };
-            let gs: Vec<f64> = Group::ALL
-                .iter()
-                .filter(|g| g.offense() == off && **g != Group::Specialists && **g != co.came_up)
-                .map(|g| a.teaching[*g as usize])
-                .collect();
-            gs.iter().sum::<f64>() / gs.len().max(1) as f64
-        }
-        k => a.teaching[k.strip_prefix("teach:")?.parse::<usize>().ok()?.min(GROUP_COUNT - 1)],
-    })
+    Some(w.coaches.get(c)?.ability.get(Attr::by_key(key)?))
 }
 
-/// The fixed code a coach's facet is snapshotted under.
+/// The fixed code a coach's facet is snapshotted under. Codes below 32 are
+/// from before the ten attributes (`settle`).
 fn facet_code(key: &str) -> Option<u8> {
-    Some(match key {
-        "teach:rest" => 8,
-        "scheme" => 9,
-        "motivation" => 10,
-        "discipline" => 11,
-        "gm" => 12,
-        "recruiting" => 13,
-        "network" => 14,
-        "relationships" => 15,
-        "calling" => 16,
-        k => k.strip_prefix("teach:")?.parse::<u8>().ok()?.min(7),
-    })
+    Some(CODES + Attr::by_key(key)? as u8)
+}
+
+const CODES: u8 = 32;
+
+/// The book's snapshots from before the ten attributes, onto the ones that
+/// mean the same now; the rest go, and those reads show today's
+/// (`ten::old::settle`).
+pub(crate) fn settle(book: &mut Book) {
+    book.snaps.retain_mut(|s| {
+        let a = match s.facet {
+            CODES.. => return true,
+            9 => Attr::Scheme,
+            10 => Attr::Leadership,
+            11 => Attr::Discipline,
+            12 => Attr::GameManagement,
+            15 => Attr::Relationships,
+            _ => return false,
+        };
+        s.facet = CODES + a as u8;
+        true
+    });
 }
 
 /// The group a coach teaches in his role: his own group, for a head coach
@@ -340,74 +323,56 @@ fn taught(w: &World, c: usize, role: Role) -> Group {
     }
 }
 
+/// The two halves of the ten, as the coach page groups them.
+fn half(a: Attr) -> &'static str {
+    if a.builds() { "Builds your team" } else { "Wins you games" }
+}
+
+/// The ten on a coach's page: how much a season with you shows of each in
+/// his job, or why his job never shows it.
 fn coach_facets(w: &World, team: Team, c: usize, role: Role) -> Vec<Facet> {
-    let g = taught(w, c, role);
-    let t = |k: &str| coach_truth(w, c, k);
     let head = role == Role::HeadCoach;
     let coord = matches!(role, Role::OffensiveCoordinator | Role::DefensiveCoordinator);
-    let mut v = Vec::new();
-    let gk = format!("teach:{}", g as u8);
-    v.push(facet(
-        &gk,
-        format!("Teaching, {}", g.name()),
-        "Teaching",
-        t(&gk),
-        "",
-        if coord || head { 0.6 } else { 1.0 },
-    ));
-    if coord || head {
-        let side = match role {
-            Role::DefensiveCoordinator => "defense",
-            Role::OffensiveCoordinator => "offense",
-            _ if g.offense() => "offense",
-            _ => "defense",
-        };
-        v.push(facet("teach:rest", format!("Teaching, the rest of the {side}"), "Teaching", t("teach:rest"), "", 0.5));
+    let caller = calls(w, team, c).is_some();
+    let quiet = if coord {
+        // You as head coach call his side, or an AI head coach does.
+        if w.seat_head() { "You call the plays" } else { "The head coach calls the plays" }
     } else {
-        v.push(facet(
-            "teach:other",
-            "Other position groups".into(),
-            "Teaching",
-            None,
-            &format!("Has only coached the {} for you", g.name()),
-            0.0,
-        ));
-    }
-    v.push(facet("scheme", "Scheme".into(), "Coaching", t("scheme"), "", if coord || head { 1.0 } else { 0.35 }));
-    v.push(facet("motivation", "Motivation".into(), "Coaching", t("motivation"), "", 0.7));
-    v.push(facet("discipline", "Discipline".into(), "Coaching", t("discipline"), "", 0.7));
-    v.push(if coord || head {
-        facet("gm", "Game management".into(), "Coaching", t("gm"), "", if head { 1.0 } else { 0.6 })
-    } else {
-        facet("gm", "Game management".into(), "Coaching", None, "Doesn't run the game", 0.0)
-    });
-    v.push(match team {
-        Team::College(_) => facet("recruiting", "Recruiting".into(), "Recruiting", t("recruiting"), "", 0.8),
-        Team::High(_) => {
-            facet("recruiting", "Recruiting".into(), "Recruiting", None, "High schools don't recruit", 0.0)
-        }
-        _ => facet("recruiting", "Recruiting".into(), "Recruiting", None, "Pro clubs don't recruit", 0.0),
-    });
-    v.push(facet("network", "Network".into(), "Recruiting", t("network"), "", 0.5));
-    v.push(facet("relationships", "Relationships".into(), "Recruiting", t("relationships"), "", 0.7));
-    v.push(match calls(w, team, c) {
-        Some(off) => facet(
-            "calling",
-            format!("Calling, {}", if off { "offense" } else { "defense" }),
-            "Game day",
-            t("calling"),
-            "",
-            1.2,
-        ),
-        None if coord => {
-            // You as head coach call his side, or an AI head coach does.
-            let you = w.seat_head();
-            let why = if you { "You call the plays" } else { "The head coach calls the plays" };
-            facet("calling", "Calling".into(), "Game day", None, why, 0.0)
-        }
-        None => facet("calling", "Calling".into(), "Game day", None, "Doesn't call plays", 0.0),
-    });
-    v
+        "Doesn't call plays"
+    };
+    Attr::ALL
+        .into_iter()
+        .map(|a| {
+            let shown: Result<f64, &str> = match a {
+                Attr::Evaluation => Ok(if matches!(team, Team::College(_)) { 0.6 } else { 0.4 }),
+                Attr::Relationships | Attr::Leadership | Attr::Discipline => Ok(0.7),
+                Attr::Negotiation => match team {
+                    Team::College(_) => Ok(0.5),
+                    Team::High(_) => Err("High schools don't sign players"),
+                    _ => Err("The front office makes the deals"),
+                },
+                Attr::Development => Ok(if coord || head { 0.6 } else { 1.0 }),
+                Attr::Scheme => Ok(if caller {
+                    1.2
+                } else if coord || head {
+                    1.0
+                } else {
+                    0.35
+                }),
+                Attr::Preparation => Ok(if coord || head { 0.7 } else { 0.35 }),
+                Attr::Adjustments if caller => Ok(0.8),
+                Attr::Adjustments => Err(quiet),
+                Attr::GameManagement if head => Ok(1.0),
+                Attr::GameManagement if coord => Ok(0.6),
+                Attr::GameManagement => Err("Doesn't run the game"),
+            };
+            let (truth, why, rate) = match shown {
+                Ok(rate) => (coach_truth(w, c, a.key()), "", rate),
+                Err(why) => (None, why, 0.0),
+            };
+            facet(a.key(), a.name().into(), half(a), truth, why, rate)
+        })
+        .collect()
 }
 
 /// A drawn rating around a base, keyed by the person and the facet.
@@ -478,32 +443,31 @@ fn room_facets(slot: u8, who: u64) -> Vec<Facet> {
     if slot >= 10 {
         return job_facets(Job::Room(slot), who, drawn(who, 1, 11.0, 2.3));
     }
-    let mut v = Vec::new();
-    if (group as usize) < GROUP_COUNT {
-        let g = Group::ALL[group as usize];
-        let title = if slot == 3 { "tight ends".to_string() } else { g.name().to_string() };
-        v.push(facet(
-            &format!("teach:{}", g as u8),
-            format!("Teaching, {title}"),
-            "Teaching",
-            Some(drawn(who, 1, 12.5, 2.0)),
-            "",
-            1.0,
-        ));
-    }
-    v.push(facet("scheme", "Scheme".into(), "Coaching", Some(drawn(who, 2, 12.0, 2.2)), "", 0.35));
-    v.push(facet("motivation", "Motivation".into(), "Coaching", Some(drawn(who, 3, 11.5, 2.2)), "", 0.7));
-    v.push(facet("discipline", "Discipline".into(), "Coaching", Some(drawn(who, 4, 11.5, 2.2)), "", 0.7));
-    v.push(if slot == 9 {
-        facet("gm", "Game management".into(), "Coaching", Some(drawn(who, 5, 12.0, 2.2)), "", 0.5)
-    } else {
-        facet("gm", "Game management".into(), "Coaching", None, "Doesn't run the game", 0.0)
-    });
-    v.push(facet("recruiting", "Recruiting".into(), "Recruiting", None, "Pro clubs don't recruit", 0.0));
-    v.push(facet("network", "Network".into(), "Recruiting", Some(drawn(who, 6, 11.5, 2.2)), "", 0.5));
-    v.push(facet("relationships", "Relationships".into(), "Recruiting", Some(drawn(who, 7, 11.5, 2.2)), "", 0.7));
-    v.push(facet("calling", "Calling".into(), "Game day", None, "Doesn't call plays", 0.0));
-    v
+    let teaches = (group as usize) < GROUP_COUNT;
+    Attr::ALL
+        .into_iter()
+        .map(|a| {
+            let shown: Result<(u64, f64, f64, f64), &str> = match a {
+                Attr::Development if teaches => Ok((1, 12.5, 2.0, 1.0)),
+                Attr::Development => Err("Doesn't coach a room"),
+                Attr::Scheme => Ok((2, 12.0, 2.2, 0.35)),
+                Attr::Leadership => Ok((3, 11.5, 2.2, 0.7)),
+                Attr::Discipline => Ok((4, 11.5, 2.2, 0.7)),
+                Attr::GameManagement if slot == 9 => Ok((5, 12.0, 2.2, 0.5)),
+                Attr::GameManagement => Err("Doesn't run the game"),
+                Attr::Evaluation => Ok((6, 11.5, 2.2, 0.4)),
+                Attr::Relationships => Ok((7, 11.5, 2.2, 0.7)),
+                Attr::Preparation => Ok((8, 12.0, 2.2, 0.35)),
+                Attr::Adjustments => Err("Doesn't call plays"),
+                Attr::Negotiation => Err("The front office makes the deals"),
+            };
+            let (truth, why, rate) = match shown {
+                Ok((k, base, sd, rate)) => (Some(drawn(who, k, base, sd)), "", rate),
+                Err(why) => (None, why, 0.0),
+            };
+            facet(a.key(), a.name().into(), half(a), truth, why, rate)
+        })
+        .collect()
 }
 
 fn support(w: &World, team: Team) -> Option<&super::people::Support> {
@@ -766,9 +730,9 @@ pub fn members(w: &World) -> Vec<Member> {
                     through: Some(w.year),
                     known: if kept { 0.4 } else { 0.0 },
                     facets: vec![facet(
-                        &format!("teach:{}", g as u8),
-                        format!("Teaching, {}", g.name()),
-                        "Teaching",
+                        Attr::Development.key(),
+                        Attr::Development.name().into(),
+                        half(Attr::Development),
                         Some(a.teaching),
                         "",
                         1.0,
@@ -938,22 +902,17 @@ fn job_dept(job: Job) -> Dept {
     }
 }
 
-/// A coach's two key reads: a coordinator's calling and his teaching, a
-/// position coach's teaching and recruiting (a head coach's game
-/// management and scheme).
+/// A coach's two key reads: a coordinator's Scheme and Player Development,
+/// a position coach's Player Development and Relationships, a head coach's
+/// Game Management and Scheme.
 fn key_reads(f: &[Facet], role: Role) -> Vec<usize> {
-    let at = |k: &str| f.iter().position(|x| x.key == k && x.seen());
-    let first = match role {
-        Role::HeadCoach => at("gm"),
-        Role::OffensiveCoordinator | Role::DefensiveCoordinator => at("calling").or(at("scheme")),
-        Role::PositionCoach(_) => Some(0),
+    let at = |a: Attr| f.iter().position(|x| x.key == a.key() && x.seen());
+    let two = match role {
+        Role::HeadCoach => [Attr::GameManagement, Attr::Scheme],
+        Role::OffensiveCoordinator | Role::DefensiveCoordinator => [Attr::Scheme, Attr::Development],
+        Role::PositionCoach(_) => [Attr::Development, Attr::Relationships],
     };
-    let second = match role {
-        Role::HeadCoach => at("scheme"),
-        Role::OffensiveCoordinator | Role::DefensiveCoordinator => Some(0),
-        Role::PositionCoach(_) => at("recruiting").or(at("motivation")),
-    };
-    [first, second].into_iter().flatten().collect()
+    two.into_iter().filter_map(at).collect()
 }
 
 /// Finds a member by key.
@@ -1007,7 +966,7 @@ fn truth_at(w: &World, m: &Member, f: usize, at: Date) -> Option<f64> {
 fn evidence(w: &World, m: &Member, f: usize, at: Date) -> f64 {
     let fc = &m.facets[f];
     let years = m.start.days_to(at).max(0) as f64 / 365.0;
-    let room = if fc.key.starts_with("teach:") { room(w, m) } else { 1.0 };
+    let room = if fc.key == Attr::Development.key() && m.group.is_some() { room(w, m) } else { 1.0 };
     m.known + fc.rate * years * room
 }
 
@@ -1020,6 +979,13 @@ pub fn read(w: &World, m: &Member, f: usize, at: Date) -> Option<(u8, u8)> {
     let lo = (c - half).round().clamp(1.0, 20.0) as u8;
     let hi = (c + half).round().clamp(1.0, 20.0) as u8;
     Some((lo, hi.max(lo)))
+}
+
+/// The ends of your read of one of his ten as the world's older formulas
+/// read them (`Coach::measured`), for what a talk he has would do.
+pub(crate) fn ends(a: Attr, r: Option<(u8, u8)>) -> Option<(f64, f64)> {
+    let at = |v: u8| super::ten::sizes::measured(a, v as f64).min(20.0);
+    r.map(|(lo, hi)| (at(lo), at(hi)))
 }
 
 /// Your read of one rating of a coach on your staff, now (low and high on
@@ -1170,13 +1136,7 @@ pub fn job_marks(w: &World, m: &Member, f: usize) -> Option<JobMarks> {
                 if matches!(j.employer, Employer::HighSchool(_)) || level_of(w, t) != lv {
                     continue;
                 }
-                // Teaching is read for the group each one teaches.
-                let k = if key.starts_with("teach:") && key != "teach:rest" {
-                    format!("teach:{}", taught(w, c, j.role) as u8)
-                } else {
-                    key.clone()
-                };
-                v.extend(coach_truth(w, c, &k));
+                v.extend(coach_truth(w, c, &key));
             }
         }
         Job::HsCoach => {
@@ -1400,7 +1360,7 @@ pub fn rests_on(w: &World, m: &Member, f: usize) -> String {
     };
     let players = his_players(w, m);
     let k = fc.key.as_str();
-    if k.starts_with("teach:") && k != "teach:rest" && matches!(m.job, Job::Coach(_) | Job::HsCoach | Job::Room(_)) {
+    if k == Attr::Development.key() && matches!(m.job, Job::Coach(_) | Job::HsCoach | Job::Room(_)) {
         let r = record(w, m);
         if r.player_seasons > 0 {
             return format!("{}: {} a year", plural(r.player_seasons, "player-season"), signed(r.mean));
@@ -1419,7 +1379,7 @@ pub fn rests_on(w: &World, m: &Member, f: usize) -> String {
         return format!("{time}; no season's growth measured yet");
     }
     match k {
-        "scheme" | "calling" | "gm"
+        "scheme" | "preparation" | "adjustments" | "game_management"
             if matches!(
                 m.job,
                 Job::Coach(Role::OffensiveCoordinator | Role::DefensiveCoordinator | Role::HeadCoach)
@@ -1436,7 +1396,7 @@ pub fn rests_on(w: &World, m: &Member, f: usize) -> String {
                 format!("{:.1} points a game allowed {when} ({})", s[1] / g as f64, plural(g as usize, "game"))
             }
         }
-        "motivation" | "relationships" if !players.is_empty() => {
+        "leadership" | "relationships" if !players.is_empty() => {
             let happy = players.iter().filter(|&&i| w.people[i].mood > 0.15).count();
             let sour = players.iter().filter(|&&i| w.people[i].mood < -0.15).count();
             let his = crate::world::pronoun::Pro::of_she(m.she).his_cap();
@@ -1449,34 +1409,6 @@ pub fn rests_on(w: &World, m: &Member, f: usize) -> String {
             } else {
                 format!("{} with off-field trouble in the past year", plural(trouble, "player"))
             }
-        }
-        "network" | "recruiting" if m.coach.is_some() => {
-            let co = &w.coaches[m.coach.unwrap_or(0)];
-            let close: Vec<usize> = co.ties.iter().filter(|x| *x.1 >= 0.3).map(|x| *x.0).collect();
-            if close.is_empty() {
-                return format!("{time}; few high school ties yet");
-            }
-            if k == "recruiting" {
-                let from = players.iter().filter(|&&i| close.contains(&w.people[i].hs)).count();
-                return format!(
-                    "{} from schools he's close to, of {} on the roster",
-                    plural(from, "player"),
-                    players.len()
-                );
-            }
-            let mut states: Vec<(usize, usize)> = Vec::new();
-            for &h in &close {
-                let s = w.high_schools.get(h).map_or(usize::MAX, |x| x.state);
-                match states.iter_mut().find(|x| x.0 == s) {
-                    Some(x) => x.1 += 1,
-                    None => states.push((s, 1)),
-                }
-            }
-            // States level on coaches by number, so the line reads the same each time.
-            states.sort_by_key(|x| (std::cmp::Reverse(x.1), x.0));
-            let names: Vec<&str> =
-                states.iter().take(3).filter_map(|x| w.states.get(x.0).map(|s| s.code.as_str())).collect();
-            format!("Close to {} high school coaches, most in {}", close.len(), names.join(", "))
         }
         "inj" | "rehab" | "rtp" | "diag" => {
             let out =

@@ -68,16 +68,15 @@ fn employer_name(w: &World, e: Employer) -> String {
 fn coach_career(w: &World, c: usize) {
     let coach = &w.coaches[c];
     let a = debug::coach_ability(coach);
-    let teach: f64 = a.teaching.iter().sum::<f64>() / 8.0;
     println!(
-        "- {} (age {}), reputation {:.1}; hidden: head-coach value {:.1}, teaching {:.1}, recruiting {:.1}, network {:.1}, game mgmt {:.1}; ex-pro {}; mentor {}",
+        "- {} (age {}), reputation {:.1}; hidden: head-coach value {:.1}, player development {:.1}, recruiting {:.1}, contacts {:.1}, game mgmt {:.1}; ex-pro {}; mentor {}",
         coach.name,
         coach.age,
         coach.reputation,
         a.head_coach_value(),
-        teach,
-        a.recruiting,
-        a.network,
+        a.development,
+        a.recruiting(),
+        debug::coach_contacts(coach),
         a.game_management,
         coach.ex_pro,
         coach.mentor.map_or("none".to_string(), |m| w.coaches[m].name.clone())
@@ -863,13 +862,12 @@ fn main() {
         println!("Biggest coaching tree: {n} current college head coaches came up under {}", w.coaches[m].name);
         coach_career(&w, m);
     }
-    // High school hiring: network vs teaching by school prestige.
+    // High school hiring: contacts vs Player Development by school prestige.
     let (mut small, mut big) = ((0.0, 0.0, 0), (0.0, 0.0, 0));
     let mut ex_pros_small = 0;
     for s in &w.high_schools {
         if let Some(c) = s.coach {
             let a = debug::coach_ability(&w.coaches[c]);
-            let teach = a.teaching.iter().sum::<f64>() / 8.0;
             let bucket = if s.prestige < 0.3 {
                 &mut small
             } else if s.prestige >= 0.75 {
@@ -877,8 +875,8 @@ fn main() {
             } else {
                 continue;
             };
-            bucket.0 += a.network;
-            bucket.1 += teach;
+            bucket.0 += debug::coach_contacts(&w.coaches[c]);
+            bucket.1 += a.development;
             bucket.2 += 1;
             if s.prestige < 0.3 && w.coaches[c].ex_pro {
                 ex_pros_small += 1;
@@ -886,7 +884,7 @@ fn main() {
         }
     }
     println!(
-        "High school head coaches: small programs network {:.1} / teaching {:.1} (n {}, {} ex-pros); powerhouses network {:.1} / teaching {:.1} (n {})",
+        "High school head coaches: small programs contacts {:.1} / player development {:.1} (n {}, {} ex-pros); powerhouses contacts {:.1} / player development {:.1} (n {})",
         small.0 / small.2.max(1) as f64,
         small.1 / small.2.max(1) as f64,
         small.2,
@@ -1717,9 +1715,11 @@ fn write_dashboard(w: &World, path: &str, seed: u32, years: u32, cards: &[serde_
                 "name": c.name, "age": c.age, "eth": c.ethnicity.name(), "rep": (c.reputation * 10.0).round() / 10.0,
                 "role": c.job.map(|j| j.role.name()), "at": c.job.map(|j| employer_name(w, j.employer)),
                 "came_up": c.came_up.name(), "ex_pro": c.ex_pro, "mentor": c.mentor.map(|m| w.coaches[m].name.clone()),
-                "hidden": {"hc_value": (a.head_coach_value() * 10.0).round() / 10.0, "teaching": a.teaching.iter().map(|t| (t * 10.0).round() / 10.0).collect::<Vec<_>>(),
-                    "scheme": a.scheme.round(), "game_mgmt": a.game_management.round(), "motivation": a.motivation.round(),
-                    "discipline": a.discipline.round(), "recruiting": a.recruiting.round(), "network": a.network.round(), "relationships": a.relationships.round(),
+                "hidden": {"hc_value": (a.head_coach_value() * 10.0).round() / 10.0, "teaching": Group::ALL.map(|g| (debug::coach_teaching(c, g) * 10.0).round() / 10.0),
+                    "evaluation": a.evaluation.round(), "relationships": a.relationships.round(), "negotiation": a.negotiation.round(),
+                    "development": a.development.round(), "leadership": a.leadership.round(), "scheme": a.scheme.round(),
+                    "preparation": a.preparation.round(), "adjustments": a.adjustments.round(), "game_mgmt": a.game_management.round(),
+                    "discipline": a.discipline.round(), "recruiting": a.recruiting().round(), "contacts": debug::coach_contacts(c).round(),
                     "sportsmanship": debug::coach_sportsmanship(c).round()},
                 "units": Group::ALL.iter().map(|&g| { let u = c.units[g as usize]; json!([g.name(), (u.growth_read() * 100.0).round() / 100.0, (u.moved_up * 10.0).round() / 10.0]) }).collect::<Vec<_>>(),
                 "career": career,

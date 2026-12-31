@@ -317,7 +317,7 @@ async function afterFailedOpen(st) {
 }
 
 // ---------- a new career ----------
-const STEPS = ["World", "You", "Background", "Ratings", "Style", "Job"];
+const STEPS = ["World", "You", "Background", "Archetype", "Style", "Job"];
 function newSetup() {
   // A world already open with no career goes on from it without reopening.
   const open = S.status && !S.status.you && PG.loaded ? PG.loaded : null;
@@ -328,7 +328,7 @@ function newSetup() {
     hometown: "", state: "TX", high_school: "", alma_mater: "", college_years: "", degree: "",
     status: "Married", spouse: "", spouse_she: "", roots: "", raised: "", children: [],
     height: "6 ft 1", build: "Athletic", hair: "Short, dark", facial_hair: "Clean-shaven", photo: null,
-    bg: "college_assistant", ratings: null, ratingsFor: null,
+    bg: "college_assistant", archetype: null,
     style: { risk: 2, freedom: 2, physical: 2, ball_hunting: 2, mould: 2 }, manner: "",
     level: "college", job: null, q: "",
     // Lane 10: your last stops, and the seat you start in (head coach, an
@@ -365,7 +365,7 @@ screens.setup = async () => {
   if (st.step > 1 && !ready) st.step = 1;
   if (st.step > 1 && !PG.opts) PG.opts = await api("setup");
   if (PG.opts && !st.born) st.born = isoOf(PG.opts.year - 42, 6, 15);
-  return [null, stepWorld, stepYou, stepBackground, stepRatings, stepStyle, stepJob][st.step](st);
+  return [null, stepWorld, stepYou, stepBackground, stepArchetype, stepStyle, stepJob][st.step](st);
 };
 
 // Step 1: the world.
@@ -610,7 +610,7 @@ async function refreshKnown() {
 // made, kept by the game outside any save when his career starts. A new
 // career can take him again as he is (straight to the job) or with
 // something changed (the steps open filled in with him).
-const COACH_KEEP = ["first", "last", "pro", "born", "eth", "hometown", "state", "high_school", "alma_mater", "college_years", "degree", "status", "spouse", "spouse_she", "roots", "raised", "children", "height", "build", "hair", "facial_hair", "photo", "bg", "pos", "ratings", "ratingsFor", "style", "manner", "calls", "stops", "rdLevel"];
+const COACH_KEEP = ["first", "last", "pro", "born", "eth", "hometown", "state", "high_school", "alma_mater", "college_years", "degree", "status", "spouse", "spouse_she", "roots", "raised", "children", "height", "build", "hair", "facial_hair", "photo", "bg", "pos", "archetype", "style", "manner", "calls", "stops", "rdLevel"];
 // Your spouse a wife or a husband: unsaid, the other from you.
 function spouseShe(st) {
   return st.spouse_she || (st.pro === "she" ? "he" : "she");
@@ -764,20 +764,15 @@ async function stopsPanel(st) {
     ${rows ? `<div class="pg-stops"><div class="pg-stop h"><span>Level</span><span>Team</span><span>Job</span><span>From</span><span>To</span><span></span></div>${rows}</div>` : stEmpty("", `No stops: the world knows you from your road, your high school and your college. Add the staffs you were on${bg.ex_pro ? " and the NFL clubs you played for" : ""}, and the coaches who were there with you know you.`)}
     <div class="pg-acts-row" style="padding-top:12px"><button class="pg-btn s" data-pg="stop-add" ${st.stops.length >= MAX_STOPS ? "disabled" : ""}>Add a stop</button>${st.stops.some((s) => s.name.trim() && s.id == null) ? '<span class="pg-note" style="align-self:center;color:var(--pg-amber)">A team not in the world is left out: pick one from the list.</span>' : ""}</div>${lists_html}</div>`;
 }
-// Step 3: your road (update 3, lane 2, coaching C3-C7, board 40). Each road
-// locks its strengths at elite values outside the pool (C3); every other
-// rating starts at the road's typical level, and those starts are the pool
-// (C4). A playing road picks the position you played and an assistant's road
-// the group you came up coaching (C5). How you compare is read from the
-// world's own coaches at the level of your first job (C7).
-const RD_GROUPS = [["qb", "QB", "Quarterbacks"], ["rb", "RB", "Running backs"], ["wr", "WR/TE", "Receivers"], ["ol", "OL", "Offensive line"], ["dl", "DL", "Defensive line"], ["lb", "LB", "Linebackers"], ["db", "DB", "Defensive backs"], ["st", "ST", "Special teams"]];
-const RD_OTHER = ["scheme", "play_calling", "game_management", "adaptation", "motivation", "discipline", "recruiting", "network", "relationships", "evaluation", "negotiating"];
-const RD_SCALE = 300;
+// Step 3: your road: what the world knows you for before your first day
+// (your reputation, who picks up the phone) and the room you know best. It
+// sets no attribute: your archetype does, in the next step.
+const RD_GROUPS = [["qb", "QB"], ["rb", "RB"], ["wr", "WR/TE"], ["ol", "OL"], ["dl", "DL"], ["lb", "LB"], ["db", "DB"], ["st", "ST"]];
 const RD_NOPOS = {
-  never_played: "No position: you never played past high school. Your strengths are the system and the calls.",
-  hs_coach: "Every teaching group starts at 14: a high school head coach teaches the whole roster.",
-  scout: "No position or group: your strengths are judging players and the deals around them.",
-  analytics: "No position or group: your strengths are judging players and game-day decisions.",
+  never_played: "No position: you never played past high school.",
+  hs_coach: "No position: a high school head coach works with the whole roster.",
+  scout: "No position or group: you came up judging players.",
+  analytics: "No position or group: you came up on the numbers side.",
 };
 const RD_TIES = { hs_coach: "About 30 programs in your state", college_assistant: "About 25 programs in your recruiting area", never_played: "None yet", nfl_assistant: "None yet", scout: "None yet", analytics: "None yet" };
 const RD_NAMEFX = {
@@ -788,95 +783,22 @@ const RD_NAMEFX_NONE = ["Your name doesn't move them yet", "Your name doesn't mo
 const RD_LEVELS = [["hs", "High school"], ["college", "College"], ["nfl", "NFL"]];
 const rdLevel = (st) => st.rdLevel || (["hs", "college", "nfl"].includes(st.level) ? st.level : "college");
 const rdPick = (st, bg) => (bg.picks ? (st.pos && st.pos[bg.key]) || bg.group : null);
-// A road's starting ratings with the position or group picked, as the
-// game's own setup reads them (setup.rs, `starting`).
-function rdValues(bg, pick) {
-  const keys = PG.opts.ratings.map((r) => r.key);
-  const v = keys.map(() => bg.base);
-  const lock = new Set();
-  const g = bg.picks ? keys.indexOf(pick || bg.group) : -1;
-  for (const [k, x] of bg.locks) {
-    const at = k === "groups" ? [0, 1, 2, 3, 4, 5, 6, 7] : k === "pos" || k === "grp" ? (g >= 0 ? [g] : []) : [keys.indexOf(k)];
-    for (const i of at) if (i >= 0) { v[i] = x; lock.add(i); }
-  }
-  const locked = [...lock].reduce((a, i) => a + v[i], 0);
-  const free = keys.length - lock.size;
-  return { v, lock, locked, free, pool: free * bg.base, tot: locked + free * bg.base, g, keys };
-}
-function rdLocksText(bg, x) {
-  const name = (k) => (PG.opts.ratings.find((r) => r.key === k) || { name: k }).name;
-  return bg.locks.map((l, i) => [l, i]).sort((a, b) => b[0][1] - a[0][1] || a[1] - b[1]).map(([[k, v]]) => {
-    if (k === "groups") return `All 8 groups <b>${v}</b>`;
-    if (k === "pos" || k === "grp") return `${k === "pos" ? "His position" : "His group"} ${esc(x.g >= 0 ? RD_GROUPS[x.g][1] : "")} <b>${v}</b>`;
-    return `${esc(name(k))} <b>${v}</b>`;
-  }).join(" · ");
-}
-function rdBlocks(x, gap) {
-  const order = [...x.v.keys()];
-  return [...order.filter((i) => x.lock.has(i)), ...order.filter((i) => !x.lock.has(i))].map((i) => `<i class="${x.lock.has(i) ? "lk" : ""}" style="width:calc(${((x.v[i] / RD_SCALE) * 100).toFixed(2)}% - ${gap}px)"></i>`).join("");
-}
-function rdCompare(st, bg, x) {
-  const m = PG.opts.marks;
-  const lv = rdLevel(st);
-  const at = (k) => x.v[x.keys.indexOf(k)];
-  const bestG = x.g >= 0 ? x.g : [0, 1, 2, 3, 4, 5, 6, 7].reduce((b, i) => (x.v[i] > x.v[b] ? i : b), 0);
-  const best = x.v[bestG];
-  const f = (n) => (Math.round(n * 10) / 10).toString();
-  let title, rows;
-  if (lv === "hs") {
-    title = "Against high school head coaches";
-    rows = [["Your best teaching group", best, `Median head coach's best group ${f(m.hs.best)}`, [m.hs.best]], ["Everything else", bg.base, `Top tenth of head coaches, about ${f(m.hs.other_top)} overall`, [m.hs.other_top]]];
-  } else if (lv === "nfl") {
-    title = "Against NFL staffs";
-    rows = [["Scheme", at("scheme"), `Coordinators ${f(m.nfl.scheme[0])}, head coaches ${f(m.nfl.scheme[1])}`, m.nfl.scheme], ["Play calling", at("play_calling"), `Coordinators ${f(m.nfl.calling[0])}, head coaches ${f(m.nfl.calling[1])}`, m.nfl.calling], ["Evaluation", at("evaluation"), `Head coaches ${f(m.nfl.eval[0])}; the best scouting director ${f(m.nfl.eval[1])}`, m.nfl.eval]];
-  } else {
-    title = "Against top-68 FBS staffs";
-    const [med, top] = m.college.groups[bestG];
-    const gn = RD_GROUPS[bestG];
-    rows = [[x.g >= 0 ? `Teaching your position, ${gn[1]}` : `Your best teaching group, ${gn[1]}`, best, `${gn[2]} coaches: median ${f(med)}, best tenth ${f(top)}`, [med, top]], ["Scheme", at("scheme"), `Top-68 FBS coordinators, about ${f(m.college.coord_scheme)}`, [m.college.coord_scheme]], ["Everything else", bg.base, `Coordinators about ${f(m.college.coord_other[0])}; FCS ${f(m.college.coord_other[1])}, small colleges ${f(m.college.coord_other[2])}`, [m.college.coord_other[0]]]];
-  }
-  const pct = (v) => (((Math.max(1, Math.min(20, v)) - 1) / 19) * 100).toFixed(1);
-  const axis = [1, 5, 10, 15, 20].map((v) => `<span style="left:${pct(v)}%">${v}</span>`).join("");
-  const body = rows.map(([t, y, cap, ticks]) => `<div class="pg-rd-cr"><div class="pg-rd-crh"><b>${esc(t)}</b><em class="${y >= ticks[0] ? "up" : ""}">${y}</em></div>
-    <div class="pg-rd-sx"><i class="tr"></i>${ticks.map((v) => `<i class="pg-rd-tick" style="left:${pct(v)}%"><small>${f(v)}</small></i>`).join("")}<i class="you ${y >= ticks[0] ? "up" : ""}" style="left:${pct(y)}%"></i></div><small>${esc(cap)}</small></div>`).join("");
-  return `<div class="pg-rd-panel"><div class="pg-rd-h"><span>${esc(title)}</span><small><i class="you"></i>you <i class="them"></i>them</small></div><div class="pg-rd-ax">${axis}</div>${body}</div>`;
-}
 async function stepBackground(st) {
   const o = PG.opts;
   const stops = await stopsPanel(st);
   const bg = o.backgrounds.find((b) => b.key === st.bg) || o.backgrounds[0];
   const r = ROADS[bg.key] || {};
   const lv = rdLevel(st);
-  const all = o.backgrounds.map((b) => rdValues(b, rdPick(st, b)));
   const k = o.backgrounds.indexOf(bg);
-  const x = all[k];
-  const tots = all.map((a) => a.tot);
-  const mn = Math.min(...tots), mx = Math.max(...tots);
-  const rank = 1 + tots.filter((t) => t > x.tot).length;
-  const ord = (n) => n + (n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th");
-  const guide = ((x.tot / RD_SCALE) * 100).toFixed(2);
-  const rows = o.backgrounds.map((b, j) => {
-    const a = all[j];
-    const marks = [...a.lock].map((i) => "m-" + a.keys[i]).join(" ");
-    return `<button class="pg-rd-rw r-${j} ${j === k ? "on" : ""}" data-pg="pick-bg" data-k="${b.key}"><i class="pg-rd-mk ${marks}"></i>
-      <span class="pg-rd-rh"><b>${esc(b.name)}</b><em>${a.tot}</em></span>
-      <span class="pg-rd-rb"><span class="pg-rd-tk">${rdBlocks(a, 1)}<i class="gd" style="left:${guide}%"></i></span><small><b>${a.locked}</b> + ${a.free} × ${b.base}</small></span>
-      <span class="pg-rd-rs">${rdLocksText(b, a)}</span></button>`;
-  }).join("");
-  const sorted = bg.locks.map((l, i) => [l, i]).sort((a, b) => b[0][1] - a[0][1] || a[1] - b[1]).map(([l]) => l);
-  const sum = sorted.map(([kk, v]) => (kk === "groups" ? `8 × ${v}` : String(v))).join(" + ");
+  const rows = o.backgrounds.map((b, j) => `<button class="pg-rd-rw r-${j} ${j === k ? "on" : ""}" data-pg="pick-bg" data-k="${b.key}">
+      <span class="pg-rd-rh"><b>${esc(b.name)}</b></span><span class="pg-rd-rs">Like ${esc((ROADS[b.key] || {}).like || "")}</span></button>`).join("");
+  const pick = rdPick(st, bg);
   const pickT = bg.picks === "pos" ? "The position you played" : "The group you came up coaching";
   const pos = bg.picks
-    ? `<div class="pg-rd-pos"><span>${pickT}</span><div>${RD_GROUPS.map(([gk, s], i) => `<button class="${i === x.g ? "on" : ""}" data-pg="rd-pos" data-k="${gk}">${s}</button>`).join("")}</div></div>`
+    ? `<div class="pg-rd-panel"><div class="pg-rd-h"><span>${pickT}</span><small>the room you know best</small></div>
+        <div class="pg-rd-pos"><div>${RD_GROUPS.map(([gk, s]) => `<button class="${gk === pick ? "on" : ""}" data-pg="rd-pos" data-k="${gk}">${s}</button>`).join("")}</div></div>
+        <p class="pg-rd-foot">Players at it learn more from you than your Player Development says, and the other side of the ball a little less.</p></div>`
     : `<p class="pg-rd-nopos">${esc(RD_NOPOS[bg.key] || "")}</p>`;
-  const cell = (i, n) => {
-    const lk = x.lock.has(i), v = x.v[i];
-    return `<div class="pg-rd-cl c-${x.keys[i]} ${lk ? "lk" : ""}" tabindex="0"><span class="n">${esc(n)}</span><b>${v}${lk ? '<svg viewBox="0 0 10 12" aria-label="locked"><rect x="1" y="5" width="8" height="6.5" rx="1.2"/><path d="M3 5V3.6a2 2 0 0 1 4 0V5" fill="none" stroke-width="1.6"/></svg>' : ""}</b><i><s style="width:${((v / 20) * 100).toFixed(1)}%"></s></i></div>`;
-  };
-  const teach = RD_GROUPS.map(([, s, n], i) => cell(i, i === 2 ? "WR and TE" : s)).join("");
-  const other = RD_OTHER.map((key) => { const i = x.keys.indexOf(key); return cell(i, o.ratings[i].name.replace("In-game adaptation", "Adaptation")); }).join("");
-  const nLock = (ids) => ids.filter((i) => x.lock.has(i)).length;
-  const legend = `<div class="pg-rd-cl pg-rd-leg"><span><i class="lk"></i>Locked at the road's value</span><span><i></i>From the pool, starts at ${bg.base}</span></div>`;
   const pct = (v) => (((v - 1) / 19) * 100).toFixed(1);
   const rep = [["name_rep", "Name", "Fans, recruits and boosters"], ["standing", "Standing", "Owners, GMs, big-program ADs, other coaches"]].map(([key, n, cap]) => `<div class="pg-rd-rep"><div class="pg-rd-crh"><span><b>${n}</b><small>${cap}</small></span><em>${bg[key]}</em></div>
     <div class="pg-rd-sx">${[5, 10, 15].map((v) => `<i class="pg-rd-min" style="left:${pct(v)}%"></i>`).join("")}<i class="tr"></i>${o.backgrounds.map((b, j) => (j === k ? "" : `<i class="rt t-${j}" style="left:${pct(b[key])}%"></i>`)).join("")}<i class="you up" style="left:${pct(bg[key])}%"></i></div></div>`).join("");
@@ -887,114 +809,63 @@ async function stepBackground(st) {
   const namefx = (RD_NAMEFX[bg.key] || RD_NAMEFX_NONE)[lvI];
   const ties = RD_TIES[bg.key] || "Your own high school";
   const also = [[["Transfers", "Recruits", "Free agents"][lvI], namefx], ["High school ties", ties], ["Knows you", r.knows]].map(([a, b]) => `<div class="pg-rd-al"><small>${esc(a)}</small><span>${esc(b)}</span></div>`).join("");
-  const hover = o.ratings.map((rr) => `.pg-rd:has(.c-${rr.key}:hover) .m-${rr.key},.pg-rd:has(.c-${rr.key}:focus) .m-${rr.key}`).join(",") + "{opacity:1}" +
-    o.backgrounds.map((_, j) => `.pg-rd:has(.r-${j}:hover) .t-${j}`).join(",") + "{background:#f4f5f7;top:0;height:14px}";
+  const key = `${bg.key}|${st.state}|${pick || ""}`;
+  const like = (PG.similar[key] ??= await api("similar", { background: bg.key, position: pick, state: st.state }).catch(() => ({ coaches: [] })));
+  const hover = o.backgrounds.map((_, j) => `.pg-rd:has(.r-${j}:hover) .t-${j}`).join(",") + "{background:#f4f5f7;top:0;height:14px}";
   const body = `<style>${hover}</style><div class="pg-rd">
     <div class="pg-rd-top"><span>First job at</span>${stSwitch('aria-label="First job at"', RD_LEVELS, lv, (k) => `data-pg="rd-level" data-k="${k}"`)}</div>
-    <section class="pg-rd-panel pg-rd-list"><div class="pg-rd-h big"><span>Eleven roads</span><small><i class="lk"></i>locked <i></i>pool <i class="gd"></i>your total</small></div>${rows}
-      <p class="pg-rd-foot">Bars share one scale, 0 to 300: the eleven roads' totals run from ${mn} to ${mx}. Point at a rating to mark the roads that lock it.</p></section>
+    <section class="pg-rd-panel pg-rd-list"><div class="pg-rd-h big"><span>Eleven roads</span></div>${rows}</section>
     <section class="pg-rd-mid">
       <div class="pg-rd-panel pg-rd-hero"><div class="pg-rd-hh"><div><small>Your road</small><h2>${esc(bg.name)}</h2><p>${esc(r.road || "")}</p></div><span>Like ${esc(r.like || "")}</span></div>
-        <div class="pg-rd-eq"><div><small>Locked strengths</small><b class="gold">${x.locked}</b><span>${x.lock.size} ${x.lock.size === 1 ? "rating" : "ratings"}: ${sum}</span></div><i>+</i>
-          <div><small>Pool to spread</small><b>${x.pool}</b><span>${x.free} ratings × ${bg.base} each</span></div><i>=</i>
-          <div><small>Total</small><b>${x.tot}</b><span>${rank === 1 ? "Highest of the 11 roads" : `${ord(rank)} highest of the 11 roads`}</span></div></div>
-        <div class="pg-rd-hb">${rdBlocks(x, 2)}</div>
-        <div class="pg-rd-hf"><span>One block per rating, gold if locked</span><span class="pg-rd-range"><span>All 11 roads</span><span class="bar"><i style="left:${((mn / RD_SCALE) * 100).toFixed(2)}%;width:${(((mx - mn) / RD_SCALE) * 100).toFixed(2)}%"></i><b style="left:${guide}%"></b></span><span>${mn}–${mx}</span></span></div>
-        <p class="pg-rd-note">Locked strengths can't be spent below the road's value; pool points can still raise them to 20. You spread the pool in the next step.</p></div>
+        <div class="pg-rd-facts"><div><small>Played</small><span>${esc(played)}</span></div><div><small>Coached</small><span>${esc(r.coached || "")}</span></div><div><small>At a big job</small><span>${esc(r.greet || "")}</span></div></div></div>
       ${pos}
-      <div class="pg-rd-grids"><div><div class="pg-rd-gh"><span>Teaching groups · 8</span><small>${nLock([0, 1, 2, 3, 4, 5, 6, 7])} locked</small></div><div class="pg-rd-gb two">${teach}</div></div>
-        <div><div class="pg-rd-gh"><span>The other 11 ratings</span><small>${nLock(RD_OTHER.map((kk) => x.keys.indexOf(kk)))} locked</small></div><div class="pg-rd-gb three">${other}${legend}</div></div></div>
+      <div class="pg-rd-panel"><div class="pg-rd-h"><span>How the world reads you</span></div><p class="pg-rd-stand"><b>${esc(like.standing || "")}</b>${like.standing_among ? `<small>${esc(like.standing_among)}</small>` : ""}</p>
+        <div class="pg-like">${like.coaches.length ? like.coaches.map((c) => `<div><span><b>${esc(c.name)}</b>, ${c.age}</span><small>${esc(c.job)} · ${esc(c.came_up)} · ${esc(c.reputation)}</small></div>`).join("") : "<div><small>Nobody in this world came up quite your way.</small></div>"}</div></div>
     </section>
     <aside class="pg-rd-side">
       <div class="pg-rd-panel"><div class="pg-rd-h"><span>Reputation</span><small>1 to 20 · <i class="them"></i>the other ten roads</small></div>${rep}<p class="pg-rd-foot">Where your name and standing start. What you do from your first day moves both.</p></div>
       <div class="pg-rd-panel"><div class="pg-rd-h"><span>Also from the road</span></div>${also}</div>
-      ${rdCompare(st, bg, x)}
     </aside></div>
     <div class="pg-body pg-rd-below"><div class="pg-col">${stops}</div><aside class="pg-aside">
-      <div class="pg-panel"><div class="pg-ph"><span>Where the world places you</span><small>from your profile</small></div><div class="pg-kv">
-        <span>Played</span><span>${esc(played)}</span><span>Coached</span><span>${esc(r.coached || "")}</span><span>At a big job</span><span>${esc(r.greet || "")}</span></div></div>
       <div class="pg-panel" id="pg-known" data-n="10">${await knownHtml(st, 10)}</div></aside></div>`;
   return setupPage(st, {
     title: "Your road into coaching",
-    lede: "The road locks the strengths you came up with, sets the pool you spread over the rest, and decides who in the world already knows you. Real head coaches came up every one of these ways.",
-    body, sum: esc(`${bg.name} · ${x.locked} locked + ${x.pool} pool = ${x.tot}`), next: "Next: Ratings",
+    lede: "The road sets your reputation, the room you know best and who in the world already knows you. Real head coaches came up every one of these ways.",
+    body, sum: esc(bg.name), next: "Next: Archetype",
   });
 }
 
-// Step 4: the ratings. What each drives and how it grows (people topic 15).
-const TEACH = (pos) => [`How fast your ${pos} grow, in practice and in film`, "Coaching the group yourself, a strong position coach beside you"];
-const RATING_TEXT = {
-  qb: TEACH("quarterbacks"), rb: TEACH("running backs"), wr: TEACH("receivers and tight ends"), ol: TEACH("offensive linemen"),
-  dl: TEACH("defensive linemen"), lb: TEACH("linebackers"), db: TEACH("corners and safeties"), st: TEACH("specialists and coverage units"),
-  scheme: ["How well your system fits together and wins its battles", "Years running it, clinics, a sharp coordinator"],
-  game_management: ["Clock, timeouts, fourth downs, two-point calls", "Head coaching games"],
-  play_calling: ["Picking the right call for the down, distance and defense, when you call the plays", "Calling plays yourself"],
-  adaptation: ["Seeing what the opponent does and answering it by halftime", "Calling plays yourself"],
-  motivation: ["Effort, belief and how a team plays when it is behind", "Talks that land, winning"],
-  discipline: ["Penalties, missed assignments, trouble off the field", "Holding to your rules"],
-  relationships: ["Trust from players, staff and bosses", "Keeping your word, time with people"],
-  recruiting: ["Visits, home visits, closing on signing day", "Recruiting yourself; fades in the NFL"],
-  evaluation: ["Judging what a player is now and what he can become: how sure your reads are", "Watching film and players in person"],
-  network: ["Who returns your call: coaches, GMs, agents, high school coaches", "Every job and every staff you work on"],
-  negotiating: ["Reading agents' bluffs and floors in contract talks (the NFL for now)", "Doing deals"],
-};
-const vcls = (v) => "pg-v " + (v <= 5 ? "c1" : v <= 10 ? "c2" : v <= 15 ? "c3" : "c4");
-// The road's starting ratings with your position or group (C5), and each
-// one's floor: a locked strength can't go below the road's value (C3).
-function bgRatings(st) {
-  const bg = PG.opts.backgrounds.find((b) => b.key === st.bg) || PG.opts.backgrounds[0];
-  const pick = rdPick(st, bg);
-  const x = rdValues(bg, pick);
-  const key = `${bg.key}|${pick || ""}`;
-  if (!st.ratings || st.ratingsFor !== key) { st.ratings = x.v.slice(); st.ratingsFor = key; }
-  st.floor = x.v.map((v, i) => (x.lock.has(i) ? v : 1));
-  return bg;
-}
-async function stepRatings(st) {
+// Step 4: your archetype: where you start in the ten attributes every coach
+// has, and the two abilities nobody else can learn (`world::ten`). Null
+// until you pick is the first one; "none" starts ordinary in all ten.
+const arOf = (st) => (st.archetype === "none" ? null : PG.opts.archetypes.find((a) => a.key === st.archetype) || PG.opts.archetypes[0]);
+function stepArchetype(st) {
   const o = PG.opts;
-  const bg = bgRatings(st);
-  const spent = st.ratings.reduce((a, b) => a + b, 0);
-  const left = bg.pool - spent;
-  let group = "", body = "";
-  o.ratings.forEach((r, i) => {
-    if (r.group !== group) { group = r.group; body += `<tr class="group"><td colspan="5">${esc(group)}</td></tr>`; }
-    const v = st.ratings[i];
-    const [drives, grows] = RATING_TEXT[r.key] || ["", ""];
-    body += `<tr><td style="font-weight:600">${esc(r.name)}${st.floor[i] > 1 ? ` <span class="pg-tag" title="Locked at ${st.floor[i]}: it can't go lower">locked</span>` : ""}</td><td><span class="${vcls(v)}" id="pg-v${i}">${v}</span></td>
-      <td><span class="pg-pm"><button data-pg="rate" data-i="${i}" data-d="-1" aria-label="Lower ${esc(r.name)}" ${v <= st.floor[i] ? `disabled title="Locked: your road's value is the floor"` : ""}>−</button><button data-pg="rate" data-i="${i}" data-d="1" aria-label="Raise ${esc(r.name)}" ${v >= 20 || left <= 0 ? "disabled" : ""}>+</button></span></td>
-      <td class="d">${esc(drives)}</td><td class="d">${esc(grows)}</td></tr>`;
-  });
-  const top = o.ratings.map((r, i) => [r.name, st.ratings[i]]).sort((a, b) => b[1] - a[1]).slice(0, 3).map((x) => `${x[0]} ${x[1]}`).join(" · ");
-  const at = (k) => st.ratings[o.ratings.findIndex((r) => r.key === k)];
-  const teach = st.ratings.slice(0, 8).reduce((a, b) => a + b, 0) / 8;
-  const read = at("recruiting") >= 15 ? "High school coaches in your areas already call you a closer."
-    : at("play_calling") >= 15 ? "Staffs around the game study your play calling."
-    : teach >= 14 ? "Known on staffs as a teacher: players get better in your rooms."
-    : at("scheme") >= 15 ? "Your scheme is known: other staffs copy your playbook."
-    : at("evaluation") >= 15 ? "Personnel people trust your eye for a player."
-    : at("motivation") >= 15 ? "Players say they'd run through a wall for you."
-    : "A coach few fans have heard of. Results will write your name.";
-  const key = `${bg.key}|${st.state}|${st.ratings.slice(0, 8).join(",")}`;
-  const like = (PG.similar[key] ??= await api("similar", { background: bg.key, ratings: st.ratings, state: st.state }).catch(() => ({ coaches: [] })));
-  const pageBody = `<div class="pg-body"><div class="pg-col"><div class="pg-panel">
-      <div class="pg-ph"><span>${esc(bg.name)} <small>· locked strengths, and the pool where the road starts it</small></span><button class="pg-btn s" data-pg="rate-reset">Reset to the road's starts</button></div>
-      ${stTable('class="pg-tbl pg-ratings"', "<tr><th>Rating</th><th>Value</th><th></th><th>What it drives</th><th>Grows by</th></tr>", body, { text: true, find: false })}</div></div>
-    <aside class="pg-aside">
-      <div class="pg-panel"><div class="pg-ph"><span>Points</span><small>${bg.locked} locked + ${bg.pool - bg.locked} pool = ${bg.pool}</small></div><div class="pg-pad">
-        <div style="display:flex;align-items:baseline;gap:10px"><span class="pg-big" style="color:${left === 0 ? "var(--pg-fg)" : left < 0 ? "#ff9c90" : "var(--pg-amber)"}">${left}</span><span style="font-size:13px;color:var(--pg-fg2)">points left</span></div>
-        <div class="pg-meter"><i style="width:${Math.min(100, Math.round((spent / bg.pool) * 100))}%"></i></div>
-        <p class="pg-note">A locked strength can't go below your road's value; points from the pool can still raise it to 20. Every rating is 1-20 on the same scale as every coach in the world. Once you're in the job they grow by doing it, and each point costs more the higher it gets; at the start every point costs the same.</p></div></div>
-      <div class="pg-panel"><div class="pg-ph"><span>How the world reads you</span></div><div class="pg-pad" style="gap:6px">
-        <span style="font-size:16px;font-weight:700">${esc(like.standing || "")}</span>${like.standing_among ? `<span class="pg-note">${esc(like.standing_among)}</span>` : ""}<span style="color:var(--pg-fg2);font-size:13px;line-height:1.5">${esc(read)}</span>
-        <span class="pg-note">Nobody sees these numbers but you: the world reads your reputation and what you do.</span></div></div>
-      <div class="pg-panel"><div class="pg-ph"><span>Coaches in the world on your road</span></div><div class="pg-like">
-        ${like.coaches.length ? like.coaches.map((c) => `<div><span><b>${esc(c.name)}</b>, ${c.age}</span><small>${esc(c.job)} · ${esc(c.came_up)} · ${esc(c.reputation)}</small></div>`).join("") : '<div><small>Nobody in this world came up quite your way.</small></div>'}</div></div>
-    </aside></div>`;
+  const ar = arOf(st);
+  const nfl = st.level === "nfl";
+  const start = ar ? ar.start : o.plain, says = ar ? ar.says : o.plain_says;
+  const picks = [...o.archetypes.map((a) => [a.key, a.name, a.line]), ["none", "No archetype", "An ordinary coach in all ten, with no abilities of his own. You can pick an archetype later, once."]]
+    .map(([k, n, line]) => `<button class="pg-rd-rw pg-ar-rw ${(ar ? ar.key : "none") === k ? "on" : ""}" data-pg="archetype" data-k="${k}"><span class="pg-rd-rh"><b>${esc(n)}</b></span><span class="pg-ar-line">${esc(line)}</span></button>`).join("");
+  const gifts = ar
+    ? ar.gifts.map((g) => `<div class="pg-rd-panel pg-ar-gift"><div class="pg-rd-h big"><span>${esc(g.name)}</span><small>from day one</small></div><p>${esc(g.line)}</p>
+        ${g.steps.map((s, i) => `<div class="pg-ar-step ${i ? "" : "on"}"><small>${i ? `Better ${i === 1 ? "once" : "twice"}: ${esc(nfl ? s.earn_nfl : s.earn_college)}` : "The day you take the job"}</small><span>${esc(nfl ? s.nfl : s.college)}</span></div>`).join("")}</div>`).join("")
+      + (st.level === "hs" ? '<p class="pg-rd-foot">A high school signs nobody, so both abilities wait until you coach in college or the NFL.</p>' : "")
+    : '<div class="pg-rd-panel"><div class="pg-rd-h big"><span>No abilities</span></div><p class="pg-rd-foot">An archetype has two abilities no other coach can learn. Without one you still grow in all ten attributes by doing the work.</p></div>';
+  const ten = o.attributes.map((a, i) => `<div class="pg-ar-at"><b>${esc(a.name)}</b><em class="${start[i] >= 13 ? "hi" : start[i] <= 7 ? "lo" : ""}">${start[i]}</em><small>${esc(a.situation)}: <b>${esc(says[i])}</b></small></div>`).join("");
+  const body = `<div class="pg-rd pg-ar">
+    <section class="pg-rd-panel pg-rd-list"><div class="pg-rd-h big"><span>Who you are</span></div>${picks}<p class="pg-rd-foot">More archetypes come later.</p></section>
+    <section class="pg-rd-mid">
+      <div class="pg-rd-panel"><div class="pg-rd-hh"><div><small>${ar ? "Your archetype" : "Your start"}</small><h2>${esc(ar ? ar.name : "No archetype")}</h2><p>${esc(ar ? ar.line : "Ordinary in all ten. What you do decides what you become.")}</p></div>${ar ? `<span>${esc(ar.like)}</span>` : ""}</div>
+        <div class="pg-ar-radar">${cdRadar(o.attributes, [{ k: "now", v: start }], null)}</div>
+        ${ar ? `<div class="pg-rd-facts two"><div><small>What you start with</small><span>${esc(ar.strong)}</span></div><div><small>What it costs you</small><span>${esc(ar.price)}</span></div></div>` : ""}</div>
+      <div class="pg-rd-panel"><div class="pg-rd-h"><span>Your ten attributes</span><small>5 is weak, 10 ordinary, 16 one of the best</small></div><div class="pg-ar-ten">${ten}</div>
+        <p class="pg-rd-foot">Every coach in the world has the same ten. Yours grow by what you do, and a week is too short to grow all of them at once.</p></div>
+    </section>
+    <aside class="pg-rd-side">${gifts}</aside></div>`;
   return setupPage(st, {
-    title: "Your ratings",
-    lede: "Spread your road's pool over the ratings every coach in the world has; your locked strengths stay at least where the road put them. You see your own numbers; everyone else sees only your reputation.",
-    body: pageBody, sum: esc(`Strongest: ${top}`), next: "Next: Style",
-    nextOk: left >= 0,
+    title: "Your archetype",
+    lede: "Where you start, and the two things only you can do. Nothing here is a ceiling: any coach can grow all ten attributes.",
+    body, sum: esc(ar ? `${ar.name}: ${ar.gifts.map((g) => g.name).join(" and ")}` : "No archetype"), next: "Next: Style",
   });
 }
 
@@ -1042,10 +913,9 @@ const CALLS = [
 ];
 function callsOf(st) {
   if (st.calls) return st.calls;
-  const r = st.ratings || [];
-  let top = 0;
-  for (let i = 1; i < 8; i++) if ((r[i] || 0) > (r[top] || 0)) top = i;
-  return top < 4 ? "offense" : top < 7 ? "defense" : "none";
+  const bg = PG.opts.backgrounds.find((b) => b.key === st.bg) || PG.opts.backgrounds[0];
+  const top = RD_GROUPS.findIndex((g) => g[0] === rdPick(st, bg));
+  return top < 0 ? "none" : top < 4 ? "offense" : top < 7 ? "defense" : "none";
 }
 // How you talk (coach voice): the reputation you come in with. Your staff
 // and the first recruit's family expect it on day one; after about a season
@@ -1068,7 +938,7 @@ function stepStyle(st) {
   const mannerSet = `<div class="pg-set"><div><h3>How you talk</h3><div class="poles">The reputation you come in with. Your staff and the first families expect it; within a season what you actually say takes over.</div></div>
     <div class="pg-scale nine" role="group" aria-label="How you talk">${MANNERS.map(([k, t]) => `<button class="${(st.manner || "") === k ? "on" : ""}" data-pg="manner" data-k="${k}">${esc(t)}</button>`).join("")}</div>
     <div class="pg-eff">${esc(mannerOn[2])}</div></div>`;
-  const callSet = `<div class="pg-set"><div><h3>Who calls the plays</h3><div class="poles">Your play calling and in-game adaptation count on the side you call. At a high school you call both sides.</div></div>
+  const callSet = `<div class="pg-set"><div><h3>Who calls the plays</h3><div class="poles">Your Scheme and Adjustments count most on the side you call. At a high school you call both sides.</div></div>
     <div class="pg-scale four" role="group" aria-label="Who calls the plays">${CALLS.map(([k, t]) => `<button class="${calls === k ? "on" : ""}" data-pg="calls" data-k="${k}">${esc(t)}</button>`).join("")}</div>
     <div class="pg-eff">${esc(CALLS.find((c) => c[0] === calls)[2])}</div></div>`;
   const sets = STYLE_SETS.map((s) => `<div class="pg-set"><div><h3>${esc(s.name)}</h3><div class="poles">${esc(s.poles)}</div></div>
@@ -1246,7 +1116,7 @@ function stepFree(st, day) {
         <div class="pg-pad">${stSwitch('style="justify-self:start" aria-label="Level"', LEVELS, lv, (k) => `data-pg="free-level" data-k="${k}"`)}
         <p class="pg-note">${esc(when)}</p><p class="pg-note">${esc(rung)}</p></div></div>
       <div class="pg-panel"><div class="pg-ph"><span>How the market works</span></div><div class="pg-story">
-        <div><span>Who calls</span><span>A search reads every name: the coaches who put theirs in and the ones known to want that kind of job. It judges you as it judges them, by your record, your reputation, your ratings as people around football see them, and who on the hiring side knows you.</span></div>
+        <div><span>Who calls</span><span>A search reads every name: the coaches who put theirs in and the ones known to want that kind of job. It judges you as it judges them, by your record, your reputation, your work as people around football see it, and who on the hiring side knows you.</span></div>
         <div><span>Your name in</span><span>On the Job market screen you put your name in for any opening and say which jobs you'd take and where. Your agent and your friends spread the word.</span></div>
         <div><span>Offers</span><span>An offer waits a few days for your answer, a high school one a little longer. Turn it down and the job goes to the next name. While you hold three offers, searches pass you by.</span></div>
         <div><span>Your family</span><span>A job in another state moves your family, or doesn't. A move is easier with young children than with a high school senior.</span></div>
@@ -1529,7 +1399,7 @@ function startArgs(st) {
   return {
     name: fullName(st), she: st.pro === "she", age: ageOn(st.born, o.today_iso) || 42, home_state: st.state, ethnicity: st.eth, background: st.bg,
     position: rdPick(st, o.backgrounds.find((b) => b.key === st.bg) || o.backgrounds[0]),
-    ratings: st.ratings, style, job: st.job, calls: callsOf(st), coach: coachRecord(st),
+    archetype: arOf(st) ? arOf(st).key : "none", style, job: st.job, calls: callsOf(st), coach: coachRecord(st),
     open_development: !!st.openDevelopment, pace: st.pace === "full" ? "full" : "calm",
     profile: {
       born: st.born, hometown: st.hometown, high_school: st.high_school, alma_mater: st.alma_mater, college_years: st.college_years, degree: st.degree,
@@ -1700,17 +1570,7 @@ document.addEventListener("click", async (ev) => {
       case "pick-bg": st.bg = d.k; render(); break;
       case "rd-pos": (st.pos ??= {})[st.bg] = d.k; render(); break;
       case "rd-level": st.rdLevel = d.k; if (!st.job) st.level = d.k; render(); break;
-      case "rate": {
-        const bg = bgRatings(st);
-        const i = Number(d.i), step = Number(d.d);
-        const left = bg.pool - st.ratings.reduce((x, y) => x + y, 0);
-        const v = st.ratings[i] + step;
-        if (v < st.floor[i] || v > 20 || (step > 0 && left <= 0)) break;
-        st.ratings[i] = v;
-        render();
-        break;
-      }
-      case "rate-reset": st.ratingsFor = null; render(); break;
+      case "archetype": st.archetype = d.k; render(); break;
       case "style": st.style[d.k] = Number(d.j); render(); break;
       case "manner": st.manner = d.k; render(); break;
       case "level": st.level = d.k; st.sort = { k: null, desc: true }; render(); break;
@@ -1748,9 +1608,6 @@ document.addEventListener("click", async (ev) => {
         if (day) { await goOtherDay(st, day); break; }
         if (st.mode !== "free" && !st.job) break;
         if (st.mode === "assistant" && !st.role) break;
-        const bg = bgRatings(st);
-        const spent = st.ratings ? st.ratings.reduce((x, y) => x + y, 0) : 0;
-        if (spent > bg.pool) { toast(`${spent - bg.pool} rating points over: take some back first.`); toStep(st, 4); break; }
         if ($("#busy")) break;
         showBusy(st.mode === "free" ? "Putting your name about…" : "Taking the job…");
         try {

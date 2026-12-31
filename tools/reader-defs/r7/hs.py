@@ -186,12 +186,12 @@ P("C26.to_college", "C26", "High school coaches moving into college", "line",
   "Each year: high school coaches whose next job was at a college, by the college's level now (rare in real life).",
   ST + """, n AS (SELECT c, a, level, LAG(level) OVER (PARTITION BY c ORDER BY a) AS before FROM st)
   SELECT a AS year, SUM(level = 'FBS') AS fbs, SUM(level = 'FCS') AS fcs, SUM(level IN ('D2', 'D3', 'NAIA', 'JUCO')) AS lower FROM n WHERE before = 'HS' AND level NOT IN ('HS', 'NFL', 'Other') GROUP BY a ORDER BY a"""),
-P("C26.network", "C26", "A coach's network and how seen his players are", "bars",
-  "Current high school players' mean visibility (0-1) by their head coach's network rating (hidden, 1-20) in bands, with their mean stars: a big network should get players seen more, at the same talent.",
-  """SELECT CASE WHEN c.ability__network < 7 THEN 'Network under 7' WHEN c.ability__network < 10 THEN '7-10' WHEN c.ability__network < 13 THEN '10-13' WHEN c.ability__network < 16 THEN '13-16' ELSE '16+' END AS label,
+P("C26.network", "C26", "A coach's contacts and how seen his players are", "bars",
+  "Current high school players' mean visibility (0-1) by their head coach's contacts (hidden, 1-20) in bands, with their mean stars: a big network should get players seen more, at the same talent.",
+  """SELECT CASE WHEN c.contacts < 7 THEN 'Contacts under 7' WHEN c.contacts < 10 THEN '7-10' WHEN c.contacts < 13 THEN '10-13' WHEN c.contacts < 16 THEN '13-16' ELSE '16+' END AS label,
         ROUND(AVG(x.visibility), 3) AS world, ROUND(AVG(x.stars), 2) AS stars, ROUND(AVG(x.x_overall), 1) AS overall, COUNT(*) AS n
    FROM people x JOIN high_schools h ON h._row = x.hs JOIN coaches c ON c._row = h.coach
-   WHERE x.stage = 'HighSchool' GROUP BY 1 ORDER BY MIN(c.ability__network)"""),
+   WHERE x.stage = 'HighSchool' GROUP BY 1 ORDER BY MIN(c.contacts)"""),
 # ---------- C27 moves and ages ----------
 P("C27.transfers", "C27", "Top recruits who changed high schools", "line",
   "Of each class's 100 best recruits by stars and visibility, how many have a high school transfer note (`notes`: 'transferred from'). Real: many top recruits move at least once (no open count).",

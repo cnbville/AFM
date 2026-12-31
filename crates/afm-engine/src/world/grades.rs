@@ -135,12 +135,12 @@ const SUMMER_CLASSES: (u8, u8) = (2, 4);
 /// How far a term's grades swing around his GPA, and each class around the
 /// term, in grade points (proposed, not confirmed).
 pub(super) const TERM_SWING: f64 = 0.25;
-const CLASS_SPREAD: f64 = 0.5;
+pub(super) const CLASS_SPREAD: f64 = 0.5;
 /// A class graded under this is an F: no points, no hours.
-const FAIL_UNDER: f64 = 1.0;
+pub(super) const FAIL_UNDER: f64 = 1.0;
 /// The chance the tutors and learning specialists pull a failing class up
 /// to a D, at full academic support (proposed, not confirmed).
-const SAVE: f64 = 0.5;
+pub(super) const SAVE: f64 = 0.5;
 /// A term he stops going to class: the typical player's chance in a term
 /// at a typical school, the share of his classes he walks away from (each
 /// an F) and how far the rest fall. Real players who lose a term's
@@ -1114,6 +1114,12 @@ pub fn sheet(w: &World, p: &Person) -> Vec<SheetLine> {
         if let Some(g) = classes::now(w, p) {
             let words = format!("{} this semester", crate::text::upper_first(&g.words()));
             add("Going to class", words, Some(!classes::a_lot(p, &g)));
+        }
+        if let Some((words, ok)) = classes::summers::line(w, p) {
+            add("Summer school", words, ok);
+        }
+        for (words, ok) in crate::training::word::at_school(w, p.player.id) {
+            add("His word to you", words, ok);
         }
         for (words, ok) in classes::school::credit::words(w, p) {
             add("Class credit", words, ok);

@@ -41,6 +41,11 @@ fn literal_sets(src: &str) -> BTreeSet<String> {
     after(".set(\"").chain(after(".tag(\"")).collect()
 }
 
+/// What you did this week toward your ten attributes, summed.
+fn learned(w: &crate::world::World) -> f32 {
+    w.career.as_ref().map_or(0.0, |c| c.you.path.learning.reps.iter().sum())
+}
+
 #[test]
 fn the_catalogue_reads_whole() {
     assert_eq!(CATALOGUE.len(), K::ALL.len());
@@ -157,13 +162,10 @@ fn nfl_world() -> (World, usize) {
         .filter(|&t| crate::world::franchise::active_in(&w, t, w.year))
         .max_by_key(|&t| w.clubs[t].roster.len())
         .unwrap();
-    let teaching = vec![12.0; crate::world::coach::GROUP_COUNT];
     let you: You = serde_json::from_value(serde_json::json!({
         "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 60.0,
-        "teaching": teaching, "scheme": 12.0, "game_management": 12.0,
-        "motivation": 12.0, "discipline": 12.0, "recruiting": 12.0, "network": 12.0, "relationships": 12.0,
-        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 },
-        "yours": { "play_calling": 12.0, "adaptation": 12.0, "evaluation": 12.0, "negotiating": 12.0 }
+        "ability": crate::world::ten::Ability::all(12.0), "contacts": 12.0,
+        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 }
     }))
     .unwrap();
     w.start_career(&you, Job::Nfl(t), 7);
@@ -230,21 +232,19 @@ fn your_move_becomes_a_beat_and_a_good_ending_pays() {
         s.peak_heat = 80.0;
         s.handled = 0.6;
     }
-    let bank0: f32 = w.storylines.credit.bank.iter().sum();
+    let before = learned(&w);
     sl::close(&mut w, id, "won_job", None);
     // The answer itself is a loud beat: the lesson reads the story's peak
     // with it.
     let peak = w.storylines.get(id).unwrap().peak_heat;
     assert!(peak >= 80.0);
     let c = &w.storylines.credit;
-    let lesson: f32 = c.bank.iter().sum::<f32>() - bank0;
-    let want = (0.25 + 0.75 * peak / 100.0).clamp(0.25, 1.0);
-    assert!((lesson - want).abs() < 1e-3, "0.25 + 0.75 x the peak heat in lesson points: {want}, got {lesson}");
+    assert!(learned(&w) > before, "a story you saw through teaches you something");
     assert_eq!(c.chapters.len(), 1, "a hot story you saw through writes a chapter");
     let ch = &c.chapters[0];
     assert!(!ch.title.is_empty() && !ch.text.is_empty() && !ch.question.is_empty());
     assert!(ch.paid.iter().any(|p| p.0 == "Reputation, of 20" && p.1.starts_with('+')), "{:?}", ch.paid);
-    assert!(ch.paid.iter().any(|p| p.0.starts_with("Lesson points into")), "{:?}", ch.paid);
+    assert!(ch.paid.iter().any(|p| p.0 == "Taught you"), "{:?}", ch.paid);
     assert!(ch.left.iter().any(|l| l.0 == "memento"), "a story this hot leaves a keepsake: {:?}", ch.left);
     assert!(ch.left.iter().any(|l| l.0 == "tie"), "the man you saw through it is tied to you: {:?}", ch.left);
     assert!(!ch.beats.is_empty() && ch.beats.windows(2).all(|x| x[0].0 <= x[1].0), "beats oldest first");
@@ -264,10 +264,10 @@ fn a_bad_ending_costs_and_a_quiet_story_pays_nothing() {
         s.peak_heat = 50.0;
         s.handled = -0.6;
     }
-    let bank0: f32 = w.storylines.credit.bank.iter().sum();
+    let before = learned(&w);
     sl::close(&mut w, id, "split", None);
     let c = &w.storylines.credit;
-    assert_eq!(c.bank.iter().sum::<f32>(), bank0, "no lesson from a story that went badly");
+    assert_eq!(learned(&w), before, "no lesson from a story that went badly");
     let ch = c.chapters.last().expect("heat 50 still writes a chapter");
     assert!(ch.paid.iter().any(|p| p.0 == "Reputation, of 20" && p.1.starts_with('\u{2212}')), "{:?}", ch.paid);
     // A second battle the next season that stays cool writes nothing.

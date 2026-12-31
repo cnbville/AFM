@@ -253,7 +253,7 @@ screens.legacy = async (a) => {
       <section class="panel lgy-p"><div class="lgy-ph"><b>Your guys</b><span class="sub">${esc(x.guysSub)}</span></div>${lgGuys(x)}</section>
       <section class="panel lgy-p"><div class="lgy-ph"><b>${esc(x.fiveT || "Your chases")}</b>${linkTo("legacy_chases", {}, "each has its own panel", "link sub")}</div>${lgFive(x)}</section>
     </div>
-    ${x.log.length ? `<section class="panel lgy-p lgy-log"><div class="lgy-ph"><b>What your chases paid</b><span class="sub">lesson points go into the rating each one used; reputation is of 20</span></div>${x.log.map((p) => `<div class="lgy-lg"><span class="lgy-dim">${esc(p.date)}</span><span class="lgy-code">${esc(p.sys)}</span><span>${esc(p.what)}</span><span class="${p.lesson > 0 || p.rep > 0 ? "lgy-good" : "lgy-bad"} lgy-right">${p.lesson > 0 ? `+${p.lesson.toFixed(2)} ${esc(p.into)}` : ""}${p.rep ? ` ${p.rep > 0 ? "+" : "−"}${Math.abs(p.rep).toFixed(2)} rep` : ""}</span></div>`).join("")}</section>` : ""}
+    ${x.log.length ? `<section class="panel lgy-p lgy-log"><div class="lgy-ph"><b>What your chases paid</b><span class="sub">a chase that paid counts as work on the attribute it used; reputation is of 20</span></div>${x.log.map((p) => `<div class="lgy-lg"><span class="lgy-dim">${esc(p.date)}</span><span class="lgy-code">${esc(p.sys)}</span><span>${esc(p.what)}</span><span class="${p.lesson > 0 || p.rep > 0 ? "lgy-good" : "lgy-bad"} lgy-right">${p.lesson > 0 ? `Taught you ${esc(p.into)}` : ""}${p.rep ? ` ${p.rep > 0 ? "+" : "−"}${Math.abs(p.rep).toFixed(2)} rep` : ""}</span></div>`).join("")}</section>` : ""}
   </div>`;
 };
 GOTO.legacy = () => [["Your chases", "legacy_chases"], ["Career story", "story"], ["Season chapters", "chapters"], ["Your profile", "you"], ["Staff", "staff"]];
@@ -293,7 +293,7 @@ screens.legacy_ambitions = async () => {
         <span class="st-label lgy-pad">On your desk too</span>
         <div class="lgy-others">${x.others.map(lgOther).join("")}</div>
         <span class="sub small">These come to you. They don't use your three.</span>
-        <div class="lgy-card"><span class="st-label">How ambitions pay</span><span class="small">Each step pays 0.25 to 1.00 lesson points by how hard it is, into the ratings it used, plus reputation. A harder start pays more, and so does saying it out loud.</span><span class="small">Some close for good: a rival retires, a job goes to someone else. New ones come when your life changes.</span></div>
+        <div class="lgy-card"><span class="st-label">How ambitions pay</span><span class="small">Each step counts as work on the attribute it used, more the harder it is, plus reputation. A harder start pays more, and so does saying it out loud.</span><span class="small">Some close for good: a rival retires, a job goes to someone else. New ones come when your life changes.</span></div>
         <div class="lgy-card"><span class="st-label lgy-gold">${esc(x.introT)}</span>${quotes || '<span class="sub small">Nothing said out loud. Your goals stay between you and your staff.</span>'}<span class="sub small">${esc(x.introW)}</span></div>
         <div class="lgy-btns"><button class="st-btn primary" data-act="lgkeep" data-later="0">Keep these</button><button class="st-btn glass" data-act="lgkeep" data-later="1" ${x.later ? `disabled title="Put off until ${esc(x.later)}"` : ""}>Decide later</button></div>
       </aside>
