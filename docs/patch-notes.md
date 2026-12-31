@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1525 (31 Dec, shipped): let build, injuries and habits decide who lasts (PR #1782)
+**TLDR:** You can now see who will last. A player's build, his injuries and how he looks after himself help decide how long his body holds up, so a future iron man can be spotted early.
+- A new card on the player page, "How long he'll last", tells you what your doctors, your strength coach, his record and his build say. (PR #1782)
+- Players who take care of their bodies hold up longer. It takes years to show. (PR #1782)
+- Every season lost to injury since high school takes something off a man's last seasons. (PR #1782)
+- Heavy men for their position tend to fade sooner, light ones later. Luck still decides the biggest part. (PR #1782)
+- A prospect's medical notes now mention his build and his habits when they stand out. (PR #1782)
+- Look at: the Overview tab of your oldest starters and of your best young back. (PR #1782)
+
 ## 0.2.1524 (31 Dec, shipped): agents quote believable money (PR #1801), gen 2: extra work counts most in the first two college years, so more juniors go in round one (PR #1795)
 **TLDR:** 2 changes ship together. Agents now quote believable money when they turn down a pay cut. In careers with Open development, the best juniors now stand beside the best seniors, so more of them hear their names early in the draft. Get your young players working on their own from day one.
 - Agents quote believable money (PR #1801): Agents now quote believable money when they turn down a pay cut.

@@ -233,28 +233,28 @@ fn asks_after_a_day(open: bool) -> (f64, f64) {
 
 #[test]
 fn a_free_agent_asks_what_the_clubs_would_pay() {
-    let (own, asks) = asks_after_a_day(false);
-    assert!(asks < own * 0.95, "nobody pays his {own:.0}, and he asks {asks:.0}");
-    // An open career's man starts from his own price and waits.
-    let (own, asks) = asks_after_a_day(true);
-    assert!(asks > own * 0.95, "{asks:.0} of {own:.0}");
+    // A standard career and an Open development one alike.
+    for open in [false, true] {
+        let (own, asks) = asks_after_a_day(open);
+        assert!(asks < own * 0.95, "nobody pays his {own:.0}, and he asks {asks:.0} (open: {open})");
+    }
 }
 
 #[test]
 fn a_club_counts_an_older_mans_years_once() {
     let (mut w, t) = super::front_office::nfl_world();
     let (i, _) = on_the_street(&mut w, Position::CB);
-    w.people[i].player.age = 26;
-    let (young, _) = market::worth(&w, t, i);
-    assert!((market::worth_in_trade(&w, t, i) - market::worth(&w, t, i).1).abs() < 1.0);
-    w.people[i].player.age = 33;
-    let (old, pays) = market::worth(&w, t, i);
-    assert!((old - young).abs() < 1e-9, "the same player: {old:.1}, {young:.1}");
-    assert!(pays > market::worth_in_trade(&w, t, i), "a trade still takes his years off twice");
-    // An open career reads him as it did.
-    w.start_open_development();
-    let old = market::worth(&w, t, i).0;
-    w.people[i].player.age = 26;
-    let young = market::worth(&w, t, i).0;
-    assert!(old < young - 2.0, "{old:.1} of {young:.1}");
+    // A standard career and an Open development one alike.
+    for open in [false, true] {
+        if open {
+            w.start_open_development();
+        }
+        w.people[i].player.age = 26;
+        let (young, _) = market::worth(&w, t, i);
+        assert!((market::worth_in_trade(&w, t, i) - market::worth(&w, t, i).1).abs() < 1.0);
+        w.people[i].player.age = 33;
+        let (old, pays) = market::worth(&w, t, i);
+        assert!((old - young).abs() < 1e-9, "the same player: {old:.1}, {young:.1}");
+        assert!(pays > market::worth_in_trade(&w, t, i), "a trade still takes his years off twice");
+    }
 }
