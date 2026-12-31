@@ -356,7 +356,9 @@ pub fn coach_held_until(w: &World, c: usize, e: Employer, role: Role) -> Option<
     }
     fbs(w, e)?;
     let co = &w.coaches[c];
-    let led = |x: Employer, r: Role| leads(r) || fbs(w, x).is_some_and(|p| w.programs[p].sideline == Some(c));
+    let led = |x: Employer, r: Role| {
+        leads(r) || fbs(w, x).is_some_and(|p| super::infractions::suspension::interim_hire(w, p) == Some(c))
+    };
     let now = co.job.filter(|j| led(j.employer, j.role)).map(|j| j.employer);
     let season = |s: &&super::coach::Stint| s.to >= w.dates.season;
     let earlier = co.history.iter().rev().take_while(season).filter(|s| led(s.employer, s.role)).map(|s| s.employer);

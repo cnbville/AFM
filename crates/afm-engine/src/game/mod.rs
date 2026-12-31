@@ -50,7 +50,7 @@ pub use books::Book;
 pub use calling::Film;
 pub use flow::{
     GameResult, GameSetup, Venue, league_men, play_game, play_game_ctl, quick_game, quick_game_book, quick_game_in,
-    quick_game_with,
+    quick_game_with, third_backs, thirds_ahead,
 };
 pub use replay::ReplaySetup;
 pub use roster::{Caller, Front, GamePlayer, GameTeam, OffScheme, Shell, Staff};

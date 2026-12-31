@@ -52,8 +52,9 @@ struct Week {
     head: bool,
     /// The sides of the plan that are yours: a coordinator's own.
     sides: [bool; 2],
-    /// The staff that got the team here prepares and calls its games.
-    interim: bool,
+    /// Another man has the team (`World::seat_acting`): the interim, or your
+    /// acting head coach.
+    acting: bool,
     monday: Date,
     season: i32,
 }
@@ -69,7 +70,7 @@ fn week(w: &World) -> Option<Week> {
         plan_week: w.today >= plans::plan_day(next.level, next.date),
         head: w.seat_head(),
         sides: w.plan_sides(),
-        interim: w.seat_interim().is_some(),
+        acting: w.seat_acting().is_some(),
         monday: time::monday(w.today),
         season: w.season_now(),
         next,
@@ -306,7 +307,7 @@ pub fn row(w: &World) -> Value {
     }
     if wk.plan_week {
         all.extend(film(w, &wk));
-        if wk.sides.contains(&true) && !wk.interim {
+        if wk.sides.contains(&true) && !wk.acting {
             all.push(plan(w, &wk));
             if wk.head {
                 all.push(rules(w, &wk));
@@ -344,7 +345,7 @@ pub fn row(w: &World) -> Value {
         format!("game week · {}, {} · nothing here stops Continue", wk.opp, day_text(wk.next.date))
     };
     let opens = (!wk.plan_week).then(|| {
-        let what = match (wk.sides.contains(&true) && !wk.interim, wk.head) {
+        let what = match (wk.sides.contains(&true) && !wk.acting, wk.head) {
             (true, true) => "film, the plan, game rules and the wet sheet",
             (true, false) => "film, your side of the plan and the wet sheet",
             _ => "film",

@@ -8,6 +8,46 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1527 (31 Dec, shipped): block roster moves while you're suspended (PR #1803)
+**TLDR:** A suspension now keeps you off roster moves, and your staff looks after what can't wait until you're back.
+- Offers, cuts, releases, NIL and trades tell you why they're off and when you can again. (PR #1803)
+- Your staff runs your roster during a longer ban and reports what it did. (PR #1803)
+- Calls and deals on a clock are answered for you instead of running out. (PR #1803)
+- NIL money stays yours. (PR #1803)
+- Look at: a suspended coach's player menu. (PR #1803)
+
+## 0.2.1526 (31 Dec, shipped): first downs gain what real ones do, so FBS teams face fewer third and 10s (PR #1764)
+**TLDR:** First downs play like real ones: runs grind out 3 to 5 yards more often, and college teams find themselves in third and 10 less.
+- Runners fight through contact and fall forward instead of stopping dead when they are hit. (PR #1764)
+- Blockers have to win their man to move him, so a better line shows on the field. (PR #1764)
+- Tosses and jet sweeps take longer to reach the edge, so fast defenses can run them down. (PR #1764)
+- College offenses throw more quick screens and run-pass options on first down. (PR #1764)
+- The Data section's expected yards and completions are measured again on the new games. (PR #1764)
+- Look at: your first-down runs in the 2D view, and how often you face third and long. (PR #1764)
+- Docs and tooling merged too, no game change: Who lasts: the full Open career world beside real careers (PR #1804).
+
+## 0.2.1525 (31 Dec, shipped): let build, injuries and habits decide who lasts (PR #1782)
+**TLDR:** You can now see who will last. A player's build, his injuries and how he looks after himself help decide how long his body holds up, so a future iron man can be spotted early.
+- A new card on the player page, "How long he'll last", tells you what your doctors, your strength coach, his record and his build say. (PR #1782)
+- Players who take care of their bodies hold up longer. It takes years to show. (PR #1782)
+- Every season lost to injury since high school takes something off a man's last seasons. (PR #1782)
+- Heavy men for their position tend to fade sooner, light ones later. Luck still decides the biggest part. (PR #1782)
+- A prospect's medical notes now mention his build and his habits when they stand out. (PR #1782)
+- Look at: the Overview tab of your oldest starters and of your best young back. (PR #1782)
+
+## 0.2.1524 (31 Dec, shipped): agents quote believable money (PR #1801), gen 2: extra work counts most in the first two college years, so more juniors go in round one (PR #1795)
+**TLDR:** 2 changes ship together. Agents now quote believable money when they turn down a pay cut. In careers with Open development, the best juniors now stand beside the best seniors, so more of them hear their names early in the draft. Get your young players working on their own from day one.
+- Agents quote believable money (PR #1801): Agents now quote believable money when they turn down a pay cut.
+- The number another club would pay sits close to your cap manager's read. (PR #1801)
+- Some agents still talk their man up more than others. (PR #1801)
+- Players whose pay really is above the market are now easier to talk down. (PR #1801)
+- Gen 2: extra work counts most in the first two college years, so more juniors go in round one (PR #1795): In careers with Open development, the best juniors now stand beside the best seniors, so more of them hear their names early in the draft. Get your young players working on their own from day one.
+- Film at night and work after practice teach a college player most in his first two years, and less from the third on. (PR #1795)
+- From his third year on, the plays he runs decide more of his growth. (PR #1795)
+- More third-year players go in the first round, and a few more late risers get drafted. (PR #1795)
+- A college player's Development tab says when extra work pays most. (PR #1795)
+- Look at: ask a veteran for a pay cut from his Contract talks screen. (PR #1801) His own hours, on a college player's Development tab. (PR #1795)
+
 ## 0.2.1522 (31 Dec, shipped): stop talks you start while suspended or on doctor's orders (PR #1800)
 **TLDR:** While you're suspended or home on doctor's orders, you can no longer start the talks your acting head coach has, and the game says when you can again.
 - Talks with players, staff and recruits wait until you're back, by the same rules as your meetings. (PR #1800)

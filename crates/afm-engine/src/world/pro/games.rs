@@ -247,7 +247,11 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
         let experience =
             p.college_snaps as f64 / crate::world::season::SEASON_SNAPS as f64 + pro_snaps(p) / NFL_SEASON_SNAPS as f64;
         let mut g = GamePlayer::from_player(&p.player, know, experience);
-        g.impression += super::held_beside(w, t, i, &usual);
+        let held = super::held_beside(w, t, i, &usual);
+        g.impression += held;
+        if w.open_development() {
+            g.held = held;
+        }
         (g.mood, g.belief) = crate::world::season::game_mind(p, seat, head);
         crate::world::season::bond_mind(w, p.player.id, head, &mut g);
         let iq = 0.5 * (p.player.attributes.get(Attr::FootballIq) + p.player.attributes.get(Attr::PlayRecognition));
@@ -408,8 +412,11 @@ pub(crate) fn ensure_league(w: &mut World, d: crate::calendar::Date) {
         return;
     }
     let refs: Vec<&GameTeam> = teams.iter().collect();
-    let men = std::sync::Arc::new(crate::game::league_men(&refs, crate::player::Level::NFL));
-    w.nfl_season.as_mut().unwrap().men = Some(men);
+    let mut men = crate::game::league_men(&refs, crate::player::Level::NFL);
+    if w.open_development() {
+        men.thirds = crate::game::thirds_ahead(&refs);
+    }
+    w.nfl_season.as_mut().unwrap().men = Some(std::sync::Arc::new(men));
 }
 
 /// The weather and crowd at an NFL game: the home team's stadium in its

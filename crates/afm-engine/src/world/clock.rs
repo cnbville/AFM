@@ -492,6 +492,9 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
     // that ran out are gone, a deal left lying is signed.
     super::front_office::market::morning(w, d);
     super::front_office::your_deal::morning(w, d);
+    // A suspension's stand-in is on the sideline only on the days it holds,
+    // read before any kickoff.
+    super::infractions::suspension::seat(w);
     // A war room left open (a day passed without finishing the draft): the
     // staff finish it on the board.
     if super::scouting::live::holds(w) {

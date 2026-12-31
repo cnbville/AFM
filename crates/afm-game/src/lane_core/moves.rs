@@ -80,6 +80,8 @@ pub fn cut_button(w: &World, id: u32, moves: &[Value]) -> Option<Value> {
         }
         rows.push(m);
     }
+    // "After the season" is built here, so it is marked here too.
+    crate::off_duty::mark(w, &mut rows);
     let shut = rows.iter().all(|m| !m["why"].is_null());
     let mut v = mv("cut_player", "Cut player");
     v["why"] = if shut { rows[0]["why"].clone() } else { Value::Null };
@@ -459,7 +461,9 @@ pub fn team(w: &World, t: TeamRef) -> Vec<Value> {
         (Some(TeamRef::Nfl(me)), TeamRef::Nfl(o)) if me != o && w.seat_head() => {
             let mut v = mv("trade_with", "Trade with them");
             v["team"] = json!(o);
-            vec![v]
+            let mut v = vec![v];
+            crate::off_duty::mark(w, &mut v);
+            v
         }
         _ => Vec::new(),
     }

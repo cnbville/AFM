@@ -112,6 +112,12 @@ pub struct GamePlayer {
     /// or go back in, when he is hurt in it. 0 changes nothing.
     #[serde(default)]
     pub grit: f32,
+    /// The rating points between what his NFL club holds him for and what he
+    /// is, in an open career (`world::pro::held_for`): his staff goes by them
+    /// for every place it gives him on the field, not only the first ones.
+    /// 0 everywhere else.
+    #[serde(default)]
+    pub held: f64,
 }
 
 fn half() -> f32 {
@@ -188,6 +194,7 @@ impl GamePlayer {
             battered: 0.0,
             units: false,
             grit: 0.0,
+            held: 0.0,
         }
     }
 
@@ -1336,11 +1343,15 @@ fn staff_depth_chart(team: &GameTeam, two_way_margin: f64) -> Depth {
             _ => !p.position.is_specialist() && spots::group(p.position) == spots::group(pos),
         };
         let kicks = pos.kicks() && has_legs;
+        // A safety on the corners' list is read beside his own league
+        // (`LeagueMen::thirds`).
+        let gained = team.league.as_deref().map_or(0.0, |l| f64::from(l.thirds[2]));
+        let ahead = |p: &GamePlayer| if p.position == Position::S && pos == Position::CB { gained } else { 0.0 };
         let mut cross: Vec<(f64, usize)> = ps
             .iter()
             .enumerate()
             .filter(|(i, p)| p.position != pos && same_side(p) && !starting[*i])
-            .map(|(i, p)| (p.overall_at(pos) - if kicks { 100.0 } else { p.cross_cost(pos) }, i))
+            .map(|(i, p)| (p.overall_at(pos) + p.held - ahead(p) - if kicks { 100.0 } else { p.cross_cost(pos) }, i))
             .collect();
         cross.sort_by(|a, b| b.0.same_cmp(&a.0));
         list.extend(cross);

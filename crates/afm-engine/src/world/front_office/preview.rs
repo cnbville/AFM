@@ -138,7 +138,7 @@ fn recruiting_reads(w: &World) -> Vec<Rated> {
 }
 
 pub fn duty(w: &World, d: Duty) -> DutyPreview {
-    let staff = w.front_office.owner(d) == Owner::Staff;
+    let staff = w.duty_owner(d) == Owner::Staff;
     let college = d.level() == Level::College;
     let mut plan: Vec<DutyLine> = dated(w, d)
         .into_iter()

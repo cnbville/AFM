@@ -167,7 +167,8 @@ impl World {
     /// left); at an NFL club the coordinator the takeover named. An
     /// assistant who was on the staff when its games began is one of the men
     /// who got the team here: he keeps his part of them whoever has the
-    /// sideline (`seat_leader`).
+    /// sideline (`seat_leader`). Your suspension's stand-in is no interim
+    /// (`seat_acting`).
     pub fn seat_interim(&self) -> Option<usize> {
         let (level, t) = self.seat_team()?;
         let you = self.career.as_ref()?.coach;
@@ -182,7 +183,9 @@ impl World {
                 if !self.seat_head() && since.zip(kickoff).is_some_and(|(since, d)| since <= d) {
                     return None;
                 }
-                self.programs[t].sideline.filter(|&c| c != you)
+                self.programs[t]
+                    .sideline
+                    .filter(|&c| c != you && !super::infractions::suspension::stands_in(self, t, c))
             }
             Level::Nfl => {
                 let (x, c, _) = self.nfl_takeover()?;
@@ -198,6 +201,17 @@ impl World {
             }
             _ => None,
         }
+    }
+
+    /// The man who has your team in your place today: the interim, or your
+    /// acting head coach on a day your own suspension bars you. Your chart,
+    /// your plan and your calls are yours on every other day.
+    pub fn seat_acting(&self) -> Option<usize> {
+        if let Some(c) = self.seat_interim() {
+            return Some(c);
+        }
+        let (Level::College, t) = self.seat_team()? else { return None };
+        self.programs[t].sideline.filter(|_| super::infractions::sitting::barred(self, self.today))
     }
 
     /// The man who leads your team on game day: its head coach, his stand-in

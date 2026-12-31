@@ -484,6 +484,13 @@ pub fn blind_side(spot: Spot, lefty: bool) -> Spot {
 /// caller lists him there (`set_spot`), and a spot once listed stays
 /// familiar.
 pub fn choose_spots(players: &[&Player]) -> Vec<Spot> {
+    choose_spots_by(players, &|i| players[i].overall())
+}
+
+/// [`choose_spots`] for a staff that goes by its own word on each man
+/// (`seen`, by his place in `players`), not his rating: an NFL club's in an
+/// open career.
+pub fn choose_spots_by(players: &[&Player], seen: &dyn Fn(usize) -> f64) -> Vec<Spot> {
     let mut out: Vec<Spot> = players.iter().map(|p| p.spot).collect();
     // A left-handed starter's blind side is his right: the best pass
     // protector plays right tackle (Tua's Dolphins, Young's 49ers).
@@ -498,7 +505,7 @@ pub fn choose_spots(players: &[&Player]) -> Vec<Spot> {
         if idx.is_empty() {
             continue;
         }
-        idx.sort_by(|&a, &b| players[b].overall().same_cmp(&players[a].overall()));
+        idx.sort_by(|&a, &b| seen(b).same_cmp(&seen(a)));
         let spots = starter_spots(pos);
         let k = spots.len().min(idx.len());
         let mut done = 0;
@@ -532,8 +539,13 @@ pub fn set_spot(p: &mut Player, s: Spot) {
 /// bring on when one fits the job better than a corner (`game/flow.rs`,
 /// `lineup`). Their places in `players`.
 pub fn sub_safeties(players: &[&Player]) -> Vec<usize> {
+    sub_safeties_by(players, &|i| players[i].overall())
+}
+
+/// [`sub_safeties`] by the staff's own word on each man (`choose_spots_by`).
+pub fn sub_safeties_by(players: &[&Player], seen: &dyn Fn(usize) -> f64) -> Vec<usize> {
     let mut idx: Vec<usize> = (0..players.len()).filter(|&i| players[i].position == Position::S).collect();
-    idx.sort_by(|&a, &b| players[b].overall().same_cmp(&players[a].overall()));
+    idx.sort_by(|&a, &b| seen(b).same_cmp(&seen(a)));
     idx.into_iter().skip(2).take(2).collect()
 }
 
