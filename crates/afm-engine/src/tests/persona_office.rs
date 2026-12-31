@@ -430,7 +430,9 @@ fn a_goal_in_your_assistants_deal_is_a_clause_on_the_season() {
 fn grind(rel: f64, n: usize) -> Vec<f32> {
     let (mut w, team, id) = hurt();
     let you = w.career.as_ref().unwrap().coach;
-    w.coaches[you].ability.relationships = rel;
+    // `rel` on the scale the talks read.
+    w.coaches[you].ability.relationships =
+        crate::world::ten::sizes::from_measured(crate::world::ten::Attr::Relationships, rel);
     let doc = trainer(&w, team);
     let sid = sit::start(&mut w, doc, None).unwrap();
     let s = scene::open(&mut w, sid).unwrap();

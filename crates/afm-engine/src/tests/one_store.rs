@@ -20,12 +20,14 @@ fn what_you_earn_reaches_your_talks() {
     let mut w = seat("college");
     let c = mine(&w);
     let before = talks::sharpness(&w);
-    assert_eq!(feel::your_relationships(&w), 12.0);
+    // Twelve on the scale the talks read (`Coach::measured`).
+    assert_eq!(feel::your_relationships(&w), 17.0);
     w.coaches[c].ability.relationships += 4.0;
     assert!((talks::sharpness(&w) - before - 0.2).abs() < 1e-9, "four points are a fifth of the read");
-    assert_eq!(feel::your_relationships(&w), 16.0);
+    assert_eq!(feel::your_relationships(&w), 21.0);
     // And what you lose: a decline is read the same day.
     w.coaches[c].ability.relationships = 6.0;
+    assert_eq!(feel::your_relationships(&w), 11.0);
     assert!((talks::sharpness(&w) - before + 0.3).abs() < 1e-9);
 }
 

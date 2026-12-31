@@ -12524,14 +12524,11 @@ impl<'a> Game<'a> {
         let mut throw = staff_throw;
         let ruled_text = self.ruling_text(call, &ruled);
         if can_challenge && self.user_is(against) {
-            // At a stop it is the advice on your screen, right as often as
-            // every other (`advice_right`). A game nobody stops plays on the
-            // staff's own word above, live or not.
-            let says = wrong == self.advice_right(against);
-            let staff_throw = says && worth;
+            // His word on your screen is the one your staff plays on, so a
+            // game you hand to it goes as one you never watched.
             match self.ask(Ask::Challenge, false) {
                 Some(Input::Challenge(b)) => throw = b,
-                Some(_) => throw = staff_throw,
+                Some(_) => {}
                 None if self.probe == Some(Ask::Challenge) => {
                     let mut p = self.pending(Ask::Challenge);
                     p.staff_challenge = staff_throw;

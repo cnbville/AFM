@@ -55,7 +55,7 @@ pub enum Progress {
 /// `REPEAT_TOP` at 20, even steps on a log scale between. A coach who's good
 /// with people can ask twice without annoying him.
 pub fn repeat_wear(relationships: f32) -> f32 {
-    let r = relationships.clamp(1.0, 20.0);
+    let r = relationships.clamp(1.0, 25.0);
     if r >= REPEAT_MID {
         REPEAT_TOP.same_powf((r - REPEAT_MID) / (20.0 - REPEAT_MID))
     } else {
