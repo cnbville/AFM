@@ -750,7 +750,7 @@ fn team_week(w: &World, t: Team, d: Date, seat: Option<Team>, year: i32) -> Vec<
 /// record is the times he has answered for lifts.
 fn ai_answer(w: &World, t: Team, i: usize, kind: RuleKind, year: i32) -> Response {
     let level = t.level();
-    let disc = t.head_coach(w).and_then(|c| w.coaches.get(c)).map_or(10.0, |c| c.ability().discipline);
+    let disc = t.head_coach(w).and_then(|c| w.coaches.get(c)).map_or(10.0, |c| c.measured().discipline);
     let id = w.people[i].player.id;
     let prior = match kind {
         RuleKind::Lifts => rule::answers(w, id),

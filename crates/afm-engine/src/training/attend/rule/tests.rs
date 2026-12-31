@@ -57,6 +57,12 @@ fn read(w: &World, who: &[usize]) -> (f64, f64) {
     (f64::from(n) / men, who.iter().map(|&i| strong(i)).sum::<f64>() / men)
 }
 
+/// A head coach whose discipline the rules read as `x`.
+fn strict_as(w: &mut World, c: usize, x: f64) {
+    use crate::world::ten::{Attr, sizes::from_measured};
+    w.coaches[c].ability.discipline = from_measured(Attr::Discipline, x);
+}
+
 /// The same men on the same luck under four rules on your team, and under
 /// a loose and a strict head coach on another.
 #[test]
@@ -72,7 +78,7 @@ fn a_strict_rule_gets_them_to_the_weight_room() {
         }
         if let Some(x) = coach {
             let c = w.programs[other].head_coach.unwrap();
-            w.coaches[c].ability.discipline = x;
+            strict_as(&mut w, c, x);
         }
         play(&mut w, d, 5);
         read(&w, &team)
@@ -242,7 +248,7 @@ fn other_teams_answer_it_as_well() {
     let i = men(&mut w, other, 1, false)[0];
     let who = id(&w, i);
     let c = w.programs[other].head_coach.unwrap();
-    w.coaches[c].ability.discipline = 11.0;
+    strict_as(&mut w, c, 11.0);
     w.today = d;
     skipper(&mut w, i, d, 2, false);
     rules::day(&mut w, d);
@@ -264,7 +270,7 @@ fn other_teams_answer_it_as_well() {
         hard.push(x.told.unwrap().hard);
     }
     assert_eq!(hard, [1, 1, 1]);
-    w.coaches[c].ability.discipline = 15.0;
+    strict_as(&mut w, c, 15.0);
     let d = d.add(28);
     w.today = d;
     skipper(&mut w, i, d, 3, false);
