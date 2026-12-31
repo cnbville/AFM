@@ -71,6 +71,27 @@ The same worlds in the wider career tables (`check` on `young`):
 
 Late picks aren't pushed out: from pick 106 on nothing moves past luck.
 
+## The build, measured again
+
+The five sizes as built, on the same four worlds with one luck (203, 12 seasons, 2031 to 2037 read), beside the real NFL and the trial's own "today" and "proposed":
+
+| | Real | Today | Proposed | Built |
+| --- | --- | --- | --- | --- |
+| First-rounders who never start in five years | 7.3 | 17.6 | 10.4 | 10.9 |
+| ... quarterbacks | 14 | 33 | 17 | 23 (79 men) |
+| ... tackles | 3 | 25 | 9 | 11 |
+| First-rounders' share of the snaps as rookies | 60.5 | 47.4 | 55.8 | 57.5 |
+| Snaps by men of 31 and older: tackle | 15.3 | 27.1 | 14.7 | 14.0 |
+| ... guard and center | 13.8 | 22.3 | 14.3 | 15.0 |
+| ... corner | 7.2 | 11.1 | 8.4 | 7.7 |
+| ... tight end | 13.4 | 15.4 | 12.2 | 11.3 |
+| Starters back with their club a year later | 71.6 | 64.1 | not read here | 66.1 |
+| Undrafted men among the starters | 13.3 | 17.2 | 16.2 | 15.5 |
+| Average NFL man, overall | not known | 75.0 | 74.9 | 74.9 |
+| Points a team game, NFL | 23 | 23.7 | 23.5 | 23.3 |
+
+The other seven positions' snaps past 31 stay within 1 to 2 of 100 of today's. Tight end is again the lowest beside real: 2 of 100 under it, about what luck gives. The worlds were played before main's #1740, #1742, #1743 and #1747 came in; #1747 changes standard careers only. Runs: 52814451470, 52814454869, 52814458601 and 52814461815, read by 52865211506.
+
 ## What is left
 
 - **Clubs lose their own starters too fast**, at every position: 64 of 100 are back the next year, real 72 (56 before PR 1736). No size here touches it.
