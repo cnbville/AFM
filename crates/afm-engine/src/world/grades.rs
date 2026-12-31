@@ -243,16 +243,21 @@ pub(super) fn term_seed(w: &World, season: i32, kind: TermKind) -> u64 {
 /// professionalism, a low mood or trouble, less with strong support, and
 /// what his coaches' class rule and their last word on it did to how he goes
 /// this week (`classes::Going::pull`).
-fn lost_chance(p: &Person, support: f64, held: bool) -> f64 {
+fn lost_chance(p: &Person, pull: f64, support: f64, held: bool) -> f64 {
     let held = if held { HELD_LOST } else { 1.0 };
-    let pull = p.cal.going.map_or(0.0, |g| f64::from(g.pull)).same_exp();
-    LOST * classes::makeup(p) * classes::lately(p) * held * pull * (1.3 - support) / 0.8
+    LOST * classes::makeup(p) * classes::lately(p) * held * pull.same_exp() * (1.3 - support) / 0.8
 }
 
 /// Whether this is a term he stops going to class, as he stands today. The
 /// attendance record (`classes`) has him missing for it.
 pub(super) fn lost(p: &Person, support: f64, held: bool, seed: u64) -> bool {
-    key_uniform(seed ^ 0x1057, p.player.id as u64) < lost_chance(p, support, held)
+    lost_under(p, p.cal.going.map_or(0.0, |g| f64::from(g.pull)), support, held, seed)
+}
+
+/// The same with what his coaches do to how he goes this week (`pull`) not
+/// yet on his record.
+pub(super) fn lost_under(p: &Person, pull: f64, support: f64, held: bool, seed: u64) -> bool {
+    key_uniform(seed ^ 0x1057, p.player.id as u64) < lost_chance(p, pull, support, held)
 }
 
 /// A man held out of practice for grades (talk direction TD13) is walked
@@ -569,19 +574,30 @@ pub(crate) fn spring_check(w: &mut World) -> u32 {
         .sum()
 }
 
+/// His record after the spring term when summer school has something to make
+/// up for him: his GPA or his hours for the fall, or the first games of next
+/// season (`Term::nine`), with nothing on it a summer can't fix.
+pub(super) fn makes_up(p: &Person, division: Division, season: i32) -> Option<Term> {
+    let t = p.cal.term.filter(|t| t.season == season as i16 && t.kind == TermKind::Spring)?;
+    let short = p.cal.spring_ineligible;
+    let owes = t.nine > 0 && progress::nine_hour_rule(division, season);
+    ((short || owes) && !(t.short == 0 && short) && t.short & !FIXABLE == 0).then_some(t)
+}
+
 /// Summer school, before fall camp: a player short only on his GPA or his
 /// degree's pace takes two to four classes at his school, as many as the
 /// hours and the GPA he is short need, and is cleared for the fall if they
 /// get him there. A Division I player who owes next season's first games
 /// for his fall term (`Term::nine`) takes what he needs for 27 hours. A man
-/// who gave his head coach his word to go (`training::word`) takes a class
-/// in each session he signed up for, short or not, and his days in class
-/// count (`classes::summer`). His hours and grades go on his transcript as
+/// who signed up on his own or gave his head coach his word to go
+/// (`classes::summer`) takes a class in each session he signed up for, and
+/// his days in class count. His hours and grades go on his transcript as
 /// any others. Returns the players still short.
 pub(crate) fn summer(w: &mut World) -> u32 {
     let season = w.year - 1;
     let seed = term_seed(w, season, TermKind::Summer);
     let sup = supports(w);
+    let mine = w.programs.iter().position(|x| w.seat_program(x.id));
     let programs = &w.programs;
     let still = w
         .people
@@ -595,17 +611,16 @@ pub(crate) fn summer(w: &mut World) -> u32 {
             if !short_now && !owes && signed == 0 {
                 return 0;
             }
-            // The classes he said he'd take, and how he went to them.
+            // The classes he signed up for, and how he went to them.
             let went = match signed {
                 0 => Class::NONE,
                 n => Class::of(p, season, TermKind::Summer, SESSION_DAYS * f64::from(n)),
             };
             let support = sup.get(c).map_or(0.5, |s| s[0]);
-            let spring = p.cal.term.filter(|t| t.season == season as i16 && t.kind == TermKind::Spring);
-            let repairs = |t: &Term| (short_now || owes) && !(t.short == 0 && short_now) && t.short & !FIXABLE == 0;
-            let Some(t) = spring.filter(repairs) else {
+            let Some(t) = makes_up(p, division, season) else {
                 if signed > 0 {
-                    extra(p, division, season, draw(p, support, signed, SUMMER_OWN, seed, false, went));
+                    let g = draw(p, support_for(&sup, c, p), signed, SUMMER_OWN, seed, false, went);
+                    extra(p, division, season, g, mine == Some(c));
                 }
                 return 0;
             };
@@ -678,11 +693,18 @@ pub(crate) fn summer(w: &mut World) -> u32 {
 /// A summer term for a man it can't make eligible or who needs nothing from
 /// it: his hours and grades, and what they do to his line for the fall. A
 /// bad enough summer takes a man under his GPA line as any term does; what
-/// already has him out for the fall stays.
-fn extra(p: &mut Person, division: Division, season: i32, grades: Grades) {
+/// already has him out for the fall stays. A third of all college men go
+/// each year, so only your own team's (`noted`) get a line in their notes;
+/// everybody has it on his transcript.
+fn extra(p: &mut Person, division: Division, season: i32, grades: Grades, noted: bool) {
     let mut t = post(p, season, TermKind::Summer, grades);
     let age = p.row_age();
-    p.note(format!("Went to summer school at {age}: passed {} of {} hours (a {:.2} summer).", t.passed, t.took, t.gpa));
+    if noted {
+        p.note(format!(
+            "Went to summer school at {age}: passed {} of {} hours (a {:.2} summer).",
+            t.passed, t.took, t.gpa
+        ));
+    }
     if !p.cal.spring_ineligible && division != Division::JUCO {
         t.short = verdict(p, &t, division, season, false, true);
         if t.short != 0 {
@@ -1117,7 +1139,8 @@ pub fn sheet(w: &World, p: &Person) -> Vec<SheetLine> {
         && p.cal.term.is_none_or(|t| (i32::from(t.season), t.kind) != (season, TermKind::Summer))
         && let Some(g) = p.cal.going
     {
-        let words = format!("Signed up for {} ({} hours); {} so far", count(n), n * HOURS, g.words());
+        let words =
+            format!("Signed up for {} ({} hours), {}; {} so far", count(n), n * HOURS, g.why.words(), g.words());
         add("Summer school", words, Some(g.share() < CUTS_A_LOT));
     }
     if let Some(g) = classes::now(w, p) {

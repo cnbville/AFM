@@ -20,7 +20,8 @@
 //!   stands in for his lowest mark.
 //! - **Credit he lost for missing class** (`classes::school::credit`) leaves
 //!   him a core course short for every two semesters he hasn't won back, and
-//!   without his diploma: one course he can still take in the summer. With
+//!   without his diploma. The staffs that want him have him win it back as
+//!   they do a class he fails; one course he can still take in the summer. With
 //!   more he can't enroll anywhere but at a junior college.
 //! - **His core GPA** may now sit across a line: an academic redshirt who
 //!   finishes strong plays as a freshman, a qualifier who slips sits his
@@ -65,6 +66,8 @@ pub(crate) struct Final {
     pub core: f64,
     /// Core courses he never made up.
     pub missing: u8,
+    /// Those of them he lost credit for by missing class.
+    pub owed: u8,
 }
 
 /// His final transcript at a division, `class` his class's year and `owed`
@@ -81,7 +84,8 @@ pub(crate) fn certify(p: &Person, d: Division, pursued: f64, owed: u8, class: i3
     let failed = LEFT - last.passed / HOURS;
     // The classes the staffs have him make up before he graduates.
     let made_up = (0..failed).filter(|_| rng.chance(work)).count() as u8;
-    let owed = owed.min(CORE as u8 - LEFT);
+    // Credit he lost for missing class they have him win back the same way.
+    let owed = (0..owed.min(CORE as u8 - LEFT)).filter(|_| !rng.chance(work)).count() as u8;
     let mut missing = failed - made_up + owed;
     let low = if made_up > 0 { MADE_UP } else { last.low };
     let points = level * (CORE - f64::from(LEFT + owed)) + last.gpa * LEFT as f64 + made_up as f64 * MADE_UP;
@@ -111,7 +115,7 @@ pub(crate) fn certify(p: &Person, d: Division, pursued: f64, owed: u8, class: i3
     // The NAIA and Division III count no courses, but a man needs his
     // diploma: what he owes comes first in the summer.
     let short = missing > 0 && (owed > 0 || !matches!(d, Division::NAIA | Division::D3));
-    Final { tier: if short { Eligibility::NonQualifier } else { read(core) }, core, missing }
+    Final { tier: if short { Eligibility::NonQualifier } else { read(core) }, core, missing, owed }
 }
 
 /// The final transcripts are in, the day the signees report for summer
@@ -186,7 +190,7 @@ pub(crate) fn final_transcripts(w: &mut World, men: &[usize]) {
             Eligibility::NonQualifier => {
                 w.log.signees_not_qualified += 1;
                 let why = match end.missing {
-                    n if n > 0 && owed > 0 => format!(
+                    n if n > 0 && end.owed > 0 => format!(
                         "no diploma, {} short after the credit he lost for missing class",
                         if n == 1 { "a course".to_string() } else { format!("{n} courses") }
                     ),

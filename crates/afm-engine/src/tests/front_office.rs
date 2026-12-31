@@ -1157,8 +1157,11 @@ fn a_fresh_pick_is_worth_his_slot_until_he_plays() {
     assert_eq!(trades::unproven(&w, i), 1.0);
     // Another club pays his slot, whatever its own read.
     let o = *teams.iter().find(|&&o| o != t).unwrap();
-    // Each club's doctors read his record their own way.
-    let clean = |w: &World, c: usize| 1.0 - pro::bargain::health_cut(pro::bargain::doctors(w, c, i));
+    // Each club's doctors read his record their own way, and each has its own
+    // word on how he works.
+    let clean = |w: &World, c: usize| {
+        (1.0 - pro::bargain::health_cut(pro::bargain::doctors(w, c, i))) * crate::world::character::pro_share(w, c, i)
+    };
     let theirs = trades::player_price(&w, o, i) / clean(&w, o);
     let ours = trades::player_price(&w, t, i) / clean(&w, t);
     assert!(theirs > 0.0, "{theirs}");

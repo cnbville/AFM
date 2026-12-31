@@ -249,7 +249,8 @@ fn the_record_is_the_week_he_had() {
     assert!(near(against_usual(p, d.add(-7)), one, 0.0));
     assert!(near(against_usual(p, d.add(7)), 0.0, 0.0));
     // Out of term nobody has class to skip.
-    let off = Date::ymd(w.year, 7, 6).on_or_after(Weekday::Mon);
+    let off = grades::session(w.year, grades::SESSIONS - 1).1.on_or_after(Weekday::Mon);
+    assert!(grades::session_on(off).is_none() && (0..5).all(|k| grades::term_on(off.add(k)).is_none()));
     w.people[i].cal.going = None;
     week(&mut w, off);
     assert_eq!(w.people[i].cal.going, None);
@@ -738,12 +739,13 @@ fn his_word_on_summer_school_earns_credits() {
     let mut hours = Vec::new();
     for (x, how) in [(15.0, Effort::Owns), (10.0, Effort::Does), (5.0, Effort::Motions)] {
         makeup_of(&mut w, &team, x);
+        // With no word some go on their own (`summer`), with his word more.
         let none = summer_of(&mut w, &team, None);
-        assert_eq!((none.0, none.1), ([0, 0], 0.0));
-        assert!(team.iter().all(|&i| w.people[i].cal.term.unwrap().kind == TermKind::Spring));
+        assert!(team.iter().any(|&i| w.people[i].cal.term.unwrap().kind == TermKind::Spring));
         let (signed, h, cum, ended) = summer_of(&mut w, &team, Some(how));
         println!("work ethic {x}: signed {signed:?} of 600, {h:.2} hours, GPA {:.3} to {cum:.3}, {ended:?}", none.2);
-        assert!(cum > none.2 - 0.02);
+        println!("  on their own: signed {:?}, {:.2} hours", none.0, none.1);
+        assert!(cum > none.2 - 0.02 && h > none.1 && signed[0] > none.0[0] && signed[1] > none.0[1]);
         hours.push(h);
         for &i in &team {
             let (t, g) = (w.people[i].cal.term.unwrap(), w.people[i].cal.going.unwrap());
@@ -769,6 +771,17 @@ fn summer_school_is_the_sessions_still_to_come() {
     let id = w.people[i].player.id;
     let year = w.year;
     w.people[i].class_of = year - 2;
+    // Nothing of his own to go for.
+    w.people[i].cal.term = Some(grades::Term {
+        season: (year - 1) as i16,
+        kind: TermKind::Fall,
+        total: 120,
+        first: 1,
+        cum: 3.0,
+        ..Default::default()
+    });
+    w.people[i].walk_on = true;
+    w.people[i].bg.money = 0.0;
     let (one, two) = (grades::session(year, 0), grades::session(year, 1));
     assert_eq!(one.1.days_to(two.0), 3);
     assert!(two.1.add(3) < w.dates.fall_camp, "the last sheet is in before the grades");
@@ -852,4 +865,150 @@ fn a_summer_before_his_first_fall_is_no_first_term() {
     assert_eq!(t.total, u16::from(t.passed));
     w.today = Date::ymd(year, 9, 1);
     assert!(grades::first_term(&w, &w.people[i]));
+}
+
+/// A usual returning Division I scholarship man at a typical school, with
+/// nothing to catch up on.
+fn usual() -> summer::Case {
+    summer::Case { classes: 0, must: None, pays: 1.0, money: 0.45, works: 0.0, school: 0.0, support: 0.5, home: 0.0 }
+}
+
+/// The seat world's college is Air Force, whose cadets have no summers of
+/// their own: the same team as an ordinary school with athletic aid.
+fn ordinary(w: &mut World, j: usize) {
+    w.programs[j].real_name = "Utah State".into();
+    assert_eq!(crate::world::ncaa::aid(&w.programs[j], w.year - 1), crate::world::ncaa::Aid::Athletic);
+}
+
+/// Who takes summer classes on his own comes from him and his situation:
+/// each reason moves it the way it does in real life, none decides it alone.
+#[test]
+fn summer_school_is_his_own_choice() {
+    type Change<'a> = &'a dyn Fn(&mut summer::Case);
+    let base = usual();
+    let at = |f: Change| {
+        let mut c = base;
+        f(&mut c);
+        c.chance()
+    };
+    let paid = base.chance();
+    println!("usual man {paid:.3}");
+    let up: [(&str, Change); 7] = [
+        ("a class behind", &|c| c.classes = 1),
+        ("two behind", &|c| c.classes = 2),
+        ("must for the workouts", &|c| (c.classes, c.must) = (2, Some(summer::Why::Workouts))),
+        ("new on campus", &|c| c.must = Some(summer::Why::New)),
+        ("works hard", &|c| c.works = 1.5),
+        ("good in school", &|c| c.school = 1.5),
+        ("well advised", &|c| c.support = 0.9),
+    ];
+    for (what, f) in up {
+        println!("{what} {:.3}", at(f));
+        assert!(at(f) > paid + 0.02 && at(f) < 0.95, "{what}");
+    }
+    assert!(at(&|c| c.home = -0.2) < paid, "his mother is ill");
+    // A walk-on pays himself: what his family has decides, and it means
+    // nothing to a man whose school pays.
+    let own = |money: f64| at(&|c| (c.pays, c.money) = (0.0, money));
+    println!("walk-on: poor {:.3}, typical {:.3}, rich {:.3}", own(0.1), own(0.45), own(0.9));
+    assert!(own(0.1) < own(0.45) && own(0.45) < paid && own(0.9) > own(0.45));
+    assert_eq!(at(&|c| c.money = 0.1), at(&|c| c.money = 0.9));
+}
+
+/// The rule on required summer workouts reads his record: 30 hours and a 2.2
+/// GPA after his first year let him join them without a class, since 2014
+/// and only in Division I; a cadet's summer is the academy's, and a man
+/// short for the fall takes what he needs instead.
+#[test]
+fn the_summer_workouts_ask_for_school_or_a_record() {
+    let mut w = seat("college");
+    let j = mine(&w);
+    ordinary(&mut w, j);
+    let team = men(&mut w, j, 400);
+    let year = w.year;
+    // The share who sign up for the first session, on their own, with
+    // `total` hours and a GPA after a year here.
+    let share = |w: &mut World, d: crate::world::data::Division, y: i32, total: u16, cum: f32, new: bool| {
+        w.programs[j].division = d;
+        for &i in &team {
+            let q = &mut w.people[i];
+            (q.class_of, q.walk_on, q.cal.going, q.cal.spring_ineligible) = (y - 1, false, None, false);
+            q.college_staff = if new { vec![] } else { vec![(y - 1, j, None, None)] };
+            q.cal.term = Some(grades::Term {
+                season: (y - 1) as i16,
+                kind: TermKind::Spring,
+                gpa: cum,
+                cum,
+                took: 15,
+                passed: 15,
+                year: total.min(30) as u8,
+                total,
+                tried: 30,
+                first: 1,
+                ..Default::default()
+            });
+        }
+        w.today = grades::session(y, 0).0;
+        let d = w.today;
+        week(w, d);
+        week(w, d.add(28));
+        let went = team.iter().filter_map(|&i| w.people[i].cal.going).filter(|g| g.sessions > 0);
+        let why = went.clone().map(|g| g.why).next();
+        (went.count() as f64 / team.len() as f64, why)
+    };
+    use crate::world::data::Division::{D2, FBS};
+    let clear = share(&mut w, FBS, year, 30, 3.0, false);
+    let short = share(&mut w, FBS, year, 27, 3.0, false);
+    let low = share(&mut w, FBS, year, 30, 2.1, false);
+    let new = share(&mut w, FBS, year, 30, 3.0, true);
+    let d2 = share(&mut w, D2, year, 27, 3.0, false);
+    println!("30 hours {clear:?}, 27 {short:?}, a 2.1 GPA {low:?}, new {new:?}, Division II with 27 {d2:?}");
+    assert_eq!((short.1, new.1), (Some(summer::Why::Workouts), Some(summer::Why::New)));
+    assert_eq!((clear.1, d2.1), (Some(summer::Why::Ahead), Some(summer::Why::Degree)));
+    assert!(short.0 > clear.0 + 0.2 && low.0 > clear.0 + 0.1 && new.0 > clear.0 + 0.1 && d2.0 < short.0 - 0.15);
+    // Before the rule a class behind is only a class behind.
+    let before = share(&mut w, FBS, 2013, 27, 3.0, false);
+    assert!(before.0 < short.0 - 0.15 && before.1 == Some(summer::Why::Degree), "{before:?}");
+    // A cadet.
+    let name = std::mem::replace(&mut w.programs[j].real_name, "Navy".into());
+    assert_eq!(share(&mut w, FBS, year, 27, 3.0, false).0, 0.0);
+    w.programs[j].real_name = name;
+    // Short for the fall: what he needs, not what he'd like (`grades::summer`).
+    for &i in &team {
+        let q = &mut w.people[i];
+        (q.cal.going, q.cal.spring_ineligible) = (None, true);
+        let t = q.cal.term.as_mut().unwrap();
+        (t.season, t.short) = ((year - 1) as i16, grades::SHORT_PACE);
+    }
+    w.programs[j].division = FBS;
+    week(&mut w, grades::session(year, 0).0);
+    assert!(team.iter().all(|&i| w.people[i].cal.going.is_none()));
+}
+
+/// The same men go at the same rate on your team and on another, and a save
+/// from before the choice opens.
+#[test]
+fn every_team_takes_summer_classes() {
+    let mut w = seat("college");
+    let j = mine(&w);
+    ordinary(&mut w, j);
+    let aid = |k: usize| crate::world::ncaa::aid(&w.programs[k], w.year - 1);
+    let like = |k: usize| k != j && w.programs[k].division == w.programs[j].division && aid(k) == aid(j);
+    let other = (0..w.programs.len()).find(|&k| like(k)).unwrap();
+    let mut went = Vec::new();
+    for k in [j, other] {
+        let team = men(&mut w, k, 600);
+        for &i in &team {
+            w.people[i].bg.money = 0.45;
+        }
+        let (signed, hours, ..) = summer_of(&mut w, &team, None);
+        println!("{}: {signed:?} of 600, {hours:.2} hours", w.programs[k].real_name);
+        went.push(hours);
+        let i = *team.iter().find(|&&i| w.people[i].cal.going.is_some_and(|g| g.sessions > 0)).unwrap();
+        let mut v = serde_json::to_value(w.people[i].cal.going).unwrap();
+        assert!(v.as_object_mut().unwrap().remove("why").is_some());
+        let old: Going = serde_json::from_value(v).unwrap();
+        assert_eq!(old.why, summer::Why::Word);
+    }
+    assert!((went[0] - went[1]).abs() < 0.8 && went[0] > 0.5, "{went:?}");
 }

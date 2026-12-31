@@ -224,6 +224,10 @@ pub struct Frame {
     pub coach_lines: Vec<String>,
     /// A donor's means (lane MT1); None for anyone else.
     pub means: Option<Means>,
+    /// What he makes a year from the coach's program, where he could play
+    /// for less (`negotiate::pay_cut::cuttable`): his own figures on it are
+    /// his to name.
+    pub pay: Option<f64>,
     /// How much he works on his own is his to change in this talk: your
     /// player in an open career (`training::hours`).
     pub own_work: bool,
@@ -379,6 +383,9 @@ pub struct Record {
     /// upper body"): it starts real sessions (`training::word`). Only your
     /// players have it on their record.
     pub work_word: Option<String>,
+    /// The pay a year he agreed to in place of what the program pays him
+    /// now: yours to confirm (`negotiate::pay_cut::set_college`).
+    pub less_pay: Option<f64>,
     pub claims: Vec<String>,
     pub standing: Standing,
     pub motive: Option<String>,

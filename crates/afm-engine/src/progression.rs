@@ -20,7 +20,7 @@
 //! not today's ratings, so a boy's young reads don't hold his limit down).
 
 use crate::same::Same;
-use std::sync::OnceLock;
+use std::sync::LazyLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::attributes::{Attr, Attributes};
@@ -177,67 +177,155 @@ struct RankMap {
 /// made and every world reads the same maps.
 const FIT_SAMPLE: u32 = 60_000;
 
-fn maps() -> &'static Vec<Option<RankMap>> {
-    static MAPS: OnceLock<Vec<Option<RankMap>>> = OnceLock::new();
-    MAPS.get_or_init(|| {
-        off_pool(|| {
-            use rayon::prelude::*;
-            let drawn: Vec<(Position, Attributes, f64)> = (0..FIT_SAMPLE)
-                .into_par_iter()
-                .map(|i| {
-                    let mut rng = Rng::new(0x5EED_11A1u32 ^ i.wrapping_mul(0x9E37_79B1));
-                    let talent = clamp(
-                        crate::player::talent_from_z(rng.normal(0.0, 1.0)),
-                        20.0,
-                        crate::attributes::RATING_BOUND,
-                    );
-                    let (ceilings, body, natural, _) = crate::athlete::create(&mut rng, talent);
-                    (natural, ceilings, body.arm)
-                })
-                .collect();
-            let mut out = Vec::with_capacity(LIMITED_COUNT * POSITION_COUNT);
-            for &a in LIMITED.iter() {
-                let (ps, n) = parts(a);
-                for pos in Position::ALL {
-                    if weight(pos, a) <= 0.0 {
-                        out.push(None);
-                        continue;
-                    }
-                    let group: Vec<&(Position, Attributes, f64)> = drawn.iter().filter(|d| d.0 == pos).collect();
-                    if group.len() < 200 {
-                        out.push(None);
-                        continue;
-                    }
-                    let mut mean = [0.0; PARTS];
-                    let mut sd = [1.0; PARTS];
-                    for k in 0..n {
-                        let xs: Vec<f64> = group.iter().map(|d| part_value(&d.1, d.2, ps[k].0)).collect();
-                        let m = xs.iter().sum::<f64>() / xs.len() as f64;
-                        let v = xs.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / xs.len() as f64;
-                        mean[k] = m;
-                        sd[k] = v.sqrt().max(1e-6);
-                    }
-                    let score = |c: &Attributes, arm: f64| {
-                        (0..n).map(|k| ps[k].1 * (part_value(c, arm, ps[k].0) - mean[k]) / sd[k]).sum::<f64>()
-                    };
-                    let mut ts: Vec<f64> = group.iter().map(|d| score(&d.1, d.2)).collect();
-                    let mut cs: Vec<f64> = group.iter().map(|d| d.1.get(a)).collect();
-                    ts.sort_by(|x, y| x.same_cmp(y));
-                    cs.sort_by(|x, y| x.same_cmp(y));
-                    let at = |v: &[f64], q: f64| v[((q * (v.len() - 1) as f64).round() as usize).min(v.len() - 1)];
-                    let mut t = [0.0; Q];
-                    let mut c = [0.0; Q];
-                    for j in 0..Q {
-                        let q = j as f64 / (Q - 1) as f64;
-                        t[j] = at(&ts, q);
-                        c[j] = at(&cs, q);
-                    }
-                    out.push(Some(RankMap { mean, sd, t, c }));
-                }
+/// The two tables every limit is read from: the rank maps, by place in
+/// `LIMITED` and position, and the class's drift with age.
+pub(crate) struct Tables {
+    maps: Vec<Option<RankMap>>,
+    drift: Drift,
+}
+
+/// The tables as `prog_check tables` wrote them. They hang only on how the
+/// generator makes and grows boys, never on a world, so the game ships them
+/// instead of drawing and growing 84,000 boys again at every start (2 seconds
+/// on the first screen or day that asked for a limit). A change to creation or growth
+/// moves them: the test `shipped_limit_tables` then fails until they are
+/// written again.
+pub(crate) const TABLES_CSV: &str = include_str!("../data/limit_tables.csv");
+
+fn tables() -> &'static Tables {
+    static TABLES: LazyLock<Tables> = LazyLock::new(|| Tables::read(TABLES_CSV));
+    &TABLES
+}
+
+fn maps() -> &'static [Option<RankMap>] {
+    &tables().maps
+}
+
+fn drift() -> &'static Drift {
+    &tables().drift
+}
+
+/// Fits both tables anew and gives them as the file's text
+/// (`data/limit_tables.csv`).
+pub fn fit_tables() -> String {
+    Tables { maps: fit_maps(), drift: fit_drift() }.text()
+}
+
+impl Tables {
+    /// One line a rank map (the parts' means and spreads, then the quantiles
+    /// of the tools score and of the ceiling) and one a position's part (its
+    /// drift at each age from 14). A decimal is written as the shortest one
+    /// that reads back as the very same number.
+    pub(crate) fn text(&self) -> String {
+        fn line<T: std::fmt::Display>(out: &mut String, head: [&str; 3], values: impl Iterator<Item = T>) {
+            out.push_str(&head.join(","));
+            values.for_each(|v| out.push_str(&format!(",{v}")));
+            out.push('\n');
+        }
+        let mut out = String::from(
+            "# What every limit is read from (progression.rs, Tables). Written by: cargo run --release --bin prog_check -- tables\n",
+        );
+        for (i, map) in self.maps.iter().enumerate() {
+            let Some(m) = map else { continue };
+            let (skill, pos) = (LIMITED[i / POSITION_COUNT], Position::ALL[i % POSITION_COUNT]);
+            let values = m.mean.iter().chain(&m.sd).chain(&m.t).chain(&m.c);
+            line(&mut out, ["map", &format!("{skill:?}"), &format!("{pos:?}")], values);
+        }
+        for (i, ages) in self.drift.d.chunks(DRIFT_AGES).enumerate() {
+            let pos = Position::ALL[i / SLOTS];
+            let part = Attr::ALL.get(i % SLOTS).map_or("Arms".to_string(), |a| format!("{a:?}"));
+            line(&mut out, ["drift", &format!("{pos:?}"), &part], ages.iter());
+        }
+        out
+    }
+
+    pub(crate) fn read(text: &str) -> Tables {
+        fn numbers<T: std::str::FromStr>(from: &mut std::str::Split<char>, n: usize) -> Vec<T> {
+            let read: Vec<T> = from.take(n).map_while(|v| v.parse().ok()).collect();
+            assert_eq!(read.len(), n, "limit_tables.csv: a number is missing");
+            read
+        }
+        let position = |name: &str| Position::ALL.into_iter().find(|p| format!("{p:?}") == name).expect("a position");
+        let rating = |name: &str| Attr::ALL.into_iter().find(|a| format!("{a:?}") == name).expect("a rating");
+        let mut maps: Vec<Option<RankMap>> = (0..LIMITED_COUNT * POSITION_COUNT).map(|_| None).collect();
+        let mut d = vec![0f32; POSITION_COUNT * SLOTS * DRIFT_AGES];
+        for line in text.lines().filter(|l| !l.starts_with('#')) {
+            let mut f = line.split(',');
+            let [kind, a, b] = std::array::from_fn(|_| f.next().expect("a name"));
+            if kind == "map" {
+                let place = limited_index(rating(a)).expect("a limited skill") * POSITION_COUNT + position(b).index();
+                let (mean, sd) = (numbers(&mut f, PARTS), numbers(&mut f, PARTS));
+                let (t, c) = (numbers(&mut f, Q), numbers(&mut f, Q));
+                maps[place] = Some(RankMap {
+                    mean: std::array::from_fn(|i| mean[i]),
+                    sd: std::array::from_fn(|i| sd[i]),
+                    t: std::array::from_fn(|i| t[i]),
+                    c: std::array::from_fn(|i| c[i]),
+                });
+            } else {
+                let part = if b == "Arms" { Part::Arms } else { Part::A(rating(b)) };
+                let from = (position(a).index() * SLOTS + slot(part)) * DRIFT_AGES;
+                d[from..from + DRIFT_AGES].copy_from_slice(&numbers::<f32>(&mut f, DRIFT_AGES));
             }
-            out
+        }
+        Tables { maps, drift: Drift { d } }
+    }
+}
+
+/// The rank maps from the generator's own boys.
+fn fit_maps() -> Vec<Option<RankMap>> {
+    use rayon::prelude::*;
+    let drawn: Vec<(Position, Attributes, f64)> = (0..FIT_SAMPLE)
+        .into_par_iter()
+        .map(|i| {
+            let mut rng = Rng::new(0x5EED_11A1u32 ^ i.wrapping_mul(0x9E37_79B1));
+            let talent =
+                clamp(crate::player::talent_from_z(rng.normal(0.0, 1.0)), 20.0, crate::attributes::RATING_BOUND);
+            let (ceilings, body, natural, _) = crate::athlete::create(&mut rng, talent);
+            (natural, ceilings, body.arm)
         })
-    })
+        .collect();
+    let mut out = Vec::with_capacity(LIMITED_COUNT * POSITION_COUNT);
+    for &a in LIMITED.iter() {
+        let (ps, n) = parts(a);
+        for pos in Position::ALL {
+            if weight(pos, a) <= 0.0 {
+                out.push(None);
+                continue;
+            }
+            let group: Vec<&(Position, Attributes, f64)> = drawn.iter().filter(|d| d.0 == pos).collect();
+            if group.len() < 200 {
+                out.push(None);
+                continue;
+            }
+            let mut mean = [0.0; PARTS];
+            let mut sd = [1.0; PARTS];
+            for k in 0..n {
+                let xs: Vec<f64> = group.iter().map(|d| part_value(&d.1, d.2, ps[k].0)).collect();
+                let m = xs.iter().sum::<f64>() / xs.len() as f64;
+                let v = xs.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / xs.len() as f64;
+                mean[k] = m;
+                sd[k] = v.sqrt().max(1e-6);
+            }
+            let score = |c: &Attributes, arm: f64| {
+                (0..n).map(|k| ps[k].1 * (part_value(c, arm, ps[k].0) - mean[k]) / sd[k]).sum::<f64>()
+            };
+            let mut ts: Vec<f64> = group.iter().map(|d| score(&d.1, d.2)).collect();
+            let mut cs: Vec<f64> = group.iter().map(|d| d.1.get(a)).collect();
+            ts.sort_by(|x, y| x.same_cmp(y));
+            cs.sort_by(|x, y| x.same_cmp(y));
+            let at = |v: &[f64], q: f64| v[((q * (v.len() - 1) as f64).round() as usize).min(v.len() - 1)];
+            let mut t = [0.0; Q];
+            let mut c = [0.0; Q];
+            for j in 0..Q {
+                let q = j as f64 / (Q - 1) as f64;
+                t[j] = at(&ts, q);
+                c[j] = at(&cs, q);
+            }
+            out.push(Some(RankMap { mean, sd, t, c }));
+        }
+    }
+    out
 }
 
 /// How the read's parts drift with age for a player who grows like his
@@ -283,78 +371,62 @@ fn fitting() -> bool {
     FITTING.with(|f| f.get())
 }
 
-fn drift() -> &'static Drift {
-    static DRIFT: OnceLock<Drift> = OnceLock::new();
-    DRIFT.get_or_init(|| {
-        off_pool(|| {
-            use crate::development::{SeasonContext, develop_season};
-            use crate::player::{ProspectOptions, generate_prospect};
-            use rayon::prelude::*;
-            // Each boy's part values at every age (his natural spot at 14).
-            let rows: Vec<(Position, Vec<[f32; SLOTS]>)> = (0..DRIFT_SAMPLE)
-                .into_par_iter()
-                .map(|i| {
-                    FITTING.with(|f| f.set(true));
-                    let mut rng = Rng::new(0xD21F_7A5Eu32 ^ i.wrapping_mul(0x9E37_79B1));
-                    let mut p = generate_prospect(
-                        &mut rng,
-                        ProspectOptions { id: Some(0xF000_0000 | i), ..Default::default() },
-                    );
-                    let read = |p: &Player| {
-                        let mut v = [0f32; SLOTS];
-                        for a in crate::attributes::Attr::ALL {
-                            v[a.index()] = p.ceilings.get(a) as f32;
-                        }
-                        v[SLOTS - 1] = p.body.arm as f32;
-                        v
-                    };
-                    let mut out = vec![read(&p)];
-                    for _ in 1..DRIFT_AGES {
-                        let level = match p.age {
-                            ..=17 => Level::HS,
-                            18..=21 => Level::FBS,
-                            _ => Level::NFL,
-                        };
-                        develop_season(&mut p, &SeasonContext::new(level, 10.0, PlayingTime::Rotation), &mut rng);
-                        out.push(read(&p));
-                    }
-                    FITTING.with(|f| f.set(false));
-                    (p.position, out)
-                })
-                .collect();
-            let mut d = vec![0f32; POSITION_COUNT * SLOTS * DRIFT_AGES];
-            for pos in Position::ALL {
-                let group: Vec<&Vec<[f32; SLOTS]>> = rows.iter().filter(|r| r.0 == pos).map(|r| &r.1).collect();
-                if group.len() < 100 {
-                    continue;
+fn fit_drift() -> Drift {
+    use crate::development::{SeasonContext, develop_season};
+    use crate::player::{ProspectOptions, generate_prospect};
+    use rayon::prelude::*;
+    // Each boy's part values at every age (his natural spot at 14).
+    let rows: Vec<(Position, Vec<[f32; SLOTS]>)> = (0..DRIFT_SAMPLE)
+        .into_par_iter()
+        .map(|i| {
+            FITTING.with(|f| f.set(true));
+            let mut rng = Rng::new(0xD21F_7A5Eu32 ^ i.wrapping_mul(0x9E37_79B1));
+            let mut p =
+                generate_prospect(&mut rng, ProspectOptions { id: Some(0xF000_0000 | i), ..Default::default() });
+            let read = |p: &Player| {
+                let mut v = [0f32; SLOTS];
+                for a in crate::attributes::Attr::ALL {
+                    v[a.index()] = p.ceilings.get(a) as f32;
                 }
-                let n = group.len() as f64;
-                for s in 0..SLOTS {
-                    let mean = |t: usize| group.iter().map(|r| r[t][s] as f64).sum::<f64>() / n;
-                    let base = mean(0);
-                    for t in 0..DRIFT_AGES {
-                        d[(pos.index() * SLOTS + s) * DRIFT_AGES + t] = (mean(t) - base) as f32;
-                    }
-                }
+                v[SLOTS - 1] = p.body.arm as f32;
+                v
+            };
+            let mut out = vec![read(&p)];
+            for _ in 1..DRIFT_AGES {
+                let level = match p.age {
+                    ..=17 => Level::HS,
+                    18..=21 => Level::FBS,
+                    _ => Level::NFL,
+                };
+                develop_season(&mut p, &SeasonContext::new(level, 10.0, PlayingTime::Rotation), &mut rng);
+                out.push(read(&p));
             }
-            Drift { d }
+            FITTING.with(|f| f.set(false));
+            (p.position, out)
         })
-    })
+        .collect();
+    let mut d = vec![0f32; POSITION_COUNT * SLOTS * DRIFT_AGES];
+    for pos in Position::ALL {
+        let group: Vec<&Vec<[f32; SLOTS]>> = rows.iter().filter(|r| r.0 == pos).map(|r| &r.1).collect();
+        if group.len() < 100 {
+            continue;
+        }
+        let n = group.len() as f64;
+        for s in 0..SLOTS {
+            let mean = |t: usize| group.iter().map(|r| r[t][s] as f64).sum::<f64>() / n;
+            let base = mean(0);
+            for t in 0..DRIFT_AGES {
+                d[(pos.index() * SLOTS + s) * DRIFT_AGES + t] = (mean(t) - base) as f32;
+            }
+        }
+    }
+    Drift { d }
 }
 
 /// The class's drift in one attribute's ceiling at a position from 14 to
 /// an age (trial tooling: `prog_check drift`).
 pub fn drift_at(pos: Position, a: Attr, age: u32) -> f64 {
     drift().at(pos, Part::A(a), age)
-}
-
-/// Runs a fit on its own thread and pool: a fit starts inside the world's
-/// parallel work, and a rayon worker waiting on it could otherwise pick up
-/// a job that waits on the same fit.
-fn off_pool<T: Send>(f: impl FnOnce() -> T + Send) -> T {
-    std::thread::scope(|s| {
-        s.spawn(|| rayon::ThreadPoolBuilder::new().build().expect("fit pool").install(f)).join().expect("fit")
-    })
 }
 
 /// The position whose map a limited skill reads for him: his own when it
