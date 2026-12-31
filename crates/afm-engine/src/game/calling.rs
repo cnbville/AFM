@@ -2510,8 +2510,15 @@ fn concept_share(
 /// The boot drew 6.5% of the play action on the NFL test league; 3.5 times
 /// its weight drew 19%. (8 since the rush's timing lane, 2026-12-29: the
 /// coaches' table, measured again, has the boot worth less. On today's test
-/// league it draws 5.5%, 4.4% before the lane, so it is still too rare.)
-const BOOT_CALL: f64 = 8.0;
+/// league it draws 5.5%, 4.4% before the lane, so it is still too rare. 10
+/// since the red zone throws lane, 2026-12-31: its passer reads as he comes out
+/// of the fake, so the table has it worth two yards more.)
+const BOOT_CALL: f64 = 10.0;
+/// As much more again from the 10 in, none from the 25 out: a third of the
+/// NFL's play action there gets the passer out of the pocket for a boot's quick
+/// throw, against a sixth in the field (FTN 2022-25; the red zone throws lane,
+/// 2026-12-31). Proposed, not confirmed.
+const BOOT_NEAR: f64 = 1.5;
 
 /// How often each screen is called, straight and off a play fake, sized on
 /// the real NFL's (`data/real-world/screens.json`, of 100 dropbacks: a
@@ -2687,6 +2694,42 @@ pub(crate) fn near_goal(pc: &PassConcept, yl: f64) -> f64 {
     routes * deep * fades
 }
 
+/// What a concept is worth for the men it sends over the goal line (the red
+/// zone throws lane, 2026-12-31): `END_ZONE_CALL` on the log scale when every
+/// read's route gets there, and `COLLEGE_END_ZONE` more for a college staff.
+/// Leaned by route alone (`near_goal`), staffs called as many slants and flats
+/// from the 11 to the 20 as real ones, but few plays with a man in the end zone
+/// behind them. Real passers throw into it on 46%, 29% and 19% of their throws
+/// from the 6-10, 11-15 and 16-20 in the NFL and on 53%, 38% and 24% at FBS
+/// (`data/real-world/goal_passing.json`), so college staffs lean further.
+/// Proposed, not confirmed.
+pub(crate) fn over_the_line(pc: &PassConcept, yl: f64, college: bool) -> f64 {
+    if pc.depth == PassDepth::Screen {
+        return 1.0;
+    }
+    let (mut over, mut all, mut w) = (0.0, 0.0, 1.0);
+    for r in pc.reads {
+        // How deep he is when the ball gets to him, on the engine's own throws.
+        let deep = match pc.routes.iter().find(|x| x.0 == *r).map(|x| x.1) {
+            Some(Route::Go | Route::Seam) => 26.0,
+            Some(Route::Fade) => 20.0,
+            Some(Route::Corner(d) | Route::Post(d)) => d + 9.0,
+            Some(Route::Wheel) => 14.0,
+            Some(Route::Slant) => 7.0,
+            Some(Route::Drag) => 4.5,
+            Some(x) => x.depth(),
+            None => 0.0,
+        };
+        over += w * clamp((deep - yl) / 4.0 + 0.5, 0.0, 1.0);
+        all += w;
+        w *= near::NEXT_READ;
+    }
+    let size = END_ZONE_CALL + if college { COLLEGE_END_ZONE } else { 0.0 };
+    (size * over / all).same_exp()
+}
+const END_ZONE_CALL: f64 = 0.6;
+const COLLEGE_END_ZONE: f64 = 0.4;
+
 /// Each pass concept's weight on this snap, before `weigh` draws from them.
 /// It draws nothing and reads only the staff, memory, situation, context,
 /// the formation's backfield, set and (for designs, and on third and
@@ -2780,12 +2823,12 @@ fn concept_weights(
             }
             // The boot rolls from under center more than from the gun.
             if name == "play-action boot" {
-                w *= BOOT_CALL;
+                w *= BOOT_CALL * (1.0 + BOOT_NEAR * clamp((25.0 - sit.yardline_100) / 15.0, 0.0, 1.0));
                 if f.backfield == Backfield::Shotgun {
                     w *= 0.5;
                 }
             }
-            w *= near_goal(pc, sit.yardline_100);
+            w *= near_goal(pc, sit.yardline_100) * over_the_line(pc, sit.yardline_100, college);
             if hurry {
                 if pc.depth == PassDepth::Screen {
                     w *= 0.3;

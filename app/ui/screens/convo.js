@@ -90,7 +90,7 @@ async function cvScene(s, lead, pp, cast, st) {
   const over = !!T.over && !s.done;
   const peek = lead && lead.kind === "player" ? await api("peek", { kind: "player", id: lead.id }).catch(() => null) : null;
   const head = lead && lead.kind === "player" ? await cvHead(lead, s.face) : "";
-  const moves = over ? cvDecide(s) : v3 ? (s.kind === "Proposal" ? cvDecide(s, "Your call", "Talk it over, or decide now") : "") : await cvMoves(s, st, T);
+  const moves = over ? cvDecide(s) : v3 ? (T.decide ? cvAnswers(s, st) : s.kind === "Proposal" ? cvDecide(s, "Your call", "Talk it over, or decide now") : "") : await cvMoves(s, st, T);
   const left = cvLeft(s, lead, pp, cast, peek, head, T);
   const mid = cvCenter(s, lead, T, key, over ? null : box);
   const right = cvRight(s, pp, T, moves, v3 && !over, key, box);
@@ -289,15 +289,15 @@ function cvChart(c) {
 
 // Your line read as a goodbye: the talk is still open until you say. Continue keeps it as if
 // the line hadn't ended it; End closes it the way a goodbye does.
-function cvWrapAsk(s) {
+function cvWrapAsk(s, leave) {
   const a = (keep) => `data-act="cvdo" data-cmd="talk_wrap" data-args='${esc(JSON.stringify(keep ? { id: s.id, keep: true } : { id: s.id }))}'`;
-  return `<div class="cv-confirm"><p>What you just said wrapped the talk up. Do you want to continue?</p><div class="cv-acts"><button type="button" class="st-btn small glass" ${a(false)}>End</button><button type="button" class="st-btn small primary" ${a(true)}>Continue</button></div></div>`;
+  return `<div class="cv-confirm"><p>${leave ? `What you just said wrapped the talk up. ${esc(leave)}` : "What you just said wrapped the talk up. Do you want to continue?"}</p><div class="cv-acts"><button type="button" class="st-btn small glass" ${a(false)}>End</button><button type="button" class="st-btn small primary" ${a(true)}>Continue</button></div></div>`;
 }
 
 // What waits on your say-so (an offer, a request, a decision): N4's
 // `talk_confirm`. Nothing here is done until you press the button.
 function cvConfirm(s, T, b) {
-  const ask = T.wrap_ask && !s.done ? cvWrapAsk(s) : "";
+  const ask = T.wrap_ask && !s.done ? cvWrapAsk(s, T.leave) : "";
   // On a talk the game plays (`talk.persona`) the game lists what waits on you each
   // time the page is drawn, so a reload keeps it; the box's own copy is for the rest.
   const list = T.persona ? T.confirm || [] : [...(T.confirm || []), ...((b && b.confirm) || [])];
@@ -338,7 +338,7 @@ function cvRight(s, pp, T, moves, v3, key, box) {
   // Before your first line you can still hand the meeting on.
   const talking = v3 && (s.lines || []).some((l) => l.by === 1);
   const end = cvEnd(s);
-  const wrap = v3 && !end ? `<button type="button" class="st-btn small glass" data-act="cvdo" data-cmd="talk_wrap" data-args='${esc(JSON.stringify({ id: s.id }))}' title="Say your goodbyes. What you didn't argue stands; nothing is held against you for leaving.">Wrap it up</button>` : "";
+  const wrap = v3 && !end ? `<button type="button" class="st-btn small glass" data-act="cvdo" data-cmd="talk_wrap" data-args='${esc(JSON.stringify({ id: s.id }))}' title="${esc(T.leave || "Say your goodbyes. What you didn't argue stands; nothing is held against you for leaving.")}">Wrap it up</button>` : "";
   const hand = talking ? "" : `<button type="button" class="st-btn small glass ${ppHandCls(s)}" data-act="pphand" data-id="${s.id}" title="See what you give up and what you get first">${esc(ppHandLabel(s))}</button>`;
   // Promises in your own words (custom promises PW1): build one on the facts
   // the game keeps, see its card, then give your word.
@@ -352,6 +352,14 @@ function cvDecide(s, label = "Still yours to decide", note = "The talk is over")
   const picks = s.picks.filter((p) => p.code !== 900 && p.code !== 969);
   if (!picks.length) return "";
   return `<div class="cv-sec cv-move"><div class="cv-h"><em>${label}</em><span>${note}</span></div>${picks.map((p) => `<button type="button" class="cv-opt cv-row" data-act="ppsay" data-id="${s.id}" data-code="${p.code}" title="${esc(p.hint || "")}"><span>${cvT(p.label)}</span></button>`).join("")}</div>`;
+}
+// The answers a broken rule or a case waits on, beside the box: they can't be taken
+// back, so a click shows what one does and only the second lands it.
+function cvAnswers(s, st) {
+  const p = s.picks.find((x) => x.code === st.pick);
+  const say = p ? `<div class="cv-say"><p class="cv-q">${cvT(p.label)}</p>${p.hint ? `<p class="cv-small">${esc(p.hint)}</p>` : ""}
+      <button type="button" class="st-btn primary cv-go" data-act="ppsay" data-id="${s.id}" data-code="${p.code}">Say it</button></div>` : "";
+  return `<div class="cv-sec cv-move"><div class="cv-h"><em>Your answer</em><span>Say it in your own words, or pick one</span></div>${s.picks.map((x) => `<button type="button" class="cv-opt cv-row ${p === x ? "on" : ""}" data-act="pppick" data-id="${s.id}" data-code="${x.code}" data-tone="${esc(x.tone)}" title="${esc(x.hint || "")}"><span>${cvT(x.label)}</span></button>`).join("")}${say}</div>`;
 }
 const cvEnd = (s) => {
   const end = s.picks.find((p) => p.code === 900 || p.code === 969);

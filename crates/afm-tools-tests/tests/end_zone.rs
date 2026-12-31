@@ -102,15 +102,16 @@ fn the_end_line_covers_what_is_behind_the_defense() {
         assert!(near.len() > 150 && deepest < 4.5, "{level:?}: {deepest:.1} deep on {} throws", near.len());
 
         // Fades: real 3.7 yards deep and 2.1 from the sideline, 7.1 and 5.2
-        // before. The side is what that lane moved. They still land about 6.8
-        // deep, 5.8 to 7.5 on eight sets of 240 games, so the depth is read on
-        // four times as many and only has to stay clear of the back line.
+        // before. The NFL's lie about 7.0 deep over many games, before and after
+        // the red zone throws and the first downs lanes, and sets of 240 games
+        // ran from 5.8 to 7.5: the depth is read on four times as many and only
+        // has to stay clear of the back line.
         let fades =
             of(&|t| (t.route == "fade" || t.route == "go") && t.split > 12.0 && t.depth >= 0.0 && t.to_go <= 20.0);
         let (deep, side) =
             (median(fades.iter().map(|t| t.depth).collect()), median(fades.iter().map(|t| t.side).collect()));
         assert!(fades.len() > 60, "{level:?}: {} fades", fades.len());
-        assert!(deep < 7.5 && side < 3.9, "{level:?}: fades come down {deep:.1} deep, {side:.1} from the sideline");
+        assert!(deep < 7.8 && side < 3.9, "{level:?}: fades come down {deep:.1} deep, {side:.1} from the sideline");
 
         // A covered man's ball lands away from him more often than an open
         // man's: real 32% past 2.25 yards against 14%, 8% to 10% whoever was
@@ -131,4 +132,37 @@ fn the_end_line_covers_what_is_behind_the_defense() {
             "{level:?}: deepest {deepest:.1}, fades {deep:.1}/{side:.1}, miss {missed:.3}/{clean:.3}, front {front:.2} behind {behind:.2}"
         );
     }
+}
+
+/// Near the goal receivers run to the goal line and staffs call them there, so
+/// throws go over it and passers leave the pocket and throw balls away more than
+/// in the field (`docs/match-engine.md`, "Throws near the goal"; real:
+/// `data/real-world/goal_passing.json`: 45% of FBS throws from the 6 to the 15
+/// go into the end zone and 53% are caught).
+#[test]
+fn college_throws_near_the_goal_go_over_the_line() {
+    let teams = test_league(Level::FBS, 32, 1);
+    let plays: Vec<_> = (0..400usize)
+        .into_par_iter()
+        .flat_map_iter(|g| {
+            let (h, v) = league_pair(g, teams.len());
+            play_game(&GameSetup::new(&teams[h], &teams[v], Level::FBS, 21_000 + g as u64)).stats.plays
+        })
+        .filter(|p| {
+            p.down > 0 && !p.nullified && matches!(p.kind, PlayType::Pass | PlayType::Sack | PlayType::Scramble)
+        })
+        .collect();
+    let share = |from: f64, to: f64, hit: &dyn Fn(&afm_engine::game::stats::PlayRecord) -> bool, throws: bool| {
+        let band = plays.iter().filter(|p| p.yardline_100 > from && p.yardline_100 <= to);
+        let band: Vec<_> = band.filter(|p| !throws || p.kind == PlayType::Pass && !p.throw_away).collect();
+        band.iter().filter(|p| hit(p)).count() as f64 / band.len() as f64
+    };
+    let over = share(5.0, 15.0, &|p| p.air_yards >= p.yardline_100, true);
+    let caught = share(5.0, 15.0, &|p| p.complete, true);
+    let out = (share(0.0, 10.0, &|p| p.out_of_pocket, false), share(20.0, 80.0, &|p| p.out_of_pocket, false));
+    let away = (share(0.0, 10.0, &|p| p.throw_away, false), share(20.0, 80.0, &|p| p.throw_away, false));
+    println!("over the line {over:.3}, caught {caught:.3}, out of the pocket {out:?}, thrown away {away:?}");
+    assert!((0.36..0.56).contains(&over), "{over:.3} of throws from the 6 to the 15 go into the end zone");
+    assert!(caught < 0.61, "{caught:.3} of them are caught");
+    assert!(out.0 > out.1 && away.0 > away.1, "near the goal and in the field: {out:?}, {away:?}");
 }

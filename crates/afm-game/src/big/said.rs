@@ -1383,6 +1383,26 @@ pub fn reinstate(w: &World, a: &Value) -> Option<Said> {
     )
 }
 
+/// His captaincy given back: whether the room thinks he has earned it.
+/// Nothing to ask when he can't have it today (the command says why).
+pub fn captaincy_back(w: &World, a: &Value) -> Option<Said> {
+    let id = id(a)?;
+    let soon = folk::captain::taken::can_give(w, id).ok()?;
+    let days = folk::captain::taken::find(w, id)?.on.days_to(w.today).max(0);
+    let when = if days == 0 { "today".into() } else { format!("{} ago", noun(days as usize, "day", "days")) };
+    said(
+        format!("Give {} his captaincy back?", name(w, Some(id))),
+        format!("You took it {when}. He's a captain again from today."),
+        if soon {
+            "The room thinks it's too soon, and your name with it drops."
+        } else {
+            "The room thinks he has earned it."
+        },
+        "It takes a new break of the rules to take it away again.",
+        "Give it back",
+    )
+}
+
 /// Letting a man on your high school staff go.
 pub fn hs_let_go(w: &World, a: &Value) -> Option<Said> {
     let slot = num(a, "slot")? as u32;

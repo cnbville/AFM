@@ -265,6 +265,7 @@ impl EarSet {
             measures: Vec::new(),
             actions: Vec::new(),
             calls: self.card.calls.clone(),
+            careful: false,
             on_table: self.card.on_table.clone(),
             settled: Vec::new(),
             so_far: so_far.iter().map(|s| Spoken { who: s.who.clone(), text: s.text.clone() }).collect(),
