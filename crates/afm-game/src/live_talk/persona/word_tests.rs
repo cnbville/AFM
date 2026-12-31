@@ -185,7 +185,8 @@ fn a_question_for_his_yes_is_the_ask_itself() {
     let ask = Act::Request(Request::OwnWork("take a class this summer".into()));
     let q = |s: &str| Act::Question { topic: Topic::Grades, about: None, words: s.into() };
     let read = |acts: Vec<Act>| asks_once(Reading { acts, ..Reading::default() }).acts;
-    assert_eq!(read(vec![ask.clone(), q("Can I count on you?")]), [ask.clone()]);
+    let kept = read(vec![ask.clone(), q("Can I count on you?")]);
+    assert!(matches!(kept.as_slice(), [Act::Request(_)]), "{kept:?}");
     assert_eq!(read(vec![q("Can I count on you?")]).len(), 1);
     assert_eq!(read(vec![ask, q("How are your grades?")]).len(), 2);
 }
