@@ -114,6 +114,11 @@ fn the_first_summer_morning() {
         let all = said(&v);
         assert!(all.iter().any(|s| s.to_lowercase().contains("interim head coach")), "{cmd} says interim: {v:#}");
         for wrong in ["Head coach since", "its head coach.", "The search is on", "first day as head coach"] {
+            // A coach who left before you came left a dated line on the wire
+            // that day, and it stays there as the school's past news.
+            if wrong == "The search is on" && old.is_none() {
+                continue;
+            }
             let line = all.iter().find(|s| s.contains(wrong));
             assert!(line.is_none(), "{cmd} says {wrong:?}: {line:?}");
         }
