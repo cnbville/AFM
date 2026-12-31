@@ -1246,13 +1246,16 @@ fn room(w: &World) -> Value {
 }
 
 /// How your men are going to class this term, beside their level: what your
-/// class rule and your rulings are doing (college).
+/// class rule and your rulings are doing (college and high school).
 fn class_line(w: &World, team: Team) -> Option<String> {
-    let Team::College(c) = team else { return None };
-    let (own, all) = afm_engine::world::classes::skipped(w, c)?;
-    let level = w.programs[c].division.name();
+    let (own, all) = afm_engine::world::classes::skipped(w, team)?;
+    let (level, term) = match team {
+        Team::College(c) => (w.programs[c].division.name(), "term"),
+        Team::High(h) => (crate::views::state_name(&w.states[w.high_schools[h].state].code), "semester"),
+        _ => return None,
+    };
     Some(format!(
-        "Your men have skipped {:.1}% of their days of class this term. Across {level} it's {:.1}%.",
+        "Your men have skipped {:.1}% of their days of class this {term}. Across {level} it's {:.1}%.",
         100.0 * own,
         100.0 * all
     ))
@@ -1360,7 +1363,7 @@ fn rules(w: &World) -> Value {
         "setting": folk::grades_rule::setting(w),
         "flagged": book.flagged.iter().filter_map(|&id| grade_row(id, None)).collect::<Vec<_>>(),
         "held": book.held.iter().filter_map(|&(id, d)| grade_row(id, Some(d))).collect::<Vec<_>>(),
-        "inTerm": folk::grades_rule::school_on(level, w.today).is_some(),
+        "inTerm": folk::grades_rule::school_on(w, team, w.today).is_some(),
     });
     json!({
         "level": level_key(level),

@@ -1018,13 +1018,23 @@ pub fn report_line(w: &World, p: &Person) -> Option<String> {
             Some(format!("{}: on the watch list", v.join("; ")))
         }
         Stage::HighSchool => {
+            // Ruled out by the grade checks so far this season.
             if p.cal.hs_grade_out > 0 {
                 let n = p.cal.hs_grade_out;
                 return Some(format!("missed {n} game{} for grades this season", if n == 1 { "" } else { "s" }));
             }
             let line = crate::training::seat::eligibility_line(crate::training::rules::Tier::High, None, 0, 0);
-            (p.bg.gpa < line)
-                .then(|| format!("a {:.2} GPA, under the {line:.1} to play: at risk at the next grade check", p.bg.gpa))
+            let cut = classes::now(w, p)
+                .filter(|g| g.days >= 10 && classes::a_lot(p, g))
+                .map(|g| format!("{} this semester", g.words()));
+            if p.bg.gpa < line {
+                let cut = cut.map_or(String::new(), |c| format!(", {c}"));
+                let gpa = p.bg.gpa;
+                return Some(format!(
+                    "a {gpa:.2} GPA, under the {line:.1} to play{cut}: at risk at the next grade check"
+                ));
+            }
+            cut.map(|c| format!("{c}: his grades are paying for it"))
         }
         _ => None,
     }
@@ -1062,6 +1072,10 @@ pub fn sheet(w: &World, p: &Person) -> Vec<SheetLine> {
         if let Some((words, ok)) = now.map(so_far) {
             add("This grading period", words, ok);
         }
+        if let Some(g) = classes::now(w, p) {
+            let words = format!("{} this semester", crate::text::upper_first(&g.words()));
+            add("Going to class", words, Some(!classes::a_lot(p, &g)));
+        }
         return out;
     }
     if p.stage != Stage::College {
@@ -1097,8 +1111,8 @@ pub fn sheet(w: &World, p: &Person) -> Vec<SheetLine> {
         let words = format!("Signed up for {} ({} hours); {} so far", count(n), n * HOURS, g.words());
         add("Summer school", words, Some(g.share() < CUTS_A_LOT));
     }
-    if let Some(g) = term_on(w.today).and_then(|(season, kind)| classes::in_term(p, season, kind)) {
-        let ok = if g.share() >= CUTS_A_LOT { Some(false) } else { Some(true) };
+    if let Some(g) = classes::now(w, p) {
+        let ok = Some(!classes::a_lot(p, &g));
         add("Going to class", format!("{} this term", crate::text::upper_first(&g.words())), ok);
     }
     for (words, ok) in crate::training::word::at_school(w, p.player.id) {
