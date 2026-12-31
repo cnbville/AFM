@@ -5,7 +5,7 @@
 //! seconds on 4 cores).
 
 use afm_engine::player::Level;
-use afm_tools::pace::{BANDS, CATCH, ROUTES, STEPS, read};
+use afm_tools::pace::{BANDS, CARRIES, CATCH, CHASERS, GAINS, ROUTES, SPEEDS, STEPS, YARDS, read};
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
@@ -19,6 +19,8 @@ fn main() {
     let r = read(level, games, seed);
     let real: serde_json::Value =
         serde_json::from_str(include_str!("../../../../data/real-world/route_speed.json")).expect("real numbers");
+    let ball: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../data/real-world/carry_speed.json")).expect("real numbers");
     println!("{} at the {} (real numbers are the NFL's)", games, level.name());
     let line =
         |v: &[f64]| v.iter().map(|x| if x.is_nan() { "    -".into() } else { format!("{x:>5.1}") }).collect::<String>();
@@ -49,6 +51,45 @@ fn main() {
             w[0].as_f64().unwrap_or(f64::NAN),
             w[1].as_f64().unwrap_or(f64::NAN)
         );
+    }
+    println!("\nhis speed with the ball as he crosses each yard\n{:<28}{}", "", line(&YARDS));
+    for (name, v) in CARRIES.iter().zip(&r.carries) {
+        let w = &ball["with_the_ball"][name];
+        for (what, k, cells) in [
+            ("the middle man", "speed", v.iter().map(|c| c.1).collect::<Vec<_>>()),
+            ("  the fastest tenth", "speed_p90", v.iter().map(|c| c.2).collect()),
+        ] {
+            println!(
+                "{name}, {} men (real {})\n  {what:<20} game {}\n  {:<20} real {}",
+                v[0].0,
+                w["men"],
+                line(&cells),
+                "",
+                line(&of(&w[k]))
+            );
+        }
+    }
+    println!("\nthe defense on a play of 20 yards or more, by how far off him: under 3, 6, 10 and 15 yards");
+    for (name, v) in CHASERS.iter().zip(&r.chase) {
+        let w = &ball["going_to_him"][name];
+        println!(
+            "{name:<18} middle game {}  real {}   fastest tenth game {}  real {}",
+            line(&v.iter().map(|c| c.1).collect::<Vec<_>>()),
+            line(&of(&w["speed"])),
+            line(&v.iter().map(|c| c.2).collect::<Vec<_>>()),
+            line(&of(&w["speed_p90"]))
+        );
+    }
+    let two = |v: &[f64]| {
+        v.iter().map(|x| if x.is_nan() { "     -".into() } else { format!("{x:>+6.2}") }).collect::<String>()
+    };
+    println!(
+        "\nhow much faster half a second later, by the speed he has now: from {:?} yards a second to the next",
+        &SPEEDS[..5]
+    );
+    for (name, v) in GAINS.iter().zip(&r.gains) {
+        let w = &ball["gain_in_half_a_second"][name];
+        println!("{name:<62} game {}  real {}", two(&v.iter().map(|c| c.1).collect::<Vec<_>>()), two(&of(w)));
     }
     println!("\nround the catch, by yards in the air (game / real)");
     for ((band, _, _), (n, v)) in BANDS.iter().zip(&r.catch) {

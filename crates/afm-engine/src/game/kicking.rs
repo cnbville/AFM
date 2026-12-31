@@ -1628,10 +1628,14 @@ const ONSIDE_SCRAMBLE: f64 = 1.4;
 /// the tick the ball touched his hands, so NFL returns came out 28.4 yards
 /// on average (real 25.9 in 2025 and 2026), FBS ones 1.5 yards too far up
 /// the field and high school ones 18.2 (16.8); with it 25.7, 74.4 yards from
-/// the end zone (real 74.6) and 16.9. Punt returners keep their start: it
-/// takes their long returns, which already run short of real, before their
-/// middle ones. Proposed, not confirmed.
+/// the end zone (real 74.6) and 16.9. Proposed, not confirmed.
 const KO_GATHER: f64 = 0.4;
+/// The same for a punt returner, who looks at the men coming too. He kept
+/// his start while everybody ran a forty at him and he had only his own to
+/// get away with; at real speeds he needs it less, and NFL punt returns
+/// averaged 12.1 yards (real 9.9; the open-field speed lane, 2026-12-30).
+/// Proposed, not confirmed.
+const PUNT_GATHER: f64 = 0.3;
 
 /// How long a punt that comes down in the field of play and is left alone
 /// stays live: the bounce, and the cover men downing it. Real downed punts
@@ -1726,6 +1730,12 @@ const WALL_OUT: f64 = 25.0;
 const LAUNCH_FG: f64 = 32.8;
 const LAUNCH_FG_TRAJ: f64 = 0.07;
 const LAUNCH_FG_YARD: f64 = 0.16;
+
+/// How far in front of the returner the cover safeties and a kickoff's
+/// kicker hold until he is on them, in yards. They stood at 10 and 15 while
+/// he came at them at a forty's speed. Proposed, not confirmed.
+const SAFETY_BACK: f64 = 8.0;
+const KICKER_BACK: f64 = 13.0;
 
 /// A punt's flight and bounce (last college pass, piece 15): the hang of a
 /// punter at 60 (FBS about 3.9 s, the NFL's about 4.3), how far a punt lands
@@ -2721,7 +2731,7 @@ fn run_return(
     // are taught; the kicker is left for the returner. Punt returns keep
     // the old rule (hold the gunners, then wall off).
     // Two cover men, one on each side inside the contain men, are the
-    // safeties: they trail the first wave by about ten yards, so a returner
+    // safeties: they trail the first wave by about eight yards, so a returner
     // who breaks the wall still has men to beat (real kickoff coverage; the
     // first wave is eight). The two spare blockers double the first wave.
     // The return's designed lane, up the middle or `WALL_LANE` yards to
@@ -2787,13 +2797,12 @@ fn run_return(
             safety[sim.agents.len() - 1] = true;
         }
     }
-    // How far in front of the returner each deep man holds: the safeties
-    // ten yards, a kickoff's kicker fifteen, a punter `PUNTER_BACK` (proposed, not confirmed).
+    // How far in front of the returner each deep man holds.
     let deep = |i: usize| {
         if safety[i] {
-            10.0
+            SAFETY_BACK
         } else if kickoff {
-            15.0
+            KICKER_BACK
         } else {
             PUNTER_BACK
         }
@@ -2804,7 +2813,7 @@ fn run_return(
     // tick (the same values in the same order; world speed lane).
     let mut wave: Vec<f64> = Vec::with_capacity(sim.agents.len());
     // Nobody runs with a ball he hasn't put away yet (`KO_GATHER`).
-    let gather = if kickoff { KO_GATHER } else { 0.0 };
+    let gather = if kickoff { KO_GATHER } else { PUNT_GATHER };
     while sim.t < 12.0 && !sim.dead {
         sim.t += DT;
         sim.link_speeds();
@@ -2822,7 +2831,7 @@ fn run_return(
             continue;
         }
         sim.update_blocks(None, Some(0));
-        // Where the first wave is: the safeties trail it by about ten yards
+        // Where the first wave is: the safeties trail it by about eight yards
         // and the kicker sits behind them as the last man, so a returner
         // who breaks the wall still meets two levels (real kickoff coverage).
         wave.clear();
