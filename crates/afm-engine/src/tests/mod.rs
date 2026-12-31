@@ -390,6 +390,7 @@ mod strength_split;
 mod summer_takeover;
 mod support_departments;
 mod support_market;
+mod suspended_duties;
 mod suspensions;
 mod tactics;
 mod talk_adviser;

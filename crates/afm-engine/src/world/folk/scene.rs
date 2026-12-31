@@ -1145,27 +1145,75 @@ fn yours_when_out(kind: Kind) -> bool {
     )
 }
 
-/// Out on your doctor's orders (coach life CL1), today's meetings are your
-/// acting head coach's: he meets the press and runs the rest, and nobody
-/// holds it against you. Your boss can't be stood in for: he waits until
-/// you're back. Run at the end of every clock step.
+/// Meetings a suspension leaves yours: your home, your own career, your
+/// case, and your employer where the ban reaches only your team (an athletic
+/// director or a principal is neither staff nor a player; an NFL club's ban
+/// is the whole club's).
+fn yours_when_suspended(kind: Kind, nfl: bool) -> bool {
+    matches!(
+        kind,
+        Kind::Family
+            | Kind::Date
+            | Kind::JobInterview
+            | Kind::JobCall
+            | Kind::Backchannel
+            | Kind::ReachOut
+            | Kind::Compliance
+    ) || !nfl && matches!(kind, Kind::BossFirst | Kind::BossMeeting)
+}
+
+/// Meetings nobody can hold for you, which wait until you're back: your
+/// boss, and under a suspension the calls on your staff and players that are
+/// yours to make.
+fn waits_for_you(kind: Kind, suspended: bool) -> bool {
+    matches!(kind, Kind::BossFirst | Kind::BossMeeting)
+        || suspended
+            && matches!(kind, Kind::Interview | Kind::Firing | Kind::Reference | Kind::Sitdown | Kind::Negotiation)
+}
+
+/// Out on your doctor's orders (coach life CL1) or barred by your own
+/// suspension (`sitting::barred`), today's meetings are your acting head
+/// coach's: he meets the press and runs the rest, and nobody holds it
+/// against you. What nobody can stand in for waits until you're back. Run at
+/// the end of every clock step.
 pub(crate) fn cover(w: &mut World) {
-    let Some(out) = super::you::out_now(w) else { return };
+    use crate::world::infractions::sitting::{self, Leads};
+    let sick = super::you::out_now(w);
+    let suspended = sitting::barred(w, w.today);
+    if sick.is_none() && !suspended {
+        return;
+    }
+    let nfl = matches!(w.seat_team(), Some((crate::calendar::Level::Nfl, _)));
+    let yours = |kind| {
+        if suspended { yours_when_suspended(kind, nfl) } else { yours_when_out(kind) }
+    };
     let due: Vec<(u32, Kind, Option<u16>)> = w
         .folk
         .scenes
         .iter()
-        .filter(|s| !s.done && s.date <= w.today && !yours_when_out(s.kind))
+        .filter(|s| !s.done && s.date <= w.today && !yours(s.kind))
         .map(|s| (s.id, s.kind, s.minute))
         .collect();
     if due.is_empty() {
         return;
     }
-    let who = super::you::your_stand_in(w)
-        .map_or_else(|| "your staff".to_string(), |c| format!("{}, your acting head coach", w.coaches[c].name));
+    // A suspended man's games, and so his meetings, are the sideline's.
+    let man = match sick.as_ref() {
+        Some(_) => super::you::your_stand_in(w).map(Leads::Coach),
+        None => sitting::leads(w),
+    };
+    let name = man.and_then(|m| match m {
+        Leads::Coach(c) => Some(w.coaches[c].name.clone()),
+        Leads::Teacher(k) => w.hs_assistant(k).map(|a| a.name.clone()),
+    });
+    let who = name.map_or_else(|| "your staff".to_string(), |n| format!("{n}, your acting head coach"));
+    let back = match sick {
+        Some(out) if !suspended => out.back,
+        _ => (1..=400).map(|k| w.today.add(k)).find(|&d| !super::you::off_duty(w, d)).unwrap_or(w.today.add(400)),
+    };
     for (id, kind, minute) in due {
-        if matches!(kind, Kind::BossFirst | Kind::BossMeeting) {
-            reschedule(w, id, out.back, minute);
+        if waits_for_you(kind, suspended) {
+            reschedule(w, id, back, minute);
         } else {
             take_while_out(w, id, &who);
         }
@@ -1174,7 +1222,7 @@ pub(crate) fn cover(w: &mut World) {
 
 /// `who` takes meeting `id` for you. Where your staff's ordinary hand would
 /// cost you somebody's trust or mood for not being there, nothing is
-/// charged: you're home on your doctor's orders.
+/// charged: you're home on your doctor's orders, or suspended.
 fn take_while_out(w: &mut World, id: u32, who: &str) {
     let Some(k) = w.folk.scenes.iter().position(|s| s.id == id) else { return };
     let mut s = w.folk.scenes[k].clone();
