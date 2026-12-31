@@ -8,6 +8,19 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1524 (31 Dec, shipped): agents quote believable money (PR #1801), gen 2: extra work counts most in the first two college years, so more juniors go in round one (PR #1795)
+**TLDR:** 2 changes ship together. Agents now quote believable money when they turn down a pay cut. In careers with Open development, the best juniors now stand beside the best seniors, so more of them hear their names early in the draft. Get your young players working on their own from day one.
+- Agents quote believable money (PR #1801): Agents now quote believable money when they turn down a pay cut.
+- The number another club would pay sits close to your cap manager's read. (PR #1801)
+- Some agents still talk their man up more than others. (PR #1801)
+- Players whose pay really is above the market are now easier to talk down. (PR #1801)
+- Gen 2: extra work counts most in the first two college years, so more juniors go in round one (PR #1795): In careers with Open development, the best juniors now stand beside the best seniors, so more of them hear their names early in the draft. Get your young players working on their own from day one.
+- Film at night and work after practice teach a college player most in his first two years, and less from the third on. (PR #1795)
+- From his third year on, the plays he runs decide more of his growth. (PR #1795)
+- More third-year players go in the first round, and a few more late risers get drafted. (PR #1795)
+- A college player's Development tab says when extra work pays most. (PR #1795)
+- Look at: ask a veteran for a pay cut from his Contract talks screen. (PR #1801) His own hours, on a college player's Development tab. (PR #1795)
+
 ## 0.2.1522 (31 Dec, shipped): stop talks you start while suspended or on doctor's orders (PR #1800)
 **TLDR:** While you're suspended or home on doctor's orders, you can no longer start the talks your acting head coach has, and the game says when you can again.
 - Talks with players, staff and recruits wait until you're back, by the same rules as your meetings. (PR #1800)

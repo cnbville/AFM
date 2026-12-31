@@ -10037,6 +10037,20 @@
   "title": "Ask for a pay cut from the contract menus",
   "tldr": "You can now ask a player to take a pay cut straight from his contract menus. You see what it frees before you ask."
  },
+ "1795": {
+  "auto": false,
+  "bullets": [
+   "Film at night and work after practice teach a college player most in his first two years, and less from the third on.",
+   "From his third year on, the plays he runs decide more of his growth.",
+   "More third-year players go in the first round, and a few more late risers get drafted.",
+   "A college player's Development tab says when extra work pays most."
+  ],
+  "h": "892d57b21607",
+  "look": "His own hours, on a college player's Development tab.",
+  "players": true,
+  "title": "Gen 2: extra work counts most in the first two college years, so more juniors go in round one",
+  "tldr": "In careers with Open development, the best juniors now stand beside the best seniors, so more of them hear their names early in the draft. Get your young players working on their own from day one."
+ },
  "1796": {
   "auto": false,
   "bullets": [
@@ -10082,6 +10096,19 @@
   "players": true,
   "title": "Stop talks you start while suspended or on doctor's orders",
   "tldr": "While you're suspended or home on doctor's orders, you can no longer start the talks your acting head coach has, and the game says when you can again."
+ },
+ "1801": {
+  "auto": false,
+  "bullets": [
+   "The number another club would pay sits close to your cap manager's read.",
+   "Some agents still talk their man up more than others.",
+   "Players whose pay really is above the market are now easier to talk down."
+  ],
+  "h": "a06ba0415ae6",
+  "look": "ask a veteran for a pay cut from his Contract talks screen.",
+  "players": true,
+  "title": "Agents quote believable money",
+  "tldr": "Agents now quote believable money when they turn down a pay cut."
  },
  "1802": {
   "auto": false,

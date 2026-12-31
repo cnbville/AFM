@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1524", date: "31 Dec", title: "Gen 2: extra work counts most in the first two college years, so more juniors go in round one and 1 more",
+    notes: [
+      "Agents now quote believable money when they turn down a pay cut.",
+      "The number another club would pay sits close to your cap manager's read.",
+      "Some agents still talk their man up more than others.",
+      "Players whose pay really is above the market are now easier to talk down.",
+      "In careers with Open development, the best juniors now stand beside the best seniors, so more of them hear their names early in the draft. Get your young players working on their own from day one.",
+      "Film at night and work after practice teach a college player most in his first two years, and less from the third on.",
+    ],
+  },
+  {
     v: "0.2.1522", date: "31 Dec", title: "Stop talks you start while suspended or on doctor's orders",
     notes: [
       "While you're suspended or home on doctor's orders, you can no longer start the talks your acting head coach has, and the game says when you can again.",
