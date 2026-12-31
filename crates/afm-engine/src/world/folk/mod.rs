@@ -694,6 +694,7 @@ pub fn ensure_base(w: &mut World) {
 pub fn after_load(w: &mut World) {
     ensure_base(w);
     offfield::after_load(w);
+    captain::after_load(w);
     staffing::ensure(w);
     // A save from before minor bug 326 may owe past the limit.
     for x in &mut w.folk.network.contacts {

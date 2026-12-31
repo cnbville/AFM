@@ -252,6 +252,7 @@ mod own_pay;
 mod paid_memo;
 mod passed_over;
 mod passing_front;
+mod pay_cuts;
 mod persona;
 mod persona_asks_of;
 mod persona_coaching;

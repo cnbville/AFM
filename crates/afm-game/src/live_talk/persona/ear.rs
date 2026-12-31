@@ -15,7 +15,7 @@ use afm_engine::world::folk::persona::knows::Topic;
 use afm_engine::world::folk::persona::manner::{self, Manner};
 use afm_engine::world::folk::persona::office::asks::plan_setting;
 use afm_engine::world::folk::persona::room::Room;
-use afm_engine::world::folk::persona::terms::{Decision, Offer, Request};
+use afm_engine::world::folk::persona::terms::{DealKind, Decision, Give, Offer, Request};
 use afm_engine::world::folk::plans::PlanRead;
 use afm_engine::world::folk::scene::PromiseRead;
 use afm_engine::world::folk::usage::{self, Usage, What};
@@ -181,10 +181,10 @@ TOPICS (a question's subject; the game answers from what he knows on it)
 
 CLAIMS (a claim's kind): depth_rank (his place on the depth chart), ahead_of_him (who is ahead of him), role (the job he has on the team), snaps_share, touches, nil_amount (an NIL figure), money (pay, a budget, money figures), injury (a man's injury), status (signed, eligible, qualified, healthy, on the roster), stat (a number from games or school: yards, a GPA, a graduation rate), off_field (conduct away from football: arrests, trouble, community work), interest (who is interested in a man who is no recruit: a pro's or a coach's suitors; a recruit's are offers), record (a program's results and record: wins, titles, a top-ten defense, a recruiting class's rank, its draft picks), offers (a recruit's own offers and the schools after him, however the coach puts it (a scholarship, a spot or a place promised him, a school that wants him): how many, from which schools or levels, whose is the only one at a level, the level the rest are at), ranking (a recruit's own stars and his ranking with the recruiting services, unranked included), young_players (whether a program has played young players at his position: freshmen and sophomores who started or played, or that age or class had no say in who played there; its record, never what the coach says the listener himself will get (no redshirt, a chance to play right away: a promise) or how he means to use young players from now on (a plan)).
 
-DEALS (an offer's kind): Scholarship (a college scholarship), Nil (NIL money or a revenue share for a college player), Contract (an NFL player's contract: years, money, guarantees, bonuses), Restructure (changing a pro's current contract: an extension, a restructure, a pay cut), Trade (players, picks or cap room between clubs), Staff (for a coach or staff man of the coach's: pay, a raise, years, a title, the play-calling, a promotion), Yours (the coach's own contract, money or goals, with his boss), Booster (for a booster: access, a say, a building), Favour (for a high school coach: a clinic, camp invites), Outside (anything outside the rules), Promise (a promise put as the deal).
+DEALS (an offer's kind): Scholarship (a college scholarship), Nil (NIL money or a revenue share for a college player), Contract (an NFL player's contract: years, money, guarantees, bonuses), Restructure (moving a pro's money on his current contract to other years, or adding years to it), Trade (players, picks or cap room between clubs), Staff (for a coach or staff man of the coach's: pay, a raise, years, a title, the play-calling, a promotion), Yours (the coach's own contract, money or goals, with his boss), Booster (for a booster: access, a say, a building), Favour (for a high school coach: a clinic, camp invites), Outside (anything outside the rules), Promise (a promise put as the deal).
 
 REQUESTS (a request's name, by who is asked):
-- a player of his: stay (give his word he is staying on the team: no portal, no leaving), mentor (take a younger player under his wing; about him), talk_to (talk to a teammate for the coach; about him), recruit or host (bring in or host a recruit; about him), position (move to a position: value), special_teams, weight (make a weight: value), class (go to class), own_work (work of his own: on his upper body, his conditioning or a skill he is to get better at, film at night, work after practice, or help with his classes: a tutor, study hall, or summer school and summer classes; words keep what he is to work on), keep_quiet, play_hurt (play through an injury), report (report to camp or workouts), pay_cut, calm (calm a teammate down; about him).
+- a player of his: stay (give his word he is staying on the team: no portal, no leaving), mentor (take a younger player under his wing; about him), talk_to (talk to a teammate for the coach; about him), recruit or host (bring in or host a recruit; about him), position (move to a position: value), special_teams, weight (make a weight: value), class (go to class), own_work (work of his own: on his upper body, his conditioning or a skill he is to get better at, film at night, work after practice, or help with his classes: a tutor, study hall, or summer school and summer classes; words keep what he is to work on), keep_quiet, play_hurt (play through an injury), report (report to camp or workouts), pay_cut (play for less than he makes now; also asked of his agent, and of a coach or staff man of the coach's. Any ask to take less money is this request, never an offer: value is the number as he put it, \"to 8000000\" for what he'd make a year after it, \"less 3000000\" for the dollars that come off, \"less 25%\" for a share, empty when he names none; gives is what he gets for it, such as money guaranteed or incentives), calm (calm a teammate down; about him).
 - a recruit or a transfer: commit, shut_down (end his recruitment), enrol_early.
 - a high school coach: steer (point a kid toward the coach's school; about the kid).
 - an agent: take_offer (take the offer to his client), hold_off (hold off on other deals), give_number (name his number), plant (let word out that the coach likes a prospect; about the prospect).
@@ -400,12 +400,39 @@ pub const CLAIM_MEANINGS: [(&str, &str); 16] = [
     ),
 ];
 
+/// The number in a pay cut's value: what he'd make after it, or as a
+/// negative what comes off (dollars, or a share of his pay under 1). None
+/// when he named none.
+pub fn less_pay(value: &str) -> Option<f64> {
+    let v = afm_engine::text::lower(value).replace(['$', ','], "");
+    let at = v.find(|c: char| c.is_ascii_digit())?;
+    let end = v[at..].find(|c: char| !c.is_ascii_digit() && c != '.').map_or(v.len(), |k| at + k);
+    let n: f64 = v[at..end].trim_end_matches('.').parse().ok()?;
+    let (before, after) = (&v[..at], v[end..].trim_start());
+    let off = ["less", "off", "by", "-", "cut"].iter().any(|w| before.contains(w)) || after.contains("less");
+    let off = off && !before.contains("to ");
+    if after.starts_with('%') || after.starts_with("percent") {
+        let share = n / 100.0;
+        let less = if off { share } else { 1.0 - share };
+        return (less > 0.0 && less < 1.0).then_some(-less);
+    }
+    let by = match after.chars().next() {
+        Some('k') => 1e3,
+        Some('m') => 1e6,
+        _ if after.starts_with("thousand") => 1e3,
+        _ if after.starts_with("grand") => 1e3,
+        _ => 1.0,
+    };
+    let x = n * by;
+    (x > 0.0).then_some(if off { -x } else { x })
+}
+
 /// What each deal kind means (`terms::DealKind`).
 pub const DEAL_MEANINGS: [(&str, &str); 11] = [
     ("Scholarship", "a college scholarship"),
     ("Nil", "NIL money or a revenue share for a college player"),
     ("Contract", "an NFL player's contract"),
-    ("Restructure", "changing a pro's current contract: an extension, a restructure, a pay cut"),
+    ("Restructure", "moving a pro's money on his current contract to other years, or adding years to it"),
     ("Trade", "players, picks or cap room between clubs"),
     ("Staff", "for a coach or staff man of the coach's: pay, a raise, years, a title, the play-calling, a promotion"),
     ("Yours", "the coach's own contract, money or goals, with his boss"),
@@ -486,7 +513,10 @@ pub const REQUEST_MEANINGS: [(&str, &str); 48] = [
     ("keep_quiet", "keep something quiet"),
     ("play_hurt", "a player: play through an injury, now or when he gets one"),
     ("report", "a player: report to camp, or be there for the voluntary workouts"),
-    ("pay_cut", "a pro or a coach: take a pay cut"),
+    (
+        "pay_cut",
+        "a player, his agent or a coach: play or work for less than he makes now (value: 'to 8000000', 'less 3000000' or 'less 25%', empty with no number)",
+    ),
     ("calm", "a captain: calm a teammate (about him)"),
     ("commit", "a recruit or transfer: commit"),
     ("shut_down", "a recruit: end his recruitment"),
@@ -1370,6 +1400,23 @@ impl Tags {
                     words: text(&a.words),
                 })
             }
+            // Less pay is an offer on the deal he has: the number, and what
+            // he gets for it (`negotiate::pay_cut`).
+            K::Request if a.what == "pay_cut" => {
+                let mut gives: Vec<Give> = less_pay(&a.value).map(Give::Money).into_iter().collect();
+                gives.extend(a.gives.iter().filter_map(|g| g.give(keys)).filter(|g| !matches!(g, Give::Money(_))));
+                if gives.is_empty() {
+                    Act::Request(Request::PayCut)
+                } else {
+                    Act::Offer(Offer {
+                        kind: DealKind::PayCut,
+                        words: text(&a.words),
+                        gives,
+                        terms: self.terms(a, keys),
+                        ..Offer::default()
+                    })
+                }
+            }
             K::Request => Act::Request(self.request(a, keys)?),
             // A decision is about the man across: the game runs it on him.
             // One the ear tags on someone else is news about that man, not
@@ -1410,7 +1457,13 @@ impl Tags {
             K::Answer => Act::Answer(match a.what.as_str() {
                 "accept" => Reply::Accept,
                 "refuse" => Reply::Refuse,
-                "counter" => Reply::Counter(Offer { words: text(&a.words), ..Offer::default() }),
+                // The number he puts against the one on the table, when he
+                // names one: under a thousand it isn't said as money.
+                "counter" => Reply::Counter(Offer {
+                    words: text(&a.words),
+                    gives: less_pay(&a.value).filter(|x| *x >= 1_000.0).map(Give::Money).into_iter().collect(),
+                    ..Offer::default()
+                }),
                 _ => return None,
             }),
             K::End => Act::End,
