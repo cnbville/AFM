@@ -199,7 +199,7 @@ def stars_grow(d, last):
     out["the best 100 of 21"] = {"five stars, in 100": 100 * (best.stars == 5).mean(), "four, in 100": 100 * (best.stars == 4).mean(),
                                  "two or fewer, in 100": 100 * (best.stars <= 2).mean(), "overall": best.overall.mean()}  # fmt: skip
     j = boys[boys.stars >= 4].merge(old[["id", "overall"]], on="id", suffixes=("", "_n"))
-    out["four and five stars, the order at 17 beside 21"] = {"rank correlation": j.groupby("pos").apply(lambda x: x.overall.corr(x.overall_n, method="spearman")).mean()}
+    out["four and five stars, the order at 17 beside 21"] = {"rank correlation": j.groupby("pos").apply(lambda x: x.overall.rank().corr(x.overall_n.rank())).mean()}
     return out
 
 
