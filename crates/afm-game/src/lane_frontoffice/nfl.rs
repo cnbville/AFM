@@ -9,7 +9,7 @@ use afm_engine::positions::Position;
 use afm_engine::same::Same;
 use afm_engine::world::folk::terms;
 use afm_engine::world::front_office::{self as fo, Duty, Owner, deals, nfl, reserve, roster};
-use afm_engine::world::pro::{self, Status, asks, handshake, money, release};
+use afm_engine::world::pro::{self, Status, asks, handshake, money, pay_cut, release};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -456,6 +456,7 @@ fn cap_sheet(w: &World) -> Reply {
                 && (!last || nfl::void_years_allowed(year))
         );
         v["ending"] = json!(k.last_year() < year);
+        v["pay_cut_why"] = json!(pay_cut::can(w, i).err());
         rows.push(v);
     }
     let book = |y: i32| {
@@ -708,6 +709,10 @@ fn talk(w: &World, id: u32) -> Reply {
     let minimum = money::minimum(year, c.credited);
     let mut v = prow(w, i);
     v["contract"] = json!(contract);
+    // Asking your own man to take less (`pay_cut`): why not, when he can't
+    // be asked.
+    let mine = w.seat_head() && c.team == Some(t) && c.contract.as_ref().is_some_and(|k| k.team == t);
+    v["pay_cut"] = if mine { json!({ "why": pay_cut::can(w, i).err() }) } else { Value::Null };
     v["agent"] = json!(agent);
     v["market"] = json!([lo, hi]);
     v["kind"] = json!(kind.map(|k| format!("{k:?}")));
