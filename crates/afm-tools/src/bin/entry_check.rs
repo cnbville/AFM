@@ -1,7 +1,8 @@
 //! Early entrants (the early entrants lane): builds a world and prints,
 //! for each football year, the underclassmen read in December by round,
 //! who declared and withdrew, those with a degree, and where the entrants
-//! went in the draft, against the NFL's real lists.
+//! went in the draft, against the NFL's real lists, then who was drafted by
+//! years out of high school before NIL pay and since (`ERAS`).
 //! Usage: entry_check [scale] [history_years] [seed] [engine_from] [hs]
 //! (high school games on the stand-in, for speed, unless `hs` is given:
 //! then they play as the test world plays them).
@@ -152,6 +153,79 @@ fn class_of(w: &World, year: i32) {
     );
 }
 
+/// Real drafted men in 100 by years out of high school (3, 4, 5, 6 or more),
+/// by round and for all, before the first NIL winter and in the two drafts
+/// after it (`data/real-world/draft_years_out.json`).
+const ERAS: [(i32, i32, [[u32; 4]; 8]); 3] = [
+    (
+        2017,
+        2020,
+        [
+            [55, 37, 9, 0],
+            [48, 39, 13, 0],
+            [17, 58, 25, 0],
+            [19, 56, 24, 1],
+            [19, 56, 24, 1],
+            [14, 49, 36, 2],
+            [14, 49, 36, 2],
+            [26, 49, 24, 1],
+        ],
+    ),
+    (
+        2021,
+        2022,
+        [
+            [53, 37, 8, 2],
+            [40, 32, 27, 0],
+            [25, 42, 29, 4],
+            [13, 49, 35, 3],
+            [13, 49, 35, 3],
+            [5, 32, 51, 12],
+            [5, 32, 51, 12],
+            [22, 39, 34, 5],
+        ],
+    ),
+    (
+        2023,
+        2026,
+        [
+            [59, 26, 14, 2],
+            [30, 42, 22, 7],
+            [17, 43, 29, 11],
+            [13, 36, 39, 13],
+            [13, 36, 39, 13],
+            [7, 29, 46, 18],
+            [7, 29, 46, 18],
+            [20, 34, 34, 12],
+        ],
+    ),
+];
+
+/// A built world's own drafts by round and years out of high school, era by
+/// era, beside the real ones.
+fn eras(w: &World) {
+    for (first, last, real) in &ERAS {
+        let mut by = [[0u32; 4]; 8];
+        for p in &w.people {
+            let Some((y, round, ..)) = p.pro.as_ref().and_then(|c| c.draft) else { continue };
+            if !(*first..=*last).contains(&y) {
+                continue;
+            }
+            let k = (y - p.class_of).clamp(3, 6) as usize - 3;
+            by[round.clamp(1, 7) as usize - 1][k] += 1;
+            by[7][k] += 1;
+        }
+        println!(
+            "== the drafts of {first} to {last}: in 100 by years out of high school (3, 4, 5, 6 or more), and real"
+        );
+        for (r, (row, real)) in by.iter().zip(real).enumerate() {
+            let n = row.iter().sum::<u32>().max(1);
+            let name = if r == 7 { "all".to_string() } else { format!("round {}", r + 1) };
+            println!("  {name:<8} {n:>4} men {:?} {row:?} {real:?}", row.map(|x| (100 * x + n / 2) / n));
+        }
+    }
+}
+
 /// Each football year's early entrants from the world's own record.
 fn logs(w: &World) {
     for l in w.log_history.iter().rev().take(16).rev() {
@@ -227,6 +301,7 @@ fn main() {
             real(l.year + 1)
         );
     }
+    eras(&w);
     // The portal by the level a man left (audit item 20's FCS lane): each
     // cycle's decided entrants, the share who landed at a Division I
     // school and anywhere, against the NCAA's and ESPN's counts.

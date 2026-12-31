@@ -251,7 +251,7 @@ pub(crate) struct Row {
     pub parts: DraftParts,
     /// Where he would go among the men who will be in the draft, on its scale
     /// (1.0 the top pick, 8.0 just past the last), and the chance he is in it
-    /// (`early_entry::open::places`).
+    /// (`early_entry::places`).
     pub place: f64,
     there: f64,
 }
@@ -280,12 +280,11 @@ fn public(w: &World, class: &Class, people: &[usize], draft_year: i32) -> Vec<Ro
         })
         .collect();
     rows.sort_by(|a, b| b.1.score.same_cmp(&a.1.score).then(a.0.cmp(&b.0)));
-    let places = early_entry::open::places(w, rows.iter().map(|r| r.0), draft_year, slots as f64);
+    let places = early_entry::places(w, rows.iter().map(|r| r.0), draft_year, slots as f64);
     rows.into_iter()
         .zip(places)
         .map(|((i, read, parts), (place, there))| {
-            let ahead = ((place - 1.0) / 7.0 * slots as f64).round() as usize;
-            let round = if ahead < slots { crate::career::draft_round(ahead as u32 + 1, slots as u32) } else { 8 };
+            let round = early_entry::round_of(place, slots);
             Row { i, read: DraftRead { round, ..read }, parts, place, there }
         })
         .collect()

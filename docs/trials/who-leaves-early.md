@@ -1,6 +1,6 @@
-# Who leaves early for the draft in an open career
+# Who leaves early for the draft
 
-2026-12-30, for Cain ("yes, but depends on their personality", 2026-12-29, on pick 2 of [gen2-fine-tuning.md](gen2-fine-tuning.md)). Built, Open development careers only. **Every size is proposed, not confirmed.** How it works: [draft.md](../reference/how-it-works/draft.md), "Who leaves early in an open career".
+2026-12-30, for Cain ("yes, but depends on their personality", 2026-12-29, on pick 2 of [gen2-fine-tuning.md](gen2-fine-tuning.md)). Built for Open development careers first; standard careers follow at the end. **Every size is proposed, not confirmed.** How it works: [draft.md](../reference/how-it-works/draft.md), "Who leaves early in an open career".
 
 ## Root cause
 
@@ -56,7 +56,59 @@ The men held back leave as often as before; nearly all the new leavers are men i
 ## What is left
 
 - **Round 1 has too few third-year men, and it is not their choice.** 88 of 100 who would go in round 1 leave, and 80 in round 2. But only 37 of 100 men on the first 32 places of the board are three years out (48 in the first drafts of a career), because fifth-year men are ahead of them. A bigger push doesn't fix it: rounds 3 to 7 are at real already and would go past it. With rounds 1 and 2 at real the whole would be about 18 of 100.
-- **Standard careers have the same misread** (`recruiting.rs`, `class_reads`): the round counts everyone who could come out. Not changed.
-- **Standard careers' notes can name the wrong side's reason**: the note follows which way he leaned, not what he chose. Not changed.
+- Standard careers had the same misread, and their notes could name the wrong side's reason: both fixed the same day ("Standard careers", below).
 
 Tools: `open_check` writes `entry.csv`, `tools/gen2/young.py` reads it. Runs: before 52636149824, 52636152595, 52636154788, 52636156926; after 52651868078, 52651870856, 52651873722, 52651876337; reads 52689227249 (young) and 52689224934 (careers).
+
+## Standard careers
+
+2026-12-30, the same fault in the other kind of career. **No size changed.** How it works: [draft.md](../reference/how-it-works/draft.md), "The round he hears".
+
+**Root cause.** A junior was told his rank among everyone who could come out. Of December's best 257 men 71 in 100 have a year left, and 47 in 100 of those plan to stay. So the men who would go in round 5 heard round 6, those of round 6 heard 7 or later, and those of round 7 heard they wouldn't be drafted. Nobody told that asks for a grade, so hardly any of them came out.
+
+**The fix.** Each man ahead of him counts by the chance he is in the draft, the count Open development careers use (`early_entry::places`), now one piece of code for both.
+
+**Tried on paper first** (`entry_fit.py`, four finished worlds, 40 drafts, seeds 421, 431, 451 and 651): the model with the old round gives the shares the worlds had, and with the right round and today's sizes it gives the real ones but for round 1. So the sizes stay.
+
+**On finished worlds.** Four full-size worlds (seeds 421, 431, 451 and 651) each played on for eleven seasons, college and NFL games on the engine, once as it was and once with the fix, the same luck in both. Drafts of 2027 to 2036, the middle of the four worlds, their range in brackets:
+
+| | Before | After | Real 2020-26 |
+|---|---|---|---|
+| Of the picks, three years out, in 100 | 16.0 (15 to 17) | 20.4 (20 to 21) | 20 |
+| four years out | 24.7 (24 to 25) | 29.1 (29 to 30) | 34 |
+| five or more | 59.3 (58 to 60) | 50.6 (50 to 52) | 46 |
+| Third-year men who come out a draft | 40 | 55 | |
+| of them undrafted | 2.7 | 7.4 | 9 to 22, all early entrants |
+| Picks of 22 or younger, in 100 | 29 (28 to 30) | 37 (35 to 38) | 44 |
+
+Round by round, in 100 by years out of high school (three, four, five or more), the same drafts:
+
+| Round | Before | After | Real 2023-26 |
+|---|---|---|---|
+| 1 | 42, 31, 28 | 43, 32, 25 | 59, 26, 15 |
+| 2 | 27, 31, 42 | 31, 34, 35 | 30, 42, 28 |
+| 3 | 17, 29, 54 | 23, 33, 45 | 17, 43, 40 |
+| 4 and 5 | 9, 20, 72 | 15, 28, 58 | 13, 36, 52 |
+| 6 and 7 | 5, 8, 88 | 10, 20, 71 | 7, 29, 64 |
+
+Third-year men reach the real share from round 2 on, a little over it in rounds 3 to 7. Round 1 stays short of them, the gap Open development careers have too: 51 of the first 32 board places in 100 are third-year men and 85 in 100 of the men who would go there already leave, so the choice isn't what is missing.
+
+How many go, by the round they would really go in (every man with a year left, in 100): round 1 86 to 85, round 2 76 to 77, round 3 63 to 65, round 4 54 to 61, round 5 37 to 52, round 6 26 to 40, round 7 12 to 35. The top of the draft hardly moves, since nobody much stands ahead of those men; the late rounds move most, since they were told the wrong round most often.
+
+**Nothing else moves.** College men grow the same, and so do the drafted by star. Starters a season 654 and 655, undrafted men among the starters 7.4 and 7.2 in 100, first-rounders who never start 8.7 and 9.0 in 100, a pick's hold on a man's first-year snaps 0.58 both ways: every one inside what luck does between two worlds.
+
+**On new worlds' own history** (`entry_check` on built worlds, `check` on `history`): four small worlds (scale 0.2, 14 years, games on the stand-in; seeds 863, 877, 881 and 883), each built once either way. Of the picks, three years out, in 100:
+
+| Drafts | Before | After | Real |
+|---|---|---|---|
+| 2017 to 2020 | 23 | 25 | 26 |
+| 2021 and 2022 | 18 | 24 | 22 |
+| 2023 to 2026 | 15 | 17 | 20 |
+
+The years before NIL, when far more juniors left, don't overshoot either.
+
+**Open development careers are the same.** One small world (seed 887) played 400 days as an Open development career on the code before and after: every store and every yearly count is identical.
+
+Runs of the Draft check workflow: growth 52840254305, 52840261149, 52840267306, 52840273401 (before) and 52840257531, 52840264311, 52840270064, 52840276884 (after); reads 52882066798, 52882086859, 52882105454.
+
+**His reason.** The note followed the side his odds leaned to: a man who went against them carried a reason for the other choice. And the rookie scale, which pulls everybody alike, stood in 46 of 100 leavers' notes as "his age". Now the reason is the biggest of his own on the side he chose, in the words Open development careers use.
