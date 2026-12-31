@@ -922,7 +922,7 @@ pub fn blocked_live(
     if let Some(a) = sim.agents.get_mut(k0 + set.blocker) {
         a.last_try = -1.0;
     }
-    while sim.t < 12.0 && !sim.dead {
+    while sim.t < super::sim::LONGEST_PLAY && !sim.dead {
         sim.t += DT;
         sim.link_speeds();
         if !live_tick(&mut sim) {
@@ -2816,7 +2816,7 @@ fn run_return(
     let mut wave: Vec<f64> = Vec::with_capacity(sim.agents.len());
     // Nobody runs with a ball he hasn't put away yet (`KO_GATHER`).
     let gather = if kickoff { KO_GATHER } else { PUNT_GATHER };
-    while sim.t < 12.0 && !sim.dead {
+    while sim.t < super::sim::LONGEST_PLAY && !sim.dead {
         sim.t += DT;
         sim.link_speeds();
         if ktrace && ((sim.t / DT).round() as i64) % 5 == 0 {

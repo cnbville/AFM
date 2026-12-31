@@ -1936,7 +1936,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
     let mut resumed = false;
 
     // ------------------------------------------------------------- the play
-    let max_t = 14.0;
+    let max_t = super::sim::LONGEST_PLAY;
     // The trails come from the last snap on this thread (`TRAILS`) and are
     // emptied here, so every snap starts with none, as before.
     let mut trail = TRAILS.take();

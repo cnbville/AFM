@@ -2489,6 +2489,14 @@ const REACT_MAX: f64 = 0.5;
 /// one more to read between two.
 const WAYS: usize = 7;
 
+/// The seconds after which a play that still goes on is blown dead: longer
+/// than any real one, so only one that hangs meets it. It was 14 from the snap
+/// and 12 from a kick's catch, sized on men at a sprint: an interception in the
+/// end zone, 3.5 seconds in, was whistled down before it could go the length
+/// of the field (NFL picks thrown from the 10 or closer went back for a
+/// touchdown 1.3% of the time, real 9%, nflverse 2021-25).
+pub(super) const LONGEST_PLAY: f64 = 20.0;
+
 /// The most of his forty's top speed a man reaches in a game: in pads, on
 /// grass, with the ball under his arm or a man to watch. Men drafted 2023 to
 /// 2025 reach 0.92 of their own tracked forty's top speed on their fastest

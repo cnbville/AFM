@@ -8680,6 +8680,7 @@ Real numbers: `data/real-world/carry_speed.json` (4,319 runs and 4,754 catches o
 - **A runner who runs slower is beside each blocked man for longer**, and a man comes off his block by the second, so the line took him down too soon: runs of 1 to 3 yards went from 36.1% to 39.4% of NFL runs (real 37.1%) and a carry to 4.43 yards. The pull on a man at the line is 1.6 now, not 3 (`SHED_LINE`).
 - **A receiver gets away from his man more slowly too**, so the same reach at the catch caught him too often: the man on him reaches 1.0 yards and 0.12 seconds of his closing speed for 0.7 seconds after the catch (`CATCH_GRAB`, `CATCH_LOOSE`; 1.1 yards, 0.25 and 0.5 before), and he falls forward again 0.2 seconds after it (`UPFIELD_TIME`, was 0.6).
 - The slow first second after a catch (`TUCK_TIME`, `TUCK_PUSH`) went: the man on him already holds him back.
+- **A play may take as long as a real one.** The engine blew every play dead 14 seconds after the snap, and a kick's return 12 seconds after it began: enough for men at a sprint, not for 100 yards at a real pace. A pick in the end zone was stopped on the way: NFL picks thrown from the 10 or closer went back for a touchdown 1.3% of the time, now 10.0% (real 9.2%, 12 of 131, nflverse 2021-25), and picks on two-point tries 3 of 18 (real 2 of 14). The limit is 20 seconds now (`LONGEST_PLAY`), longer than any real play. All picks go back for a touchdown 10.7% of the time (real 8.9%).
 
 **Speeds, NFL, yards a second** (the middle man and the fastest tenth, `route_check nfl`):
 
