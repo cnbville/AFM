@@ -8,6 +8,7 @@ Raw research data for section 2 (the world). The first pass came from an outside
 |---|---|---|
 | `nfl_teams.csv` | 32 (32) | Usable. Market ranks, Bills surface and SoFi roof fixed 2026-10-11 with sources. |
 | `nfl_rules.json` | full | **Re-researched 2026-10-11.** 2026 cap, minimums, tags, option rules, practice squad, roster limits, calendar. |
+| `nfl_pay_ladders.json` | 11 positions, 2016-2019 and 2022-2025 | **New 2026-12-31.** What NFL veterans earn by rank at each position, and where clubs' money sits by size of deal. Method below. |
 | `nfl_free_agents.json`, `nfl_deal_shape.json` | 1,339 men, 2,770 deals | **New 2026-12-30.** When real free agents sign, and what a veteran's long deal counts and pays in year one. Method below. |
 | `nfl_top5_shares.csv` | 462 (33 years x 14 positions) | **New 2026-11-15 (realism audit item 3).** Each NFL position's top five deals in force each league year 1994-2026 as a share of that year's cap, from OverTheCap's records (nflverse). Script and method below. The engine's copy is `money::REAL_TOP5`. |
 | `rookie_scale_2026.csv` | 257 (257) | **New.** Every 2026 pick's rookie contract. |
@@ -320,6 +321,13 @@ Gaps (exact):
 - Checks: the two schools' lists are set against each other. A game only one lists is dropped when the other's full league list or its newer list for that season lacks it. `CALLED_OFF` names the series called off since (Florida and Arizona State, 2028 and 2031).
 - League games: only from an announced format (the SEC 2027-2029, the Big Ten 2027-2028, the Big 12 and ACC 2027). The ACC lists for 2028 to 2030 date from before its nine-game season and are left out.
 - Gaps: a league list is there only where a school's page carries it. Some published dates exist but aren't read: opponents and sites only. In 2026 the Pac-12's second meetings and UTSA's game with UT Rio Grande Valley (not in the game) are left out.
+
+### nfl_pay_ladders.json
+
+- Added 2026-12-31 for the free agent market's prices. Made by `scripts/nfl_pay_ladders.py <historical_contracts.parquet>` from nflverse's contracts (OverTheCap).
+- `ladders`: every veteran deal on the books in a season at a position (no first deals), best paid first, its yearly average over the mean of the five best paid, read at ranks over the league's starting places (1.0 is the 32nd quarterback or the 96th receiver).
+- `clubs`: men a club, their yearly averages and their cap hits as shares of the cap, by the size of the deal, veterans and first deals apart.
+- Gap: a deal signed under an earlier, smaller cap reads low against today's, so the ladder is a little steeper than one of new deals alone would be.
 
 ### nfl_free_agents.json and nfl_deal_shape.json
 
