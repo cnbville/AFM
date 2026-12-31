@@ -2,7 +2,7 @@
 
 What the match engine plays like today beside real football, and how sure each number is. Read this before sizing an engine lane: a number that sits inside "one league ±" on one test league says nothing.
 
-Measured 2026-12-31 at all four levels, with men running in the open field as real ones do (`docs/match-engine.md`, "Nobody runs a forty with the ball"), over main 6b4fbc5. The baselines before it are in this file's history. The screens lane the same day (`docs/match-engine.md`, "Screens from the throw to the tackle") came after these tables and takes the screens' extra yards out: points NFL 21.6, FBS 26.3, FCS 26.8 and high school 24.7, yards a pass 6.68, 6.87, 6.75 and 6.82; every other row moved by its luck or little more.
+Measured 2026-12-31 at all four levels, with men running in the open field as real ones do (`docs/match-engine.md`, "Nobody runs a forty with the ball"), over main 6b4fbc5. The baselines before it are in this file's history. The screens lane the same day (`docs/match-engine.md`, "Screens from the throw to the tackle") came after these tables and takes the screens' extra yards out: points NFL 21.6, FBS 26.3, FCS 26.8 and high school 24.7, yards a pass 6.68, 6.87, 6.75 and 6.82; third downs are converted about half a point less often, and carries, sacks and completions hold.
 
 **Read differently since:** until this measure `match_check` counted plays a flag had wiped out in some sums (yards after a catch, air yards, passes of 20 air yards and more, touchdowns, scrambles, the runs by length) and left them out of what it divided by. Those rows read up to a tenth too high before: NFL air yards 8.71, now 7.87, with next to no change on the field.
 

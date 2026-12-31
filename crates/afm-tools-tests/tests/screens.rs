@@ -89,6 +89,7 @@ fn screens_are_called_and_gain_like_the_real_ones() {
         // Real: 18 of 100 catches go for nothing or less and 5 for 20 or more
         // (`screen_timing.json` for why). The rush and the men in coverage
         // were no part of a screen until 2026-12-31: 15 and 8 in FBS games.
+        // (Counted on yards that aren't rounded, about 3 fewer go for nothing.)
         let (nothing, long) = (100.0 * nothing / caught, 100.0 * long / caught);
         println!("  {nothing:.0} of 100 catches for nothing or less, {long:.0} for 20 or more");
         assert!((13.0..=26.0).contains(&nothing) && long <= 8.0, "{level:?}: {nothing} and {long}");
