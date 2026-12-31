@@ -9,7 +9,7 @@ College tempo (each coordinator's own, usual and hurried snaps, leaders in the f
 
 How often each depth, screen and boot is called (`calling.rs`, `SHOT_*`, `BOOT_CALL`, `screen_kind`; the rush's timing lane) checked over main a255554 on 2026-12-29, before it merged.
 
-How often each screen is called (`calling::screen_kind`; the screens to real lane) checked over main @@SHA@@ on 2026-12-31, before it merged.
+How often each screen is called (`calling::screen_kind`; the screens to real lane) checked over main 482bb88 on 2026-12-31, before it merged.
 
 How often each screen is called and the run a bubble is tagged on (screens at their real share; `calling::screen_kind`, `screen_down`, `run_away`) checked over main 9476aa19 on 2026-12-26, before it merged.
 

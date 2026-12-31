@@ -1,6 +1,6 @@
 # Match engine: how it works today
 
-How fast men run once somebody has the ball in the open field, returns included (`game/sim.rs`, `IN_PADS`, `open_field`, `PUSH_*`, `pursue_cap`, `MISS`, `HIT_FORCE`; `game/kicking.rs`, `PUNT_GATHER`, `SAFETY_BACK`, `KICKER_BACK`; the open-field speed lane) checked over main 6b4fbc5 on 2026-12-30, before it merged.
+How fast men run once somebody has the ball in the open field, returns included (`game/sim.rs`, `IN_PADS`, `open_field`, `PUSH_*`, `pursue_cap`, `MISS`, `HIT_FORCE`; `game/kicking.rs`, `PUNT_GATHER`, `SAFETY_BACK`, `KICKER_BACK`; the open-field speed lane) checked over main 482bb88 on 2026-12-31, before it merged.
 
 The short field (how deep safeties, zone corners and deep zones stand and come near the goal, routes that shorten there, and the passer's wait before a tight window; `game/scrimmage.rs`, `room_behind`, `STAND_ROOM`, `FIT_ROOM`, `short_field`, `TRUST_FROM`; the red zone lane) checked over main 128f256 on 2026-12-30, before it merged.
 
@@ -26,7 +26,7 @@ The man who needs the ball (personality step 4; `game/wants_ball.rs`; `game/flow
 
 Effort when the ball isn't his (personality step 3; `game/sim.rs`, `effort`; `game/scrimmage.rs`, `set_effort`) checked over main 40284c18 on 2026-12-26, before it merged.
 
-How a screen plays out from the throw to the tackle (`game/scrimmage.rs`, `SCREEN_LOFT`, `SCREEN_FROM`, `SCREEN_NEAR`, `MAN_HOLD`, `defend`; `game/sim.rs`, `convoy_pace`, `CONVOY_*`, `BALL_BESIDE`; the screens to real lane) checked over main @@SHA@@ on 2026-12-31, before it merged.
+How a screen plays out from the throw to the tackle (`game/scrimmage.rs`, `SCREEN_LOFT`, `SCREEN_FROM`, `SCREEN_NEAR`, `MAN_HOLD`, `defend`; `game/sim.rs`, `convoy_pace`, `CONVOY_*`, `BALL_BESIDE`; the screens to real lane) checked over main 482bb88 on 2026-12-31, before it merged.
 
 How a screen plays out (screens at their real share; `game/scrimmage.rs`, `SCREEN_*`, `screen_lead`, `most_dangerous`, `keys_screen`; `game/sim.rs`, `CONVOY_SLIP`) checked over main 9476aa19 on 2026-12-26, before it merged.
 
@@ -597,8 +597,8 @@ What it reads: the defender's hands (Catching), coverage, Ball Tracking, Contest
 What it reads: Ball Carrier Vision, his speed and cut, the Patience, Bounce and Contact tendencies, the blocks. What it does not read: weight, Strength or Elusiveness while he picks his path.
 
 - The jet sweep and the toss run at real speed (the open-field speed lane, 2026-12-31, proposed, not confirmed; `game/scrimmage.rs`, `run_snap`; real: `data/real-world/wide_runs.json`; `route_check` prints both):
-  - Jet: the man in motion is 2.7 yards deep and 4.7 short of the ball at the snap (`JET_BACK`, `JET_OUT`, `game/playbook.rs`) at 0.55 of his top speed (`JET_SNAP`), takes the ball at 0.8 s at 0.71 of it (`JET_TIME`, `JET_HAND`) and runs on at 0.77 (`JET_PACE`), 3.6 yards behind the line (`JET_DEEP`), until he is 10 yards outside the ball or a free defender is within 3 (`JET_TURN`, `JET_FREE`); then he turns up at 0.9 (`JET_UP`).
-  - Toss: the back runs out and catches it at 1.5 s, 6.5 yards deep and 4.2 outside the ball (`TOSS_TIME`, `TOSS_BACK`, `TOSS_OUT`), at 5.9 yards a second or 0.7 of his top speed, the lower (`TOSS_CATCH`), then runs for the edge at 0.72 of his top speed until the line (`TOSS_PACE`), so a fast back gets there first.
+  - Jet: the man in motion is 2.7 yards deep and 4.7 short of the ball at the snap (`JET_BACK`, `JET_OUT`, `game/playbook.rs`) at 5.8 yards a second (`JET_SNAP`), takes the ball at 0.8 s at 7.3 (`JET_TIME`, `JET_HAND`; the play's timing sets this pace, never over 0.75 of his top speed: `jet_pace`) and runs on at 0.77 of his top speed (`JET_PACE`), 3.6 yards behind the line (`JET_DEEP`), until he is 10 yards outside the ball or a free defender is within 3 (`JET_TURN`, `JET_FREE`); then he turns up at 0.9 (`JET_UP`).
+  - Toss: the back runs out and catches it at 1.5 s, 6.5 yards deep and 4.2 outside the ball (`TOSS_TIME`, `TOSS_BACK`, `TOSS_OUT`), at 5.9 yards a second or 0.7 of his top speed, the lower (`TOSS_CATCH`), then runs for the edge at 0.72 of his top speed until the line (`TOSS_PACE`), so a fast back gets there first. Defenders who have read the run go with him from his first step, not with the quarterback who still has the ball (`Sim::toss`).
 - Handoff timing: draw 1.5 s, toss 1.5, power 1.35 under center / 1.2, counter 1.55 / 1.4, others 1.2 / 1.0, sneak at once (`game/scrimmage.rs`, `run_snap`).
 - A missed mesh: when the back isn't within 1.3 yards of the mesh 0.4 s past the handoff time (a back split wide, as in an empty set checked to a run), the quarterback keeps it and runs, and the back blocks (`game/scrimmage.rs`, `run_snap`, the `Job::Handoff` arm; proposed, not confirmed).
 - Bad exchange 0.0006 × clamp(1 + 0.03 × (0.65 × (T back's Ball Security - his) + 0.35 × (T QB Ball Handling - his)), 0.4, 2.5), T the level's typical starters (`EXCHANGE`; 0.0025 × (1.6 - (0.65 back's Ball Security + 0.35 QB Ball Handling) / 100) before engine gaps item 7); a pitch on the ground 0.012 × (1.6 - Catching / 100) (`run_snap`). Both are loose balls (see Fumbles).

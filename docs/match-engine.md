@@ -8726,7 +8726,11 @@ Injuries of a week or more stay where they were (NFL 1.20 a team game, 1.18 befo
 | Toss, for nothing | - | TOSZ | 26% |
 | Toss, yards a carry, FBS | 10.7 | TOSF | |
 
-The toss still gains twice what it should at a real one's speed, so its speed was never the reason: on real ones the ends and linemen slide 8 yards sideways with the play in their blocks at 3.5 to 4 yards a second and the linebackers 11, and the game's stand where they were blocked. That is the wide runs' old problem, a lane of its own.
+**The toss at a real one's speed gained even more at first**, against an average defense 8 yards. Until the back had the ball every defender went with the quarterback, who stands still, and that was 1.5 seconds now. They go with the back from his first step (`Sim::toss`), as real ones do, and it gains 5 again.
+
+**A faster man gained less on a jet**: he crossed at a share of his top speed, so he was at the quarterback too soon, before his blocks. The play's timing sets his pace to the ball now (`jet_pace`), and 10 points of Speed are worth 0.11 yards.
+
+Tosses still gain too much, most of all in college and high school (15 yards there, and jets too): on real ones the ends and linemen slide 8 yards sideways with the play in their blocks at 3.5 to 4 yards a second and the linebackers 11, and the game's stand where they were blocked. That is the wide runs' old problem, a lane of its own.
 
 **Tables measured again:** what beats what (`call_values 2000`), what each call gains from a team's own men (`call_values roster 100000`), what the usual man does on the field (`job_mix fit`), and the analysts' models (expected completions, rush yards, yards after the catch, passes and the 4th-down tables).
 

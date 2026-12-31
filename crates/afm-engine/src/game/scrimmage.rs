@@ -827,7 +827,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         let sgn = if f.strength > 0.0 { 1.0 } else { -1.0 };
         let vm = agents[m].vmax;
         agents[m].vel = match f.motion {
-            Motion::Jet => v2(0.0, -sgn * JET_SNAP * vm),
+            Motion::Jet => v2(0.0, -sgn * jet_pace(vm, 0.0)),
             Motion::Orbit => v2(0.0, sgn * 0.6 * vm),
             Motion::Across => v2(0.0, -sgn * 0.35 * vm),
             // The option's slotback runs at the play from his side.
@@ -2213,7 +2213,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     if t < at && d > 0.3 {
                         let vm = sim.agents[i].vmax;
                         let speed = if jet_man && f.motion == Motion::Jet {
-                            vm * (JET_SNAP + (JET_HAND - JET_SNAP) * t / at)
+                            jet_pace(vm, t / at)
                         } else if jet_man {
                             vm
                         } else if s.call.kind == PlayKind::Run(RunConcept::Toss) {
@@ -2228,16 +2228,11 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                         let slow = if jet_man { 0.0 } else { 0.012 * sim.craft_at(i, crate::craft::Craft::SlowMesh) };
                         sim.steer(
                             i,
-                            (hole - me).norm().scale(
-                                sim.agents[i].vmax
-                                    * if jet_man && f.motion == Motion::Jet {
-                                        JET_HAND
-                                    } else if jet_man {
-                                        1.0
-                                    } else {
-                                        0.55 + slow
-                                    },
-                            ),
+                            (hole - me).norm().scale(if jet_man && f.motion == Motion::Jet {
+                                jet_pace(sim.agents[i].vmax, 1.0)
+                            } else {
+                                sim.agents[i].vmax * if jet_man { 1.0 } else { 0.55 + slow }
+                            }),
                         );
                     }
                     let near = if jet_man && f.motion == Motion::Jet { 0.7 } else { 1.3 };
@@ -7208,21 +7203,31 @@ fn late_on_slide(sim: &mut Sim, c: usize) {
 }
 
 /// The jet sweep at a real one's speed (`data/real-world/wide_runs.json`:
-/// 98 of them, NFL 2022): he is on his way across at `JET_SNAP` of his top
-/// speed (real 5.8 yards a second), takes the ball at `JET_TIME` seconds at
-/// `JET_HAND` (7.3), runs on at `JET_PACE` (7.9) and `JET_DEEP` yards behind
-/// the line until he is `JET_TURN` yards outside the ball or a free defender
-/// is within `JET_FREE`, and turns up at `JET_UP`. He had it at 0.25 seconds
-/// at a full sprint and crossed the line at 1.7 seconds (real 3.1).
+/// 98 of them, NFL 2022): he is on his way across at `JET_SNAP` yards a
+/// second, takes the ball at `JET_TIME` seconds at `JET_HAND` yards a second,
+/// runs on at `JET_PACE` of his top speed (real 7.9) and `JET_DEEP` yards
+/// behind the line until he is `JET_TURN` yards outside the ball or a free
+/// defender is within `JET_FREE`, and turns up at `JET_UP`. He had it at 0.25
+/// seconds at a full sprint and crossed the line at 1.7 seconds (real 3.1).
+/// The play's timing with the snap sets his pace to the ball, not his speed
+/// (`jet_pace`, up to 0.75 of his top speed): at a share of his top speed a
+/// faster man was at the quarterback too soon, before his blocks, and 10
+/// points of Speed cost a jet 0.04 yards (now they gain it 0.11).
 /// (Proposed, not confirmed; the open-field speed lane, 2026-12-31.)
-const JET_SNAP: f64 = 0.55;
-const JET_HAND: f64 = 0.71;
+const JET_SNAP: f64 = 5.8;
+const JET_HAND: f64 = 7.3;
 const JET_TIME: f64 = 0.8;
 const JET_PACE: f64 = 0.77;
 const JET_DEEP: f64 = 3.6;
 const JET_TURN: f64 = 10.0;
 const JET_FREE: f64 = 3.0;
 const JET_UP: f64 = 0.9;
+
+/// The jet man's pace on his way to the ball, `done` of the way there
+/// (`JET_SNAP`, `JET_HAND`).
+fn jet_pace(vmax: f64, done: f64) -> f64 {
+    (JET_SNAP + (JET_HAND - JET_SNAP) * done).min(vmax * 0.75)
+}
 
 /// The toss at a real one's speed (291 of them): the back runs out and
 /// catches it at `TOSS_TIME` seconds, `TOSS_BACK` yards behind the line and
