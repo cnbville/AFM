@@ -216,7 +216,7 @@ fn stake(w: &World, s: Option<&Scene>, i: usize, team: Team, road: Road) -> (Str
     let topic = about
         .filter(|s| s.kind == SceneKind::OneOnOne)
         .map(|s| crate::world::folk::talk_points::Topic::of(s.b).subject());
-    // A star's word: 0 his role, 3 his money (a meeting from before
+    // A star's word: 0 his role, 1 the coach he wants gone, 3 his money (a meeting from before
     // 2026-12-25, `life::star_open`).
     let star = about.filter(|s| s.kind == SceneKind::StarPower).map(|s| s.b);
     if road == Road::Deciding && (topic == Some(Subject::Future) || standing::scouts_word(w, i).is_some()) {
@@ -232,6 +232,9 @@ fn stake(w: &World, s: Option<&Scene>, i: usize, team: Team, road: Road) -> (Str
         // A pro's money is his club's front office's to decide.
         let d = if matches!(team, Team::Nfl(_)) { Decides::Above } else { you };
         return ("your money here".into(), d, false);
+    }
+    if star == Some(1) {
+        return ("what your side of the ball runs and who coaches it".into(), you, false);
     }
     let role_talk = matches!(topic, Some(Subject::Role | Subject::Usage)) || star == Some(0);
     if road == Road::LastSeason {

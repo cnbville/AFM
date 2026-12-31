@@ -326,3 +326,13 @@ Built under Cain's proxy (his go 2026-12-09, "start with PW1-PW5"). Code in `cra
 - Roquan Smith and UCLA, 2015: https://m.washingtontimes.com/news/2015/feb/11/snyder-truth-advertising-needed-when-it-comes-coll/ and https://www.ajc.com/2015/02/06/the-dark-side-of-recruiting-right-after-signing-day/
 - Revenue-share contracts and buyouts from July 2025: https://frontofficesports.com/how-college-athlete-buyouts-could-work-in-the-revenue-sharing-era/
 - Cousins and Penix, 2024: https://www.si.com/nfl/kirk-cousins-michael-penix-comments and https://sports.yahoo.com/kirk-cousins-reportedly-given-no-022612085.html
+
+## 22. A yes to a star, built (2026-12-31)
+
+Built under the night's proxy, sizes proposed, not confirmed. A star who asks for something and gets a yes now holds you to it. Code in `world/folk/star.rs`; how it works in `docs/reference/how-it-works/people.md`, "A star's ask, and your yes". The picks:
+
+1. **What he asks for reads his spot and his place**, so every yes is about something the world can count: a start, touches, throws, audibles, stunts, blitzes, man coverage. A man whose ask can't be counted (a safety, a lineman, a high school defender) asks for your word that the job is his.
+2. **The coordinator gone** is a promise that he isn't in the job by the next opener, or by 30 days after the season when that is close. With no coordinator, it is today's system gone by the next install.
+3. **Your plan isn't touched.** The setting that would keep it is there and off.
+4. **Halfway promises nothing**: a voice in the plan is no fact the world keeps.
+5. **Two words on how you'll use one man both stand** when they are about different things.
