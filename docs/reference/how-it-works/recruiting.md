@@ -1,5 +1,7 @@
 # Recruiting: how it works today
 
+How a man works, in whom a staff moves on from (`character::stays_at_college`) over main 50ebfca on 2026-12-31, before it merged.
+
 Who takes summer classes and why (`classes/summer.rs`; `grades::makes_up`, `summer`, `extra`) over main efa03b95 on 2026-12-31, before it merged.
 
 Going to class in high school, and the grade checks that read it (`world/classes/school.rs`; `world/hs_year.rs`, `grade_check`; `qualify::certify`) over main 6b4fbc52 on 2026-12-30, before it merged.
@@ -394,6 +396,7 @@ Recruiting gap 5 (2026-12-22; every size proposed, not confirmed). Before it an 
 - **What it bids** (`bid_share`, `college_money`): 9% a spread of what it heard, the same share of his pay as in the NFL (`PAY_SHARE`), half that with one fall left. A point of play moves a bid by only 3%, so this is counted as a share. It never moves the place a staff tells him he'd have.
 - **Who tells a staff** (`told_program`): a coach who had him at another school knows him well (off by 1.8); the rest call (3.0).
 - **Keeping its own**: his own staff sees him every day (off by 1.0), so what it would pay to keep him counts his work too (`nil_bid.rs`, `StaffRead::keep`), and a rival's bid is the season it watched.
+- **Who it moves on from** (2026-12-31): the staff's call on each man, and its trim to the roster limit, ask a little less play of a man who works ([people.md](people.md), "How he works").
 - **Yours**: the figure shown at your school is the market's. What his work is worth to you is your own call.
 
 ## Class plans (how many a staff signs)

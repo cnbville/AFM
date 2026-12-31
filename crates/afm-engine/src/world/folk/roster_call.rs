@@ -16,7 +16,11 @@
 //!   starter's job, the backup mark for a depth job, moved by the coach's
 //!   makeup and situation, never the read: up to `LOYAL_MOST` under it for
 //!   the most patient, up to `RUTHLESS_MOST` over it for the most ruthless
-//!   when the portal clearly has better.
+//!   when the portal clearly has better. At a college, how he works moves
+//!   it too (2026-12-31, `character::stays_at_college`): his staff sees him
+//!   every day, asks a little less of a man who works and a little more of
+//!   one who coasts. An NFL club's front office counts that itself
+//!   (`pro::desk_scores`), so its coaches' calls don't count it twice.
 //! - **The move**: move on now, bring a man in over him, or keep and
 //!   develop, each with its reason in words.
 //!
@@ -137,6 +141,9 @@ pub struct Call {
     /// The move the average coach would make (bar at the line): where it
     /// differs, the coach's own makeup decided, and he says so.
     pub plain: Move,
+    /// The move if nobody counted how he works in the week: where it
+    /// differs, his work decided, and the staff says so.
+    pub unasked: Move,
     /// He recruited the man himself.
     pub own: bool,
 }
@@ -704,7 +711,11 @@ pub fn calls_by(
             };
             let (s, own) = lean(w, team, coach, i, strong, thin_room);
             let shift = if s >= 0.0 { if market >= CLEAR { RUTHLESS_MOST * s } else { 0.0 } } else { LOYAL_MOST * s };
-            let bar = line + shift;
+            let work = match team {
+                Team::College(j) => crate::world::character::stays_at_college(w, j, p, years),
+                _ => 0.0,
+            };
+            let bar = line + shift - work;
             let culture = captains.contains(&i) || p.player.personality.traits.get(Trait::Leadership) >= 16.0;
             // Room: a walk-on outside a scholarship limit takes no place;
             // under a whole-roster limit only open places count.
@@ -712,8 +723,10 @@ pub fn calls_by(
                 Some((left, whole)) => (!whole && p.walk_on) || left >= 3,
                 None => false,
             };
-            let (mv, why) = decide(job, last, good, years, bar, backup + shift, market, culture, room);
-            let (plain, _) = decide(job, last, good, years, line, backup, market, culture, room);
+            // The call with the bar this far over the level's marks.
+            let at = |over: f64| decide(job, last, good, years, line + over, backup + over, market, culture, room);
+            let (mv, why) = at(shift - work);
+            let (plain, unasked) = (at(-work).0, at(shift).0);
             out.push(Call {
                 i,
                 id: p.player.id,
@@ -731,6 +744,7 @@ pub fn calls_by(
                 mv,
                 why,
                 plain,
+                unasked,
                 own,
             });
         }
@@ -886,6 +900,7 @@ pub fn words(w: &World, c: &Call) -> String {
         Why::OutOfTime => v.extend([clock, market]),
         _ => {}
     }
+    v.extend(work_words(c).map(str::to_string));
     // He can be wrong, and says why: his makeup made the call.
     if c.mv != c.plain {
         v.push(if c.mv == Move::Keep || (c.mv == Move::Over && c.plain == Move::MoveOn) {
@@ -896,6 +911,20 @@ pub fn words(w: &World, c: &Call) -> String {
     }
     v.push(act_words(team, c.mv, senior).to_string());
     v.into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ")
+}
+
+/// What the staff says when how he works made the call.
+fn work_words(c: &Call) -> Option<&'static str> {
+    let rank = |m: Move| match m {
+        Move::MoveOn => 0,
+        Move::Over => 1,
+        Move::Keep => 2,
+    };
+    match rank(c.mv).cmp(&rank(c.unasked)) {
+        std::cmp::Ordering::Greater => Some("The way he works every day earns him the place."),
+        std::cmp::Ordering::Less => Some("He doesn't put in the work, and that settles it."),
+        std::cmp::Ordering::Equal => None,
+    }
 }
 
 /// The move in a word, for the lists.
@@ -1184,7 +1213,8 @@ pub(crate) fn cut_words(w: &World, c: &Call) -> String {
             c.spot.name()
         ),
     };
-    format!("{} {what}", verdict(w, Team::College(j), c))
+    let work = work_words(c).map_or(String::new(), |x| format!(" {x}"));
+    format!("{}{work} {what}", verdict(w, Team::College(j), c))
 }
 
 // --- The AI's staffs -------------------------------------------------------------
@@ -1415,9 +1445,8 @@ pub(crate) fn ai_trim(w: &mut World, programs: &[usize], why: &str) {
     let today = w.today;
     for (j, n) in over {
         let calls = ai_calls(w, j, &table, &marks);
-        let order = crate::world::under_limit::order(w, j, &places_used(w, j, s), &calls, &|i| ai_read(w, i), &|_| {
-            String::new()
-        });
+        let read = |i: usize| ai_read(w, i) + crate::world::character::stays_at_college(w, j, &w.people[i], 1);
+        let order = crate::world::under_limit::order(w, j, &places_used(w, j, s), &calls, &read, &|_| String::new());
         let aid_kept = crate::world::sports_act::aid_kept(w, j);
         let school = w.program_name(j).to_string();
         for i in order.into_iter().take(n).map(|r| r.i) {

@@ -15,6 +15,7 @@ use crate::league::depth_slots;
 use crate::positions::{POSITION_COUNT, Position};
 use crate::rng::{Rng, clamp};
 use crate::same::Same;
+use crate::world::character;
 use crate::world::folk::roster_call::LevelMarks;
 use crate::world::front_office::{self as fo, Duty};
 use crate::world::news::count;
@@ -765,8 +766,9 @@ fn worth_of(w: &World, t: usize, i: usize, word: f64, one_year: bool, twice: boo
     let credited = c.map_or(0, |c| c.credited);
     let rel = market_grade(w, pos, view);
     // What it heard of how he works moves the price, never the read: the
-    // depth chart, the cuts and his place here run on how he plays.
-    let heard = view + super::super::character::pro(w, t, i, one_year);
+    // depth chart and his place here run on how he plays (the cuts count
+    // his work beside it, `character::stays`).
+    let heard = view + character::pro(w, t, i, one_year);
     let mut apy = market_price(w, pos, market_grade(w, pos, heard), credited, age);
     // Where he would play here.
     let slots = depth_slots(pos);
@@ -3745,7 +3747,7 @@ pub(crate) fn futures(w: &mut World, d: Date, teams: &[usize]) {
         let mut signed = 0;
         for i in squad {
             let keep = super::camp_jobs::future_room(w, t, i, year + 1)
-                && grade(w, t, i) >= 58.0
+                && grade(w, t, i) + character::stays(w, t, i) >= 58.0
                 && w.people[i].player.age <= 28;
             if keep {
                 future_deal(w, i, t, year, d);
@@ -3762,7 +3764,7 @@ pub(crate) fn futures(w: &mut World, d: Date, teams: &[usize]) {
                     && p.player.age <= 27
                     && p.pro.as_ref().is_some_and(|c| c.status == Status::FreeAgent && !c.on_waivers)
             })
-            .map(|i| (i, grade(w, t, i)))
+            .map(|i| (i, grade(w, t, i) + character::stays(w, t, i)))
             .filter(|x| x.1 >= 60.0)
             .collect();
         street.sort_by(|a, b| b.1.same_cmp(&a.1));
@@ -4074,8 +4076,8 @@ fn club_takes(w: &World, t: usize, i: usize, limit: usize, d: Date, cost: f64) -
             .map_or(0.0, |x| x.saves)
     };
     // A man let go is owed his guarantee and a veteran his termination pay
-    // for nothing: the club weighs it with how he plays.
-    let keeps = |j: usize| grade(w, t, j) + release::costs(w, j, d);
+    // for nothing: the club weighs it with how he plays and how he works.
+    let keeps = |j: usize| grade(w, t, j) + character::stays(w, t, j) + release::costs(w, j, d);
     let worst = |v: &[usize]| v.iter().copied().min_by(|&a, &b| keeps(a).same_cmp(&keeps(b)).then(a.cmp(&b)));
     let drop = {
         // His own squad's best at the spot, whom the club could sign up.

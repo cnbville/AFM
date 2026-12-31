@@ -1200,6 +1200,7 @@ fn cutdown(w: &World) -> Reply {
         return Ok(in_season(w, t));
     }
     let (rank, keep53, squad) = roster::staff_cut(w, t);
+    let work = roster::by_work(w, t, &rank);
     let plan = &w.front_office.roster.plan;
     // Players whose deals end before camp are gone by cutdown day.
     let year = w.year;
@@ -1220,6 +1221,7 @@ fn cutdown(w: &World) -> Reply {
             } else {
                 "release"
             });
+            v["staff_why"] = json!(work.iter().find(|x| x.0 == i).map(|x| x.1));
             v["plan"] = json!(plan.iter().find(|x| x.0 == id).map(|x| match x.1 {
                 roster::Cut::Keep => "keep",
                 roster::Cut::Squad => "squad",

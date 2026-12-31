@@ -1022,6 +1022,38 @@ pub fn life_year(w: &mut World) {
     }
 }
 
+/// Where a club would put a man at the cut: the 53, the practice squad, let
+/// go.
+pub type Cut = (Vec<usize>, Vec<usize>, Vec<usize>);
+
+/// Every club's cut to 53 read twice on the same morning (`character_check
+/// stays`): with what his club makes of how each man works, and without it.
+/// The men with their scores, what his work counts for and the club's read,
+/// then both cuts.
+#[allow(clippy::type_complexity)]
+pub fn cuts_by_work(w: &World) -> Vec<(usize, Vec<(usize, f64, f64, f64)>, Cut, Cut)> {
+    use crate::world::{character, pro};
+    let marks = crate::world::folk::roster_call::LevelMarks::nfl(w);
+    let league = pro::CutMarks::read(w);
+    crate::world::franchise::active_teams_in(w, w.year)
+        .into_iter()
+        .map(|t| {
+            let keep = pro::cut_scores_at(w, t, Some(&marks));
+            let men: Vec<_> =
+                keep.iter().map(|&(i, s)| (i, s, character::stays(w, t, i), pro::grade(w, t, i))).collect();
+            let mut bare: Vec<(usize, f64)> = men.iter().map(|x| (x.0, x.1 - x.2)).collect();
+            bare.sort_by(|a, b| b.1.same_cmp(&a.1));
+            (t, men, pro::cut_split_at(w, t, &keep, &league), pro::cut_split_at(w, t, &bare, &league))
+        })
+        .collect()
+}
+
+/// Every AI college staff's calls on its men today, as the winter window
+/// reads them.
+pub fn window_calls(w: &World) -> Vec<(usize, Vec<crate::world::folk::roster_call::Call>)> {
+    crate::world::folk::roster_call::window_calls(w)
+}
+
 /// A club's cut ranking as its staff sees it (`pro::cut_scores`), best
 /// first: (person, score, the club's read of him), for trial tools.
 pub fn cut_scores(w: &World, t: usize) -> Vec<(usize, f64, f64)> {
