@@ -59,7 +59,7 @@ In Open careers an injury and weight cost what they cost real men. In standard c
 
 ## Worlds after
 
-WORLDTABLE
+Four full worlds of 12 seasons, two of each kind, are the check before this merges (the Draft check workflow, `growth`, runs 52896874211, 52896876328, 52896878591 and 52896880737); what they say goes here.
 
 ## What a coach sees
 
