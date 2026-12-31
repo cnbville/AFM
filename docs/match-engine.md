@@ -8664,7 +8664,7 @@ Nothing reads the down or the distance, and no gain is set. Strength, weight and
 - Draws are 11% to 14% of first-down runs by backs (real NFL 2%), and NFL staffs call outside zone on about 10% (real 31%).
 - Linebackers sure of a pass sprint back about 4 yards on a fifth of all runs. Real ones give a yard at most.
 - A speed option gains 9 to 12 yards a carry.
-- FBS screens gain too much: 10.1 yards after a catch at or behind the line (real 8.2). Catches there are near the real share (26%, 21% before, real 29%), but more come off screens and options than off swings and checkdowns: a screen is 15 of 100 dropbacks (10 before). A receiver's screen off a fake gains 9.9 yards (8.0 before, real NFL 5.5), a tight end's 12.8 (11.4, real NFL 6.8).
+- FBS screens gain too much: 10.0 yards after a catch at or behind the line (real 8.2). Catches there are near the real share (26%, 21% before, real 29%), but more come off screens and options than off swings and checkdowns: a screen is 13 of 100 dropbacks (10 before). A receiver's screen off a fake gains 8.0 yards (8.0 before, real NFL 5.5), a tight end's 11.9 (11.4, real NFL 6.8).
 - Fades to the end zone land 6.8 yards deep before and after this (real 3.7).
 
 All sizes proposed, not confirmed.
