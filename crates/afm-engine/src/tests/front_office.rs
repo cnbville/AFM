@@ -99,6 +99,7 @@ fn your_offer_is_weighed_by_the_markets_own_score() {
         start: false,
         ramp: 0.06,
         low_first: false,
+        option_bonus: false,
     };
     let a = nfl::propose(&mut w, id, low).unwrap();
     assert!(a.verdict != nfl::Verdict::Signed, "a minimum offer signed: {}", a.text);
@@ -143,6 +144,7 @@ fn the_agents_number_moves_with_what_his_client_wants_besides_money() {
         start: false,
         ramp: 0.06,
         low_first: false,
+        option_bonus: false,
     };
     let ideal = pro::market::ideal(&w, i, w.today);
     let greed = pro::market::goals(&w, i).greed;
@@ -351,6 +353,7 @@ fn the_negotiating_window_agrees_terms_but_signs_nothing() {
         start: true,
         ramp: 0.06,
         low_first: false,
+        option_bonus: false,
     };
     let a = nfl::propose(&mut w, id, rich).unwrap();
     assert_ne!(a.verdict, nfl::Verdict::Signed, "{}", a.text);

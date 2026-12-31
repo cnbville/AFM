@@ -410,11 +410,12 @@ fn cap_sheet(w: &World) -> Reply {
         let Some(c) = p.pro.as_ref() else { continue };
         let Some(k) = c.contract.as_ref().filter(|k| k.team == t) else { continue };
         let mut v = prow(w, i);
+        let out = k.laid_out();
         v["hits"] = json!(
             years
                 .iter()
                 .map(|&y| {
-                    k.year(y).map(|x| json!({
+                    out.year(y).map(|x| json!({
             "hit": x.cap_hit().round(), "base": x.base.round(), "bonus": x.proration.round(),
             "roster": (x.roster_bonus + x.workout + x.per_game).round(), "gtd": (x.guaranteed + x.injury).round(),
             "void": x.void,
@@ -673,7 +674,7 @@ fn talk_brief(w: &World, id: u32) -> Value {
 
 fn proposal_json(p: &nfl::Proposal) -> Value {
     json!({ "years": p.years, "apy": p.apy.round(), "gtd": p.gtd, "bonus": p.bonus, "void_years": p.void_years,
-        "incentives": p.incentives.round(), "no_trade": p.no_trade, "start": p.start, "ramp": p.ramp, "low_first": p.low_first, "total": p.total().round() })
+        "incentives": p.incentives.round(), "no_trade": p.no_trade, "start": p.start, "ramp": p.ramp, "low_first": p.low_first, "option_bonus": p.option_bonus, "total": p.total().round() })
 }
 
 // --- A talk with an agent ----------------------------------------------------------------------
@@ -715,7 +716,7 @@ fn talk(w: &World, id: u32) -> Reply {
         Some(nfl::TalkKind::ReSign) =>
             "Re-signing before free agency: only you can talk to him until the market opens.",
         Some(nfl::TalkKind::Extension) =>
-            "An extension: new years on top of his deal. The new money starts next league year (a tagged player's deal replaces the tag).",
+            "An extension: new years on top of his deal. The new money starts next league year, but the signing bonus is paid and counts from today (a tagged player's deal replaces the tag).",
         Some(nfl::TalkKind::FreeAgent) if w.today < w.dates.league_year.date =>
             "The negotiating window: clubs may agree terms with his agent; nothing is signed and he can't visit until the league year opens.",
         Some(nfl::TalkKind::FreeAgent) =>
@@ -746,6 +747,7 @@ fn talk(w: &World, id: u32) -> Reply {
     );
     v["minimum"] = json!(minimum.round());
     v["voids_ok"] = json!(nfl::void_years_allowed(year));
+    v["option_ok"] = json!(year >= money::OPTION_FROM);
     v["room"] = json!(pro::cap_room(w, t, year).round());
     v["room_next"] = json!(pro::cap_room(w, t, year + 1).round());
     v["cap"] = json!(money::price_cap(year).round());
@@ -767,6 +769,7 @@ fn proposal_of(args: &Value) -> nfl::Proposal {
         start: flag(args, "start"),
         ramp: args.get("ramp").and_then(Value::as_f64).unwrap_or(0.06).clamp(0.0, 0.3),
         low_first: flag(args, "low_first"),
+        option_bonus: flag(args, "option_bonus"),
     }
 }
 
@@ -782,23 +785,19 @@ fn preview(w: &World, args: &Value) -> Reply {
 /// call with his agent (`live_talk::persona::table`).
 pub(crate) fn laid_out(w: &World, i: usize, p: &nfl::Proposal) -> Reply {
     let t = my_club(w)?;
-    let ext = nfl::negotiable(w, i) == Some(nfl::TalkKind::Extension);
-    let tagged = w.people[i]
-        .pro
-        .as_ref()
-        .and_then(|c| c.contract.as_ref())
-        .is_some_and(|k| matches!(k.kind, money::Kind::Franchise | money::Kind::Transition));
-    let start = if ext && !tagged { w.year + 1 } else { w.year };
-    let mut k = money::build(t, money::Kind::Veteran, start, &p.terms(start, w.people[i].player.age));
-    // Signed in season, year one pays only the weeks to come.
-    pro::pay::in_season(w, &mut k, w.today);
+    let kind = nfl::negotiable(w, i).unwrap_or(nfl::TalkKind::FreeAgent);
+    let ext = kind == nfl::TalkKind::Extension;
+    let start = w.year;
+    // An extension keeps this year's row and his old bonus with the new years.
+    let k = nfl::as_signed(w, t, i, p, kind);
     // Your room after the deal: the years it replaces of his current deal
     // come off the books, the new cap numbers go on.
     let old = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).filter(|o| o.team == t);
-    // His old deal's pay for the years the new one covers goes; its bonus
-    // spread stays on the cap (an extension keeps it, a deal that ran out
-    // turns it into dead money).
-    let freed = |o: &money::Contract, y: i32| o.cap_hit(y) - o.year(y).map_or(0.0, |x| x.proration);
+    // His old deal's pay for the years the new one covers goes. Its bonus
+    // spread stays on the cap: in an extension's own numbers, as dead money
+    // after a deal that ran out.
+    let freed =
+        |o: &money::Contract, y: i32| o.cap_hit(y) - if ext { 0.0 } else { o.year(y).map_or(0.0, |x| x.proration) };
     // A deal that ran out: its later void years land on this year's cap.
     let ended = old.filter(|o| o.last_year() < w.year);
     let voids = |y: i32| {
@@ -816,8 +815,10 @@ pub(crate) fn laid_out(w: &World, i: usize, p: &nfl::Proposal) -> Reply {
     };
     let short = after(start);
     let years: Vec<Value> = k
+        .laid_out()
         .years
         .iter()
+        .filter(|y| y.year >= start)
         .map(|y| {
             json!({
                 "year": y.year, "base": y.base.round(), "bonus": y.proration.round(),
@@ -831,7 +832,7 @@ pub(crate) fn laid_out(w: &World, i: usize, p: &nfl::Proposal) -> Reply {
     Ok(json!({
         "years": years, "start": start, "total": k.total().round(), "apy": k.apy().round(),
         "guaranteed": k.guaranteed().round(), "bonus": k.signing_bonus.round(),
-        "first_cash": k.years.first().map_or(0.0, |y| y.cash()).round(),
+        "first_cash": k.year(start).map_or(0.0, |y| y.cash()).round(),
         "text": nfl::describe_proposal(p, w.year),
         "over": money::capped(start).then_some(-short).filter(|x| *x > 0.0).map(f64::round),
     }))

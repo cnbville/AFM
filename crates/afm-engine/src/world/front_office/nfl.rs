@@ -76,6 +76,10 @@ pub struct Proposal {
     /// Year one's base at the veteran minimum, the money in the later years.
     #[serde(default)]
     pub low_first: bool,
+    /// An extension's first new year pays most of its salary as an option
+    /// bonus (`money::Contract::option_bonus`).
+    #[serde(default)]
+    pub option_bonus: bool,
 }
 
 fn rising() -> f64 {
@@ -102,8 +106,11 @@ impl Proposal {
 
     /// The deal's layout, the way `terms_for` lays out the AI's (roster
     /// and workout bonuses, a back-loaded base), with your bonus, void
-    /// years, incentives and no-trade clause.
-    pub fn terms(&self, year: i32, age: u32) -> money::Terms {
+    /// years, incentives and no-trade clause. `extends` is the league year an
+    /// extension is signed in, whose new money starts in `year`: `low_first`
+    /// then turns this year's salary into bonus, down to the minimum
+    /// (`money::extend`, which also keeps to the most a year pays).
+    pub fn terms(&self, year: i32, age: u32, extends: Option<i32>) -> money::Terms {
         let mut t = money::Terms::flat(self.years, self.apy);
         t.bonus_share = self.bonus.min(self.gtd);
         t.base_guarantee = (self.gtd - t.bonus_share).max(0.0);
@@ -115,6 +122,11 @@ impl Proposal {
         t.incentives = self.incentives;
         t.void_years = if void_years_allowed(year) { self.void_years.min(4) } else { 0 };
         t.no_trade = self.no_trade;
+        if let Some(now) = extends {
+            t.first_base = if self.low_first { money::minimum(now, 7) } else { 0.0 };
+            t.option_bonus = self.option_bonus && self.years >= 2 && now >= money::OPTION_FROM;
+            return t;
+        }
         if self.low_first && self.years >= 2 {
             // The top minimum, so it clears any player's own.
             t.first_base = money::minimum(year, 7);
@@ -525,16 +537,16 @@ pub(crate) fn want_factor(w: &World, i: usize, t: usize, kind: TalkKind) -> f64 
 /// extension, 85% on the market), so "get us there and he signs" stays true.
 fn want_ask(w: &World, i: usize, t: usize, kind: TalkKind, ideal: &Ideal, own: Option<usize>, want: f64) -> Proposal {
     if want >= 1.0 {
-        return agent_ask(w, i, ideal, want);
+        return agent_ask(w, i, kind, ideal, want);
     }
     let bar = match kind {
         TalkKind::ReSign | TalkKind::Extension => own_bar(w, i, kind),
         TalkKind::FreeAgent | TalkKind::OfferSheet => 0.85,
     };
     (0..4)
-        .map(|k| agent_ask(w, i, ideal, want + (1.0 - want) * k as f64 / 3.0))
+        .map(|k| agent_ask(w, i, kind, ideal, want + (1.0 - want) * k as f64 / 3.0))
         .find(|a| offer_score(w, i, &a.offer(t), ideal, own) >= bar)
-        .unwrap_or_else(|| agent_ask(w, i, ideal, 1.0))
+        .unwrap_or_else(|| agent_ask(w, i, kind, ideal, 1.0))
 }
 
 /// Rounds to a quarter million (agents talk in round numbers).
@@ -546,17 +558,24 @@ fn round_q(x: f64) -> f64 {
 /// high, the greedy ones higher), moved by how well your club meets what
 /// his client wants besides money (`want`, from `want_factor`), his years
 /// and guarantees.
-fn agent_ask(w: &World, i: usize, ideal: &Ideal, want: f64) -> Proposal {
+fn agent_ask(w: &World, i: usize, kind: TalkKind, ideal: &Ideal, want: f64) -> Proposal {
     let g = market::goals(w, i);
     let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
     let apy = round_q(ideal.apy * (1.02 + 0.06 * g.greed) * want).max(money::minimum(w.year, credited));
     let gtd = ((ideal.gtd + 0.03).min(0.95) * 20.0).round() / 20.0;
     // Agents write the deal as every club does (`Terms::spread_first_year`):
-    // about a year's pay in year one, as a bonus over a minimum salary.
-    let spread = ideal.years >= 2 && apy > money::minimum(w.year, 4) * 3.0;
+    // about a year's pay in year one, as a bonus over a minimum salary. On an
+    // extension that year is this one, his old pay in it.
+    let extends = kind == TalkKind::Extension && market::extension_start(w, i) > w.year;
+    let spread = (ideal.years >= 2 || extends) && apy > money::minimum(w.year, 4) * 3.0;
     let bonus = if spread {
         let mut t = money::Terms::flat(ideal.years, apy);
-        t.spread_first_year(w.year, gtd, true);
+        if extends {
+            let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
+            t.spread_extension(w.year, k.and_then(|k| k.year(w.year)).map_or(0.0, money::Year::pay), gtd, true);
+        } else {
+            t.spread_first_year(w.year, gtd, true);
+        }
         t.bonus_share
     } else {
         (gtd * 0.55).min(0.35)
@@ -572,6 +591,7 @@ fn agent_ask(w: &World, i: usize, ideal: &Ideal, want: f64) -> Proposal {
         start: ideal.start,
         ramp: rising(),
         low_first: spread,
+        option_bonus: false,
     }
 }
 
@@ -611,8 +631,8 @@ fn check(w: &World, t: usize, i: usize, p: &Proposal, kind: TalkKind) -> Result<
     if p.void_years > 0 && !void_years_allowed(year) {
         return Err("Void years aren't used in this era.".into());
     }
-    // Year one's cap number must fit (an extension's new money starts next
-    // year), unless sandbox mode lifted your cap.
+    // Year one's cap number must fit (this year's, for an extension too),
+    // unless sandbox mode lifted your cap.
     if let Some((hit, room)) = year_one(w, t, i, p, kind)
         && hit > room + 1.0
     {
@@ -625,17 +645,30 @@ fn check(w: &World, t: usize, i: usize, p: &Proposal, kind: TalkKind) -> Result<
     Ok(())
 }
 
-/// The league year a deal's new money starts (`market::extension_start` for
-/// an extension) and what the deal counts against the cap in it.
-fn first_year(w: &World, t: usize, i: usize, p: &Proposal, kind: TalkKind) -> (i32, f64) {
-    let start = if kind == TalkKind::Extension { market::extension_start(w, i) } else { w.year };
-    let mut deal = money::build(t, money::Kind::Veteran, start, &p.terms(start, w.people[i].player.age));
+/// The deal your offer would leave him on, laid out as it would be signed
+/// today: an extension with this year's row and his old bonus in it
+/// (`market::extend`).
+pub fn as_signed(w: &World, t: usize, i: usize, p: &Proposal, kind: TalkKind) -> money::Contract {
+    let age = w.people[i].player.age;
+    let old = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).filter(|_| kind == TalkKind::Extension);
+    if let Some(old) = old {
+        let start = market::extension_start(w, i);
+        return money::extend(old, t, w.year, start, &p.terms(start, age, (start > w.year).then_some(w.year)));
+    }
+    let mut deal = money::build(t, money::Kind::Veteran, w.year, &p.terms(w.year, age, None));
     pro::pay::in_season(w, &mut deal, w.today);
-    (start, deal.cap_hit(start))
+    deal
+}
+
+/// What the deal he is on counts this year, which an extension replaces.
+fn counts_now(w: &World, i: usize, kind: TalkKind) -> f64 {
+    let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).filter(|_| kind == TalkKind::Extension);
+    k.map_or(0.0, |k| k.cap_hit(w.year))
 }
 
 /// A deal's year-one cap number and your club's room for it, as `check`
-/// reads them (an extension's new money starts next year); None when the
+/// reads them (this league year's, for an extension too: its bonus counts
+/// from the day it is signed); None when the
 /// cap doesn't bind (no cap that year, or sandbox mode lifted yours). The
 /// agent's leverage read (lane LV6) reads it too, so his card and your
 /// cap manager say the same.
@@ -644,22 +677,18 @@ pub(crate) fn year_one(w: &World, t: usize, i: usize, p: &Proposal, kind: TalkKi
     if !money::capped(year) || super::cap_lifted(w, t) {
         return None;
     }
-    let (start, hit) = first_year(w, t, i, p, kind);
-    // An extension frees the old pay for the years it covers; the old
-    // bonus spread stays. Your own expiring player's void years land on
-    // this year's cap when his new deal replaces the old one.
+    let hit = as_signed(w, t, i, p, kind).cap_hit(year);
+    // An extension's hit holds what he counts already, old bonus and all.
+    // Your own expiring player's void years land on this year's cap when his
+    // new deal replaces the old one.
     let freed = if kind == TalkKind::Extension {
-        w.people[i]
-            .pro
-            .as_ref()
-            .and_then(|c| c.contract.as_ref())
-            .map_or(0.0, |k| k.cap_hit(start) - k.year(start).map_or(0.0, |y| y.proration))
+        counts_now(w, i, kind)
     } else if kind == TalkKind::ReSign {
         -pro::void_ahead(w, i)
     } else {
         0.0
     };
-    Some((hit, pro::cap_room(w, t, start) + freed - committed_elsewhere(w, t, i)))
+    Some((hit, pro::cap_room(w, t, year) + freed - committed_elsewhere(w, t, i)))
 }
 
 /// Money already promised in your other standing offers and agreements.
@@ -671,7 +700,11 @@ fn committed_elsewhere(w: &World, t: usize, i: usize) -> f64 {
         .talks
         .iter()
         .filter(|x| x.player != id && matches!(x.state, TalkState::Standing | TalkState::Agreed))
-        .filter_map(|x| Some(first_year(w, t, super::index_of(w, x.player)?, x.offer.as_ref()?, x.kind).1))
+        .filter_map(|x| {
+            let j = super::index_of(w, x.player)?;
+            let hit = as_signed(w, t, j, x.offer.as_ref()?, x.kind).cap_hit(w.year);
+            Some((hit - counts_now(w, j, x.kind)).max(0.0))
+        })
         .sum();
     let pending: f64 = w
         .market
@@ -926,6 +959,7 @@ fn prove_it(
         start: ask.start,
         ramp: 0.0,
         low_first: false,
+        option_bonus: false,
     };
     Some((a, u))
 }
@@ -1221,6 +1255,9 @@ pub fn describe_proposal(p: &Proposal, _year: i32) -> String {
     if p.bonus > 0.0 {
         s += &format!(", {} signing bonus", super::dollars(p.total() * p.bonus));
     }
+    if p.option_bonus && p.years >= 2 {
+        s += ", an option bonus next year";
+    }
     if p.void_years > 0 {
         s += &format!(", {} void year{}", p.void_years, if p.void_years == 1 { "" } else { "s" });
     }
@@ -1277,7 +1314,8 @@ fn offer_sheet(w: &mut World, i: usize, t: usize, p: &Proposal) {
 }
 
 /// Your terms for a deal the market code is about to sign for your club.
-pub(crate) fn seat_terms(w: &World, i: usize, o: &Offer, start: i32) -> Option<money::Terms> {
+/// `extends`: the league year an extension is signed in (`Proposal::terms`).
+pub(crate) fn seat_terms(w: &World, i: usize, o: &Offer, start: i32, extends: Option<i32>) -> Option<money::Terms> {
     let t = super::club(w)?;
     if o.team != t {
         return None;
@@ -1290,7 +1328,7 @@ pub(crate) fn seat_terms(w: &World, i: usize, o: &Offer, start: i32) -> Option<m
     if (p.apy - o.apy).abs() > 1.0 || p.years != o.years {
         return None;
     }
-    Some(p.terms(start, w.people[i].player.age))
+    Some(p.terms(start, w.people[i].player.age, extends))
 }
 
 /// Your standing offer to a free agent, for the market's day: the offer and
@@ -1311,7 +1349,8 @@ pub(crate) fn seat_offer(w: &World, i: usize, ideal: &Ideal, former: Option<usiz
     }
     if money::capped(year)
         && !super::cap_lifted(w, t)
-        && pro::free_room(w, t, year) + market::word_with(w, t, i, year) < first_year(w, t, i, &p, talk.kind).1
+        && pro::free_room(w, t, year) + market::word_with(w, t, i, year)
+            < as_signed(w, t, i, &p, talk.kind).cap_hit(year)
     {
         return None;
     }
@@ -1814,7 +1853,10 @@ pub fn restructure(w: &mut World, id: u32, voids: u32) -> Result<String, String>
         return Err("There's little base salary above the minimum to convert.".into());
     }
     if !lifted
-        && trial.years.iter().any(|y| y.year > year && y.cap_hit() > money::price_cap(y.year) * money::CAP_HIT_MAX)
+        && trial
+            .years
+            .iter()
+            .any(|y| y.year > year && trial.cap_hit(y.year) > money::price_cap(y.year) * money::CAP_HIT_MAX)
     {
         return Err("That would push a later year's cap number past anything a club has carried.".into());
     }

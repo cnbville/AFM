@@ -1252,7 +1252,7 @@ pub struct TradeCost {
 
 pub fn trade_cost(w: &World, k: &money::Contract, d: Date) -> TradeCost {
     let year = w.year;
-    let buyer_next = k.year(year + 1).filter(|y| !y.void).map_or(0.0, |y| y.pay() + y.ltbe);
+    let buyer_next = k.year(year + 1).filter(|y| !y.void).map_or(0.0, |y| k.cap_hit(y.year) - y.proration);
     if super::handshake::first_year(w) > year {
         let seller_next = kept_bonus(k, year + 1, false).0;
         return TradeCost { buyer_next, seller_next, ..Default::default() };
