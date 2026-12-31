@@ -625,6 +625,9 @@ pub struct PersonCal {
     /// The services' running read of his upside: each new look moves it
     /// halfway toward what they saw (part B 6).
     pub service_read: crate::player::OptF64,
+    /// His semester in high school: the days of class he skipped
+    /// (`classes::school`), from his first Monday there.
+    pub hs_going: classes::school::School,
     /// Graduated at this May's commencement: the graduate-transfer choice
     /// is open (part B 36).
     pub may_graduate: bool,
@@ -2914,8 +2917,11 @@ impl World {
                 // A senior has one term left, and his final transcript grades
                 // it (`qualify::certify`): a year's drift after he signed put
                 // men who had just met the NCAA's line back under it.
+                // What class did to them is on his transcript already.
                 if p.stage == Stage::HighSchool && p.class_of > season + 1 {
-                    p.bg.gpa = clamp(p.bg.gpa + p.gpa_trend + p.rng.normal(0.0, 0.05), 0.0, 4.0);
+                    let drift = classes::school::drift(p, season);
+                    let drift = p.rng.normal(0.0, drift);
+                    p.bg.gpa = clamp(p.bg.gpa + p.gpa_trend + drift, 0.0, 4.0);
                 }
                 let ev = background::roll_life_event(&mut p.bg, age, p.later.nil_income, &mut p.rng);
                 if ev == Some(background::LifeEvent::JobLoss) {
