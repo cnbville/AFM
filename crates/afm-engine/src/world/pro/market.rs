@@ -1141,9 +1141,9 @@ fn others_pay(w: &World, i: usize, t: usize, ideal: &Ideal, cap_year: i32) -> Op
 /// market at his own club is never above what the others would really
 /// pay. Before, his market read his ideal alone, and a club that valued
 /// him under it could never re-sign him, however little the rest of the
-/// league offered. The other clubs' own prices are read
-/// (`calls`): an offer is never more than his ask and a club far under it makes
-/// none, so his agent heard nothing from clubs that would gladly pay less.
+/// league offered. The other clubs' own prices are read (`calls`): an offer
+/// is never more than his ask and a club far under it makes none, so his
+/// agent heard nothing from clubs that would gladly pay less.
 pub(crate) fn agent_read(w: &World, i: usize, t: usize, ideal: &Ideal, cap_year: i32) -> f64 {
     let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
     others_pay(w, i, t, ideal, cap_year).map_or(money::minimum(w.year, credited), |b| b * (1.0 - SURE_THING))

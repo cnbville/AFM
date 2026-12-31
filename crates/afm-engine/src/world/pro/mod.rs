@@ -3814,18 +3814,18 @@ pub(crate) fn goes_on(pos: Position, rating: f64, place: f64, open: bool) -> (f6
 }
 
 /// The usual age a man walks away at, and how much of the usual chance is his,
-/// by his `place` at his position (`places`). A man with a starting job goes on at every position alike: of 100 real regulars 10
-/// never play again at 29 or 30, 14 at 31 or 32 and 28 later, edge rushers 11,
-/// 16 and 28 (nflverse, 2013 to 2025). A man without one goes at his
-/// position's own age.
+/// by his `place` at his position (`places`). A man with a starting job goes on
+/// at every position alike: of 100 real regulars 10 never play again at 29 or
+/// 30, 14 at 31 or 32 and 28 later, edge rushers 11, 16 and 28 (nflverse, 2013
+/// to 2025). A man without one goes at his position's own age.
 ///
 /// Until 2026-12-29 it was his rating, 78 and 85 at every position. A typical
 /// starting tackle rates 84 and a typical starting edge rusher 78, so good
 /// edge rushers walked away like men who couldn't find a job, 36 of 100 at 31
 /// or 32 and 74 later, and men of 31 and older took 10 of 100 snaps (real 13;
-/// `docs/trials/old-veterans.md`). Open development careers kept the rating
-/// until 2026-12-31 and lost twice as many starters of 30 and older as real
-/// clubs do (`docs/trials/gen2-starters-kept.md`).
+/// `docs/trials/old-veterans.md`). An open career kept the rating until
+/// 2026-12-31, and starters past 30 left it far too soon
+/// (`docs/trials/gen2-starters-kept.md`).
 pub(crate) fn walks_away(pos: Position, place: f64) -> (f64, f64) {
     let own = retire_age(pos);
     let starts = clamp((LOST_JOB - place) / (LOST_JOB - 1.0), 0.0, 1.0);
