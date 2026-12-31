@@ -33,6 +33,7 @@ pub mod room;
 pub mod rules;
 pub mod seat;
 pub mod sports;
+pub mod study;
 pub mod testing;
 pub mod week;
 pub mod word;

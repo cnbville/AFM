@@ -1,5 +1,7 @@
 # Training: how it works today
 
+What a summer class takes from his own work (`training/study.rs`) over main 50ebfca on 2026-12-31, before it merged.
+
 A high schooler's word on class, on his own attendance record (`training/word.rs`, `BOY_MISSES`) over main 6b4fbc52 on 2026-12-30, before it merged.
 
 His word on summer school (`training/word.rs`, `On::Summer`) over main 05f7eee4 on 2026-12-30, before it merged.
@@ -262,6 +264,29 @@ A player who tells you in a talk he'll work on something himself owes real sessi
   - High school is the same since 2026-12-30 (`classes/school.rs`; before, a yes to class held nobody there); a tutor and study hall of his own lift his GPA there, not a term's. A pro has no school. Summer school (`grades::session`) is a college's, so a yes to it holds nobody there.
   - Real numbers (summaries, not the papers): tutoring lifts results by 0.29 of a standard deviation over 89 trials (Nickow, Oreopoulos and Quan 2024); meaning to do something moves what people do by 0.36 (Webb and Sheeran 2006); 973 students asked to commit to every class went no more on average, though the ones who committed did (Weijers and others 2022).
 - In another pro league your team has no practice week, so the sessions are kept and judged there but grow nothing.
+
+## Summer school and his own work
+
+- **What was wrong** (until 2026-12-31): his own hours never asked what else was in his week, so a summer class was free: in June the man with class every morning did as much of his own film and extra work as the man with none.
+- **Where the hours come from** (`training/study.rs`): the staff may have a man 8 hours a week for 8 weeks of summer, class or no class, and nothing it runs moves for a class. What gives is the rest of his week. A 3-credit class in a four-week session is about 30 hours a week (`CLASS_WEEK`: FBS players spend 32 hours a week on school in a fall of 12 credits, NCAA GOALS 2025, about 120 hours a class). His own week without it is 92 hours (`FREE`: 168 less 45 asleep, 23 to eat, wash and get around, and the staff's 8). His own football gives up the same share of those as everything else, a third, so about 2 of the 30 hours; the rest comes from friends, rest and a job, as when real people's weeks fill up (about half from leisure, Aguiar, Hurst and Karabarbounis 2013).
+- **It depends on him** (`holds`): 1 − 1.2 × (his drive − the usual college man's), from 0.4 to 1.6 of that. Days of class he skips take nothing (`class_hours`, his attendance record); a man making something up is in class for what he needs, over both sessions (`grades::to_make_up`).
+- **A level learns what it did** (`Study::read`, `usual`): each man counts beside the usual man of his level that week, so what the men in class lose, the men with a free summer gain. A cadet's summer is military training, which isn't in the game, so his hours stay as they are.
+- **Where it lands**: in an open career on his own hours, with its reason on the Development tab ([open-development.md](open-development.md), "His own hours"); in a standard one on his week's technique, kicking and mental skills, through his own work's part of the yearly rate (`Study::charge`; `development::own_work`), never on the weight room. Every college team, yours and the AI's.
+- **When**: the summer school week is rolled inside Monday's training, before the hours are read (`training/week.rs`, `monday`; `classes::summer_school`), since he signs up that morning.
+- **Measured** (seed 919, scale 0.05, 2 years, stand-in games; the summer of 2026 and on to Christmas, the same world with and without it; points a skill, by what each spot leans on):
+
+| FBS, 11,500 men | Summer without | with | To Christmas without | with |
+|---|---|---|---|---|
+| Open, class in both sessions | 0.219 | 0.191 (−13%) | 1.557 | 1.527 (−2.0%) |
+| Open, class in one | 0.262 | 0.264 | 1.582 | 1.585 |
+| Open, no class | 0.216 | 0.241 (+12%) | 1.247 | 1.268 (+1.6%) |
+| Open, everybody | 0.225 | 0.231 | 1.397 | 1.399 (+0.2%) |
+| Standard, both sessions | 0.212 | 0.204 (−3.5%) | 1.748 | 1.741 (−0.4%) |
+| Standard, no class | 0.211 | 0.220 (+4%) | 1.614 | 1.621 (+0.5%) |
+| Standard, everybody | 0.213 | 0.215 | 1.670 | 1.672 (+0.1%) |
+
+  Below the FBS the average moves by 0.01 of a point or less by Christmas too. The average rises a hair rather than standing still because the men are balanced by the share of their hours, not by the points they gain from them. A standard career feels it less: only about a quarter of its yearly rate is a man's own work. The weight room is the same in both (`training::study`'s tests).
+- Sizes proposed, not confirmed. `grades_check hours <1 January world> <standard|open> [days after fall camp]`, once more with `AFM_SUMMER_HOURS=off`, sets the two beside each other.
 
 ## Who teaches
 
