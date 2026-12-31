@@ -877,6 +877,40 @@ pub fn sent_out(mut r: Reading, room: &Room, line: &str) -> Reading {
     r
 }
 
+/// The ways a coach asks for a yes to what he has just asked for.
+const FOR_A_YES: &[&str] = &[
+    "can i count on you",
+    "can i count on you for that",
+    "will you do that",
+    "will you do it",
+    "will you do that for me",
+    "will you do it for me",
+    "can you do that",
+    "can you do it",
+    "can you do that for me",
+    "can you do it for me",
+    "do i have your word",
+    "do i have your word on that",
+    "you with me",
+    "are you with me",
+    "are you in",
+    "you in",
+    "deal",
+];
+
+/// "Take a class this summer. Can I count on you?" is one ask (2026-12-31):
+/// the ear filed its last sentence as a question of its own, so the game
+/// answered twice, "he'll do it" and "he isn't ready to say yet", and the
+/// voice said the second. With an ask in the line, the question for his yes
+/// is that ask.
+pub fn asks_once(mut r: Reading) -> Reading {
+    if r.acts.iter().any(|a| matches!(a, Act::Request(_))) {
+        let yes = |a: &Act| matches!(a, Act::Question { words, .. } if FOR_A_YES.contains(&spaced(words).trim()));
+        r.acts.retain(|a| !yes(a));
+    }
+    r
+}
+
 /// A goodbye the ear read in your line doesn't close the talk on its own
 /// (it was a bit too sensitive, Cain 2026-11-17): the line counts as said
 /// with the end taken out, and the page asks "What you just said wrapped

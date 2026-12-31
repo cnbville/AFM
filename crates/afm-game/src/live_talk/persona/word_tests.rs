@@ -174,31 +174,77 @@ fn a_high_schoolers_yes_to_summer_school_is_his_word() {
     assert_eq!(g.world.as_ref().unwrap().training.words.iter().map(|x| x.on).collect::<Vec<_>>(), [On::Summer]);
 }
 
+/// "Can I count on you?" after an ask is that ask, not a question he can
+/// dodge; one of its own, or one about something else, stays.
+#[test]
+fn a_question_for_his_yes_is_the_ask_itself() {
+    use super::super::ear::asks_once;
+    use afm_engine::world::folk::persona::ear::{Act, Reading};
+    use afm_engine::world::folk::persona::knows::Topic;
+    use afm_engine::world::folk::persona::terms::Request;
+    let ask = Act::Request(Request::OwnWork("take a class this summer".into()));
+    let q = |s: &str| Act::Question { topic: Topic::Grades, about: None, words: s.into() };
+    let read = |acts: Vec<Act>| asks_once(Reading { acts, ..Reading::default() }).acts;
+    assert_eq!(read(vec![ask.clone(), q("Can I count on you?")]), [ask.clone()]);
+    assert_eq!(read(vec![q("Can I count on you?")]).len(), 1);
+    assert_eq!(read(vec![ask, q("How are your grades?")]).len(), 2);
+}
+
 /// Your lines to a recruit said on the real model: whether the ear files
 /// them as summer school and what is on his sheet after. `AFM_AI_KEY` holds
 /// a key; without one it does nothing.
 #[test]
 #[ignore = "calls the real model"]
 fn real_recruit_summer_word() {
+    use afm_engine::same::Same;
     use afm_engine::world::background::Decider;
-    use afm_engine::world::folk::scene::Kind;
+    use afm_engine::world::folk::scene::{self, Kind, Scene, Who};
+    use afm_engine::world::front_office::college as fc;
+    use afm_engine::world::scouting::file::gpa;
     let raw = std::env::var("AFM_AI_KEY").unwrap_or_default();
     if raw.trim().is_empty() {
         println!("skipped: AFM_AI_KEY is empty");
         return;
     }
+    /// The real model, with what the ear wrote and what the voice was told
+    /// printed.
+    struct Heard(afm_ai::Real);
+    impl afm_ai::Model for Heard {
+        fn call(&self, req: &afm_ai::Request) -> Result<afm_ai::Reply, afm_ai::Failure> {
+            let r = self.0.call(req);
+            match &r {
+                Ok(x) if req.label == EAR => println!("EAR: {}", x.text),
+                Ok(_) => println!("CARD: {}", req.user.rsplit("What the game decided").next().unwrap_or_default()),
+                Err(_) => {}
+            }
+            r
+        }
+    }
     for line in [
         "Your core GPA is a little low for the NCAA. I want you in summer school this year to get it up. Will you do that for me?",
         "Go take a class this summer, get that math grade fixed. Can I count on you?",
     ] {
-        let (mut g, _, sid, i, ..) =
-            super::recruit_tests::recruit_talk("real-summer", Kind::RecruitCall, Decider::Himself);
+        // A junior whose grades are what you say they are.
+        let (mut g, ..) = super::recruit_tests::recruit_talk("real-summer", Kind::RecruitCall, Decider::Himself);
         let w = g.world.as_mut().unwrap();
+        w.add_class_aged(16);
+        let i = (0..w.people.len())
+            .filter(|&i| w.people[i].stage == afm_engine::world::Stage::HighSchool && w.people[i].class_of > w.year)
+            .filter(|&i| w.people[i].family().decider == Decider::Himself)
+            .min_by(|&a, &b| gpa(&w.people[a]).same_cmp(&gpa(&w.people[b])))
+            .unwrap();
+        println!("his GPA: {:.2}", gpa(&w.people[i]));
         let you = w.career.as_ref().unwrap().coach as u32;
-        (w.people[i].class_of, w.people[i].trust, w.people[i].trust_in) = (w.year + 1, 0.9, you);
+        (w.people[i].trust, w.people[i].trust_in) = (0.6, you);
+        let id = w.people[i].player.id;
+        fc::add(w, id).unwrap();
+        let mut s = Scene::new(Kind::RecruitCall, w.today, "A talk".to_string());
+        (s.a, s.b, s.who) = (id as u64, w.seat.and_then(|s| s.program).unwrap() as u64, vec![Who::Player(id)]);
+        let sid = scene::add(w, s);
+        ok(&mut g, "people_scene", serde_json::json!({ "id": sid }));
         let real = afm_ai::Real::new(afm_ai::Key::parse(&raw).expect("an Anthropic key"));
         let proxy = std::env::var("AFM_AI_PROXY").is_ok_and(|v| v == "1");
-        g.ai.use_real_for_tests(std::sync::Arc::new(if proxy { real.with_proxy_from_env() } else { real }));
+        g.ai.use_real_for_tests(std::sync::Arc::new(Heard(if proxy { real.with_proxy_from_env() } else { real })));
         let t = ok(&mut g, "people_say", serde_json::json!({ "id": sid, "text": line }))["ticket"].as_u64().unwrap();
         let start = std::time::Instant::now();
         let v = loop {
