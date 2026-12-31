@@ -203,6 +203,30 @@ def stars_grow(d, last):
     return out
 
 
+def stars_play(d, lines, last):
+    """How much recruits with stars play in their college years, and what a
+    year adds by the snaps they played in it."""
+    boys = d[(d.level == "HS") & d.age.between(17, 18) & (d.stars >= 3)].sort_values("year").drop_duplicates("id", keep="last")
+    boys = boys[boys.year <= last - 4]
+    snaps = lines[lines.level != "NFL"].assign(snaps=lambda x: x.SnapsOff + x.SnapsDef)
+    snaps = snaps.groupby(["id", "year"]).snaps.sum().reset_index()
+    a = d[["id", "year", "overall", "level"]]
+    out = {}
+    for k in range(1, 5):
+        j = boys[["id", "year", "stars"]].assign(year=lambda x: x.year + k)
+        j = j.merge(a, on=["id", "year"]).merge(a.assign(year=a.year - 1)[["id", "year", "overall"]], on=["id", "year"], suffixes=("", "_n"))
+        j = j[j.level != "HS"].merge(snaps, on=["id", "year"], how="left").fillna({"snaps": 0})
+        j["gain"] = j.overall_n - j.overall
+        for st, g in j.groupby("stars"):
+            f = out.setdefault(f"{int(st)} stars", {})
+            f[f"season {k} on: 100 snaps or more, in 100"] = 100 * (g.snaps >= 100).mean()
+            f[f"season {k} on: 400 snaps or more, in 100"] = 100 * (g.snaps >= 400).mean()
+            for lo, hi, n in [(0, 50, "under 50"), (50, 400, "50 to 399"), (400, 9999, "400 or more")]:
+                x = g[(g.snaps >= lo) & (g.snaps < hi)]
+                f[f"season {k} on: gained on {n} snaps"] = x.gain.mean() if len(x) >= 15 else float("nan")
+    return out
+
+
 def drafted(d, careers, first, last):
     """What became of recruits by stars and of each spot's four- and five-stars
     (HS boys on September 1 at 17), drafted by the class's fifth spring."""
@@ -245,6 +269,7 @@ def main(first, last, folders):
         beside("how unlike each other men of one spot are", {n: kinds(x, last) for n, x in ratings.items()}, arms)
         beside("each spot's level", {n: by_spot(x, last) for n, x in ratings.items()}, arms)
         beside("recruits with stars as they grow", {n: stars_grow(x, last) for n, x in ratings.items()}, arms)
+        beside("how much recruits with stars play", {n: stars_play(x, lines[n], last) for n, x in ratings.items() if n in lines}, arms)
         beside("recruits with stars (real: 4 stars 24.4, first round 3.4; 5 stars 62.2 and 21.0)",
                {n: drafted(x, careers[n], first, last) for n, x in ratings.items() if n in careers}, arms)
 
