@@ -103,14 +103,16 @@ What it reads from the world: `SeasonContext` (`development.rs`): level, coachin
 Standard careers only, every NFL season without a suspension (`development.rs`, `pro_year`; 2026-12-31, sizes proposed, not confirmed). An open career has its own (`open_learning.rs`, `STAKES`).
 
 - Why it is there: how good a man could become was all but settled when he turned pro (half open at 21 to 23, a fifth at 24 to 26, shut from 27), so the draft's order held for good and hardly an undrafted man became a star. Measured in `docs/trials/undrafted-stars-standard.md`.
-- What sets him apart from the usual pro: `own = 2 * (0.75 * (WE - 13.3)/10 + 0.25 * (CO - 10)/10 * ((coach - 10)/10 + 0.5) + 0.25 * situation + 0.1 * morale) - 0.2` (`PRO_STAKES`, `USUAL_PRO_ETHIC`, `PRO_KEEPS_UP`). 13.3 is the usual pro's work ethic. The 0.2 holds the league's level: men who rise stay, men who fall leave.
-- His knack: a skill with a kind (coverage, routes, blocking, rushing, passing, tackling) adds `0.5 * knack` of that kind (`PRO_KNACK`, `progression::knack`), for that craft alone. It stays hidden.
-- Luck: N(0, 0.6), one draw a year for all his craft (`PRO_LUCK`), on its own stream.
-- Each craft and read his position uses moves `(own + knack + luck) * 1.7 * 0.72 / craft_share * open`: the ceiling by all of it, the rating by 0.8 of it. Never his body or his elusiveness.
+- What sets him apart from the usual pro: `own = 1.4 * (0.75 * (WE - 13.3)/10 + 0.25 * (CO - 10)/10 * ((coach - 10)/10 + 0.5) + 0.25 * situation + 0.1 * morale) - 0.5` (`PRO_STAKES`, `USUAL_PRO_ETHIC`, `PRO_KEEPS_UP`). 13.3 is the usual pro's work ethic. The 0.5 holds the league's level: it pays for the leaps below, and men who rise stay while men who fall leave.
+- His knack: a skill with a kind (coverage, routes, blocking, rushing, passing, tackling) adds `0.35 * knack` of that kind (`PRO_KNACK`, `progression::knack`), for that craft alone. It stays hidden.
+- Luck: N(0, 0.4), one draw a year for all his craft (`PRO_LUCK`), on its own stream.
+- The game slows down for him (`pro_click`): a chance of 0.0165 a season (`PRO_CLICK`), times 1 plus 0.05 for each point of work ethic over 13.3 and of competitiveness over 10.2, held between 0.3 and 2. It is worth 8 give or take 40% in all (`PRO_CLICK_SIZE`), half that season, 0.3 the next and 0.2 the one after (`PRO_CLICK_COMES`): about 7 points of overall for the usual man it comes to, 3 to 4 of them in the first season. About one pro in sixteen has it in his first four seasons. This is where most stars out of the late rounds come from. With even years alone they start as often as real ones and hardly ever reach the top. The dice breakouts gave such years once, and results took them from the skills they test (`results::Dice::Replaced`). That season reads as a breakout on his page (`Ev::Breakout`).
+- Each craft and read his position uses moves `(own + knack + luck + leap) * 1.7 * 0.72 / craft_share * open * settled`: the ceiling by all of it, the rating by 0.8 of it. Never his body or his elusiveness.
 - `craft_share` is the part of his position's overall that is craft (quarterback 0.96, back 0.46, most others 0.65 to 0.8), so a year is worth the same overall at every position.
 - `open` is 1 until four years before the skill starts to fade at his position with his longevity, then falls to 0 at that age (`craft_open`, `PRO_SETTLES`). A receiver stays open longer than a back.
+- `settled` is 1 through his first four seasons in the league, then a quarter less with each (`PRO_LEARNS`, `PRO_SETTLED`).
 - His snaps are not in it: they already set how fast he grows.
-- The world log keeps both parts (`GrowthWhy.pro_own`, `pro_luck`).
+- The world log keeps the parts (`GrowthWhy.pro_own`, `pro_luck`, `pro_click`).
 
 ## Growth toward the ceiling
 
