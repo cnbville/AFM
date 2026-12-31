@@ -8666,4 +8666,6 @@ Nothing reads the down or the distance, and no gain is set. Strength, weight and
 
 All sizes proposed, not confirmed.
 
+**Tables refitted on it, over the short field:** the usual man's jobs for Open development (`job_mix fit`), and for the Data section the expected rush, yards after the catch, pass and completion models (`xyards_fit`, `xpass_fit`, `xcomp_fit`, 600 games each) and the fourth-down, kicking and win expectancy tables (`decide_fit 1500 1`). The play callers' table (`call_values`) was not: it still rates runs and throws as before this.
+
 **Test:** `crates/afm-engine/src/tests/first_down.rs`. **Real numbers:** `first_downs.py`, `run_tracking.py`.
