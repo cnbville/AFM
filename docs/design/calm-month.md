@@ -40,17 +40,17 @@ It covers the first 30 days of a college head coaching job, your first or a late
 
 ## Before and after
 
-Two weeks as head coach of a small-world FBS team from 1 January (seed 919), each meeting that stops the day handed on as it comes:
+Two weeks as a new head coach in small worlds, each meeting that stops the day handed on as it comes (January: seed 919; July: the summer test world, seed 31), counted on main of 2026-12-31:
 
-| | Full | Calm |
-|---|---|---|
-| Meetings that stop the day | 79 | 22 |
-| Of them, one man who may leave at a time | 49 | 0 (two pages) |
-| Letters in the inbox at the end | 88 | 25, the rest behind the daily note |
-| Who lost trust because he had to wait | 39 players, 4 donors and the press | the boss alone |
+| | January, Full | January, Calm | July, Full | July, Calm |
+|---|---|---|---|---|
+| Meetings that stop the day | 75 | 22 | 61 | 24 |
+| Of them, one man who may leave at a time | 45 | 0 (two pages) | 28 | 0 (two pages) |
+| Letters in the inbox at the end | 88 | 24 | 103 | 36 |
+| Players' trust in you lost, all added up | 1.51 | 0.43 | 0.50 | 0.00 |
+| Trust of donors, the press and your boss lost | 0.80 | 0.06 | 0.62 | 0.06 |
 
-What players still lose on Calm comes from results, their place on the depth chart and the coach who left, and is the same on both.
-
+Full counts what main counted before the switch (79 and 61, the first on the day before's main). The 0.06 is the boss's, whose meeting the count hands on. What players still lose on Calm in January is their place on the depth chart, the same on Full. Eight of July's 24 are recruits announcing their school.
 
 ## Where it lives
 

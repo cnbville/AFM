@@ -71,7 +71,10 @@ impl Seen {
             }
         }
         let mut now: BTreeMap<u32, f32> = BTreeMap::new();
-        for p in w.people.iter().filter(|p| p.college == Some(j)) {
+        // Only trust in you: a man still carrying his trust in the coach
+        // before you starts fresh the first time he is read.
+        let you = w.career.as_ref().map_or(u32::MAX, |c| c.coach as u32);
+        for p in w.people.iter().filter(|p| p.college == Some(j) && p.trust_in == you) {
             now.insert(p.player.id, p.trust);
             if let Some(&was) = self.players.get(&p.player.id) {
                 let by = p.trust - was;
