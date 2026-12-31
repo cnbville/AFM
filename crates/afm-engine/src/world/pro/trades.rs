@@ -973,6 +973,14 @@ pub fn shopped(w: &World, d: Date, caller: usize, seller: usize, i: usize) -> Ve
     bids
 }
 
+/// Whether club `seller` would take `picks` for man `i`: what an AI seller
+/// asks of a package in a trade window (`close_deal`), for your front office
+/// answering a call while a suspension keeps you off the job.
+pub(crate) fn would_sell(w: &World, seller: usize, i: usize, pk: &super::bargain::Package) -> bool {
+    let ask = super::bargain::reservation(w, seller, i);
+    super::bargain::priced(w, seller, i, pk) >= read_by(w, seller, 0.95 * ask)
+}
+
 /// Two clubs' talks over player `i`, from the seller's `ask` (in picks) to a
 /// deal, a call to your club (which waits for your answer) or none. An AI seller
 /// calls around first (`shopped`): he goes to the club that pays most, at a

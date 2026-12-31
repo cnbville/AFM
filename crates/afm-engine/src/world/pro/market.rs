@@ -4113,6 +4113,7 @@ pub(crate) fn claims(w: &mut World, d: Date) {
             // Your staff doesn't let a starter or a captain of yours go on
             // its own: it asks you, and holds its claim a day for your word.
             if fo::seat_head_club(w, t)
+                && !crate::world::infractions::sitting::stretch(w)
                 && let Some(j) = drop
                 && (starter(w, t, j) || w.clubs[t].captains.contains(&j))
             {
