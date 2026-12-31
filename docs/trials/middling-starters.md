@@ -91,4 +91,4 @@ First-round quarterbacks: 2.8 a year with the fix, 3.6 without. Clubs' yearly pr
 - **Too few men in the 0.45 to 2% band**: 10 to 12 veterans a club, real 16.6 (low to medium). The middle filled up from 7.7. The rest are on minimum deals.
 - **Nearly every starter has a club by opening day**: 98 to 100 of 100, real 90 (low). Real life has men who are hurt, hold out for money or stop.
 - **Open development careers** still price every position on one ladder (medium; they have their own entry).
-- **A tougher count of an extension's first year** (the open pull request 1757) moves clubs' room in spring. It isn't on main yet, so these numbers are without it.
+- **A tougher count of an extension's first year** (pull request 1757, merged 2026-12-31) moves clubs' room in spring. Measured on top of this change over eight springs: every man graded 80 or better still signs by the draft, 72 to 80 goes from 81 to 76% (seed 421) and 88 to 86% (651). `docs/trials/good-starters-signed.md`, last section.
