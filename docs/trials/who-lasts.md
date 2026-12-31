@@ -36,7 +36,26 @@ Six national classes (250,000 boys each) in each kind of career, read the same w
 
 ## Classes after
 
-CLASSTABLE
+24 national classes of 250,000 boys each, the old rules beside the new, the same boys' luck.
+
+| | Standard, before | Standard, after | Open, before | Open, after |
+| --- | --- | --- | --- | --- |
+| Men of 30 and older, in 100 pro seasons | 6.2 | 6.0 | 6.0 | 6.4 |
+| Men of 33 and older | 1.1 | 1.0 | 1.7 | 1.7 |
+| Years the pros of 27 last beyond the usual body | +0.19 | +0.17 | +0.13 | +0.20 |
+| The same at 30 | +0.48 | +0.38 | +0.37 | +0.46 |
+
+So old men play about as much as before. Who they are is different, read beside men of the same rating and position who play at 27:
+
+| Seasons after 27 | Real | Standard | Open |
+| --- | --- | --- | --- |
+| The usual man | 2.7 | 1.7 | 1.9 |
+| Each major injury | -0.44 ± 0.10 | -0.14 ± 0.04 | -0.34 ± 0.07 |
+| A spread heavier | -0.13 ± 0.05 | -0.04 ± 0.02 | -0.13 ± 0.03 |
+| A year born with | can't be seen | +0.18 ± 0.01 | +0.23 ± 0.02 |
+| A year his habits gave | can't be seen | +0.27 ± 0.03 | +0.34 ± 0.08 |
+
+In Open careers an injury and weight cost what they cost real men. In standard careers they cost about a third to a half, since a year of a lasting body is worth fewer seasons there and careers end sooner in a class than in a world. The sizes are the same in both.
 
 ## Worlds after
 
