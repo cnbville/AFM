@@ -1,6 +1,6 @@
 # Gen 2: why the first round is too old, and how the best college men grow
 
-2026-12-30/31, for Cain. Open development careers only. **Nothing in the game changed: the size below is proposed, not confirmed, and waits for his yes or no.** It follows [gen2-fine-tuning-2.md](gen2-fine-tuning-2.md) (its gap on third-year men) and [who-leaves-early.md](who-leaves-early.md) (good juniors already leave, so the choice isn't the cause).
+2026-12-30/31, for Cain. Open development careers only. **Built on 31 December (PR 1795) on the coordinator's pick under Cain's night proxy: the size is proposed, not confirmed. The numbers of the built game are in "Built" at the end.** It follows [gen2-fine-tuning-2.md](gen2-fine-tuning-2.md) (its gap on third-year men) and [who-leaves-early.md](who-leaves-early.md) (good juniors already leave, so the choice isn't the cause).
 
 ## The cause
 
@@ -94,9 +94,53 @@ By position, third-year men in 100 first-rounders (a position is 7 to 60 men a w
 
 **In Open development careers, a man's own extra work counts more in his first college years and less from his third on: 1.6, 1.2, 0.5, 0.2, 0.2 by college year.** (The first version of this report named the years one too early: the code counts a man's age while the year plays, 19 for a true freshman. The worlds and their numbers are the same.) Two attempts were made, as agreed, and this is the better one.
 
-The code of both trials is kept as a patch in the project folder (`afm/gen2/finetune/juniors/trial.patch`: one function, `own_on` in `training/hours.rs`, read where practice, second spots and the forecast use his hours). The worlds ran before PR 1744 came in, so a build plays them once more on that day's main.
+The code of both trials is kept as a patch in the project folder (`afm/gen2/finetune/juniors/trial.patch`: one function, `own_on` in `training/hours.rs`, read where practice, second spots and the forecast use his hours). Those worlds ran before PR 1744 came in, so the build played them once more: "Built", below.
 
 ## Gaps
 
 1. **The best third-year men are drafted too late, in both kinds of career (high).** Of the third-year men who are truly good enough for the draft, clubs take 27 in 100 today and 24 with the proposed size; of the fifth-year ones 65 and 66. A young man has fewer snaps and a shorter record, so the grade puts him lower than he is. This is what holds the first round at 41. Giving youth more weight in the grade was tried before and didn't work: it has to come from what a scout can see in a man with one full season.
 2. **Receivers, safeties and quarterbacks are still the oldest first-rounders (medium).** 26, 31 and 20 third-year men in 100 against 70, 75 and 50. Read them again once gap 1 is done.
+
+## Built
+
+2026-12-31, PR 1795: one table, `PAYS` in `training/hours.rs`; every size at 1 takes it back. Practice, the forecasts and his page read it. Eight new full-size worlds (seeds 421, 431, 451, 651, 12 seasons, college and NFL games on the engine, luck 501), four on that day's main with PR 1744 in it and four with the build; seasons and drafts 2031 to 2037. `check` on `juniors`, `misses`, `careers` and `young`.
+
+| | Main | **Built** | Real |
+| --- | --- | --- | --- |
+| Third-year men, in 100 first-rounders | 38.0 | **41.2** | 57 to 59 |
+| - world by world | 38.3, 39.9, 38.1, 35.6 | 38.6, 49.6, 38.4, 38.4 | |
+| - picks 1 to 16 | 41.6 | 46.8 | |
+| - picks 33 to 64 | 23.9 | 27.9 | 35 |
+| - whole draft | 15.4 | 17.4 | 16 to 20 |
+| Men of five years or more, in 100 first-rounders | 30.0 | 25.0 | 13 to 15 |
+| The season's best 46 men, in their third year, in 100 | 20.7 | 29.7 | 35.1 |
+| The same, in their fifth year or later | 42.6 | 27.4 | 22.7 |
+| The best 15 at a position gain from year three to four | 3.1 | 2.4 | 2.3 in standard careers |
+| The same from year four to five | 2.5 | 1.8 | 2.0 in standard careers |
+| Third-year men with a first-round grade who leave, in 100 | 91.1 | 90.1 | |
+| Picks of 22 or younger, in 100 | 32.7 | 35.4 | 42 to 44 |
+| Snaps by men of 22 or younger, in 100 in the NFL | 5.3 | 6.4 | 6.9 |
+| Undrafted men, in 100 NFL starters | 16.2 | 13.2 | 13.1 |
+| Picks with two stars or fewer, in 100 | 12.1 | 12.9 | 14 to 15 |
+| First-rounders who never start in five years, in 100 | 9.6 | 9.7 | 6.6 |
+| Drafted rookies as good as the weakest quarter of starters, men a class | 51 | 47 | |
+| NFL, average overall | 74.5 | 73.9 | 75.2 in standard careers |
+| FBS, average overall | 54.7 | 54.7 | 55.0 in standard careers |
+| Points a team game, NFL | 22.9 | 22.7 | 22.5 |
+| Points a team game, FBS | 27.9 | 27.9 | 27.6 |
+
+Read plainly:
+
+- **The growth is fixed, as in the trial.** The best men gain what they do in a standard career, and the season's best are near the real All-Americans' ages.
+- **The first round gained less than the trial said: 3 in 100, not 8.** The build lands where the trial did (41), but main had come up from 33 to 38 by itself. All four worlds went up, one of them by 10 and two by hardly anything, so one world's first round doesn't show it.
+- The NFL gets younger and closer to real: more snaps for men of 22 or younger in every world, and undrafted starters at the real share.
+- **What it costs:** the NFL is 0.6 of a point lower and four fewer rookies a class are as good as the weakest starters. The starters came down too, so against them a rookie is 0.2 of a point weaker. Points a game don't move.
+- What is left of the first round isn't growth. It is gap 1: of the third-year men good enough for the draft, clubs take 26 in 100 (25 on main), of the fifth-year ones 67 (64).
+
+By position, third-year men in 100 first-rounders (small groups, single positions swing):
+
+| | QB | RB | WR | TE | OT | IOL | EDGE | DT | LB | CB | S |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Main | 19 | 57 | 18 | 29 | 41 | 65 | 39 | 45 | 30 | 44 | 32 |
+| Built | 19 | 46 | 24 | 58 | 40 | 58 | 42 | 49 | 43 | 50 | 40 |
+| Real | 50 | 62 | 70 | 75 | 67 | 45 | 55 | 48 | 50 | 59 | 75 |
