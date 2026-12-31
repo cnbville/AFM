@@ -116,8 +116,8 @@ function drCard(c, view, at, sel) {
   const there = c.there;
   const dim = gone ? "gone" : (view === "needs" && !c.fit) || (view === "likely" && there != null && there < 50) ? "dim" : "";
   const limb = !gone && c.limb > 0;
-  const flagTitle = (f) => f === "V" ? "Top-30 visit" : f === "M" ? "Medical flag" : f === "S" ? `Owes ${c.serve} years of active duty before he can play; you hold his rights` : "Character flag";
-  const flags = c.flags.map((f) => `<b class="dr-flag ${f === "V" ? "" : "warn"}" title="${flagTitle(f)}">${f}</b>`).join("");
+  const flagTitle = (f) => f === "V" ? "Top-30 visit" : f === "M" ? "Medical flag" : f === "S" ? `Owes ${c.serve} years of active duty before he can play; you hold his rights` : ["Character concern", c.character_why].filter(Boolean).join(". ");
+  const flags = c.flags.map((f) => `<b class="dr-flag ${f === "V" ? "" : "warn"}" title="${esc(flagTitle(f))}">${f}</b>`).join("");
   const foot = gone
     ? `<span class="dr-cf"><span>Pick ${c.gone.pick} · ${drShort(c.gone.team)}</span></span>`
     : at
@@ -180,7 +180,7 @@ async function drFileCard(c, dr, w, tab) {
     const worries = f && f.character ? f.character.filter((x) => x.worry) : [];
     const lists = f && f.board && f.board.lists ? f.board.lists : [];
     body = `<div class="dr-med"><div class="dr-kv"><span>Medical</span><b class="${m && m.grade >= 1 ? "warn" : ""}">${m ? esc(m.words) : "No read"}</b></div><p class="dr-note">${m ? (m.notes && m.notes.length ? m.notes.map(esc).join(" ") : "Clean: nothing on file.") + (m.examined ? "" : " Records only: your doctors haven't examined him.") : "Your doctors have nothing on him."}</p></div>
-      <div class="dr-med"><div class="dr-kv"><span>Character</span><b class="${c.character === "Concern" ? "warn" : ""}">${esc(c.character || "Not read yet")}</b></div>${own}${worries.length ? `<span class="dr-dim">What your staff noticed</span>` + worries.slice(0, 3).map((x) => `<p class="dr-note"><b>${esc(x.name)}: ${esc(x.word)}.</b> ${esc(x.note || "")}</p>`).join("") : ""}</div>
+      <div class="dr-med"><div class="dr-kv"><span>Character</span><b class="${c.character === "Concern" ? "warn" : ""}">${esc(c.character || "Not read yet")}</b></div>${c.character_why ? `<p class="dr-note">${esc(c.character_why)}</p>` : ""}${own}${worries.length ? `<span class="dr-dim">What your staff noticed</span>` + worries.slice(0, 3).map((x) => `<p class="dr-note"><b>${esc(x.name)}: ${esc(x.word)}.</b> ${esc(x.note || "")}</p>`).join("") : ""}</div>
       <div class="dr-kv"><span>Interviews and visits</span><b>${lists.length ? lists.map(esc).join(" · ") : "None on your lists"}</b></div>
       ${f && f.choices && f.choices.length ? `<div class="dr-kv"><span>His choices</span><b>${f.choices.map(esc).join(", ")}</b></div>` : ""}`;
   } else {

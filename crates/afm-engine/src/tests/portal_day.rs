@@ -13,7 +13,7 @@ use crate::world::{Stage, World, portal_day, recruiting};
 /// Your program with `n` sophomores who all want out, on the first day of
 /// the winter window, the window open. Man `k` is better known and has
 /// played more the higher his number: `room` is worst first.
-fn opening_day(n: usize) -> (World, usize, Vec<usize>) {
+pub(super) fn opening_day(n: usize) -> (World, usize, Vec<usize>) {
     let mut w = seat("college");
     let p = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(19);
@@ -46,12 +46,12 @@ fn winter(w: &World) -> (Date, Date, PortalWindow) {
     clock::portal_windows(w.year, rule).into_iter().find(|x| x.2 == PortalWindow::Winter).unwrap()
 }
 
-fn open_window(w: &mut World) {
+pub(super) fn open_window(w: &mut World) {
     let close = winter(w).1;
     recruiting::portal_open(w, PortalWindow::Winter, close);
 }
 
-fn id(w: &World, i: usize) -> u32 {
+pub(super) fn id(w: &World, i: usize) -> u32 {
     w.people[i].player.id
 }
 

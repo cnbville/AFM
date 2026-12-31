@@ -54,7 +54,7 @@ pub mod social;
 pub mod stake;
 pub mod supp;
 pub mod sweep;
-pub(crate) mod usual;
+pub mod usual;
 pub mod workouts;
 pub mod yours;
 

@@ -2061,7 +2061,7 @@ pub fn prep_detail(
         if injury.is_some_and(|h| h.until <= d.add(3)) { Status::Limited } else { Status::Out }
     } else if pulled && practice {
         Status::Pulled
-    } else if pw.books.iter().any(|b| b.voluntary) && !super::week::attends(&p.player, key) {
+    } else if pw.books.iter().any(|b| b.voluntary) && !super::word::field::comes(w, p, d, key) {
         Status::Absent
     } else if st.tier == Tier::High && super::sports::ratio_now(p.sports, pw.block, d).is_some() {
         Status::Away
@@ -2287,7 +2287,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
                     && super::sports::ratio_now(p.sports, pw.block, d).is_some())
                 || ((hurt || pulled)
                     && pw.books.iter().any(|b| b.voluntary)
-                    && !super::week::attends(&p.player, super::prep::key(w.options.seed as u64, d)));
+                    && !super::word::field::comes(w, p, d, super::prep::key(w.options.seed as u64, d)));
             let held = pulled || (hurt && crate::world::folk::grades_rule::sits_practice(w, id));
             let instruction = super::instruction::Instruction::from_week(&mine, &pw.neutral, role, camp, mins)
                 .restricted(hurt || held, away)
@@ -2570,6 +2570,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         let week = super::attend::TeamWent { monday: d, lifts: all.lifts, room: all.room, short };
         super::attend::keep(&mut w.training.went, week);
     }
+    super::word::field::came(w, d, pw.books.iter().any(|b| b.voluntary), &absent_ids);
     // Practice injuries (college and high school; the NFL's come from its
     // practice day with your plan's risk).
     if st.tier != Tier::Pro && !own_time {
@@ -2708,6 +2709,7 @@ pub(crate) fn game_injuries(
         if *team > 1 {
             continue;
         }
+        super::word::field::hurt_in_game(w, date, inj);
         let days = (inj.weeks * (1.0 - 0.12 * medical[*team]) * 7.0).ceil().max(1.0) as i32;
         let back = date.add(1 + days);
         w.training.log_hurt(inj.id, inj.kind, 1 + days as u32, date);
