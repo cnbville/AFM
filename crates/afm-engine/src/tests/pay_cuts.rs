@@ -11,7 +11,7 @@ use crate::world::folk::persona::negotiate::{self, BACK, Facet, PASS, SIGN, cont
 use crate::world::folk::persona::terms::{DealKind, Give, Offer, Request, Weighed};
 use crate::world::folk::scene::{self, Kind, Scene, Who};
 use crate::world::pro::pay_cut::{self, Answer, Cut, No};
-use crate::world::pro::{Status, money, pay};
+use crate::world::pro::{Status, market, money, pay};
 
 /// A veteran on your 53 on the last year of a deal nobody else would match,
 /// $10M of salary with nothing guaranteed, in March; with an agent when
@@ -207,4 +207,24 @@ fn a_man_you_dont_pay_has_nothing_to_cut() {
     let him = Them::Player(w.people[i].player.id);
     let ask = vec![Act::Request(Request::PayCut)];
     assert_eq!(talk::read_acts(&w, &s, him, ask.clone()), ask, "it stays an ask, and he says no");
+}
+
+#[test]
+fn what_another_club_would_pay_is_never_past_what_he_asks() {
+    let (w, t) = nfl_world();
+    let mut read = 0;
+    for &i in &w.clubs[t].roster {
+        let Some(c) = w.people[i].pro.as_ref() else { continue };
+        let id = market::ideal(&w, i, w.today);
+        let bids = market::agent_read(&w, i, t, &id, w.year);
+        // A club's offer stops at his number, a few percent over as the
+        // market climbs; before, his side heard of each club's ceiling.
+        let top = (id.apy * 1.03).max(money::minimum(w.year, c.credited));
+        assert!(bids <= top + 1.0, "{bids:.0} past {top:.0}");
+        // His agent talks him up, no further than the least honest one.
+        let said = pay_cut::quoted(&w, i, bids);
+        assert!(said >= bids - 25_000.0 && said <= bids * (1.0 + pay_cut::TALK_UP) + 25_000.0, "{said:.0} {bids:.0}");
+        read += 1;
+    }
+    assert!(read > 30, "{read}");
 }
