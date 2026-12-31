@@ -38,7 +38,7 @@
 //!   or a title, or a fact of the catalogue. Broken, it costs his standing
 //!   with you, the same share of a broken promise's.
 
-use super::parts::catalogue::{Control, Fact, entry};
+use super::parts::catalogue::{Control, Fact, control, entry};
 use super::parts::{About, Ctx, Done, Part, built, heard, judge, reasons};
 use super::promise::{self, State, Verdict};
 use super::scene::PromiseRead;
@@ -620,8 +620,8 @@ fn cost(w: &mut World, k: usize, share: f64, d: Date, how: End) -> Option<(Promi
     let part = part_of(w, &p)?;
     // Told straight counts once, however he heard it.
     let blame = match how {
-        End::Changed => judge::blame(w, &p, part.fact, d).min(CHANGED_SHARE * entry(part.fact).control.blame()),
-        _ => judge::blame(w, &p, part.fact, d),
+        End::Changed => judge::blame(w, &p, control(&part), d).min(CHANGED_SHARE * control(&part).blame()),
+        _ => judge::blame(w, &p, control(&part), d),
     };
     if let Some(c) = w.folk.plans[k].coach {
         let cost = PLAN_SHARE * promise::broken_scale(p.belief, share) * blame;

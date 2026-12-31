@@ -1679,7 +1679,7 @@ impl DraftRun {
 /// Sets the draft up: the class moves to its pro positions, the pool in
 /// public order, the slots with their owners, and every club's board.
 pub(crate) fn draft_begin(w: &mut World) -> DraftRun {
-    let demand = crate::league::demand(&w.nfl);
+    let demand = super::pro::demand(w);
     draft_begin_on(w, Some(&demand))
 }
 
@@ -1769,7 +1769,7 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
     pool.sort_by(|a, b| b.1.same_cmp(&a.1));
     // Each club picks from its own board, read from its own scouts' files
     // (section 7, topic 9); the public grade only fills in what it barely saw.
-    let mut boards = super::pro::scouts::boards(w, &pool, &scale.align);
+    let mut boards = super::pro::scouts::boards(w, &pool, &scale);
     super::scouting::predraft::on_boards(w, &board, &mut boards);
     // The public's order prices each position and the spring's news on him
     // (his workout, his medicals), as its boards did all spring.
@@ -10916,6 +10916,7 @@ pub(crate) fn prep_year(p: &mut Person, year: i32) {
 /// how many came.
 pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
     let mut n = 0;
+    let mut stayed = Vec::new();
     if !early {
         let due: Vec<usize> = (0..w.people.len())
             .filter(|&i| {
@@ -10928,6 +10929,20 @@ pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
     for i in 0..w.people.len() {
         let Some(s) = w.people[i].cal.signed else { continue };
         if early && !s.early_enrollee {
+            continue;
+        }
+        // Short of credits for class he missed, he can't graduate early: he
+        // finishes the year at home and comes in June.
+        if early && w.people[i].stage == Stage::HighSchool && super::classes::school::credit::stays(w, i) {
+            let p = &mut w.people[i];
+            p.cal.signed = Some(super::Signed { early_enrollee: false, ..s });
+            let age = p.row_age();
+            p.note(format!(
+                "Couldn't enroll early at {age}: short of credit for class he missed, he finishes high school first."
+            ));
+            if fo::program(w) == Some(s.program) {
+                stayed.push(w.people[i].name.clone());
+            }
             continue;
         }
         if !early && !super::hs_year::school_out(w, &w.people[i]) {
@@ -10958,6 +10973,7 @@ pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
         }
         n += 1;
     }
+    super::classes::school::credit::stayed(w, stayed);
     if early {
         w.log.early_enrollees += n;
     }

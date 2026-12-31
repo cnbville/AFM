@@ -1989,7 +1989,8 @@ pub fn team_hours(w: &World) -> HashMap<usize, super::hours::Own> {
 
 fn hours_today(w: &World, st: &SeatTeam, men: &[usize]) -> HashMap<usize, super::hours::Own> {
     let monday = w.today.on_or_before(crate::calendar::Weekday::Mon);
-    let world = (&super::hours::team_spots(w, &st.roster), &super::hours::homes(w, w.today));
+    let study = super::study::Study::read(w, w.today);
+    let world = (&super::hours::team_spots(w, &st.roster), &super::hours::homes(w, w.today), &study);
     let (block, seed) = (block_of_week(&st.frame, monday), seat_seed(w, monday));
     men.iter().map(|&i| (i, own_hours(w, st, i, world, block, w.today, does_extra(&w.people[i], seed)))).collect()
 }
@@ -2001,7 +2002,7 @@ fn own_hours(
     w: &World,
     st: &SeatTeam,
     i: usize,
-    (spots, homes): (&HashMap<usize, super::hours::Spot>, &HashMap<u32, f64>),
+    (spots, homes, study): (&HashMap<usize, super::hours::Spot>, &HashMap<u32, f64>, &super::study::Study),
     block: Block,
     d: Date,
     does: bool,
@@ -2017,6 +2018,7 @@ fn own_hours(
         spot: spots.get(&i).copied(),
         home: homes.get(&id).copied().unwrap_or(0.0),
         sport: st.tier == Tier::High && super::sports::ratio_now(p.sports, block, d).is_some(),
+        study: study.of(p, &w.programs),
         talk: w.training.urged_on(id, d),
         // An hour each: the film session and the technique session after
         // practice (bit 4 is the weight room, which teaches no skill).
@@ -2216,6 +2218,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         if open { (super::hours::team_spots(w, &st.roster), super::hours::homes(w, d)) } else { Default::default() };
     let firm = if open { super::lived::firm(w, crate::world::folk::Team::seat(w)) } else { 1.0 };
     let scout = super::across::scout_share(&pw.week, pw.block == Block::Camp);
+    let study = super::study::Study::read(w, d);
     for &i in &st.roster {
         let id = w.people[i].player.id;
         if open && super::instruction::given(&w.people[i].player, d.0) {
@@ -2334,7 +2337,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             })
         });
         // His own hours, with the extra sessions in his plan he really does.
-        let own_hours = open.then(|| own_hours(w, &st, i, (&spots, &homes), pw.block, d, does));
+        let own_hours = open.then(|| own_hours(w, &st, i, (&spots, &homes, &study), pw.block, d, does));
         let r = if absent {
             // Not at a voluntary week: his own work, as on his own time.
             [super::offseason::own_effort(p, w.year, d); FAMILIES]
@@ -2424,6 +2427,10 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             }
             // A run of poor prep slows the season's growth (TR40).
             super::prep::slow(&p.player.train, &mut s);
+            // Summer classes take hours from his own work.
+            if !open {
+                study.charge(p, &w.programs, &mut s);
+            }
             let old = p.player.learning;
             // The sessions he gave you his word on and did.
             let mut lifts = super::word::lifts(&w.training, &p.player, d, &b, focus_of);

@@ -17,6 +17,50 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1509", date: "31 Dec", title: "Answer the NCAA in your own words and 4 more",
+    notes: [
+      "College coaches in standard careers now move players to new positions about as often as real ones, and your own staff tells you whom it moved. A man stuck behind better players gets a new chance.",
+      "Coaches look at who is ahead of a player. Men who don't play are the ones who move; starters mostly stay put.",
+      "An edge rusher is no longer taken for a fast receiver: his speed is read for his size.",
+      "A player who moves keeps his weight that day, and his new position's program changes it over the years.",
+      "Your college staff's moves come to your inbox in one message each fall camp.",
+      "NFL clubs now draft each position about as often as real clubs do, so more receivers hear their name called. Your draft board is lined up the same way.",
+    ],
+  },
+  {
+    v: "0.2.1504", date: "31 Dec", title: "High school teams run as often as real ones, so passers are sacked as often as real and 12 more",
+    notes: [
+      "While you're home on doctor's orders, your acting head coach runs the team's day, press conferences included.",
+      "No press conferences to answer while you're out.",
+      "Your staff takes the team's meetings, and nobody thinks less of you for being home.",
+      "A meeting with your boss waits until you're back.",
+      "College players on every team now decide for themselves whether to take summer classes, so more of your men stay on track for their degree without you asking.",
+      "A player goes to catch up on his degree, to join the summer workouts, or just to get ahead.",
+    ],
+  },
+  {
+    v: "0.2.1491", date: "31 Dec", title: "Standard careers: juniors hear the draft round they would really go in and 2 more",
+    notes: [
+      "Hard workers are worth more everywhere now. Clubs and college staffs ask around about how a man works before they pay him, trade for him or give him a scholarship.",
+      "NFL clubs pay a man who works hard a little more, and one who coasts a little less.",
+      "A man's own team knows him best, so good workers are kept more often.",
+      "College staffs bid more for transfers with a good name in the building, and fight harder to keep their own.",
+      "Bad teams want hard workers most. A contender can carry a man who coasts.",
+      "Teams only know what people tell them, so they can be wrong.",
+    ],
+  },
+  {
+    v: "0.2.1488", date: "31 Dec", title: "Pay cuts count and 5 more",
+    notes: [
+      "A prospect's character line in the draft room now agrees with what your staff noticed about him.",
+      "\"Some questions\" shows when your staff has a worry about him.",
+      "\"What your staff noticed\" lists real worries only, not ordinary traits.",
+      "\"No concerns\" means someone asked and nothing worrying turned up.",
+      "In Open development careers, NFL clubs give their high draft picks a real chance to play, and older linemen, tight ends and corners make room for younger men the way they do in real life.",
+      "A club plays the man it took in the first three rounds for what it drafted him to be, until his snaps show what he is.",
+    ],
+  },
+  {
     v: "0.2.1482", date: "31 Dec", title: "College and NFL red zones finish like real ones",
     notes: [
       "Red zones play like real ones: more drives stall near the goal, and field goals matter again.",

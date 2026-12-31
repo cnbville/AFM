@@ -80,7 +80,7 @@ const LEAST_SWING: f64 = 0.1;
 /// points on his academic level.
 pub const HALL: f64 = 0.003;
 /// Days of class in a week.
-const WEEK: u8 = 5;
+pub(crate) const WEEK: u8 = 5;
 
 /// His term in class so far: a bit a day, Monday first.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -226,6 +226,8 @@ pub(crate) fn week(w: &mut World, monday: Date) {
     let homes = crate::training::hours::homes(w, monday);
     let held = grades::held_ids(w);
     // College summer school starts while some states' schools are still in.
+    // Its week is rolled already (`training::week::monday`), except in a
+    // world whose growth lands once a year.
     match grades::session_on(monday) {
         Some(k) => summer::monday(w, monday, k, &homes),
         None => college(w, monday, &homes, &held),
@@ -233,9 +235,11 @@ pub(crate) fn week(w: &mut World, monday: Date) {
     school::week(w, monday, &homes, &held);
 }
 
-/// Summer enrollment, once the new men are on campus: summer school opened
-/// that Monday morning, so they choose too.
-pub(crate) fn enrolled(w: &mut World, monday: Date) {
+/// The summer school week from `monday`, for every man it hasn't been rolled
+/// for: before the week's training, whose hours it takes (`training::study`),
+/// and at summer enrollment, once the new men are on campus, since they
+/// choose too.
+pub(crate) fn summer_school(w: &mut World, monday: Date) {
     let Some(k) = grades::session_on(monday) else { return };
     let homes = crate::training::hours::homes(w, monday);
     summer::monday(w, monday, k, &homes);

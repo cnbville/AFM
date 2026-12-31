@@ -1718,10 +1718,7 @@ fn scan_portal(w: &mut World, j: usize, d: Date) {
         // his first game with you.
         if kind == 2 {
             let u = crate::world::folk::pledge::usage_on(w, id, j);
-            talks::promise(w, PromiseTo::Player(id), PromiseKind::Usage, 0);
-            let k = w.folk.promises.len() - 1;
-            let t = crate::world::folk::promise::Terms { usage: u, ..Default::default() };
-            talks::set_terms(w, k, t);
+            talks::promise_usage(w, id, crate::world::folk::promise::Terms { usage: u, ..Default::default() });
             continue;
         }
         talks::promise(w, PromiseTo::Player(id), PromiseKind::Join(kind), 0);

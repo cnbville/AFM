@@ -468,6 +468,28 @@ impl Promise {
 /// for that kind (the season's first game for a start, the season's end for
 /// snaps), 1 or more counts seasons from now.
 pub fn promise(w: &mut World, to: PromiseTo, kind: PromiseKind, seasons: u8) {
+    log(w, to, kind, seasons, |_| true);
+    hear_and_spread(w);
+}
+
+/// Logs a promise on how you'll use a player with its terms (`t.usage`) and
+/// returns its index. It takes the place of an open one on the same thing
+/// (his throws, his blitzes); one on anything else stands beside it, since
+/// you gave both.
+pub fn promise_usage(w: &mut World, id: u32, t: super::promise::Terms) -> usize {
+    let same = |p: &Promise| match (p.terms.usage, t.usage) {
+        (Some(a), Some(b)) => a.same_thing(&b),
+        _ => true,
+    };
+    log(w, PromiseTo::Player(id), PromiseKind::Usage, 0, same);
+    let k = w.folk.promises.len() - 1;
+    set_terms(w, k, t);
+    k
+}
+
+/// Puts a promise on the ledger, in the place of his open one of its kind
+/// that `replaces` picks.
+fn log(w: &mut World, to: PromiseTo, kind: PromiseKind, seasons: u8, replaces: impl Fn(&Promise) -> bool) {
     let today = w.today;
     let due = promise_due(w, kind, seasons);
     let who = match to {
@@ -478,7 +500,7 @@ pub fn promise(w: &mut World, to: PromiseTo, kind: PromiseKind, seasons: u8) {
         }
         PromiseTo::Coach(c) => super::coach_link(w, c),
     };
-    w.folk.promises.retain(|p| !(p.to == to && p.kind == kind && p.kept.is_none()));
+    w.folk.promises.retain(|p| !(p.to == to && p.kind == kind && p.kept.is_none() && replaces(p)));
     if let PromiseTo::Player(id) = to {
         newest_spot(w, id, kind);
     }
@@ -502,10 +524,14 @@ pub fn promise(w: &mut World, to: PromiseTo, kind: PromiseKind, seasons: u8) {
     if let Some(who) = who {
         crate::world::storylines::decided::promised(w, who, &kind.words());
     }
-    // He hears it (the promises design, section 4): his belief now, and a
-    // named teammate or a second man promised the same spot may find out.
-    if let PromiseTo::Player(_) = to {
-        let k = w.folk.promises.len() - 1;
+}
+
+/// He hears the promise just logged (the promises design, section 4): his
+/// belief now, and a named teammate or a second man promised the same spot
+/// may find out.
+fn hear_and_spread(w: &mut World) {
+    let Some(k) = w.folk.promises.len().checked_sub(1) else { return };
+    if let PromiseTo::Player(_) = w.folk.promises[k].to {
         super::promise::hear(w, k);
         let heard = super::promise::spread(w, k);
         for x in heard {
@@ -842,8 +868,16 @@ fn land(w: &mut World, k: usize, verdict: super::promise::Verdict, d: Date) {
                 w.folk.promises[k].released = true;
                 if holds <= 0.0 {
                     w.folk.promises[k].kept = Some(true);
+                    let lost = matches!(p.to, PromiseTo::Player(id) if p.kind == PromiseKind::Captain
+                        && p.terms.cond == super::promise::Cond::None
+                        && super::captain::taken::fair(w, id));
+                    let why = if lost {
+                        "lost the captaincy over what he did, which ends"
+                    } else {
+                        "missed the condition on"
+                    };
                     let text = format!(
-                        "{} missed the condition on the promise of {} you made on {}: you're released.",
+                        "{} {why} the promise of {} you made on {}: you're released.",
                         p.who,
                         p.words(),
                         date_text(p.made)
@@ -3609,9 +3643,14 @@ pub fn typed_promise(w: &mut World, _scene: u32, him: u32, p: &super::scene::Pro
     let Some(i) = super::person(w, him) else { return };
     let Some(kind) = read_kind(w, i, p) else { return };
     let t = read_terms(w, i, kind, p);
-    promise(w, PromiseTo::Player(him), kind, 0);
-    let k = w.folk.promises.len() - 1;
-    set_terms(w, k, t);
+    let k = if kind == PromiseKind::Usage {
+        promise_usage(w, him, t)
+    } else {
+        promise(w, PromiseTo::Player(him), kind, 0);
+        let k = w.folk.promises.len() - 1;
+        set_terms(w, k, t);
+        k
+    };
     if p.claim.is_some() {
         // His next two practice weeks and two games.
         let d = w.today.add(16);

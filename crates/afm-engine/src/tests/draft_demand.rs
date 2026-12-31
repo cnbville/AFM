@@ -3,7 +3,7 @@
 //! how many men his position sent into the draft.
 
 use crate::career::{need, need_at};
-use crate::league::{demand, depth_slots, leave_chance, make_league, starter_lines};
+use crate::league::{demand, demand_past, depth_slots, leave_chance, make_league, starter_lines};
 use crate::level_rating::PositionAligner;
 use crate::positions::{POSITION_COUNT, Position};
 use crate::rng::Rng;
@@ -98,6 +98,39 @@ fn places_open_as_the_men_holding_them_age() {
     assert!(old > 1.7 * young, "{old} against {young}");
     team.depth[Position::LB.index()].clear();
     assert_eq!(team.openings(Position::LB), depth_slots(Position::LB).roster as f64);
+}
+
+/// A club's scouts who grade one position above the services don't put more of
+/// its men on the board: they rank them on the club's own line (thread "Draft
+/// NFL positions like real clubs", 2026-12-31).
+#[test]
+fn a_club_lines_its_own_grades_up() {
+    let class = class();
+    let (pos, picks) = (Position::OT, 257);
+    let scale = DraftScale::on(&class, picks, picks, &shares(pos, 1.0));
+    let own: Vec<(Position, f64)> = class.iter().map(|&(p, x)| (p, if p == pos { x + 6.0 } else { x })).collect();
+    let services = picked(&scale.align, &own, picks, pos);
+    let line = picked(&scale.lined_up(&own), &own, picks, pos);
+    assert!(services > 50, "on the services' line: {services} tackles of 257");
+    assert!((20..=27).contains(&line), "on its own: {line} tackles of 257");
+}
+
+/// A place that stands empty in April is no whole job for the draft while a
+/// man who can hold it is on the market.
+#[test]
+fn free_men_fill_the_empty_places() {
+    let mut league = make_league(&mut Rng::new("street"));
+    let pos = Position::CB;
+    for t in league.iter_mut() {
+        t.depth[pos.index()].truncate(depth_slots(pos).roster - 2);
+    }
+    let share = |men: usize, rating: f64| demand_past(&league, &vec![(pos, rating, 27); men])[pos.index()];
+    let none = demand(&league)[pos.index()];
+    assert_eq!(share(0, 90.0), none);
+    assert_eq!(share(200, 1.0), none, "men who can't hold the job fill nothing");
+    let (some, all) = (share(20, 90.0), share(64, 90.0));
+    assert!(all < some && some < none, "{all} {some} {none}");
+    assert!((share(200, 90.0) - all).abs() < 1e-9, "a man past the last empty place fills nothing");
 }
 
 /// Fewer than half of real clubs keep a third quarterback on the 53, so his

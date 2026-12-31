@@ -84,6 +84,7 @@ pub mod season_mood;
 pub mod seen;
 pub mod staffing;
 pub mod standing;
+mod star;
 pub mod takeover;
 pub mod talk_points;
 pub mod talks;
@@ -610,6 +611,8 @@ pub struct Folk {
     /// What high schoolers were last told for skipping class, by id
     /// (`classes::heed`): a college man's is on his own record.
     pub school_told: std::collections::BTreeMap<u32, crate::world::classes::heed::Told>,
+    /// High schoolers who owe class credit, by id (`classes::school::credit`).
+    pub school_credit: std::collections::BTreeMap<u32, crate::world::classes::school::credit::Credit>,
     /// Players you brought back early from an injury (P3), and when.
     pub rushed: Vec<(u32, Date)>,
     /// Bulletin-board material you handed a rival: who and when.
@@ -669,6 +672,10 @@ pub struct Folk {
     /// Your team's captain places that opened this season (`captain::day`).
     #[serde(default, skip_serializing_if = "captain::Book::is_empty")]
     pub captains: captain::Book,
+    /// Captaincies taken away for misconduct and not back yet
+    /// (`captain::taken`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub taken: Vec<captain::taken::Taken>,
     /// Your standing order for a stay-or-go talk handed on without the
     /// sheet (sanity check J12, `aim`): keep him unless you set another.
     #[serde(default, skip_serializing_if = "aim::Aim::is_keep")]
