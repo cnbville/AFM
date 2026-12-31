@@ -811,7 +811,7 @@ fn pro_year(p: &Player, ctx: &SeasonContext, takes: f64, situation: f64) -> ProY
 /// What it is worth in all if the game slows down for him at this age, else 0:
 /// the same answer whenever it is asked, so a year can read the ones before.
 fn pro_click(p: &Player, age: u32) -> f64 {
-    let mut r = Rng::new(p.id.wrapping_mul(0x85EB_CA6B) ^ age.wrapping_mul(0x0100_0193) ^ 0x434C_4B);
+    let mut r = Rng::new(p.id.wrapping_mul(0x85EB_CA6B) ^ age.wrapping_mul(0x0100_0193) ^ 0x0043_4C4B);
     let lean = (p.personality.work_ethic - USUAL_PRO_ETHIC + p.personality.competitiveness - USUAL_PRO_FIGHT) * 0.05;
     if r.chance(PRO_CLICK * clamp(1.0 + lean, 0.3, 2.0)) { PRO_CLICK_SIZE * r.range(0.6, 1.4) } else { 0.0 }
 }
