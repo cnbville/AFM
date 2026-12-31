@@ -1,10 +1,10 @@
 # Recruiting: how it works today
 
-Summer school in high school (`world/classes/summers.rs`; `qualify::hold`, `recruiting::enroll`, `hs_year::grade_check`) over main 5c01049e on 2026-12-31, before it merged.
-
 Who takes summer classes and why (`classes/summer.rs`; `grades::makes_up`, `summer`, `extra`) over main efa03b95 on 2026-12-31, before it merged.
 
 Going to class in high school, and the grade checks that read it (`world/classes/school.rs`; `world/hs_year.rs`, `grade_check`; `qualify::certify`) over main 6b4fbc52 on 2026-12-30, before it merged.
+
+Summer school in high school (`world/classes/summers.rs`; `qualify::hold`, `recruiting::enroll`, `hs_year::grade_check`) over main 5c01049e on 2026-12-31, before it merged.
 
 Summer school on a player's word (`grades::summer`, `extra`, `session`; `classes::summer`) over main 05f7eee4 on 2026-12-30, before it merged.
 
