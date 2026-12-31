@@ -1290,8 +1290,20 @@ fn offer_with(
             room >= bill && room - super::late::class_money(w, t, cap_year) >= bill
         }
     };
+    let habit = o.gm.restructures;
+    // Next year is the first of the new money, and its salary is the first a
+    // club turns into bonus: half the real extensions off rookie deals since
+    // 2021 write that down as an option bonus, the rest are restructured the
+    // next spring (`nfl_deal_shape.json`: 0.78 of the yearly price as written,
+    // 0.59 in the end). A club counts on it as far as its GM has the habit.
     let counts = |o: &Offer| {
-        if own { extension_deal(w, i, o).map_or(0.0, |k| k.cap_hit(cap_year)) } else { first_hit(w, i, o, cap_year) }
+        if !own {
+            return first_hit(w, i, o, cap_year);
+        }
+        extension_deal(w, i, o).map_or(0.0, |k| {
+            let hit = k.cap_hit(cap_year);
+            hit - planned(k, cap_year, habit)
+        })
     };
     // What an extension adds this year: the club has that room, or finds it
     // for a man who starts.
@@ -1309,7 +1321,6 @@ fn offer_with(
     let mut bill = committed + counts(&offer);
     // Most of a long deal lands in its later years, so a club looks at next
     // year's books too before it writes one (`next_year_left`).
-    let habit = o.gm.restructures;
     let later = |o: &Offer, habit: f64| next_hit(w, i, o, cap_year) <= next_year_left(w, t, i, habit, cap_year);
     let mut ahead_fits = later(&offer, habit) && carries_now(&offer);
     if !(fits(bill) && ahead_fits)
@@ -1326,7 +1337,7 @@ fn offer_with(
             // A man it can't replace is worth filling next year's books for.
             ahead_fits = later(&lean, 1.0) && carries_now(&lean);
             offer = lean;
-            bill = committed + k.cap_hit(cap_year);
+            bill = committed + if own { counts(&lean) } else { k.cap_hit(cap_year) };
         }
     }
     let fits = fits(bill);
@@ -1340,6 +1351,13 @@ fn offer_with(
         return None;
     }
     Some(offer)
+}
+
+/// What a GM with the habit of restructuring counts on saving in league year
+/// `y` when he writes deal `k`: that year's salary above about the minimum as
+/// a bonus over the years left, as far as the habit goes.
+fn planned(mut k: money::Contract, y: i32, habit: f64) -> f64 {
+    money::restructure(&mut k, y, money::minimum(y, 7), 0) * habit.clamp(0.0, 1.0)
 }
 
 /// The last year a club with room to spare paid an extension up front. Real

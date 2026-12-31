@@ -10,7 +10,7 @@
 //! books, pay at the top, the draft's first-round quarterbacks by whether the
 //! club's passer of last season is still there, and, with `nfl`, points a game.
 //! 0 springs stops on the first draft day. `AFM_SNAP=<file>` writes the world on
-//! each tag window's morning, `AFM_MEN=1` names the good men without a club and
+//! each tag window's morning, `AFM_SNAP_MAY=<file>` on May 31, `AFM_MEN=1` names the good men without a club and
 //! `AFM_EXTENSIONS=1` writes each big extension year by year. `stand-in` takes
 //! about 8 minutes a spring on a full-size world, `nfl` 20.
 
@@ -382,6 +382,12 @@ fn main() {
                 afm_engine::save::write_world(&w, Path::new(&f), "signing_check", "signing_check", None).expect("snap");
             }
             men = runs_out(&w);
+        }
+        // And one to start the summer's extensions from again.
+        if d == y.june_1.add(-1)
+            && let Ok(f) = std::env::var("AFM_SNAP_MAY")
+        {
+            afm_engine::save::write_world(&w, Path::new(&f), "signing_check", "signing_check", None).expect("snap");
         }
         if d == y.league_year.date {
             books(&w, "league year");
