@@ -506,6 +506,11 @@ pub struct Scene {
     /// (`lead::asked`), his opening line and his mind's picture.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub his_ask: bool,
+    /// Your staff holds it on its day in your calm first month (`calm`): it
+    /// doesn't stop the day and waits on no answer of yours, until you take
+    /// it yourself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub with_staff: bool,
     /// What a typed line carried beyond its pick (live talks), set by `say`
     /// for the one answer it lands on and cleared right after. Never saved.
     #[serde(skip)]
@@ -547,6 +552,7 @@ impl Scene {
             held: Vec::new(),
             held_own: false,
             his_ask: false,
+            with_staff: false,
             heard: None,
             table: Vec::new(),
         }
@@ -726,6 +732,7 @@ fn add_with(w: &mut World, mut s: Scene, letter: bool) -> u32 {
     if s.minute.is_none() {
         s.minute = hour_in(&s.place).or_else(|| default_hour(w, &s));
     }
+    let letter = super::calm::file(w, &mut s, letter);
     let id = s.id;
     if s.stops {
         let text = cal_text(&s);
@@ -741,8 +748,14 @@ fn add_with(w: &mut World, mut s: Scene, letter: bool) -> u32 {
     if s.opened && !s.done {
         super::persona::talk::wrap::for_new(w, &s);
     }
+    // A man who may leave is never lost: he is on the page of those who
+    // asked (the calm first month).
+    let leaver = s.with_staff && crate::world::portal_day::is_asked(&s);
     w.folk.scenes.push(s);
     trim(w);
+    if leaver {
+        super::calm::page(w);
+    }
     id
 }
 
@@ -842,6 +855,10 @@ fn clear_mark(w: &mut World, s: &Scene) {
 /// been yet.
 pub fn open(w: &mut World, id: u32) -> Option<Scene> {
     let k = w.folk.scenes.iter().position(|s| s.id == id)?;
+    // A meeting your staff had is yours once you go to it.
+    if w.folk.scenes[k].date <= w.today {
+        super::calm::yours(w, id);
+    }
     if !w.folk.scenes[k].opened && !w.folk.scenes[k].done {
         let mut s = w.folk.scenes[k].clone();
         begin(w, &mut s);
@@ -1098,6 +1115,9 @@ pub fn hand_with(w: &mut World, id: u32, aim: Option<super::aim::Aim>) -> Result
     s.picks.clear();
     clear_mark(w, &s);
     log_scene(w, &s);
+    if s.with_staff {
+        super::calm::held(w, &s);
+    }
     if let Some(slot) = w.folk.scenes.iter_mut().find(|x| x.id == id) {
         *slot = s.clone();
     }
@@ -1304,6 +1324,7 @@ pub fn move_up(w: &mut World, id: u32) -> Result<(), String> {
         return Err("That meeting can't be moved up.".into());
     }
     let today = w.today;
+    super::calm::yours(w, id);
     reschedule(w, id, today, None);
     Ok(())
 }
@@ -1442,7 +1463,7 @@ pub(crate) fn overnight(w: &mut World, d: Date) {
         .folk
         .scenes
         .iter()
-        .filter(|s| !s.done && on_its_day(s) && s.date <= d)
+        .filter(|s| !s.done && (on_its_day(s) || s.with_staff) && s.date <= d)
         // One made in this same step (a call at 1 AM) can't have waited.
         .filter(|s| !s.born.is_some_and(|b| b >= now))
         .filter(|s| match s.minute {
@@ -1485,7 +1506,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         .folk
         .scenes
         .iter()
-        .filter(|s| !s.done && if on_its_day(s) { due(s) } else { s.date.add(7) <= d })
+        .filter(|s| !s.done && if on_its_day(s) || s.with_staff { due(s) } else { s.date.add(7) <= d })
         .map(|s| s.id)
         .collect();
     for id in late {

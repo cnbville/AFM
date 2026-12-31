@@ -1,0 +1,7 @@
+/* The calm first month (calm.js): the foot of the page of the men who may
+   leave. Every class is cm-. */
+.cm-foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; padding-top: 14px; }
+.cm-sum { margin-right: auto; color: var(--fg2); }
+/* His choices stand in one line: two for a man who has not asked, three for one who has. */
+.cm-who { min-width: 176px; }
+.cm-who3 { min-width: 262px; }

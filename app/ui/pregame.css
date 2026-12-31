@@ -189,6 +189,8 @@ st-table.pg-ratings { --st-table-pad: 5px 12px; }
 .pg-clean b { display: block; font-size: 13px; color: var(--pg-fg); }
 .pg-clean small { display: block; margin-top: 3px; font-size: 12px; line-height: 1.4; color: var(--pg-fg3); }
 .pg-clean > .st-toggle { flex: none; }
+/* Two words to choose from are wider than a toggle: they stand under the text. */
+.pg-month { flex-direction: column; align-items: flex-start; }
 
 /* The opening screen: the stadium, the logo, the menu. */
 .pg-stage { position: fixed; inset: 0; overflow: auto; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 40px; padding: 64px 72px 44px; background: linear-gradient(90deg, #0b0d10 0%, rgba(11, 13, 16, .94) 26%, rgba(11, 13, 16, .55) 46%, rgba(11, 13, 16, 0) 66%), linear-gradient(0deg, rgba(11, 13, 16, .85) 0%, rgba(11, 13, 16, 0) 30%), url("art/stadium.jpg") 70% 50% / cover no-repeat, #0b0d10; }

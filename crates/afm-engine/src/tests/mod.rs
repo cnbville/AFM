@@ -22,6 +22,7 @@ mod boss_build;
 mod broken_plans;
 mod building;
 mod built_promises;
+mod calm;
 mod cap_year;
 mod capital;
 mod capital_drive;
