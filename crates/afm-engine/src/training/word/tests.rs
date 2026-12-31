@@ -110,11 +110,22 @@ fn schoolwork_is_read_for_what_it_is() {
     {
         assert_eq!(ask(&w, s), [], "{s}");
     }
-    // A high schooler's class is on his record too; summer school's sessions
-    // are a college's, and a pro has no school.
-    w.people[i].stage = Stage::HighSchool;
+    // A recruit of yours can give you summer school and nothing else; your
+    // own high schooler's class is on his record too, and a pro has no
+    // school.
+    let y = w.year;
+    (w.people[i].stage, w.people[i].class_of) = (Stage::HighSchool, y + 2);
+    assert_eq!(own(&w, "going to class and summer school"), [On::Summer]);
+    assert_eq!(all(&w, i, &Request::Class), []);
+    let h = w.people[i].hs;
+    let s = w.seat.as_mut().unwrap();
+    (s.level, s.program) = (crate::calendar::Level::HighSchool, Some(h));
     assert_eq!(all(&w, i, &Request::Class), [On::Class]);
     assert_eq!(own(&w, "going to class and seeing my tutor twice a week"), [On::Class, On::Tutor]);
+    assert_eq!(own(&w, "going to class and summer school"), [On::Class, On::Summer]);
+    // In his last spring there is no summer left at your school.
+    w.today = crate::calendar::Date::ymd(y, 5, 1);
+    w.people[i].class_of = y;
     assert_eq!(own(&w, "summer school"), []);
     assert_eq!(own(&w, "see a tutor"), [On::Tutor]);
     w.people[i].stage = Stage::Pro;

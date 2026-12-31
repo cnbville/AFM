@@ -119,3 +119,57 @@ fn an_offer_of_more_snaps_hangs_on_his_work() {
     assert_eq!(p.terms.cond, promise::Cond::Work, "{}", p.words());
     assert_eq!(afm_engine::training::word::stakes(w, him).len(), 1);
 }
+
+/// Summer school in high school (2026-12-31; a yes there ran nothing): your
+/// own player's yes and a recruit's each go on the sheet with the class and
+/// the days of his state's summer school. A recruit's other work is his own
+/// coach's business.
+#[test]
+fn a_high_schoolers_yes_to_summer_school_is_his_word() {
+    use afm_engine::world::background::Decider;
+    use afm_engine::world::folk::scene::Kind;
+    use afm_engine::world::seat::Job;
+    let asked = |g: &mut crate::Game, f: &afm_ai::Fake, id: u32, words: &str| {
+        let mut a = act("request", "own_work", "", "");
+        a["words"] = words.into();
+        f.push(EAR, Ok(ear(vec![a], vec![], false)));
+        f.push(VOICE, Ok(voice("Yes sir. I'll go.", "")));
+        say(g, id, "I need you in summer school this year to get that core grade up. Will you do it?").to_string()
+    };
+    // A recruit's call.
+    let (mut g, f, sid, i, id, _) = super::recruit_tests::recruit_talk("summer", Kind::RecruitCall, Decider::Himself);
+    {
+        let w = g.world.as_mut().unwrap();
+        let you = w.career.as_ref().unwrap().coach as u32;
+        let p = &mut w.people[i];
+        (p.class_of, p.trust, p.trust_in) = (w.year + 1, 0.9, you);
+    }
+    let v = asked(&mut g, &f, sid, "go to summer school this year");
+    let w = g.world.as_ref().unwrap();
+    println!("{v}");
+    assert_eq!(w.training.words.iter().map(|x| (x.id, x.on)).collect::<Vec<_>>(), [(id, On::Summer)], "{v}");
+    assert!(v.contains("He gave you his word to go to summer school"), "{v}");
+    assert!(!v.contains("holds him to it"), "{v}");
+    asked(&mut g, &f, sid, "watch film on your own");
+    assert_eq!(g.world.as_ref().unwrap().training.words.len(), 1, "his own coach's");
+    // Your own player at a high school.
+    let (mut g, f, him) = game("summer-hs", true);
+    let f = f.unwrap();
+    {
+        let w = g.world.as_mut().unwrap();
+        let i = person(w, him).unwrap();
+        let old = w.people[i].college.take().unwrap();
+        w.programs[old].roster.retain(|&x| x != i);
+        let h = w.people[i].hs;
+        let q = &mut w.people[i];
+        q.stage = afm_engine::world::Stage::HighSchool;
+        (q.class_of, q.trust, q.college_seasons) = (w.year + 1, 0.8, 0);
+        w.high_schools[h].roster.push(i);
+        w.start_career(&super::tests::you(), Job::HighSchool(h), 7);
+    }
+    let id = talk(&mut g, him, "role");
+    let v = asked(&mut g, &f, id, "go to summer school this year");
+    println!("{v}");
+    assert!(v.contains("He gave you his word to go to summer school"), "{v}");
+    assert_eq!(g.world.as_ref().unwrap().training.words.iter().map(|x| x.on).collect::<Vec<_>>(), [On::Summer]);
+}

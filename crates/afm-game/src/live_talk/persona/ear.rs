@@ -185,7 +185,7 @@ DEALS (an offer's kind): Scholarship (a college scholarship), Nil (NIL money or 
 
 REQUESTS (a request's name, by who is asked):
 - a player of his: stay (give his word he is staying on the team: no portal, no leaving), mentor (take a younger player under his wing; about him), talk_to (talk to a teammate for the coach; about him), recruit or host (bring in or host a recruit; about him), position (move to a position: value), special_teams, weight (make a weight: value), class (go to class), own_work (work of his own: on his upper body, his conditioning or a skill he is to get better at, film at night, work after practice, or help with his classes: a tutor, study hall, or summer school and summer classes; words keep what he is to work on), keep_quiet, play_hurt (play through an injury), report (report to camp or workouts), pay_cut, calm (calm a teammate down; about him).
-- a recruit or a transfer: commit, shut_down (end his recruitment), enrol_early.
+- a recruit or a transfer: commit, shut_down (end his recruitment), enrol_early, own_work (a high school recruit: summer school or summer classes, to make up a class he failed or raise his grades; words keep it).
 - a high school coach: steer (point a kid toward the coach's school; about the kid).
 - an agent: take_offer (take the offer to his client), hold_off (hold off on other deals), give_number (name his number), plant (let word out that the coach likes a prospect; about the prospect).
 - another club's general manager: heads_up (a call before he moves on a man), not_our_division (keep a man out of the coach's division; about him), plant.
@@ -481,7 +481,7 @@ pub const REQUEST_MEANINGS: [(&str, &str); 48] = [
     ("class", "a player: go to class"),
     (
         "own_work",
-        "a player: work on something himself: his upper body, a skill, film at night, work after practice, a tutor, study hall, summer school",
+        "a player: work on something himself: his upper body, a skill, film at night, work after practice, a tutor, study hall, summer school; a recruit: summer school",
     ),
     ("keep_quiet", "keep something quiet"),
     ("play_hurt", "a player: play through an injury"),

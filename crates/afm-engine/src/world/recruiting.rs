@@ -2860,10 +2860,13 @@ pub(crate) fn term_of_work(gpa: f64, line: f64, chance: f64, rng: &mut Rng) -> O
 /// test yet, in the years it counted, works at the 2.3 from which any score
 /// lets him sign.
 pub(crate) fn work_ahead(w: &mut World, class: i32) {
+    // A boy whose summer school you saw has its grades on his record.
+    let seen = super::classes::summers::seen(w);
     let programs = &w.programs;
     w.people.par_iter_mut().with_min_len(4096).for_each(|p| {
         let gpa = p.bg.gpa;
-        if p.stage != Stage::HighSchool || p.class_of != class || gpa >= 2.3 || p.cal.early_offers.is_empty() {
+        let done = seen.binary_search(&p.player.id).is_ok();
+        if done || p.stage != Stage::HighSchool || p.class_of != class || gpa >= 2.3 || p.cal.early_offers.is_empty() {
             return;
         }
         let line =
@@ -7626,12 +7629,14 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // signees, 2009-24), while a boy with two offers often does.
     let summer_term = services_day && matches!(stage, SignStage::Summer(2 | 3));
     if rating || summer_term || stage == SignStage::Final {
+        // A boy whose summer school you saw has its grades on his record.
+        let seen = if summer_term { super::classes::summers::seen(w) } else { Vec::new() };
         for &k in &seniors {
             let i = pool[k].person;
             let p = &w.people[i];
             let stars = recruiting_stars(p);
             let gpa = p.bg.gpa;
-            if stars < 3 || gpa >= 2.3 {
+            if stars < 3 || gpa >= 2.3 || seen.binary_search(&p.player.id).is_ok() {
                 continue;
             }
             let wanted = PURSUED_WORK * pursued(&w.programs, p);
@@ -7652,9 +7657,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             p.bg.gpa = up;
             pool[k].gpa = up;
             let age = p.row_age();
-            p.note(format!(
-                "At {age}, summer school and retaken courses lifted his core GPA from {gpa:.2} to {up:.2}."
-            ));
+            let what = if summer_term { "summer school" } else { "retaken courses" };
+            p.note(format!("At {age}, {what} lifted his core GPA from {gpa:.2} to {up:.2}."));
         }
     }
 
@@ -10906,6 +10910,8 @@ pub(crate) fn prep_year(p: &mut Person, year: i32) {
 /// how many came.
 pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
     let mut n = 0;
+    let mut came: Vec<usize> = Vec::new();
+    let mut read = false;
     if !early {
         let due: Vec<usize> = (0..w.people.len())
             .filter(|&i| {
@@ -10913,14 +10919,20 @@ pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
                 p.cal.signed.is_some() && p.stage == Stage::HighSchool && super::hs_year::school_out(w, p)
             })
             .collect();
-        super::qualify::final_transcripts(w, &due);
+        // The ones a core course short go to summer school at home first.
+        super::qualify::hold(w, &due);
+        let done: Vec<usize> =
+            due.into_iter().filter(|&i| !super::classes::summers::waiting(w, &w.people[i])).collect();
+        read = !done.is_empty();
+        super::qualify::final_transcripts(w, &done);
     }
     for i in 0..w.people.len() {
         let Some(s) = w.people[i].cal.signed else { continue };
         if early && !s.early_enrollee {
             continue;
         }
-        if !early && !super::hs_year::school_out(w, &w.people[i]) {
+        let p = &w.people[i];
+        if !early && (!super::hs_year::school_out(w, p) || super::classes::summers::waiting(w, p)) {
             continue;
         }
         let name = w.program_name(s.program).to_string();
@@ -10946,12 +10958,16 @@ pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
             let age = p.row_age();
             p.note(format!("Enrolled early at {name} in January at {age}, in time for spring practice."));
         }
+        came.push(i);
         n += 1;
     }
     if early {
         w.log.early_enrollees += n;
     }
     if n == 0 && !early {
+        if read {
+            w.rebuild_rosters();
+        }
         return 0;
     }
     w.rebuild_rosters();
@@ -10959,8 +10975,10 @@ pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
     fo::college::fill_deals(w);
     // An early enrollee's collective pays him from January, on the split
     // July 1 will make (minor bug 100: he held nothing until July); yours
-    // on the deal he signed.
-    if early {
+    // on the deal he signed. The same for one who comes after July 1, with
+    // his summer course behind him.
+    let paid = w.today > w.dates.money_year;
+    if early || paid {
         let mine = fo::program(w);
         let medians = nil_medians(w);
         let none = std::collections::HashSet::new();
@@ -10971,6 +10989,7 @@ pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
                 .copied()
                 .filter(|&i| {
                     w.people[i].nil_income == 0.0
+                        && (early || came.contains(&i))
                         && w.people[i].player.history.last().is_none_or(|h| !h.level.is_college())
                 })
                 .collect();

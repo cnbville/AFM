@@ -5,6 +5,7 @@
 //! the tiny seat worlds, so the quick check runs it.
 
 mod school;
+mod summers;
 
 use super::*;
 use crate::calendar::Weekday;

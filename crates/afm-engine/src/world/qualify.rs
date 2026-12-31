@@ -13,11 +13,16 @@
 //! - **A core course he failed** the staffs that wanted him
 //!   (`recruiting::pursued`) have him make up before he graduates, a night
 //!   or an online class passed for a D. One still missing he can make up in
-//!   the summer; a second leaves him short of 16, a non-qualifier.
+//!   the summer; a second leaves him short of 16, a non-qualifier in
+//!   Division I. Division II counts every core course finished before he
+//!   enrolls.
 //! - **The summer course** (Bylaw 14.3.1.3: one core course within a year of
 //!   an on-time graduation) counts toward the 16 or toward the average: a
-//!   man with all 16 who is still under a line takes one more, and it
-//!   stands in for his lowest mark.
+//!   man with all 16 who is a course under a line takes one more, and it
+//!   stands in for his lowest mark. He really takes it (`hold`,
+//!   `classes::summers`): he stays home for the three weeks of his state's
+//!   summer school, goes or doesn't, and enrolls the Monday after. Before,
+//!   it was always taken, on paper, the day he arrived.
 //! - **His core GPA** may now sit across a line: an academic redshirt who
 //!   finishes strong plays as a freshman, a qualifier who slips sits his
 //!   first year, and one under the floor can't enroll.
@@ -29,13 +34,13 @@
 //! the junior colleges have nobody to certify him. Early enrollees finished
 //! their courses in December. Sizes proposed, not confirmed.
 
-use super::classes::{self, Class};
+use super::classes::{self, summers};
 use super::data::Division;
-use super::grades::{self, HOURS, SUMMER_LIFT};
+use super::grades::{self, HOURS};
 use super::recruiting::{self, Eligibility, eligibility_gpa, ncaa_tier};
 use super::season::key_uniform;
 use super::{Person, Stage, World};
-use crate::calendar::{Event, Kind, Level, Loudness};
+use crate::calendar::{Event, Kind, Level, Loudness, date_text};
 use crate::rng::Rng;
 
 /// The core courses the NCAA certifies, and those still to finish when he
@@ -46,6 +51,8 @@ const LEFT: u8 = 3;
 const SLUMP: f64 = 0.15;
 /// What a class made up before he graduates is worth: a D.
 const MADE_UP: f64 = 1.0;
+/// The most one more course lifts a core GPA: a D he takes again for a B.
+const ONE_MORE: f64 = 0.15;
 /// A non-qualifier goes on playing somewhere with half a chance and the
 /// rest by his love of the game (over 20).
 const PLAYS_ON: f64 = 0.5;
@@ -63,9 +70,33 @@ pub(crate) struct Final {
     pub missing: u8,
 }
 
-/// His final transcript at a division, `class` his class's year. The draws
-/// are keyed on him, so his own stream does not move.
+/// His transcript the day he graduates, before any summer course.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Before {
+    core: f64,
+    /// His lowest mark of the last term's.
+    low: f64,
+    missing: u8,
+}
+
+/// His final transcript at a division, `class` his class's year, with the
+/// summer course he needs taken and never missed. The draws are keyed on
+/// him, so his own stream does not move.
+#[cfg(test)]
 pub(crate) fn certify(p: &Person, d: Division, pursued: f64, class: i32, seed: u64) -> Final {
+    let b = before(p, d, pursued, class, seed);
+    let course = |k: u8| {
+        let went = super::classes::Class::NONE;
+        let seed = seed ^ 0x5E4A ^ u64::from(k) << 40;
+        let g = grades::draw(p, 0.3 + 0.7 * pursued, 1, grades::SUMMER_LIFT, seed, true, went);
+        (g.passed > 0).then_some(g.gpa)
+    };
+    let marks: Vec<f64> = (0..needs(p, d, class, &b)).filter_map(course).collect();
+    after(p, d, class, &b, &marks)
+}
+
+/// What he graduated with.
+fn before(p: &Person, d: Division, pursued: f64, class: i32, seed: u64) -> Before {
     let level = p.bg.gpa;
     // The staffs behind him and his counselor walk him to class: the
     // held-out man's half chance of quitting on it (`grades::HELD_LOST`).
@@ -76,40 +107,119 @@ pub(crate) fn certify(p: &Person, d: Division, pursued: f64, class: i32, seed: u
     let failed = LEFT - last.passed / HOURS;
     // The classes the staffs have him make up before he graduates.
     let made_up = (0..failed).filter(|_| rng.chance(work)).count() as u8;
-    let mut missing = failed - made_up;
+    let missing = failed - made_up;
     let low = if made_up > 0 { MADE_UP } else { last.low };
     let points = level * (CORE - LEFT as f64) + last.gpa * LEFT as f64 + made_up as f64 * MADE_UP;
     let mut core = points / (CORE - missing as f64);
-    let read = |g: f64| ncaa_tier(d, eligibility_gpa(g, p.cal.test_score, class));
     // Close to a line, the staffs that want him get him over it with his
     // spring's work.
-    if read(core) != Eligibility::Qualifier {
+    if tier(p, d, class, core) != Eligibility::Qualifier {
         let line = recruiting::line_to_sign(p.cal.test_score, class);
         if let Some(up) = recruiting::term_of_work(core, line, work, &mut rng) {
             core = up;
         }
     }
-    // The one course after graduation: the one he is short of, or one more
-    // in place of his lowest mark.
-    if missing == 1 || missing == 0 && read(core) != Eligibility::Qualifier {
-        let again = grades::draw(p, support, 1, SUMMER_LIFT, seed ^ 0x5E4A, true, Class::NONE);
-        if again.passed > 0 {
-            if missing == 1 {
-                core = (core * (CORE - 1.0) + again.gpa) / CORE;
-                missing = 0;
-            } else {
-                core += (again.gpa - low).max(0.0) / CORE;
-            }
+    Before { core, low, missing }
+}
+
+/// How a core GPA reads at a division.
+fn tier(p: &Person, d: Division, class: i32, core: f64) -> Eligibility {
+    ncaa_tier(d, eligibility_gpa(core, p.cal.test_score, class))
+}
+
+/// The core courses worth taking after he graduates: the ones he is short
+/// of, as many as his division counts, or one more where it can still lift
+/// him over a line.
+fn needs(p: &Person, d: Division, class: i32, b: &Before) -> u8 {
+    let read = |g: f64| tier(p, d, class, g);
+    let short = if d == Division::NAIA { 0 } else { b.missing };
+    let may = if d == Division::D2 { 2 } else { 1 };
+    match short {
+        0 if read(b.core) == Eligibility::Qualifier || read(b.core + ONE_MORE) == read(b.core) => 0,
+        0 => 1,
+        n if n > may || read(b.core + ONE_MORE) == Eligibility::NonQualifier => 0,
+        n => n,
+    }
+}
+
+/// His certification with the marks of the courses he passed since: each
+/// one fills the 16, or stands in for his lowest mark.
+fn after(p: &Person, d: Division, class: i32, b: &Before, marks: &[f64]) -> Final {
+    let (mut core, mut missing) = (b.core, b.missing);
+    for &m in marks {
+        if missing > 0 {
+            let have = CORE - f64::from(missing);
+            core = (core * have + m) / (have + 1.0);
+            missing -= 1;
+        } else {
+            core += (m - b.low).max(0.0) / CORE;
         }
     }
     let short = missing > 0 && d != Division::NAIA;
-    Final { tier: if short { Eligibility::NonQualifier } else { read(core) }, core, missing }
+    Final { tier: if short { Eligibility::NonQualifier } else { tier(p, d, class, core) }, core, missing }
+}
+
+/// Reads a signee's transcript at his school: None for one nobody certifies.
+fn read(w: &World, i: usize) -> Option<(Division, u64, Before)> {
+    let p = &w.people[i];
+    let s = p.cal.signed.filter(|_| p.stage == Stage::HighSchool)?;
+    let d = w.programs[s.program].division;
+    if s.early_enrollee || matches!(d, Division::D3 | Division::JUCO) {
+        return None;
+    }
+    let seed = w.options.seed as u64 ^ ((p.class_of as u64) << 32) ^ (0x4F1A << 20);
+    Some((d, seed, before(p, d, recruiting::pursued(&w.programs, p), p.class_of, seed)))
+}
+
+/// The signees who have just finished school and still need a core course to
+/// enroll: each stays home for his state's summer school
+/// (`classes::summers`) and is certified when it is over.
+pub(crate) fn hold(w: &mut World, men: &[usize]) {
+    let mut events = Vec::new();
+    for &i in men {
+        let p = &w.people[i];
+        if summers::held(w, p).is_some() || !summers::in_time(w, p) {
+            continue;
+        }
+        let Some((d, _, b)) = read(w, i) else { continue };
+        let n = needs(p, d, p.class_of, &b);
+        if n == 0 {
+            continue;
+        }
+        summers::hold(w, i, b, n);
+        let p = &w.people[i];
+        let j = p.cal.signed.map_or(0, |s| s.program);
+        if p.stars < 4 && !w.seat_program(j) {
+            continue;
+        }
+        let short = match b.missing {
+            0 => format!("with a {:.2} core GPA, short of the NCAA's line", b.core),
+            1 => "a core course short of the NCAA's 16".into(),
+            n => format!("{n} core courses short of the NCAA's 16"),
+        };
+        let (name, school) = (p.name.clone(), w.program_name(j).to_string());
+        let day = summers::home_until(w, p).map_or(String::new(), |d| format!(" on {}", date_text(d)));
+        let text = format!(
+            "{name} ({}) finished high school {short}. He takes summer school at home first and joins {school}{day} if he passes.",
+            p.player.position
+        );
+        let link = w.programs[j].real_name.clone();
+        events.push(
+            Event::new(w.today, Level::Recruiting, Kind::Academic, Loudness::Medium, text)
+                .program(j)
+                .person(p.player.id, &name)
+                .school_link(j, &link),
+        );
+    }
+    for e in events {
+        w.calendar.post(e);
+    }
 }
 
 /// The final transcripts are in, the day the signees report for summer
 /// school: each one certified at his school (the men listed), before he
-/// enrolls. One who can't enroll goes elsewhere here and holds no letter
-/// any more.
+/// enrolls, with the course he took in summer school if he needed one. One
+/// who can't enroll goes elsewhere here and holds no letter any more.
 pub(crate) fn final_transcripts(w: &mut World, men: &[usize]) {
     let mut room = grades::juco_room(w, w.year);
     let mut events = Vec::new();
@@ -118,12 +228,15 @@ pub(crate) fn final_transcripts(w: &mut World, men: &[usize]) {
         let p = &w.people[i];
         let Some(s) = p.cal.signed.filter(|_| p.stage == Stage::HighSchool) else { continue };
         let prog = &w.programs[s.program];
-        let d = prog.division;
-        if s.early_enrollee || matches!(d, Division::D3 | Division::JUCO) {
-            continue;
-        }
-        let seed = w.options.seed as u64 ^ ((p.class_of as u64) << 32) ^ (0x4F1A << 20);
-        let end = certify(p, d, recruiting::pursued(&w.programs, p), p.class_of, seed);
+        let Some((d, seed, now)) = read(w, i) else { continue };
+        let (b, marks) = match summers::held(w, p) {
+            Some(h) => (h.before, summers::marks(w, p)),
+            None => (now, Vec::new()),
+        };
+        let end = after(p, d, p.class_of, &b, &marks);
+        // His high school class is no college term's.
+        w.people[i].cal.going = None;
+        let p = &w.people[i];
         let was = if p.academic_redshirt { Eligibility::AcademicRedshirt } else { Eligibility::Qualifier };
         if end.tier == was {
             continue;
