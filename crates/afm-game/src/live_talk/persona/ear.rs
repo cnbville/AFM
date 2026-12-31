@@ -184,7 +184,7 @@ CLAIMS (a claim's kind): depth_rank (his place on the depth chart), ahead_of_him
 DEALS (an offer's kind): Scholarship (a college scholarship), Nil (NIL money or a revenue share for a college player), Contract (an NFL player's contract: years, money, guarantees, bonuses), Restructure (moving a pro's money on his current contract to other years, or adding years to it), Trade (players, picks or cap room between clubs), Staff (for a coach or staff man of the coach's: pay, a raise, years, a title, the play-calling, a promotion), Yours (the coach's own contract, money or goals, with his boss), Booster (for a booster: access, a say, a building), Favour (for a high school coach: a clinic, camp invites), Outside (anything outside the rules), Promise (a promise put as the deal).
 
 REQUESTS (a request's name, by who is asked):
-- a player of his: stay (give his word he is staying on the team: no portal, no leaving), mentor (take a younger player under his wing; about him), talk_to (talk to a teammate for the coach; about him), recruit or host (bring in or host a recruit; about him), position (move to a position: value), special_teams, weight (make a weight: value), class (go to class), own_work (work of his own: on his upper body, his conditioning or a skill he is to get better at, film at night, work after practice, or help with his classes: a tutor, study hall; words keep what he is to work on), keep_quiet, play_hurt (play through an injury), report (report to camp or workouts), pay_cut (play for less than he makes now; also asked of his agent, and of a coach or staff man of the coach's. Any ask to take less money is this request, never an offer: value is the number as he put it, \"to 8000000\" for what he'd make a year after it, \"less 3000000\" for the dollars that come off, \"less 25%\" for a share, empty when he names none; gives is what he gets for it, such as money guaranteed or incentives), calm (calm a teammate down; about him).
+- a player of his: stay (give his word he is staying on the team: no portal, no leaving), mentor (take a younger player under his wing; about him), talk_to (talk to a teammate for the coach; about him), recruit or host (bring in or host a recruit; about him), position (move to a position: value), special_teams, weight (make a weight: value), class (go to class), own_work (work of his own: on his upper body, his conditioning or a skill he is to get better at, film at night, work after practice, or help with his classes: a tutor, study hall, or summer school and summer classes; words keep what he is to work on), keep_quiet, play_hurt (play through an injury), report (report to camp or workouts), pay_cut (play for less than he makes now; also asked of his agent, and of a coach or staff man of the coach's. Any ask to take less money is this request, never an offer: value is the number as he put it, \"to 8000000\" for what he'd make a year after it, \"less 3000000\" for the dollars that come off, \"less 25%\" for a share, empty when he names none; gives is what he gets for it, such as money guaranteed or incentives), calm (calm a teammate down; about him).
 - a recruit or a transfer: commit, shut_down (end his recruitment), enrol_early.
 - a high school coach: steer (point a kid toward the coach's school; about the kid).
 - an agent: take_offer (take the offer to his client), hold_off (hold off on other deals), give_number (name his number), plant (let word out that the coach likes a prospect; about the prospect).
@@ -507,7 +507,7 @@ pub const REQUEST_MEANINGS: [(&str, &str); 48] = [
     ("class", "a player: go to class"),
     (
         "own_work",
-        "a player: work on something himself: his upper body, a skill, film at night, work after practice, a tutor, study hall",
+        "a player: work on something himself: his upper body, a skill, film at night, work after practice, a tutor, study hall, summer school",
     ),
     ("keep_quiet", "keep something quiet"),
     ("play_hurt", "a player: play through an injury"),
@@ -1265,6 +1265,8 @@ impl Tags {
             "position" => Request::Position(position(&a.value)?),
             "special_teams" => Request::SpecialTeams,
             "weight" => Request::Weight(a.value.split_whitespace().find_map(|x| x.parse::<f32>().ok())?),
+            // Classes this summer are summer school.
+            "class" if afm_engine::training::word::summer_school(&a.words) => Request::OwnWork(ask_phrase(&a.words)),
             "class" => Request::Class,
             "own_work" => Request::OwnWork(ask_phrase(&a.words)),
             "tell_me" => Request::TellMe(p()),

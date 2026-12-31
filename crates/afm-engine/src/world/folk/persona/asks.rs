@@ -907,6 +907,8 @@ impl Acting for Asks {
                 }
                 ran.report.push(if there { "I'll be there, Coach." } else { "I'll put the time in." }.into());
             }
+            // He agreed to summer school in his last year here.
+            (Them::Player(id), ask) if no_summer(w, id, ask).is_some() => ran.done.extend(no_summer(w, id, ask)),
             (_, Request::KeepQuiet) => {
                 for s in w.folk.live.persona.secrets.iter_mut().filter(|s| s.yours && s.to == him && !s.out) {
                     s.asked_quiet = true;
@@ -971,6 +973,11 @@ impl Acting for Asks {
 fn work_word(w: &World, id: u32, ask: &Request) -> Vec<crate::training::word::On> {
     let i = person(w, id).filter(|_| own(w, Them::Player(id)));
     i.map_or_else(Vec::new, |i| crate::training::word::all(w, i, ask))
+}
+
+fn no_summer(w: &World, id: u32, ask: &Request) -> Option<String> {
+    let i = person(w, id).filter(|_| own(w, Them::Player(id)))?;
+    crate::training::word::no_summer(w, i, ask)
 }
 
 /// An ask with nothing in it yet: "promise me one thing", "do me a favor".
