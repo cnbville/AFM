@@ -239,7 +239,7 @@ fn an_older_save_draws_it_once_from_where_he_is() {
     progression::land_trims(&mut p);
     assert_eq!(p.ceilings, c, "no trim on a player from an older save");
     let bytes = rmp_serde::to_vec_named(&p).unwrap();
-    let back: Player = rmp_serde::from_slice(&bytes).unwrap();
+    let back: Player = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back.prog, p.prog);
 }
 

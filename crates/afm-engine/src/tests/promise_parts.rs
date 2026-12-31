@@ -283,7 +283,7 @@ fn a_save_keeps_a_promise_of_parts() {
     let k = parts::make(&mut w, &c, &d).unwrap();
     let p = &w.folk.promises[k];
     let bytes = rmp_serde::to_vec_named(p).unwrap();
-    let back: talks::Promise = rmp_serde::from_slice(&bytes).unwrap();
+    let back: talks::Promise = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back.kind, talks::PromiseKind::Parts);
     assert_eq!(back.shape, p.shape);
     assert_eq!(back.shape.as_deref().unwrap().side.len(), 1);

@@ -15,7 +15,7 @@ use afm_engine::world::coach::Group;
 use afm_engine::world::folk::Team;
 use afm_engine::world::sandbox::Switch;
 use afm_engine::world::scouting::{
-    self as sc, Kind, board, dept, file, hs, lines, live, lookback, predraft, public, readers, social,
+    self as sc, Kind, board, dept, file, hs, lines, live, lookback, predraft, public, readers, social, usual,
 };
 use afm_engine::world::{Person, Stage, World};
 use serde_json::{Value, json};
@@ -520,11 +520,12 @@ pub fn scout_file(w: &World, id: u32) -> Reply {
             .collect();
         let eye = rds.iter().map(|r| r.potential).fold(8.0f64, f64::max);
         let comp = file::comparison(w, i, eye, f).map(|(n, at, pid)| json!({ "name": n, "where": at, "id": pid }));
-        // The best and worst of him, from the attributes that matter at his position.
+        // The best and worst of him, from the attributes that matter at his
+        // position, each beside the men there as good as he is.
         let mut strong: Vec<(f64, Attr)> = Attr::ALL
             .iter()
             .filter(|a| f.attrs[a.index()].seen && file::matters_here(pos, **a))
-            .map(|&a| (f.attrs[a.index()].centre, a))
+            .map(|&a| (usual::beside(w, p, f.now.0, a, f.attrs[a.index()].centre), a))
             .collect();
         strong.sort_by(|a, b| b.0.same_cmp(&a.0));
         let best: Vec<&str> = strong.iter().take(3).map(|x| lines::attr_phrase(x.1, true)).collect();

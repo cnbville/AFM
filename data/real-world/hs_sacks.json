@@ -1,0 +1,100 @@
+{
+ "source": "MaxPreps game stats, 11-man varsity, 2026 season (scripts/hs_sacks.py), read 2026-12-31",
+ "note": "Times sacked a team game, by how much of the opponent's defense its school typed in. A sack is on the defense's sheet only, and an empty box is no count. The real number is the lines where the defense was kept: hs_games.json's 1.08 reads empty boxes as zero.",
+ "every_line": {
+  "team_games": 227,
+  "sacked": 1.13,
+  "sacked_95": [
+   0.896,
+   1.381
+  ],
+  "sack_rate": 0.058,
+  "sack_rate_95": [
+   0.047,
+   0.071
+  ],
+  "passes": 18.2,
+  "plays": 47.2,
+  "no_sack": 0.56
+ },
+ "defense_left_empty": {
+  "team_games": 48,
+  "sacked": 0,
+  "sacked_95": [
+   0,
+   0
+  ],
+  "sack_rate": 0.0,
+  "sack_rate_95": [
+   0.0,
+   0.0
+  ],
+  "passes": 18.2,
+  "plays": 49.4,
+  "no_sack": 1
+ },
+ "tackles_on_7_plays_in_10": {
+  "team_games": 173,
+  "sacked": 1.49,
+  "sacked_95": [
+   1.195,
+   1.799
+  ],
+  "sack_rate": 0.075,
+  "sack_rate_95": [
+   0.062,
+   0.09
+  ],
+  "passes": 18.4,
+  "plays": 46.9,
+  "no_sack": 0.42
+ },
+ "tackles_on_9_plays_in_10_and_losses_kept": {
+  "team_games": 160,
+  "sacked": 1.59,
+  "sacked_95": [
+   1.278,
+   1.934
+  ],
+  "sack_rate": 0.079,
+  "sack_rate_95": [
+   0.065,
+   0.094
+  ],
+  "passes": 18.6,
+  "plays": 47.0,
+  "no_sack": 0.39
+ },
+ "winners": {
+  "team_games": 78,
+  "sacked": 1.1,
+  "sacked_95": [
+   0.808,
+   1.404
+  ],
+  "sack_rate": 0.058,
+  "sack_rate_95": [
+   0.044,
+   0.073
+  ],
+  "passes": 17.8,
+  "plays": 46.5,
+  "no_sack": 0.46
+ },
+ "losers": {
+  "team_games": 82,
+  "sacked": 2.06,
+  "sacked_95": [
+   1.543,
+   2.604
+  ],
+  "sack_rate": 0.096,
+  "sack_rate_95": [
+   0.074,
+   0.12
+  ],
+  "passes": 19.4,
+  "plays": 47.4,
+  "no_sack": 0.33
+ }
+}

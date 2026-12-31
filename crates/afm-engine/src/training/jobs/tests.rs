@@ -430,9 +430,10 @@ fn two_ways(pos: P) -> [Way; 2] {
                 "blocks",
                 Attr::RunBlocking,
                 vec![
-                    (InlineBlock, 0.55),
-                    (PassSet, 0.15),
-                    (MetPower, 0.05),
+                    // A high school's usual tight end blocks inline on 0.65.
+                    (InlineBlock, 0.78),
+                    (PassSet, 0.08),
+                    (MetPower, 0.04),
                     (ZoneRoute, 0.12),
                     (Target, 0.02),
                     (SpaceBlock, 0.06),

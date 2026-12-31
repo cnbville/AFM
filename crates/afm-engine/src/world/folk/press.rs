@@ -1188,8 +1188,9 @@ fn covered(w: &World, d: Date) -> Option<Covered> {
 /// unseen (full tests' game day check, after lane T5).
 pub(crate) fn podium(w: &mut World, d: Date) {
     let Some((team, games)) = covered(w, d) else { return };
-    // On your doctor's orders your acting head coach meets the press.
-    if super::you::out_on(w, d).is_some() {
+    // On your doctor's orders or suspended, your acting head coach meets the
+    // press.
+    if super::you::off_duty(w, d) {
         return;
     }
     if games.iter().any(|g| g.0 == d) && team.level() != Level::HighSchool {
@@ -1222,7 +1223,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         Level::College => d.weekday() == press_day(w, team),
         _ => d.weekday() == Weekday::Mon,
     };
-    if weekly && super::you::out_on(w, d).is_none() {
+    if weekly && !super::you::off_duty(w, d) {
         let title = match (level, d.weekday()) {
             (Level::HighSchool, _) => "The local paper calls",
             (_, Weekday::Tue) => "Tuesday press conference",

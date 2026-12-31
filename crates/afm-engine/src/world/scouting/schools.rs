@@ -497,6 +497,9 @@ pub fn free_on(w: &World, d: Date) -> Result<(), String> {
     if life::out_on(w, d).is_some() {
         return Err("You're off your feet on your doctor's orders that day.".into());
     }
+    if crate::world::infractions::sitting::barred(w, d) {
+        return Err("You're suspended that day.".into());
+    }
     if d.month() == 7 {
         return Err("Nobody is on campus in July.".into());
     }
@@ -938,7 +941,7 @@ fn strangers(w: &World, t: usize, school: usize) -> Vec<usize> {
 }
 
 /// The skill that stands out most in a man to an eye that sees this kind of
-/// look, over the level's mark: how far, and which. Each skill is read with
+/// look, over the usual man in the draft at his position: how far, and which. Each skill is read with
 /// that eye's own miss, as a look reads it.
 fn stands_out(w: &World, i: usize, kind: Kind, eye: f64, salt: u64, notice: bool) -> Option<(f64, Attr)> {
     let p = &w.people[i];
@@ -962,7 +965,7 @@ fn stands_out(w: &World, i: usize, kind: Kind, eye: f64, salt: u64, notice: bool
         .max_by(|x, y| x.0.same_cmp(&y.0).then(y.1.index().cmp(&x.1.index())))
 }
 
-/// How far over the level's mark a skill has to be to turn your head: a
+/// How far over the usual draft prospect's a skill has to be to turn your head: a
 /// standout there (`words::band_at`).
 const STANDOUT: f64 = 8.4;
 /// And for a coach to bring him up: good there.
@@ -1206,6 +1209,9 @@ fn blocked(w: &World, d: Date) -> Option<String> {
     let t = club(w).ok()?;
     if life::out_on(w, d).is_some() {
         return Some("you're off your feet on your doctor's orders".into());
+    }
+    if crate::world::infractions::sitting::barred(w, d) {
+        return Some("you're suspended".into());
     }
     let playing = !fall(d) && crate::world::plans::upcoming(w).iter().any(|g| g.date.add(-7) <= d && d <= g.date);
     if playing {

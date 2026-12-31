@@ -17,8 +17,8 @@ const PASS_CSV: &str = include_str!("../../../../data/real-world/nfl_pass_rate.c
 const PASS_YARDS_CSV: &str = include_str!("../../../../data/real-world/nfl_pass_rate_yards.csv");
 // College calling (trial 4 topic 5): FBS-vs-FBS cfbfastR play-by-play,
 // 2023-24, in the same buckets (`college_situations.py`). College teams pass
-// half their snaps, the NFL 58%; high school uses the college habit too
-// (no real table; proposed, not confirmed).
+// half their snaps, the NFL 58%; high school reads the college habit leaned
+// to its own share (`SCHOOL_LEAN`; it has no play-by-play for a table).
 const COLLEGE_PASS_CSV: &str = include_str!("../../../../data/real-world/college_pass_rate.csv");
 const COLLEGE_PASS_YARDS_CSV: &str = include_str!("../../../../data/real-world/college_pass_rate_yards.csv");
 /// Real fourth-down calls, NFL and FBS (`fourth_calls.py`).
@@ -147,10 +147,11 @@ static PASS: LazyLock<PassTable> = LazyLock::new(|| pass_table(PASS_CSV, 4));
 static COLLEGE_PASS: LazyLock<PassTable> = LazyLock::new(|| pass_table(COLLEGE_PASS_CSV, 4));
 static SCHOOL_PASS: LazyLock<PassTable> = LazyLock::new(|| pass_table(COLLEGE_PASS_CSV, 6));
 
-/// Whose real calls a pass rate is read from. All three count a scramble as
-/// the called pass it was, but high school's: it has no play-by-play of its
-/// own, and throws less than college does (36% of plays), so it keeps the
-/// college share as the feed writes the plays, every scramble a run.
+/// Whose real calls a pass rate is read from. The NFL's and college's count a
+/// scramble as the called pass it was. High school has no play-by-play of its
+/// own: it reads the college table as the feed writes the plays, every
+/// scramble a run, leaned to the share real high schools throw
+/// (`SCHOOL_LEAN`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Book {
     Nfl,
@@ -200,7 +201,7 @@ pub enum Clock {
 }
 
 /// How often real offenses pass in this situation (downs 1-3): the NFL's
-/// habit, or the college one below the NFL, by down, distance, score and
+/// habit, the college one, or college's leaned to high school's share, by down, distance, score and
 /// the clock. The clock is the quarter before the fourth quarter's last
 /// 7:00 (late) and a half's last 2:00 (two-minute) (late-game calling,
 /// realism audit item 11): real sides read the score against the time left,
@@ -219,11 +220,19 @@ pub fn real_pass_rate(down: u8, togo: f64, score_diff: i32, quarter: u8, half_le
         Book::College => COLLEGE_PASS_YARDS.get(&yard),
         Book::School => None,
     };
+    let rate = if book == Book::School { super::calling::lean_odds(rate, SCHOOL_LEAN) } else { rate };
     match leans {
         Some(&x) if half_left > if quarter >= 4 { 420.0 } else { 120.0 } => super::calling::lean_odds(rate, x),
         _ => rate,
     }
 }
+
+/// How far a high school's odds of a pass sit from college's on every down,
+/// distance, score and clock (high school sacks lane): real high schools
+/// throw on 36.3% of plays as MaxPreps counts them (`hs_games.json`, sacks
+/// and scrambles as runs), and the college table alone had them at 41.9%.
+/// Proposed, not confirmed.
+const SCHOOL_LEAN: f64 = -0.4;
 
 fn cell_pass_rate(down: u8, togo: f64, score_diff: i32, quarter: u8, half_left: f64, book: Book) -> f64 {
     let table = match book {
