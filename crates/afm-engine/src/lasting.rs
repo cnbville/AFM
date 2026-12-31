@@ -37,8 +37,9 @@ const INJURY: f64 = 0.93;
 /// were counted (45% of its weeks on a reserve list): eight weeks out from
 /// December on cost him three games, and no season.
 const LOST: f64 = 0.45;
-/// The seasons the usual man of 27 has lost.
-const INJURIES_USUAL: f64 = 0.25;
+/// The seasons the usual man of 27 has lost: 0.33 of them in today's NFL
+/// (nflverse 2016-2026, the men who play at 27) and the rest in college.
+const INJURIES_USUAL: f64 = 0.4;
 
 /// Years a spread of care for his body gives once his habits have had their
 /// time. Public data can't show it, so it is sized on twins: about half of
