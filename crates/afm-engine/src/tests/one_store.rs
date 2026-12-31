@@ -62,11 +62,11 @@ fn a_save_keeps_its_shape() {
     form.aura = 11.5;
     form.road = "Former college player".into();
     let old = rmp_serde::to_vec_named(&form).unwrap();
-    let me: Me = rmp_serde::from_slice(&old).expect("the old shape loads");
+    let me: Me = crate::save::from_bytes(&old).expect("the old shape loads");
     assert_eq!(me.name, form.name);
     assert_eq!(me.aura(), 11.5);
     assert_eq!(rmp_serde::to_vec_named(&me).unwrap(), old, "written back as it was read");
-    let back: You = rmp_serde::from_slice(&rmp_serde::to_vec_named(&me).unwrap()).unwrap();
+    let back: You = crate::save::from_bytes(&rmp_serde::to_vec_named(&me).unwrap()).unwrap();
     assert_eq!(back.relationships, form.relationships);
 }
 

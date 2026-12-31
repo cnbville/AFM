@@ -415,12 +415,12 @@ fn the_strain_saves_and_loads() {
     w.today = d;
     coach_life::week(&mut w, d);
     let bytes = rmp_serde::to_vec_named(&w.coaches[h]).unwrap();
-    let back: Coach = rmp_serde::from_slice(&bytes).unwrap();
+    let back: Coach = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back.strain, w.coaches[h].strain);
     let u = (0..w.coaches.len()).find(|&c| w.coaches[c].work.is_some() && !w.coaches[c].strain.set).unwrap();
     let bytes = rmp_serde::to_vec_named(&w.coaches[u]).unwrap();
     assert!(!bytes.windows(6).any(|x| x == b"strain"), "an unset store isn't written");
-    let back: Coach = rmp_serde::from_slice(&bytes).unwrap();
+    let back: Coach = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back.strain, Strain::default());
 }
 

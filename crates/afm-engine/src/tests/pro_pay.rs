@@ -624,7 +624,7 @@ fn an_old_row_of_owed_money_still_loads() {
     let old = Old { player: 7, year: 2037, amount: 1.0e6, checks: 5 };
     let mut file = Vec::new();
     rmp_serde::encode::write_named(&mut file, &old).unwrap();
-    let now: pay::Owed = rmp_serde::from_slice(&file).unwrap();
+    let now: pay::Owed = crate::save::from_bytes(&file).unwrap();
     assert!(!now.offsets && now.credit == 0.0 && now.term.is_none());
 }
 
