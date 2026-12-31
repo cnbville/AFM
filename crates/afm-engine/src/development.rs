@@ -694,6 +694,76 @@ pub(crate) fn pro_lesson(p: &Player, position: Position, level: Level, opened: b
     PRO_LESSON * PRO_LESSON_KEPT.same_powi(seasons.saturating_sub(usize::from(opened)) as i32)
 }
 
+/// How much what sets a pro apart from the usual one counts in his year:
+/// his work, how he takes to his coaches, his club and his mood, beside
+/// what the same things did to his potential in college. Until 2026-12-31
+/// how good a man could become was all but settled when he turned pro
+/// (`potential_plasticity`: half open at 21 to 23, a fifth at 24 to 26, shut
+/// from 27), so the draft's order held for good: a pick told as much about a
+/// man's snaps in his sixth season as in his third (real: less each year)
+/// and 1.2 of 100 Pro Bowlers went undrafted, real 6.2
+/// (`data/real-world/undrafted_breakouts.json`,
+/// `docs/trials/undrafted-stars-standard.md`). Proposed, not confirmed.
+const PRO_STAKES: f64 = 2.0;
+
+/// The usual pro's work ethic, which `pro_year` reads a man against.
+/// Measured over the pros of six classes.
+pub(crate) const USUAL_PRO_ETHIC: f64 = 13.3;
+
+/// How much a knack for a kind of craft (`progression::knack`) counts in a
+/// pro's year: the hidden gift that only shows once he works at it with
+/// pros, for that craft alone.
+const PRO_KNACK: f64 = 0.5;
+
+/// The spread of what a year does to a pro that nobody could have told.
+const PRO_LUCK: f64 = 0.6;
+
+/// What the usual pro gives back of it a year. The men who rise stay and the
+/// men who fall leave, so without it the league gets better than it was.
+const PRO_KEEPS_UP: f64 = 0.2;
+
+/// The share of an overall that is craft and reads at the usual position
+/// (`craft_share`).
+const USUAL_CRAFT: f64 = 0.72;
+
+/// The share of a position's overall that a pro's year can move: nearly all
+/// of a quarterback's, half of a back's. A year is worth the same to a man at
+/// every position, so where the job is all craft each skill moves less
+/// (`USUAL_CRAFT` over this).
+pub(crate) fn craft_share(position: Position) -> f64 {
+    Attr::ALL.iter().filter(|a| !a.fades_with_body()).map(|&a| weight(position, a)).sum()
+}
+
+/// Years before a skill starts to fade over which a man settles into what he
+/// is (`craft_open`).
+const PRO_SETTLES: f64 = 4.0;
+
+/// A pro's year in a standard career beside the usual pro's: what sets him
+/// apart, and luck. It moves his craft and his reads both ways, never his
+/// body. His snaps already count in how fast he grows. On its own stream:
+/// no other draw moves.
+fn pro_year(p: &Player, ctx: &SeasonContext, takes: f64, situation: f64) -> (f64, f64) {
+    let work = (p.personality.work_ethic - USUAL_PRO_ETHIC) / 10.0 * 0.75;
+    let coached = (takes - 10.0) / 10.0 * 0.25 * ((ctx.coaching - 10.0) / 10.0 + 0.5);
+    let mood = 0.1 * clamp(ctx.morale, -1.5, 1.5);
+    let own = PRO_STAKES * (work + coached + 0.25 * situation + mood) - PRO_KEEPS_UP;
+    let mut r = Rng::new(p.id.wrapping_mul(0x9E37_79B9) ^ p.age.wrapping_mul(0x0100_0193) ^ 0x50_52_4F);
+    (own, r.normal(0.0, PRO_LUCK))
+}
+
+/// What his knack for a skill's kind of craft adds to his pro year, on the
+/// same scale as `pro_year`.
+fn pro_knack(p: &Player, key: Attr) -> f64 {
+    crate::progression::kind_of(key).map_or(0.0, |k| PRO_KNACK * crate::progression::knack(p, k))
+}
+
+/// How open a pro's skill still is, 1 to 0: fully until `PRO_SETTLES` years
+/// before it starts to fade at his position, then less each year. So a
+/// quarterback and a safety stay open longer than a corner and a back.
+pub(crate) fn craft_open(position: Position, longevity: f64, key: Attr, age: f64) -> f64 {
+    clamp((decline_onset(position, longevity, key, false) - age) / PRO_SETTLES, 0.0, 1.0)
+}
+
 /// `pro_lesson` as his elusiveness gets it: it is feet and hips and goes with
 /// the body (`Attr::fades_with_body`), so it grows as his speed does, whatever
 /// the season. With the lesson on it a back's went a little sooner than his
@@ -1059,6 +1129,10 @@ pub struct GrowthWhy {
     pub shift_scale: f64,
     /// Ceiling points earned by veteran learning (summed).
     pub veteran_learned: f64,
+    /// A standard career's pro: what sets him apart from the usual one this
+    /// year, and the year's luck (`pro_year`).
+    pub pro_own: f64,
+    pub pro_luck: f64,
     pub coaching_boost: f64,
     /// The strength staff's boost on the physical attributes' growth, and
     /// its extra move on their ceilings (minor bug 302).
@@ -1092,15 +1166,6 @@ pub fn take_why() -> Option<GrowthWhy> {
 }
 
 /// Develop a player through one year and age him by one. Mutates the player.
-pub fn knob(i: usize, or: f64) -> f64 {
-    static K: std::sync::OnceLock<Vec<f64>> = std::sync::OnceLock::new();
-    K.get_or_init(|| {
-        std::env::var("AFM_K").map(|s| s.split(',').map(|x| x.parse().unwrap()).collect()).unwrap_or_default()
-    })
-    .get(i)
-    .copied()
-    .unwrap_or(or)
-}
 pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -> SeasonReport {
     let personality = player.personality;
     let takes = player.takes_teaching();
@@ -1672,32 +1737,19 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             player.attributes.add(key, learned * 0.8);
         }
     }
-    if !open && ctx.level == Level::NFL && ctx.trouble.is_none() && knob(0, 0.0) > 0.0 {
-        let mut r = Rng::new(player.id.wrapping_mul(0x9E37_79B9) ^ player.age.wrapping_mul(0x0100_0193) ^ 0x50_52_4F);
-        let work = ((personality.work_ethic - knob(1, 11.0)) / 10.0) * 0.75;
-        let coachability = ((takes - 10.0) / 10.0) * 0.25 * ((ctx.coaching - 10.0) / 10.0 + 0.5);
-        let around = 0.25 * situation;
-        let mood = 0.10 * clamp(ctx.morale, -1.5, 1.5);
-        let snaps = match (ctx.snaps, pt) {
-            (Some(x), _) => clamp(x, 0.0, 1.0),
-            (_, PlayingTime::Starter) => 0.9,
-            (_, PlayingTime::Rotation) => 0.5,
-            _ => 0.1,
-        };
-        let own = knob(0, 0.0) * (work + coachability + around + mood)
-            + knob(2, 0.0) * (snaps - 0.5)
-            + r.normal(0.0, knob(3, 0.45))
-            - setback
-            - knob(4, 0.0);
+    if ctx.level == Level::NFL && !open && ctx.trouble.is_none() {
+        let (own, luck) = pro_year(player, ctx, takes, situation);
+        why.pro_own = own;
+        why.pro_luck = luck;
+        let by_craft = USUAL_CRAFT / craft_share(position);
         for key in Attr::ALL {
             if key.fades_with_body() || unrelated(position, key, false) {
                 continue;
             }
-            let left = clamp((decline_onset(position, player.longevity, key, open) - age) / knob(5, 4.0), 0.0, 1.0);
-            let k = crate::progression::kind_of(key).map_or(0.0, |k| crate::progression::knack(player, k));
-            let d = (own + knob(6, 0.0) * k) * 1.7 * left;
-            player.ceilings.set(key, clamp(player.ceilings.get(key) + d, MIN_RATING, RATING_BOUND));
-            player.attributes.set(key, clamp(player.attributes.get(key) + d * 0.8, MIN_RATING, RATING_BOUND));
+            let moved = (own + pro_knack(player, key) + luck) * 1.7 * craft_open(position, player.longevity, key, age);
+            for (set, share) in [(&mut player.ceilings, 1.0), (&mut player.attributes, 0.8)] {
+                set.set(key, clamp(set.get(key) + moved * share, MIN_RATING, RATING_BOUND));
+            }
         }
     }
     if breakout_lift > 0.0 || lift_mean > 0.0 {
