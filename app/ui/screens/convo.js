@@ -95,7 +95,7 @@ async function cvScene(s, lead, pp, cast, st) {
   const mid = cvCenter(s, lead, T, key, over ? null : box);
   const right = cvRight(s, pp, T, moves, v3 && !over, key, box);
   return `<div class="cv st-room" style="--accent:${esc(colors[0])};--accent-2:${esc(colors[1] || colors[0])}"><i></i><i></i><i></i>
-    <div class="cv-grid ${T.room ? "cv-grid-room" : ""} ${(T.right || []).some((x) => x.k === "deal") ? "cv-grid-deal" : ""}"><section class="cv-col st-glass cv-left" data-keep="cvL">${left}</section>
+    <div data-keep="cvG" class="cv-grid ${T.room ? "cv-grid-room" : ""} ${(T.right || []).some((x) => x.k === "deal") ? "cv-grid-deal" : ""}"><section class="cv-col st-glass cv-left" data-keep="cvL">${left}</section>
     <section class="cv-col st-glass cv-mid">${mid}</section>
     <aside class="cv-col st-glass cv-right" data-keep="cvR">${right}</aside></div></div>`;
 }
@@ -716,7 +716,7 @@ screens.asking = async (a) => {
        ${st.why ? `<div class="cv-sec"><div class="cv-h"><em>Continue</em></div><p class="cv-small">${esc(st.why)}</p></div>` : ""}`
     : `<div class="cv-h"><em>Nobody is waiting on you</em></div><p class="cv-small">When a player, a family or an agent asks for you, he shows here with who he is and what your staff reads.</p>`;
   return `<div class="cv st-room" style="--accent:${esc(colors[0])};--accent-2:${esc(colors[1] || colors[0])}"><i></i><i></i><i></i>
-    <div class="cv-grid cv-grid-ask"><section class="cv-col st-glass cv-left">${left}</section><section class="cv-col st-glass cv-mid">${mid}</section><aside class="cv-col st-glass cv-right">${right}</aside></div></div>`;
+    <div data-keep="cvG" class="cv-grid cv-grid-ask"><section class="cv-col st-glass cv-left">${left}</section><section class="cv-col st-glass cv-mid">${mid}</section><aside class="cv-col st-glass cv-right">${right}</aside></div></div>`;
 };
 CRUMBS.asking = "Asking for you";
 GOTO.asking = () => [["Inbox", "inbox"], ["People", "people"], ["Calendar", "calendar"]];
@@ -739,7 +739,7 @@ Object.assign(CORE_MORE, {
 function cvFit() {
   for (const el of document.querySelectorAll(".cv.st-room")) {
     const top = el.getBoundingClientRect().top;
-    el.style.height = window.innerWidth > 1100 ? `${Math.max(560, window.innerHeight - top)}px` : "";
+    el.style.height = `${Math.max(560, window.innerHeight - top)}px`;
   }
 }
 window.addEventListener("resize", () => { if (typeof cvFit === "function") cvFit(); });

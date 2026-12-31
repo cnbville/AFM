@@ -582,7 +582,13 @@ fn room_block(
     };
     let team = s.team.or(folk::Team::seat(w));
     let captains: Vec<Them> = team
-        .map(|tm| takeover::captains_of(w, tm).into_iter().map(|i| Them::Player(w.people[i].player.id)).collect())
+        .map(|tm| {
+            takeover::captains_of(w, tm)
+                .into_iter()
+                .filter(|&i| folk::captain::is_captain(w, tm, i))
+                .map(|i| Them::Player(w.people[i].player.id))
+                .collect()
+        })
         .unwrap_or_default();
     let men: Vec<Them> = crowd::listeners(room).collect();
     let nfl = crowd::level(w) == afm_engine::calendar::Level::Nfl;

@@ -11,6 +11,7 @@ use afm_engine::world::folk::persona::talk::store;
 use afm_engine::world::folk::persona::terms::{Give, Offer};
 use afm_engine::world::folk::usage::MEASURES;
 use afm_engine::world::front_office::{dollars, nfl};
+use afm_engine::world::pro::money;
 use serde_json::{Value, json};
 
 use super::super::calls::tests as calls_tests;
@@ -68,6 +69,40 @@ fn a_contract_call_shows_your_offer_beside_his_counter() {
     assert!(deal["chart"]["note"].as_str().unwrap().starts_with("Cap room after it: "), "{deal}");
     // The one on the phone is his agent: no list of what to promise a player.
     assert_eq!(section(&mut g, sid, "promises"), None);
+}
+
+/// Less pay asked of his agent: the cut against what he makes today, never
+/// laid out as a new contract.
+#[test]
+fn a_pay_cut_shows_against_what_he_makes() {
+    let (mut g, f, t, id) = calls_tests::game("table-cut", true);
+    let f = f.unwrap();
+    {
+        let w = g.world.as_mut().unwrap();
+        let i = afm_engine::world::folk::person(w, id).unwrap();
+        let year = w.year;
+        w.today = afm_engine::calendar::Date::ymd(year, 3, 25);
+        let c = w.people[i].pro.as_mut().unwrap();
+        (c.credited, c.accrued) = (8, 8);
+        let mut k = money::build(t, money::Kind::Veteran, year - 1, &money::Terms::flat(2, 40.0e6));
+        for y in &mut k.years {
+            y.guaranteed = 0.0;
+        }
+        c.contract = Some(k);
+        c.season_mut(year);
+    }
+    let sid = ok(&mut g, "talk_agent", json!({ "id": id }))["scene"].as_u64().unwrap() as u32;
+    let mut a = act("request", "pay_cut", "", "");
+    a["value"] = json!("less 2000000");
+    a["words"] = json!("take less this year");
+    f.push(EAR, Ok(ear(vec![a], vec![], false)));
+    f.push(VOICE, Ok(voice("He'll do that.", "")));
+    say(&mut g, sid, "I need him to take two million less this year.");
+    let deal = section(&mut g, sid, "deal").expect("the cut is on the table");
+    assert_eq!(deal["title"], "The pay cut on the table");
+    assert_eq!(line(&deal, "Pay this league year").unwrap()["c"][0], "$38,000,000", "{deal}");
+    assert!(deal["text"].as_str().unwrap().starts_with("He makes $40,000,000 this league year today."), "{deal}");
+    assert!(deal["chart"].is_null() && line(&deal, "Years").is_none(), "{deal}");
 }
 
 /// A trade call: what you send beside what you get.

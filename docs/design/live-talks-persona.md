@@ -403,7 +403,7 @@ Anything. What he answers is decided by 3.1 and 3.2. A question about something 
 | A council seat | Player | Built council | Done (captains stay voted) |
 | An NFL contract: years, money, guarantees, bonus | Pro, agent | Built | The market model |
 | Incentives with terms | Pro | Built incentives, counted as likely or not likely to be earned (`pro/money.rs`); terms new | 8.4 |
-| An extension, a restructure, a pay cut | Pro | Built restructures | The cap rules |
+| An extension, a restructure, a pay cut | Pro | Built restructures; pay cuts since 2026-12-30 (`pro/pay_cut.rs`) | The cap rules |
 | The tag | Pro | Built | The rules |
 | A trade | Pro, GM | Built | The trade model |
 | A release, an early release | Pro | Built releases | Done |
@@ -433,7 +433,7 @@ Anything. What he answers is decided by 3.1 and 3.2. A question about something 
 | Make weight, go to class | A player | Weight rule, academics | |
 | Tell you when something happens | A player, a coach | "Tell me if he's slipping" | Anyone |
 | Report to workouts or camp | A pro | Holdouts | |
-| Take a pay cut, restructure | A pro | Contracts | |
+| Take a pay cut, restructure | A pro (a college player and a coach can take less too) | Contracts; a yes lowers his deal since 2026-12-30 | |
 | Play hurt | A player | Second opinions, `rushed_week` | His trust and the risk |
 | Commit, shut it down, enrol early, summer school | A recruit | Commit timing, summer school | |
 | Steer a kid, open the door, send a kid | A high school coach | Credibility, tips | |

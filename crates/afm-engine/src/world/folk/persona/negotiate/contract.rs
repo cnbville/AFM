@@ -11,7 +11,7 @@ use super::super::knows::Topic;
 use super::super::memory::HisLie;
 use super::super::terms::{Counter, DealKind, Give, Offer, Weighed};
 use super::super::wants::{Want, WantKind};
-use super::{Facet, agent_of};
+use super::{Facet, agent_of, pay_cut};
 use crate::world::World;
 use crate::world::folk::scene::Scene;
 use crate::world::folk::terms as season;
@@ -125,6 +125,9 @@ fn said(o: &Offer) -> nfl::Said {
 
 /// How the agent takes an offer, and his full answer: the desk's own.
 pub fn weigh(w: &World, i: usize, offer: &Offer) -> (Weighed, Option<nfl::Judged>) {
+    if offer.kind == DealKind::PayCut {
+        return (pay_cut::pro(w, i, offer), None);
+    }
     if offer.kind == DealKind::Restructure {
         return (if restructure_ok(w, i) { Weighed::Yes } else { Weighed::No }, None);
     }
@@ -156,7 +159,13 @@ pub fn through_agent(w: &World, i: usize, offer: &Offer) -> Weighed {
     if offer.kind == DealKind::Restructure {
         return weigh(w, i, offer).0;
     }
-    if nfl::negotiable(w, i).is_none() {
+    // A cut there is none to make (no deal, a rookie deal the rules hold
+    // shut) needs no call.
+    let shut = match offer.kind {
+        DealKind::PayCut => pay_cut::shut(w, i),
+        _ => nfl::negotiable(w, i).is_none(),
+    };
+    if shut {
         return Weighed::No;
     }
     if has_agent(w, i) && !pressing(w, offer) {
@@ -170,6 +179,9 @@ pub fn through_agent(w: &World, i: usize, offer: &Offer) -> Weighed {
 /// interest (a bluff goes in his lies store) and your read of it as your
 /// staff's note. A talk he breaks off ends the call.
 pub fn words(w: &World, i: usize, o: &Offer, t: &mut Turn, notes: &mut Vec<String>) -> Vec<String> {
+    if o.kind == DealKind::PayCut {
+        return pay_cut::pro_words(w, i, o);
+    }
     let name = w.people[i].name.clone();
     if o.kind == DealKind::Restructure {
         return vec![if restructure_ok(w, i) {
@@ -241,7 +253,10 @@ pub fn words_through(w: &World, i: usize, o: &Offer, t: &mut Turn, notes: &mut V
     if o.kind == DealKind::Restructure || !has_agent(w, i) || pressing(w, o) {
         return words(w, i, o, t, notes);
     }
-    if nfl::negotiable(w, i).is_none() {
+    if o.kind == DealKind::PayCut && pay_cut::shut(w, i) {
+        return pay_cut::pro_words(w, i, o);
+    }
+    if o.kind != DealKind::PayCut && nfl::negotiable(w, i).is_none() {
         return vec!["\"My deal's my deal. There's nothing to talk about right now.\"".into()];
     }
     let a = &w.market.agents[agent_of(w, i).unwrap()];
@@ -252,7 +267,8 @@ pub fn words_through(w: &World, i: usize, o: &Offer, t: &mut Turn, notes: &mut V
 /// A counter made on the desk, as an offer typed in the boxes is: his
 /// patience, the talk's history, talks he ends. A yes is never made here.
 pub fn counter_on_desk(w: &mut World, i: usize, o: &Offer) {
-    if o.kind == DealKind::Restructure {
+    // Neither is a new deal the desk keeps talks on.
+    if matches!(o.kind, DealKind::Restructure | DealKind::PayCut) {
         return;
     }
     let Some(p) = proposal(w, i, o) else { return };

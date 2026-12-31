@@ -506,10 +506,13 @@ pub struct Program {
     /// this season's tape, and last season's at less weight.
     pub film: crate::game::Film,
     /// Section 6: the support staff's heads, the room's mood (-1 to 1) and
-    /// this year's captains.
+    /// its captains: last year's who are back until it names this year's.
     pub support: super::people::Support,
     pub team_mood: f32,
     pub captains: Vec<usize>,
+    /// The last season it named captains for (`folk::captain::vote_day`).
+    #[serde(default)]
+    pub captains_for: i32,
     /// What the open stories about it say to a recruit this week (update 2,
     /// S4): rivals' material from a scandal or a hot seat, the lift of a
     /// rising program's story. Small, read by every recruit's appeal.
@@ -1090,6 +1093,7 @@ pub fn program_from_row(id: usize, row: &CollegeRow, season: i32, seed: u32, rng
         support: Default::default(),
         team_mood: 0.0,
         captains: Vec::new(),
+        captains_for: 0,
         story_push: 0.0,
         pro_day: 0.0,
         developer: [0.0; super::coach::GROUP_COUNT],

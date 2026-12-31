@@ -14,6 +14,7 @@ use afm_engine::positions::Position;
 use afm_engine::text::{self, upper_first};
 use afm_engine::world::World;
 use afm_engine::world::folk::parts::{Ctx, catalogue};
+use afm_engine::world::folk::persona::negotiate::pay_cut::{self, Whose};
 use afm_engine::world::folk::persona::negotiate::{self, Facet, contract, trade};
 use afm_engine::world::folk::persona::talk::{across, recruit, store};
 use afm_engine::world::folk::persona::terms::{DealKind, Give, Offer, Request, money_words};
@@ -58,7 +59,13 @@ struct Table {
 pub fn deal(g: &Game, w: &World, s: &Scene) -> Option<Value> {
     let him = across(&room_of(w, s))?;
     let facet = negotiate::facet(w, s);
-    let t = on_table(g, w, s, him);
+    let mut t = on_table(g, w, s, him);
+    match t.as_ref().and_then(|t| t.mine.as_ref()).map(|o| o.kind) {
+        Some(DealKind::PayCut) => return cut_table(w, s, him, t.take()?),
+        // The deal he has, moved around: no new contract to lay out.
+        Some(DealKind::Restructure) => return words_table(w, &t?),
+        _ => {}
+    }
     match facet {
         Facet::Agent { client, .. } => contract_table(w, client, t),
         Facet::Pro { i } if t.as_ref().is_some_and(is_contract) => contract_table(w, i, t),
@@ -68,8 +75,7 @@ pub fn deal(g: &Game, w: &World, s: &Scene) -> Option<Value> {
 }
 
 fn is_contract(t: &Table) -> bool {
-    let yes = |o: &Offer| o.kind != DealKind::Restructure && negotiate::is_contract(o);
-    t.mine.as_ref().is_some_and(yes) || t.his.as_ref().is_some_and(yes)
+    t.mine.iter().chain(t.his.iter()).any(negotiate::is_contract)
 }
 
 /// What was last said about a deal in this talk: an offer that waits on
@@ -173,6 +179,30 @@ fn cap_chart(w: &World, i: usize, p: &nfl::Proposal) -> Option<Value> {
             "note": if room.is_empty() { String::new() } else { format!("Cap room after it: {}.", text::list(&room)) },
         })
     })
+}
+
+// ---------- less pay on the deal he has ----------
+
+/// A pay cut (`negotiate::pay_cut`): your number beside his, under what he
+/// makes from you today.
+fn cut_table(w: &World, s: &Scene, him: Them, mut t: Table) -> Option<Value> {
+    let who = pay_cut::whose(w, s, him)?;
+    if t.mine.as_ref().is_some_and(|o| o.gives.is_empty()) {
+        t.asked = Some(Request::PayCut);
+    }
+    if let Some(now) = pay_cut::pay_now(w, who) {
+        let year = if matches!(who, Whose::Pro(_)) { "this league year" } else { "a year" };
+        t.next = format!("He makes {} {year} today. {}", money_words(now), t.next).trim_end().into();
+    }
+    let mut v = words_table(w, &t)?;
+    let pay = if matches!(who, Whose::Pro(_)) { "Pay this league year" } else { "Pay a year" };
+    for r in v["rows"].as_array_mut()? {
+        if r["l"] == label(&Give::Money(0.0)) {
+            r["l"] = json!(pay);
+        }
+    }
+    v["title"] = json!("The pay cut on the table");
+    Some(v)
 }
 
 // ---------- a trade ----------
