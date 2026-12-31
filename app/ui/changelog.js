@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1527", date: "31 Dec", title: "Block roster moves while you're suspended",
+    notes: [
+      "A suspension now keeps you off roster moves, and your staff looks after what can't wait until you're back.",
+      "Offers, cuts, releases, NIL and trades tell you why they're off and when you can again.",
+      "Your staff runs your roster during a longer ban and reports what it did.",
+      "Calls and deals on a clock are answered for you instead of running out.",
+      "NIL money stays yours.",
+    ],
+  },
+  {
     v: "0.2.1526", date: "31 Dec", title: "First downs gain what real ones do, so FBS teams face fewer third and 10s",
     notes: [
       "First downs play like real ones: runs grind out 3 to 5 yards more often, and college teams find themselves in third and 10 less.",

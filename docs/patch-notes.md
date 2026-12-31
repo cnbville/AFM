@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1527 (31 Dec, shipped): block roster moves while you're suspended (PR #1803)
+**TLDR:** A suspension now keeps you off roster moves, and your staff looks after what can't wait until you're back.
+- Offers, cuts, releases, NIL and trades tell you why they're off and when you can again. (PR #1803)
+- Your staff runs your roster during a longer ban and reports what it did. (PR #1803)
+- Calls and deals on a clock are answered for you instead of running out. (PR #1803)
+- NIL money stays yours. (PR #1803)
+- Look at: a suspended coach's player menu. (PR #1803)
+
 ## 0.2.1526 (31 Dec, shipped): first downs gain what real ones do, so FBS teams face fewer third and 10s (PR #1764)
 **TLDR:** First downs play like real ones: runs grind out 3 to 5 yards more often, and college teams find themselves in third and 10 less.
 - Runners fight through contact and fall forward instead of stopping dead when they are hit. (PR #1764)
