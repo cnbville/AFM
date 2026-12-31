@@ -337,7 +337,7 @@ fn an_older_book_gets_the_rule() {
     skipper(&mut w, i, d, 3, true);
     let t = Told { on: d, by: 3, hard: 1, ..Default::default() };
     w.training.skips.men.get_mut(&id(&w, i)).unwrap().told = Some(t);
-    let back: SeatTraining = rmp_serde::from_slice(&rmp_serde::to_vec_named(&w.training).unwrap()).unwrap();
+    let back: SeatTraining = crate::save::from_bytes(&rmp_serde::to_vec_named(&w.training).unwrap()).unwrap();
     assert_eq!(back.skips, w.training.skips);
     w.training.skips = Roll::default();
     assert!(serde_json::to_value(&w.training).unwrap().get("skips").is_none());
