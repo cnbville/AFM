@@ -2906,6 +2906,8 @@ impl World {
         }
         for (i, p) in self.people.iter().enumerate() {
             match p.stage {
+                // A graduate in summer school before college has left the team.
+                Stage::HighSchool if self.folk.school_summers.get(&p.player.id).is_some_and(|s| s.hold.is_some()) => {}
                 Stage::HighSchool => self.high_schools[p.hs].roster.push(i),
                 Stage::College => {
                     if let Some(c) = p.college

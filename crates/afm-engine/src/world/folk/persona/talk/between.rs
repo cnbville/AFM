@@ -151,6 +151,8 @@ pub fn words(w: &World, him: Them) -> Vec<String> {
                 courted(w, i, Voice::You, &mut out);
             }
             promises(w, |to| *to == PromiseTo::Player(id), Voice::You, false, &mut out);
+            // His word on summer school, and whether he goes.
+            out.extend(crate::training::word::to_him(w, id));
         }
         (Kind::Staff, Them::Coach(c)) => {
             staff(w, c, &mut out);

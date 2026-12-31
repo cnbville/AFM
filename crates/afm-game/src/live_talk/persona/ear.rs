@@ -228,7 +228,7 @@ DEALS (an offer's kind): Scholarship (a college scholarship), Nil (NIL money or 
 
 REQUESTS (a request's name, by who is asked):
 - a player of his: stay (give his word he is staying on the team: no portal, no leaving), mentor (take a younger player under his wing; about him), talk_to (talk to a teammate for the coach; about him), recruit or host (bring in or host a recruit; about him), position (move to a position: value), special_teams, weight (make a weight: value), class (go to class), own_work (work of his own: on his upper body, his conditioning or a skill he is to get better at, film at night, work after practice, or help with his classes: a tutor, study hall, or summer school and summer classes; words keep what he is to work on), keep_quiet, play_hurt (play through an injury), report (report to camp or workouts), pay_cut (play for less than he makes now; also asked of his agent, and of a coach or staff man of the coach's. Any ask to take less money is this request, never an offer: value is the number as he put it, \"to 8000000\" for what he'd make a year after it, \"less 3000000\" for the dollars that come off, \"less 25%\" for a share, empty when he names none; gives is what he gets for it, such as money guaranteed or incentives), calm (calm a teammate down; about him).
-- a recruit or a transfer: commit, shut_down (end his recruitment), enrol_early.
+- a recruit or a transfer: commit, shut_down (end his recruitment), enrol_early, own_work (a high school recruit: summer school or summer classes, to make up a class he failed or raise his grades; words keep it).
 - a high school coach: steer (point a kid toward the coach's school; about the kid).
 - an agent: take_offer (take the offer to his client), hold_off (hold off on other deals), give_number (name his number), plant (let word out that the coach likes a prospect; about the prospect).
 - another club's general manager: heads_up (a call before he moves on a man), not_our_division (keep a man out of the coach's division; about him), plant.
@@ -551,7 +551,7 @@ pub const REQUEST_MEANINGS: [(&str, &str); 48] = [
     ("class", "a player: go to class"),
     (
         "own_work",
-        "a player: work on something himself: his upper body, a skill, film at night, work after practice, a tutor, study hall, summer school",
+        "a player: work on something himself: his upper body, a skill, film at night, work after practice, a tutor, study hall, summer school; a recruit: summer school",
     ),
     ("keep_quiet", "keep something quiet"),
     ("play_hurt", "a player: play through an injury, now or when he gets one"),
@@ -916,6 +916,40 @@ pub fn sent_out(mut r: Reading, room: &Room, line: &str) -> Reading {
     r.acts.retain(|a| !asked(a) && !(said && door(a)));
     if !r.acts.contains(&Act::End) {
         r.acts.push(Act::End);
+    }
+    r
+}
+
+/// The ways a coach asks for a yes to what he has just asked for.
+const FOR_A_YES: &[&str] = &[
+    "can i count on you",
+    "can i count on you for that",
+    "will you do that",
+    "will you do it",
+    "will you do that for me",
+    "will you do it for me",
+    "can you do that",
+    "can you do it",
+    "can you do that for me",
+    "can you do it for me",
+    "do i have your word",
+    "do i have your word on that",
+    "you with me",
+    "are you with me",
+    "are you in",
+    "you in",
+    "deal",
+];
+
+/// "Take a class this summer. Can I count on you?" is one ask (2026-12-31):
+/// the ear filed its last sentence as a question of its own, so the game
+/// answered twice, "he'll do it" and "he isn't ready to say yet", and the
+/// voice said the second. With an ask in the line, the question for his yes
+/// is that ask.
+pub fn asks_once(mut r: Reading) -> Reading {
+    if r.acts.iter().any(|a| matches!(a, Act::Request(_))) {
+        let yes = |a: &Act| matches!(a, Act::Question { words, .. } if FOR_A_YES.contains(&spaced(words).trim()));
+        r.acts.retain(|a| !yes(a));
     }
     r
 }

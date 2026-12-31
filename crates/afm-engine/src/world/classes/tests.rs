@@ -6,6 +6,7 @@
 
 mod credit;
 mod school;
+mod summers;
 
 use super::*;
 use crate::calendar::Weekday;
