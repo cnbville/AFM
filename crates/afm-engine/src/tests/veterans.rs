@@ -1,7 +1,6 @@
-//! How long a standard career's veterans keep their jobs
-//! (`docs/trials/old-veterans.md`): who has a starting job goes on alike at
-//! every position, whatever its ratings run at, and most positions learn the
-//! pro game in a man's first seasons.
+//! How long veterans keep their jobs (`docs/trials/old-veterans.md`): who has
+//! a starting job goes on alike at every position, whatever its ratings run
+//! at, and most positions learn the pro game in a man's first seasons.
 
 use super::linemen_years::years;
 use crate::development::pro_lesson;
@@ -10,7 +9,7 @@ use crate::player::{Level, ProspectOptions, generate_prospect};
 use crate::positions::Position;
 use crate::rng::Rng;
 use crate::same::Same;
-use crate::world::pro::{places_of, walks_away};
+use crate::world::pro::{goes_on, places_of, walks_away};
 
 /// A league of 32 teams whose men at a position run from `best` down by a
 /// tenth of a point.
@@ -49,6 +48,18 @@ fn a_man_without_a_job_goes_at_his_positions_age() {
     let men = [(Position::S, Some(80.0)), (Position::S, None), (Position::S, Some(60.0))];
     let at = places_of(&men, 1);
     assert!(at[1] > at[2] && at[2] > at[0], "{at:?}");
+}
+
+#[test]
+fn an_open_career_goes_by_the_job_and_not_the_rating() {
+    // A middling starter who rates 74, and a backup who does.
+    for pos in [Position::EDGE, Position::OT, Position::QB] {
+        let (starts, sits) = (goes_on(pos, 74.0, 0.5, true), goes_on(pos, 74.0, 2.0, true));
+        assert_eq!(starts, walks_away(pos, 0.5));
+        assert!(starts.1 < 0.6 && starts.1 < sits.1 && starts.0 >= sits.0, "{pos:?}: {starts:?}, {sits:?}");
+        // A standard career is the same but for its quarterbacks.
+        assert_eq!(goes_on(pos, 74.0, 0.5, false) == starts, pos != Position::QB, "{pos:?}");
+    }
 }
 
 #[test]

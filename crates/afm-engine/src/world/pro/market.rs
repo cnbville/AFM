@@ -704,14 +704,14 @@ pub fn case_prices(w: &World) -> (usize, f64, f64) {
 /// word on him (`worth_heard`), for this season alone when `one_year`
 /// (`bid`).
 fn worth_clean(w: &World, t: usize, i: usize, word: f64, one_year: bool) -> (f64, f64, f64) {
-    worth_of(w, t, i, word, one_year, w.open_development())
+    worth_of(w, t, i, word, one_year, false)
 }
 
 /// [`worth_clean`], with a point off the read for each year past his prime
 /// when `twice`. The market's own price already falls with his years
 /// (`market_price`), as his ask does; taking them off the club's read as well
 /// put every older man's ask over what any club would pay
-/// (`docs/trials/old-backups.md`). Trades and open careers still do.
+/// (`docs/trials/old-backups.md`). Trades still do.
 fn worth_of(w: &World, t: usize, i: usize, word: f64, one_year: bool, twice: bool) -> (f64, f64, f64) {
     let year = w.year;
     let p = &w.people[i];
@@ -1141,20 +1141,12 @@ fn others_pay(w: &World, i: usize, t: usize, ideal: &Ideal, cap_year: i32) -> Op
 /// market at his own club is never above what the others would really
 /// pay. Before, his market read his ideal alone, and a club that valued
 /// him under it could never re-sign him, however little the rest of the
-/// league offered. In a standard career the other clubs' own prices are read
+/// league offered. The other clubs' own prices are read
 /// (`calls`): an offer is never more than his ask and a club far under it makes
 /// none, so his agent heard nothing from clubs that would gladly pay less.
 pub(crate) fn agent_read(w: &World, i: usize, t: usize, ideal: &Ideal, cap_year: i32) -> f64 {
     let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
-    let best = if w.open_development() {
-        (0..w.nfl.len())
-            .filter(|&o| o != t)
-            .filter_map(|o| make_offer(w, o, i, ideal, 30, 0.0, cap_year).map(|x| x.apy))
-            .max_by(f64::same_cmp)
-    } else {
-        others_pay(w, i, t, ideal, cap_year)
-    };
-    best.map_or(money::minimum(w.year, credited), |b| b * (1.0 - SURE_THING))
+    others_pay(w, i, t, ideal, cap_year).map_or(money::minimum(w.year, credited), |b| b * (1.0 - SURE_THING))
 }
 
 /// His lowest number for club `t`, a year: his market less his discount
@@ -1734,8 +1726,6 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
     for p in &w.market.pending {
         coming_in[p.offer.team] += 1;
     }
-    // A standard career's agents hear what the clubs would pay (`calls`).
-    let reads = !w.open_development();
     let least = |w: &World, i: usize| money::minimum(year, w.people[i].pro.as_ref().map_or(0, |c| c.credited));
     let places = |w: &World, i: usize, coming_in: &[usize]| -> std::vec::IntoIter<usize> {
         // Your own club speaks for itself when free agency is yours.
@@ -1747,7 +1737,8 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
     for (i, _) in pool {
         if w.people[i].pro.as_ref().unwrap().ideal.is_none() {
             let mut id = ideal(w, i, d);
-            if reads && id.apy > least(w, i) {
+            // His agent hears what the clubs would pay (`calls`).
+            if id.apy > least(w, i) {
                 let top = calls(w, i, &id, places(w, i, &coming_in), year);
                 heard(w, i, &mut id, top);
             }
@@ -1777,11 +1768,8 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
         let held = w.market.pending.iter().position(|p| p.person == i);
         let Some(&(best, s)) = offers.iter().max_by(|a, b| a.1.same_cmp(&b.1)) else {
             if held.is_none() {
-                let top = if reads && ideal.apy > least(w, i) {
-                    calls(w, i, &ideal, places(w, i, &coming_in), year)
-                } else {
-                    None
-                };
+                let top =
+                    if ideal.apy > least(w, i) { calls(w, i, &ideal, places(w, i, &coming_in), year) } else { None };
                 decay(w, i, d, None);
                 if let Some(top) = top.filter(|&x| x < ideal.apy)
                     && let Some(x) = w.people[i].pro.as_mut().and_then(|c| c.ideal.as_mut())
@@ -2118,17 +2106,14 @@ pub(crate) fn resign_talks(w: &mut World, d: Date, deadline: bool) {
         // Teams talk early only with the players they build around; the rest
         // test the market, and some come back from it (proposed, not
         // confirmed: a relative grade of 68).
-        let (view, _) = worth(w, t, i);
         let mut id = ideal(w, i, d);
-        let view = if w.open_development() { view } else { bid(w, t, i, &id, year).0 };
+        let view = bid(w, t, i, &id, year).0;
         if market_grade(w, w.people[i].player.position, view) < 68.0 {
             continue;
         }
-        if !w.open_development() {
-            // What his agent hears the other clubs would pay is what he asks.
-            let top = others_pay(w, i, t, &id, year);
-            heard(w, i, &mut id, top);
-        }
+        // What his agent hears the other clubs would pay is what he asks.
+        let top = others_pay(w, i, t, &id, year);
+        heard(w, i, &mut id, top);
         // A money-minded player with no tie to the team wants to see what
         // the market pays (proposed, not confirmed size).
         let g = goals(w, i);

@@ -1,7 +1,11 @@
 //! Where NFL starters go from one season to the next: every man with half his
-//! side's snaps, followed from the Super Bowl's eve to opening day.
-//! keep_check <world file> <open|standard> <springs> <rows.csv|-> [world file to write on the last Super Bowl's eve]
-//! `as-is` in place of the rules plays a world this tool wrote.
+//! side's snaps, followed from the eve of the Super Bowl to opening day: kept,
+//! his deal up and signed elsewhere, cut, traded or retired, by his age, and
+//! whether he had a deal for the next season (`docs/trials/gen2-starters-kept.md`,
+//! with real starters beside it).
+//! Usage: keep_check <world file> <open|standard|as-is> <springs> [rows.csv|-] [world file to write on the last Super Bowl's eve]
+//! `as-is` keeps the rules of a world this tool wrote. NFL games are played on
+//! the engine, the rest on the stand-in: 15 minutes a season on 4 cores.
 
 use afm_engine::positions::Position;
 use afm_engine::world::pro::Status;
@@ -10,16 +14,19 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
 
+/// A starter on the eve of the Super Bowl, and how he left his club.
 struct Man {
     pos: Position,
     age: i32,
     team: usize,
+    /// His deal ends with this season.
     up: bool,
     ovr: f64,
     row: String,
     how: &'static str,
 }
 
+/// Every man who played half his side's snaps for the club he is on.
 fn start(w: &World) -> BTreeMap<u32, Man> {
     let side: f64 = w
         .people
@@ -59,7 +66,10 @@ fn main() {
         afm_engine::debug::open_career(&mut w);
     }
     let springs: u32 = a[3].parse().expect("springs");
-    let mut rows = Some(&a[4]).filter(|f| *f != "-").map(|f| std::fs::File::create(f).expect("rows"));
+    let mut rows = a.get(4).filter(|f| *f != "-").map(|f| std::fs::File::create(f).expect("rows"));
+    if let Some(f) = &mut rows {
+        writeln!(f, "season,mode,years_left,deal,id,pos,age,rating,up,how,now").expect("rows");
+    }
     w.options.engine_from = Some(2100);
     w.options.nfl_engine = true;
     let t0 = std::time::Instant::now();
@@ -77,8 +87,13 @@ fn main() {
         while w.today != w.dates.nfl_kickoff {
             let before = w.today < w.dates.league_year.date;
             w.advance_day();
-            let at: BTreeMap<u32, usize> =
-                w.people.iter().enumerate().filter(|x| men.contains_key(&x.1.player.id)).map(|(i, p)| (p.player.id, i)).collect();
+            let at: BTreeMap<u32, usize> = w
+                .people
+                .iter()
+                .enumerate()
+                .filter(|x| men.contains_key(&x.1.player.id))
+                .map(|(i, p)| (p.player.id, i))
+                .collect();
             for (id, m) in men.iter_mut().filter(|x| x.1.how.is_empty()) {
                 let p = at.get(id).map(|&i| &w.people[i]).filter(|p| p.stage == Stage::Pro);
                 let team = p.and_then(|p| p.pro.as_ref()).and_then(|c| c.team);
@@ -109,17 +124,21 @@ fn main() {
             let how = if m.how.is_empty() { "stays" } else { m.how };
             let b = bands.iter().position(|x| (x.0..=x.1).contains(&m.age)).unwrap();
             whole[b] += 1;
-            *n.entry((b, format!("{}, {how}, {now}", if m.up { "deal up" } else { "under contract" }))).or_default() += 1;
+            *n.entry((b, format!("{}, {how}, {now}", if m.up { "deal up" } else { "under contract" }))).or_default() +=
+                1;
             if let Some(f) = &mut rows {
-                writeln!(f, "KEEP,{},{id},{},{},{:.1},{},{how},{now}", m.row, m.pos, m.age, m.ovr, m.up).unwrap();
+                writeln!(f, "{},{id},{},{},{:.1},{},{how},{now}", m.row, m.pos, m.age, m.ovr, m.up).unwrap();
             }
         }
-        println!("in 100 starters aged to 26, 27-29, 30-32, 33 on: {whole:?} ({:.0} s)", t0.elapsed().as_secs_f64());
+        println!("of 100 starters aged to 26, 27-29, 30-32, 33 on: {whole:?} ({:.0} s)", t0.elapsed().as_secs_f64());
         let kinds: std::collections::BTreeSet<&String> = n.keys().map(|k| &k.1).collect();
         for h in kinds {
             let v: Vec<String> = (0..4)
                 .map(|k| {
-                    format!("{:5.1}", 100.0 * f64::from(*n.get(&(k, h.clone())).unwrap_or(&0)) / f64::from(whole[k].max(1)))
+                    format!(
+                        "{:5.1}",
+                        100.0 * f64::from(*n.get(&(k, h.clone())).unwrap_or(&0)) / f64::from(whole[k].max(1))
+                    )
                 })
                 .collect();
             println!("  {h:42} {}", v.join(" "));
