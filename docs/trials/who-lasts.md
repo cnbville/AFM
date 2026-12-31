@@ -79,17 +79,17 @@ A small world (seed 907, the whole NFL, every NFL game played) for nine seasons 
 
 Position by position the two differ by up to 3 points, as two worlds of the same rules do. Men of 27 have lost 0.40 to 0.46 seasons there, the 0.4 the rule expects.
 
-A full world for twelve seasons (seed 421, standard, 1,170 men who played at 27), who still plays within five years, beside real careers:
+Two full worlds for twelve seasons (seed 421, 1,170 men who played at 27 in the standard career, 1,106 in the open one), who still plays within five years, beside real careers:
 
-| Seasons | Real | The game |
-| --- | --- | --- |
-| The usual man | 2.35 | 2.38 |
-| Each season lost to injury | -0.24 ± 0.07 | -0.22 ± 0.05 |
-| A spread heavier | -0.07 ± 0.03 | -0.08 ± 0.05 |
-| A spread of better habits | can't be seen | +0.15 ± 0.04 |
-| A year born with | can't be seen | +0.14 ± 0.03 |
+| Seasons | Real | Standard | Open |
+| --- | --- | --- | --- |
+| The usual man | 2.35 | 2.38 | 2.35 |
+| Each season lost to injury | -0.24 ± 0.07 | -0.22 ± 0.05 | -0.22 ± 0.06 |
+| A spread heavier | -0.07 ± 0.03 | -0.08 ± 0.05 | -0.19 ± 0.05 |
+| A spread of better habits | can't be seen | +0.15 ± 0.04 | +0.32 ± 0.05 |
+| A year born with | can't be seen | +0.14 ± 0.03 | +0.18 ± 0.04 |
 
-So in a played world, unlike in the classes, a standard career's injuries and weight cost what they cost real men.
+So in a played world, unlike in the classes, injuries cost a man what they cost real men in both kinds of career, and weight does in a standard one. In an open career a heavy man pays about twice the real price, 2 noises over, and good habits pay twice what they do in a standard one: a man's own hours also grow his skills there, which keeps him in the league on their own. Not traced further.
 
 ## What a coach sees
 
