@@ -165,24 +165,27 @@ fn a_check_in_is_being_there_for_a_hard_moment() {
     let men = fill(&mut w, 40);
     let d = camp_day(&w);
     bond_up(&mut w, d);
-    let i = men[3];
-    let id = w.people[i].player.id;
-    w.folk.life.events.push(Happening { id, event: Event::Death, date: d, told: false });
+    // Whether a man shows it is his own openness and the people near him:
+    // twelve of them, and the first one somebody notices.
+    let hit: Vec<u32> = men[3..15].iter().map(|&i| w.people[i].player.id).collect();
     w.today = d;
-    bonds::life_event(&mut w, id, Event::Death);
-    assert!(w.folk.bonds.waiting.iter().any(|x| x.id == id));
-    // Find a stop where his death shows, and stop for him.
-    let mut found = false;
+    for &id in &hit {
+        w.folk.life.events.push(Happening { id, event: Event::Death, date: d, told: false });
+        bonds::life_event(&mut w, id, Event::Death);
+        assert!(w.folk.bonds.waiting.iter().any(|x| x.id == id));
+    }
+    // Find a stop where a death shows, and stop for him.
+    let mut found = None;
     'days: for k in 0..21 {
         for s in 0..6 {
             at_stop(&mut w, d.add(k), s);
-            if building::now(&w).unwrap().moments.iter().any(|m| m.id == id) {
-                found = true;
+            found = building::now(&w).unwrap().moments.iter().map(|m| m.id).find(|id| hit.contains(id));
+            if found.is_some() {
                 break 'days;
             }
         }
     }
-    assert!(found, "nobody noticed him in three weeks");
+    let id = found.expect("nobody noticed any of twelve men in three weeks");
     let before = bonds::close(&w, id, Some(me(&w)));
     let sid = check_in::check_in(&mut w, id).unwrap();
     says_something(&mut w, sid);

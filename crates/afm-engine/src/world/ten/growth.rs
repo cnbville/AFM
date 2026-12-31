@@ -114,6 +114,13 @@ fn meeting(k: Kind) -> Option<(Attr, &'static str)> {
     })
 }
 
+/// Your staff holds this meeting for you: it is never counted as yours.
+pub(crate) fn handed(w: &mut World, scene: u32) {
+    if let Some(c) = w.career.as_mut() {
+        c.you.path.learning.met.push(scene);
+    }
+}
+
 /// The meetings you held yourself since the last count.
 fn meetings(w: &mut World) {
     let Some(c) = w.career.as_ref() else { return };
