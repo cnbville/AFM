@@ -45,7 +45,7 @@ use crate::world::folk::coach_key;
 use crate::world::recruiting::{self as rec, recruiting_stars};
 use crate::world::scouting::readers::{self, COACH, Staff};
 use crate::world::scouting::{self, Kind, dept, lines};
-use crate::world::{Stage, World};
+use crate::world::{Person, Stage, World};
 
 /// Your word on a recommendation.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -151,11 +151,13 @@ fn coordinator_for(w: &World, j: usize, pos: Position) -> Option<usize> {
     .or(p.head_coach)
 }
 
-/// What stands out in a read, best and worst, weighed by the position.
-fn strengths(f: &scouting::file::FileRead, pos: Position) -> (String, String) {
+/// What stands out in a read, best and worst, beside the men at his position
+/// as good as he is, weighed by the position.
+fn strengths(w: &World, p: &Person, f: &scouting::file::FileRead, pos: Position) -> (String, String) {
+    let over = |a| scouting::usual::beside(w, p, f.now.0, a, f.centres.get(a));
     let mut v: Vec<(f64, crate::attributes::Attr)> = crate::attributes::Attr::ALL
         .iter()
-        .map(|&a| (crate::positions::weight(pos, a) * (f.centres.get(a) - f.now.0), a))
+        .map(|&a| (crate::positions::weight(pos, a) * over(a), a))
         .filter(|x| x.0.abs() > 0.0)
         .collect();
     v.sort_by(|a, b| b.0.same_cmp(&a.0));
@@ -311,7 +313,7 @@ fn recommend(w: &mut World, j: usize, d: Date) -> usize {
                 && per_coach.get(&coach).copied().unwrap_or(0) < 2
             {
                 let Some((_, _, f)) = readers::read(w, staff, id) else { continue };
-                let (best, worst) = strengths(&f, pos_name);
+                let (best, worst) = strengths(w, p, &f, pos_name);
                 let conviction = (8.0 + 2.5 * (c - line) / sd.max(2.0)).clamp(1.0, 20.0) as u8;
                 let gem = stars <= 2 && rank * 4 < list.len();
                 let why = format!(
@@ -344,7 +346,7 @@ fn recommend(w: &mut World, j: usize, d: Date) -> usize {
                 slots -= 1;
             } else if !on && c < line - 2.0 && (stars >= 4 || stars > top) && new_passed.len() < 8 {
                 let Some((_, _, f)) = readers::read(w, staff, id) else { continue };
-                let (_, worst) = strengths(&f, pos_name);
+                let (_, worst) = strengths(w, p, &f, pos_name);
                 let why = format!(
                     "{}: {}{}; his read sits under our {pos_name} line.",
                     coach_name(w, coach),
