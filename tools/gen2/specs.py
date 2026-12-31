@@ -57,7 +57,7 @@ def beside(title, got, arms, real=None):
     keys = list(dict.fromkeys(k for c in cells.values() for k in c))
     names = [a for a in arms if any(n in cells for n in arms[a])]
     heads = [*(real or {}), *names]
-    print(f"\n== {title}\n{'':52}" + "".join(f"{h:>18}" for h in heads))
+    print(f"\n== {title}\n{'':66}" + "".join(f"{h:>18}" for h in heads))
     truth = [dict(flat(x)) for x in (real or {}).values()]
     for k in keys:
         row = "".join(f"{'-' if t.get(k) is None else t[k]:>18}" for t in truth)
@@ -65,7 +65,7 @@ def beside(title, got, arms, real=None):
             v = [cells[n][k] for n in arms[a] if n in cells and cells[n].get(k) is not None]
             v = [x for x in v if np.isfinite(x)]
             row += f"{'-':>18}" if not v else f"{np.mean(v):>11.2f}" + (f" +-{np.std(v, ddof=1):<4.2g}" if len(v) > 1 else " " * 7)
-        print(f"{': '.join(k):52}" + row)
+        print(f"{": ".join(k):66}" + row)
 
 
 def skills_over_time(files, arms):

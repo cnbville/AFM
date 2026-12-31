@@ -138,7 +138,11 @@ jobs:
             $py/risers.py "${men[@]}" > "$out/5" 2>&1 || true
             cat "$out"/* | tee risers.txt
           elif [ "$CHECK" = specs ]; then
-            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/specs.py $SEASONS "${whole[@]}" 2>&1 | tee risers.txt
+            py="$RUNNER_TEMP/py/bin/python -I tools/gen2"
+            $py/waiters.py $SEASONS "${whole[@]}" > waiters.txt 2>&1 &
+            $py/specs.py $SEASONS "${whole[@]}" > risers.txt 2>&1 || true
+            wait
+            cat waiters.txt >> risers.txt; cat risers.txt
           elif [ "$CHECK" = young ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/order.py $SEASONS $SEASONS "${pros[@]}" | tee risers.txt
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/young.py $SEASONS "${arms[@]}" | tee -a risers.txt
