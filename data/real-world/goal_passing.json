@@ -1,0 +1,107 @@
+{
+ "source": "CFBD plays through cfbfastR 2025 (FBS), nflverse play by play, participation and FTN charting 2022-25; scripts/goal_passing.py",
+ "fbs": {
+  "games": 371,
+  "1-5": { "every_throw": 428, "completion": 0.57, "touchdowns": 0.481, "throws": 363, "end_zone": 0.667, "1-5_short": 0.29, "6-10_short": 0.043, "11+_short": 0.0, "at_or_behind_line": 0.194, "caught_in_end_zone": 0.505, "caught_short_of_it": 0.784, "broken_up_in_end_zone": 0.164, "broken_up_short_of_it": 0.052 },
+  "6-10": { "every_throw": 654, "completion": 0.517, "touchdowns": 0.289, "throws": 599, "end_zone": 0.534, "1-5_short": 0.185, "6-10_short": 0.199, "11+_short": 0.082, "at_or_behind_line": 0.2, "caught_in_end_zone": 0.388, "caught_short_of_it": 0.704, "broken_up_in_end_zone": 0.157, "broken_up_short_of_it": 0.082 },
+  "11-15": { "every_throw": 667, "completion": 0.549, "touchdowns": 0.201, "throws": 628, "end_zone": 0.384, "1-5_short": 0.127, "6-10_short": 0.203, "11+_short": 0.285, "at_or_behind_line": 0.209, "caught_in_end_zone": 0.333, "caught_short_of_it": 0.706, "broken_up_in_end_zone": 0.232, "broken_up_short_of_it": 0.092 },
+  "16-20": { "every_throw": 806, "completion": 0.568, "touchdowns": 0.132, "throws": 766, "end_zone": 0.239, "1-5_short": 0.108, "6-10_short": 0.112, "11+_short": 0.541, "at_or_behind_line": 0.237, "caught_in_end_zone": 0.326, "caught_short_of_it": 0.667, "broken_up_in_end_zone": 0.161, "broken_up_short_of_it": 0.098 },
+  "21-35": { "every_throw": 3192, "completion": 0.583, "touchdowns": 0.073, "throws": 3031, "end_zone": 0.11, "1-5_short": 0.067, "6-10_short": 0.062, "11+_short": 0.761, "at_or_behind_line": 0.213, "caught_in_end_zone": 0.326, "caught_short_of_it": 0.635, "broken_up_in_end_zone": 0.177, "broken_up_short_of_it": 0.106 },
+  "36-45": { "every_throw": 2567, "completion": 0.605, "touchdowns": 0.029, "throws": 2481, "end_zone": 0.033, "1-5_short": 0.024, "6-10_short": 0.04, "11+_short": 0.904, "at_or_behind_line": 0.206, "caught_in_end_zone": 0.224, "caught_short_of_it": 0.635, "broken_up_in_end_zone": 0.308, "broken_up_short_of_it": 0.093 }
+ },
+ "nfl": {
+  "1-5": { "throws": 1832, "end_zone": 0.727, "1-5_short": 0.205, "6-10_short": 0.063, "11+_short": 0.005, "at_or_behind_line": 0.148, "caught_in_end_zone": 0.521, "caught_short_of_it": 0.721, "broken_up_in_end_zone": 0.18, "broken_up_short_of_it": 0.13 },
+  "6-10": { "throws": 2040, "end_zone": 0.457, "1-5_short": 0.234, "6-10_short": 0.204, "11+_short": 0.105, "at_or_behind_line": 0.214, "caught_in_end_zone": 0.405, "caught_short_of_it": 0.724, "broken_up_in_end_zone": 0.211, "broken_up_short_of_it": 0.103 },
+  "11-15": { "throws": 2359, "end_zone": 0.287, "1-5_short": 0.109, "6-10_short": 0.264, "11+_short": 0.34, "at_or_behind_line": 0.246, "caught_in_end_zone": 0.349, "caught_short_of_it": 0.741, "broken_up_in_end_zone": 0.194, "broken_up_short_of_it": 0.098 },
+  "16-20": { "throws": 2485, "end_zone": 0.191, "1-5_short": 0.079, "6-10_short": 0.104, "11+_short": 0.626, "at_or_behind_line": 0.26, "caught_in_end_zone": 0.362, "caught_short_of_it": 0.751, "broken_up_in_end_zone": 0.219, "broken_up_short_of_it": 0.09 },
+  "21-35": { "throws": 8941, "end_zone": 0.071, "1-5_short": 0.049, "6-10_short": 0.055, "11+_short": 0.824, "at_or_behind_line": 0.235, "caught_in_end_zone": 0.299, "caught_short_of_it": 0.72, "broken_up_in_end_zone": 0.21, "broken_up_short_of_it": 0.099 },
+  "36-45": { "throws": 7602, "end_zone": 0.019, "1-5_short": 0.022, "6-10_short": 0.02, "11+_short": 0.939, "at_or_behind_line": 0.219, "caught_in_end_zone": 0.255, "caught_short_of_it": 0.692, "broken_up_in_end_zone": 0.186, "broken_up_short_of_it": 0.111 }
+ },
+ "nfl_passers": {
+  "1-5": { "dropbacks": 2276, "out_of_pocket": 0.284, "scrambles": 0.047, "sacks": 0.056, "thrown_away": 0.078, "thrown_away_in_pocket": 0.04, "completion": 0.517 },
+  "6-10": { "dropbacks": 2568, "out_of_pocket": 0.252, "scrambles": 0.053, "sacks": 0.066, "thrown_away": 0.076, "thrown_away_in_pocket": 0.04, "completion": 0.522 },
+  "11-15": { "dropbacks": 2888, "out_of_pocket": 0.222, "scrambles": 0.058, "sacks": 0.058, "thrown_away": 0.054, "thrown_away_in_pocket": 0.023, "completion": 0.58 },
+  "16-20": { "dropbacks": 3049, "out_of_pocket": 0.181, "scrambles": 0.059, "sacks": 0.061, "thrown_away": 0.048, "thrown_away_in_pocket": 0.025, "completion": 0.627 },
+  "21-35": { "dropbacks": 10719, "out_of_pocket": 0.17, "scrambles": 0.048, "sacks": 0.06, "thrown_away": 0.044, "thrown_away_in_pocket": 0.024, "completion": 0.645 },
+  "36-45": { "dropbacks": 9155, "out_of_pocket": 0.169, "scrambles": 0.054, "sacks": 0.063, "thrown_away": 0.037, "thrown_away_in_pocket": 0.017, "completion": 0.643 }
+ },
+ "nfl_routes": {
+  "CORNER": {
+   "1-5": { "throws": 156, "end_zone": 0.994, "caught": 0.462 },
+   "6-10": { "throws": 167, "end_zone": 0.97, "caught": 0.371 },
+   "11-15": { "throws": 132, "end_zone": 0.886, "caught": 0.326 },
+   "16-20": { "throws": 100, "end_zone": 0.71, "caught": 0.45 },
+   "21-35": { "throws": 274, "end_zone": 0.292, "caught": 0.453 }
+  },
+  "DEEP OUT": {
+   "1-5": { "throws": 73, "end_zone": 0.986, "caught": 0.452 },
+   "6-10": { "throws": 101, "end_zone": 0.881, "caught": 0.406 },
+   "11-15": { "throws": 97, "end_zone": 0.567, "caught": 0.381 },
+   "16-20": { "throws": 80, "end_zone": 0.175, "caught": 0.425 },
+   "21-35": { "throws": 403, "end_zone": 0.015, "caught": 0.558 }
+  },
+  "GO": {
+   "1-5": { "throws": 93, "end_zone": 0.989, "caught": 0.333 },
+   "6-10": { "throws": 110, "end_zone": 0.991, "caught": 0.3 },
+   "11-15": { "throws": 155, "end_zone": 0.871, "caught": 0.329 },
+   "16-20": { "throws": 224, "end_zone": 0.812, "caught": 0.321 },
+   "21-35": { "throws": 747, "end_zone": 0.399, "caught": 0.323 }
+  },
+  "HITCH/CURL": {
+   "1-5": { "throws": 106, "end_zone": 0.792, "caught": 0.594 },
+   "6-10": { "throws": 145, "end_zone": 0.379, "caught": 0.579 },
+   "11-15": { "throws": 209, "end_zone": 0.091, "caught": 0.708 },
+   "16-20": { "throws": 229, "end_zone": 0.017, "caught": 0.751 },
+   "21-35": { "throws": 1105, "end_zone": 0.009, "caught": 0.768 }
+  },
+  "IN/DIG": {
+   "1-5": { "throws": 107, "end_zone": 1.0, "caught": 0.514 },
+   "6-10": { "throws": 112, "end_zone": 0.848, "caught": 0.482 },
+   "11-15": { "throws": 121, "end_zone": 0.471, "caught": 0.504 },
+   "16-20": { "throws": 114, "end_zone": 0.158, "caught": 0.596 },
+   "21-35": { "throws": 471, "end_zone": 0.023, "caught": 0.628 }
+  },
+  "POST": {
+   "1-5": { "throws": 62, "end_zone": 0.984, "caught": 0.516 },
+   "6-10": { "throws": 88, "end_zone": 0.92, "caught": 0.5 },
+   "11-15": { "throws": 127, "end_zone": 0.819, "caught": 0.425 },
+   "16-20": { "throws": 98, "end_zone": 0.541, "caught": 0.551 },
+   "21-35": { "throws": 318, "end_zone": 0.258, "caught": 0.557 }
+  },
+  "QUICK OUT": {
+   "1-5": { "throws": 383, "end_zone": 0.52, "caught": 0.637 },
+   "6-10": { "throws": 320, "end_zone": 0.1, "caught": 0.678 },
+   "11-15": { "throws": 325, "end_zone": 0.012, "caught": 0.803 },
+   "16-20": { "throws": 353, "end_zone": 0.003, "caught": 0.768 },
+   "21-35": { "throws": 1273, "end_zone": 0.0, "caught": 0.779 }
+  },
+  "SHALLOW CROSS/DRAG": {
+   "1-5": { "throws": 173, "end_zone": 0.618, "caught": 0.595 },
+   "6-10": { "throws": 138, "end_zone": 0.239, "caught": 0.659 },
+   "11-15": { "throws": 140, "end_zone": 0.086, "caught": 0.65 },
+   "16-20": { "throws": 139, "end_zone": 0.0, "caught": 0.784 },
+   "21-35": { "throws": 467, "end_zone": 0.0, "caught": 0.771 }
+  },
+  "SLANT": {
+   "1-5": { "throws": 142, "end_zone": 0.901, "caught": 0.613 },
+   "6-10": { "throws": 148, "end_zone": 0.378, "caught": 0.554 },
+   "11-15": { "throws": 126, "end_zone": 0.063, "caught": 0.659 },
+   "16-20": { "throws": 121, "end_zone": 0.025, "caught": 0.702 },
+   "21-35": { "throws": 473, "end_zone": 0.0, "caught": 0.681 }
+  },
+  "SWING": {
+   "6-10": { "throws": 46, "end_zone": 0.022, "caught": 0.804 },
+   "11-15": { "throws": 71, "end_zone": 0.0, "caught": 0.859 },
+   "16-20": { "throws": 83, "end_zone": 0.012, "caught": 0.867 },
+   "21-35": { "throws": 315, "end_zone": 0.0, "caught": 0.835 }
+  },
+  "TEXAS/ANGLE": {
+   "21-35": { "throws": 57, "end_zone": 0.0, "caught": 0.737 }
+  },
+  "WHEEL": {
+   "11-15": { "throws": 46, "end_zone": 0.522, "caught": 0.217 },
+   "16-20": { "throws": 54, "end_zone": 0.537, "caught": 0.481 },
+   "21-35": { "throws": 102, "end_zone": 0.157, "caught": 0.422 }
+  }
+ }
+}
