@@ -1292,12 +1292,16 @@ pub fn offered(w: &mut World, him: Them, offer: &Offer, weighed: &Weighed) {
         (Weighed::Later(_), Who::Recruit(i, j)) => rival_now(w, i, j),
         _ => None,
     };
-    // A round of haggling kept (talk replies item 15).
-    super::office::deals::haggled(w, him, offer, weighed);
-    own_haggled(w, him, offer, weighed);
+    // A round of haggling kept (talk replies item 15). A pay cut is no bid
+    // for him: it sets no first number and no round of one.
+    let cut = offer.kind == DealKind::PayCut;
+    if !cut {
+        super::office::deals::haggled(w, him, offer, weighed);
+        own_haggled(w, him, offer, weighed);
+    }
     let today = w.today;
     let m = &mut w.folk.live.persona;
-    if let Some(x) = offer_money(offer) {
+    if let Some(x) = offer_money(offer).filter(|_| !cut) {
         m.anchors.retain(|a| a.day.days_to(today) < 365);
         if !m.anchors.iter().any(|a| a.with == him) {
             m.anchors.push(Anchor { with: him, day: today, money: x });
@@ -1500,6 +1504,16 @@ pub fn kind_of(w: &World, him: Them, offer: &Offer) -> DealKind {
     } else {
         DealKind::Promise
     }
+}
+
+/// Keeps a pay cut your player agreed to with what was agreed in talks, so
+/// nothing later reads it as one you made on him (`agreed_money`).
+pub fn agreed_cut(w: &mut World, id: u32, offer: &Offer) {
+    let him = Them::Player(id);
+    let day = w.today;
+    let m = &mut w.folk.live.persona;
+    m.owed.retain(|o| o.with != him);
+    m.agreed.push(Agreed { with: him, day, offer: offer.clone() });
 }
 
 /// Whether your player agreed a money deal with you in a talk since

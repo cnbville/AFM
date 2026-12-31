@@ -997,6 +997,16 @@ pub(crate) fn development_choice(w: &World, args: &Value) -> Result<bool, String
     }
 }
 
+/// How your first month in a new college job plays (`folk::calm`): Calm
+/// unless you chose Full.
+pub(crate) fn pace_choice(args: &Value) -> Result<afm_engine::world::folk::calm::Pace, String> {
+    use afm_engine::world::folk::calm::Pace;
+    match args.get("pace") {
+        None | Some(Value::Null) => Ok(Pace::Calm),
+        Some(v) => v.as_str().and_then(Pace::from_name).ok_or_else(|| "Unknown first month option.".into()),
+    }
+}
+
 pub(crate) fn development_at_start(w: &mut World, open: bool) {
     if open {
         w.start_open_development();
@@ -1034,6 +1044,7 @@ pub fn start(w: &mut World, args: &Value) -> Result<(), String> {
     }
     starts_today(w, args.get("job").unwrap_or(&Value::Null))?;
     let open = development_choice(w, args)?;
+    let pace = pace_choice(args)?;
     let you = you_from(w, args)?;
     let t = crate::views::TeamRef::from_args(w, args.get("job").unwrap_or(&Value::Null))?;
     let job = match t {
@@ -1045,6 +1056,7 @@ pub fn start(w: &mut World, args: &Value) -> Result<(), String> {
     let seed = career_seed(args);
     w.start_career(&you, job, seed);
     development_at_start(w, open);
+    afm_engine::world::folk::calm::set(w, pace);
     let (own, stops) = crate::lane_frontoffice::setup::own_school_and_stops(w, args);
     road_ties(w, args, own, &stops);
     Ok(())

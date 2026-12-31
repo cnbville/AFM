@@ -1500,6 +1500,9 @@ fn ahead(w: &World, t: TeamRef, lv: Lv, games: &[MyGame], ys: &mut Years) -> Vec
             _ => {}
         }
     }
+    if let Some(d) = afm_engine::world::folk::captain::next_naming(w) {
+        dates.push((d, "The team names its captains".into(), String::new(), None));
+    }
     dates.retain(|x| x.0 >= today);
     out.extend(dates);
     out.sort_by_key(|x| x.0);

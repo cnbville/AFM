@@ -14,6 +14,15 @@
 //! starts) stays with that word and lands the same way, and a line that
 //! says both brings one card (`wrap::own_answer` tells them apart).
 //!
+//! A player, a recruit, his family or a caller waits on an answer the same
+//! way (2026-12-31, the same cause): a star who wants the ball, a signee who
+//! asks out of his signing, a broken rule or an arrest, a captain's place,
+//! an announcement call, an offer to a family on campus, a call about a player, where a relationship is
+//! going. In those meetings every pick is an answer (`every`), so a new
+//! ruling or a new name on the captain's list is on the card with no row
+//! here. A parent's call and the parents' meeting aren't: their picks are
+//! things you say, and a typed line already counts as said.
+//!
 //! Which meetings and answers are listed is Claude's call, proposed, not
 //! confirmed.
 
@@ -47,25 +56,58 @@ const CALLS: [(Kind, &[u32]); 12] = [
     // The staff's calls on the roster: tell the men it is moving on from,
     // trim to the limit.
     (Kind::StaffReport, &[42, 44]),
-    // A hurt man who wants another doctor: your own doctors make the call.
-    (Kind::SecondOpinion, &[701]),
     // The veterans' rookie rituals.
     (Kind::Ritual, &[600, 601, 602]),
+    // A date: call it off tonight, or end it. The rest is how the night goes.
+    (Kind::Date, &[864, 865]),
 ];
+
+/// The meetings where every pick is an answer someone waits on from you: a
+/// star's ask, a signee who wants out, a ruling on a broken rule or an
+/// arrest, a captain's place, a hurt man who wants another doctor, a call
+/// about a player or a favour, a recruit telling you where he's going, and
+/// someone you met or are seeing who waits on a yes or a no.
+fn every(s: &Scene) -> bool {
+    use crate::world::folk::dating;
+    use crate::world::ground::scenes;
+    match s.kind {
+        Kind::StarPower
+        | Kind::SigneeRelease
+        | Kind::Discipline
+        | Kind::Captains
+        | Kind::SecondOpinion
+        | Kind::Backchannel
+        | Kind::ReachOut => true,
+        Kind::Ground => scenes::kind_of(s) == Some(scenes::Kind::Announcement),
+        Kind::Date => matches!(s.b, dating::MEET | dating::ASKS),
+        _ => false,
+    }
+}
 
 /// The meeting's own answers your line can give now, in the meeting's order:
 /// only ones it still offers.
 pub fn listed(s: &Scene) -> Vec<&Pick> {
     let codes = CALLS.iter().find(|x| x.0 == s.kind).map_or(&[][..], |x| x.1);
-    s.picks.iter().filter(|p| !s.done && codes.contains(&p.code)).collect()
+    let all = every(s);
+    s.picks.iter().filter(|p| !s.done && (all || codes.contains(&p.code) || on_the_spot(s, p))).collect()
+}
+
+/// A scholarship offer on the spot to a family on your campus: the
+/// ear's own word for an offer reaches nobody there, since the talk is with
+/// the parents, so said in words it was talk only.
+pub fn on_the_spot(s: &Scene, p: &Pick) -> bool {
+    s.kind == Kind::Ground && p.mv == "Offer"
 }
 
 /// The answer the ear named: by its tag on the card (a1, a2...), or by its
-/// own words when the ear gave those (`said`: the act's words).
+/// own words when the ear gave those (`said`: the act's words). A tag with
+/// its words (a2: "Rest him") goes by the tag.
 pub fn named<'a>(s: &'a Scene, value: &str, said: &str) -> Option<&'a Pick> {
     let on = listed(s);
     let tag = value.trim().trim_start_matches(['a', 'A']);
-    if let Ok(n) = tag.parse::<usize>() {
+    let digits = tag.chars().take_while(char::is_ascii_digit).count();
+    let tagged = tag[digits..].trim_start().chars().next().is_none_or(|c| ":.)\"".contains(c));
+    if let Some(n) = tag[..digits].parse::<usize>().ok().filter(|_| tagged) {
         return on.get(n.checked_sub(1)?).copied();
     }
     let plain = |x: &str| {
@@ -82,5 +124,5 @@ pub fn named<'a>(s: &'a Scene, value: &str, said: &str) -> Option<&'a Pick> {
 
 /// An answer's words as you'd say them, with no quotes or full stop.
 pub fn words(p: &Pick) -> String {
-    crate::world::folk::plain(&p.label).trim_matches(['"', '.', ' ']).to_string()
+    crate::world::folk::plain(&p.label).replace('"', "").trim_matches(['.', ' ']).to_string()
 }

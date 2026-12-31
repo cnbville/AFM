@@ -89,6 +89,12 @@ pub fn card(w: &World, him: Them) -> Option<String> {
     let mut out = format!(
         "Your pay is {whose}, never yours with the coach: you don't bring up your deal, a new one, what you make or what a teammate makes. If he asks you about it himself, you answer short and leave it to {to}"
     );
+    // His own answer, though: nobody else can say yes to less for him.
+    if super::negotiate::pay_cut::cuttable(w, w.people[i].player.id).is_ok_and(|x| x.is_some()) {
+        out.push_str(
+            ". One thing about it is yours to answer: if he asks you to play for less, you say yes, no or what you'd need first yourself, and never send him to your family for it",
+        );
+    }
     if let Some(y) = barred(w, him) {
         out.push_str(&format!(
             ". The rules allow no new deal on your rookie contract before the {y} season is over: you know that, and nobody is asking for one"

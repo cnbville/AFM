@@ -1429,10 +1429,7 @@ pub fn flagged_worries(w: &World, id: u32) -> Vec<usize> {
         .iter()
         .enumerate()
         .filter(|(_, t)| t.seen)
-        .filter_map(|(k, t)| {
-            let depth = if super::file::trait_good_high(k) { 8.0 - t.centre } else { t.centre - 12.0 };
-            (depth > 0.0).then_some((depth, k))
-        })
+        .filter_map(|(k, t)| super::file::worry_depth(k, t.centre).map(|d| (d, k)))
         .collect();
     v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.into_iter().take(WORRIES).map(|x| x.1).collect()
@@ -2600,7 +2597,6 @@ pub fn stay_or_go(w: &mut World, id: u32, say: u8) -> Result<String, String> {
     w.scouting.own.talks.push((id, year, say));
     // A plan made after the committee's grades is weighed again now.
     let factor = talk_factor(w, i, say);
-    let open = w.open_development();
     let p = &mut w.people[i];
     let name = p.name.clone();
     if let Some(plan) = p.cal.declare_plan {
@@ -2611,9 +2607,7 @@ pub fn stay_or_go(w: &mut World, id: u32, say: u8) -> Result<String, String> {
         };
         if flip {
             p.cal.declare_plan = Some(!plan);
-            if open {
-                p.cal.declare_why = Some(crate::world::early_entry::Why::Word.code());
-            }
+            p.cal.declare_why = Some(crate::world::early_entry::Why::Word.code());
         }
     }
     Ok(match say {

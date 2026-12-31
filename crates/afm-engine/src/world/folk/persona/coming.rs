@@ -228,6 +228,7 @@ pub fn comes(w: &World) -> Vec<Approach> {
             if !matches!(p.stage, crate::world::Stage::HighSchool)
                 || !p.cal.offers.contains(&prog)
                 || p.cal.commit.is_some()
+                || p.cal.signed.is_some()
                 || !reach::calls_open(p.class_of, w.today)
             {
                 continue;
@@ -295,6 +296,10 @@ fn sour_on_pay(w: &World, i: usize) -> bool {
 /// (and a player's mood). Asked through his agent or his family about his
 /// pay, it is still the player you left waiting.
 pub fn ignored(w: &mut World, a: &Approach) {
+    // In your first month nobody holds it against you (`calm::waits`).
+    if crate::world::folk::calm::waits(w) {
+        return;
+    }
     let who = match a.why {
         Come::Pay | Come::TradeRequest => Them::Player(a.about),
         _ => a.who,
@@ -555,7 +560,7 @@ pub(crate) fn day(w: &mut World) {
         if b.scene != 0 {
             // Its meeting ended: held by you, or handed on (`handed` paid).
             match w.folk.scenes.iter().find(|s| s.id == b.scene) {
-                Some(s) if s.done => b.done = Some((today, s.handed.is_none())),
+                Some(s) if s.done => b.done = Some((today, s.handed.is_none() || s.with_staff)),
                 Some(_) => {}
                 None => b.done = Some((today, true)),
             }
@@ -568,8 +573,11 @@ pub(crate) fn day(w: &mut World) {
         None => true,
     });
     let mut left = Vec::new();
+    // A week of waiting counts from the end of a calm first month.
+    let from = crate::world::folk::calm::counts_from(w);
     for b in book.iter_mut() {
-        if b.done.is_none() && b.scene == 0 && !b.urgent && answerable(w, b) && b.since.days_to(today) >= WAIT_DAYS {
+        let since = from.map_or(b.since, |f| b.since.max(f));
+        if b.done.is_none() && b.scene == 0 && !b.urgent && answerable(w, b) && since.days_to(today) >= WAIT_DAYS {
             // His pay stays on your list: only you answer it. Left again,
             // it costs again as often as a man who asks anew would.
             if b.why == Come::Pay {
@@ -585,6 +593,7 @@ pub(crate) fn day(w: &mut World) {
     }
     // Asks new today, and ones that turned urgent with no meeting yet.
     let mut fresh = Vec::new();
+    let mut theirs = Vec::new();
     for a in &list {
         match book.iter_mut().find(|b| b.is(a)) {
             Some(b) => {
@@ -606,6 +615,8 @@ pub(crate) fn day(w: &mut World) {
                 });
                 if a.urgent {
                     fresh.push(a.clone());
+                } else if crate::world::folk::calm::takes(w, a) {
+                    theirs.push(a.clone());
                 }
             }
         }
@@ -613,6 +624,18 @@ pub(crate) fn day(w: &mut World) {
     w.folk.live.persona.asked = book;
     for a in &left {
         ignored(w, a);
+    }
+    // In your calm first month your staff answers what can wait (`calm`).
+    for a in &theirs {
+        if open_with(w, a).is_some() {
+            continue;
+        }
+        let Some(id) = crate::world::folk::calm::answers(w, a) else { continue };
+        // Money comes back to you one man at a time, over the month after.
+        let back = today.add((a.about % crate::world::folk::calm::MONTH as u32) as i32);
+        if let Some(b) = w.folk.live.persona.asked.iter_mut().find(|b| b.is(a)) {
+            if id == 0 { b.done = Some((back, true)) } else { b.scene = id }
+        }
     }
     for a in &fresh {
         // A meeting with him you held in the last days (the portal talk he
@@ -720,13 +743,18 @@ fn set_wait(w: &World, s: &Scene) -> Wait {
 /// Who still waits on you today: `comes`, less the asks you've heard or
 /// left (they come back when they ask again). The Inbox's list and count.
 pub fn waiting(w: &World) -> Vec<(Approach, Wait)> {
+    // What your staff has in your calm first month doesn't wait on you.
+    let staffs = |k: &Wait| match *k {
+        Wait::Set { scene, .. } => w.folk.scenes.iter().any(|s| s.id == scene && s.with_staff),
+        _ => false,
+    };
     comes(w)
         .into_iter()
         .map(|a| {
             let k = wait(w, &a);
             (a, k)
         })
-        .filter(|(_, k)| k.open())
+        .filter(|(_, k)| k.open() && !staffs(k))
         .collect()
 }
 
@@ -803,8 +831,13 @@ pub(crate) fn handed(w: &mut World, s: &mut Scene) {
     let Some(b) = w.folk.live.persona.asked.iter_mut().find(|b| b.scene == s.id && b.done.is_none()) else {
         return;
     };
-    b.done = Some((today, false));
+    // The man your staff had it for in your calm first month has his
+    // answer; anyone else was left waiting.
+    b.done = Some((today, s.with_staff));
     let a = b.approach();
     ignored(w, &a);
+    if crate::world::folk::calm::waits(w) {
+        return;
+    }
     s.outcome.push("He asked for you, not your staff. He'll remember it.".into());
 }
