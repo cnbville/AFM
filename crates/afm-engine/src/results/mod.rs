@@ -1105,7 +1105,8 @@ pub fn reps(
     if snaps == 0 || p.position.is_specialist() {
         return 0.0;
     }
-    let d = snap_share(snaps, level, weight);
+    let own = if p.learning.is_some() { crate::open_learning::own_job(p.position) } else { 1.0 };
+    let d = snap_share(snaps, level, weight) * own;
     let gained = crate::training::reps_land(p, l.reps as f64, d, focus);
     l.reps += d as f32;
     gained
