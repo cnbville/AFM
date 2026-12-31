@@ -8554,3 +8554,53 @@ The level's own numbers were held with what every passer shares: when he gives i
 - High school passers are sacked 1.8 times a team game, real 1.1, as before.
 
 **Tests:** `qb_pocket` in `crates/afm-tools-tests/tests/ab_direction.rs`. **Tool:** `ab_check qb_pocket <nfl|fbs|hs>`. **Real numbers:** `data/real-world/scripts/sack_avoiders.py`.
+
+## High school teams run the ball (2026-12-31)
+
+The question: high school passers were sacked 1.8 times a team game, real 1.08. Every size below is proposed, not confirmed.
+
+**What the 1.08 counted.** On MaxPreps a sack is only on the defense's sheet, and the read (`hs_games.json`) took an empty box as no sacks. One school in five types in no defense at all. The same seeded teams read again, with how much of each defense was kept (`data/real-world/hs_sacks.json`):
+
+| The defense opposite | Team games | Sacked a game | 95% | Of throws and sacks |
+|---|---|---|---|---|
+| Every line | 227 | 1.13 | 0.90 to 1.38 | 5.8% |
+| Typed in nothing | 48 | 0.00 | | |
+| Tackles on 7 plays in 10 or more | 173 | 1.49 | 1.20 to 1.80 | 7.5% |
+| Tackles on 9 in 10, losses kept | 160 | **1.59** | 1.28 to 1.93 | 7.9% |
+
+So the rush was never twice too good: the engine's passers went down on 7.2% of throws and sacks. They threw too often.
+
+**The cause.** High school coaches called from the college pass table, since there is no high school play-by-play to build one from. Counted as MaxPreps counts them, 41.9% of plays were passes, real 36.3%.
+
+**The fix.**
+
+- `SCHOOL_LEAN` (`game/tables.rs`): a high school coach's odds of a pass sit 0.4 (log odds) under the college table's on every down, distance, score and clock. The defense's guess, the groups on the field and the film read the same table, so everybody expects the same game.
+- `guide::usual_pass`: a high school caller's own habit is 41% called passes, where it was college's 50%, so a head coach's run or pass guideline and the Identity screen measure from the right place. AI high school head coaches may ask for up to 74% runs (`most_run`; 65% before).
+- `Memory::prepare`: a high school defense starts its week expecting a high school offense, not the NFL's 58% passes.
+
+**Whole games** (12 test leagues of 1,000 games, `docs/engine-baseline.md`; the same seeds):
+
+| A team game | Before | Now | Real | Winners now | Real | Losers now | Real |
+|---|---|---|---|---|---|---|---|
+| Passes, of all plays | 41.9% | 36.2% | 36.3% | 32.6% | 32.6% | 39.9% | 40.0% |
+| Passes | 22.1 | 18.6 | 16.6 | | | | |
+| Sacked | 1.79 | 1.51 | 1.59 | 0.85 | 1.10 | 2.17 | 2.06 |
+| Plays | 51.9 | 50.6 | 45.8 | 52.1 | 46.0 | 50.9 | 45.7 |
+| Yards a carry, sacks in | 5.47 | 5.60 | 5.99 | 6.71 | 7.49 | 4.33 | 4.30 |
+| Points | 24.5 | 23.4 | 25.2 | 33.2 | 39.4 | 13.6 | 13.4 |
+
+- One lean lands the winners' and the losers' share both, which it wasn't fitted to.
+- **It costs 1.1 points a game**: fewer passes stop the clock less, so there are 0.4 fewer drives, and points a drive hold (2.59 to 2.57). The losers now score what real ones do. What is missing is the winners', who don't pull away as real ones do.
+- The NFL, FBS and FCS play every game the same (the same games on both builds, every number equal).
+
+**Tried and not built.** Going for it more on fourth down (points a game moved 0.1 at most).
+
+**Fitted again:** high school's expected pass model (`XPASS`) and what the usual high school man does on the field (`job_mix.csv`; `AFM_LEVEL=HS job_mix fit` reads one level and keeps the others).
+
+**Left.**
+
+- High school winners score 33 points a game, real 39: 0.64 points a play against 0.86.
+- A tenth too many plays, half again as many punts and about three times the field goals tried.
+- Picks on 2.6% of high school passes, MaxPreps 3.9%.
+
+**Tests:** `college_third_down`. **Real numbers:** `data/real-world/scripts/hs_sacks.py`.
