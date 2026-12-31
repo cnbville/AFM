@@ -384,7 +384,7 @@ fn grows(p: &Player, key: Attr) -> bool {
     }
     let t = &p.train;
     growth_age_factor(t.development_age(), key.profile().growth_window) > 0.01
-        && !declines(t.position(), p.longevity, key, t.year.age as f64, p.learning.is_some())
+        && !declines(t.position(), crate::lasting::years(p), key, t.year.age as f64, p.learning.is_some())
 }
 
 /// A cheap normal draw (four uniforms), for the many small installments.

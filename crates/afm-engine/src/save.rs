@@ -15,7 +15,8 @@
 //! Format 2 (update 3, faster saves): then a table of parts, a
 //! little-endian u32 count and per part 32 bytes (an 8-byte name, the item
 //! count, the offset in the file and the length, each a little-endian u64),
-//! then the parts, each its own zstd level 3 stream of named MessagePack:
+//! then the parts, each its own zstd level 3 stream of named MessagePack
+//! with a check sum at its end (`packer`):
 //! - `rest`: the world without the lists below (written empty);
 //! - `alumni`, `news`: those lists whole;
 //! - `seasons`: the stat book's player seasons, in pieces;
@@ -311,11 +312,11 @@ pub fn write_world(
             Box::new(move || {
                 race.work(|i| {
                     if i == REST {
-                        let mut z = zstd::Encoder::new(BufWriter::with_capacity(BUFFER, &rest.file), LEVEL)?;
+                        let mut z = packer(BufWriter::with_capacity(BUFFER, &rest.file))?;
                         encode(i, &mut z)?;
                         return z.finish()?.flush();
                     }
-                    let mut z = zstd::Encoder::new(Vec::new(), LEVEL)?;
+                    let mut z = packer(Vec::new())?;
                     encode(i, &mut z)?;
                     tx.send((i, z.finish()?)).map_err(|_| std::io::Error::other("the save's writer stopped"))
                 })
@@ -352,6 +353,15 @@ pub fn write_world(
     file.seek(SeekFrom::Start(table_at))?;
     file.write_all(&table)?;
     file.flush()
+}
+
+/// One part's zstd stream, with a check sum of what it holds at its end: a
+/// damaged stretch often still unpacks, into other names and numbers, and
+/// only the sum tells (`ended`).
+fn packer<W: Write>(to: W) -> std::io::Result<zstd::Encoder<'static, W>> {
+    let mut z = zstd::Encoder::new(to, LEVEL)?;
+    z.include_checksum(true)?;
+    Ok(z)
 }
 
 /// A file that lives only while a save is written, beside it.
@@ -567,6 +577,7 @@ fn tried<T: DeserializeOwned, L: AsRef<[T]> + ?Sized>(
     }
     let mut de = rmp_serde::Deserializer::new(r);
     let n = de.deserialize_seq(Each::<T>(std::marker::PhantomData)).map_err(std::io::Error::other)?;
+    ended(de.into_inner())?;
     if n == count { Ok(()) } else { Err(bad("a list's length")) }
 }
 
@@ -623,7 +634,16 @@ pub(crate) fn from_bytes<T: DeserializeOwned>(b: &[u8]) -> Result<T, rmp_serde::
 }
 
 fn unpack<T: DeserializeOwned>(path: &Path, p: &Part) -> std::io::Result<T> {
-    rmp_serde::decode::from_read(open_part(path, p)?).map_err(std::io::Error::other)
+    let mut de = rmp_serde::Deserializer::new(open_part(path, p)?);
+    let x = T::deserialize(&mut de).map_err(std::io::Error::other)?;
+    ended(de.into_inner())?;
+    Ok(x)
+}
+
+/// A part read to its last byte, where zstd holds its check sum against what
+/// came out (`packer`; a file from before 31 December 2026 has none).
+fn ended(mut r: impl Read) -> std::io::Result<()> {
+    if r.read(&mut [0])? == 0 { Ok(()) } else { Err(bad("a part longer than what it holds")) }
 }
 
 /// Where every part of a format 2 file is, with one each of the parts there
@@ -748,7 +768,8 @@ impl<'a, T> Fill<'a, T> {
         T: DeserializeOwned,
     {
         let mut de = rmp_serde::Deserializer::new(r);
-        DeserializeSeed::deserialize(&mut *self, &mut de).map_err(std::io::Error::other)
+        DeserializeSeed::deserialize(&mut *self, &mut de).map_err(std::io::Error::other)?;
+        ended(de.into_inner())
     }
 }
 
