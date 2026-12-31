@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1531", date: "31 Dec", title: "Real speed in the open field, real screens",
+    notes: [
+      "Long runs, kick returns and screens now play like real ones: nobody runs a track sprint in full pads, so angles, blocks and pursuit decide the big play.",
+      "Ball carriers and the men chasing them reach real NFL game speeds. A runner with a defender on him slows and fights for yards, and with open grass he still pulls away.",
+      "Defenders who read the play well close faster, so smart linebackers and safeties matter more in the open field.",
+      "On a screen the ball hangs, the rush turns around and chases, and your back follows his blockers. It is a good call at the right moment, no longer free yards.",
+      "Jet sweeps and tosses take as long to get outside as real ones, and a fast receiver is worth more on a jet.",
+      "A pick or a fumble can go the whole 100 yards again: plays used to be whistled dead before a man could get there.",
+    ],
+  },
+  {
     v: "0.2.1530", date: "31 Dec", title: "Gen 2: clubs stop drifting to three safeties, and undrafted rookies earn every place and 2 more",
     notes: [
       "In Open development careers, NFL teams hold on to good veterans the way real teams do.",

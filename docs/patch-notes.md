@@ -8,6 +8,17 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1531 (31 Dec, shipped): real speed in the open field, real screens (PR #1768)
+**TLDR:** Long runs, kick returns and screens now play like real ones: nobody runs a track sprint in full pads, so angles, blocks and pursuit decide the big play.
+- Ball carriers and the men chasing them reach real NFL game speeds. A runner with a defender on him slows and fights for yards, and with open grass he still pulls away. (PR #1768)
+- Defenders who read the play well close faster, so smart linebackers and safeties matter more in the open field. (PR #1768)
+- On a screen the ball hangs, the rush turns around and chases, and your back follows his blockers. It is a good call at the right moment, no longer free yards. (PR #1768)
+- Jet sweeps and tosses take as long to get outside as real ones, and a fast receiver is worth more on a jet. (PR #1768)
+- A pick or a fumble can go the whole 100 yards again: plays used to be whistled dead before a man could get there. (PR #1768)
+- Coaches on every team know what each call is really worth and call it that way. (PR #1768)
+- Value tables measured again: FBS, FCS, NFL, HS on engine 20fd81b [skip ci]
+- Look at: a long run, a kick return or a screen in the 2D view. (PR #1768)
+
 ## 0.2.1530 (31 Dec, shipped): open careers: clubs keep their veteran starters (PR #1791), keep your plan until a suspension starts (PR #1805), gen 2: clubs stop drifting to three safeties, and undrafted rookies earn every place (PR #1797)
 **TLDR:** 3 changes ship together. In Open development careers, NFL teams hold on to good veterans the way real teams do. A suspension now starts on the day of the first game you miss, so the week before it is still yours. Plus 1 more below.
 - Open careers: clubs keep their veteran starters (PR #1791): In Open development careers, NFL teams hold on to good veterans the way real teams do.
