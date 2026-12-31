@@ -472,6 +472,9 @@ pub(crate) fn monday(w: &mut World, d: Date) {
     // Your team first: its real plan, its battles, its notes.
     super::word::monday(w, d);
     w.training.skips.turn(d);
+    // Who is in summer school this week: class takes hours from his own work.
+    crate::world::classes::summer_school(w, d);
+    let study = super::study::Study::read(w, d);
     let seat_people = crate::world::clock::timed("training seat", || super::seat::week(w, d, &frames));
     // The week's games by team.
     let next = |x: Date| x >= d && x < d.add(7);
@@ -900,6 +903,11 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             }
             // A run of poor prep slows the season's growth (TR40).
             super::prep::slow(&p.player.train, &mut s);
+            // Summer classes take hours from his own work (`study`); in an
+            // open career they are in his hours (`hours::read`).
+            if !open {
+                study.charge(p, programs, &mut s);
+            }
             if let Some((pair, instruction, makeup)) = assignment {
                 let days = super::instruction::Days {
                     passed: b,
@@ -919,6 +927,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                             spot: spots[i],
                             home,
                             sport: sport.is_some(),
+                            study: study.of(p, programs),
                             ..Default::default()
                         },
                     )

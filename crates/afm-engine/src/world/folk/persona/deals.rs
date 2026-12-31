@@ -1441,18 +1441,18 @@ pub fn agree(w: &mut World, deals: &Deals, him: Them, offer: &Offer) -> Agreemen
             _ => out.left.push(g.clone()),
         }
     }
-    if let Some(to @ talks::PromiseTo::Player(_)) = to
+    if let Some(talks::PromiseTo::Player(id)) = to
         && matches!(whom, Who::Own(_) | Who::Pro(_, true))
     {
         // A season term (an incentive's, a clause's) is never a promise:
         // it rides on the deal its facet lane signs.
         out.left_terms.extend(offer.terms.iter().filter(|u| u.season).copied());
         for u in offer.terms.iter().filter(|u| !u.shown_only() && !u.season) {
-            talks::promise(w, to, PromiseKind::Usage, 0);
-            let k = w.folk.promises.len() - 1;
-            hangs(w, k);
-            let t = Terms { usage: Some(*u), ..w.folk.promises[k].terms };
-            talks::set_terms(w, k, t);
+            let mut t = Terms { usage: Some(*u), ..Terms::default() };
+            if his_work {
+                (t.cond, t.fair) = (crate::world::folk::promise::Cond::Work, 1);
+            }
+            let k = talks::promise_usage(w, id, t);
             out.promised.push(k as u32);
             out.done.push(format!("You promised {name} {}.", u.words()));
         }

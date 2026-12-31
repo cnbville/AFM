@@ -379,6 +379,7 @@ mod staff_trust;
 mod stale_games;
 mod standing;
 mod standing_calls;
+mod star_word;
 mod state_share;
 mod stay_read;
 mod stay_seen;

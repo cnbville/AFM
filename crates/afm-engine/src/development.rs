@@ -595,6 +595,13 @@ pub fn frame_from(position: crate::positions::Position, potential: f64, age: f64
     crate::athlete::frame_behind(position, potential, left, adult)
 }
 
+/// A standard career's yearly rate by how he works: three quarters of the usual
+/// man's come with the team's year, the rest is what he puts in himself, by
+/// his work ethic. `own` is his own hours beside his usual ones.
+pub(crate) fn own_work(work_ethic: f64, own: f64) -> f64 {
+    0.75 + work_ethic * 0.025 * own
+}
+
 /// The share of the way to `weight_room_room` a year closes: a third in
 /// college and the pros and half in high school, where the best boys are
 /// near their college weight by their senior year (ESPN 300, class of 2026:
@@ -1718,7 +1725,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     // How much of coaching sticks, a close bond with his teacher adding up
     // to 3 points of coachability (coach and player bonds, question 4).
     let coachability_lean = 0.6 + (takes + ctx.bond.clamp(0.0, 3.0)) * 0.04;
-    let work_mult = 0.75 + personality.work_ethic * 0.025;
+    let work_mult = own_work(personality.work_ethic, 1.0);
     let snaps_mult =
         ctx.snaps.map_or(playing_time_growth(pt), snaps_growth) * (0.7 + 0.3 * snaps_factor) * level_growth(ctx.level);
     let hs = ctx.level == Level::HS;

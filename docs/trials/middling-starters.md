@@ -70,6 +70,21 @@ World 431 played on day by day from 1 January 2026 to opening day 2027, NFL game
 
 So the second spring no longer falls behind the first by much, and nobody pays for it: the stars sign as fast, the top five at each position earn what they did, and clubs carry no more dead money. They need half as many restructures, because they no longer overpay the middle.
 
+## Four springs on two more worlds
+
+Worlds 421 and 651 played on to opening day 2029 with the fix, NFL games on the engine. Beside them the same worlds without it (NFL games on the stand-in). Men graded 72 to 80 with a club by the draft, of 100:
+
+| | 2026 | 2027 | 2028 | 2029 |
+| --- | --- | --- | --- | --- |
+| 421 | 61 to 85 | 41 to 78 | 15 to 82 | 16 to 64 |
+| 651 | 71 to 81 | 37 to 86 | 17 to 82 | 9 to 76 |
+
+Without the fix it kept getting worse: 4 of 100 in 2031. With it the market clears every spring. Starters (60% of the snaps) by the draft: 81, 80, 89 and 66 in 421, 87, 85, 75 and 74 in 651 (real 78). Every starter graded 80 or more had a club by the draft.
+
+First-round quarterbacks: 2.8 a year with the fix, 3.6 without. Clubs' yearly prices on opening day stay at 101 to 114% of the cap and dead money at 10 to 15%, so nothing builds up.
+
+**Not measured:** points a game with the fix. The runs hit GitHub's time limit in the last season, before that line prints.
+
 ## What's left
 
 - **Clubs keep too many of their own starters before the market opens**: 53 to 67 of 100 here, about 37 in real life (medium). It was so before this fix.

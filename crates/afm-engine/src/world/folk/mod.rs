@@ -84,6 +84,7 @@ pub mod season_mood;
 pub mod seen;
 pub mod staffing;
 pub mod standing;
+mod star;
 pub mod takeover;
 pub mod talk_points;
 pub mod talks;
