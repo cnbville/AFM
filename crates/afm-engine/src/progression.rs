@@ -363,11 +363,13 @@ impl Drift {
 
 thread_local! {
     /// Set while the drift is fitted: the split ceiling is off for the
-    /// fitting boys (no draw, no closing), so the fit never reads itself.
+    /// fitting boys (no draw, no closing), so the fit never reads itself. So
+    /// is a pro's own year (`development::pro_year`): it says how he differs
+    /// from the usual pro, and the drift is the usual man's.
     static FITTING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-fn fitting() -> bool {
+pub(crate) fn fitting() -> bool {
     FITTING.with(|f| f.get())
 }
 

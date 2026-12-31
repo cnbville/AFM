@@ -1821,7 +1821,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         }
     }
     let mut clicked = false;
-    if ctx.level == Level::NFL && !open && ctx.trouble.is_none() {
+    if ctx.level == Level::NFL && !open && ctx.trouble.is_none() && !crate::progression::fitting() {
         let year = pro_year(player, ctx, takes, situation);
         why.pro_own = year.own;
         why.pro_luck = year.luck;
