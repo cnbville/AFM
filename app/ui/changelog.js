@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1525", date: "31 Dec", title: "Let build, injuries and habits decide who lasts",
+    notes: [
+      "You can now see who will last. A player's build, his injuries and how he looks after himself help decide how long his body holds up, so a future iron man can be spotted early.",
+      "A new card on the player page, \"How long he'll last\", tells you what your doctors, your strength coach, his record and his build say.",
+      "Players who take care of their bodies hold up longer. It takes years to show.",
+      "Every season lost to injury since high school takes something off a man's last seasons.",
+      "Heavy men for their position tend to fade sooner, light ones later. Luck still decides the biggest part.",
+      "A prospect's medical notes now mention his build and his habits when they stand out.",
+    ],
+  },
+  {
     v: "0.2.1524", date: "31 Dec", title: "Gen 2: extra work counts most in the first two college years, so more juniors go in round one and 1 more",
     notes: [
       "Agents now quote believable money when they turn down a pay cut.",
