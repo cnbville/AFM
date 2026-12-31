@@ -17,7 +17,7 @@ use afm_engine::training::room::{self, Mover};
 use afm_engine::world::World;
 use afm_engine::world::charts::pair_chemistry;
 use afm_engine::world::folk::ties::Kind;
-use afm_engine::world::folk::{Team, life, rules, season_mood, takeover, talks, ties};
+use afm_engine::world::folk::{Team, captain, life, rules, season_mood, takeover, talks, ties};
 use afm_engine::world::people::Why;
 use afm_engine::world::stay_seen::Seer;
 use serde_json::{Value, json};
@@ -94,6 +94,9 @@ pub fn board(w: &World) -> Reply {
     }
     let on: HashMap<u32, usize> = roster.iter().map(|&i| (w.people[i].player.id, i)).collect();
     let captains: HashSet<usize> = takeover::captains_of(w, team).into_iter().collect();
+    // Who is a captain by a vote or a pick: a man leading a room that has
+    // none is no captain on a card.
+    let named: HashSet<usize> = captains.iter().copied().filter(|&i| captain::is_captain(w, team, i)).collect();
     let council = &w.folk.rules.council;
     // Your staff's read of who might leave (sanity check J1): what they think
     // is on a man's mind never reads his lean itself.
@@ -210,7 +213,7 @@ pub fn board(w: &World) -> Reply {
     // Snaps this season.
     let snaps = snap_shares(w);
     let nodes: Vec<Value> =
-        pick.iter().map(|&i| node(w, i, &on, &captains, &starter, &say, &friction, &snaps, &seer)).collect();
+        pick.iter().map(|&i| node(w, i, &on, &named, &starter, &say, &friction, &snaps, &seer)).collect();
 
     // Chemistry: how well each unit's starters know each other (none kept
     // in another league).
@@ -301,7 +304,7 @@ pub fn board(w: &World) -> Reply {
                 "cls": views::class_text(w, p),
                 "m": mood_step(p.mood),
                 "say": say[&i],
-                "cap": captains.contains(&i),
+                "cap": named.contains(&i),
                 "council": council.contains(&id),
                 "starter": starter.contains(&i),
                 "friends": friends_here(w, id, &on),
@@ -694,7 +697,7 @@ fn node(
     w: &World,
     i: usize,
     on: &HashMap<u32, usize>,
-    captains: &HashSet<usize>,
+    named: &HashSet<usize>,
     starter: &HashSet<usize>,
     say: &HashMap<usize, u8>,
     friction: &[Friction],
@@ -722,7 +725,8 @@ fn node(
     };
     // Why: the dated reasons first, then what anyone can see.
     let mut why: Vec<(bool, String)> = reasons.iter().take(3).map(|x| (x.2 > 0.0, upper_first(&x.1))).collect();
-    if captains.contains(&i) {
+    let cap = named.contains(&i);
+    if cap {
         why.push((true, "A captain: the room listens to him".into()));
     }
     if starter.contains(&i) {
@@ -792,7 +796,7 @@ fn node(
         "m": m,
         "mood": MOOD[m as usize - 1],
         "trend": trend,
-        "cap": captains.contains(&i),
+        "cap": cap,
         "starter": starter.contains(&i),
         "cells": [
             snaps_cell(w, i, snaps),

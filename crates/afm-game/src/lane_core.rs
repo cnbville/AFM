@@ -11,6 +11,7 @@
 //! file the morning's mail.
 
 pub mod asking;
+pub mod calm;
 pub mod desk;
 pub mod first_week;
 pub mod for_you;
@@ -27,6 +28,7 @@ pub mod people;
 mod player_money;
 pub(crate) mod prizes;
 pub mod sky;
+pub mod staff_note;
 pub mod tables;
 pub mod team_page;
 pub mod team_page_hs;
@@ -70,6 +72,9 @@ pub fn file_days(w: &mut World) {
         }
         crate::lane_find::after_days(w, b);
     }
+    // Your calm first month, once everyone has written: what asks nothing of
+    // you is one note a day.
+    staff_note::fold(w);
 }
 
 fn id_arg(args: &Value) -> Result<u64, String> {
@@ -225,6 +230,11 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             w.set_no_fire(args.get("on").and_then(Value::as_bool).unwrap_or(false));
             Ok(no_fire(w))
         }
+        // Your first month in a college job (`folk::calm`): the switch in
+        // Settings, and your answer to the page of the men who may leave.
+        "calm" => Ok(calm::read(w)),
+        "calm_set" => calm::set(w, args),
+        "calm_leavers" => calm::leavers(w, args),
         // Sandbox mode (Settings, a test switch): on or off, one switch,
         // and the jump to a date.
         "sandbox" => Ok(sandbox(w)),

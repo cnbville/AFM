@@ -145,6 +145,17 @@ fn two_deep(
     keep: &dyn Fn(usize) -> bool,
     out: &mut (Vec<f32>, Vec<f32>),
 ) {
+    let n = starters(pos);
+    for (rank, i) in seated(w, roster, stage, pos).into_iter().enumerate().take(2 * n) {
+        if keep(i) {
+            let v = value(&w.people[i].player, pos, rated) as f32;
+            if rank < n { out.0.push(v) } else { out.1.push(v) }
+        }
+    }
+}
+
+/// A team's men at a position, the best there first.
+fn seated(w: &World, roster: &[usize], stage: Stage, pos: Position) -> Vec<usize> {
     let mut at: Vec<(f64, usize)> = roster
         .iter()
         .filter_map(|&i| w.people.get(i).map(|p| (i, p)))
@@ -152,13 +163,27 @@ fn two_deep(
         .map(|(i, p)| (overall_for(pos, &p.player.attributes), i))
         .collect();
     at.sort_by(|a, b| b.0.same_cmp(&a.0));
-    let n = starters(pos);
-    for (rank, &(_, i)) in at.iter().enumerate().take(2 * n) {
-        if keep(i) {
-            let v = value(&w.people[i].player, pos, rated) as f32;
-            if rank < n { out.0.push(v) } else { out.1.push(v) }
-        }
+    at.into_iter().map(|x| x.1).collect()
+}
+
+/// The starters at a position in a pool (people indexes), team by team: the
+/// men its marks are read from.
+pub(crate) fn starters_in(w: &World, pool: Pool, pos: Position) -> Vec<usize> {
+    let mut out = Vec::new();
+    each_team(w, pool, &mut |roster, stage| {
+        out.extend(seated(w, roster, stage, pos).into_iter().take(starters(pos)));
+    });
+    if let Pool::Hs { grade, .. } = pool {
+        out.retain(|&i| grade == 0 || w.people[i].class_of == grade);
     }
+    out
+}
+
+/// A team's starters at a position, whatever league it plays in.
+pub(crate) fn starters_of(w: &World, roster: &[usize], stage: Stage, pos: Position) -> Vec<usize> {
+    let mut men = seated(w, roster, stage, pos);
+    men.truncate(starters(pos));
+    men
 }
 
 /// The marks for a rating at a position in a pool. A high school pool too
@@ -205,25 +230,33 @@ pub fn marks(w: &World, pool: Pool, pos: Position, rated: Rated) -> Option<Marks
 fn collect(w: &World, pool: Pool, pos: Position, rated: Rated) -> (Vec<f32>, Vec<f32>, usize) {
     let mut out = (Vec::new(), Vec::new());
     let mut teams = 0;
+    let keep = |i: usize| match pool {
+        Pool::Hs { grade, .. } => grade == 0 || w.people[i].class_of == grade,
+        _ => true,
+    };
+    each_team(w, pool, &mut |roster, stage| {
+        two_deep(w, roster, stage, pos, rated, &keep, &mut out);
+        teams += 1;
+    });
+    (out.0, out.1, teams)
+}
+
+/// Every team a pool is read from: its roster, and the stage its men are at.
+fn each_team(w: &World, pool: Pool, f: &mut dyn FnMut(&[usize], Stage)) {
     match pool {
         Pool::Nfl => {
             for t in 0..w.clubs.len() {
                 if super::franchise::active_in(w, t, w.year) {
-                    two_deep(w, &w.clubs[t].roster, Stage::Pro, pos, rated, &|_| true, &mut out);
-                    teams += 1;
+                    f(&w.clubs[t].roster, Stage::Pro);
                 }
             }
         }
         Pool::College(t) => {
-            for prog in &w.programs {
-                if tier(prog.division) == t && prog.plays(w.year) {
-                    two_deep(w, &prog.roster, Stage::College, pos, rated, &|_| true, &mut out);
-                    teams += 1;
-                }
+            for prog in w.programs.iter().filter(|p| tier(p.division) == t && p.plays(w.year)) {
+                f(&prog.roster, Stage::College);
             }
         }
-        Pool::Hs { state, class, grade } => {
-            let keep = |i: usize| grade == 0 || w.people[i].class_of == grade;
+        Pool::Hs { state, class, .. } => {
             let schools: Vec<usize> = match state {
                 Some(s) => w.states[s].schools.clone(),
                 None => {
@@ -234,11 +267,9 @@ fn collect(w: &World, pool: Pool, pos: Position, rated: Rated) -> (Vec<f32>, Vec
             for h in schools {
                 let s = &w.high_schools[h];
                 if class.is_none_or(|c| s.classification == c) {
-                    two_deep(w, &s.roster, Stage::HighSchool, pos, rated, &keep, &mut out);
-                    teams += 1;
+                    f(&s.roster, Stage::HighSchool);
                 }
             }
         }
     }
-    (out.0, out.1, teams)
 }

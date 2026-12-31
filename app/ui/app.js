@@ -758,7 +758,7 @@ function frame(content, crumb) {
         <button class="st-icon-btn" data-act="back" title="Back (⌘[)" ${S.back.length ? "" : "disabled"}>${icon("back")}</button>
         <button class="st-icon-btn" data-act="fwd" title="Forward (⌘])" ${S.fwd.length ? "" : "disabled"}>${icon("fwd")}</button>
         <nav class="crumb" aria-label="Where you are">${crumb || ""}</nav>
-        <div class="search"><span class="sicon">${icon("search")}</span><input id="q" placeholder="Search anything" autocomplete="off" spellcheck="false"><kbd>⌘K</kbd></div>
+        <div class="search"><span class="sicon">${icon("search")}</span><input id="q" placeholder="Search anything" title="Search anything (⌘K)" aria-label="Search anything" autocomplete="off" spellcheck="false"><kbd>⌘K</kbd></div>
         <button class="st-icon-btn nb-toggle" data-act="notebook" title="Notebook: your own notes, in categories, beside any screen" aria-label="Notebook" aria-pressed="${typeof NOTEBOOK !== "undefined" && NOTEBOOK.open}">${icon("notebook")}</button>
         <div class="datebox" data-act="stopcard" title="This stop's card">${S.going ? goingHtml() : `<b>${esc(st.clock || st.today || "")}</b><small>${next ? esc(`${next.text.slice(0, 60)}${next.text.length > 60 ? "…" : ""} · ${next.in === 0 ? "today" : next.in === 1 ? "tomorrow" : "in " + next.in + " d"}`) : ""}</small>`}</div>
         <button class="st-btn primary continue ${S.busy ? "busy" : ""}" data-act="continue" title="Continue to the next stop (space)">${S.busy ? "Playing…" : "Continue"}</button>
@@ -892,8 +892,11 @@ function crumbHtml(now) {
   }
   const cur = trail.pop();
   const steps = trail.slice(-5).map((t) => `<a class="link" data-act="crumb" data-n="${t.n}">${esc(label(t.r))}</a>`);
-  steps.push(`<b>${esc(label(cur.r))}</b>`);
-  return steps.join('<span class="sep">›</span>');
+  // The steps behind sit in one box, so a narrow bar cuts them and keeps
+  // the page's own name whole (core.css).
+  const sep = '<span class="sep">›</span>';
+  const name = esc(label(cur.r));
+  return `${steps.length ? `<span class="steps">${steps.join(sep)}</span>${sep}` : ""}<b title="${name}">${name}</b>`;
 }
 
 // ---------- screens ----------
@@ -1134,6 +1137,10 @@ async function render(scroll) {
   const r = S.route;
   const app = $("#app");
   const n = ++S.drawn;
+  // The same page drawn again keeps each of its own boxes where you scrolled
+  // it. Read now: a slow page draws its loading page over them.
+  const same = S.shown && S.shown.screen === r.screen && JSON.stringify(S.shown.args) === JSON.stringify(r.args);
+  const boxes = same ? [...app.querySelectorAll(".view [data-keep]")].map((el) => [el.dataset.keep, el.scrollTop]) : [];
   const wait = setTimeout(() => { if (n === S.drawn) pageLoading(r); }, LOADING_AFTER);
   try {
     if (outside(r)) {
@@ -1172,6 +1179,7 @@ async function render(scroll) {
     fitBoxes();
     if (S.stopCard && typeof dsDraw === "function") dsDraw();
     if (keepY) $(".view").scrollTop = keepY;
+    for (const [k, top] of boxes) { const el = app.querySelector(`[data-keep="${k}"]`); if (el) el.scrollTop = top; }
   } catch (e) {
     // A newer page was asked for meanwhile: it draws instead.
     if (n !== S.drawn) return;
@@ -1319,7 +1327,8 @@ function refresh(el) {
 // never throws you back up the page (Cain, 2026-11-02: the page beside
 // jumped up on each tab).
 function anchorOf(el, box) {
-  if (!el || !el.dataset || !box || !el.closest || !el.closest(".st-tabs, .st-switch, .st-toggle")) return null;
+  // In a box that keeps its own scroll (data-keep) the page stays put.
+  if (!el || !el.dataset || !box || !el.closest || !el.closest(".st-tabs, .st-switch, .st-toggle") || el.closest("[data-keep]")) return null;
   const d = el.dataset;
   const sel = ["act", "key", "t", "v", "host", "on"].filter((k) => d[k] != null).map((k) => `[data-${k}="${CSS.escape(d[k])}"]`).join("");
   return sel ? { sel, y: el.getBoundingClientRect().top - box.getBoundingClientRect().top } : null;

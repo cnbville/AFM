@@ -170,6 +170,10 @@ fn skips(w: &World, i: usize) -> bool {
     if c.hold == crate::world::pro::market::Hold::Out {
         return true;
     }
+    // He gave you his word he'd be there, and this week he is.
+    if crate::training::word::field::there(w, p.player.id) {
+        return false;
+    }
     use crate::world::front_office::nfl::{TalkKind, TalkState};
     let talks = w.front_office.nfl.talk(p.player.id).is_some_and(|t| {
         t.kind == TalkKind::Extension && matches!(t.state, TalkState::Open | TalkState::Standing | TalkState::Broken)

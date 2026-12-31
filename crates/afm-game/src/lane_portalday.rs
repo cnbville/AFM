@@ -93,6 +93,7 @@ fn talk_json(w: &World, s: &Scene) -> Value {
         "scene": s.id,
         "date": date_text(s.date),
         "today": s.date == w.today,
+        "coach": s.with_staff,
         "at": s.minute.filter(|_| s.date == w.today).map(afm_engine::calendar::zone::clock),
     })
 }
@@ -149,7 +150,8 @@ fn board(w: &World) -> Value {
             // The choices still open to you on this man.
             let today = talk.is_some_and(|s| s.date == w.today);
             r["can_see"] = json!(portal_day::seeing(w, id).is_ok());
-            r["can_hand"] = json!(talk.is_some());
+            // In your calm first month his position coach may have it already.
+            r["can_hand"] = json!(talk.is_some_and(|s| !s.with_staff));
             r["can_go"] = json!(talk.is_some());
             r["held_today"] = json!(today);
             r
