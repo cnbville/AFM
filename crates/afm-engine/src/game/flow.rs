@@ -12670,7 +12670,7 @@ pub fn league_men(teams: &[&GameTeam], level: Level) -> roster_fit::LeagueMen {
 /// staffs see them, at the nickel's job, at the strong safety's and on the
 /// corners' own list, where a safety pays for a spot he never played: the
 /// mean over the teams that dress both.
-pub fn third_backs(teams: &[&GameTeam], level: Level) -> [f64; 3] {
+pub fn third_backs(teams: &[&GameTeam]) -> [f64; 3] {
     use rayon::prelude::*;
     let of = |t: &&GameTeam| -> Option<[f64; 3]> {
         let third = |pos: Position| {
@@ -12699,8 +12699,8 @@ const THIRDS_SIZED: [f64; 3] = [-1.7, 2.5, -99.0];
 /// in an open career a man grows by what he plays: the safeties learned the
 /// corner's work and the corners stopped, from 0.7 points between them to 5.4
 /// in twelve seasons.
-pub fn thirds_ahead(teams: &[&GameTeam], level: Level) -> [f32; 3] {
-    let now = third_backs(teams, level);
+pub fn thirds_ahead(teams: &[&GameTeam]) -> [f32; 3] {
+    let now = third_backs(teams);
     [0, 1, 2].map(|k| (now[k] - THIRDS_SIZED[k]) as f32)
 }
 

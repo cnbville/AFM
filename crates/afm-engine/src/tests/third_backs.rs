@@ -61,7 +61,7 @@ fn a_clubs_doubt_reaches_every_place_on_the_field() {
 #[test]
 fn safeties_who_all_grew_dont_take_the_corners_place() {
     let mut teams = synthetic_league(LEVEL, 8, 3);
-    let first = third_backs(&teams.iter().collect::<Vec<_>>(), LEVEL);
+    let first = third_backs(&teams.iter().collect::<Vec<_>>());
     let safety = |teams: &[GameTeam]| {
         let is: Vec<Vec<bool>> =
             teams.iter().map(|t| t.players.iter().map(|p| p.position == Position::S).collect()).collect();
@@ -77,7 +77,7 @@ fn safeties_who_all_grew_dont_take_the_corners_place() {
         }
     }
     let refs: Vec<&GameTeam> = teams.iter().collect();
-    let now = third_backs(&refs, LEVEL);
+    let now = third_backs(&refs);
     let mut men = league_men(&refs, LEVEL);
     let with = |men: crate::game::roster_fit::LeagueMen| {
         let (men, mut t) = (Arc::new(men), teams.clone());
