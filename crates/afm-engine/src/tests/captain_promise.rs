@@ -193,3 +193,36 @@ fn a_typed_captain_promise_lands_as_one() {
     assert_eq!((p.to, p.kind), (PromiseTo::Player(him), PromiseKind::Captain));
     assert!(p.belief > 0.0);
 }
+
+#[test]
+fn the_room_names_men_who_play_the_season() {
+    let (mut w, p, v) = room(10, false);
+    let today = w.dates.fall_camp;
+    // The room's four best: short at the spring check, sitting out a
+    // transfer year, out hurt for the season, and two weeks hurt.
+    w.people[v[0]].cal.spring_ineligible = true;
+    w.people[v[1]].cal.transfer_sit = true;
+    let (long, short) = (id(&w, v[2]), id(&w, v[3]));
+    w.training.others_hurt.insert(long, (today.add(250), None));
+    w.training.others_hurt.insert(short, (today.add(14), None));
+    camp(&mut w, &v);
+    let caps = takeover::captains_of(&w, Team::College(p));
+    assert_eq!(caps.len(), 4);
+    for i in &v[..3] {
+        assert!(!caps.contains(i), "a man who can't play was named");
+    }
+    assert!(caps.contains(&v[3]), "a two-week injury keeps nobody off");
+}
+
+#[test]
+fn a_promised_man_who_cant_play_is_named_by_you() {
+    let (mut w, p, v) = room(10, false);
+    w.today = w.dates.fall_camp.add(-120);
+    let k = promise(&mut w, v[0]);
+    w.people[v[0]].cal.spring_ineligible = true;
+    camp(&mut w, &v);
+    let caps = takeover::captains_of(&w, Team::College(p));
+    assert_eq!(caps.len(), 5, "beside the four the room voted");
+    assert!(caps.contains(&v[0]));
+    assert_eq!(w.folk.promises[k].kept, Some(true));
+}
