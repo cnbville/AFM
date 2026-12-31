@@ -258,7 +258,7 @@ fn a_boys_record_saves_with_him() {
     let bytes = rmp_serde::to_vec_named(p).unwrap();
     println!("the record is {} bytes in a file, {} in memory", bytes.len() - empty, size_of::<school::School>());
     assert!(bytes.len() - empty < 50);
-    let back: Person = rmp_serde::from_slice(&bytes).unwrap();
+    let back: Person = crate::save::from_bytes(&bytes).unwrap();
     assert!(!p.cal.hs_going.is_none());
     assert_eq!(back.cal.hs_going, p.cal.hs_going);
     let mut v = serde_json::to_value(p).unwrap();

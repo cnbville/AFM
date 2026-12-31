@@ -18,20 +18,20 @@ fn an_older_save_loads_with_the_legs_as_strong_as_the_upper_body() {
     a.set(Attr::Strength, 71.0);
     let old: Vec<f32> = (0..OLD_ATTRIBUTE_COUNT).map(|i| a.at(i) as f32).collect();
     let bytes = rmp_serde::to_vec(&old).unwrap();
-    let back: Attributes = rmp_serde::from_slice(&bytes).unwrap();
+    let back: Attributes = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back.get(Attr::LowerBody), 71.0);
     assert_eq!(back.get(Attr::Strength), 71.0);
     // 8-byte numbers load too, and a new save round-trips.
     let old64: Vec<f64> = old.iter().map(|&x| x as f64).collect();
-    let back64: Attributes = rmp_serde::from_slice(&rmp_serde::to_vec(&old64).unwrap()).unwrap();
+    let back64: Attributes = crate::save::from_bytes(&rmp_serde::to_vec(&old64).unwrap()).unwrap();
     assert_eq!(back64, back);
     let mut now = back;
     now.set(Attr::LowerBody, 64.0);
-    let again: Attributes = rmp_serde::from_slice(&rmp_serde::to_vec(&now).unwrap()).unwrap();
+    let again: Attributes = crate::save::from_bytes(&rmp_serde::to_vec(&now).unwrap()).unwrap();
     assert_eq!(again, now);
     let json: Attributes = serde_json::from_str(&serde_json::to_string(&old).unwrap()).unwrap();
     assert_eq!(json.get(Attr::LowerBody), 71.0);
-    assert!(rmp_serde::from_slice::<Attributes>(&rmp_serde::to_vec(&vec![1.0f32; 30]).unwrap()).is_err());
+    assert!(crate::save::from_bytes::<Attributes>(&rmp_serde::to_vec(&vec![1.0f32; 30]).unwrap()).is_err());
     assert_eq!(ATTRIBUTE_COUNT, OLD_ATTRIBUTE_COUNT + 1);
 }
 

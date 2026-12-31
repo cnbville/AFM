@@ -198,7 +198,7 @@ fn a_season_ending_injury_hurts_and_the_season_survives_a_save() {
     season_mood::hurt(&mut w, b, 30);
     assert!(w.people[i].mood < was - 0.08 && w.people[i].mood < w.people[j].mood - 0.03);
     let bytes = rmp_serde::to_vec_named(&w.folk.season).unwrap();
-    let read: season_mood::Seasons = rmp_serde::from_slice(&bytes).unwrap();
+    let read: season_mood::Seasons = crate::save::from_bytes(&bytes).unwrap();
     let feel = season_mood::feel(&w, Team::College(teams[0]));
     assert!(feel < 0.0);
     w.folk.season = read;
