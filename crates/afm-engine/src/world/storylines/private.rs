@@ -26,7 +26,7 @@ use super::{Family, K, Story, Who, moves};
 use crate::calendar::Date;
 use crate::world::World;
 use crate::world::folk::persona::{Them, office};
-use crate::world::folk::scene::Scene;
+use crate::world::folk::scene::{Kind, Scene};
 use crate::world::folk::talks::{self, Subject};
 use crate::world::folk::{self, Team, coach_key, reach};
 use crate::world::stories::seat_coach;
@@ -183,6 +183,13 @@ pub(crate) fn start(
     whom: Whom,
     from: Option<u32>,
 ) -> Result<u32, String> {
+    // Not while you're out or suspended.
+    let kind = match whom {
+        Whom::Player(_) => Kind::OneOnOne,
+        Whom::Coach(_) => Kind::Sitdown,
+        Whom::Recruit(_) => Kind::RecruitCall,
+    };
+    folk::scene::can_hold(w, kind)?;
     // The same word already open on this story: that talk.
     if let Some(l) = w.storylines.talks.iter().find(|l| l.story == id && l.whom == whom) {
         return Ok(l.scene);
