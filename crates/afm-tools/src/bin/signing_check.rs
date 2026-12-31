@@ -9,10 +9,11 @@
 //! count in their first year of their yearly average, by size), the clubs'
 //! books, pay at the top, the draft's first-round quarterbacks by whether the
 //! club's passer of last season is still there, and, with `nfl`, points a game.
-//! 0 springs stops on the first draft day. `AFM_SNAP=<file>` writes the world on
-//! each tag window's morning, `AFM_SNAP_MAY=<file>` on May 31, `AFM_MEN=1` names the good men without a club and
-//! `AFM_EXTENSIONS=1` writes each big extension year by year. `stand-in` takes
-//! about 8 minutes a spring on a full-size world, `nfl` 20.
+//! 0 springs stops on the first draft day. `AFM_SNAP=<name>` writes the world to
+//! `<name>-<year>.afmworld` on each tag window's morning, `AFM_SNAP_MAY=<file>`
+//! on May 31, `AFM_MEN=1` names the good men without a club and
+//! `AFM_EXTENSIONS=1` writes each big extension year by year.
+//! `stand-in` takes about 8 minutes a spring on a full-size world, `nfl` 20.
 
 use afm_engine::positions::Position;
 use afm_engine::same::Same;
@@ -313,6 +314,40 @@ fn books(w: &World, tag: &str) {
     );
 }
 
+/// Where the clubs' money sits: men a club and what they cost by their
+/// yearly price, veterans and men on their first deals.
+fn pay(w: &World, tag: &str) {
+    let year = w.year;
+    let cap = money::price_cap(year);
+    let marks = [0.0, 0.0045, 0.01, 0.02, 0.04, 0.08, 1.0];
+    let clubs = (0..w.clubs.len()).filter(|&t| afm_engine::world::franchise::active_in(w, t, year)).count() as f64;
+    let men: Vec<(bool, f64, f64)> = w
+        .people
+        .iter()
+        .filter_map(|p| {
+            let c = p.pro.as_ref()?;
+            let k = c.contract.as_ref()?;
+            let first = matches!(k.kind, money::Kind::Rookie | money::Kind::Undrafted);
+            (c.team == Some(k.team) && k.last_year() >= year).then(|| (first, k.apy() / cap, k.cap_hit(year) / cap))
+        })
+        .collect();
+    for (name, first) in [("veterans", false), ("first deals", true)] {
+        let mut s = String::new();
+        for b in marks.windows(2) {
+            let v: Vec<_> = men.iter().filter(|m| m.0 == first && m.1 >= b[0] && m.1 < b[1]).collect();
+            let _ = write!(
+                s,
+                " | {:.2}%+ {:.1} men {:.3} hit {:.3}",
+                b[0] * 100.0,
+                v.len() as f64 / clubs,
+                v.iter().map(|m| m.1).sum::<f64>() / clubs,
+                v.iter().map(|m| m.2).sum::<f64>() / clubs
+            );
+        }
+        println!("PAY {year} {tag}, {name}{s}");
+    }
+}
+
 /// Pay at the top: the five biggest yearly averages at each position, over the cap.
 fn top(w: &World) {
     let cap = money::price_cap(w.year);
@@ -380,9 +415,17 @@ fn main() {
         if d == y.tag_window_open {
             // A world to start from again: this spring, in a few minutes.
             if let Ok(f) = std::env::var("AFM_SNAP") {
-                afm_engine::save::write_world(&w, Path::new(&f), "signing_check", "signing_check", None).expect("snap");
+                afm_engine::save::write_world(
+                    &w,
+                    Path::new(&format!("{f}-{}.afmworld", w.year)),
+                    "signing_check",
+                    "signing_check",
+                    None,
+                )
+                .expect("snap");
             }
             men = runs_out(&w);
+            pay(&w, "tag window");
         }
         // And one to start the summer's extensions from again.
         if d == y.june_1.add(-1)
@@ -392,9 +435,11 @@ fn main() {
         }
         if d == y.league_year.date {
             books(&w, "league year");
+            pay(&w, "league year");
         }
         if d == y.draft[0].date {
             books(&w, "draft day");
+            pay(&w, "draft day");
             had = passers(&w);
         }
         if d == y.draft[0].date || d == y.league_year.date.add(8) {
@@ -432,6 +477,7 @@ fn main() {
             table(&w, &men);
             shapes(&w);
             books(&w, "opening day");
+            pay(&w, "opening day");
             top(&w);
             if let Some(m) = w.market.years.iter().find(|m| m.year == w.year) {
                 println!(

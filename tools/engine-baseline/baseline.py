@@ -160,6 +160,8 @@ def real(level):
     score, pair = d["scores"]["11_man"], d["team_lines_11_man"]["paired_games"]
     sides = [pair["winners"], pair["losers"]]
     passes = sum(t["passes"] for t in sides)
+    # Only the games whose defense was typed in count its sacks.
+    sacks = json.loads((real_world / "hs_sacks.json").read_text())["tackles_on_9_plays_in_10_and_losses_kept"]
     found = {
         "points": score["points_per_team_game"],
         "games decided by <= 8": score["decided_by_8_or_less"],
@@ -168,10 +170,14 @@ def real(level):
         "completion %": sum(t["completion"] * t["passes"] for t in sides) / passes,
         "yards per attempt": sum(t["pass_yards"] for t in sides) / passes,
         "interceptions": sum(t["picks_thrown"] for t in sides) / 2,
-        "sacks": sum(t["sacked"] for t in sides) / 2,
+        "sacks": sacks["sacked"],
+        "sack rate": sacks["sack_rate"],
         "punts": sum(t["punts"] for t in sides) / 2,
     }
-    return {k: (v, []) for k, v in found.items()}
+    # The sacks rest on few games, so the read's own 95% range stands where
+    # other levels have their seasons.
+    ranges = {"sacks": sacks["sacked_95"], "sack rate": sacks["sack_rate_95"]}
+    return {k: (v, ranges.get(k, [])) for k, v in found.items()}
 
 
 def write(v, kind):

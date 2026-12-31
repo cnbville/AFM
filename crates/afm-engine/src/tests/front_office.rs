@@ -152,15 +152,18 @@ fn the_agents_number_moves_with_what_his_client_wants_besides_money() {
     let moved = (plain * f).max(min);
     // Agents talk in round numbers: a quarter million, or $25,000 under $2M.
     assert!((moved - plain).abs() > 130_000.0, "a want that moves his number past the rounding: {f}");
-    let a = nfl::propose(&mut w, id, low).unwrap();
-    let ask = a.ask.expect("the agent names his number");
+    // The number he opens at, before a round of haggling.
+    let opens = nfl::asking(&w, id).unwrap().apy;
     if f > 1.0 {
-        assert!((ask.apy - moved).abs() <= 125_001.0, "the ask {}, the number with his want {moved}", ask.apy);
-        assert!(ask.apy > plain, "a club that misses his want hears more: {} against {plain}", ask.apy);
+        assert!((opens - moved).abs() <= 125_001.0, "the ask {opens}, the number with his want {moved}");
+        assert!(opens > plain, "a club that misses his want hears more: {opens} against {plain}");
     } else {
         // He gives up only as much as still signs him.
-        assert!(ask.apy >= moved - 125_001.0 && ask.apy <= plain + 125_001.0, "{} not in {moved}..{plain}", ask.apy);
+        assert!(opens >= moved - 125_001.0 && opens <= plain + 125_001.0, "{opens} not in {moved}..{plain}");
     }
+    let a = nfl::propose(&mut w, id, low).unwrap();
+    let ask = a.ask.expect("the agent names his number");
+    assert!(ask.apy <= opens, "your number never makes his bigger: {} from {opens}", ask.apy);
     let a = nfl::propose(&mut w, id, ask).unwrap();
     assert_eq!(a.verdict, nfl::Verdict::Signed, "his own ask didn't sign: {}", a.text);
 }
