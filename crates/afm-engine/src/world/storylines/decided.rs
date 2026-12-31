@@ -224,6 +224,27 @@ pub(crate) fn held(w: &mut World, team: Team, id: u32) -> bool {
     told
 }
 
+/// His captaincy taken away or given back (`folk::captain::taken`): a fact on
+/// the record in his off-field stories there. Returns whether a story told
+/// it.
+pub(crate) fn captaincy(w: &mut World, team: Team, id: u32, text: &str) -> bool {
+    let who = Who::Player(id);
+    let mut told = false;
+    for (sid, part) in stories_of(w, super::team_key(team), who) {
+        let Some(s) = w.storylines.get(sid) else { continue };
+        if part != Part::Lead || s.family() != Family::OffField {
+            continue;
+        }
+        let (me, public) = (at(s, who), s.public);
+        super::beat(w, sid, BeatKind::Fact, Voice::World, me, BeatKind::Fact.heat(), text.to_string(), Next::None);
+        if public {
+            super::tell::post_beat(w, sid);
+            told |= heard(w, sid);
+        }
+    }
+    told
+}
+
 /// What a ruling leaves next for his off-field story.
 fn next_of(resp: Response, why: Why, until: Option<Date>) -> Next {
     match resp {

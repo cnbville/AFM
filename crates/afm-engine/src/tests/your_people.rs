@@ -324,6 +324,6 @@ fn old_careers_draw_their_people_when_they_load() {
     let empty: People = serde_json::from_str("{}").unwrap();
     assert!(!empty.drawn);
     // The save's own format (MessagePack with names) keeps every number.
-    let back: People = rmp_serde::from_slice(&rmp_serde::to_vec_named(&fresh).unwrap()).unwrap();
+    let back: People = crate::save::from_bytes(&rmp_serde::to_vec_named(&fresh).unwrap()).unwrap();
     assert_eq!(back, fresh);
 }

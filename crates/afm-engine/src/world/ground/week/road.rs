@@ -130,9 +130,15 @@ pub fn may_go(w: &World, prog: usize, man: usize, d: Date) -> Result<(), String>
     if !on {
         return Err("He isn't on your staff.".into());
     }
-    // You out on your doctor's orders stay home (coach life CL1).
-    if crate::world::folk::you::out_on(w, d).is_some() && w.career.as_ref().is_some_and(|c| c.coach == man) {
-        return Err("You're out on your doctor's orders that day.".into());
+    // You out on your doctor's orders stay home (coach life CL1), and so
+    // does a suspended coach: no recruiting.
+    if w.career.as_ref().is_some_and(|c| c.coach == man) {
+        if crate::world::folk::you::out_on(w, d).is_some() {
+            return Err("You're out on your doctor's orders that day.".into());
+        }
+        if crate::world::infractions::sitting::barred(w, d) {
+            return Err("You're suspended that day: no recruiting.".into());
+        }
     }
     if p.head_coach == Some(man)
         && p.division == crate::world::data::Division::FBS

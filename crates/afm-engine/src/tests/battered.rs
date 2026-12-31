@@ -297,7 +297,7 @@ fn a_beating_reaches_the_next_game() {
     assert_eq!(b.carried(7, d.add(14)), 0.0);
     assert_eq!((b.men[&7].taken(), b.men[&7].dropbacks), (13, 75));
     // Saved and loaded as it stood.
-    let back: Book = rmp_serde::from_slice(&rmp_serde::to_vec_named(&b).unwrap()).unwrap();
+    let back: Book = crate::save::from_bytes(&rmp_serde::to_vec_named(&b).unwrap()).unwrap();
     assert_eq!(back, b);
     // He plays a little quicker and his caller a little shorter, no rating
     // of his moves, and his lines still add up.

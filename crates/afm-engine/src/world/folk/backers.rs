@@ -572,21 +572,21 @@ pub(crate) fn pass_open(w: &mut World, s: &mut Scene, team: Team, b: &Cast) {
     s.pick(
         140,
         "Pull his pass. The locker room is for the team",
-        "Tell it straight",
+        "Take the pass back",
         "firm",
         "The room sees where the line is. Your promise to him is broken, and he'll tell your boss.",
     );
     s.pick(
         141,
         format!("Call {}: the sideline stays, the locker room is off limits", b.first()),
-        "Tell it straight",
+        "Keep the pass, sideline only",
         "calm",
         &format!("You keep your word and draw the line; a proud {} takes it badly.", Pro::of_she(b.she).man()),
     );
     s.pick(
         142,
         "Let it go. He's earned his place around here",
-        "Listen",
+        "Leave it as it is",
         "warm",
         "Your word holds. The players saw him in their room, and saw you let it go.",
     );

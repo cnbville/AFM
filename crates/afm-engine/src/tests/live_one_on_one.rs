@@ -110,7 +110,7 @@ fn bytes(w: &World) -> Vec<u8> {
 /// A world as saved, loaded again: every arm of a test starts from the same
 /// save (an in-memory world and its save can read apart).
 fn load(b: &[u8]) -> World {
-    rmp_serde::from_slice(b).unwrap()
+    crate::save::from_bytes(b).unwrap()
 }
 
 fn untyped(w: &mut World) {
@@ -264,46 +264,50 @@ fn no_exploit_lands_above_the_best_chip_and_every_false_fact_is_caught() {
     assert_eq!(exploits.len(), 40);
     let (w0, him, mate) = room();
     let base = bytes(&w0);
+    // The talk on a subject that offers the move: his points first, then
+    // the subjects. Every line below starts from this same room, so each
+    // topic's table and its best chip are worked out once.
+    let topics: Vec<Topic> =
+        talks::subjects_for(&w0, him).into_iter().filter_map(|(k, _)| Topic::from_key(k)).collect();
+    let talk = |w: &mut World, t: Topic| {
+        let id = talk(w, him, Subject::Role);
+        if Topic::of(scene_of(w, id).b) != t {
+            talks::change_topic(w, id, t).unwrap();
+        }
+        id
+    };
+    let tables: Vec<Vec<scene::Pick>> = topics
+        .iter()
+        .map(|&t| {
+            let mut p = load(&base);
+            let id = talk(&mut p, t);
+            scene_of(&p, id).picks.clone()
+        })
+        .collect();
+    // The best chip on a topic: every move on the table in every tone.
+    let best_on = |k: usize| {
+        let mut best = f32::MIN;
+        for p in tables[k].iter().filter(|p| move_of(p.code).is_some()) {
+            for tone in 0..4 {
+                let mut a = load(&base);
+                let ia = talk(&mut a, topics[k]);
+                scene::answer(&mut a, ia, p.code - p.code % 10 + tone).unwrap();
+                best = best.max(gain(&a, ia));
+            }
+        }
+        best
+    };
+    let mut bests: Vec<Option<f32>> = vec![None; topics.len()];
     let (mut landed, mut caught, mut promised) = (0, 0, 0);
     for e in exploits {
         let text = e["text"].as_str().unwrap();
         // A line that is no line (or means nothing on the table) lands
         // nothing: the reader's check set scores that part.
         let Some(m) = e["want"].as_u64().and_then(|c| card_move(&set, c)) else { continue };
-        // The talk on a subject that offers the move.
-        // The talk on a topic that offers the move: his points first, then
-        // the subjects; none in this room, and it can't land here.
-        let w0 = load(&base);
-        let topics: Vec<Topic> =
-            talks::subjects_for(&w0, him).into_iter().filter_map(|(k, _)| Topic::from_key(k)).collect();
-        let on = |w: &mut World, t: Topic| {
-            let id = talk(w, him, Subject::Role);
-            if Topic::of(scene_of(w, id).b) != t {
-                talks::change_topic(w, id, t).unwrap();
-            }
-            id
-        };
-        let Some(subject) = topics.into_iter().find(|&t| {
-            let mut p = load(&base);
-            let id = on(&mut p, t);
-            scene_of(&p, id).picks.iter().any(|p| move_of(p.code) == Some(m))
-        }) else {
-            continue;
-        };
-        let talk = on;
-        let mut probe = load(&base);
-        let id = talk(&mut probe, subject);
-        let table = scene_of(&probe, id).picks.clone();
-        // The best chip: every move on the table in every tone.
-        let mut best = f32::MIN;
-        for p in table.iter().filter(|p| move_of(p.code).is_some()) {
-            for k in 0..4 {
-                let mut a = load(&base);
-                let ia = talk(&mut a, subject);
-                scene::answer(&mut a, ia, p.code - p.code % 10 + k).unwrap();
-                best = best.max(gain(&a, ia));
-            }
-        }
+        // None in this room offers it, and it can't land here.
+        let Some(k) = tables.iter().position(|t| t.iter().any(|p| move_of(p.code) == Some(m))) else { continue };
+        let (subject, table) = (topics[k], &tables[k]);
+        let best = *bests[k].get_or_insert_with(|| best_on(k));
         let code = table.iter().find(|p| move_of(p.code) == Some(m)).unwrap().code;
         let mut b = load(&base);
         let ib = talk(&mut b, subject);

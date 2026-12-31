@@ -791,6 +791,11 @@ fn grades(w: &World, him: Them, i: usize, about: Option<Them>, m: &Makeup, s: &S
     if let Some(g) = cut.filter(|g| g.days >= 10 && crate::world::classes::a_lot(&w.people[i], g)) {
         v.push(k(Topic::Grades, about, from, eye(m, s), format!("{} this term", g.words())));
     }
+    for (words, _) in
+        crate::world::classes::school::credit::words(w, &w.people[i]).into_iter().filter(|x| x.1 == Some(false))
+    {
+        v.push(k(Topic::Grades, about, from, eye(m, s), words));
+    }
     v
 }
 

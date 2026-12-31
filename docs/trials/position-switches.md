@@ -1,6 +1,6 @@
 # Why position switches dried up, and why edge rushers became receivers
 
-2026-12-30, for Cain ("yes" to college coaches moving players more easily, 2026-12-29). Open development careers only: a standard career plays exactly as before. **Every size is proposed, not confirmed.** How it works: [open-development.md](../reference/how-it-works/open-development.md) and [ratings.md](../reference/how-it-works/ratings.md), "Moving later".
+2026-12-30, for Cain ("yes" to college coaches moving players more easily, 2026-12-29). Open development careers first; standard careers since 2026-12-31 ([below](#standard-careers)). **Every size is proposed, not confirmed.** How it works: [open-development.md](../reference/how-it-works/open-development.md) and [ratings.md](../reference/how-it-works/ratings.md), "Moving later".
 
 ## Root causes
 
@@ -82,5 +82,51 @@ Six full worlds of 11 seasons from 1 January 2026 with every college and NFL gam
 - **Defensive linemen hardly ever become linebackers** (under 2 in 100 switches, real 8), the other side of the same lean toward heavier spots.
 - **Quarterbacks almost never become receivers** (under 1 in 100 switches, real 3.5).
 - **Few switches are undone**: 6 in 100, real 15.
-- **Standard careers have the same two causes.** Not changed.
 - **Open development numbers from before 2026-12-30** that lean on a career's first fall were read on worlds without the repair.
+
+## Standard careers
+
+2026-12-31, for Cain. A standard career's college staffs had the same two causes, and they now go by the same rule at the same sizes. Players in a standard career still grow the old way, and a staff there still reads where a man is headed by his ceilings. An Open development career is untouched: the same career played for 30 days through fall camp on the old and the new code ends the same in all 128 stores.
+
+**Before.** Four worlds played 11 seasons on, read from one 1 September to the next: FBS moved 2.2 to 2.3 of 100 returning men a year, FCS 1.9 to 2.0, smaller colleges 2.0 to 2.2, the same in the tenth fall as in the first (real FBS 4.8 to 6.8, FCS 4.1 to 6.7).
+
+**Sizing.** The same fall camp again and again, seed 421, 2026, in 100 returning men (this count reads higher than one from September to September, which misses the men who changed school):
+
+| What the staff weighs | FBS | FCS | Starters | Second string | Third | Below |
+| --- | --- | --- | --- | --- | --- | --- |
+| Nothing new | 3.0 | 2.3 | 1.8 | 2.1 | 2.9 | 4.6 |
+| His legs at his size | 2.8 | 2.3 | 1.8 | 2.4 | 2.9 | 3.8 |
+| The smaller bar (0.3% better, not 1.5%) | 4.0 | 3.4 | 2.5 | 3.0 | 3.8 | 5.7 |
+| Who is ahead of him | 4.5 | 3.4 | 3.1 | 4.1 | 4.8 | 5.7 |
+| His legs and who is ahead | 4.2 | 3.7 | 3.3 | 3.8 | 4.0 | 5.2 |
+| The bar and who is ahead | 5.8 | 4.7 | 4.0 | 5.2 | 6.4 | 7.0 |
+| **All three, as in an Open career** | **5.4** | **5.0** | 4.2 | 4.8 | 5.8 | 6.3 |
+| Real | 4.8 to 6.8 | 4.1 to 6.7 | 4.0 | 6.3 | 7.8 | 12.1 |
+
+His legs move the count little and the kind of move a lot. No defensive lineman becomes a receiver any more (0.8 of 100 switches before, real 0.1), and linebackers become defensive backs in 5 of 100 (10 before, real 5). The other way it goes too far, as in an Open career: safeties to linebacker 21 of 100 (10 before, real 10), receivers to tight end 7 (5 before, real 3).
+
+A high school boy of a standard career still takes his new spot's weight at once. Keeping his pounds there too moved drafted bodies up to 3 lb away from the combine's, and those are set on the old way.
+
+**Result.** Full worlds played on from 1 January 2026 with every college and NFL game, before and after on the same luck (601), read from one 1 September to the next (seeds 431 and 451, falls 2027 to 2036) and at the levels every January (421, 431 and 451):
+
+| | Before | Now | Real |
+| --- | --- | --- | --- |
+| FBS, falls 2027-31 | 2.2 and 2.3 | 4.5 and 4.5 | 4.8 to 6.8 |
+| FBS, later falls | 2.3 and 2.3 | 4.7 and 4.7 | 4.8 to 6.8 |
+| FCS, falls 2027-31 | 1.9 and 1.9 | 4.1 and 4.0 | 4.1 to 6.7 |
+| FCS, later falls | 2.0 and 2.0 | 4.2 and 4.3 | 4.1 to 6.7 |
+| Smaller colleges, later falls | 2.1 and 2.1 | 4.1 and 4.1 | |
+| Switches undone the next fall, in 100 | 4.7 and 5.0 | 9.3 and 9.4 | 14.9 |
+| Linebacker to defensive back, in 100 switches | 10 | 5 | 5 |
+| Defensive back to linebacker | 10 | 18 | 10 |
+| Receiver to tight end | 4 | 6 and 7 | 3 |
+
+- FBS stands a touch under the real range, FCS at its low end. The rate doesn't dry up: the tenth fall moves as many as the first.
+- College players are as good as before (FBS average 54.9 in January 2037 in both), and so are the stars: the men over the mark of the first January's best one in a hundred were 121 to 147 in FBS in January 2037 before and 107 to 172 now, with no lean over the years.
+- FBS rosters come out nearer real at three spots: backs 7.1 of 100 (7.6 before, real 6.8), offensive linemen 17.1 (16.5; 16.9), defensive linemen 15.4 (14.8; 15.5). Tight ends are a little fewer: 5.5 (5.8; 6.2).
+- NFL linebackers are a point weaker (71.8, 72.8 before), since fewer fast men come to the spot and more heavy safeties do. The average NFL player is the same within 0.3.
+- Points a game stayed the same in FBS (28.4 before, 28.5 now). In the NFL nine leagues read 24.2 on average before (22.7 to 25.4) and 25.0 now (22.8 to 26.1): no bigger than the spread between leagues, but on the high side.
+
+Your college staff's moves now come to your inbox in a standard career too, in one message (`tell_your_moves`).
+
+What is left is the same as above: the lean toward heavier spots, and switches undone less often than in real life.

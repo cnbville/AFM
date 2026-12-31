@@ -278,7 +278,7 @@ fn donors_age_die_leave_estates_and_are_replaced() {
 fn the_store_saves_and_an_old_file_loads_empty() {
     let (w, _, _) = world();
     let bytes = rmp_serde::to_vec_named(&w.capital).unwrap();
-    let back: crate::world::capital::Capital = rmp_serde::from_slice(&bytes).unwrap();
+    let back: crate::world::capital::Capital = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back.donors.len(), w.capital.donors.len());
     let old: crate::world::capital::Capital = serde_json::from_str("{}").unwrap();
     assert!(old.donors.is_empty() && old.year == 0);

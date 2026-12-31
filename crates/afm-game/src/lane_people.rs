@@ -34,7 +34,7 @@ pub(crate) mod holds;
 #[cfg(test)]
 mod ledger_tests;
 
-const COMMANDS: [&str; 53] = [
+const COMMANDS: [&str; 54] = [
     "people_agenda",
     "people_call_family",
     "people_pay_wait",
@@ -59,6 +59,7 @@ const COMMANDS: [&str; 53] = [
     "people_rules",
     "people_rules_set",
     "people_reinstate",
+    "people_captaincy_back",
     "people_council",
     "people_council_meet",
     "people_position_meet",
@@ -328,6 +329,13 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         // A man you suspended indefinitely, taken back.
         "people_reinstate" => (|| {
             let said = folk::arrests::reinstate(w, num(args, "id")? as u32)?;
+            let mut v = rules(w);
+            v["said"] = json!(said);
+            Ok(v)
+        })(),
+        // His captaincy, taken away over what he did, given back.
+        "people_captaincy_back" => (|| {
+            let said = folk::captain::taken::give_back(w, num(args, "id")? as u32)?;
             let mut v = rules(w);
             v["said"] = json!(said);
             Ok(v)
@@ -610,6 +618,7 @@ fn scene_brief(w: &World, s: &Scene) -> Value {
         "late": s.date < w.today,
         "place": s.place,
         "stops": s.stops,
+        "withStaff": s.with_staff && !s.done,
         "opened": s.opened,
         "done": s.done,
         "handed": s.handed,
@@ -688,6 +697,8 @@ fn scene(w: &mut World, id: u32) -> Reply {
     }
     let mut v = scene_brief(w, &s);
     v["future"] = json!(future);
+    // The calm month's page of the men who may leave.
+    v["leavers"] = json!(crate::lane_core::calm::page(w, &s));
     v["canMoveUp"] = json!(future && folk::scene::can_move_up(w, &s));
     // The talk a story meeting's private answer opened (J9): the screen goes to it.
     v["opens"] = json!(afm_engine::world::storylines::private::opened_by(w, s.id));
@@ -857,8 +868,11 @@ fn face_cue(tell: Option<&str>, mood: f32) -> Value {
 fn agenda(w: &World) -> Value {
     let Some(team) = Team::seat(w) else { return json!({ "none": true }) };
     let level = team.level();
-    let mut waiting: Vec<&Scene> = w.folk.scenes.iter().filter(|s| !s.done).collect();
+    // What your staff has in your calm first month waits on them.
+    let (mut theirs, mut waiting): (Vec<&Scene>, Vec<&Scene>) =
+        w.folk.scenes.iter().filter(|s| !s.done).partition(|s| s.with_staff);
     waiting.sort_by_key(|s| (s.date, s.id));
+    theirs.sort_by_key(|s| (s.date, s.id));
     let recent: Vec<Value> = w.folk.scenes.iter().rev().filter(|s| s.done).take(8).map(|s| scene_brief(w, s)).collect();
     let b = boss::over_you(w, team);
     let mood = talks::team_mood(w, team);
@@ -883,6 +897,7 @@ fn agenda(w: &World) -> Value {
         "run": Team::run(w).is_some(),
         "expectation": w.folk.mine.expectation,
         "waiting": waiting.iter().map(|s| scene_brief(w, s)).collect::<Vec<_>>(),
+        "withStaff": theirs.iter().map(|s| json!({ "id": s.id, "title": s.title, "date": date_text(s.date) })).collect::<Vec<_>>(),
         "waitingOn": holds::waiting(w),
         "recent": recent,
         "goals": goals,
@@ -1283,7 +1298,7 @@ fn rules(w: &World) -> Value {
                 Broke::Arrest { charge, court: false, held, .. } => (upper_first(charge), held),
                 Broke::Arrest { charge, .. } => (format!("{}, his court day", upper_first(charge)), 0),
             };
-            let mut response = r.response.words(level);
+            let mut response = r.words(level);
             if held > 0 {
                 let games = afm_engine::world::news::count(held as u32, "game");
                 response.push_str(&match r.response {
@@ -1296,6 +1311,11 @@ fn rules(w: &World) -> Value {
                 "who": folk::person(w, r.id).map_or_else(|| "A former player".to_string(), |i| folk::player_link(w, i)),
                 "rule": rule,
                 "response": response,
+                // The ruling that took his captaincy, while he hasn't it back.
+                "captaincy_back": (r.captain > 0
+                    && folk::captain::taken::find(w, r.id).is_some_and(|t| t.on == r.date)
+                    && folk::captain::taken::can_give(w, r.id).is_ok())
+                .then_some(r.id),
                 "star": r.star,
             })
         })

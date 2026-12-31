@@ -62,6 +62,9 @@ pub fn ear(w: &World, s: &Scene, room: &Room, parts: &Parts, line: &str) -> (Ear
             cards::channel_words(room.channel, afm_engine::world::pronoun::Pro::THEY)
         ),
         numbers: cards::numbers(w, s, None),
+        // A family on your campus waits on your offer (`your_call`).
+        calls: super::actions::call_lines(s),
+        careful: false,
         so_far: cards::so_far(s),
         line: quoted(line),
         ..EarCard::default()

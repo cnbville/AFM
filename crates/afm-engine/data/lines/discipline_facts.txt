@@ -79,3 +79,30 @@ I know I owe the guys something after all this.
 I'm not proud of it. I just want to put it behind me.
 Whatever you decide, I'll do it the right way this time.
 I know I don't get the benefit of the doubt anymore. ~ again=yes
+
+@key rules.captain.owns
+I let the guys down, Coach. I'd have handed it to you myself.
+I get it. A captain can't do what I did.
+They gave me that, and I didn't live up to it.
+You're right to take it. I'll earn it back.
+I'd have done the same thing in your seat, Coach.
+I know what that letter means. I didn't act like it.
+I'll tell the guys myself, Coach. I owe them that. ~ !hs
+
+@key rules.captain.hurt
+That one hurts, Coach. The guys gave me that.
+You can run me all day. That's the one I didn't want to lose.
+I don't know what I'm going to say to them.
+Being a captain meant a lot to me, Coach.
+I worked a long time for that.
+Do I still get to talk to the guys before the game?
+My mom has the picture on the wall, Coach. ~ !pro
+
+@key rules.captain.angry
+They made me a captain, Coach. Not you.
+So one thing, and that's gone?
+The guys know who I am. They don't need a letter for it.
+You're making me the example. I see that.
+Take it, then. They'll still listen to me. ~ brash
+Go ask the locker room what they think about it.
+I've done everything you asked me since I got here.

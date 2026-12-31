@@ -33,8 +33,8 @@ use afm_engine::world::folk::persona::negotiate::pay_cut;
 use afm_engine::world::folk::persona::talk::dates::Dated;
 use afm_engine::world::folk::persona::talk::{wrap, your_call};
 use afm_engine::world::folk::persona::terms::{Decision, Request, money_words};
-use afm_engine::world::folk::scene::Scene;
-use afm_engine::world::folk::{self as folk, arrests, talks};
+use afm_engine::world::folk::scene::{Kind, Pick, Scene};
+use afm_engine::world::folk::{self as folk, arrests, backers, talks};
 use afm_engine::world::front_office::{Duty, Owner, redshirt, reserve, walk_ons};
 use serde_json::{Value, json};
 
@@ -524,29 +524,106 @@ pub fn said(w: &World, s: &Scene, er: &EarReply, keys: &EarKeys, t: &mut Turn, n
             }
         }
     }
-    meeting_call(s, er, keys, t);
+    if your_call::careful(s) {
+        careful_call(s, er, keys, t, notes);
+    } else {
+        meeting_call(s, er, keys, t);
+    }
+}
+
+/// Your answer where it can't be taken back (`your_call::careful`): one the
+/// line gives and no other waits on your confirm; a line that could mean
+/// several, or only hints at one, decides nothing, and
+/// the person across asks you straight which you mean. No other card runs
+/// the matter beside it.
+fn careful_call(s: &Scene, er: &EarReply, keys: &EarKeys, t: &mut Turn, notes: &mut Vec<String>) {
+    use your_call::Careful;
+    let Some(him) = keys.people.first().map(|x| x.1) else { return };
+    match your_call::careful_answer(s, &er.meeting_answer) {
+        // An answer the ear left in its other fields only ("report it" as an
+        // ask of the director) waits on your confirm as that ask does.
+        None => {}
+        Some(Careful::Given(p)) => answer_card(s, p, him, t),
+        Some(Careful::Unclear(on)) => {
+            t.confirm.retain(|c| wrap::own_answer(s, him, c).is_none());
+            let which = on.iter().map(|p| format!("\"{}\"", your_call::words(p))).collect::<Vec<_>>().join(" or ");
+            t.say.heard.push(match on.len() {
+                1 => format!(
+                    "The coach may be hinting at an answer to what this meeting is about, {which}, but he hasn't said it. Nothing is decided."
+                ),
+                _ => format!(
+                    "The coach's words could mean more than one answer to what this meeting is about: {which}. Nothing is decided."
+                ),
+            });
+            t.say.released.push(
+                "You need his answer in plain words before anything happens: ask him straight what he wants done, one short question naming what he could mean, and take nothing for granted."
+                    .into(),
+            );
+            t.settled.push("open: what the coach wants done; he hasn't said it plainly yet".into());
+            notes.push(match on.len() {
+                1 => format!("No answer yet: say it outright if you mean {which}."),
+                _ => format!("No answer yet: that could mean {which}."),
+            });
+        }
+    }
 }
 
 /// Your answer to what the meeting waits on, said in your words
 /// (`your_call`): one waits on your confirm, and the meeting lands it as its
-/// own pick (`wrap::own_answer`). A line that already holds the same answer
-/// by another word (the young man first on the depth chart, a plan change
-/// you put in yourself) brings no second card.
+/// own pick (`wrap::own_answer`). A line brings one card for it: a word that
+/// reaches the same meeting's answers (benched, cut, the young man first on
+/// the depth chart) gives way to the answer itself, whose card says what it
+/// does. "Sit him two games" is a suspension the ear also names as a plain
+/// "suspended", which alone is one game.
 fn meeting_call(s: &Scene, er: &EarReply, keys: &EarKeys, t: &mut Turn) {
-    // A do with no key that says one of the answers is that answer (the
-    // real ear, "Yes, rest him": a do, "rest him", its key left empty).
-    let said = er.acts.iter().filter(|a| a.act == ActKind::Do && ["", your_call::CALL].contains(&a.what.trim()));
-    let Some(p) = said.filter_map(|a| your_call::named(s, &a.value, &a.words)).next() else { return };
+    // The form asks for it on every line (`ear::request_waiting`). A do that
+    // names one of the answers is that answer too (the real ear, "Yes, rest
+    // him": a do, "rest him", its key left empty or "other").
+    let screens = |k: &str| k != your_call::CALL && ROWS.iter().any(|r| r.0 == k);
+    let said = er.acts.iter().filter(|a| a.act == ActKind::Do && !screens(a.what.trim()));
+    let Some(p) = your_call::named(s, &er.meeting_answer, "")
+        .or_else(|| said.filter_map(|a| your_call::named(s, &a.value, &a.words)).next())
+    else {
+        return;
+    };
     let Some(him) = keys.people.first().map(|x| x.1) else { return };
-    let twice =
-        |c: &Confirm| matches!(c, Confirm::Request(Request::Plan(_))) || wrap::own_answer(s, him, c) == Some(p.code);
-    if t.confirm.iter().any(twice) {
+    // A plan change you put in yourself is your answer to a coach's case;
+    // to a player it is something else you do beside it.
+    if matches!(him, Them::Coach(_) | Them::Cast(..))
+        && t.confirm.iter().any(|c| matches!(c, Confirm::Request(Request::Plan(_))))
+    {
         return;
     }
+    answer_card(s, p, him, t);
+}
+
+/// Your boss's goals for the class: the answer is the whole of it. "Set it
+/// higher, and find me the money" is his bigger goal with the money in it,
+/// which the ear also hears as a promise and an ask of its own, so he said
+/// no to the money beside a card that gets it.
+pub fn answer_only(s: &Scene, er: &mut EarReply) {
+    if s.kind == Kind::BossMeeting && your_call::named(s, &er.meeting_answer, "").is_some() {
+        er.acts
+            .retain(|a| !matches!(a.act, ActKind::Commit) && !(a.act == ActKind::Request && a.what.trim() == "money"));
+    }
+}
+
+/// The one card for an answer of the meeting's own.
+fn answer_card(s: &Scene, p: &Pick, him: Them, t: &mut Turn) {
+    let spot = your_call::on_the_spot(s, p);
+    t.confirm.retain(|c| wrap::own_answer(s, him, c).is_none() && !(spot && matches!(c, Confirm::Offer(_))));
     let what = your_call::words(p);
     t.say.heard.push(format!(
         "The coach's answer to what this meeting is about: \"{what}\". It was his to decide and he has: it stands."
     ));
+    // The real voice told a coach who had it handled inside "I won't do it",
+    // and it was then done.
+    if your_call::grave(s, p) {
+        t.say.heard.push(
+            "It breaks a rule. Say what you think of that and what it risks, but it goes the way he said: never say it can't happen, that you won't do it, or that it isn't his to decide."
+                .into(),
+        );
+    }
     t.settled.push(format!("open: the coach's answer, \"{what}\""));
     t.confirm.push(Confirm::Action(Action {
         key: your_call::CALL.into(),
@@ -559,7 +636,18 @@ fn meeting_call(s: &Scene, er: &EarReply, keys: &EarKeys, t: &mut Turn) {
 
 /// The ear card's list of the answers the meeting waits on.
 pub fn call_lines(s: &Scene) -> Vec<String> {
-    your_call::listed(s).into_iter().zip(1..).map(|(p, n)| format!("a{n}: \"{}\"", your_call::words(p))).collect()
+    // Everywhere else the words alone read right (the real model, 188 of 190).
+    let careful = your_call::careful(s) || s.kind == Kind::BossMeeting || backers::is_pass_test(s);
+    let line = |(p, n): (&Pick, usize)| {
+        let words = your_call::words(p);
+        // What the answer comes to: "Leave it with me" is sitting on it.
+        match careful {
+            true if your_call::grave(s, p) => format!("a{n}: \"{words}\" ({}; it breaks a rule of its own)", p.mv),
+            true => format!("a{n}: \"{words}\" ({})", p.mv),
+            false => format!("a{n}: \"{words}\""),
+        }
+    };
+    your_call::listed(s).into_iter().zip(1..).map(line).collect()
 }
 
 /// The ear's `do` acts in a reply, each read against the screens' rules:

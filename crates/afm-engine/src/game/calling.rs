@@ -512,9 +512,13 @@ impl Memory {
         self.blitzes += habit * clamp(0.24 + 0.012 * (opp.defense.aggressiveness - 10.0), 0.05, 0.6);
         self.snaps_seen += habit;
         self.opp_scheme = Some(opp.off_scheme);
-        self.opp_pass += habit * (0.58 + opp.off_scheme.pass_lean());
+        // Before the tape, a staff expects the usual offense it meets: a high
+        // school one runs far more than the NFL's (high school sacks lane).
+        // College staffs still start from the NFL's share.
+        let usual = if book == Book::School { super::guide::usual_pass(book) } else { 0.58 };
+        self.opp_pass += habit * (usual + opp.off_scheme.pass_lean());
         self.opp_plays += habit;
-        self.opp_pass_xp += habit * 0.58;
+        self.opp_pass_xp += habit * usual;
         // The tape itself, scaled to what the staff can break down, with a
         // count error that grows as study falls.
         let noisy = |x: f32, rng: &mut Rng| (x as f64 * (1.0 + rng.normal(0.0, 0.35 * (1.0 - study)))).max(0.0);
@@ -1140,7 +1144,7 @@ pub fn call_offense_memo(
     // by its firmness on every down; the clock and the score still rule.
     if let Some((run, k)) = staff.guide.run.pull() {
         // His habit as he calls it here: the league's book leans too.
-        let own = super::guide::habit_pass(sit.college, scheme, c.aggressiveness) + sit.lean;
+        let own = super::guide::habit_pass(sit.book(), scheme, c.aggressiveness) + sit.lean;
         lean += k * ((1.0 - run) - own);
     }
     // A line in your plan (G20): run it more.

@@ -204,7 +204,7 @@ fn heard_rides_on_the_scene_for_one_answer_only() {
     scene::say(&mut w, id, h, false).unwrap();
     assert!(w.folk.scenes.iter().all(|s| s.heard.is_none()), "cleared right after the dispatch");
     // A save never carries it.
-    let back: World = rmp_serde::from_slice(&rmp_serde::to_vec_named(&w).unwrap()).unwrap();
+    let back: World = crate::save::from_bytes(&rmp_serde::to_vec_named(&w).unwrap()).unwrap();
     assert!(back.folk.scenes.iter().all(|s| s.heard.is_none()));
     let s = back.folk.scenes.iter().find(|s| s.id == id).unwrap();
     assert!(s.lines.iter().any(|l| l.typed.is_some()), "your words are saved with the line");

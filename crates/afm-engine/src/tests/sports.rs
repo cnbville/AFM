@@ -88,7 +88,7 @@ fn a_summer_only_adds_and_a_load_changes_nothing() {
     assert!(added > 0, "nobody grew into a sport");
     // Through a file: the same boys, the same sports.
     let bytes = rmp_serde::to_vec_named(&w.people).unwrap();
-    let back: Vec<crate::world::Person> = rmp_serde::from_slice(&bytes).unwrap();
+    let back: Vec<crate::world::Person> = crate::save::from_bytes(&bytes).unwrap();
     assert!(w.people.iter().zip(&back).all(|(a, b)| a.sports == b.sports));
 }
 

@@ -8,6 +8,62 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1491 (31 Dec, shipped): teams weigh how a man works in free agency, trades, recruiting and the portal (PR #1759), player files that fit the man (PR #1771), standard careers: juniors hear the draft round they would really go in (PR #1749)
+**TLDR:** 3 changes ship together. Hard workers are worth more everywhere now. Clubs and college staffs ask around about how a man works before they pay him, trade for him or give him a scholarship. A player's file now reads like the man in front of you, from high school kid to grown pro, and his comparison shows the whole name. Plus 1 more below.
+- Teams weigh how a man works in free agency, trades, recruiting and the portal (PR #1759): Hard workers are worth more everywhere now. Clubs and college staffs ask around about how a man works before they pay him, trade for him or give him a scholarship.
+- NFL clubs pay a man who works hard a little more, and one who coasts a little less. (PR #1759)
+- A man's own team knows him best, so good workers are kept more often. (PR #1759)
+- College staffs bid more for transfers with a good name in the building, and fight harder to keep their own. (PR #1759)
+- Bad teams want hard workers most. A contender can carry a man who coasts. (PR #1759)
+- Teams only know what people tell them, so they can be wrong. (PR #1759)
+- Player files that fit the man (PR #1771): A player's file now reads like the man in front of you, from high school kid to grown pro, and his comparison shows the whole name.
+- Pros no longer have boyhood lines about school, offers or recruiting on their file. (PR #1771)
+- College families talk about his games, not his offers. (PR #1771)
+- The "Plays like a young..." card shows the full name and team. (PR #1771)
+- A comparison to a retired player no longer looks like a button. (PR #1771)
+- Standard careers: juniors hear the draft round they would really go in (PR #1749): In a standard career, good juniors now hear the draft round they would really go in, so more of them leave early for the NFL, as real ones do.
+- A junior's projected round no longer counts the players ahead of him who are going back to school. (PR #1749)
+- More early entrants fill the draft, and more places open up on college rosters. (PR #1749)
+- When a player leaves or stays, his notes give his own reason for that choice. (PR #1749)
+- Careers with Gen 2 player development already worked this way and don't change. (PR #1749)
+- Look at: free agency in March, and which of your hard workers other schools come after. (PR #1759) a free agent's scouting file, on the Character tab and the comparison card. (PR #1771) the notes and projected rounds of your best juniors in December. (PR #1749)
+
+## 0.2.1488 (31 Dec, shipped): draft room: the character line agrees with what your staff noticed (PR #1761), open careers: high picks get time, and linemen, tight ends and corners age earlier (PR #1744), high schoolers' skipped classes count (PR #1758), and 3 more
+**TLDR:** 6 changes ship together. A prospect's character line in the draft room now agrees with what your staff noticed about him. In Open development careers, NFL clubs give their high draft picks a real chance to play, and older linemen, tight ends and corners make room for younger men the way they do in real life. Plus 4 more below.
+- Draft room: the character line agrees with what your staff noticed (PR #1761): A prospect's character line in the draft room now agrees with what your staff noticed about him.
+- "Some questions" shows when your staff has a worry about him. (PR #1761)
+- "What your staff noticed" lists real worries only, not ordinary traits. (PR #1761)
+- "No concerns" means someone asked and nothing worrying turned up. (PR #1761)
+- Open careers: high picks get time, and linemen, tight ends and corners age earlier (PR #1744): In Open development careers, NFL clubs give their high draft picks a real chance to play, and older linemen, tight ends and corners make room for younger men the way they do in real life.
+- A club plays the man it took in the first three rounds for what it drafted him to be, until his snaps show what he is. (PR #1744)
+- First-round picks who used to sit and never develop now get the snaps they learn from. (PR #1744)
+- Tackles, guards, centers, tight ends and corners learn most in their first pro years and slow down earlier. (PR #1744)
+- Quarterbacks, receivers, safeties and the other positions age as they did. (PR #1744)
+- Careers with standard development play exactly as before. (PR #1744)
+- High schoolers' skipped classes count (PR #1758): High school players who skip class now pay for it, in their grades, on Friday nights and at signing time. Your rules and your word can get them back in their seats.
+- Every high school player has his own attendance each semester, on his state's real school year. Seniors skip the most. (PR #1758)
+- Skipped days lower his grades, can fail him at the next grade check during the season, and can cost a senior his scholarship. (PR #1758)
+- A firm class rule, a talk or a punishment gets most boys back to class. Boys who listen to you change more. (PR #1758)
+- Teachers tell you about a skipped class only when it really happened. (PR #1758)
+- It works the same for every other high school team, so a recruit's grades tell you more about him. (PR #1758)
+- Live talk: keep it readable in narrow windows (PR #1765): Live talks stay readable in a small window: the conversation keeps a wide column of its own.
+- The talk and the box you type in stay in view while you scroll the rest beside it. (PR #1765)
+- What the talk stands at, and your ideas, sit next to the conversation. (PR #1765)
+- Clicking a tab about him no longer jumps you back to the top. (PR #1765)
+- Captains are voted once camp is behind them (PR #1763): Teams vote for captains at the end of camp now, as real ones do, so your captains are men who will be there for the opener.
+- College teams vote about a week and a half before their first game. NFL teams vote in the week of theirs, once the roster is set. (PR #1763)
+- Last season's captains who are back lead the room through camp. (PR #1763)
+- A player badly hurt in camp is no longer voted captain. (PR #1763)
+- Your calendar shows the day of the vote, and your inbox brings you the names. (PR #1763)
+- If you promised a player he'd be a captain, he waits for the vote before he judges you. (PR #1763)
+- Pay cuts count (PR #1755): Ask a player or a coach to take less money, and when he agrees his deal really changes. Try it on a veteran who makes more than he's worth.
+- An NFL player's pay for the year comes down and your cap space goes up. (PR #1755)
+- Give him guaranteed money or incentives to get him to a yes. (PR #1755)
+- A college player who agrees plays for less from the next 1 July, and you can hand that money to someone else. (PR #1755)
+- Ask without a number and he names his own. (PR #1755)
+- A player whose money is guaranteed, or who would get as much elsewhere, tells you no and why. (PR #1755)
+- Look at: the Medical tab of a prospect's file in the draft room. (PR #1761) your club's rookies on the depth chart in an Open development career. (PR #1744) a high school player's School tab, and the class rule under Team rules. (PR #1758)
+
 ## 0.2.1482 (31 Dec, shipped): college and NFL red zones finish like real ones (PR #1746)
 **TLDR:** Red zones play like real ones: more drives stall near the goal, and field goals matter again.
 - Safeties and corners come up as the field gets short, so long runs inside the 20 are rarer. (PR #1746)

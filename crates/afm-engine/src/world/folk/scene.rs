@@ -506,6 +506,11 @@ pub struct Scene {
     /// (`lead::asked`), his opening line and his mind's picture.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub his_ask: bool,
+    /// Your staff holds it on its day in your calm first month (`calm`): it
+    /// doesn't stop the day and waits on no answer of yours, until you take
+    /// it yourself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub with_staff: bool,
     /// What a typed line carried beyond its pick (live talks), set by `say`
     /// for the one answer it lands on and cleared right after. Never saved.
     #[serde(skip)]
@@ -547,6 +552,7 @@ impl Scene {
             held: Vec::new(),
             held_own: false,
             his_ask: false,
+            with_staff: false,
             heard: None,
             table: Vec::new(),
         }
@@ -726,6 +732,7 @@ fn add_with(w: &mut World, mut s: Scene, letter: bool) -> u32 {
     if s.minute.is_none() {
         s.minute = hour_in(&s.place).or_else(|| default_hour(w, &s));
     }
+    let letter = super::calm::file(w, &mut s, letter);
     let id = s.id;
     if s.stops {
         let text = cal_text(&s);
@@ -741,8 +748,14 @@ fn add_with(w: &mut World, mut s: Scene, letter: bool) -> u32 {
     if s.opened && !s.done {
         super::persona::talk::wrap::for_new(w, &s);
     }
+    // A man who may leave is never lost: he is on the page of those who
+    // asked (the calm first month).
+    let leaver = s.with_staff && crate::world::portal_day::is_asked(&s);
     w.folk.scenes.push(s);
     trim(w);
+    if leaver {
+        super::calm::page(w);
+    }
     id
 }
 
@@ -842,6 +855,10 @@ fn clear_mark(w: &mut World, s: &Scene) {
 /// been yet.
 pub fn open(w: &mut World, id: u32) -> Option<Scene> {
     let k = w.folk.scenes.iter().position(|s| s.id == id)?;
+    // A meeting your staff had is yours once you go to it.
+    if w.folk.scenes[k].date <= w.today {
+        super::calm::yours(w, id);
+    }
     if !w.folk.scenes[k].opened && !w.folk.scenes[k].done {
         let mut s = w.folk.scenes[k].clone();
         begin(w, &mut s);
@@ -931,7 +948,7 @@ pub fn takes_typed(s: &Scene) -> bool {
 /// Whether landing on this pick from a typed line asks first: the pick is
 /// marked final, or the core's table lists it (`finals`).
 pub fn asks_first(s: &Scene, p: &Pick) -> bool {
-    p.kind == PickKind::Final || super::finals::is_final(s.kind, p.code)
+    p.kind == PickKind::Final || super::finals::is_final(s.kind, p.code) || super::captain::taken::armed(s, p.code)
 }
 
 /// A typed line (live talks, the core): it lands on one of the options the
@@ -1098,6 +1115,9 @@ pub fn hand_with(w: &mut World, id: u32, aim: Option<super::aim::Aim>) -> Result
     s.picks.clear();
     clear_mark(w, &s);
     log_scene(w, &s);
+    if s.with_staff {
+        super::calm::held(w, &s);
+    }
     if let Some(slot) = w.folk.scenes.iter_mut().find(|x| x.id == id) {
         *slot = s.clone();
     }
@@ -1125,27 +1145,75 @@ fn yours_when_out(kind: Kind) -> bool {
     )
 }
 
-/// Out on your doctor's orders (coach life CL1), today's meetings are your
-/// acting head coach's: he meets the press and runs the rest, and nobody
-/// holds it against you. Your boss can't be stood in for: he waits until
-/// you're back. Run at the end of every clock step.
+/// Meetings a suspension leaves yours: your home, your own career, your
+/// case, and your employer where the ban reaches only your team (an athletic
+/// director or a principal is neither staff nor a player; an NFL club's ban
+/// is the whole club's).
+fn yours_when_suspended(kind: Kind, nfl: bool) -> bool {
+    matches!(
+        kind,
+        Kind::Family
+            | Kind::Date
+            | Kind::JobInterview
+            | Kind::JobCall
+            | Kind::Backchannel
+            | Kind::ReachOut
+            | Kind::Compliance
+    ) || !nfl && matches!(kind, Kind::BossFirst | Kind::BossMeeting)
+}
+
+/// Meetings nobody can hold for you, which wait until you're back: your
+/// boss, and under a suspension the calls on your staff and players that are
+/// yours to make.
+fn waits_for_you(kind: Kind, suspended: bool) -> bool {
+    matches!(kind, Kind::BossFirst | Kind::BossMeeting)
+        || suspended
+            && matches!(kind, Kind::Interview | Kind::Firing | Kind::Reference | Kind::Sitdown | Kind::Negotiation)
+}
+
+/// Out on your doctor's orders (coach life CL1) or barred by your own
+/// suspension (`sitting::barred`), today's meetings are your acting head
+/// coach's: he meets the press and runs the rest, and nobody holds it
+/// against you. What nobody can stand in for waits until you're back. Run at
+/// the end of every clock step.
 pub(crate) fn cover(w: &mut World) {
-    let Some(out) = super::you::out_now(w) else { return };
+    use crate::world::infractions::sitting::{self, Leads};
+    let sick = super::you::out_now(w);
+    let suspended = sitting::barred(w, w.today);
+    if sick.is_none() && !suspended {
+        return;
+    }
+    let nfl = matches!(w.seat_team(), Some((crate::calendar::Level::Nfl, _)));
+    let yours = |kind| {
+        if suspended { yours_when_suspended(kind, nfl) } else { yours_when_out(kind) }
+    };
     let due: Vec<(u32, Kind, Option<u16>)> = w
         .folk
         .scenes
         .iter()
-        .filter(|s| !s.done && s.date <= w.today && !yours_when_out(s.kind))
+        .filter(|s| !s.done && s.date <= w.today && !yours(s.kind))
         .map(|s| (s.id, s.kind, s.minute))
         .collect();
     if due.is_empty() {
         return;
     }
-    let who = super::you::your_stand_in(w)
-        .map_or_else(|| "your staff".to_string(), |c| format!("{}, your acting head coach", w.coaches[c].name));
+    // A suspended man's games, and so his meetings, are the sideline's.
+    let man = match sick.as_ref() {
+        Some(_) => super::you::your_stand_in(w).map(Leads::Coach),
+        None => sitting::leads(w),
+    };
+    let name = man.and_then(|m| match m {
+        Leads::Coach(c) => Some(w.coaches[c].name.clone()),
+        Leads::Teacher(k) => w.hs_assistant(k).map(|a| a.name.clone()),
+    });
+    let who = name.map_or_else(|| "your staff".to_string(), |n| format!("{n}, your acting head coach"));
+    let back = match sick {
+        Some(out) if !suspended => out.back,
+        _ => (1..=400).map(|k| w.today.add(k)).find(|&d| !super::you::off_duty(w, d)).unwrap_or(w.today.add(400)),
+    };
     for (id, kind, minute) in due {
-        if matches!(kind, Kind::BossFirst | Kind::BossMeeting) {
-            reschedule(w, id, out.back, minute);
+        if waits_for_you(kind, suspended) {
+            reschedule(w, id, back, minute);
         } else {
             take_while_out(w, id, &who);
         }
@@ -1154,7 +1222,7 @@ pub(crate) fn cover(w: &mut World) {
 
 /// `who` takes meeting `id` for you. Where your staff's ordinary hand would
 /// cost you somebody's trust or mood for not being there, nothing is
-/// charged: you're home on your doctor's orders.
+/// charged: you're home on your doctor's orders, or suspended.
 fn take_while_out(w: &mut World, id: u32, who: &str) {
     let Some(k) = w.folk.scenes.iter().position(|s| s.id == id) else { return };
     let mut s = w.folk.scenes[k].clone();
@@ -1256,6 +1324,7 @@ pub fn move_up(w: &mut World, id: u32) -> Result<(), String> {
         return Err("That meeting can't be moved up.".into());
     }
     let today = w.today;
+    super::calm::yours(w, id);
     reschedule(w, id, today, None);
     Ok(())
 }
@@ -1394,7 +1463,7 @@ pub(crate) fn overnight(w: &mut World, d: Date) {
         .folk
         .scenes
         .iter()
-        .filter(|s| !s.done && on_its_day(s) && s.date <= d)
+        .filter(|s| !s.done && (on_its_day(s) || s.with_staff) && s.date <= d)
         // One made in this same step (a call at 1 AM) can't have waited.
         .filter(|s| !s.born.is_some_and(|b| b >= now))
         .filter(|s| match s.minute {
@@ -1437,7 +1506,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         .folk
         .scenes
         .iter()
-        .filter(|s| !s.done && if on_its_day(s) { due(s) } else { s.date.add(7) <= d })
+        .filter(|s| !s.done && if on_its_day(s) || s.with_staff { due(s) } else { s.date.add(7) <= d })
         .map(|s| s.id)
         .collect();
     for id in late {

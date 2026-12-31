@@ -317,6 +317,7 @@ fn a_broken_booster_promise_costs_more_than_his_trust() {
         star: false,
         court: false,
         held: 0,
+        captain: 0,
     });
     w.today = due;
     talks::day(&mut w, due);

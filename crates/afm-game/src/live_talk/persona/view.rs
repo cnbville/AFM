@@ -22,13 +22,14 @@ use afm_engine::world::folk::persona::gameday::group;
 use afm_engine::world::folk::persona::knows::Topic;
 use afm_engine::world::folk::persona::negotiate::Played;
 use afm_engine::world::folk::persona::room::{Channel, Group};
-use afm_engine::world::folk::persona::talk::{across, direction, job, stakes, store};
+use afm_engine::world::folk::persona::talk::{across, direction, job, stakes, store, wrap, your_call};
 use afm_engine::world::folk::persona::wants::{Kind, WantKind};
 use afm_engine::world::folk::persona::{Them, after, makeup};
 use afm_engine::world::folk::scene::{Kind as SceneKind, Scene};
 use afm_engine::world::folk::{self as folk, arrests, claims, rules, talk_points as tp, ties};
 use serde_json::{Value, json};
 
+use super::table;
 use super::talk::plays;
 use crate::Game;
 
@@ -118,6 +119,13 @@ pub fn flag(g: &Game, v: &mut Value) {
     if afm_engine::world::folk::persona::talk::store::is_over(w, s.id) {
         t["over"] = json!(true);
     }
+    // A broken rule or a case (`your_call::careful`): its answers stay on
+    // the page beside the typed line, each asked again before it lands, and
+    // the page says what ending the talk does.
+    if !s.done && your_call::careful(s) {
+        t["decide"] = json!(true);
+        t["leave"] = json!(wrap::leaves(s));
+    }
     // Your last line read as a goodbye: the page asks whether to wrap up.
     if g.ai.persona.wrap_asked(s.id) && !s.done {
         t["wrap_ask"] = json!(true);
@@ -129,6 +137,13 @@ pub fn flag(g: &Game, v: &mut Value) {
     pending.extend(crate::live_talk::mind::player::confirm_items(g, s.id));
     if !pending.is_empty() {
         t["confirm"] = json!(pending);
+    }
+    // The deal on the table before what stands on the right, and what you
+    // can promise him after it.
+    let (deal, promises) = if s.done { (None, None) } else { (table::deal(g, w, s), table::promises(w, s)) };
+    if deal.is_some() || promises.is_some() {
+        let right = t.get("right").and_then(Value::as_array).cloned().unwrap_or_default();
+        t["right"] = json!(deal.into_iter().chain(right).chain(promises).collect::<Vec<_>>());
     }
     v["talk"] = t;
     heard_lines(g, s.id, v);
@@ -270,6 +285,9 @@ fn meeting_ideas(w: &World, s: &Scene, him: Them, read: &after::After) -> Option
         (SceneKind::Interview, Them::Coach(c)) => interview(&job::of(w, c)?, read, &asked, &put_off(w, s), &mut out),
         (SceneKind::Discipline, Them::Player(pid)) => {
             discipline(s, &mut out);
+            if s.picks.iter().any(|p| p.code == afm_engine::world::folk::captain::taken::SEASON) {
+                add(&mut out, "You're not going to be a captain after this.".into());
+            }
             your_word(w, him, 1, &mut out);
             // His life away from football can be why: a coach asks.
             if let Some(i) = folk::person(w, pid) {
@@ -296,6 +314,11 @@ fn meeting_ideas(w: &World, s: &Scene, him: Them, read: &after::After) -> Option
             add(&mut out, "I need you to help me lead this room.".into());
         }
         // A captain about the place that opened (`folk::captain::meet`).
+        (SceneKind::Captains, Them::Player(_)) if s.b == afm_engine::world::folk::captain::taken::ASKS => {
+            add(&mut out, "What have you seen from him since?".into());
+            add(&mut out, "How does the room see him now?".into());
+            add(&mut out, "He has to earn it a while longer.".into());
+        }
         (SceneKind::Captains, Them::Player(_)) => {
             add(&mut out, "Who do the guys look to?".into());
             add(&mut out, "How is the room taking it?".into());

@@ -192,13 +192,13 @@ struct PlanWeek {
 
 /// The plan for your next game, while parts of it wait for you: a
 /// coordinator's are his own side's (`World::plan_sides`). None for a
-/// position coach, while an interim calls the games or you're out on your
-/// doctor's orders, once you locked it, and when you handed it to your staff
-/// for the week or the season.
+/// position coach, while an interim calls the games, you're out on your
+/// doctor's orders or suspended, once you locked it, and when you handed it
+/// to your staff for the week or the season.
 fn plan_week(w: &World) -> Option<PlanWeek> {
     w.career.as_ref()?;
     let sides = w.plan_sides();
-    if sides == [false; 2] || w.seat_interim().is_some() || crate::world::folk::you::out_now(w).is_some() {
+    if sides == [false; 2] || w.seat_interim().is_some() || crate::world::folk::you::off_duty(w, w.today) {
         return None;
     }
     let n = plans::next_game(w)?;

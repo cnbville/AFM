@@ -13,6 +13,7 @@
 
 use afm_engine::calendar::short_text;
 use afm_engine::world::deadlines::yours;
+use afm_engine::world::folk::captain::taken;
 use afm_engine::world::folk::persona::negotiate::pay_cut::cuttable;
 use afm_engine::world::folk::{arrests, reach};
 use afm_engine::world::front_office::college::{self as fc, Standing};
@@ -103,6 +104,10 @@ pub fn player(w: &World, id: u32) -> Vec<Value> {
     // Out until you say so: your word that he is back.
     if own && w.seat_head() && arrests::indefinite(w, id) {
         out.push(ruled(main(mv("reinstate", "Reinstate him")), arrests::can_return(w, id).map(|_| ())));
+    }
+    // A captaincy you took from him over what he did.
+    if own && w.seat_head() && taken::find(w, id).is_some() {
+        out.push(ruled(mv("captaincy_back", "Give his captaincy back"), taken::can_give(w, id).map(|_| ())));
     }
     match seat {
         Some(TeamRef::Nfl(_)) => nfl_moves(w, k, own, &mut out),
