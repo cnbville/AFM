@@ -22,7 +22,7 @@ use afm_engine::world::folk::persona::gameday::group;
 use afm_engine::world::folk::persona::knows::Topic;
 use afm_engine::world::folk::persona::negotiate::Played;
 use afm_engine::world::folk::persona::room::{Channel, Group};
-use afm_engine::world::folk::persona::talk::{across, direction, job, stakes, store};
+use afm_engine::world::folk::persona::talk::{across, direction, job, stakes, store, wrap, your_call};
 use afm_engine::world::folk::persona::wants::{Kind, WantKind};
 use afm_engine::world::folk::persona::{Them, after, makeup};
 use afm_engine::world::folk::scene::{Kind as SceneKind, Scene};
@@ -118,6 +118,13 @@ pub fn flag(g: &Game, v: &mut Value) {
     // no box, the meeting's own picks decide it.
     if afm_engine::world::folk::persona::talk::store::is_over(w, s.id) {
         t["over"] = json!(true);
+    }
+    // A broken rule or a case (`your_call::careful`): its answers stay on
+    // the page beside the typed line, each asked again before it lands, and
+    // the page says what ending the talk does.
+    if !s.done && your_call::careful(s) {
+        t["decide"] = json!(true);
+        t["leave"] = json!(wrap::leaves(s));
     }
     // Your last line read as a goodbye: the page asks whether to wrap up.
     if g.ai.persona.wrap_asked(s.id) && !s.done {

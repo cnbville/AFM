@@ -280,6 +280,15 @@ fn finish(w: &mut World, s: &mut Scene, team: Team) {
     s.end();
 }
 
+/// The talk ended with a goal still open: what you settled stands as you
+/// settled it, and the rest as he set them. Before 2026-12-31 it ended with
+/// no goal set at all.
+pub(crate) fn settle(w: &mut World, s: &mut Scene) {
+    if let Some(team) = s.team.or(Team::seat(w)).filter(|_| !w.ground.campaign.draft.is_empty()) {
+        finish(w, s, team);
+    }
+}
+
 /// You skipped the talk: his goals stand as he set them, and he noticed.
 pub(crate) fn hand(w: &mut World, s: &mut Scene) {
     let Some(team) = s.team.or(Team::seat(w)) else { return };
