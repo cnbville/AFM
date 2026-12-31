@@ -8681,32 +8681,34 @@ Real numbers: `data/real-world/carry_speed.json` (4,319 runs and 4,754 catches o
 - **A receiver gets away from his man more slowly too**, so the same reach at the catch caught him too often: the man on him reaches 1.0 yards and 0.12 seconds of his closing speed for 0.7 seconds after the catch (`CATCH_GRAB`, `CATCH_LOOSE`; 1.1 yards, 0.25 and 0.5 before), and he falls forward again 0.2 seconds after it (`UPFIELD_TIME`, was 0.6).
 - The slow first second after a catch (`TUCK_TIME`, `TUCK_PUSH`) went: the man on him already holds him back.
 - **A play may take as long as a real one.** The engine blew every play dead 14 seconds after the snap, and a kick's return 12 seconds after it began: enough for men at a sprint, not for 100 yards at a real pace. A pick in the end zone was stopped on the way: NFL picks thrown from the 10 or closer went back for a touchdown 1.3% of the time, now 10.0% (real 9.2%, 12 of 131, nflverse 2021-25), and picks on two-point tries 3 of 18 (real 2 of 14). The limit is 20 seconds now (`LONGEST_PLAY`), longer than any real play. All picks go back for a touchdown 10.7% of the time (real 8.9%).
+- **A runner with nobody near him picks up speed as real ones do.** Once screens stopped giving yards away ("Screens from the throw to the tackle"), NFL teams scored 1.3 points too few. A catch with 7 yards of room and more gained 8.0 yards after it, real 10.0: the runner's push with nobody near him was read from all runners, most of them with a man on the way. It is 0.8 of a sprint's now, not 0.65 (`PUSH_CARRY`), and such a catch gains 9.8. How well a defender in front of him reads the play counts a little less for how hard he comes (`PUSH_MEET_READ` 0.003, was 0.005), so high school's defenders are not left behind.
 
 **Speeds, NFL, yards a second** (the middle man and the fastest tenth, `route_check nfl`):
 
 | | Before | Now | Real |
 |---|---|---|---|
-| Runs of 40 yards and more | 10.3 / 10.6 | 9.7 / 10.3 | 9.8 / 10.2 |
-| Runs of 20 to 39 | 10.0 / 10.5 | 9.3 / 10.1 | 8.8 / 9.8 |
-| Runs of 10 to 19 | 9.3 / 10.3 | 8.2 / 9.7 | 7.5 / 9.1 |
-| Catch and run of 25 and more | 10.1 / 10.8 | 9.4 / 10.0 | 8.5 / 9.6 |
-| A back chasing a run of 20 and more | 10.0 / 11.2 | 9.2 / 10.4 | 7.5 / 9.5 |
+| Runs of 40 yards and more | 10.3 / 10.6 | 9.8 / 10.1 | 9.8 / 10.2 |
+| Runs of 20 to 39 | 10.0 / 10.5 | 9.2 / 9.8 | 8.8 / 9.8 |
+| Runs of 10 to 19 | 9.3 / 10.3 | 8.1 / 9.2 | 7.5 / 9.1 |
+| Catch and run of 25 and more | 10.1 / 10.8 | 9.5 / 10.1 | 8.5 / 9.6 |
+| A back chasing a run of 20 and more | 10.0 / 11.2 | 9.2 / 10.6 | 7.5 / 9.5 |
 
-**Games**, 12 test leagues of 1,000 games a level (`docs/engine-baseline.md`), before (main with "The short field"), now and real:
+**Games**, 12 test leagues of 1,000 games a level (`docs/engine-baseline.md`), before (main with "The short field"), now (with the screens below) and real:
 
 | | NFL | FBS | FCS | High school |
 |---|---|---|---|---|
-| Points a team | 22.6, 22.3 (22.5) | 26.9, 26.8 (27.0) | 27.1, 27.2 (26.3) | 23.8, 25.1 (25.2) |
-| Yards a carry | 4.59, 4.53 (4.51) | 5.13, 5.30 (5.12) | 5.50, 5.69 (5.10) | 6.39, 6.99 |
-| Yards a pass | 6.87, 6.82 (7.09) | 7.15, 7.01 (7.29) | 7.05, 6.86 (7.04) | 7.11, 6.99 (7.85) |
-| Yards after a catch | 5.15, 5.04 (5.19) | 6.01, 5.75 (about 5.4) | 6.18, 5.84 | 7.75, 7.49 |
-| Runs for nothing | 22.1%, 20.6% (18.2) | 20.4%, 19.2% | 19.0%, 17.9% | 18.1%, 17.0% |
-| Runs of 1 to 3 | 36.1%, 39.0% (37.1) | 34.5%, 37.1% | 33.9%, 36.5% | 31.7%, 34.0% |
-| Runs of 40 and more | 0.6%, 0.5% (0.5) | 0.7%, 1.0% | 0.9%, 1.2% | 1.3%, 2.4% |
+| Points a team | 22.6, 22.1 (22.5) | 26.9, 26.2 (27.0) | 27.1, 26.2 (26.3) | 22.9, 23.1 (25.2) |
+| Yards a carry | 4.59, 4.44 (4.51) | 5.13, 5.17 (5.12) | 5.50, 5.51 (5.10) | 6.37, 6.71 |
+| Yards a pass | 6.87, 6.85 (7.09) | 7.15, 7.01 (7.29) | 7.05, 6.85 (7.04) | 7.05, 6.77 (7.85) |
+| Yards after a catch | 5.15, 5.18 (5.19) | 6.01, 5.87 (about 5.4) | 6.18, 5.90 | 7.66, 7.10 |
+| Third downs converted | 39.4%, 39.4% (39.8) | 37.6%, 37.4% (39.7) | 39.0%, 38.4% (39.6) | 37.6%, 37.3% |
+| Runs for nothing | 22.1%, 20.8% (18.2) | 20.4%, 19.2% | 19.0%, 18.1% | 18.2%, 17.2% |
+| Runs of 1 to 3 | 36.1%, 38.9% (37.1) | 34.5%, 37.0% | 33.9%, 36.5% | 32.0%, 34.3% |
+| Runs of 40 and more | 0.6%, 0.6% (0.5) | 0.7%, 1.0% | 0.9%, 1.2% | 1.3%, 2.0% |
 
 FBS's real yards after a catch are cfbfastR's by depth, weighted by its own catches (`fbs_depth.json`).
 
-**Returns** (one league of 1,000 games a level): NFL kickoffs come back 26.2 yards (real 26.0), 4.6% of them 40 or more (4.2), 0.51 in 100 for a touchdown; FBS 20.7 (19.2), 3.7% (3.9), 0.72 (0.54); high school 17.9 (16.8). NFL punts come back 10.4 (9.9), FBS 7.6 (8.4), high school 9.9 (14.3).
+**Returns** (one league of 1,000 games a level): NFL kickoffs come back 26.1 yards (real 26.0), 4.4% of them 40 or more (4.2), 0.4 in 100 for a touchdown; FBS 20.7 (19.2), 4.0% (3.9), 0.8 (0.54); high school 17.7 (16.8). NFL punts come back 10.4 (9.9), FBS 7.8 (8.4), high school 9.6 (14.3).
 
 Injuries of a week or more stay where they were (NFL 1.20 a team game, 1.18 before).
 
@@ -8719,27 +8721,27 @@ Injuries of a week or more stay where they were (NFL 1.20 a team game, 1.18 befo
 
 | | Before | Now | Real NFL |
 |---|---|---|---|
-| Jet sweep, yards a carry, NFL | 7.6 | JETN | 7.4 (give or take 1.5; every run by a receiver or tight end 5.8) |
-| Jet sweep, the middle one | - | JETM | 4 |
-| Jet sweep, for nothing | - | JETZ | 17% |
-| Jet sweep, yards a carry, FBS | 8.3 | JETF | |
-| Toss, yards a carry, NFL | 9.0 | TOSN | 4.2 |
-| Toss, for nothing | - | TOSZ | 26% |
-| Toss, yards a carry, FBS | 10.7 | TOSF | |
+| Jet sweep, yards a carry, NFL | 7.6 | 6.1 | 7.4 (give or take 1.5; every run by a receiver or tight end 5.8) |
+| Jet sweep, the middle one | - | 4.9 | 4 |
+| Jet sweep, for nothing | - | 20% | 17% |
+| Jet sweep, yards a carry, FBS | 8.3 | 8.7 | |
+| Toss, yards a carry, NFL | 9.0 | 7.9 | 4.2 |
+| Toss, for nothing | - | 9% | 26% |
+| Toss, yards a carry, FBS | 10.7 | 10.2 | |
 
-**The toss at a real one's speed gained even more at first**, against an average defense 8 yards. Until the back had the ball every defender went with the quarterback, who stands still, and that was 1.5 seconds now. They go with the back from his first step (`Sim::toss`), as real ones do, and it gains 5 again.
+**The toss at a real one's speed gained even more at first**, against an average defense 8 yards. Until the back had the ball every defender went with the quarterback, who stands still, and that was 1.5 seconds now. They go with the back from his first step (`Sim::toss`), as real ones do. In games it still gains 8.
 
 **A faster man gained less on a jet**: he crossed at a share of his top speed, so he was at the quarterback too soon, before his blocks. The play's timing sets his pace to the ball now (`jet_pace`), and 10 points of Speed are worth 0.11 yards.
 
-Tosses still gain too much, most of all in college and high school (15 yards there, and jets too): on real ones the ends and linemen slide 8 yards sideways with the play in their blocks at 3.5 to 4 yards a second and the linebackers 11, and the game's stand where they were blocked. That is the wide runs' old problem, a lane of its own.
+Tosses still gain too much, most of all in high school (14 yards there, a jet 16): on real ones the ends and linemen slide 8 yards sideways with the play in their blocks at 3.5 to 4 yards a second and the linebackers 11, and the game's stand where they were blocked. That is the wide runs' old problem, a lane of its own.
 
-**Tables measured again:** what beats what (`call_values 2000`), what each call gains from a team's own men (`call_values roster 100000`), what the usual man does on the field (`job_mix fit`), and the analysts' models (expected completions, rush yards, yards after the catch, passes and the 4th-down tables).
+**Tables measured again:** what beats what (`call_values 2000`), what the usual man does on the field (`job_mix fit`), what each skill is worth in each system (`fit_check values`), and the analysts' models (expected completions, rush yards, yards after the catch, passes and the 4th-down tables). What each call gains from a team's own men (`call_values roster`) was measured just before the runner's last push and the longer play. With the new call table coverages were sized again to the real shares (`shell_mix`).
 
 **Left.**
 
 - The men behind a runner are still faster than real ones, who give up: they gain 1 yard a second in half a second, real none.
-- NFL runs of 3 yards and less are still too many and those of 4 to 9 too few (29.8%, real 34.2; 30.8 before).
-- College and high school runs of 40 yards and more went up, high school's to 2.4 in 100: their defenders read the run later, so they come up slower.
+- NFL runs of 3 yards and less are still too many and those of 4 to 9 too few (30.7%, real 34.2; 30.8 before), and those of 20 to 39 too (1.4%, real 1.8).
+- College and high school runs of 40 yards and more went up, high school's to 2.0 in 100: their defenders read the run later, so they come up slower.
 - A receiver with a man near him is down 0.1 to 0.5 seconds after the catch, real 0.6 to 1.2, though he gains about what he should.
 - Plays end out of bounds half as often as real ones (5.8 in 100, real 11), as before.
 - Punt returns have too few of nothing and too few of 20 yards and more.
@@ -8779,7 +8781,7 @@ Every size is proposed, not confirmed.
 | All: nothing or less | 18 | 14 | 21 | 15 | 20 | 10 | 13 |
 | All: 20 or more | 5.4 | 6.0 | 4.7 | 7.7 | 5.8 | 17.7 | 13.5 |
 
-("Before" is with the open-field speed change of the same day, which had already taken about 2 yards off a college tight end's.) FCS screens sit within half a yard of FBS ones, a tight end's off a fake a yard longer. They are called as often as real ones: 3.3 of 100 NFL dropbacks to backs (real 3.3) and 0.95 to tight ends (1.05).
+("Before" is with the open-field speed change of the same day, which had already taken about 2 yards off a college tight end's.) FCS screens sit within half a yard of FBS ones, a tight end's off a fake a yard longer. With the runner's last push (above), measured after this table, they gain about half a yard more. They are called as often as real ones: 3.3 of 100 NFL dropbacks to backs (real 3.3) and 0.95 to tight ends (1.05).
 
 **Games** (12 leagues of 1,000 games a level, beside the open-field speed change's own baseline of the same day, `docs/engine-baseline.md`; on the same men the difference is sure to about 0.25 points):
 
@@ -8788,9 +8790,9 @@ Every size is proposed, not confirmed.
 | Points a team game | 22.3 to 21.6 (real 22.5) | 26.8 to 26.3 (27.0) | 27.2 to 26.8 (26.3) | 25.1 to 24.7 (25.2) |
 | Yards a pass | 6.82 to 6.68 (7.09) | 7.01 to 6.87 (7.29) | 6.86 to 6.75 (7.04) | 6.99 to 6.82 (7.85) |
 
-Completions, sacks, interceptions and yards a carry did not move at the NFL and FBS. The half point was the screens' extra yards, which had made up for passes that gain too little everywhere else.
+Completions, sacks, interceptions and yards a carry did not move at the NFL and FBS. The half point was the screens' extra yards, which had made up for passes that gain too little everywhere else. The runner's push with nobody near him gave it back at its cause ("Nobody runs a forty with the ball").
 
-**The tables.** What each call gains (`call_values.csv`) and the usual man's jobs (`job_mix.csv`) were measured again. A back's screen had read 8.2 yards there and reads 4.8 now, so how often staffs call each screen was set to the real share again (`calling.rs`, `screen_kind`). Not measured again: the roster table and the scheme fit.
+**The tables.** What each call gains (`call_values.csv`) and the usual man's jobs (`job_mix.csv`) were measured again. A back's screen had read 8.2 yards there and reads 4.8 now, so how often staffs call each screen was set to the real share again (`calling.rs`, `screen_kind`). The roster table and the scheme fit were measured with the open-field speed.
 
 **Left.**
 
