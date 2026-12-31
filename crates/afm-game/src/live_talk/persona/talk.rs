@@ -232,7 +232,11 @@ pub fn say(g: &mut Game, id: u32, text: String) -> Reply {
     let (card, keys) =
         if group::is_group(s) { super::group::ear(w, s, &room, &p, &text) } else { cards::ear(w, s, &room, &p, &text) };
     let body = card.text(&format!("{} ({})", crate::views::date_text(w.today), w.today));
-    let req = if card.calls.is_empty() { ear::request(&body) } else { ear::request_waiting(&body) };
+    let req = match card.calls.is_empty() {
+        true => ear::request(&body),
+        false if card.careful => ear::request_careful(&body),
+        false => ear::request_waiting(&body),
+    };
     if let Some(f) = g.ai.browser_fake() {
         f.push(ear::EAR, Ok(stand_in(&card)));
     }
@@ -294,7 +298,7 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
             Err(f) => return Step::off(&f),
         };
         let Some(v) = reply.json else { return Step::off(&Failure::BadReply("no reading".into())) };
-        let Some(er) = ear::reply(&v) else { return Step::off(&Failure::BadReply("no reading".into())) };
+        let Some(mut er) = ear::reply(&v) else { return Step::off(&Failure::BadReply("no reading".into())) };
         let Some(w) = g.world.as_mut() else { return Step::Done(tickets::off("No world is loaded.")) };
         let Some(s) = w.folk.scenes.iter().find(|s| s.id == id).cloned() else {
             return Step::Done(tickets::off("No such meeting."));
@@ -318,6 +322,7 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
             _ => negotiate::subject(w, played.facet),
         }
         .and_then(|pid| folk::person(w, pid));
+        super::actions::answer_only(&s, &mut er);
         let tags = ear::Tags::on(w, about);
         let reading = tags.resolve(&er, &keys);
         // A line the ear read as a goodbye doesn't close the talk by itself:
@@ -1258,3 +1263,7 @@ mod repeat_tests;
 #[cfg(test)]
 #[path = "new_coach_tests.rs"]
 mod new_coach_tests;
+
+#[cfg(test)]
+#[path = "your_call_case_tests.rs"]
+mod your_call_case_tests;

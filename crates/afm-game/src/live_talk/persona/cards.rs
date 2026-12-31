@@ -431,6 +431,7 @@ pub fn ear(w: &World, s: &Scene, room: &Room, parts: &Parts, line: &str) -> (Ear
     // replies item 13).
     c.actions = super::actions::card_lines(w, &keys);
     c.calls = super::actions::call_lines(s);
+    c.careful = talk::your_call::careful(s);
     (c, keys)
 }
 
