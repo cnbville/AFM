@@ -10906,6 +10906,7 @@ pub(crate) fn prep_year(p: &mut Person, year: i32) {
 /// how many came.
 pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
     let mut n = 0;
+    let mut stayed = Vec::new();
     if !early {
         let due: Vec<usize> = (0..w.people.len())
             .filter(|&i| {
@@ -10918,6 +10919,20 @@ pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
     for i in 0..w.people.len() {
         let Some(s) = w.people[i].cal.signed else { continue };
         if early && !s.early_enrollee {
+            continue;
+        }
+        // Short of credits for class he missed, he can't graduate early: he
+        // finishes the year at home and comes in June.
+        if early && w.people[i].stage == Stage::HighSchool && super::classes::school::credit::stays(w, i) {
+            let p = &mut w.people[i];
+            p.cal.signed = Some(super::Signed { early_enrollee: false, ..s });
+            let age = p.row_age();
+            p.note(format!(
+                "Couldn't enroll early at {age}: short of credit for class he missed, he finishes high school first."
+            ));
+            if fo::program(w) == Some(s.program) {
+                stayed.push(w.people[i].name.clone());
+            }
             continue;
         }
         if !early && !super::hs_year::school_out(w, &w.people[i]) {
@@ -10948,6 +10963,7 @@ pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
         }
         n += 1;
     }
+    super::classes::school::credit::stayed(w, stayed);
     if early {
         w.log.early_enrollees += n;
     }

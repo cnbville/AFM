@@ -245,7 +245,7 @@ fn a_final_transcript_can_change_a_signees_standing() {
             w.people[i].bg.gpa = gpa;
             w.people[i].cal.test_score = None;
         }
-        let n = men.iter().filter(|&&i| certify(&w.people[i], d, 0.5, 2030, 9).tier == tier).count();
+        let n = men.iter().filter(|&&i| certify(&w.people[i], d, 0.5, 0, 2030, 9).tier == tier).count();
         n as f64 / men.len() as f64
     };
     let good = share(&mut w, 3.2, Division::FBS, Eligibility::NonQualifier);
@@ -256,7 +256,10 @@ fn a_final_transcript_can_change_a_signees_standing() {
     assert!(slips > 0.02, "a man just over 2.3 can slip under it: {slips}");
     // The same transcript twice says the same.
     let i = men[0];
-    assert_eq!(certify(&w.people[i], Division::FBS, 0.5, 2030, 9), certify(&w.people[i], Division::FBS, 0.5, 2030, 9));
+    assert_eq!(
+        certify(&w.people[i], Division::FBS, 0.5, 0, 2030, 9),
+        certify(&w.people[i], Division::FBS, 0.5, 0, 2030, 9)
+    );
     // The staffs that want him get him there: everybody's man just over the
     // line he signed on rarely misses, a man nobody works with often does.
     let misses = |w: &mut World, pursued: f64| {
@@ -264,7 +267,7 @@ fn a_final_transcript_can_change_a_signees_standing() {
             w.people[i].bg.gpa = 2.03;
         }
         let out =
-            |i: &&usize| certify(&w.people[**i], Division::FBS, pursued, 2030, 9).tier == Eligibility::NonQualifier;
+            |i: &&usize| certify(&w.people[**i], Division::FBS, pursued, 0, 2030, 9).tier == Eligibility::NonQualifier;
         men.iter().filter(out).count() as f64 / men.len() as f64
     };
     let (chased, alone) = (misses(&mut w, 1.0), misses(&mut w, 0.0));

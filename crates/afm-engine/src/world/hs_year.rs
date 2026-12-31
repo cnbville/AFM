@@ -1313,6 +1313,13 @@ fn start_state(w: &mut World, s: usize) {
     hs.states[s].developed = true;
     // Where last semester's grades decide, they do so now.
     grade_check(w, s, 0);
+    // And the credits a boy lost for missing class. Texas looks again on
+    // the first report card.
+    let first = if w.states[s].code == "TX" { TEXAS_REPORT } else { n_weeks };
+    let all = if first >= 32 { u32::MAX } else { (1u32 << first) - 1 };
+    let short = super::classes::school::credit::opening(w, s);
+    let sat = sit_for_school(w, n_weeks, short.into_iter().map(|(h, i, why)| (h, i, all, why)).collect());
+    w.log.hs_credit_outs += sat;
     let hs = w.hs_season.as_mut().unwrap();
     // The state's own typical men, once its rosters and grades are set.
     if hs.on_engine {
@@ -1370,7 +1377,7 @@ pub(crate) fn grade_check(w: &mut World, s: usize, k: usize) {
     let seed = w.options.seed as u64 ^ (w.year as u64) << 28 ^ 0x6772;
     let last = check == GradeCheck::Semester;
     let world: &World = w;
-    let failed: Vec<(usize, usize, bool)> = w.states[s]
+    let failed: Vec<(usize, usize)> = w.states[s]
         .schools
         .par_iter()
         .flat_map_iter(|&h| world.high_schools[h].roster.iter().map(move |&i| (h, i)))
@@ -1379,13 +1386,25 @@ pub(crate) fn grade_check(w: &mut World, s: usize, k: usize) {
             let q = failing(p, super::classes::school::report_card(p, last));
             q > 0.0 && key_uniform(seed ^ tag, p.player.id as u64) < share * q
         })
-        .map(|(h, i)| {
-            let p = &world.people[i];
-            (h, i, p.last_role == Some(PlayingTime::Starter) && !p.player.position.is_specialist())
-        })
         .collect();
+    let rule = match check {
+        GradeCheck::SixWeek => "the state's no pass, no play rule",
+        GradeCheck::Weekly => "weekly grade checks",
+        GradeCheck::NineWeek => "a failing grading period",
+        GradeCheck::Semester => "last semester's grades",
+    };
+    sit_for_school(w, n_weeks, failed.into_iter().map(|(h, i)| (h, i, covers, rule)).collect());
+}
+
+/// Sits boys out for school: each at his school, with the weeks as a bit per
+/// week and the rule he fell under. Returns how many miss a game they
+/// wouldn't have.
+fn sit_for_school(w: &mut World, n_weeks: usize, men: Vec<(usize, usize, u32, &'static str)>) -> u32 {
+    let mut out = 0;
     let mut starters: HashMap<usize, usize> = HashMap::new();
-    for (h, i, starter) in failed {
+    for (h, i, covers, rule) in men {
+        let p = &w.people[i];
+        let starter = p.last_role == Some(PlayingTime::Starter) && !p.player.position.is_specialist();
         let hs = w.hs_season.as_mut().unwrap();
         let sat = hs.sat_weeks.get(&i).copied().unwrap_or(0);
         let mask = hs.grade_weeks.entry(i).or_insert(0);
@@ -1396,6 +1415,7 @@ pub(crate) fn grade_check(w: &mut World, s: usize, k: usize) {
         if new == 0 {
             continue;
         }
+        out += 1;
         if starter {
             // A starter out: his backup plays, about 8 points worse.
             let roster = &w.high_schools[h].roster;
@@ -1415,12 +1435,6 @@ pub(crate) fn grade_check(w: &mut World, s: usize, k: usize) {
         }
         p.cal.hs_grade_out = games;
         if starter {
-            let rule = match check {
-                GradeCheck::SixWeek => "the state's no pass, no play rule",
-                GradeCheck::Weekly => "weekly grade checks",
-                GradeCheck::NineWeek => "a failing grading period",
-                GradeCheck::Semester => "last semester's grades",
-            };
             let g = if games == 1 { "1 game".to_string() } else { format!("{games} games") };
             // One line a season: a second check he fails moves its count.
             let starts = format!("At {} he was ruled ineligible for ", p.player.age - 1);
@@ -1429,7 +1443,11 @@ pub(crate) fn grade_check(w: &mut World, s: usize, k: usize) {
             p.note(format!("{starts}{g} under {rule}."));
         }
     }
+    out
 }
+
+/// The week of Texas's first report card.
+const TEXAS_REPORT: usize = 4;
 
 /// The check a state holds before week `k` (regular weeks, then playoff
 /// rounds), if it holds one: the weeks a failing boy misses, as a bit per
@@ -1443,7 +1461,7 @@ fn check_at(check: GradeCheck, k: usize, n_weeks: usize, regular: usize) -> Opti
         // Texas: report cards about every six weeks; a failing grade sits
         // him three games.
         GradeCheck::SixWeek => {
-            let tag = [(4usize, 11u64), (10, 12)].into_iter().find(|x| x.0 == k)?.1;
+            let tag = [(TEXAS_REPORT, 11u64), (10, 12)].into_iter().find(|x| x.0 == k)?.1;
             Some((all & (7 << k), tag, 1.0))
         }
         // A weekly check: a failing week sits the next game.

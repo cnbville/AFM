@@ -606,6 +606,8 @@ pub struct Folk {
     /// What high schoolers were last told for skipping class, by id
     /// (`classes::heed`): a college man's is on his own record.
     pub school_told: std::collections::BTreeMap<u32, crate::world::classes::heed::Told>,
+    /// High schoolers who owe class credit, by id (`classes::school::credit`).
+    pub school_credit: std::collections::BTreeMap<u32, crate::world::classes::school::credit::Credit>,
     /// Players you brought back early from an injury (P3), and when.
     pub rushed: Vec<(u32, Date)>,
     /// Bulletin-board material you handed a rival: who and when.
