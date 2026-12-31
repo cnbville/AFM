@@ -231,6 +231,42 @@ pub fn hs_year_end(code: Option<&str>, spring: i32) -> Date {
     memorial_day(spring).add(off)
 }
 
+/// The first day of a state's high school year in the fall of `fall`: the
+/// first Monday inside the 42 weeks before its last day. That is 36 weeks of
+/// class (the usual 180 days), the winter and spring breaks and the
+/// holidays, and it lands where the states start: Georgia in the first days
+/// of August, Texas in the second week, New York after Labor Day.
+pub fn hs_year_start(code: Option<&str>, fall: i32) -> Date {
+    hs_year_end(code, fall + 1).add(-7 * 42).on_or_after(Weekday::Mon)
+}
+
+/// The high school semester in session on a day in a state: its fall's
+/// year, and whether it is the spring one. The first runs to the winter
+/// break, the second from 6 January to the last day of school. None in the
+/// winter break and in summer.
+pub fn hs_semester(code: Option<&str>, d: Date) -> Option<(i32, bool)> {
+    let y = d.year();
+    if d >= Date::ymd(y, 1, 6) && d <= hs_year_end(code, y) {
+        return Some((y - 1, true));
+    }
+    (d < Date::ymd(y, 12, 20) && d >= hs_year_start(code, y)).then_some((y, false))
+}
+
+/// Whether a state's high schools hold class on a day: a weekday of a
+/// semester, not Labor Day, the Wednesday to Friday of Thanksgiving week,
+/// Martin Luther King Day, Presidents' Day or Memorial Day.
+pub fn hs_class_on(code: Option<&str>, d: Date) -> bool {
+    let y = d.year();
+    let turkey = thanksgiving(y);
+    !matches!(d.weekday(), Weekday::Sat | Weekday::Sun)
+        && hs_semester(code, d).is_some()
+        && d != labor_day(y)
+        && d != memorial_day(y)
+        && d != Date::nth_weekday(y, 1, Weekday::Mon, 3)
+        && d != Date::nth_weekday(y, 2, Weekday::Mon, 3)
+        && !(turkey.add(-1)..=turkey.add(1)).contains(&d)
+}
+
 /// The class that are seniors on a day in a state: the class of the
 /// spring its school year ends in. The grades move up the day after the
 /// last day of school, so from then until fall the rising seniors are the

@@ -16,14 +16,13 @@
 //! hardly how many. Every size is proposed, not confirmed.
 
 use super::super::{Person, World, folk};
-use super::{Facts, NIL_HALF, NIL_MOST, Why, along};
+use super::{Facts, Lean, NIL_HALF, NIL_MOST, Why, along, clock};
 use crate::player::Trait;
 use crate::positions::Position;
 use crate::rng::clamp;
-use crate::same::Same;
 
 /// Log-odds of going by the round he hears, as `super::BY_ROUND`: here he
-/// hears where he would go among the men who will be there ([`places`]), and
+/// hears where he would go among the men who will be there ([`super::places`]), and
 /// hardly anyone told the first two rounds goes back.
 const BY_ROUND: [f64; 8] = [3.5, 1.5, 0.5, -0.6, -1.5, -2.1, -2.8, -3.45];
 
@@ -159,48 +158,9 @@ pub(super) fn parts(f: &Facts, m: &Man) -> Vec<(f64, Why)> {
     parts
 }
 
-/// The chance he goes, and what weighs most on each side.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Pull {
-    pub chance: f64,
-    pub go: Why,
-    pub stay: Why,
-}
-
-pub(super) fn weigh(f: &Facts, m: &Man) -> Pull {
+pub(super) fn weigh(f: &Facts, m: &Man) -> Lean {
     let parts = parts(f, m);
-    // The rookie scale (`super::parts`): a second contract's clock starts on
-    // draft day for everyone, so it is nobody's own reason.
-    let clock = if f.round >= 1.5 { 1.5 * f.scale } else { 0.0 };
-    let odds = by_round(3.5) + clock + parts.iter().map(|x| x.0).sum::<f64>();
-    let top = |sign: f64| {
-        parts.iter().filter(|x| x.0 * sign > 0.0).max_by(|a, b| (a.0 * sign).same_cmp(&(b.0 * sign))).map(|x| x.1)
-    };
-    Pull {
-        chance: clamp(1.0 / (1.0 + (-odds).same_exp()), 0.0, 0.97),
-        go: top(1.0).unwrap_or(Why::Slot),
-        stay: top(-1.0).unwrap_or(Why::Slot),
-    }
-}
-
-/// Where the men of a list, best first, would go in the draft: each one's
-/// place on the draft's scale (1.0 the top pick, 8.0 just past the last)
-/// among the men who will be in it, and the chance he is. Most good juniors
-/// ahead of him go back to school, so a man's place in the draft is far
-/// better than his place on the list of everyone who could come out; told
-/// the second, too many good juniors stayed (2026-12-30).
-pub(crate) fn places(w: &World, list: impl Iterator<Item = usize>, draft_year: i32, slots: f64) -> Vec<(f64, f64)> {
-    let mut ahead = 0.0;
-    list.map(|i| {
-        let p = &w.people[i];
-        let place = 1.0 + 7.0 * ahead / slots;
-        let sure =
-            p.stage == super::super::Stage::Declared || super::super::recruiting::exhausted(p, &w.programs, draft_year);
-        let chance = if sure { 1.0 } else { super::choice(w, p, place, draft_year).chance };
-        ahead += chance;
-        (place, chance)
-    })
-    .collect()
+    Lean::of(by_round(3.5) + clock(f) + parts.iter().map(|x| x.0).sum::<f64>(), &parts)
 }
 
 /// The reason in words, as the end of "what weighs most is ...", for the man
