@@ -98,6 +98,26 @@ pub fn of(w: &World, i: usize) -> Option<Case> {
     })
 }
 
+/// What is on his college record that a club holds against him, newest
+/// first, a few words each ("a DUI, sat 1 game"). The matters
+/// `red_flags::cost` charges, and public: his stories and seasons.
+pub fn record_words(p: &crate::world::Person) -> Vec<String> {
+    let words = |m: super::red_flags::Matter| {
+        let games = match m.games {
+            _ if m.sent_off => Some("sent off the team".to_string()),
+            0 => None,
+            12.. => Some("sat a season".to_string()),
+            n => Some(format!("sat {n} game{}", if n == 1 { "" } else { "s" })),
+        };
+        match (m.what.is_empty(), games) {
+            (false, Some(g)) => format!("{}, {g}", m.what),
+            (false, None) => m.what,
+            (true, g) => g.unwrap_or_else(|| "a suspension".to_string()),
+        }
+    };
+    super::red_flags::matters(p).into_iter().rev().map(words).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

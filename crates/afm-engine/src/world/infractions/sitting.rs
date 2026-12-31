@@ -36,7 +36,7 @@ pub struct Sitting {
     /// The games it was ruled at; none when it runs by days alone.
     pub games: Option<u8>,
     pub by: By,
-    /// The man who has your games, when he is named already.
+    /// The man who has your games, or who will.
     pub interim: Option<usize>,
 }
 
@@ -70,7 +70,12 @@ pub fn yours(w: &World) -> Vec<Sitting> {
                 waits: s.waits,
                 games: (games != suspension::UNTIL_HE_ANSWERS).then_some(games),
                 by,
-                interim,
+                // The man you named, else the one the staff would put
+                // there: he takes the sideline the first day you're barred.
+                interim: interim.or_else(|| {
+                    let at = suspension::head_at(w, you).unwrap_or(program);
+                    (!s.over).then(|| crate::world::staff::interim(w, at)).flatten()
+                }),
             });
         }
     }
@@ -136,11 +141,59 @@ pub fn leads(w: &World) -> Option<Leads> {
     }
 }
 
-/// Whether your team's games go on without you today: a ruling of the
-/// league's or your state's association holds you. (A college's is on its
-/// sideline: `Program::sideline`.)
+/// Whether your own suspension bars you from the job's duties on day `d`,
+/// and not only from the games:
+/// - **College**: the NCAA's and a school's own take every coaching duty
+///   from the first game missed to the last: the facility, practice, film,
+///   recruiting, meetings and any contact with staff or players. A
+///   conference's takes the games' days (`suspension::bars`).
+/// - **The NFL**: no contact with the club the whole time (Payton, Loomis
+///   and Vitt in 2012).
+/// - **High school**: a few games take the games, practice allowed (Lehi,
+///   2025); a year takes everything (D.H. Conley; Millard South, 2025).
+pub fn barred(w: &World, d: Date) -> bool {
+    let Some(you) = makeup::your_coach(w) else { return false };
+    match your_org(w) {
+        Some(Org::Program(p)) => {
+            w.programs[p].head_coach == Some(you)
+                && suspension::of_season(w, w.dates.season).iter().any(|s| s.at == p && suspension::bars(w, s, d))
+        }
+        Some(Org::Club(_)) => w.infractions.held.coach_out(you, d),
+        Some(Org::School(h)) => {
+            if w.high_schools[h].coach != Some(you) {
+                return false;
+            }
+            let held = &w.infractions.held.coaches;
+            let mine = |x: &&Out| x.coach == you && x.from <= d && d < x.until;
+            let game = || w.hs_fixtures(h).iter().any(|f| f.date == d);
+            held.iter().filter(mine).any(|x| x.barred() || game())
+                || w.scouting.pitches.suspended.is_some_and(|until| d < until) && game()
+        }
+        None => false,
+    }
+}
+
+/// Whether your suspension takes a stretch of days today and not only your
+/// games (`barred` on a neighbouring day too): your front office or acting
+/// head coach has your roster until you're back. A game-day ban leaves the
+/// week yours, so nothing has to be handed over.
+pub fn stretch(w: &World) -> bool {
+    let d = w.today;
+    barred(w, d) && (barred(w, d.add(-1)) || barred(w, d.add(1)))
+}
+
+/// The first day after today that your suspension doesn't bar you, within a
+/// year and more.
+pub fn back_from(w: &World) -> Option<Date> {
+    (1..=400).map(|k| w.today.add(k)).find(|&d| !barred(w, d))
+}
+
+/// Whether your team's games go on without you today: your college
+/// suspension bars the day, or a ruling of the league's or your state's
+/// association holds you.
 pub fn off_the_sideline(w: &World) -> bool {
     match your_org(w) {
+        Some(Org::Program(_)) => barred(w, w.today),
         Some(Org::Club(_)) => makeup::your_coach(w).is_some_and(|c| w.infractions.held.coach_out(c, w.today)),
         Some(Org::School(h)) => w.high_schools[h].coach == makeup::your_coach(w) && super::association::head_out(w, h),
         _ => false,

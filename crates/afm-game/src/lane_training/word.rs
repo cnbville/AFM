@@ -4,7 +4,7 @@
 //! The engine keeps the sheet (`afm_engine::training::word`).
 
 use afm_engine::calendar::date_text;
-use afm_engine::training::word::{self, End, Pace, Word};
+use afm_engine::training::word::{self, End, On, Pace, Word};
 use afm_engine::world::World;
 use serde_json::{Value, json};
 
@@ -17,8 +17,10 @@ fn state(x: &Word) -> (&'static str, &'static str) {
         (Some(End::Kept), _) => ("Kept", "good"),
         (Some(End::Partly), _) => ("Half kept", "warn"),
         (Some(End::Broken), _) => ("Not kept", "bad"),
-        (Some(End::Closed), _) if x.on.school() => ("Too short to say", "plain"),
+        (Some(End::Closed), _) if x.on == On::Hurt => ("Never came up", "plain"),
+        (Some(End::Closed), _) if x.on.school() || x.on.with_team() => ("Too short to say", "plain"),
         (Some(End::Closed), _) => ("Hurt too long", "plain"),
+        (None, Pace::New) if x.summer_from().is_some() || x.on.with_team() => ("Not started yet", "plain"),
         (None, Pace::New) => ("Just started", "plain"),
         (None, Pace::Keeping) => ("Doing it", "good"),
         (None, Pace::Slipping) => ("Letting it slip", "warn"),
@@ -48,7 +50,16 @@ pub(crate) fn tab(w: &World, i: usize) -> Value {
                 "done": done,
                 "due": due,
                 "test": test,
-                "first": if x.on.school() { "The sheet starts with his first full week of class" } else { "His first week goes on the sheet on Monday" },
+                "first": match x.summer_from() {
+                    Some(from) => format!("The sheet starts with his first week of summer school, on {}", date_text(from)),
+                    None if x.on == On::Units => "The sheet starts with his first game week".into(),
+                    None if x.on == On::Hurt => "Nothing yet: it counts the games he is hurt for".into(),
+                    None if x.on == On::Report => "The sheet starts with the first voluntary week".into(),
+                    None if x.on.school() => "The sheet starts with his first full week of class".into(),
+                    None => "His first week goes on the sheet on Monday".into(),
+                },
+                // Playing hurt is counted by the game, the rest by the week.
+                "by": if x.on == On::Hurt { "Game on" } else { "Week to" },
                 "weeks": x.weeks.iter().map(|y| json!({
                     "monday": date_text(y.monday), "done": y.done, "due": y.due,
                 })).collect::<Vec<_>>(),

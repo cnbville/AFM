@@ -1041,6 +1041,7 @@ async function runMove(m, who, at) {
     case "ir": return moveDo("ir_place", { id });
     case "ir_back": return moveDo("ir_back", { id });
     case "reinstate": return moveDo("people_reinstate", { id });
+    case "captaincy_back": return moveDo("people_captaincy_back", { id });
     case "to_squad": return moveDo("fo_to_squad", { id });
     // Your answer to his trade request.
     case "trade_yes":
@@ -1061,6 +1062,7 @@ async function runMove(m, who, at) {
     case "plan_release": return pmvMenu(at, { coach: m.coach });
     case "scholarship": return moveDo("college_scholarship", { id });
     case "nil_deal": return fcNilDeal(id, who.name);
+    case "pay_cut": return foPayCut(id, who.name);
     case "portal": return go("portal_file", { id });
     case "pcall": {
       try {
@@ -1135,7 +1137,7 @@ async function depthStep(id, dir) {
 // The moves on a menu, in the order the game gives them.
 function moveItems(moves, who, at) {
   // After the menu's own click has closed it, so a choice it opens stays.
-  return moves.map((m) => ({ why: m.why, label: m.t + (!m.why && (["talk", "ask", "stay_go", "raise", "to_squad", "ir", "ir_back", "reinstate", "cut", "release", "cut_season", "plan_cut", "plan_release", "scholarship", "redshirt", "hire", "fire", "junior_hire", "nil_deal", "force_sign"].includes(m.k)) ? "…" : ""), run: () => setTimeout(() => runMove(m, who, at), 0) }));
+  return moves.map((m) => ({ why: m.why, label: m.t + (!m.why && (["talk", "ask", "stay_go", "raise", "to_squad", "ir", "ir_back", "reinstate", "captaincy_back", "cut", "release", "cut_season", "plan_cut", "plan_release", "scholarship", "redshirt", "hire", "fire", "junior_hire", "nil_deal", "force_sign"].includes(m.k)) ? "…" : ""), run: () => setTimeout(() => runMove(m, who, at), 0) }));
 }
 // What a page adds to a player's menu, after his moves: each entry takes his
 // row there (or null) and his id, and gives menu items or null.
@@ -1431,6 +1433,16 @@ function letterTable(t) {
   const body = t.slice(1).map((r) => (sec(r) ? `<tr class="group"><td colspan="${t[0].length}">${esc(String(r[0]).slice(3))}</td></tr>` : `<tr>${r.map((c) => `<td>${rich(c)}</td>`).join("")}</tr>`)).join("");
   return stTable('class="lt-table plain"', head, body, { pin: 0, find: false });
 }
+// The day's staff note (the calm first month): what waits on you stands
+// over it, and the letters that ask nothing of you are listed under it.
+function letterNeeds(m) {
+  if (!m.needs || !m.needs.length) return "";
+  return `<div class="lt-list"><b>Needs you</b>${m.needs.map((p) => `<a class="link" ${needOpen(p)}>${esc(p.text)}</a>`).join("")}</div>`;
+}
+function letterBehind(m) {
+  if (!m.behind || !m.behind.length) return "";
+  return `<div class="lt-list"><b>${m.behind.length === 1 ? "One letter came in" : `${m.behind.length} letters came in`}</b>${m.behind.map((l) => `<a class="link" data-act="openmail" data-id="${l.id}">${esc(l.subject)} <small>${esc(l.from)}</small></a>`).join("")}</div>`;
+}
 function letterHtml(m) {
   const paper = m.head === "paper";
   const tableHtml = m.table && m.table.length > 1 ? letterTable(m.table) : "";
@@ -1439,7 +1451,7 @@ function letterHtml(m) {
     ? `<div class="clips">${m.body.map((l, i) => (i === 0 ? `<p class="clip-intro">${rich(l)}</p>` : `<article class="clip"><p>${rich(l)}</p></article>`)).join("")}</div>`
     : m.body.map((l) => `<p>${rich(l)}</p>`).join("");
   const sign = m.head === "paper" ? `<p class="lt-sign small muted">${esc(m.sign || "")}</p>` : `<div class="lt-sign">${m.sign ? `<p>${esc(m.sign)}</p>` : ""}${m.head === "email" ? "" : `<p class="sig">${esc(m.from)}</p><small>${esc(m.role)}</small>`}</div>`;
-  return `<div class="lt-paper head-${m.head}">${letterHead(m)}${formal ? `<div class="lt-to"><small>To</small> ${esc(m.to)}</div><div class="lt-subject">${esc(m.subject)}</div>` : m.head === "paper" ? `<div class="lt-subject paper">${esc(m.subject)}</div>` : ""}<div class="lt-body">${body}${aiLetterHtml(m)}${tableHtml}${typeof hpWhy === "function" ? hpWhy(m.why) : ""}</div>${sign}${m.attach && m.attach.length ? `<div class="lt-attach">${m.attach.map((a) => `<span class="att">${icon("note")}${esc(a)}</span>`).join("")}</div>` : ""}</div>`;
+  return `<div class="lt-paper head-${m.head}">${letterHead(m)}${formal ? `<div class="lt-to"><small>To</small> ${esc(m.to)}</div><div class="lt-subject">${esc(m.subject)}</div>` : m.head === "paper" ? `<div class="lt-subject paper">${esc(m.subject)}</div>` : ""}<div class="lt-body">${letterNeeds(m)}${body}${letterBehind(m)}${aiLetterHtml(m)}${tableHtml}${typeof hpWhy === "function" ? hpWhy(m.why) : ""}</div>${sign}${m.attach && m.attach.length ? `<div class="lt-attach">${m.attach.map((a) => `<span class="att">${icon("note")}${esc(a)}</span>`).join("")}</div>` : ""}</div>`;
 }
 function letterSide(m, pane) {
   const about = m.about;
@@ -1452,7 +1464,7 @@ function letterSide(m, pane) {
   const clears = `${filed}${m.clears_in != null ? `<div class="muted small">Clears in ${m.clears_in} d unless saved.</div>` : ""}`;
   const noteBtn = `<button class="st-btn glass" data-act="letternote">Add a note</button>`;
   const notes = m.notes && m.notes.length ? `<div class="lt-notes">${m.notes.map((n) => `<div class="ns-note"><div class="ns-meta"><span>${esc(n.date)}</span></div>${esc(n.text)}</div>`).join("")}</div>` : "";
-  const nav = `<div class="lt-nav"><button class="st-btn small glass" data-act="letterprev" ${MAIL.at > 0 ? "" : "disabled"}>‹ Newer</button><span class="muted small">${MAIL.at + 1} of ${MAIL.list.length}</span><button class="st-btn small glass" data-act="letternext" ${MAIL.at < MAIL.list.length - 1 ? "" : "disabled"}>Older ›</button></div>`;
+  const nav = m.note ? `<div class="lt-nav"><button class="st-btn small glass" data-act="openmail" data-id="${m.note}">‹ Staff note</button></div>` : `<div class="lt-nav"><button class="st-btn small glass" data-act="letterprev" ${MAIL.at > 0 ? "" : "disabled"}>‹ Newer</button><span class="muted small">${MAIL.at + 1} of ${MAIL.list.length}</span><button class="st-btn small glass" data-act="letternext" ${MAIL.at < MAIL.list.length - 1 ? "" : "disabled"}>Older ›</button></div>`;
   // Beside the inbox the letter has its own pane: the tools sit over the
   // sheet and the answers under it.
   if (pane) return { bar: `<div class="ib-bar">${tools}<span class="tspace"></span>${nav}</div>`, foot: `<div class="lt-side">${clears}${answers}${aboutBtn}${noteBtn}${notes}</div>` };
@@ -2486,7 +2498,7 @@ function truthPanel(p) {
     <h3 class="st-label">How he grows</h3>${grid([...f.knacks.map((k) => cell(`${k.name[0].toUpperCase()}${k.name.slice(1)} knack`, esc(k.words), signed(k.z))), cell("Body knack", esc(f.body_knack.words), signed(f.body_knack.z)), ...(f.open ? [] : [cell("Skill project", proj.skill ? `${esc(proj.skill)}, +${proj.skill_lift}` : "none", proj.skill ? `${proj.skill_years} yr` : "")]), cell("Body project", proj.body ? `${esc(proj.body)}, +${proj.body_lbs} lb` : "none", proj.body ? `${proj.body_years} yr` : ""), ...(f.open ? [] : [cell("Clicks", proj.clicks, "over his career")])])}
     <h3 class="st-label">Ceilings and limits</h3>${f.open ? '<p class="sub">No skill has a ceiling in this career. His forecast moves with his age, coaches, hours, snaps and how much he improved lately.</p>' : limits}
     <h3 class="st-label">Makeup <small>1 to 20</small></h3>${grid(f.makeup.map(([l, v]) => cell(l, v)))}
-    <h3 class="st-label">Game day and his body over time</h3>${grid([cell("Consistency", f.game.consistency), cell("Temperament", f.game.temperament), cell("Recovery", f.game.recovery), cell("Injury proneness", f.injury_proneness, "higher, more injuries"), cell("Longevity", signed(f.longevity), "years on every decline age"), cell("Wear", f.wear)])}
+    <h3 class="st-label">Game day and his body over time</h3>${grid([cell("Consistency", f.game.consistency), cell("Temperament", f.game.temperament), cell("Recovery", f.game.recovery), cell("Injury proneness", f.injury_proneness, "higher, more injuries"), cell("Longevity", signed(f.longevity), `years on every decline age: born ${signed(f.longevity_parts.born)}, build ${signed(f.longevity_parts.build)}, injuries ${signed(f.longevity_parts.injuries)}, habits ${signed(f.longevity_parts.habits)}`), cell("Wear", f.wear)])}
     <h3 class="st-label">Flaws and tools <small>severity in games, 0 to 100</small></h3>${crafts}
     <h3 class="st-label">Dynamic Links</h3><p class="sub">Now: ${links(f.links_now)}<br>Grown: ${links(f.links_grown)}</p></div>`;
 }
@@ -2559,6 +2571,14 @@ function rootsPanel(p) {
   const now = r.start === 0 || r.left === r.start ? "" : r.left === 0 ? " Nothing of it is left today." : ` Today it's about ${Math.abs(r.left)}.`;
   return `<div class="panel"><h2>Where he comes from <small>points at ${r.from}, beside the typical boy</small></h2><div class="items">${r.rows.map((x) => `<div class="item"><span class="when ${x.points < 0 ? "amber" : ""}">${pts(x.points)}</span><span>${esc(x.text)}</span></div>`).join("")}</div><p class="sub">${then}${now}</p></div>`;
 }
+// How long his body should hold up, in the words of the people who see him
+// (`scouting::lasts`): never a number.
+function lastsPanel(p) {
+  const r = p.lasts;
+  if (!r) return "";
+  const dot = (way) => `<span class="dot ${way > 0 ? "good" : way < 0 ? "warn" : ""}"></span>`;
+  return `<div class="panel"><h2>How long he'll last <small>most ${esc(r.men)} ${esc(r.fade)} at ${r.age}</small></h2><p class="bigline">${esc(r.words)}</p><div class="items">${r.signs.map((s) => `<div class="item"><span class="when">${esc(s.who)}</span><span>${s.way ? dot(s.way) + " " : ""}${esc(s.text)}</span></div>`).join("")}</div></div>`;
+}
 const PT = {
   Overview: (p) => {
     const last = p.seasons.filter((s) => s.level !== "NFL playoffs").pop();
@@ -2571,6 +2591,7 @@ const PT = {
       ${/^(HighSchool|PrepSchool)$/.test(p.stage) ? rootsPanel(p) : ""}
       ${forecastPanel(p)}
       ${p.measurables.length ? `<div class="panel"><h2>Measurables <small>where each was taken</small></h2>${measurablesHtml(p)}</div>` : ""}
+      ${lastsPanel(p)}
       ${linksHtml(p)}
       <div class="grid2">${last ? `<div class="panel"><h2>Latest season <small>${esc(last.year)} · ${esc(last.level)}</small></h2><p class="bigline">${esc(last.line)}</p>${last.team ? `<p class="sub">${teamChip(last.team, 18)} · ${last.games} game${last.games === 1 ? "" : "s"}</p>` : ""}</div>` : ""}${p.taken ? `<div class="panel"><h2>How often he goes down <small>sacks and hits as he threw, of all his dropbacks</small></h2><p class="bigline">${esc(p.taken)}</p></div>` : ""}${fit}</div>
       ${p.stories.length ? `<div class="panel"><h2>What happened</h2><div class="items">${p.stories.slice(0, 8).map((s) => `<div class="item story"><span>${rich(s)}</span></div>`).join("")}</div></div>` : ""}
@@ -2903,7 +2924,6 @@ screens.you = async (a) => {
   if (!y) return `<div class="pad">${pageHead({ title: "No career yet" })}</div>`;
   title("Your profile");
   const row = (t, v) => `<div class="attr"><span>${esc(t)}</span><span class="rg"><span class="t"><i style="left:0;width:${(v / 20) * 100}%;background:${rateColor(v * 5)}"></i></span><b>${v.toFixed(1)}</b></span></div>`;
-  const x = y.extra;
   const p = y.profile || {};
   const tab = tabOf("ytab", YOU_TABS, a);
   let body = "";
@@ -2916,10 +2936,9 @@ screens.you = async (a) => {
     const fm = y.family || {};
     const to = fm.partner && (fm.status === "Married" || fm.status === "Engaged") ? `to ${fm.partner.name}` : "";
     const family = [fm.status, to].filter(Boolean).join(" ") + (kids ? `; children: ${kids}` : "");
-    body = `<div class="grid2"><div class="panel"><h2>You</h2><div class="kv"><dt>Age</dt><dd>${y.age}</dd>${y.road ? `<dt>Came up as</dt><dd>${esc(y.road)}</dd>` : ""}<dt>Reputation</dt><dd>${esc(y.reputation)}${y.stock && y.stock !== y.reputation ? ` · <span class="muted">${esc(y.stock)}</span>` : ""}${y.standing_among ? ` <small class="muted">${esc(y.standing_among)}</small>` : ""}</dd><dt>Record</dt><dd>${y.record === "0-0" && !(S.status && S.status.seat && S.status.seat.head) ? '<span class="sub">No games as a head coach yet</span>' : esc(y.record)}</dd><dt>Titles</dt><dd>${y.titles}</dd>${x && x.calls ? `<dt>Calls the plays</dt><dd>${esc(x.calls)}</dd>` : ""}${from ? `<dt>From</dt><dd>${esc(from)}${p.high_school ? ` · ${esc(p.high_school)}` : ""}</dd>` : ""}${school.trim() ? `<dt>College</dt><dd>${esc(school)}</dd>` : ""}${family.trim() ? `<dt>Family</dt><dd>${esc(family)}</dd>` : ""}${y.mentor ? `<dt>Learned under</dt><dd>${coachLink(y.mentor.id, y.mentor.name)}${y.mentor.job ? ` <small class="muted">${esc(y.mentor.job.role)}, ${esc(y.mentor.job.name)}</small>` : ""}</dd>` : ""}</div></div>
-      <div class="panel"><h2>Teaching <small>your own ratings, 1-20; nobody else sees them</small></h2>${y.teaching.map((t) => row(cap(t.group), t.value)).join("")}</div></div>
-      <div class="grid2"><div class="panel"><h2>The rest</h2>${[["Scheme", y.scheme], ["Game management", y.game_management], ...(x ? [["Play calling", x.play_calling], ["In-game adaptation", x.adaptation]] : []), ["Motivation", y.motivation], ["Discipline", y.discipline], ["Relationships", y.relationships], ["Recruiting", y.recruiting], ...(x ? [["Evaluation", x.evaluation]] : []), ["Network", y.network], ...(x ? [["Negotiating", x.negotiating]] : [])].filter((r) => r[1] != null).map(([t, v]) => row(t, v)).join("")}</div>
-      ${y.style ? `<div class="panel"><h2>Your coaching style <small>1-20</small></h2>${STYLE.map(([k, t, lo, hi]) => `<div class="attr"><span>${esc(t)} <small class="sub">${esc(lo)} to ${esc(hi)}</small></span><span class="rg"><span class="t"><i style="left:0;width:${(y.style[k] / 20) * 100}%;background:${rateColor(y.style[k] * 5)}"></i></span><b>${Math.round(y.style[k])}</b></span></div>`).join("")}</div>` : ""}</div>${typeof youLife === "function" ? youLife(y) : ""}`;
+    body = `<div class="grid2"><div class="panel"><h2>You</h2><div class="kv"><dt>Age</dt><dd>${y.age}</dd>${y.road ? `<dt>Came up as</dt><dd>${esc(y.road)}</dd>` : ""}<dt>Reputation</dt><dd>${esc(y.reputation)}${y.stock && y.stock !== y.reputation ? ` · <span class="muted">${esc(y.stock)}</span>` : ""}${y.standing_among ? ` <small class="muted">${esc(y.standing_among)}</small>` : ""}</dd><dt>Record</dt><dd>${y.record === "0-0" && !(S.status && S.status.seat && S.status.seat.head) ? '<span class="sub">No games as a head coach yet</span>' : esc(y.record)}</dd><dt>Titles</dt><dd>${y.titles}</dd>${y.calls ? `<dt>Calls the plays</dt><dd>${esc(y.calls)}</dd>` : ""}${from ? `<dt>From</dt><dd>${esc(from)}${p.high_school ? ` · ${esc(p.high_school)}` : ""}</dd>` : ""}${school.trim() ? `<dt>College</dt><dd>${esc(school)}</dd>` : ""}${family.trim() ? `<dt>Family</dt><dd>${esc(family)}</dd>` : ""}${y.mentor ? `<dt>Learned under</dt><dd>${coachLink(y.mentor.id, y.mentor.name)}${y.mentor.job ? ` <small class="muted">${esc(y.mentor.job.role)}, ${esc(y.mentor.job.name)}</small>` : ""}</dd>` : ""}</div></div>
+      <div class="panel"><h2>Your ten attributes <small>5 is weak, 10 ordinary, 16 one of the best</small></h2>${(y.ten || []).map((t) => row(t.name, t.value)).join("")}<p class="sub" style="margin-top:10px">${y.archetype ? `${esc(y.archetype)} · ` : ""}${linkTo("coachdev", {}, "Coach development ›", "link")}</p></div></div>
+      ${y.style ? `<div class="grid2"><div class="panel"><h2>Your coaching style <small>1-20</small></h2>${STYLE.map(([k, t, lo, hi]) => `<div class="attr"><span>${esc(t)} <small class="sub">${esc(lo)} to ${esc(hi)}</small></span><span class="rg"><span class="t"><i style="left:0;width:${(y.style[k] / 20) * 100}%;background:${rateColor(y.style[k] * 5)}"></i></span><b>${Math.round(y.style[k])}</b></span></div>`).join("")}</div></div>` : ""}${typeof youLife === "function" ? youLife(y) : ""}`;
   } else if (tab === "Contract") {
     body = await ydContract(y);
     if (y.stand && typeof ppStand === "function") body += ppStand(y.stand, "Where your job stands", "as your staff would tell you", "What holds it", "What puts it at risk");
@@ -3384,7 +3403,7 @@ screens.settings = async () => {
   title("Settings");
   const seg = (k, list, cur) => stSwitch("", list, cur, { act: "set", k });
   const row = (t, sub, ctl) => `<div class="setrow"><div><b>${t}</b><small>${sub}</small></div>${ctl}</div>`;
-  const [nf, sb] = await Promise.all([api("no_fire").catch(() => null), api("sandbox").catch(() => null)]);
+  const [nf, sb, cm] = await Promise.all([api("no_fire").catch(() => null), api("sandbox").catch(() => null), api("calm").catch(() => null)]);
   const keys = [["Space", "Continue"], ["⌘K", "Search anything"], ["⌘[ and ⌘]", "Back and forward"], ["Shift-click", "Open beside this screen"], ["⌘-click", "Open in its own window"], ["Right-click a name", "Add to my players, add a note, compare"], ["↑ ↓ and return", "Move through a table and open the row"], ["← →", "Older and newer letter"], ["Esc", "Close the letter or panel"]];
   return `<div class="pad">${pageHead({ title: "Settings" })}<div class="grid2"><div class="panel"><h2>Look</h2>
     ${row("Theme", "Showtime dark, or light for daytime", seg("theme", [["", "Dark"], ["light", "Light"]], prefs.theme || ""))}
@@ -3394,6 +3413,7 @@ screens.settings = async () => {
     <div class="panel"><h2>Reading</h2>
     ${row("Hover cards", "A card when you rest on a name", stToggle(`data-act="set" data-k="hover" data-v="${prefs.hover === "off" ? "" : "off"}" aria-label="Hover cards"`, prefs.hover !== "off"))}
     ${row("Hover delay", "How long to rest first", seg("hoverDelay", [["250", "Quick"], ["", "Normal"], ["900", "Slow"]], prefs.hoverDelay || ""))}</div></div>
+    ${cmSettings(cm, row)}
     ${sb && sb.career ? sandboxPanel(sb, nf, row) : ""}
     ${typeof editorPanel === "function" ? await editorPanel(row) : ""}
     ${await aiSettingsPanel()}

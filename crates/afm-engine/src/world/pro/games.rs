@@ -5,6 +5,7 @@
 //! were), his statistics and his injuries.
 
 use crate::same::Same;
+use crate::world::ten::field::Bench;
 use std::collections::HashMap;
 
 use rayon::prelude::*;
@@ -16,7 +17,7 @@ use crate::calendar::data::et_offset;
 use crate::calendar::sky::{self, Sky, Slot};
 use crate::calendar::weather::weather_in;
 use crate::game::playbook::{FAMILY_COUNT, Family};
-use crate::game::{Caller, Conditions, GamePlayer, GameResult, GameTeam, Staff as GameStaff, Venue, quick_game_in};
+use crate::game::{Conditions, GamePlayer, GameResult, GameTeam, Staff as GameStaff, Venue, quick_game_in};
 use crate::positions::Position;
 use crate::rng::clamp;
 use crate::world::season::{key_normal, key_uniform};
@@ -229,6 +230,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
     let head = w.nfl_head(t);
     let seat = w.seat_club(t);
     let mut who = HashMap::new();
+    let usual = super::Usual::default();
     let mut players: Vec<GamePlayer> = Vec::with_capacity(list.len());
     for &(i, starter) in &list {
         let p = &w.people[i];
@@ -245,7 +247,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
         let experience =
             p.college_snaps as f64 / crate::world::season::SEASON_SNAPS as f64 + pro_snaps(p) / NFL_SEASON_SNAPS as f64;
         let mut g = GamePlayer::from_player(&p.player, know, experience);
-        g.impression += super::held_for(w, t, i);
+        g.impression += super::held_beside(w, t, i, &usual);
         (g.mood, g.belief) = crate::world::season::game_mind(p, seat, head);
         crate::world::season::bond_mind(w, p.player.id, head, &mut g);
         let iq = 0.5 * (p.player.attributes.get(Attr::FootballIq) + p.player.attributes.get(Attr::PlayRecognition));
@@ -279,38 +281,13 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
         })
         .count();
     let tm = &w.nfl[t];
-    let ab = |c: Option<usize>| c.map(|c| *w.coaches[c].ability());
+    let ab = |c: Option<usize>| c.map(|c| w.coaches[c].measured());
     let hc = ab(head);
-    let caller = |c: Option<usize>, slot: usize| {
-        let who = c.or(head);
-        let a = ab(c).or(hc);
-        let temper = who.map_or(10.0, |c| w.coaches[c].personality.ambition);
-        let know = who.map_or(0.8, |c| w.coaches[c].systems.know[slot]);
-        let id = who.unwrap_or(usize::MAX) as u64;
-        let spread = |k: u64, sd: f64| if who.is_some() { sd * key_normal(k, id) } else { 0.0 };
-        let fit = 0.7 + 0.3 * know;
-        let base = a.map_or(10.0, |a| 0.6 * a.scheme + 0.4 * a.game_management);
-        let (shift, adaptation) = crate::world::season::your_calls(w, who, base, a.map_or(10.0, |a| a.game_management));
-        let reading = a
-            .map_or(10.0, |a| clamp(0.7 * a.scheme + 0.3 * a.game_management + spread(0x5EAD, 2.0) + shift, 1.0, 20.0));
-        let situational = a
-            .map_or(10.0, |a| clamp(0.7 * a.game_management + 0.3 * a.scheme + spread(0x517A, 2.0) + shift, 1.0, 20.0));
-        let creativity = a.map_or(10.0, |a| clamp(a.scheme + spread(0xC4EA, 3.0) + shift, 1.0, 20.0));
-        let nerve = clamp(0.04 * (temper - 10.0) + spread(0x4E4E, 0.4), -1.0, 1.0);
-        Caller {
-            skill: (base + shift) * fit,
-            adaptation,
-            aggressiveness: temper,
-            reading: reading * fit,
-            situational,
-            creativity: creativity * fit,
-            nerve,
-        }
-    };
-    // Film study: the coordinators' eye and the quality-control staff; an
-    // NFL budget buys a full one, a cheap owner a little less (proposed,
-    // not confirmed).
-    let eye = |c: Option<usize>| ab(c.or(head)).map_or(10.0, |a| a.scheme);
+    let bench = Bench { head, oc: tm.oc, dc: tm.dc, tier: crate::world::coach::CoachTier::Nfl };
+    let caller = |c: Option<usize>, slot: usize| bench.caller(w, c, Some(slot));
+    // What they know of the opponent: the staff's Preparation and the
+    // quality-control staff; an NFL budget buys a full one, a cheap owner a
+    // little less (proposed, not confirmed).
     // Section 6 topic 10: the analytics department's work takes the
     // budget's place (support departments: the head and his analysts).
     let analytics = crate::world::people::Support::zf(crate::world::departments::team(
@@ -320,11 +297,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
     ));
     let budget = clamp(0.85 + 0.15 * analytics, 0.7, 1.0);
     // The film rooms around the league's typical (Capital lane C6).
-    let film_study = clamp(
-        0.35 * (eye(tm.oc) + eye(tm.dc)) + 7.0 * budget + crate::world::capital::nfl::film_lift(&w.capital, t),
-        1.0,
-        20.0,
-    );
+    let film_study = bench.film(w, 7.0 * budget + crate::world::capital::nfl::film_lift(&w.capital, t));
     let oc_call = crate::world::season::play_caller(w, tm.oc, head, true);
     let dc_call = crate::world::season::play_caller(w, tm.dc, head, false);
     let dc = dc_call;
@@ -341,8 +314,13 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
         GameStaff {
             offense: caller(oc_call, inst.slot(crate::world::systems::Kind::Offense)),
             defense: caller(dc_call, inst.slot(crate::world::systems::Kind::Shell)),
-            game_management: hc.map_or(10.0, |a| a.game_management),
+            game_management: bench.manages(w),
             strictness: hc.map_or(10.0, |a| a.discipline),
+            flags: 1.0,
+            advice: bench.advice(w),
+            // `Bench::coached` below.
+            knows: [0.0; 2],
+            answers: [0.0; 2],
             off_scheme: inst.offense(),
             front: inst.front(),
             shell: inst.shell(),
@@ -364,7 +342,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
             install,
             style: head.map_or_else(Default::default, |c| w.coaches[c].style()),
             guide: Default::default(),
-            motivation: hc.map_or(10.0, |a| a.motivation),
+            motivation: hc.map_or(10.0, |a| a.leadership),
             temper: head.map_or(10.0, |c| w.coaches[c].personality.temper),
             head: head.map(|c| crate::world::season::coach_bold(w, c)),
         },
@@ -378,6 +356,8 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
         crate::training::seat::sit_hurt(w, &mut team);
         crate::training::seat::prepare(w, &mut team);
     }
+    // The head coach's Scheme and Discipline.
+    bench.coached(w, &mut team, Some(&inst));
     // The man who took the quarterback's job after a benching.
     crate::world::qb_job::apply(w, crate::world::stories::TeamKey::Nfl(t as u16), &mut team);
     team.film = club.film.clone();
@@ -392,6 +372,8 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
     team.medical = crate::world::departments::sideline(w, crate::world::people::Who::Club(t)) as f32;
     // The parts still healing (engine gaps item 17).
     w.training.mark_weak(&mut team, w.today);
+    // His word to you: special teams, playing hurt.
+    crate::training::word::field::mark(w, &mut team, w.today);
     w.battered.mark(&mut team, w.today);
     super::super::chemistry::apply(w, &mut team, super::super::chemistry::Unit::Nfl);
     // The league's own typical men this season (realism audit, the run lean).
@@ -749,6 +731,7 @@ pub(crate) fn record_preseason(w: &mut World, r: &GameResult, sides: &[Side; 2])
         let you = crate::world::front_office::reserve::you_decide(w, i);
         w.hurt_pros.0.push(w.people[i].player.id);
         w.training.log_hurt(inj.id, inj.kind, 1 + days, w.today);
+        crate::training::word::field::hurt_in_game(w, w.today, inj);
         if days >= 28 {
             crate::world::folk::bonds::injured(w, inj.id);
             crate::world::folk::season_mood::hurt(w, inj.id, 1 + days as i32);
@@ -949,6 +932,7 @@ pub(crate) fn record(
         let you = crate::world::front_office::reserve::you_decide(w, i);
         w.hurt_pros.0.push(w.people[i].player.id);
         w.training.log_hurt(inj.id, inj.kind, 1 + days, w.today);
+        crate::training::word::field::hurt_in_game(w, w.today, inj);
         if days >= 28 {
             crate::world::folk::bonds::injured(w, inj.id);
             crate::world::folk::season_mood::hurt(w, inj.id, 1 + days as i32);

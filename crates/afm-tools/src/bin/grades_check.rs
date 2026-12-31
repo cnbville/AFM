@@ -3,18 +3,27 @@
 //! and last term's grades on the morning the world stops, the players the
 //! academic report lists for each FBS roster and why, the term checks'
 //! yearly counts against the NCAA's eligibility rates, and the high
-//! schools' grades and grade-outs.
+//! schools' grades, days of class skipped, credit lost for it and
+//! grade-outs.
 //! The last term on the record and the report's own rows come from
 //! `world::grades`.
 //! Usage: grades_check [scale] [history_years] [seed] [world file to write]
 //! (defaults 0.05, 4, 641: games on the stand-in, the history stopping on
 //! January 1 as a new career's world does), or
-//! grades_check world <world or save file> [days]: that world played on, then
-//! only the Academic Progress Rate (`world::apr`) beside the NCAA's report.
+//! grades_check world <world or save file> [days] [days] ...: that world played
+//! on, with its grades, who took summer classes and why (stop between fall
+//! camp and the end of the fall term: 230 days from January 1) and the
+//! Academic Progress Rate (`world::apr`) beside the NCAA's report each time, or
+//! grades_check hours <world file> <standard|open> [days after fall camp]: what
+//! summer classes take from the college men's own work (`training::study`): a
+//! world played to its next June, then to fall camp and on, with what each man's
+//! film and field skills gained by how many weeks he was in class. Run it twice,
+//! once with `AFM_SUMMER_HOURS=off`, and set the two beside each other.
 
 use afm_engine::same::Same;
 use std::collections::BTreeMap;
 
+use afm_engine::Attr;
 use afm_engine::player::Trait;
 use afm_engine::world::data::Division;
 use afm_engine::world::{Stage, World, WorldOptions};
@@ -22,18 +31,30 @@ use afm_engine::world::{Stage, World, WorldOptions};
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("world") {
-        let mut w = afm_engine::save::read_world(std::path::Path::new(&args[2])).expect("read the world");
+        let mut w = afm_engine::save::open_world(std::path::Path::new(&args[2])).expect("read the world");
         w.options.engine_from = Some(2100);
         afm_engine::debug::hs_stand_in(&mut w);
-        let days: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(0);
-        for _ in 0..days {
-            w.advance_day();
+        // A few stops on the way: `world <file> 230 135`.
+        let stops: Vec<u32> = args.iter().skip(3).filter_map(|s| s.parse().ok()).collect();
+        for days in if stops.is_empty() { vec![0] } else { stops } {
+            for _ in 0..days {
+                w.advance_day();
+            }
+            println!("\nworld: {} played {days} days on, today {:?}", args[2], w.today);
+            usual(&w);
+            going(&w);
+            school(&w);
+            credit(&w);
+            college(&w);
+            terms(&w);
+            yearly(&w);
+            summer(&w);
+            progress(&w);
         }
-        println!("world: {} played {days} days on, today {:?}", args[2], w.today);
-        usual(&w);
-        going(&w);
-        progress(&w);
         return;
+    }
+    if args.get(1).map(String::as_str) == Some("hours") {
+        return hours(&args[2], &args[3], args.get(4).and_then(|s| s.parse().ok()).unwrap_or(0));
     }
     let scale: f64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0.05);
     let years: u32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(4);
@@ -58,6 +79,8 @@ fn main() {
     }
     usual(&w);
     going(&w);
+    school(&w);
+    credit(&w);
     college(&w);
     signing(&w);
     terms(&w);
@@ -69,7 +92,7 @@ fn main() {
     goal(&w);
 }
 
-/// What the class rule is read against (`classes::heed`'s `TYPICAL_*`): how
+/// What the class rule is read against (`classes::heed::COLLEGE`): how
 /// strict the college programs are over their men, the men's trust in their
 /// head coach and closeness to him, how they listen, and what the rules
 /// alone do to the average man's skipped days.
@@ -87,7 +110,7 @@ fn usual(w: &World) {
             let f = firm[c];
             let ear = heed::listens(w, p, f.coach);
             let close = f.coach.map_or(0.0, |k| afm_engine::world::folk::bonds::close(w, p.player.id, Some(k)));
-            let trust = f.coach.filter(|&k| p.trust_in == k as u32).map_or(heed::TYPICAL_TRUST, |_| f64::from(p.trust));
+            let trust = f.coach.filter(|&k| p.trust_in == k as u32).map_or(heed::COLLEGE.trust, |_| f64::from(p.trust));
             let row = [
                 1.0,
                 f64::from(f.class),
@@ -96,7 +119,7 @@ fn usual(w: &World) {
                 f64::from(close),
                 ear.0,
                 ear.1,
-                heed::rule(ear, f.class, heed::TYPICAL_CLASS).same_exp(),
+                heed::rule(ear, f.class, heed::COLLEGE.class).same_exp(),
             ];
             n.iter_mut().zip(row).for_each(|(a, b)| *a += b);
         }
@@ -184,6 +207,139 @@ fn going(w: &World) {
         println!("{}: class rule {:.2}, study hall rule {:.2} a man", ["FBS", "other"][l], strict[l] / n, hall[l] / n);
     }
     println!("told off or punished for it, by how hard (a talk, running, the start, a game, more): {told:?}");
+}
+
+/// Going to class in high school (`classes::school`): what the class rule is
+/// read against there (`heed::HIGH`), the days skipped by class and by the
+/// rule, the share who skipped a whole day in the last 30 (half the days on
+/// the record are part ones) beside the real 16% of sophomores and 35% of
+/// seniors, and what the days cost.
+fn school(w: &World) {
+    use afm_engine::world::classes;
+    use afm_engine::world::classes::heed::{self, Firm};
+    let firm = Firm::schools(w);
+    // boys, class rule, hall rule, trust, close, own, now, rule alone
+    let mut u = [0.0f64; 8];
+    // boys, days, missed, 10% or more, a day in the last 30, over, GPA
+    let mut t = vec![[0.0f64; 7]; 9];
+    let (mut last, mut owes) = (Vec::new(), 0.0);
+    for p in w.people.iter().filter(|p| p.stage == Stage::HighSchool) {
+        let f = firm[p.hs];
+        let ear = heed::listens(w, p, f.coach);
+        let close = f.coach.map_or(0.0, |k| f64::from(afm_engine::world::folk::bonds::close(w, p.player.id, Some(k))));
+        let trust = f.coach.filter(|&k| p.trust_in == k as u32).map_or(heed::HIGH.trust, |_| f64::from(p.trust));
+        let rule = heed::rule(ear, f.class, heed::HIGH.class).same_exp();
+        let row = [1.0, f64::from(f.class), f64::from(f.hall), trust, close, ear.0, ear.1, rule];
+        u.iter_mut().zip(row).for_each(|(a, b)| *a += b);
+        last.push(p.cal.hs_going.last_cost());
+        let Some(g) = classes::of(p) else { continue };
+        owes += f64::from(u8::from(g.owes));
+        let (days, missed) = (f64::from(g.days), f64::from(g.missed));
+        let month = 1.0 - (1.0 - 0.5 * missed / days).same_powf(21.0f64.min(days));
+        let row = [
+            1.0,
+            days,
+            missed,
+            f64::from(u8::from(g.share() >= 0.1)),
+            month,
+            f64::from(g.over),
+            afm_engine::world::scouting::file::gpa(p),
+        ];
+        let season = i32::from(g.season);
+        let year = (3 - (p.class_of - (season + 1))).clamp(0, 3) as usize;
+        for k in [year, 4, 5 + usize::from(f.class.min(3))] {
+            t[k].iter_mut().zip(row).for_each(|(a, b)| *a += b);
+        }
+    }
+    let n = u[0].max(1.0);
+    println!("\n## Going to class in high school");
+    println!(
+        "class rule {:.2}, study hall rule {:.2}, trust {:.3}, close {:.3}, listens {:.2} {:.2}, the rules alone do x{:.3}",
+        u[1] / n,
+        u[2] / n,
+        u[3] / n,
+        u[4] / n,
+        u[5] / n,
+        u[6] / n,
+        u[7] / n
+    );
+    println!(
+        "who | boys | days on it | skipped | 10% or more | a whole day in the last 30 (real 16% of sophomores, 35% of seniors) | days past usual | GPA"
+    );
+    let names = ["freshmen", "sophomores", "juniors", "seniors", "all", "no rule", "lenient", "firm", "strict"];
+    for (name, r) in names.iter().zip(&t).filter(|(_, r)| r[0] > 0.0) {
+        let n = r[0];
+        println!(
+            "{name} | {n:.0} | {:.0} | {:.2}% | {:.1}% | {:.0}% | {:+.2} | {:.3}",
+            r[1] / n,
+            100.0 * r[2] / r[1],
+            100.0 * r[3] / n,
+            100.0 * r[4] / n,
+            r[5] / n,
+            r[6] / n
+        );
+    }
+    println!(
+        "last semester's class cost {:.3} of a grade point a boy, sd {:.3}; {owes:.0} owe study hall; {} told off or punished in a year",
+        mean(&last),
+        sd(&last),
+        w.folk.school_told.len()
+    );
+}
+
+/// Credit lost for missing too much class (`classes::school::credit`): the
+/// year's counts beside the boys in high school, and who owes credit today
+/// by class and by whose rule it is.
+fn credit(w: &World) {
+    use afm_engine::world::classes::school::{self, credit};
+    println!("\n## Class credit in high school");
+    println!(
+        "year | past the line | the committee let off | lost credit | won some back | sat a season's start | seniors not graduating on time"
+    );
+    for h in w.log_history.iter().chain(std::iter::once(&w.log)) {
+        println!(
+            "{} | {} | {} | {} | {} | {} | {}",
+            h.year,
+            h.hs_credit_over,
+            h.hs_credit_let,
+            h.hs_credit_lost,
+            h.hs_credit_back,
+            h.hs_credit_outs,
+            h.hs_not_graduated
+        );
+    }
+    // boys, a rule at his school, close to the line, past it, owes, classes
+    let mut t: BTreeMap<String, [f64; 6]> = BTreeMap::new();
+    for p in w.people.iter().filter(|p| p.stage == Stage::HighSchool) {
+        let code = school::code(w, p.hs).unwrap_or("");
+        let owed = credit::owed(w, p.player.id).map_or(0.0, |c| f64::from(c.owes()));
+        let letter = credit::look(w, p).map_or(0, |l| l.letter());
+        let row = [
+            1.0,
+            f64::from(u8::from(credit::rule(w, p.hs).is_some())),
+            f64::from(u8::from(letter == 1)),
+            f64::from(u8::from(letter == 2)),
+            f64::from(u8::from(owed > 0.0)),
+            owed,
+        ];
+        let state = if ["TX", "LA", "SC"].contains(&code) { code } else { "boards decide" };
+        for k in [format!("class of {}", p.class_of), format!("rule {state}")] {
+            t.entry(k).or_default().iter_mut().zip(row).for_each(|(a, b)| *a += b);
+        }
+    }
+    println!("who | boys | under a rule | close to the line | past it | owes credit | classes a boy who owes");
+    for (k, r) in &t {
+        let pct = |x: f64| 100.0 * x / r[0];
+        println!(
+            "{k} | {:.0} | {:.0}% | {:.2}% | {:.2}% | {:.2}% | {:.1}",
+            r[0],
+            pct(r[1]),
+            pct(r[2]),
+            pct(r[3]),
+            pct(r[4]),
+            r[5] / r[4].max(1.0)
+        );
+    }
 }
 
 /// The Academic Progress Rate (`world::apr`): each closed year's points by
@@ -627,6 +783,62 @@ fn yearly(w: &World) {
     );
 }
 
+/// Who took summer classes last summer and why (`world::classes::summer`),
+/// read from the last term on each college man's record, so only after fall
+/// camp and before the fall term's grades. Beside the NCAA's own survey: 31%
+/// of Division I athletes in all sports planned summer courses in 2026, 29%
+/// in men's sports (29% of first- and second-year men, 36% of third-year
+/// men, 23% of older ones).
+fn summer(w: &World) {
+    use afm_engine::world::grades::TermKind;
+    let last = w.people.iter().filter_map(|p| p.cal.term).map(|t| (t.season, t.kind as u8)).max();
+    let Some((season, _)) = last.filter(|x| x.1 == TermKind::Summer as u8) else { return };
+    println!("\n## Summer school before fall camp (men on a college roster today)");
+    println!(
+        "who | men | % in summer school | classes each | hours on the record | summer GPA | made up hours or GPA %"
+    );
+    let year = i32::from(season);
+    let mut by: BTreeMap<(u8, String), [f64; 6]> = BTreeMap::new();
+    for j in 0..w.programs.len() {
+        let d = w.programs[j].division;
+        for p in on_roster(w, j).into_iter().map(|i| &w.people[i]) {
+            let t = p.cal.term.filter(|t| (t.season, t.kind) == (season, TermKind::Summer));
+            let own = p.cal.going.filter(|g| g.kind == TermKind::Summer && g.sessions > 0 && g.season == season);
+            let row = [
+                1.0,
+                f64::from(u8::from(t.is_some())),
+                t.map_or(0.0, |t| f64::from(t.took) / 3.0),
+                p.cal.term.map_or(0.0, |t| f64::from(t.total)),
+                t.map_or(0.0, |t| f64::from(t.gpa)),
+                f64::from(u8::from(t.is_some() && own.is_none())),
+            ];
+            let years = afm_engine::world::eligibility::school_year(p, year);
+            let old = afm_engine::world::eligibility::years_on_team(p, year + 1) > 0;
+            let paid = if p.walk_on { "walk-on" } else { "scholarship" };
+            let k = d as u8;
+            let mut keys = vec![(k, format!("{d:?}")), (k, format!("{d:?} {paid}"))];
+            keys.push((k, format!("{d:?} {}", if old { "back" } else { "new on campus" })));
+            if old {
+                keys.push((k, format!("{d:?} back, after year {} in school", years.clamp(1, 5))));
+            }
+            for key in keys {
+                by.entry(key).or_default().iter_mut().zip(row).for_each(|(a, b)| *a += b);
+            }
+        }
+    }
+    for ((_, who), r) in &by {
+        let (n, went) = (r[0], r[1].max(1.0));
+        println!(
+            "{who} | {n:.0} | {:.1} | {:.2} | {:.1} | {:.2} | {:.1}",
+            100.0 * r[1] / n,
+            r[2] / went,
+            r[3] / n,
+            r[4] / went,
+            100.0 * r[5] / n
+        );
+    }
+}
+
 /// High schoolers' grades by class and the report's line for them.
 fn high_school(w: &World) {
     println!("\n## High schoolers today by class");
@@ -715,5 +927,80 @@ fn goal(w: &World) {
             100.0 * met as f64 / n.len() as f64,
             within.join(" ")
         );
+    }
+}
+
+/// What a college man's own work moves: his technique, his kicking and his
+/// mental side, as his spot weighs them.
+fn skills(p: &afm_engine::Player) -> f64 {
+    use afm_engine::{positions::weight, training};
+    let mine = Attr::ALL.into_iter().filter(|&a| training::prep::slows(training::family_of(a) as usize));
+    let (sum, all) = mine.fold((0.0, 0.0), |(sum, all), a| {
+        let w = weight(p.position, a);
+        (sum + w * p.attributes.get(a), all + w)
+    });
+    sum / f64::max(all, 1e-9)
+}
+
+/// `grades_check hours`.
+fn hours(file: &str, rule: &str, after: u32) {
+    let mut w = afm_engine::save::open_world(std::path::Path::new(file)).expect("read the world");
+    w.options.engine_from = Some(2100);
+    afm_engine::debug::hs_stand_in(&mut w);
+    if rule == "open" {
+        afm_engine::debug::open_career(&mut w);
+    }
+    while (w.today.month(), w.today.day()) != (6, 1) {
+        w.advance_day();
+    }
+    // Skills on 1 June, class weeks and hours, by man.
+    let mut men: BTreeMap<u32, (f64, u32, f64)> = w
+        .people
+        .iter()
+        .filter(|p| p.stage == Stage::College)
+        .map(|p| (p.player.id, (skills(&p.player), 0, 0.0)))
+        .collect();
+    let gains = |w: &World, men: &BTreeMap<u32, (f64, u32, f64)>, when: &str| {
+        let mut by: BTreeMap<(String, &str), [f64; 4]> = BTreeMap::new();
+        for p in w.people.iter().filter(|p| p.stage == Stage::College) {
+            let (Some(c), Some(&(then, weeks, took))) = (p.college, men.get(&p.player.id)) else { continue };
+            let gain = skills(&p.player) - then;
+            let kind = match weeks {
+                0 => "none",
+                1..=4 => "one session",
+                _ => "both",
+            };
+            for k in [kind, "everybody"] {
+                let r = by.entry((format!("{:?}", w.programs[c].division), k)).or_default();
+                for (x, y) in r.iter_mut().zip([1.0, gain, gain * gain, took]) {
+                    *x += y;
+                }
+            }
+        }
+        println!("\n{when}, {:?}: skill points since 1 June by summer class", w.today);
+        for ((level, kind), [n, sum, sq, took]) in by {
+            let (mean, h) = (sum / n, took / n);
+            let se = ((sq / n - mean * mean).max(0.0) / n).sqrt();
+            println!("  {level:5} {kind:12} {n:6.0} men  {mean:+.4} (se {se:.4})  {h:5.0} hours of class");
+        }
+    };
+    while (w.today.month(), w.today.day()) != (8, 1) {
+        w.advance_day();
+        if w.today.weekday() == afm_engine::calendar::Weekday::Tue {
+            let monday = w.today.add(-1);
+            for p in w.people.iter().filter(|p| p.stage == Stage::College) {
+                let (Some(c), Some(m)) = (p.college, men.get_mut(&p.player.id)) else { continue };
+                let h = afm_engine::training::study::class_hours(p, &w.programs[c], monday);
+                (m.1, m.2) = (m.1 + u32::from(h > 0.0), m.2 + h);
+            }
+        }
+    }
+    println!("{file}, {rule}, AFM_SUMMER_HOURS {:?}", std::env::var("AFM_SUMMER_HOURS"));
+    gains(&w, &men, "Fall camp");
+    if after > 0 {
+        for _ in 0..after {
+            w.advance_day();
+        }
+        gains(&w, &men, "Later");
     }
 }

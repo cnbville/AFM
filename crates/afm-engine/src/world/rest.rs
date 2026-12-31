@@ -335,9 +335,9 @@ fn held(w: &World, t: usize, share: f64) -> Vec<(u32, u16)> {
 }
 
 /// Your club, with the lineup your call: you are its head coach and no
-/// interim runs it.
+/// other man runs it.
 fn yours(w: &World, t: usize) -> bool {
-    w.seat_club(t) && w.seat_interim().is_none() && w.seat_head()
+    w.seat_club(t) && w.seat_acting().is_none() && w.seat_head()
 }
 
 /// The men a club holds back in the game of the day: the AI's as it

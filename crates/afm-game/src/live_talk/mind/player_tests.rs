@@ -27,13 +27,10 @@ use crate::Game;
 use crate::live_talk::persona::ear::EAR;
 
 fn you() -> You {
-    let teaching = vec![12.0; afm_engine::world::coach::GROUP_COUNT];
     serde_json::from_value(json!({
         "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 60.0,
-        "teaching": teaching, "scheme": 12.0, "game_management": 12.0,
-        "motivation": 12.0, "discipline": 12.0, "recruiting": 12.0, "network": 12.0, "relationships": 12.0,
-        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 },
-        "yours": { "play_calling": 12.0, "adaptation": 12.0, "evaluation": 12.0, "negotiating": 12.0 }
+        "ability": afm_engine::world::ten::Ability::all(12.0), "contacts": 12.0,
+        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 }
     }))
     .unwrap()
 }
@@ -262,6 +259,24 @@ fn his_word_on_class_is_kept() {
     let w = g.world.as_ref().unwrap();
     use afm_engine::training::word::On;
     assert_eq!(w.training.words.iter().map(|x| x.on).collect::<Vec<_>>(), [On::Class, On::Tutor]);
+}
+
+/// And for summer school, by the ear too when it calls summer classes class.
+#[test]
+fn his_word_on_summer_school_is_kept() {
+    use afm_engine::training::word::On;
+    let (mut g, f, him) = game("summer-word");
+    let id = talk(&mut g, him);
+    let mut rec = record("Yes sir. I'll be here.", Value::Null, Value::Null, ("same", "none"));
+    rec["work_word"] = json!("going to summer school");
+    push(&f, &rec);
+    let v = say(&mut g, id, "I want you in summer school. Bank some credits.");
+    assert!(v["heard"].as_str().unwrap_or_default().contains("his word to go to summer school"), "{v}");
+    let w = g.world.as_ref().unwrap();
+    assert_eq!(w.training.words.iter().map(|x| x.on).collect::<Vec<_>>(), [On::Summer]);
+    let i = w.person_at(him).unwrap();
+    let page = crate::lane_training::word::tab(w, i);
+    assert_eq!(page["list"][0]["state"], "Not started yet", "{page}");
 }
 
 /// "More snaps" for that work, with no number, is on the ledger as ten
@@ -563,6 +578,46 @@ fn his_yes_to_a_new_position_is_kept_and_his_plan_reads_it() {
     let w = g.world.as_ref().unwrap();
     assert_eq!(w.training.plan_of(him).moving.map(|m| m.0), Some(Position::S as u8));
     assert_eq!(w.folk.moves_agreed, vec![(him, Position::S as u8)]);
+}
+
+/// Less pay his own mind says yes to is on a card, and on his deal once you
+/// confirm it: nobody upset at a cut he took himself (2026-12-30).
+#[test]
+fn a_pay_cut_he_agreed_to_is_on_his_deal() {
+    use afm_engine::world::front_office::college as desk;
+    let (mut g, f, him) = game_at("less-pay", |n| !afm_engine::world::program::SERVICE_ACADEMIES.contains(&n));
+    let w = g.world.as_mut().unwrap();
+    let i = afm_engine::world::folk::person(w, him).unwrap();
+    let p = w.people[i].college.unwrap();
+    w.programs[p].collective.budget = 5_000_000.0;
+    w.programs[p].collective.school = 2_000_000.0;
+    desk::fill_deals(w);
+    desk::clear_deals(w).unwrap();
+    desk::set_deal(w, him, Some(400_000.0), None).unwrap();
+    let lean = w.people[i].cal.lean;
+    let id = talk(&mut g, him);
+    // Thinking about it is no yes.
+    let mut rec = record("I'd have to think on that, Coach.", Value::Null, Value::Null, ("same", "none"));
+    rec["less_pay"] = json!(-1);
+    push(&f, &rec);
+    let v = say(&mut g, id, "Would you play for 300 thousand so I can get us a tackle?");
+    assert!(v["confirm"].as_array().into_iter().flatten().all(|c| c["cmd"] != "talk_confirm"), "{v}");
+    let pic = f.asked()[0].history[0].text.clone();
+    assert!(pic.contains("The program pays you $400,000 a year."), "{pic}");
+    assert!(pic.contains("if he asks you to play for less, you say yes, no"), "{pic}");
+    rec["line"] = json!("Alright. Three hundred, and you go get him.");
+    rec["less_pay"] = json!(300_000);
+    push(&f, &rec);
+    let v = say(&mut g, id, "He'd block for you. Three hundred thousand. Yes or no?");
+    let c = v["confirm"].as_array().unwrap().iter().find(|c| c["cmd"] == "talk_confirm").expect("the card").clone();
+    assert!(c.to_string().contains("from $400,000 to $300,000"), "{c}");
+    let deal = |g: &Game| desk::deal_now(g.world.as_ref().unwrap(), him).unwrap();
+    assert_eq!(deal(&g), (400_000.0, 0.0));
+    let mut args = c["args"].clone();
+    args["yes"] = json!(true);
+    ok(&mut g, "talk_confirm", args);
+    assert_eq!(deal(&g), (300_000.0, 0.0));
+    assert_eq!(g.world.as_ref().unwrap().people[i].cal.lean, lean, "no upset at his own yes");
 }
 
 #[test]
@@ -1017,19 +1072,64 @@ fn real_class_word() {
     ]);
 }
 
+/// Less pay on the real model, both ways a talk is played: he names his
+/// number or takes yours, and his deal reads it once you confirm. Run as
+/// `real_work_word` is, by its own name.
+#[test]
+#[ignore]
+fn real_less_pay() {
+    real_words_at(
+        &[
+            "I need to talk money with you. We're short up front. Would you play for less so I can go get us a tackle?",
+            "How about 320 thousand instead of the 400? Your job here doesn't change.",
+            "So that's a yes, 320?",
+        ],
+        400_000.0,
+    );
+}
+
+/// His word on summer school on the real model, both ways a talk is played.
+#[test]
+#[ignore]
+fn real_summer_word() {
+    real_words(&[
+        "You're a little behind on your credits. I want you in summer school this year, taking classes here with us. Will you do that?",
+        "Good. So I've got your word: two classes this summer?",
+    ]);
+}
+
+/// His word on special teams, on playing hurt and on being there for the
+/// workouts on the real model, both ways a talk is played.
+#[test]
+#[ignore]
+fn real_field_word() {
+    real_words(&[
+        "I need you on special teams this season, covering kicks. Will you do that for me?",
+        "And if you get banged up and the doctors clear you, I need you to play through it. Can I count on you?",
+        "Good. Tell me how your family is doing.",
+    ]);
+}
+
 /// Your lines said on the real model, on his mind and then on the ear and
 /// the voice, with what each left on his sheet.
 fn real_words(lines: &[&str]) {
+    real_words_at(lines, 0.0);
+}
+
+/// The same with a deal of `pay` a year from the school, at one that pays
+/// its players.
+fn real_words_at(lines: &[&str], pay: f64) {
     use afm_ai::{Key, Model, Real};
+    use afm_engine::world::front_office::college as desk;
     /// The real model, with what the ear wrote printed.
     struct Heard(Real);
     impl Model for Heard {
         fn call(&self, req: &afm_ai::Request) -> Result<afm_ai::Reply, afm_ai::Failure> {
             let r = self.0.call(req);
             if let Ok(x) = &r
-                && req.label == EAR
+                && (req.label == EAR || req.label == MIND)
             {
-                println!("EAR: {}", x.text);
+                println!("{}: {}", if req.label == EAR { "EAR" } else { "MIND" }, x.text);
             }
             r
         }
@@ -1040,7 +1140,8 @@ fn real_words(lines: &[&str]) {
         return;
     }
     for minds in [true, false] {
-        let (mut g, _, him) = game("real-work-word");
+        let academies = afm_engine::world::program::SERVICE_ACADEMIES;
+        let (mut g, _, him) = game_at("real-work-word", |n| pay == 0.0 || !academies.contains(&n));
         let real = Real::new(Key::parse(&raw).expect("an Anthropic key")).with_timeout(Duration::from_secs(90));
         let proxy = std::env::var("AFM_AI_PROXY").is_ok_and(|v| v == "1");
         g.ai.use_real_for_tests(Arc::new(Heard(if proxy { real.with_proxy_from_env() } else { real })));
@@ -1048,6 +1149,16 @@ fn real_words(lines: &[&str]) {
         let w = g.world.as_mut().unwrap();
         let i = w.people.iter().position(|p| p.player.id == him).unwrap();
         afm_engine::athlete::set_position(&mut w.people[i].player, Position::RB);
+        if pay > 0.0 {
+            let p = w.people[i].college.unwrap();
+            w.programs[p].collective.budget = 5_000_000.0;
+            w.programs[p].collective.school = 2_000_000.0;
+            desk::fill_deals(w);
+            desk::clear_deals(w).unwrap();
+            desk::set_deal(w, him, Some(pay), None).unwrap();
+            w.programs[p].collective.budget = 250_000.0;
+            w.programs[p].collective.school = 100_000.0;
+        }
         let id = talk(&mut g, him);
         println!("\n== {}", if minds { "his mind" } else { "the ear and the voice" });
         for &l in lines {
@@ -1063,12 +1174,14 @@ fn real_words(lines: &[&str]) {
             let w = g.world.as_ref().unwrap();
             let s = w.folk.scenes.iter().find(|s| s.id == id).unwrap();
             println!("COACH: {l}\nHIM:   {}", s.lines.last().map(|x| x.text.clone()).unwrap_or_default());
-            println!("state: {} heard: {}\ndone: {}\ncards: {}", v["state"], v["heard"], v["done"], v["confirm"]);
+            println!("state: {} {} heard: {}\ndone: {}", v["state"], v["note"], v["heard"], v["done"]);
+            println!("cards: {}", v["confirm"]);
             // On the ear and the voice your side is an offer: make it.
             for c in v["confirm"].as_array().into_iter().flatten().filter(|c| c["cmd"] == "talk_confirm") {
                 println!("confirmed: {}", ok(&mut g, "talk_confirm", c["args"].clone())["outcome"]);
             }
             let w = g.world.as_ref().unwrap();
+            println!("deal: {:?}", desk::deal_now(w, him));
             println!("words: {:?}", w.training.words.iter().map(|x| (x.on, x.meant)).collect::<Vec<_>>());
             println!("up for it: {:?}", afm_engine::training::word::stakes(w, him));
         }

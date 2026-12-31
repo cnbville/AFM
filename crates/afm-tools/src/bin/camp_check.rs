@@ -376,7 +376,7 @@ fn main() {
         w
     } else {
         let path = args.remove(0);
-        afm_engine::save::read_world(std::path::Path::new(&path)).expect("read the world file")
+        afm_engine::save::open_world(std::path::Path::new(&path)).expect("read the world file")
     };
     let _ = &mut w;
     println!("World seed {}, scale {}, {:?}, season {}", w.options.seed, w.options.scale, w.today, w.dates.season);

@@ -16,6 +16,7 @@ use super::systems::{FRONTS, Kind, OFFENSES, PerSystem, SHELLS, SLOTS};
 use crate::calendar::Level;
 use crate::game::guide::{self, BaseFront, Firm, Guidelines, Pace, Want};
 use crate::game::playbook::Personnel;
+use crate::game::tables::Book;
 use crate::game::{GameTeam, OffScheme, Shell};
 use crate::rng::clamp;
 use crate::same::Same;
@@ -50,6 +51,15 @@ fn leaning(know: &PerSystem, kind: Kind) -> Option<usize> {
     (k >= 0.8 && k - next >= 0.15).then_some(best)
 }
 
+/// Whose real calls the play callers of this level start from.
+pub fn calls_of(level: Level) -> Book {
+    match level {
+        Level::Nfl | Level::Other => Book::Nfl,
+        Level::HighSchool => Book::School,
+        _ => Book::College,
+    }
+}
+
 /// An AI head coach's guidelines from his own leanings: the systems he
 /// knows best when he clearly prefers one, the pressure his nature likes,
 /// the run share his background brings, a nickel base front for some
@@ -63,6 +73,7 @@ pub fn head_guidelines(w: &World, head: Option<usize>, level: Level) -> Guidelin
     let know = &c.systems.know;
     let mut g = Guidelines::default();
     let college = level != Level::Nfl;
+    let book = calls_of(level);
     // A man from the option runs it where the school lets him, and holds
     // his staff to it whatever his nature: it is why he was hired (option
     // offense OP2).
@@ -102,14 +113,14 @@ pub fn head_guidelines(w: &World, head: Option<usize>, level: Level) -> Guidelin
     // or receivers coach to throw it.
     let best = (0..Kind::Offense.common().len()).max_by(|&a, &b| know[a].same_cmp(&know[b]));
     let best_off = if option { OffScheme::Option } else { best.map_or(OffScheme::WestCoast, |o| OFFENSES[o]) };
-    let own_run = 1.0 - guide::habit_pass(college, best_off, 10.0);
+    let own_run = 1.0 - guide::habit_pass(book, best_off, 10.0);
     let lean = match c.came_up {
         Group::OL | Group::RB => Some(0.05),
         Group::QB | Group::Receivers => Some(-0.05),
         _ => None,
     };
     if let Some(l) = lean {
-        let most = if option { 0.9 } else { 0.65 };
+        let most = if option { 0.9 } else { guide::most_run(book) };
         g.run = Want::new(clamp(own_run + l + 0.02 * key_normal(0x7255, id), 0.25, most), firm);
     }
     if !theirs
@@ -213,7 +224,7 @@ pub(crate) fn program_guidelines(w: &World, prog: &super::program::Program) -> G
     let head = prog.sideline.or(prog.head_coach);
     let oc = super::season::play_caller(w, prog.oc, head, true).or(head);
     let dc = super::season::play_caller(w, prog.dc, head, false).or(head);
-    team_guidelines(w, head, oc, dc, Level::College, w.seat_program(prog.id) && w.seat_interim().is_none())
+    team_guidelines(w, head, oc, dc, Level::College, w.seat_program(prog.id) && w.seat_acting().is_none())
 }
 
 /// What a guideline adds to a system's worth in the spring install, in

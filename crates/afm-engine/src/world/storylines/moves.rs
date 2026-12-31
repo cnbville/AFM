@@ -18,7 +18,7 @@
 //!
 //! Sizes are Claude's picks (proposed, not confirmed).
 
-use super::{BeatKind, Family, K, Part, Phase, Rating, Story, Voice, Who, add_beat, private};
+use super::{BeatKind, Family, K, Part, Phase, Story, Voice, Who, add_beat, private};
 use crate::calendar::date_text;
 use crate::calendar::{Date, Level};
 use crate::player::Trait;
@@ -31,6 +31,7 @@ use crate::world::folk::talks::{self, PromiseKind, PromiseTo, Reason};
 use crate::world::front_office::your_deal::agent;
 use crate::world::pro::possessive;
 use crate::world::stories::TeamKey;
+use crate::world::ten::Attr;
 
 /// What you can do about a story.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -133,14 +134,14 @@ impl Move {
         !matches!(self, Move::Private | Move::Leak)
     }
     /// The rating that decides how well you do it.
-    fn rating(self, fam: Family) -> Rating {
+    fn rating(self, fam: Family) -> Attr {
         match self {
-            Move::Back | Move::BackRival | Move::Open if fam == Family::Battle => Rating::Evaluation,
-            Move::Back | Move::BackRival | Move::Private | Move::Own | Move::Praise => Rating::Relationships,
-            Move::Open | Move::Challenge | Move::Promise | Move::FireBack => Rating::Motivation,
-            Move::Warn | Move::Quiet => Rating::Discipline,
-            Move::Deny => Rating::Negotiating,
-            Move::Leak => Rating::Network,
+            Move::Back | Move::BackRival | Move::Open if fam == Family::Battle => Attr::Evaluation,
+            Move::Back | Move::BackRival | Move::Private | Move::Own | Move::Praise => Attr::Relationships,
+            Move::Open | Move::Challenge | Move::Promise | Move::FireBack => Attr::Leadership,
+            Move::Warn | Move::Quiet => Attr::Discipline,
+            Move::Deny => Attr::Negotiation,
+            Move::Leak => Attr::Relationships,
         }
     }
     /// What a public word adds to the story's heat.
@@ -1161,10 +1162,10 @@ fn team_menu(k: Option<K>, v: &mut Vec<Line>) {
 }
 
 /// Your rating for a move, centred: -0.9 at 1, 1 at 20.
-fn skill(w: &World, r: Rating) -> f32 {
+fn skill(w: &World, a: Attr) -> f32 {
     let Some(c) = crate::world::stories::seat_coach(w) else { return 0.0 };
     let co = &w.coaches[c];
-    ((r.get(&co.ability, co.yours.as_ref()) - 10.0) / 10.0) as f32
+    ((co.ability.get(a) - 10.0) / 10.0) as f32
 }
 
 /// How well a move fits the situation, before your skill: the truth the
@@ -1257,7 +1258,7 @@ fn fit(w: &World, s: &Story, mv: Move) -> f32 {
 /// Makes a move on a story: its beat, what it does to the story and the
 /// people, and the words for the outcome.
 pub(crate) fn make(w: &mut World, id: u32, mv: Move, said: &str) -> Vec<String> {
-    make_with(w, id, mv, said, None, false)
+    make_with(w, id, mv, said, None, false, false)
 }
 
 /// The story told after a private talk you held (sanity check J9,
@@ -1269,7 +1270,7 @@ pub(crate) fn make_after(w: &mut World, id: u32, mv: Move, said: &str, text: &st
         add_beat(w, id, BeatKind::Private, Voice::You, 255, 0.0, text.to_string());
         return;
     }
-    make_with(w, id, mv, said, Some((text, went)), false);
+    make_with(w, id, mv, said, Some((text, went)), false, false);
 }
 
 /// A no-comment cools a story this much (`Move::Quiet`), unless the one
@@ -1278,7 +1279,9 @@ pub const QUIET_COOL: f32 = 0.92;
 
 /// `anyway`: the reporter you answered has the story with or without you
 /// (his hand is strong, leverage lane LV8), so a no-comment is news in it
-/// and doesn't cool it.
+/// and doesn't cool it. `office`: the communications office said it for you.
+/// In the calm first month the writers know you are new and don't cool on you
+/// for that.
 fn make_with(
     w: &mut World,
     id: u32,
@@ -1286,6 +1289,7 @@ fn make_with(
     said: &str,
     talked: Option<(&str, private::Went)>,
     anyway: bool,
+    office: bool,
 ) -> Vec<String> {
     let Some(s) = w.storylines.get(id).cloned() else { return Vec::new() };
     if !s.phase.open() {
@@ -1418,7 +1422,7 @@ fn make_with(
     // The people in it.
     let lead = s.lead_player();
     let rival = s.rival_player();
-    let z = skill(w, Rating::Relationships);
+    let z = skill(w, Attr::Relationships);
     match mv {
         Move::Back if fam == Family::Battle => {
             if let Some(a) = lead {
@@ -1530,6 +1534,7 @@ fn make_with(
             crate::world::folk::boss::nudge(w, t, by);
         }
         let writers = match mv {
+            Move::Quiet if office => -crate::world::folk::calm::waiting_cost(w, 0.015),
             Move::Quiet => -0.015,
             Move::FireBack => -0.08,
             Move::Leak => 0.03,
@@ -1635,7 +1640,7 @@ pub(crate) fn press_answer(w: &mut World, id: u32, opt: u32, anyway: bool) -> Ve
     let Some(s) = w.storylines.get(id).cloned() else { return Vec::new() };
     let menu = menu(w, &s, true);
     let Some(o) = menu.get(opt as usize).cloned() else { return Vec::new() };
-    make_with(w, id, o.mv, &o.label, None, anyway)
+    make_with(w, id, o.mv, &o.label, None, anyway, false)
 }
 
 // --- Story meetings ---------------------------------------------------------
@@ -1900,7 +1905,7 @@ pub(crate) fn hand(w: &mut World, sc: &mut Scene) {
     if let Some(s) = w.storylines.get(id).cloned()
         && s.phase.open()
     {
-        let _ = make(w, id, Move::Quiet, "\"The program has no comment.\"");
+        let _ = make_with(w, id, Move::Quiet, "\"The program has no comment.\"", None, false, true);
         sc.outcome.push("Your staff put out a no-comment.".into());
     }
 }

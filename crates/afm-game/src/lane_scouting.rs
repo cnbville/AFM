@@ -15,7 +15,7 @@ use afm_engine::world::coach::Group;
 use afm_engine::world::folk::Team;
 use afm_engine::world::sandbox::Switch;
 use afm_engine::world::scouting::{
-    self as sc, Kind, board, dept, file, hs, lines, live, lookback, predraft, public, readers, social,
+    self as sc, Kind, board, dept, file, hs, lines, live, lookback, predraft, public, readers, social, usual,
 };
 use afm_engine::world::{Person, Stage, World};
 use serde_json::{Value, json};
@@ -520,11 +520,12 @@ pub fn scout_file(w: &World, id: u32) -> Reply {
             .collect();
         let eye = rds.iter().map(|r| r.potential).fold(8.0f64, f64::max);
         let comp = file::comparison(w, i, eye, f).map(|(n, at, pid)| json!({ "name": n, "where": at, "id": pid }));
-        // The best and worst of him, from the attributes that matter at his position.
+        // The best and worst of him, from the attributes that matter at his
+        // position, each beside the men there as good as he is.
         let mut strong: Vec<(f64, Attr)> = Attr::ALL
             .iter()
             .filter(|a| f.attrs[a.index()].seen && file::matters_here(pos, **a))
-            .map(|&a| (f.attrs[a.index()].centre, a))
+            .map(|&a| (usual::beside(w, p, f.now.0, a, f.attrs[a.index()].centre), a))
             .collect();
         strong.sort_by(|a, b| b.0.same_cmp(&a.0));
         let best: Vec<&str> = strong.iter().take(3).map(|x| lines::attr_phrase(x.1, true)).collect();
@@ -657,8 +658,9 @@ pub fn scout_file(w: &World, id: u32) -> Reply {
                         "name": file::TRAIT_NAMES[k],
                         "word": lines::trait_word(k, t.centre),
                         "good": if file::trait_good_high(k) { t.centre >= 11.0 } else { t.centre <= 9.0 },
+                        "worry": file::worry_depth(k, t.centre).is_some(),
                         "sure": file::sure_words(t.sd * 1.6),
-                        "note": lines::trait_note(k, t.centre, shade, key, id as u64),
+                        "note": lines::trait_note(k, t.centre, shade, p.stage, key, id as u64),
                         "source": src,
                         "shade": shade.words(),
                         "who": main.and_then(|l| rds.get(l.reader)).map(|r| r.name.clone()),
@@ -921,11 +923,9 @@ fn nature_json(
         }
     };
     // What his source saw, in the source's own words (your own men need none).
-    let note = n
-        .as_ref()
-        .zip(f)
-        .filter(|(n, _)| n.week.said.is_some() && !n.week.source.starts_with("You see"))
-        .map(|(n, f)| lines::trait_note(file::WORK, f.traits[file::WORK].centre, n.week.shade, key, id as u64));
+    let note = n.as_ref().zip(f).filter(|(n, _)| n.week.said.is_some() && !n.week.source.starts_with("You see")).map(
+        |(n, f)| lines::trait_note(file::WORK, f.traits[file::WORK].centre, n.week.shade, p.stage, key, id as u64),
+    );
     let line = |title: &str, l: Option<&nature::Line>, tell: &str, ways: Vec<Value>| {
         let known = l.filter(|l| l.said.is_some());
         // Once your staff is sure, there is nothing left to ask.

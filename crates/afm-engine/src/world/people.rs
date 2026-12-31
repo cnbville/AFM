@@ -1155,7 +1155,7 @@ pub(crate) fn college_camp_mood(w: &mut World, roles: &[(usize, PlayingTime)]) {
         let last = w.programs[k].seasons.last().map(|s| (s.wins, s.losses));
         let win = last.map_or(0.0, |(a, b)| if a + b == 0 { 0.0 } else { 2.0 * a as f64 / (a + b) as f64 - 1.0 });
         let coach = w.programs[k].head_coach;
-        let motivation = coach.map_or(10.0, |c| w.coaches[c].ability().motivation);
+        let motivation = coach.map_or(10.0, |c| w.coaches[c].measured().leadership);
         let room = w.programs[k].team_mood as f64;
         let mut colds = std::collections::HashMap::new();
         let next = super::eligibility::next_season(w);
@@ -1211,7 +1211,7 @@ pub(crate) fn hs_camp_mood(w: &mut World, schools: &[usize], roles: &[(usize, Pl
             }
             let bars = starter_bars(world, roster, crate::league::depth_slots);
             let coach = world.high_schools[s].coach;
-            let motivation = coach.map_or(10.0, |c| world.coaches[c].ability().motivation);
+            let motivation = coach.map_or(10.0, |c| world.coaches[c].measured().leadership);
             let mut colds = std::collections::HashMap::new();
             for &i in roster {
                 let Some(&role) = role_of.get(&i) else { continue };
@@ -1361,7 +1361,7 @@ pub(crate) fn pro_mood(w: &mut World) {
             if g == 0 { 0.0 } else { 2.0 * s.wins[t] as f64 / g as f64 - 1.0 }
         });
         let coach = w.nfl[t].head_coach;
-        let motivation = coach.map_or(10.0, |c| w.coaches[c].ability().motivation);
+        let motivation = coach.map_or(10.0, |c| w.coaches[c].measured().leadership);
         let room = w.clubs[t].team_mood as f64;
         let mut roles = std::collections::HashMap::new();
         // Contracts are public: whose deal bothers whom.
@@ -1502,7 +1502,7 @@ pub(crate) fn room_read(w: &World, team: super::folk::Team) -> Option<RoomRead> 
         _ => return None,
     };
     let roster = team.roster(w);
-    let strict = coach.is_some_and(|c| w.coaches[c].ability().discipline >= STRICT);
+    let strict = coach.is_some_and(|c| w.coaches[c].measured().discipline >= STRICT);
     let mut v: Vec<(usize, f64)> = roster
         .iter()
         .filter(|&&i| votable(w, room, roster.len(), i))
@@ -1525,6 +1525,11 @@ fn ballot(w: &World, room: Room, strict: bool, i: usize, role: Option<PlayingTim
 /// first. `strict`: the head coach picks. `ballots`: as it comes out, else
 /// as the staff reads the room beforehand (no noise).
 pub(crate) fn room_vote(w: &World, team: super::folk::Team, strict: bool, ballots: bool) -> Vec<usize> {
+    room_ballots(w, team, strict, ballots).into_iter().map(|x| x.0).collect()
+}
+
+/// `room_vote` with each man's score: the year's vote (`captain::vote_day`).
+pub(crate) fn room_ballots(w: &World, team: super::folk::Team, strict: bool, ballots: bool) -> Vec<(usize, f64)> {
     let room = match team {
         super::folk::Team::College(k) => Room::College(k),
         super::folk::Team::Nfl(t) => Room::Club(t),
@@ -1543,14 +1548,17 @@ pub(crate) fn room_vote(w: &World, team: super::folk::Team, strict: bool, ballot
         })
         .collect();
     v.sort_by(|a, b| b.1.same_cmp(&a.1));
-    v.into_iter().map(|x| x.0).collect()
+    v
 }
 
-/// The room (topic 4): standing from role, years, star status and the
-/// quarterback spot; captains voted on leadership, standing, play and ego
-/// (ego wins some early votes, Grijalva 2015), or picked by a strict head
-/// coach on leadership and professionalism. Team mood is the moods
-/// weighted by standing; leaders in a good mood damp a sour one.
+/// The room at camp (topic 4): its mood, held by last year's captains who
+/// are back. It names this year's at the end of camp
+/// (`folk::captain::vote_day`, on `room_ballots`): standing from role,
+/// years, star status and the quarterback spot; captains voted on
+/// leadership, standing, play and ego (ego wins some early votes, Grijalva
+/// 2015), or picked by a strict head coach on leadership and
+/// professionalism. Team mood is the moods weighted by standing; leaders in
+/// a good mood damp a sour one.
 ///
 /// His role this season is part of his standing (minor bug 184): a room
 /// votes the men it watches play, and a strict coach picks among the men
@@ -1570,45 +1578,33 @@ fn settle_room(
     roles: &std::collections::HashMap<usize, PlayingTime>,
     last: f64,
 ) {
-    let (coach, n) = match room {
-        Room::College(k) => (w.programs[k].head_coach, CAPTAINS.0),
-        Room::Club(t) => (w.nfl[t].head_coach, CAPTAINS.1),
-    };
-    let strict = coach.is_some_and(|c| w.coaches[c].ability().discipline >= STRICT);
     let role = |i: usize| roles.get(&i).copied();
-    let mut votes: Vec<(usize, f64)> = roster
-        .iter()
-        .filter(|&&i| votable(w, room, roster.len(), i))
-        .map(|&i| (i, ballot(w, room, strict, i, role(i))))
-        .collect();
-    votes.sort_by(|a, b| b.1.same_cmp(&a.1));
-    let mut captains: Vec<usize> = votes.iter().take(n).map(|x| x.0).collect();
-    // Your room: a captaincy you promised is your word to keep when the
-    // room names its captains (`folk::captain`).
     let team = match room {
         Room::College(k) => super::folk::Team::College(k),
         Room::Club(t) => super::folk::Team::Nfl(t),
     };
-    if super::folk::Team::seat(w) == Some(team) {
-        super::folk::captain::name(w, team, &votes, strict, &mut captains);
+    // Last year's captains who are back hold the room through camp; it
+    // names this year's at the end of it (`folk::captain::vote_day`).
+    let captains: Vec<usize> = match room {
+        Room::College(k) => &w.programs[k].captains,
+        Room::Club(t) => &w.clubs[t].captains,
     }
+    .iter()
+    .copied()
+    .filter(|i| roster.contains(i))
+    .collect();
     let taken = super::folk::talks::team_mood(w, team);
     let mood = room_mood(w, room, roster, &captains, &role);
     match room {
         Room::College(k) => {
             w.programs[k].team_mood = mood;
-            w.programs[k].captains = captains;
         }
         Room::Club(t) => {
             w.clubs[t].team_mood = mood;
-            w.clubs[t].captains = captains;
         }
     }
     // The season to come is read against this camp (`folk::season_mood`).
     super::folk::season_mood::camp(w, team, last, (taken, mood), roster, roles);
-    if super::folk::Team::seat(w) == Some(team) {
-        super::folk::captain::named(w, team);
-    }
 }
 
 /// The room's mood today, from its men's moods, its captains and each
@@ -1942,6 +1938,10 @@ pub(crate) fn pro_arrests_day(w: &mut World, d: Date) {
         if w.recording {
             let who = pro::describe(w, i);
             market::post(w, d, team, Some(i), Loudness::Medium, Kind::News, format!("{who}: {}.", kind.words()));
+        }
+        // His head coach may take his captaincy over it.
+        if let Some(t) = team {
+            super::folk::captain::taken::ai_arrest(w, t, i, kind);
         }
     }
 }

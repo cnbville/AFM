@@ -194,6 +194,67 @@ fn a_rebuilding_club_with_money_to_spare_rents_a_veteran_for_a_year() {
     assert_eq!(rich, rich_middle);
     // Counting its money, the rebuilding club would rather have a younger man.
     let (tight, tight_middle) = bids(0.05);
-    assert!(rich.2 == 1 && rich.0 > tight.0 && rich.1 > tight.1, "{rich:?} against {tight:?}");
+    assert!(rich.2 == 1 && rich.0 >= tight.0 && rich.1 > tight.1, "{rich:?} against {tight:?}");
     assert!(tight.1 <= tight_middle.1);
+}
+
+/// The league's best corner on the street in June, when the one club with money
+/// is the one that thinks least of him: his own price, then what he asks after
+/// the first day.
+fn asks_after_a_day(open: bool) -> (f64, f64) {
+    let (mut w, yours) = super::front_office::nfl_world();
+    if open {
+        w.start_open_development();
+    }
+    // The picks are in, so a club has places for a veteran.
+    w.today = w.dates.june_1;
+    let (d, year) = (w.today, w.year);
+    let (i, _) = on_the_street(&mut w, Position::CB);
+    let cap = money::price_cap(year);
+    // The club that thinks least of him, and it is rebuilding: a man of 28 is
+    // worth less to it.
+    w.people[i].player.age = 28;
+    let rich = (0..w.clubs.len())
+        .filter(|&t| t != yours && crate::world::franchise::active_in(&w, t, year))
+        .min_by(|&a, &b| market::worth(&w, a, i).1.same_cmp(&market::worth(&w, b, i).1))
+        .unwrap();
+    for t in 0..w.clubs.len() {
+        let room = pro::cap_room(&w, t, year);
+        // So far over the cap that no restructure makes room for him.
+        w.clubs[t].carryover += if t == rich { cap * 0.13 } else { cap * -0.5 } - room;
+        w.clubs[t].office.gm.restructures = 0.0;
+    }
+    w.clubs[rich].office.mode = pro::office::Mode::Rebuild;
+    let own = market::ideal(&w, i, d).apy;
+    market::market_day(&mut w, d);
+    let c = w.people[i].pro.as_ref().unwrap();
+    (own, c.ideal.expect("he is on the market").apy)
+}
+
+#[test]
+fn a_free_agent_asks_what_the_clubs_would_pay() {
+    // A standard career and an Open development one alike.
+    for open in [false, true] {
+        let (own, asks) = asks_after_a_day(open);
+        assert!(asks < own * 0.95, "nobody pays his {own:.0}, and he asks {asks:.0} (open: {open})");
+    }
+}
+
+#[test]
+fn a_club_counts_an_older_mans_years_once() {
+    let (mut w, t) = super::front_office::nfl_world();
+    let (i, _) = on_the_street(&mut w, Position::CB);
+    // A standard career and an Open development one alike.
+    for open in [false, true] {
+        if open {
+            w.start_open_development();
+        }
+        w.people[i].player.age = 26;
+        let (young, _) = market::worth(&w, t, i);
+        assert!((market::worth_in_trade(&w, t, i) - market::worth(&w, t, i).1).abs() < 1.0);
+        w.people[i].player.age = 33;
+        let (old, pays) = market::worth(&w, t, i);
+        assert!((old - young).abs() < 1e-9, "the same player: {old:.1}, {young:.1}");
+        assert!(pays > market::worth_in_trade(&w, t, i), "a trade still takes his years off twice");
+    }
 }

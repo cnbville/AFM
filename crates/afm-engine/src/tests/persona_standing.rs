@@ -451,6 +451,7 @@ fn your_history_with_him_grows_with_your_years_here() {
         response: Response::Running,
         star: false,
         held: 0,
+        captain: 0,
     });
     let words = between::words(&w, Them::Player(id)).join(". ");
     assert!(words.contains("has been head coach here since") && words.contains("about 4 years ago"), "{words}");

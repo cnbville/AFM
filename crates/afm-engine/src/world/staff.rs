@@ -372,7 +372,7 @@ fn new_coach_for(w: &mut World, tier: CoachTier, age: u32, pool: CoachPool, want
     let c = &mut w.coaches[id];
     c.sportsmanship =
         clamp(10.0 + 3.5 * super::season::key_normal(w.options.seed as u64 ^ 0x5B0C, id as u64), 1.0, 20.0);
-    c.systems = super::systems::draw(id, c.came_up, c.ability.scheme, w.options.seed as u64);
+    c.systems = super::systems::draw(id, c.came_up, c.measured().scheme, w.options.seed as u64);
     super::option_staff::grew_up(w, id, want);
     id
 }
@@ -614,6 +614,8 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
         super::led::leaves(w, coach);
     }
     let Some(job) = w.coaches[coach].job.take() else { return };
+    // The men who said yes to him listen to a Headhunter now.
+    super::ten::headhunter::coach_left(w, job.employer, job.role);
     // A hot seat ends with the job.
     hot_seat::clear(w, coach);
     let to = season_label(w, job.employer);
@@ -798,9 +800,8 @@ pub(crate) fn staff_everyone(w: &mut World) {
         let c = new_coach(w, CoachTier::HighSchool, age, CoachPool::HighSchool(w.high_schools[s].state));
         // Powerhouses already have strong staffs.
         if w.high_schools[s].prestige > 0.75 {
-            for t in w.coaches[c].ability.teaching.iter_mut() {
-                *t = clamp(*t + 3.0, 1.0, 20.0);
-            }
+            let d = &mut w.coaches[c].ability.development;
+            *d = clamp(*d + 3.0, 1.0, 20.0);
             let lift = 4.0 * seen_at(CoachTier::HighSchool).shows;
             w.coaches[c].reputation = clamp(w.coaches[c].reputation + lift, 1.0, 20.0);
         }
@@ -836,13 +837,23 @@ pub(crate) fn staff_everyone(w: &mut World) {
 
 /// How well a coach runs one side of the ball, 1-20: his teaching there and his scheme.
 pub(crate) fn side_quality(c: &Coach, offense: bool) -> f64 {
-    let a = c.ability();
+    let a = c.measured();
     let groups: Vec<f64> = Group::ALL
         .iter()
         .filter(|g| g.offense() == offense && **g != Group::Specialists)
-        .map(|&g| a.teaching[g as usize])
+        .map(|&g| c.teaching(g))
         .collect();
     0.7 * groups.iter().sum::<f64>() / groups.len() as f64 + 0.3 * a.scheme
+}
+
+/// What NFL team `t`'s staff teaches its players, 1-20: its staff rating
+/// with the head coach's own part at the league's typical man's, since his
+/// Player Development counts on its own (`ten::usual`).
+pub(crate) fn nfl_teaching(w: &World, t: usize) -> f64 {
+    let own = w.nfl[t]
+        .head_coach
+        .map_or(0.0, |h| w.coaches[h].measured().head_coach_value() - super::ten::measured_head(CoachTier::Nfl));
+    clamp(w.nfl[t].coaching - 0.5 * own, 1.0, 20.0)
 }
 
 /// The pro league's staff rating for each world team, 1-20, from its named
@@ -855,7 +866,7 @@ pub(crate) fn set_nfl_coaching(w: &mut World) {
         let Some(h) = team.head_coach else { continue };
         let side = |c: Option<usize>, off: bool| c.map_or(11.0, |c| side_quality(&w.coaches[c], off));
         let q =
-            0.5 * w.coaches[h].ability().head_coach_value() + 0.25 * side(team.oc, true) + 0.25 * side(team.dc, false);
+            0.5 * w.coaches[h].measured().head_coach_value() + 0.25 * side(team.oc, true) + 0.25 * side(team.dc, false);
         let since = w.coaches[h].job.map_or(year, |j| j.since);
         w.nfl[t].coaching = clamp(q, 1.0, 20.0);
         w.nfl[t].staff_years = (year - since).max(0) as u32;
@@ -1456,7 +1467,7 @@ fn pull_parts(w: &World, c: usize, o: Opening, job: Job, offer: f64, eye: Eye) -
     parts.push((0.05 * (offer / now).same_ln(), say("a big raise")));
     // The NFL: the top of the profession for the ambitious. A gifted
     // recruiter gives up his edge there; an NFL man who hates recruiting stays.
-    let recruiter = (coach.ability().recruiting - 10.0) / 10.0;
+    let recruiter = (coach.measured().recruiting() - 10.0) / 10.0;
     if to_nfl && !from_nfl {
         parts.push((0.04 * a - 0.02 * recruiter, say("the NFL, where he always wanted to coach")));
         // A national champion has nothing left to prove in college; the
@@ -2505,7 +2516,7 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
     // it from film and calls, sharper with a well-connected staff, and
     // adds what it can see: how his players grew and moved up.
     let net = match hiring_hc {
-        Some(h) => w.coaches[h].ability.network,
+        Some(h) => w.coaches[h].contacts,
         None => 6.0 + 10.0 * needs_prestige,
     };
     let read_sd = clamp(3.5 - 0.15 * (net - 10.0), 1.5, 5.0);
@@ -2559,10 +2570,9 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
             };
             let mut s = candidate_score(&w.coaches[c], buzz, needs, rng);
             let coach = &w.coaches[c];
-            let a = *coach.ability();
             let seen = |g: Group, rng: &mut Rng| {
                 let u = coach.units[g as usize];
-                a.teaching[g as usize] - 10.0
+                coach.teaching(g) - 10.0
                     + rng.normal(0.0, read_sd)
                     + 2.5 * u.growth_read()
                     + 0.8 * (1.0 + u.moved_up).same_ln()
@@ -3100,11 +3110,11 @@ const BRING_SHARE: f64 = 0.85;
 /// calling, a position coach his teaching of the room with his recruiting
 /// (proposed, not confirmed: 60/40 and 75/25).
 pub(crate) fn staff_worth(c: &Coach, role: Role) -> f64 {
-    let a = c.ability();
+    let a = c.measured();
     match role {
         Role::OffensiveCoordinator => 0.6 * side_quality(c, true) + 0.4 * c.calling(),
         Role::DefensiveCoordinator => 0.6 * side_quality(c, false) + 0.4 * c.calling(),
-        Role::PositionCoach(g) => 0.75 * a.teaching[g as usize] + 0.25 * a.recruiting,
+        Role::PositionCoach(g) => 0.75 * c.teaching(g) + 0.25 * a.recruiting(),
         Role::HeadCoach => a.head_coach_value(),
     }
 }
@@ -3593,7 +3603,8 @@ pub(crate) fn in_season_firings(w: &mut World) {
     let mut fired = Vec::new();
     for p in 0..w.programs.len() {
         let prog = &w.programs[p];
-        if prog.sideline.is_some() {
+        // A suspended man's program has its head coach: he can be let go.
+        if super::infractions::suspension::interim_hire(w, p).is_some() {
             continue;
         }
         // Every level fires in season now (realism audit item 8), the
@@ -4267,9 +4278,9 @@ pub(crate) fn age_coaches(w: &mut World) {
             }),
             _ => None,
         };
-        let mentor = head.map(|h| *w.coaches[h].ability());
+        let mentor = head.map(|h| (w.coaches[h].measured(), w.coaches[h].contacts));
         let mut rng = w.rng.fork();
-        w.coaches[c].age_one_year(mentor.as_ref(), &mut rng);
+        w.coaches[c].age_one_year(mentor.as_ref().map(|m| (&m.0, m.1)), &mut rng);
         // His head coach's systems rub off on him (S2).
         if let Some(h) = head {
             let hs = w.coaches[h].systems;
@@ -4371,7 +4382,7 @@ pub(crate) fn ready_at_home(w: &mut World, p: usize, g: Group, moved: &HashSet<u
         if w.programs[q].division == div
             && let Some(c) = w.programs[q].position_coaches[g as usize]
         {
-            sum += w.coaches[c].ability().teaching[g as usize];
+            sum += w.coaches[c].teaching(g);
             n += 1.0;
         }
     }
@@ -4387,7 +4398,7 @@ pub(crate) fn ready_at_home(w: &mut World, p: usize, g: Group, moved: &HashSet<u
     });
     let mut best: Option<(usize, f64)> = None;
     for c in own {
-        let read = w.coaches[c].ability().teaching[g as usize] + w.rng.normal(0.0, 1.0);
+        let read = w.coaches[c].teaching(g) + w.rng.normal(0.0, 1.0);
         if read >= bar && best.is_none_or(|b| read > b.1) {
             best = Some((c, read));
         }
@@ -4834,7 +4845,7 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
                     };
                     let c = new_coach_for(w, tier, age, CoachPool::Entering, want);
                     let coach = &mut w.coaches[c];
-                    coach.ability.network = clamp(coach.ability.network + w.rng.range(3.0, 6.0), 1.0, 20.0);
+                    coach.contacts = clamp(coach.contacts + w.rng.range(3.0, 6.0), 1.0, 20.0);
                     coach.reputation = clamp(coach.reputation - seen_at(tier).shows, 1.0, 20.0);
                     pool.push(c);
                 }
@@ -4890,7 +4901,7 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
                 let want = Want { state: Some(state), nfl: Some(true), ..Want::default() };
                 let c = new_coach_for(w, CoachTier::HighSchool, age, CoachPool::Entering, want);
                 let coach = &mut w.coaches[c];
-                coach.ability.network = clamp(coach.ability.network + w.rng.range(4.0, 8.0), 1.0, 20.0);
+                coach.contacts = clamp(coach.contacts + w.rng.range(4.0, 8.0), 1.0, 20.0);
                 coach.personality.ambition = clamp(coach.personality.ambition + 3.0, 1.0, 20.0);
                 coach.reputation = clamp(coach.reputation + 2.0 * seen_at(CoachTier::HighSchool).shows, 1.0, 20.0);
                 pool.push(c);
@@ -5623,14 +5634,8 @@ pub(crate) fn take_seat_with(
     let id = w.coaches.len();
     let mut c = generate_coach(id, you.name.clone(), you.ethnicity, tier, you.age, &mut w.rng);
     c.born = you.born;
-    c.ability.teaching = you.teaching;
-    c.ability.scheme = you.scheme;
-    c.ability.game_management = you.game_management;
-    c.ability.motivation = you.motivation;
-    c.ability.discipline = you.discipline;
-    c.ability.recruiting = you.recruiting;
-    c.ability.network = you.network;
-    c.ability.relationships = you.relationships;
+    c.ability = you.ability;
+    c.contacts = you.contacts;
     // Your standing from your road, as the trade sees work at your level
     // (coach standing reads the résumé): the same standing where you start.
     c.reputation = seen_at(tier).up(you.reputation);
@@ -5665,10 +5670,6 @@ pub(crate) fn take_seat_with(
     c.sportsmanship = 12.0;
     // You keep learning like any coach, to the edge of a long career.
     c.learning_ceiling = 20.0;
-    // You came up coaching the group you teach best.
-    if let Some(g) = (0..Group::ALL.len()).max_by(|&a, &b| you.teaching[a].same_cmp(&you.teaching[b])) {
-        c.came_up = Group::ALL[g];
-    }
     // The position you played or the group you came up coaching (C5).
     if let Some(g) = you.came_up {
         c.came_up = g;
@@ -5676,7 +5677,7 @@ pub(crate) fn take_seat_with(
     if let Role::PositionCoach(g) = role {
         c.came_up = g;
     }
-    c.systems = super::systems::draw(id, c.came_up, c.ability.scheme, w.options.seed as u64);
+    c.systems = super::systems::draw(id, c.came_up, c.measured().scheme, w.options.seed as u64);
     w.coaches.push(c);
     if let Some(e) = employer {
         hire(w, id, e, role);
@@ -6202,16 +6203,10 @@ pub(crate) fn new_hs_coordinator(w: &mut World, s: usize, role: Role, age: u32) 
     let c = new_coach_for(w, CoachTier::HighSchool, age, CoachPool::HighSchool(state), want);
     // He came up on his side of the ball.
     if w.coaches[c].came_up.offense() != off {
-        let co = &mut w.coaches[c];
-        co.came_up = if off { Group::QB } else { Group::DB };
-        let best = Group::ALL
-            .iter()
-            .copied()
-            .filter(|g| g.offense() == off && *g != Group::Specialists)
-            .max_by(|a, b| co.ability.teaching[*a as usize].same_cmp(&co.ability.teaching[*b as usize]));
-        if let Some(b) = best {
-            co.came_up = b;
-        }
+        let rooms: Vec<Group> =
+            Group::ALL.into_iter().filter(|g| g.offense() == off && *g != Group::Specialists).collect();
+        let u = super::season::key_uniform(0x00CA_3E0B, c as u64);
+        w.coaches[c].came_up = rooms[(u * rooms.len() as f64) as usize % rooms.len()];
     }
     // A coordinator sits below the head coach in standing (as far as the
     // trade sees high schools).

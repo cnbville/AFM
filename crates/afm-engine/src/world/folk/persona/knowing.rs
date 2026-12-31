@@ -787,10 +787,14 @@ fn grades(w: &World, him: Them, i: usize, about: Option<Them>, m: &Makeup, s: &S
     };
     let mut v = from_sheet(w, him, i, Topic::Grades, about, m, s);
     v.push(k(Topic::Grades, about, from, eye(m, s), band.into()));
-    let term = crate::world::grades::term_on(w.today);
-    let cut = term.and_then(|(season, kind)| crate::world::classes::in_term(&w.people[i], season, kind));
-    if let Some(g) = cut.filter(|g| g.days >= 10 && g.share() >= crate::world::grades::CUTS_A_LOT) {
+    let cut = crate::world::classes::now(w, &w.people[i]);
+    if let Some(g) = cut.filter(|g| g.days >= 10 && crate::world::classes::a_lot(&w.people[i], g)) {
         v.push(k(Topic::Grades, about, from, eye(m, s), format!("{} this term", g.words())));
+    }
+    for (words, _) in
+        crate::world::classes::school::credit::words(w, &w.people[i]).into_iter().filter(|x| x.1 == Some(false))
+    {
+        v.push(k(Topic::Grades, about, from, eye(m, s), words));
     }
     v
 }
@@ -1215,7 +1219,7 @@ fn jobs(w: &World, him: Them, m: &Makeup) -> Vec<Known> {
     use super::wants::Kind as K;
     let kind = makeup::kind(w, him);
     let network = match him {
-        Them::Coach(c) => w.coaches.get(c).map_or(10.0, |x| x.ability().network),
+        Them::Coach(c) => w.coaches.get(c).map_or(10.0, |x| x.contacts),
         _ => m.judgement,
     };
     if !matches!(kind, K::Staff | K::OtherCoach | K::HsCoach | K::Agent | K::Boss | K::Outside | K::Gm) {
@@ -1305,13 +1309,26 @@ fn his_word(w: &World, him: Them, about: Option<Them>) -> Vec<Known> {
 fn injury(w: &World, him: Them, i: usize, about: Option<Them>, m: &Makeup, s: &Stand) -> Vec<Known> {
     let mut v = from_sheet(w, him, i, Topic::Injury, about, m, s);
     if s.own || s.trainer {
-        let wear = w.people[i].player.wear;
-        let words = match wear {
-            x if x > 0.6 => "his body is beat up: everything hurts",
-            x if x > 0.35 => "sore, the usual knocks",
+        // Wear counts seasons of hits: a back's four as a starter, anyone
+        // else's about eleven, a major injury one and a half.
+        let p = &w.people[i].player;
+        let words = match p.wear {
+            x if x > 4.0 => "his body is beat up: years of hits are in it",
+            x if x > 1.5 => "sore, the usual knocks",
             _ => "feels fresh",
         };
         v.push(k(Topic::Injury, about, if s.own { Source::Himself } else { Source::Job }, 20.0, words.into()));
+        // From about 26 a man feels how his body is made to last.
+        let lasts = crate::lasting::years(p);
+        let aging = match lasts {
+            _ if p.age < 27 => None,
+            x if x >= 1.4 => Some("his body bounces back as it did at 22, while others his age slow down"),
+            x if x <= -1.4 => Some("his body takes longer to come back every year, sooner than for others his age"),
+            _ => None,
+        };
+        if let Some(words) = aging {
+            v.push(k(Topic::Injury, about, if s.own { Source::Himself } else { Source::Job }, 20.0, words.into()));
+        }
     }
     v
 }

@@ -41,3 +41,21 @@ fn the_kept_growth_table_is_this_worlds_and_todays() {
     a.today = a.today.add(1);
     assert_eq!(middle(&a), 3.0);
 }
+
+#[test]
+fn a_kept_reading_names_its_world_and_when_the_records_moved() {
+    let (mut a, b) = (empty(), empty());
+    risen(&mut a, 2.0);
+    // Two worlds on one seed and day never share a key.
+    assert_ne!(a.moment(), b.moment());
+    assert_ne!(a.records_key(), b.records_key());
+    // A day with no new season on record: a new day, the same records.
+    let (day, records) = (a.moment(), a.records_key());
+    a.today = a.today.add(1);
+    assert_ne!(a.moment(), day);
+    assert_eq!(a.records_key(), records);
+    // A checkpoint writes a season: the records have moved.
+    let row = a.people[0].player.history[0].clone();
+    a.people[0].player.history.push(row);
+    assert_ne!(a.records_key(), records);
+}

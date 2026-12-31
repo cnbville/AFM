@@ -1037,6 +1037,8 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
                 super::qb_job::apply(w, super::stories::TeamKey::College(me as u32), &mut t);
                 // The parts still healing (engine gaps item 17).
                 w.training.mark_weak(&mut t, date);
+                // His word to you: special teams, playing hurt.
+                crate::training::word::field::mark(w, &mut t, date);
                 w.battered.mark(&mut t, date);
                 t
             };
@@ -3234,11 +3236,10 @@ pub(crate) fn opt_out_base(kind: GameKind, major: bool, round: u32) -> f64 {
 }
 
 /// The round each man leaving college is read in among the men who are really
-/// leaving: no season left, or a plan to declare. The December read ranks
-/// everyone who could enter, so juniors who stay in school push the seniors
-/// behind them down a round or two, and nearly half the men it reads in
-/// rounds 4 to 7 are not coming out. His agent counts only the class he will
-/// be drafted in, as the public does once the deadline has passed
+/// leaving: no season left, or a plan to declare. The December read counts a
+/// man who could stay by the chance he goes (`early_entry::places`). By now
+/// they have made their plans, so his agent counts only the class he will be
+/// drafted in, as the public does once the deadline has passed
 /// (`recruiting::class_is_set`). 8 is an undrafted read within half a draft
 /// of the last pick, the men clubs sign in May; anyone further down is left
 /// out.
@@ -3384,7 +3385,7 @@ pub(crate) fn bowl_practices(w: &mut World, date: Date) {
         .iter()
         .map(|&(t, _)| {
             let prog = &w.programs[t];
-            let hc = prog.head_coach.map_or(9.0, |c| w.coaches[c].ability().head_coach_value());
+            let hc = prog.head_coach.map_or(9.0, |c| w.coaches[c].measured().head_coach_value());
             (t, hc)
         })
         .collect();
@@ -5281,6 +5282,8 @@ pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSe
         super::qb_job::apply(w, super::stories::TeamKey::College(me as u32), &mut t);
         // The parts still healing (engine gaps item 17), as `play_day`.
         w.training.mark_weak(&mut t, date);
+        // His word to you: special teams, playing hurt.
+        crate::training::word::field::mark(w, &mut t, date);
         w.battered.mark(&mut t, date);
         t
     };

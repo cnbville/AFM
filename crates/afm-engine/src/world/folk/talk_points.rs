@@ -1684,7 +1684,7 @@ pub fn ai_talk(w: &World, i: usize, c: usize, seed: u64) -> (f32, f32) {
     let p = &w.people[i];
     let trust = if p.trust_in == c as u32 { p.trust } else { crate::world::people::fresh_trust(p) };
     let ear = 0.6 + 0.8 * trust + super::bonds::ear(w, p.player.id, Some(c));
-    ai_talk_by(w, i, w.coaches[c].ability().relationships as f32, ear, seed)
+    ai_talk_by(w, i, w.coaches[c].measured().relationships as f32, ear, seed)
 }
 
 /// `ai_talk` by a coach with these relationships, heard this well.

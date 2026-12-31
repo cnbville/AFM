@@ -36,7 +36,7 @@ fn main() {
     // A world kept from an earlier run plays on at once.
     let kept = std::env::var("AFM_ASK_WORLD").ok().map(std::path::PathBuf::from);
     let mut w = match &kept {
-        Some(f) if f.exists() => afm_engine::save::read_world(f).expect("read the world file"),
+        Some(f) if f.exists() => afm_engine::save::open_world(f).expect("read the world file"),
         _ => World::new(WorldOptions {
             seed,
             scale,

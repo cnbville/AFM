@@ -451,7 +451,11 @@ fn limits(w: &World, j: usize) -> Vec<Value> {
                         suspension::By::Conference => "The conference's call. ",
                     };
                     let sat = if served > 0 { format!("{served} served so far. ") } else { String::new() };
-                    add(what, format!("the {season} season"), &format!("{whose}{sat}The interim runs the sideline."));
+                    add(
+                        what,
+                        format!("the {season} season"),
+                        &format!("{whose}{sat}An acting head coach runs the sideline."),
+                    );
                 }
                 _ => {}
             }

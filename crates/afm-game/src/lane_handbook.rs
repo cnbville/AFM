@@ -1240,6 +1240,13 @@ pub fn after_days(w: &mut World) {
     }
 }
 
+/// Whether a letter is your No. 2's note about a task of the guided week you
+/// haven't done.
+pub fn task_letter(w: &World, m: &afm_engine::world::desk::Mail) -> bool {
+    let Some(wk) = help(w).and_then(|h| h.week.as_ref()) else { return false };
+    wk.tasks.iter().any(|t| !t.done && m.id == mail::fnv(&format!("l8week|{}|{}|{}", t.key, wk.team, t.day.0)))
+}
+
 /// The No. 2's note for each task whose day has come, each dated on its own
 /// day; none for a task already done.
 fn week_mail(w: &World, me: TeamRef) -> Vec<(afm_engine::world::desk::Mail, Option<String>)> {

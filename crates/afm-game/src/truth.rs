@@ -155,7 +155,13 @@ pub fn full(w: &World, k: usize) -> Value {
         "aptitude": (!open).then_some(tr.aptitude),
         "bloom": r1(pl.bloom),
         "bloom_words": bloom_words(pl.bloom),
-        "longevity": r1(pl.longevity),
+        "longevity": r1(afm_engine::lasting::years(pl)),
+        "longevity_parts": {
+            "born": r1(afm_engine::lasting::born(pl)),
+            "build": r1(afm_engine::lasting::build(pl)),
+            "injuries": r1(afm_engine::lasting::injuries(pl)),
+            "habits": r1(afm_engine::lasting::care(pl)),
+        },
         "injury_proneness": r1(pl.injury_proneness),
         "wear": r1(pl.wear),
         "game": { "consistency": r1(pl.game.consistency), "temperament": r1(pl.game.temperament), "recovery": r1(pl.game.recovery) },
@@ -204,13 +210,10 @@ mod tests {
     use serde_json::json;
 
     fn you() -> You {
-        let teaching = vec![12.0; afm_engine::world::coach::GROUP_COUNT];
         serde_json::from_value(json!({
             "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 60.0,
-            "teaching": teaching, "scheme": 12.0, "game_management": 12.0,
-            "motivation": 12.0, "discipline": 12.0, "recruiting": 12.0, "network": 12.0, "relationships": 12.0,
-            "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 },
-            "yours": { "play_calling": 12.0, "adaptation": 12.0, "evaluation": 12.0, "negotiating": 12.0 }
+            "ability": afm_engine::world::ten::Ability::all(12.0), "contacts": 12.0,
+            "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 }
         }))
         .unwrap()
     }

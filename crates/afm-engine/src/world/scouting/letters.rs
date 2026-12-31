@@ -164,7 +164,9 @@ fn write(w: &mut World, staff: Staff, who: u32, players: &[(u32, Kind)]) {
             den += wt;
             if let Some((c, _)) = mine.get(a.index()).copied().flatten() {
                 num += wt * (c - f.centres.get(a));
-                seen.push((wt * (c - f.now.0), a));
+                // Beside the men at his position as good as he is: against
+                // his own grade every tackle's worst was his feet.
+                seen.push((wt * super::usual::beside(w, p, f.now.0, a, c), a));
             }
         }
         if seen.is_empty() {

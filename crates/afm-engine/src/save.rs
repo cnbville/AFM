@@ -15,7 +15,8 @@
 //! Format 2 (update 3, faster saves): then a table of parts, a
 //! little-endian u32 count and per part 32 bytes (an 8-byte name, the item
 //! count, the offset in the file and the length, each a little-endian u64),
-//! then the parts, each its own zstd level 3 stream of named MessagePack:
+//! then the parts, each its own zstd level 3 stream of named MessagePack
+//! with a check sum at its end (`packer`):
 //! - `rest`: the world without the lists below (written empty);
 //! - `alumni`, `news`: those lists whole;
 //! - `seasons`: the stat book's player seasons, in pieces;
@@ -311,11 +312,11 @@ pub fn write_world(
             Box::new(move || {
                 race.work(|i| {
                     if i == REST {
-                        let mut z = zstd::Encoder::new(BufWriter::with_capacity(BUFFER, &rest.file), LEVEL)?;
+                        let mut z = packer(BufWriter::with_capacity(BUFFER, &rest.file))?;
                         encode(i, &mut z)?;
                         return z.finish()?.flush();
                     }
-                    let mut z = zstd::Encoder::new(Vec::new(), LEVEL)?;
+                    let mut z = packer(Vec::new())?;
                     encode(i, &mut z)?;
                     tx.send((i, z.finish()?)).map_err(|_| std::io::Error::other("the save's writer stopped"))
                 })
@@ -352,6 +353,15 @@ pub fn write_world(
     file.seek(SeekFrom::Start(table_at))?;
     file.write_all(&table)?;
     file.flush()
+}
+
+/// One part's zstd stream, with a check sum of what it holds at its end: a
+/// damaged stretch often still unpacks, into other names and numbers, and
+/// only the sum tells (`ended`).
+fn packer<W: Write>(to: W) -> std::io::Result<zstd::Encoder<'static, W>> {
+    let mut z = zstd::Encoder::new(to, LEVEL)?;
+    z.include_checksum(true)?;
+    Ok(z)
 }
 
 /// A file that lives only while a save is written, beside it.
@@ -407,13 +417,26 @@ fn header(f: &mut impl Read) -> std::io::Result<(WorldMeta, u32)> {
     serde_json::from_slice(&json).map(|m| (m, version)).map_err(std::io::Error::other)
 }
 
-/// Reads a world written by `write_world`, in either format.
+/// Reads a world to play on or measure, as the game does: the file, then what
+/// its game didn't keep yet (`World::after_load`). Every tool that reads a
+/// finished world reads it here. Until 2026-12-30 most read the file alone,
+/// so on a world from before 22 December nobody's height counted for his spot
+/// and men lacked the skills their spot doesn't use, which the game itself
+/// had put right.
+pub fn open_world(path: &Path) -> std::io::Result<World> {
+    let mut w = read_world(path)?;
+    w.after_load();
+    Ok(w)
+}
+
+/// Reads a world written by `write_world`, in either format, as the file has
+/// it: for a build that goes on where it stopped. To play a world on or
+/// measure it, `open_world`.
 pub fn read_world(path: &Path) -> std::io::Result<World> {
     let mut f = BufReader::new(std::fs::File::open(path)?);
     let (_, version) = header(&mut f)?;
     let mut w = if version == 1 {
-        let z = BufReader::with_capacity(BUFFER, zstd::Decoder::new(f)?);
-        rmp_serde::decode::from_read(z).map_err(std::io::Error::other)?
+        rmp_serde::decode::from_read(whole(f)?).map_err(std::io::Error::other)?
     } else {
         read_parts(path, &mut f)?
     };
@@ -464,6 +487,9 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     // A file from before the program's bar (lane PB1): its bars replayed
     // from the seasons it keeps.
     crate::world::bar::after_load(&mut w);
+    // A file from before every coach had the same ten attributes: what your
+    // staff and you had read of a coach moves onto the ten.
+    crate::world::ten::old::settle(&mut w);
     // A file from before its boss's goals followed the level: no bowl goal
     // below the FBS.
     crate::world::folk::bar_goals::after_load(&mut w);
@@ -505,8 +531,9 @@ pub fn check(path: &Path) -> std::io::Result<()> {
     if version == 1 {
         // One stream: whole and well formed, as far as it can be told
         // without the world.
-        let z = BufReader::with_capacity(BUFFER, zstd::Decoder::new(f)?);
-        return rmp_serde::decode::from_read::<_, serde::de::IgnoredAny>(z).map(|_| ()).map_err(std::io::Error::other);
+        return rmp_serde::decode::from_read::<_, serde::de::IgnoredAny>(whole(f)?)
+            .map(|_| ())
+            .map_err(std::io::Error::other);
     }
     let parts = table(&mut f)?;
     let mut order: Vec<usize> = (0..parts.len()).collect();
@@ -550,6 +577,7 @@ fn tried<T: DeserializeOwned, L: AsRef<[T]> + ?Sized>(
     }
     let mut de = rmp_serde::Deserializer::new(r);
     let n = de.deserialize_seq(Each::<T>(std::marker::PhantomData)).map_err(std::io::Error::other)?;
+    ended(de.into_inner())?;
     if n == count { Ok(()) } else { Err(bad("a list's length")) }
 }
 
@@ -557,16 +585,65 @@ fn bad(why: &str) -> std::io::Error {
     std::io::Error::new(std::io::ErrorKind::InvalidData, format!("damaged world file: {why}"))
 }
 
+/// What every save and world is read from, whichever format its file has.
+/// One type on purpose: the compiler builds the reading code of every type
+/// a world holds (about 19,000 functions, 25 MB) once for each type of
+/// stream it is read from, all in one piece that only one core can work on.
+/// Two formats with a stream each, and the tests' reads from memory as a
+/// third, took 27 of the test build's 34 minutes (2026-12-31).
+type Stream = BufReader<Source>;
+
+enum Source {
+    Packed(zstd::Decoder<'static, BufReader<std::io::Take<std::fs::File>>>),
+    #[cfg(test)]
+    Bytes(std::io::Cursor<Vec<u8>>),
+}
+
+impl Read for Source {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        match self {
+            Source::Packed(z) => z.read(buf),
+            #[cfg(test)]
+            Source::Bytes(b) => b.read(buf),
+        }
+    }
+}
+
 /// One part's zstd stream, opened on its own handle to the file.
-fn open_part(path: &Path, p: &Part) -> std::io::Result<impl Read> {
+fn open_part(path: &Path, p: &Part) -> std::io::Result<Stream> {
     let mut f = std::fs::File::open(path)?;
     f.seek(SeekFrom::Start(p.offset))?;
     let z = zstd::Decoder::new(f.take(p.len))?.single_frame();
-    Ok(BufReader::with_capacity(BUFFER, z))
+    Ok(BufReader::with_capacity(BUFFER, Source::Packed(z)))
+}
+
+/// The one zstd stream of a format 1 file, from where its header ends.
+fn whole(mut f: BufReader<std::fs::File>) -> std::io::Result<Stream> {
+    let at = f.stream_position()?;
+    let mut f = f.into_inner();
+    f.seek(SeekFrom::Start(at))?;
+    Ok(BufReader::with_capacity(BUFFER, Source::Packed(zstd::Decoder::new(f.take(u64::MAX))?)))
+}
+
+/// A stored value from memory, as a save's file gives it: what a test reads
+/// back with, never `rmp_serde::from_slice` (`Stream` says why).
+#[cfg(test)]
+pub(crate) fn from_bytes<T: DeserializeOwned>(b: &[u8]) -> Result<T, rmp_serde::decode::Error> {
+    let from = Source::Bytes(std::io::Cursor::new(b.to_vec()));
+    rmp_serde::decode::from_read(BufReader::with_capacity(b.len().clamp(64, BUFFER), from))
 }
 
 fn unpack<T: DeserializeOwned>(path: &Path, p: &Part) -> std::io::Result<T> {
-    rmp_serde::decode::from_read(open_part(path, p)?).map_err(std::io::Error::other)
+    let mut de = rmp_serde::Deserializer::new(open_part(path, p)?);
+    let x = T::deserialize(&mut de).map_err(std::io::Error::other)?;
+    ended(de.into_inner())?;
+    Ok(x)
+}
+
+/// A part read to its last byte, where zstd holds its check sum against what
+/// came out (`packer`; a file from before 31 December 2026 has none).
+fn ended(mut r: impl Read) -> std::io::Result<()> {
+    if r.read(&mut [0])? == 0 { Ok(()) } else { Err(bad("a part longer than what it holds")) }
 }
 
 /// Where every part of a format 2 file is, with one each of the parts there
@@ -691,7 +768,8 @@ impl<'a, T> Fill<'a, T> {
         T: DeserializeOwned,
     {
         let mut de = rmp_serde::Deserializer::new(r);
-        DeserializeSeed::deserialize(&mut *self, &mut de).map_err(std::io::Error::other)
+        DeserializeSeed::deserialize(&mut *self, &mut de).map_err(std::io::Error::other)?;
+        ended(de.into_inner())
     }
 }
 

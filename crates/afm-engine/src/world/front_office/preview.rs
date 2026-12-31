@@ -113,7 +113,7 @@ fn person_name(w: &World, id: u32) -> String {
 }
 
 /// What the college duties' men are read at: each position coach's
-/// Recruiting by your read, and your own.
+/// Relationships by your read, and your own.
 fn recruiting_reads(w: &World) -> Vec<Rated> {
     let Some(team) = Team::seat(w) else { return Vec::new() };
     let mut v = Vec::new();
@@ -121,9 +121,9 @@ fn recruiting_reads(w: &World) -> Vec<Rated> {
         if !matches!(role, crate::world::coach::Role::PositionCoach(_)) {
             continue;
         }
-        if let Some((lo, hi)) = staff_read::coach_read(w, c, "recruiting") {
+        if let Some((lo, hi)) = staff_read::coach_read(w, c, "relationships") {
             v.push(Rated {
-                name: format!("{} {} · Recruiting", role.name(), last(&w.coaches[c].name)),
+                name: format!("{} {} · Relationships", role.name(), last(&w.coaches[c].name)),
                 lo,
                 hi,
                 yours: false,
@@ -131,14 +131,14 @@ fn recruiting_reads(w: &World) -> Vec<Rated> {
         }
     }
     if let Some(a) = w.your_ability() {
-        let r = a.recruiting.round() as u8;
-        v.push(Rated { name: "You · Recruiting".to_string(), lo: r, hi: r, yours: true });
+        let r = a.relationships.round() as u8;
+        v.push(Rated { name: "You · Relationships".to_string(), lo: r, hi: r, yours: true });
     }
     v
 }
 
 pub fn duty(w: &World, d: Duty) -> DutyPreview {
-    let staff = w.front_office.owner(d) == Owner::Staff;
+    let staff = w.duty_owner(d) == Owner::Staff;
     let college = d.level() == Level::College;
     let mut plan: Vec<DutyLine> = dated(w, d)
         .into_iter()

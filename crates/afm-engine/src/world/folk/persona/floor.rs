@@ -935,7 +935,9 @@ pub(crate) fn day(w: &mut World, d: Date) {
         if !holds(w, &l.on) {
             continue;
         }
-        let due = (l.day.days_to(d) / 7).clamp(0, i32::from(WAIT_WEEKS));
+        // The weeks count from the end of a calm first month (`calm`).
+        let from = folk::calm::counts_from(w).map_or(l.day, |f| l.day.max(f));
+        let due = (from.days_to(d) / 7).clamp(0, i32::from(WAIT_WEEKS));
         while i32::from(l.weeks) < due {
             for x in &l.men {
                 if let Them::Player(id) = *x

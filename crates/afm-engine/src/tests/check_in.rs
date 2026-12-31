@@ -124,7 +124,7 @@ fn half_a_week_of_contact_once_a_man_a_week() {
     assert_eq!(extra(&w), (0, true), "a check-in is half a week");
     // The half week owed saves and loads.
     let b = *bonds::bond(&w, m.id, you).unwrap();
-    let back: bonds::Bond = rmp_serde::from_slice(&rmp_serde::to_vec_named(&b).unwrap()).unwrap();
+    let back: bonds::Bond = crate::save::from_bytes(&rmp_serde::to_vec_named(&b).unwrap()).unwrap();
     assert_eq!(back, b);
     assert!(w.folk.checks.open.is_empty());
     // A second one the same week counts nothing more.
@@ -165,24 +165,27 @@ fn a_check_in_is_being_there_for_a_hard_moment() {
     let men = fill(&mut w, 40);
     let d = camp_day(&w);
     bond_up(&mut w, d);
-    let i = men[3];
-    let id = w.people[i].player.id;
-    w.folk.life.events.push(Happening { id, event: Event::Death, date: d, told: false });
+    // Whether a man shows it is his own openness and the people near him:
+    // twelve of them, and the first one somebody notices.
+    let hit: Vec<u32> = men[3..15].iter().map(|&i| w.people[i].player.id).collect();
     w.today = d;
-    bonds::life_event(&mut w, id, Event::Death);
-    assert!(w.folk.bonds.waiting.iter().any(|x| x.id == id));
-    // Find a stop where his death shows, and stop for him.
-    let mut found = false;
+    for &id in &hit {
+        w.folk.life.events.push(Happening { id, event: Event::Death, date: d, told: false });
+        bonds::life_event(&mut w, id, Event::Death);
+        assert!(w.folk.bonds.waiting.iter().any(|x| x.id == id));
+    }
+    // Find a stop where a death shows, and stop for him.
+    let mut found = None;
     'days: for k in 0..21 {
         for s in 0..6 {
             at_stop(&mut w, d.add(k), s);
-            if building::now(&w).unwrap().moments.iter().any(|m| m.id == id) {
-                found = true;
+            found = building::now(&w).unwrap().moments.iter().map(|m| m.id).find(|id| hit.contains(id));
+            if found.is_some() {
                 break 'days;
             }
         }
     }
-    assert!(found, "nobody noticed him in three weeks");
+    let id = found.expect("nobody noticed any of twelve men in three weeks");
     let before = bonds::close(&w, id, Some(me(&w)));
     let sid = check_in::check_in(&mut w, id).unwrap();
     says_something(&mut w, sid);
@@ -213,26 +216,15 @@ fn your_word_on_class_once_a_term() {
     // Next term it counts again.
     w.today = Date::ymd(year + 1, 2, 10);
     assert!(check_in::class_word(&mut w, id));
-    // A high school keeps no attendance record: it lifts his grades.
-    let p = &mut w.people[i];
-    p.stage = Stage::HighSchool;
-    p.player.personality.coachability = 14.0;
-    p.player.personality.work_ethic = 14.0;
+    // In high school the same: he is told, and his level stays as it was.
+    w.people[i].stage = Stage::HighSchool;
+    w.today = Date::ymd(year + 1, 7, 6);
+    assert!(!check_in::class_word(&mut w, id), "no school in July");
     w.today = Date::ymd(year + 1, 10, 6);
     assert!(check_in::class_word(&mut w, id));
-    let lift = w.people[i].bg.gpa - 2.25;
-    assert!(lift > 0.0 && lift <= check_in::CLASS_TOP, "{lift}");
-    // A man who doesn't take coaching gets nothing from it; a close one who
-    // does gets the most.
-    let p = &mut w.people[i];
-    p.player.personality.coachability = 3.0;
-    p.player.personality.work_ethic = 3.0;
-    assert_eq!(check_in::class_lift(&w.people[i], 1.0), 0.0);
-    let p = &mut w.people[i];
-    p.player.personality.coachability = 20.0;
-    p.player.personality.work_ethic = 20.0;
-    assert!((check_in::class_lift(&w.people[i], 1.0) - check_in::CLASS_TOP).abs() < 1e-12);
-    assert!(check_in::class_lift(&w.people[i], 0.0) < check_in::CLASS_TOP);
+    let told = w.folk.school_told.get(&id).expect("he was told");
+    assert_eq!((told.on, told.hard), (w.today, 0));
+    assert_eq!(w.people[i].bg.gpa, 2.25);
 }
 
 #[test]

@@ -1,0 +1,136 @@
+{
+ "source": "ESPN rosters 2020-2026 and player box scores 2022-2026 (sportsdataverse-data releases)",
+ "moved_in_100_returning": {
+  "fbs": {
+   "2021": {
+    "men": 9723,
+    "moved": 5.38
+   },
+   "2022": {
+    "men": 8990,
+    "moved": 6.82
+   },
+   "2023": {
+    "men": 8493,
+    "moved": 5.57
+   },
+   "2024": {
+    "men": 8507,
+    "moved": 5.0
+   },
+   "2025": {
+    "men": 7767,
+    "moved": 4.76
+   },
+   "2026": {
+    "men": 7442,
+    "moved": 5.27
+   }
+  },
+  "fcs": {
+   "2021": {
+    "men": 899,
+    "moved": 6.67
+   },
+   "2022": {
+    "men": 5220,
+    "moved": 5.65
+   },
+   "2023": {
+    "men": 5374,
+    "moved": 5.77
+   },
+   "2024": {
+    "men": 5406,
+    "moved": 6.47
+   },
+   "2025": {
+    "men": 5284,
+    "moved": 4.45
+   },
+   "2026": {
+    "men": 5051,
+    "moved": 4.14
+   }
+  }
+ },
+ "gone_back_the_next_fall_in_100_moves": {
+  "all": 14.9,
+  "without_LB_and_DL_swaps": 13.9,
+  "moves": 1554
+ },
+ "by_place_in_line_fbs": {
+  "1": {
+   "men": 5106,
+   "moved": 4.0
+  },
+  "2": {
+   "men": 4541,
+   "moved": 6.3
+  },
+  "3": {
+   "men": 1482,
+   "moved": 7.8
+  },
+  "4 and lower": {
+   "men": 496,
+   "moved": 12.1
+  }
+ },
+ "moves_in_100": {
+  "LB to DL": 12.99,
+  "DB to LB": 10.16,
+  "DL to LB": 8.33,
+  "WR to DB": 6.48,
+  "DL to OL": 6.21,
+  "LB to DB": 5.01,
+  "OL to DL": 4.68,
+  "DB to WR": 3.89,
+  "QB to WR": 3.54,
+  "WR to RB": 3.19,
+  "RB to WR": 2.83,
+  "LB to TE": 2.72,
+  "WR to TE": 2.72,
+  "DL to TE": 2.29,
+  "LB to RB": 1.96,
+  "DB to RB": 1.88,
+  "TE to DL": 1.85,
+  "RB to DB": 1.8,
+  "RB to TE": 1.61,
+  "TE to OL": 1.53,
+  "QB to TE": 1.39,
+  "OL to TE": 1.25,
+  "TE to LB": 1.2,
+  "RB to LB": 1.17,
+  "TE to WR": 1.14,
+  "QB to DB": 0.93,
+  "DB to DL": 0.93,
+  "TE to RB": 0.79,
+  "WR to LB": 0.71,
+  "DL to DB": 0.65,
+  "QB to RB": 0.6,
+  "OL to LB": 0.49,
+  "QB to LB": 0.44,
+  "LB to WR": 0.38,
+  "DL to RB": 0.3,
+  "DB to TE": 0.27,
+  "WR to DL": 0.22,
+  "DB to QB": 0.19,
+  "RB to DL": 0.19,
+  "LB to OL": 0.19,
+  "QB to DL": 0.14,
+  "WR to QB": 0.11,
+  "RB to QB": 0.11,
+  "OL to DB": 0.08,
+  "DL to WR": 0.08,
+  "DB to OL": 0.08,
+  "TE to QB": 0.05,
+  "WR to OL": 0.05,
+  "TE to DB": 0.05,
+  "OL to RB": 0.05,
+  "LB to QB": 0.03,
+  "OL to WR": 0.03,
+  "QB to OL": 0.03
+ },
+ "moves": 3672
+}

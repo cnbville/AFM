@@ -45,7 +45,7 @@ const REAL_BACK: [(usize, f64, f64); 6] =
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let t0 = Instant::now();
-    let mut w = afm_engine::save::read_world(Path::new(&args[1])).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(&args[1])).expect("read the world");
     let days: u32 = args[2].parse().expect("days");
     eprintln!("read {:?} in {:.0} s, {:?}", args[1], t0.elapsed().as_secs_f64(), w.today);
     let clubs = w.clubs.len() as f64;

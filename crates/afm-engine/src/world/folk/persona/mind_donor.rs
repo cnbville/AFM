@@ -197,6 +197,7 @@ pub fn frame(w: &World, him: Them, coach_lines: Vec<String>) -> Option<Frame> {
         names: Vec::new(),
         coach_lines,
         means: Some(m),
+        pay: None,
         own_work: false,
     })
 }
@@ -509,7 +510,7 @@ pub fn went_back(w: &mut World, word: usize) {
 pub fn finish(w: &mut World, scene: u32, him: Them) {
     let st: Standing = super::mind_player::standing_at_end(&w.folk.live.persona.minds, scene).unwrap_or_default();
     let before = super::office::trust(w, him);
-    let after = trust_after(before, &st);
+    let after = (before + crate::world::ten::trust_won(w, trust_after(before, &st) - before)).clamp(0.0, 1.0);
     super::office::nudge(w, him, after - before);
     let Some((donor, _)) = donor_of(w, him) else { return };
     let Some(you) = w.career.as_ref().map(|c| c.coach as u32) else { return };

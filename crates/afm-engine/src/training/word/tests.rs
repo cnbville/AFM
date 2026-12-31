@@ -14,7 +14,7 @@ use crate::world::folk::persona::wants::{Acting, Willing};
 use crate::world::folk::usage::Usage;
 
 /// Your college program with one ordinary sophomore on it.
-fn one_man() -> (World, usize) {
+pub(super) fn one_man() -> (World, usize) {
     let mut w = crate::tests::legacy::seat("college");
     let p = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(19);
@@ -34,7 +34,7 @@ fn one_man() -> (World, usize) {
 }
 
 /// Every trait he has at 10, and his work ethic and professionalism at `x`.
-fn makeup(w: &mut World, i: usize, x: f64) {
+pub(super) fn makeup(w: &mut World, i: usize, x: f64) {
     let per = &mut w.people[i].player.personality;
     for t in Trait::ALL {
         per.traits.set(t, 10.0);
@@ -44,7 +44,7 @@ fn makeup(w: &mut World, i: usize, x: f64) {
 }
 
 /// Mondays from today, `n` of them, on his sheet alone.
-fn weeks(w: &mut World, n: i32) {
+pub(super) fn weeks(w: &mut World, n: i32) {
     for _ in 0..n {
         w.today = w.today.add(1);
         while w.today.weekday() != crate::calendar::Weekday::Mon {
@@ -91,17 +91,42 @@ fn schoolwork_is_read_for_what_it_is() {
         ("going to class and seeing my tutor twice a week", vec![On::Class, On::Tutor]),
         ("lifting for my upper body and going to class", vec![On::Skill(Attr::Strength), On::Class]),
         ("studying Georgia's fronts", vec![On::Film]),
+        ("summer school", vec![On::Summer]),
+        ("taking classes on campus this summer", vec![On::Summer]),
+        ("picking up six credits this summer", vec![On::Summer]),
+        ("going to class and summer school", vec![On::Class, On::Summer]),
+        ("lifting this summer and going to class", vec![On::Skill(Attr::Strength), On::Class]),
+        ("a tutor for my summer class", vec![On::Tutor]),
     ] {
         assert_eq!(own(&w, s), on, "{s}");
     }
     assert_eq!(ask(&w, "be at study hall every night"), [On::Hall]);
     assert_eq!(ask(&w, "stop skipping class"), [On::Class]);
-    for s in ["get the freshmen to class", "make sure the young guys go to class", "go to summer school"] {
+    for s in ["go to summer school", "take summer classes", "stay here this summer and take two classes"] {
+        assert_eq!(ask(&w, s), [On::Summer], "{s}");
+    }
+    for s in
+        ["get the freshmen to class", "make sure the young guys go to class", "get the freshmen into summer school"]
+    {
         assert_eq!(ask(&w, s), [], "{s}");
     }
-    // A high school keeps no record of class, and a pro has none.
-    w.people[i].stage = Stage::HighSchool;
+    // A recruit of yours can give you summer school and nothing else; your
+    // own high schooler's class is on his record too, and a pro has no
+    // school.
+    let y = w.year;
+    (w.people[i].stage, w.people[i].class_of) = (Stage::HighSchool, y + 2);
+    assert_eq!(own(&w, "going to class and summer school"), [On::Summer]);
     assert_eq!(all(&w, i, &Request::Class), []);
+    let h = w.people[i].hs;
+    let s = w.seat.as_mut().unwrap();
+    (s.level, s.program) = (crate::calendar::Level::HighSchool, Some(h));
+    assert_eq!(all(&w, i, &Request::Class), [On::Class]);
+    assert_eq!(own(&w, "going to class and seeing my tutor twice a week"), [On::Class, On::Tutor]);
+    assert_eq!(own(&w, "going to class and summer school"), [On::Class, On::Summer]);
+    // In his last spring there is no summer left at your school.
+    w.today = crate::calendar::Date::ymd(y, 5, 1);
+    w.people[i].class_of = y;
+    assert_eq!(own(&w, "summer school"), []);
     assert_eq!(own(&w, "see a tutor"), [On::Tutor]);
     w.people[i].stage = Stage::Pro;
     assert_eq!(own(&w, "see a tutor"), []);
@@ -301,4 +326,24 @@ fn it_comes_back_in_later_talks() {
     // Asked again, it is a new word.
     give(&mut w, id, On::Skill(Attr::Strength), Effort::Does).unwrap();
     assert_eq!(w.training.words.len(), 2);
+}
+
+/// A yes to summer school in a talk is his word, and one from a man in his
+/// last year is told for what it is.
+#[test]
+fn a_yes_to_summer_school_is_his_word() {
+    let (mut w, i) = one_man();
+    let him = Them::Player(w.people[i].player.id);
+    let ask = Request::OwnWork("go to summer school".into());
+    let done = Asks.run(&mut w, him, &ask).done;
+    assert!(done[0].starts_with("He gave you his word to go to summer school, "), "{done:?}");
+    let x = &w.training.words[0];
+    assert_eq!((x.on, x.pace()), (On::Summer, Pace::New));
+    assert!(at_school(&w, x.id)[0].0.contains("his first day is "));
+    assert!(to_him(&w, x.id)[0].contains("and your first day is "));
+    w.training.words.clear();
+    w.people[i].college_seasons = 9;
+    let done = Asks.run(&mut w, him, &ask).done;
+    assert!(done[0].contains("he'll be gone before summer school starts"), "{done:?}");
+    assert!(w.training.words.is_empty());
 }

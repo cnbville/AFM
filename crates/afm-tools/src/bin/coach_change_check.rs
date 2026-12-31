@@ -21,13 +21,10 @@ use afm_engine::world::seat::{Job, You};
 use afm_engine::world::{PortalRecord, World, WorldOptions};
 
 fn you() -> You {
-    let teaching = vec![12.0; afm_engine::world::coach::GROUP_COUNT];
     serde_json::from_value(serde_json::json!({
         "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 60.0,
-        "teaching": teaching, "scheme": 12.0, "game_management": 12.0,
-        "motivation": 12.0, "discipline": 12.0, "recruiting": 12.0, "network": 12.0, "relationships": 12.0,
-        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 },
-        "yours": { "play_calling": 12.0, "adaptation": 12.0, "evaluation": 12.0, "negotiating": 12.0 }
+        "ability": afm_engine::world::ten::Ability::all(12.0), "contacts": 12.0,
+        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 }
     }))
     .unwrap()
 }
@@ -57,7 +54,7 @@ fn main() {
     let file =
         std::env::temp_dir().join(format!("coach_change_{seed}_{years}{}.afmworld", if jan1 { "_jan1" } else { "" }));
     let w = if file.exists() {
-        afm_engine::save::read_world(&file).expect("read")
+        afm_engine::save::open_world(&file).expect("read")
     } else {
         let w = World::new(WorldOptions {
             seed,
@@ -218,7 +215,7 @@ fn main() {
         for &&(p, wn, l) in &pick {
             let mut seen: HashMap<u32, &'static str> = HashMap::new();
             let mut whys_role: HashMap<u32, String> = HashMap::new();
-            let mut s = afm_engine::save::read_world(&file).expect("read");
+            let mut s = afm_engine::save::open_world(&file).expect("read");
             let d0 = s.today;
             let roster = s.people.iter().filter(|x| x.college == Some(p)).count();
             let jan = records(&s).iter().filter(|r| r.from_program == p && r.year == last).count();

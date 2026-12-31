@@ -38,7 +38,7 @@ fn a_stat_row_keeps_every_value_and_the_file_shape() {
         let plain = rmp_serde::to_vec_named(&Plain { s: a, o }).unwrap();
         let compact = rmp_serde::to_vec_named(&Compact { s: s.clone(), o: o.into() }).unwrap();
         assert_eq!(plain, compact);
-        let back: Compact = rmp_serde::from_slice(&plain).unwrap();
+        let back: Compact = crate::save::from_bytes(&plain).unwrap();
         assert_eq!(back.s.to_array().map(f32::same_bits), a.map(f32::same_bits));
         assert_eq!(back.o.get().map(f64::same_bits), o.map(f64::same_bits));
     }
@@ -58,7 +58,7 @@ fn an_older_shorter_stat_row_still_reads() {
     }
     let old: Vec<f32> = (0..65).map(|k| k as f32 + 0.5).collect();
     let bytes = rmp_serde::to_vec_named(&Old { s: old.clone() }).unwrap();
-    let back: New = rmp_serde::from_slice(&bytes).unwrap();
+    let back: New = crate::save::from_bytes(&bytes).unwrap();
     for k in 0..STAT_COUNT {
         assert_eq!(back.s.get(k), old.get(k).copied().unwrap_or(0.0), "stat {k}");
     }
@@ -165,19 +165,21 @@ fn people_keep_their_file_shape_and_only_the_parts_they_use() {
         p.walk_on = true;
     }
     let p = &w.people[0];
-    let names: Keys = rmp_serde::from_slice(&rmp_serde::to_vec_named(p).unwrap()).unwrap();
+    let names: Keys = crate::save::from_bytes(&rmp_serde::to_vec_named(p).unwrap()).unwrap();
     assert_eq!(names.0, PERSON_FIELDS);
-    let cal: Keys = rmp_serde::from_slice(&rmp_serde::to_vec_named(&p.cal).unwrap()).unwrap();
+    let cal: Keys = crate::save::from_bytes(&rmp_serde::to_vec_named(&p.cal).unwrap()).unwrap();
     let cal: Vec<&str> = cal.0.iter().map(String::as_str).collect();
     for f in CAL_FIELDS {
-        // `declare_why`, `cases`, `term` and `going` are written only when set.
-        assert!(cal.contains(f) || matches!(*f, "declare_why" | "cases" | "term" | "going"), "cal field {f}");
+        // `declare_why`, `cases`, `term` and the attendance records are
+        // written only when set.
+        let set = ["declare_why", "cases", "term", "going", "hs_going"];
+        assert!(cal.contains(f) || set.contains(f), "cal field {f}");
     }
     assert!(cal.iter().all(|f| CAL_FIELDS.contains(f)));
     let mut kept = 0;
     for p in &w.people {
         let bytes = rmp_serde::to_vec_named(p).unwrap();
-        let back: Person = rmp_serde::from_slice(&bytes).unwrap();
+        let back: Person = crate::save::from_bytes(&bytes).unwrap();
         assert_eq!(rmp_serde::to_vec_named(&back).unwrap(), bytes, "{}", p.name);
         assert_eq!(format!("{back:?}"), format!("{p:?}"));
         if back.stage == Stage::HighSchool && back.later.stored().is_some() {
@@ -303,6 +305,7 @@ const CAL_FIELDS: &[&str] = &[
     "cases",
     "term",
     "going",
+    "hs_going",
 ];
 
 /// A map's keys, in the order written.
@@ -358,7 +361,7 @@ fn a_season_rows_team_and_depth_keep_the_file_shape() {
         let compact = CompactRow { team: team.into(), depth: depth.map_or(DepthLabel::NONE, DepthLabel::some) };
         let a = rmp_serde::to_vec_named(&plain).unwrap();
         assert_eq!(a, rmp_serde::to_vec_named(&compact).unwrap());
-        let back: CompactRow = rmp_serde::from_slice(&a).unwrap();
+        let back: CompactRow = crate::save::from_bytes(&a).unwrap();
         assert_eq!(back.team.get(), team);
         assert_eq!(back.depth.as_deref(), depth);
         assert_eq!(format!("{:?}", back.team), format!("{team:?}"));
@@ -382,6 +385,7 @@ const COACH_FIELDS: &[&str] = &[
     "age",
     "born",
     "ability",
+    "contacts",
     "learning_ceiling",
     "reputation",
     "personality",
@@ -426,18 +430,18 @@ fn coaches_keep_their_file_shape_and_retired_ones_drop_their_working_part() {
     let w = crate::tests::legacy::seat("college");
     let c = w.coaches.iter().find(|c| !c.retired && c.job.is_some()).expect("a working coach").clone();
     let bytes = rmp_serde::to_vec_named(&c).unwrap();
-    let names: Keys = rmp_serde::from_slice(&bytes).unwrap();
+    let names: Keys = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(names.0, COACH_FIELDS);
-    let back: Coach = rmp_serde::from_slice(&bytes).unwrap();
+    let back: Coach = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(rmp_serde::to_vec_named(&back).unwrap(), bytes);
     assert_eq!(format!("{back:?}"), format!("{c:?}"));
     // Retired: the older file form (every field) loads without the part.
     let mut old = c.clone();
     old.retired = true;
     let old_bytes = rmp_serde::to_vec_named(&old).unwrap();
-    let names: Keys = rmp_serde::from_slice(&old_bytes).unwrap();
+    let names: Keys = crate::save::from_bytes(&old_bytes).unwrap();
     assert_eq!(names.0, COACH_FIELDS, "the part is dropped only at the year's cleanup or a load");
-    let gone: Coach = rmp_serde::from_slice(&old_bytes).unwrap();
+    let gone: Coach = crate::save::from_bytes(&old_bytes).unwrap();
     assert!(gone.work.is_none());
     assert_eq!(
         (gone.name.as_str(), gone.wins, gone.career_titles, gone.mentor),
@@ -447,9 +451,9 @@ fn coaches_keep_their_file_shape_and_retired_ones_drop_their_working_part() {
     // Written again, the part is blank but every field is there, so older
     // games of the same format still read the file.
     let short = rmp_serde::to_vec_named(&gone).unwrap();
-    let names: Keys = rmp_serde::from_slice(&short).unwrap();
+    let names: Keys = crate::save::from_bytes(&short).unwrap();
     assert_eq!(names.0, COACH_FIELDS);
-    let again: Coach = rmp_serde::from_slice(&short).unwrap();
+    let again: Coach = crate::save::from_bytes(&short).unwrap();
     assert!(again.work.is_none());
     assert_eq!(rmp_serde::to_vec_named(&again).unwrap(), short);
     assert!(again.recent.is_empty() && again.ties.is_empty() && again.contract.is_none());
@@ -471,7 +475,7 @@ fn a_kept_player_reads_writes_and_prints_as_the_player() {
     assert_eq!(format!("{k:?}"), format!("{p:?}"));
     let bytes = rmp_serde::to_vec_named(&p).unwrap();
     assert_eq!(rmp_serde::to_vec_named(&k).unwrap(), bytes);
-    let back: KeptPlayer = rmp_serde::from_slice(&bytes).unwrap();
+    let back: KeptPlayer = crate::save::from_bytes(&bytes).unwrap();
     assert!(back == k);
     assert_eq!(crate::world::wlog::fp::of(&p), crate::world::wlog::fp::of(&k));
     // Smaller than the player in place before his season rows (about 860
@@ -516,7 +520,7 @@ fn an_idle_tally_row_packs_and_reads_back_the_same() {
         assert_eq!(&crate::world::tally::file::encode(&*row), b);
     }
     assert_eq!(o.get(Level::Nfl, 9).unwrap().games, 1);
-    let back: Open = rmp_serde::from_slice(&rmp_serde::to_vec_named(&o).unwrap()).unwrap();
+    let back: Open = crate::save::from_bytes(&rmp_serde::to_vec_named(&o).unwrap()).unwrap();
     assert_eq!(back.held(), (3, 0, 0));
     // Man 2 plays again: unpacked, his game added on top.
     o.add(Level::College, day.add(22), 7, 6, game(2));

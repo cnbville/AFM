@@ -72,7 +72,7 @@ function ydWords(x) {
   const P = pronoun(x.man);
   const pill = x.agreed ? '<span class="st-pill good">You have a deal</span>' : x.last ? `<span class="st-pill gold">${P.His} last number</span>` : "";
   const read = x.read
-    ? `<small${x.read.agent ? "" : ` title="Your negotiating: ${x.negotiating} of 20"`}><b class="yd-whose">${x.read.agent ? `${esc(x.read.agent)}'s read` : "Your read"}</b> ${esc(x.read.text)} <span class="muted">${esc(cap(x.read.sure))}.</span></small>`
+    ? `<small${x.read.agent ? "" : ` title="Your Negotiation: ${x.negotiating} of 20"`}><b class="yd-whose">${x.read.agent ? `${esc(x.read.agent)}'s read` : "Your read"}</b> ${esc(x.read.text)} <span class="muted">${esc(cap(x.read.sure))}.</span></small>`
     : "";
   return `<section class="fo-answer ${x.agreed ? "Agreed" : x.last ? "Standing" : ""}"><div class="yd-speaks"><span>${rich(x.man.link)} · ${esc(x.man.title)}</span>${pill}</div>
     <b>“${esc(r ? r.said : x.opening)}”</b>${r && r.tell ? `<small>${esc(r.tell)}</small>` : ""}${read}</section>`;

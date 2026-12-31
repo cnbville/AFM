@@ -16,7 +16,7 @@
 
 use crate::attributes::{ATTRIBUTE_PROFILES, Attr, AttributeGroup, Attributes, MIN_RATING, RATING_BOUND};
 use crate::body::{Body, combine_size};
-use crate::player::Player;
+use crate::player::{Level, Player};
 use crate::positions::{POSITION_COUNT, Position, elite_shape_value, overall_for, weight};
 use crate::same::Same;
 use std::sync::LazyLock;
@@ -1368,16 +1368,55 @@ pub(crate) fn rates_at(p: &Player) -> [f64; POSITION_COUNT] {
 }
 
 /// The same for a man who has a spot: what a staff weighing a move counts
-/// on. In an open career it knows he would be taught what the new job asks
-/// and his own never did (`new_job`).
+/// on. A college staff knows what his legs are worth among the men there
+/// (`legs_there`), and in an open career every staff knows he would be
+/// taught what the new job asks and his own never did (`new_job`).
 fn fits_moved(p: &Player, eye: Eye) -> [f64; POSITION_COUNT] {
     let level = p.train.ctx(p, None, None).level;
     fits_as(p, perceived(p, eye), |pos, seen| {
-        if p.learning.is_some() && pos != p.position && !pos.is_specialist() {
+        if pos.is_specialist() {
+            return;
+        }
+        if p.learning.is_some() && pos != p.position {
             crate::new_job::Move::new(p.position, pos, level).in_time(seen);
+        }
+        if level != Level::HS {
+            legs_there(p, pos, level, seen);
         }
     })
 }
+
+/// His speed, burst and feet as they play at a spot whose usual man is
+/// lighter. All three are rated for his size: an edge rusher of 236 lb with
+/// a Speed of 77 runs his forty like a receiver of 186 lb with 64
+/// (`body::forty_weight`), and he cuts slower than the same Agility does at
+/// a lighter weight (`game::roster::GamePlayer::cut`). A staff that carried
+/// the ratings over as they stood made receivers of edge rushers: 9 of 100
+/// moves on a settled career, where real rosters have 0.1
+/// (`docs/trials/position-switches.md`). He is weighed as he would play
+/// after a year in that spot's program, a third of the way to its weight.
+/// Being lighter than the usual man gives him nothing back here: what he
+/// lacks in mass isn't in his ratings either. A high school coach reads the
+/// ratings as they stand, since `OPEN_FIT` sets how many boys play each spot
+/// on that read.
+fn legs_there(p: &Player, pos: Position, level: Level, seen: &mut Attributes) {
+    let aim = program_weight(pos, p.outlook(), p.body.frame_weight);
+    let year = crate::development::weight_room_pace(false, 10.0, 0.0);
+    let weight = p.body.weight + year * (aim - p.body.weight);
+    let usual = crate::game::synthetic::typical_body(level, pos).1;
+    if weight <= usual {
+        return;
+    }
+    let slower = (crate::body::forty_weight(weight) - crate::body::forty_weight(usual)) / FORTY_POINT;
+    seen.add(Attr::Speed, -slower);
+    seen.add(Attr::Acceleration, -slower);
+    let point = if seen.get(Attr::Agility) >= 60.0 { 0.004 } else { 0.0022 };
+    seen.add(Attr::Agility, -0.002 * (weight - usual) / point);
+}
+
+/// Seconds of a forty in a point of Speed and Acceleration
+/// (`game::roster::GamePlayer::forty`).
+const FORTY_POINT: f64 = 0.0124;
 
 /// How well he fits each position on these ratings, with what `taught` adds
 /// to them there.
@@ -1430,11 +1469,18 @@ pub fn set_position(p: &mut Player, pos: Position) {
     p.spot = s;
     p.spots_played |= s.bit();
     // His weight follows the spot's, and he keeps what his program has put
-    // on him: it moves by what his frame plays at there against here.
+    // on him. A college man shows up at what he weighs, and the new spot's
+    // program takes it from there, a third of the way a year
+    // (`development::weight_room_room`): an edge rusher moved to receiver
+    // used to be 20 lb lighter the same day, as fast as before for his size.
+    // So does everyone in an open career. A high school boy of a standard
+    // career moves by what his frame plays at there against here: he is
+    // still growing, and the draft's bodies are set on it.
     let frame = p.body.frame_weight;
     let to = playing_weight(frame, pos);
     p.body.weight = match from {
         _ if pos == Position::LS => to,
+        Some(_) if p.learning.is_some() || p.train.level() != Level::HS => p.body.weight,
         Some(from) => p.body.weight * to / playing_weight(frame, from),
         None => to * (1.0 - boy_share(pos)),
     };
@@ -1715,7 +1761,7 @@ pub fn better_position(p: &Player, eye: Eye, margin: f64) -> Option<Position> {
 /// defensive tackles from 7.3% to 5.8% (7.5%), which the draft then took
 /// in the same shares.
 pub fn better_position_in(p: &Player, eye: Eye, margin: f64, open: &[f64; POSITION_COUNT]) -> Option<Position> {
-    SpotLook::of(p, eye)?.move_to(margin, BACK * margin, open).map(|(pos, _)| pos)
+    SpotLook::of(p, eye)?.move_to(margin, BACK * margin, open, None).map(|(pos, _)| pos)
 }
 
 /// One staff's read of a man at every spot, before the room's places: what
@@ -1728,6 +1774,48 @@ struct SpotLook {
     fit: [f64; POSITION_COUNT],
     /// The spots he has been moved from.
     been: [bool; POSITION_COUNT],
+    /// How good he looks at each spot, to stand beside the men there.
+    reads: [f64; POSITION_COUNT],
+}
+
+/// What a man's place in line is worth to a staff settling its room, as a
+/// share of his fit: this much at a spot where he would start, and less the
+/// more men stand ahead of him there (`Line::chance`). Real staffs move the
+/// men who don't play: 4 of 100 returning starters change position group a
+/// year, 6 of the second string, 8 of the third and 12 of the men below it
+/// (ESPN rosters and box scores, 2024 to 2026,
+/// `data/real-world/position_moves.json`). Until 2026-12-30 they never read
+/// who was ahead of him, so once a class had been looked at nothing gave
+/// them a reason to look again, and a settled career moved 3 of 100 a year
+/// (real 4.6 to 6.3). High school coaches still don't. Proposed, not
+/// confirmed.
+pub const IN_LINE: f64 = 0.2;
+
+/// Who stands ahead of whom at each spot, for a staff that weighs it.
+pub struct Line<'a> {
+    /// Starters at each spot in its system.
+    pub starters: [f64; POSITION_COUNT],
+    /// Seasons each man it may move still has here.
+    pub left: &'a [f64],
+}
+
+impl Line<'_> {
+    /// How much of a starter's place man `i` sees at `q` in the time he has:
+    /// all of it with fewer men ahead of him than start there, half with
+    /// twice as many. A better man who leaves before he does stands in his
+    /// way only for the years he is here.
+    fn chance(&self, i: usize, q: Position, looks: &[Option<SpotLook>]) -> f64 {
+        let k = q.index();
+        let Some(him) = &looks[i] else { return 0.0 };
+        let ahead: f64 = looks
+            .iter()
+            .enumerate()
+            .filter_map(|(j, l)| Some((j, l.as_ref()?)))
+            .filter(|&(j, l)| j != i && l.here == q && l.reads[k] > him.reads[k])
+            .map(|(j, _)| (self.left[j] / self.left[i]).min(1.0))
+            .sum();
+        (self.starters[k] / (ahead + 1.0)).min(1.0)
+    }
 }
 
 impl SpotLook {
@@ -1742,15 +1830,30 @@ impl SpotLook {
         for &(_, q) in &p.position_history {
             been[q.index()] = true;
         }
-        Some(SpotLook { here: p.position, fit: Position::ALL.map(|q| raw[q.index()] / scale + premium(q)), been })
+        let fit = Position::ALL.map(|q| raw[q.index()] / scale + premium(q));
+        Some(SpotLook { here: p.position, fit, been, reads: raw })
     }
 
     /// The spot he should move to with `open` places in the room (himself
-    /// left out), and by how much it beats what a move takes.
-    fn move_to(&self, margin: f64, back: f64, open: &[f64; POSITION_COUNT]) -> Option<(Position, f64)> {
+    /// left out), and by how much it beats what a move takes. `chance` is
+    /// how much of a starter's place he would see at a spot, for a staff
+    /// that weighs who is ahead of him (`Line`).
+    fn move_to(
+        &self,
+        margin: f64,
+        back: f64,
+        open: &[f64; POSITION_COUNT],
+        chance: Option<&dyn Fn(Position) -> f64>,
+    ) -> Option<(Position, f64)> {
         // Spots are weighed the way the head coach placed him: fit, what the
         // spot is worth and the room's open places.
-        let at = |q: Position| self.fit[q.index()] + room_pull(open[q.index()]);
+        let at = |q: Position| {
+            let fit = self.fit[q.index()] + room_pull(open[q.index()]);
+            match chance {
+                Some(chance) if !q.is_specialist() => fit + IN_LINE * chance(q),
+                _ => fit,
+            }
+        };
         let (pos, best) = PLACED.iter().map(|&q| (q, at(q))).max_by(|a, b| a.1.same_cmp(&b.1)).expect("positions");
         // Nobody moves a regular to kicker late.
         if pos == self.here || pos.is_specialist() {
@@ -1769,7 +1872,8 @@ impl SpotLook {
 /// a man with the others counted (himself left out) and `keeps` how many
 /// each spot never goes under (its two-deep). Each man moves once at most.
 /// `margin` is what a move takes, and `back` what a move to a spot he was
-/// moved from takes (`BACK` times the usual margin).
+/// moved from takes (`BACK` times the usual margin). With a `line` it also
+/// weighs who is ahead of each man.
 /// Every man used to read the room as it stood before anyone moved, so one
 /// open place at back drew every receiver who fit it at once, and the rule
 /// against moving a man back held them there.
@@ -1777,12 +1881,13 @@ pub fn settle_room(
     men: &[&Player],
     counts: &[u32; POSITION_COUNT],
     eye: Eye,
-    margin: f64,
-    back: f64,
+    (margin, back): (f64, f64),
     open: impl Fn(&[f64; POSITION_COUNT]) -> [f64; POSITION_COUNT],
     keeps: impl Fn(Position) -> usize,
+    line: Option<&Line>,
 ) -> Vec<(usize, Position)> {
     let mut looks: Vec<Option<SpotLook>> = men.iter().map(|p| SpotLook::of(p, eye)).collect();
+    let mut moved = vec![false; men.len()];
     let mut counts = *counts;
     let mut moves = Vec::new();
     loop {
@@ -1797,17 +1902,22 @@ pub fn settle_room(
             }
         }
         let mut next: Option<(usize, Position, f64)> = None;
+        let all = &looks;
         for (i, look) in looks.iter().enumerate() {
-            let Some(look) = look else { continue };
+            let Some(look) = look.as_ref().filter(|_| !moved[i]) else { continue };
             let Some(room) = &rooms[look.here.index()] else { continue };
-            if let Some((to, over)) = look.move_to(margin, back, room)
+            let seen = line.map(|l| move |q: Position| l.chance(i, q, all));
+            let chance = seen.as_ref().map(|f| f as &dyn Fn(Position) -> f64);
+            if let Some((to, over)) = look.move_to(margin, back, room, chance)
                 && next.is_none_or(|(_, _, best)| over > best)
             {
                 next = Some((i, to, over));
             }
         }
         let Some((i, to, _)) = next else { break };
-        let from = looks[i].take().expect("he was read").here;
+        let him = looks[i].as_mut().expect("he was read");
+        let from = std::mem::replace(&mut him.here, to);
+        moved[i] = true;
         counts[from.index()] -= 1;
         counts[to.index()] += 1;
         moves.push((i, to));

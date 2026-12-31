@@ -73,7 +73,7 @@ fn main() {
         }
         Some("read") => {
             let dir = PathBuf::from(&a[2]);
-            let mut w = afm_engine::save::read_world(&dir.join("world.afmworld")).expect("read the world");
+            let mut w = afm_engine::save::open_world(&dir.join("world.afmworld")).expect("read the world");
             read(&mut w, &dir, arg(&a, 3, 1u32));
         }
         _ => {
@@ -216,7 +216,7 @@ fn programs(w: &World) -> String {
             p.prestige_history.iter().filter(|x| x.0 >= w.year - 12).map(|x| format!("{}:{:.4}", x.0, x.1)).collect();
         let (g, hc) = eyes(w, p.id);
         let rec = |c: Option<usize>| {
-            c.and_then(|c| w.coaches.get(c)).map_or(f64::NAN, |c| afm_engine::debug::coach_ability(c).recruiting)
+            c.and_then(|c| w.coaches.get(c)).map_or(f64::NAN, |c| afm_engine::debug::coach_ability(c).recruiting())
         };
         let _ = write!(
             s,

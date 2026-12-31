@@ -34,7 +34,7 @@ pub(crate) mod holds;
 #[cfg(test)]
 mod ledger_tests;
 
-const COMMANDS: [&str; 53] = [
+const COMMANDS: [&str; 55] = [
     "people_agenda",
     "people_call_family",
     "people_pay_wait",
@@ -50,6 +50,7 @@ const COMMANDS: [&str; 53] = [
     "people_duty_preview",
     "people_talk",
     "people_check_in",
+    "people_rule_case",
     "people_subject",
     "people_subject_look",
     "people_team_talk",
@@ -59,6 +60,7 @@ const COMMANDS: [&str; 53] = [
     "people_rules",
     "people_rules_set",
     "people_reinstate",
+    "people_captaincy_back",
     "people_council",
     "people_council_meet",
     "people_position_meet",
@@ -309,6 +311,11 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             let sid = folk::check_in::check_in(w, id)?;
             Ok(json!({ "scene": sid }))
         })(),
+        // His skipped lift, taken up under your team rules from the stop.
+        "people_rule_case" => (|| {
+            let id = num(args, "id")? as u32;
+            Ok(json!({ "scene": folk::rules::take_up(w, id)? }))
+        })(),
         "people_team_talk" => talks::start_team_talk(w).map(|sid| json!({ "scene": sid })),
         "people_line" => (|| {
             let id = num(args, "id")? as u32;
@@ -328,6 +335,13 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         // A man you suspended indefinitely, taken back.
         "people_reinstate" => (|| {
             let said = folk::arrests::reinstate(w, num(args, "id")? as u32)?;
+            let mut v = rules(w);
+            v["said"] = json!(said);
+            Ok(v)
+        })(),
+        // His captaincy, taken away over what he did, given back.
+        "people_captaincy_back" => (|| {
+            let said = folk::captain::taken::give_back(w, num(args, "id")? as u32)?;
             let mut v = rules(w);
             v["said"] = json!(said);
             Ok(v)
@@ -610,6 +624,7 @@ fn scene_brief(w: &World, s: &Scene) -> Value {
         "late": s.date < w.today,
         "place": s.place,
         "stops": s.stops,
+        "withStaff": s.with_staff && !s.done,
         "opened": s.opened,
         "done": s.done,
         "handed": s.handed,
@@ -688,6 +703,8 @@ fn scene(w: &mut World, id: u32) -> Reply {
     }
     let mut v = scene_brief(w, &s);
     v["future"] = json!(future);
+    // The calm month's page of the men who may leave.
+    v["leavers"] = json!(crate::lane_core::calm::page(w, &s));
     v["canMoveUp"] = json!(future && folk::scene::can_move_up(w, &s));
     // The talk a story meeting's private answer opened (J9): the screen goes to it.
     v["opens"] = json!(afm_engine::world::storylines::private::opened_by(w, s.id));
@@ -857,8 +874,11 @@ fn face_cue(tell: Option<&str>, mood: f32) -> Value {
 fn agenda(w: &World) -> Value {
     let Some(team) = Team::seat(w) else { return json!({ "none": true }) };
     let level = team.level();
-    let mut waiting: Vec<&Scene> = w.folk.scenes.iter().filter(|s| !s.done).collect();
+    // What your staff has in your calm first month waits on them.
+    let (mut theirs, mut waiting): (Vec<&Scene>, Vec<&Scene>) =
+        w.folk.scenes.iter().filter(|s| !s.done).partition(|s| s.with_staff);
     waiting.sort_by_key(|s| (s.date, s.id));
+    theirs.sort_by_key(|s| (s.date, s.id));
     let recent: Vec<Value> = w.folk.scenes.iter().rev().filter(|s| s.done).take(8).map(|s| scene_brief(w, s)).collect();
     let b = boss::over_you(w, team);
     let mood = talks::team_mood(w, team);
@@ -883,6 +903,7 @@ fn agenda(w: &World) -> Value {
         "run": Team::run(w).is_some(),
         "expectation": w.folk.mine.expectation,
         "waiting": waiting.iter().map(|s| scene_brief(w, s)).collect::<Vec<_>>(),
+        "withStaff": theirs.iter().map(|s| json!({ "id": s.id, "title": s.title, "date": date_text(s.date) })).collect::<Vec<_>>(),
         "waitingOn": holds::waiting(w),
         "recent": recent,
         "goals": goals,
@@ -1205,7 +1226,6 @@ fn room(w: &World) -> Value {
     let Some(team) = Team::seat(w) else { return json!({ "none": true }) };
     let you = w.career.as_ref().map(|c| c.coach as u32);
     let seer = Seer::new(w);
-    let caps: Vec<u32> = folk::takeover::captains_of(w, team).iter().map(|&i| w.people[i].player.id).collect();
     let rows: Vec<Value> = team
         .roster(w)
         .into_iter()
@@ -1225,7 +1245,7 @@ fn room(w: &World) -> Value {
                 "trust": if Some(p.trust_in) == you { Some(p.trust) } else { None },
                 "why": why.unwrap_or_else(|| upper_first(&talks::concern_seen(w, i, &seer).1)),
                 "friends": friends,
-                "captain": caps.contains(&id),
+                "captain": folk::captain::is_captain(w, team, i),
                 "council": w.folk.rules.council.contains(&id),
                 "line": w.folk.lines.iter().find(|x| x.0 == id).map(|x| x.1.words()),
                 "out": folk::rules::sitting(w, id, w.today),
@@ -1239,15 +1259,33 @@ fn room(w: &World) -> Value {
 }
 
 /// How your men are going to class this term, beside their level: what your
-/// class rule and your rulings are doing (college).
+/// class rule and your rulings are doing (college and high school).
 fn class_line(w: &World, team: Team) -> Option<String> {
-    let Team::College(c) = team else { return None };
-    let (own, all) = afm_engine::world::classes::skipped(w, c)?;
-    let level = w.programs[c].division.name();
+    let (own, all) = afm_engine::world::classes::skipped(w, team)?;
+    let (level, term) = match team {
+        Team::College(c) => (w.programs[c].division.name(), "term"),
+        Team::High(h) => (crate::views::state_name(&w.states[w.high_schools[h].state].code), "semester"),
+        _ => return None,
+    };
     Some(format!(
-        "Your men have skipped {:.1}% of their days of class this term. Across {level} it's {:.1}%.",
+        "Your men have skipped {:.1}% of their days of class this {term}. Across {level} it's {:.1}%.",
         100.0 * own,
         100.0 * all
+    ))
+}
+
+/// How your men are showing up to lifts, beside their level: what your rule
+/// on lifts and your rulings are doing.
+fn lifts_line(w: &World, team: Team) -> Option<String> {
+    let (n, own, all) = afm_engine::training::attend::rule::a_man(w, team)?;
+    let level = match team {
+        Team::College(c) => w.programs[c].division.name(),
+        Team::Nfl(_) => "the NFL",
+        _ => "high schools",
+    };
+    let lifts = afm_engine::world::news::count(n, "lift");
+    Some(format!(
+        "Your men have skipped {lifts} with no excuse in the last four weeks, {own:.2} a man. Across {level} it's {all:.2}."
     ))
 }
 
@@ -1260,7 +1298,11 @@ fn rules(w: &World) -> Value {
         .iter()
         .filter(|k| k.at(level))
         .map(|k| {
-            let now = class_line(w, team).filter(|_| *k == RuleKind::Class);
+            let now = match k {
+                RuleKind::Class => class_line(w, team),
+                RuleKind::Lifts => lifts_line(w, team),
+                _ => None,
+            };
             json!({ "key": k.key(), "name": k.name(), "about": k.about(), "strict": book.strict(*k), "now": now })
         })
         .collect();
@@ -1281,7 +1323,7 @@ fn rules(w: &World) -> Value {
                 Broke::Arrest { charge, court: false, held, .. } => (upper_first(charge), held),
                 Broke::Arrest { charge, .. } => (format!("{}, his court day", upper_first(charge)), 0),
             };
-            let mut response = r.response.words(level);
+            let mut response = r.words(level);
             if held > 0 {
                 let games = afm_engine::world::news::count(held as u32, "game");
                 response.push_str(&match r.response {
@@ -1294,6 +1336,11 @@ fn rules(w: &World) -> Value {
                 "who": folk::person(w, r.id).map_or_else(|| "A former player".to_string(), |i| folk::player_link(w, i)),
                 "rule": rule,
                 "response": response,
+                // The ruling that took his captaincy, while he hasn't it back.
+                "captaincy_back": (r.captain > 0
+                    && folk::captain::taken::find(w, r.id).is_some_and(|t| t.on == r.date)
+                    && folk::captain::taken::can_give(w, r.id).is_ok())
+                .then_some(r.id),
                 "star": r.star,
             })
         })
@@ -1353,7 +1400,7 @@ fn rules(w: &World) -> Value {
         "setting": folk::grades_rule::setting(w),
         "flagged": book.flagged.iter().filter_map(|&id| grade_row(id, None)).collect::<Vec<_>>(),
         "held": book.held.iter().filter_map(|&(id, d)| grade_row(id, Some(d))).collect::<Vec<_>>(),
-        "inTerm": folk::grades_rule::school_on(level, w.today).is_some(),
+        "inTerm": folk::grades_rule::school_on(w, team, w.today).is_some(),
     });
     json!({
         "level": level_key(level),

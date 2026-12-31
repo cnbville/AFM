@@ -162,7 +162,7 @@ fn base_on(w: &World, d: Date) -> (f32, f32) {
 /// What is left stays a real number (the hours used plus the week's normal
 /// hours, at least 12), so every check passes and the screens still add up.
 pub fn budget(w: &World) -> f32 {
-    if rested(w) || away(w) || crate::world::folk::you::out_now(w).is_some() {
+    if rested(w) || away(w) || crate::world::folk::you::off_duty(w, w.today) {
         return 0.0;
     }
     let b = budget_on(w, w.today, w.scouting.film.work);
@@ -308,6 +308,9 @@ pub fn can_watch(w: &World, mode: Mode) -> Result<(), String> {
     if crate::world::folk::you::out_now(w).is_some() {
         return Err("You're out on your doctor's orders: no film until you're back.".into());
     }
+    if crate::world::infractions::sitting::barred(w, w.today) {
+        return Err("You're suspended: no film until you're back.".into());
+    }
     if rested(w) {
         return Err("You're home resting after wearing yourself out: no film until you're back.".into());
     }
@@ -333,7 +336,7 @@ pub fn can_watch(w: &World, mode: Mode) -> Result<(), String> {
 
 /// Spends film hours: the week's ledger, the day, the position, the year.
 pub fn spend(w: &mut World, hours: f32, pos: Option<Position>) -> Result<(), String> {
-    if rested(w) || away(w) || crate::world::folk::you::out_now(w).is_some() {
+    if rested(w) || away(w) || crate::world::folk::you::off_duty(w, w.today) {
         return Err("You're home: no film until you're back.".into());
     }
     // In minutes: a snap is 20 or 36 seconds, so the old 0.01-hour slack

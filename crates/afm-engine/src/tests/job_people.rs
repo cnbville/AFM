@@ -76,6 +76,7 @@ fn fill(w: &mut World, team: Team, d: Date) -> u32 {
         response: Response::Talk,
         star: false,
         held: 0,
+        captain: 0,
     });
     f.commit_calls = Some((prog, d, true));
     f.commits_heard.push((id, true));

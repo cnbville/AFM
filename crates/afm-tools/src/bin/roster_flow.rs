@@ -193,7 +193,7 @@ fn main() {
     // of the first, the year played on from the second, so one build after
     // another measures the window without the fall.
     if args[1] == "from" {
-        let read = |k: usize| afm_engine::save::read_world(Path::new(&args[k])).expect("read the world");
+        let read = |k: usize| afm_engine::save::open_world(Path::new(&args[k])).expect("read the world");
         let (before, y) = {
             let w = read(2);
             (rosters(&w), w.year)
@@ -204,7 +204,7 @@ fn main() {
         report(&w, y, &before, &rosters(&w));
         return;
     }
-    let mut w = afm_engine::save::read_world(Path::new(&args[1])).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(&args[1])).expect("read the world");
     w.options.engine_from = Some(2100);
     let years: i32 = args.get(2).and_then(|x| x.parse().ok()).unwrap_or(1);
     let first = if w.today > Date::ymd(w.today.year(), 9, 1) { w.today.year() + 1 } else { w.today.year() };

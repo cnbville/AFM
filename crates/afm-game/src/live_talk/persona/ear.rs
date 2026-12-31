@@ -15,7 +15,7 @@ use afm_engine::world::folk::persona::knows::Topic;
 use afm_engine::world::folk::persona::manner::{self, Manner};
 use afm_engine::world::folk::persona::office::asks::plan_setting;
 use afm_engine::world::folk::persona::room::Room;
-use afm_engine::world::folk::persona::terms::{Decision, Offer, Request};
+use afm_engine::world::folk::persona::terms::{DealKind, Decision, Give, Offer, Request};
 use afm_engine::world::folk::plans::PlanRead;
 use afm_engine::world::folk::scene::PromiseRead;
 use afm_engine::world::folk::usage::{self, Usage, What};
@@ -49,6 +49,49 @@ pub const MAX_HITS: usize = 8;
 pub fn request(body: &str) -> Call {
     Call::new(EAR, EAR_RULES, body).schema(schema()).max_tokens(EAR_TOKENS).think(EAR_THINK)
 }
+
+/// The same call in a meeting that waits on your answer (`your_call`): its
+/// form also asks for the answer, so the ear says on every line which one
+/// it gives, or none. Left to an act it may list or not, the real model
+/// left it out of one answer in ten. Every other talk's form stays as it is.
+pub fn request_waiting(body: &str) -> Call {
+    request(body).schema(schema_waiting())
+}
+
+pub fn schema_waiting() -> Value {
+    static FORM: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    let form = FORM.get_or_init(|| {
+        let mut v = form();
+        v["properties"]["meeting_answer"] = text_field(ANSWER);
+        if let Some(r) = v["required"].as_array_mut() {
+            r.insert(0, json!("meeting_answer"));
+        }
+        v
+    });
+    form.clone()
+}
+
+/// The same call where the answers can't be taken back (a broken rule, an
+/// NCAA case): the answer's field asks for every answer the line could mean
+/// and marks one he only hints at, so a line that leaves it open brings a
+/// question back and never a card (`your_call::careful_answer`). One field
+/// and not three: the form is at the size the API takes, and one more field
+/// had it refused ("The compiled grammar is too large").
+pub fn request_careful(body: &str) -> Call {
+    static FORM: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    let form = FORM.get_or_init(|| {
+        let mut v = schema_waiting();
+        v["properties"]["meeting_answer"] = text_field(ANSWER_CAREFUL);
+        v
+    });
+    request(body).schema(form.clone())
+}
+
+/// What the form asks for the answer where it can't be taken back.
+const ANSWER_CAREFUL: &str = "which of the answers this meeting waits on (listed on the card) the coach's line gives, by tag only. These answers can't be taken back, so take nothing for granted. One tag (a2) only when his own words settle it, in whatever words he puts it: anyone in the room could repeat what he decided. An answer the card marks as breaking a rule stands alone only when he says to do that very thing: to keep it from them, to make the stories match, to say something false, to refuse. A soft or sideways way of putting it (keep it in the family, everybody use his head, make this work, we need one voice) could as well be meant honestly, so give its tag and the tag of the honest answer beside it (a1, a4). Every tag a fair listener could think he means when his words fit two or more: that he'll take care of it, that they'll do what's right, that he wants it over with, none of these says which. A question mark after the tag (a4?) when he only hints at it, or it takes a guess. Advice, a warning or a mood is no answer. Empty when he gives none: a question, weighing it out loud, not remembering, putting it off, or talk about something else.";
+
+/// What the form asks for the answer.
+const ANSWER: &str = "which of the answers this meeting waits on (listed on the card) the coach's line gives, in whatever words he puts it: its tag and its words as the card lists them (a2: ...). A plain yes or no to what the listener asked or proposed is one of them, and so is an order, a ruling, or saying what he'll do. The one closest to what he said, read against all of them. Empty when the line settles none: a question, weighing it out loud, putting it off, or talk about something else.";
 
 /// Every request the ear may name, in the schema's words.
 pub const REQUESTS: [&str; 49] = [
@@ -181,11 +224,11 @@ TOPICS (a question's subject; the game answers from what he knows on it)
 
 CLAIMS (a claim's kind): depth_rank (his place on the depth chart), ahead_of_him (who is ahead of him), role (the job he has on the team), snaps_share, touches, nil_amount (an NIL figure), money (pay, a budget, money figures), injury (a man's injury), status (signed, eligible, qualified, healthy, on the roster), stat (a number from games or school: yards, a GPA, a graduation rate), off_field (conduct away from football: arrests, trouble, community work), interest (who is interested in a man who is no recruit: a pro's or a coach's suitors; a recruit's are offers), record (a program's results and record: wins, titles, a top-ten defense, a recruiting class's rank, its draft picks), offers (a recruit's own offers and the schools after him, however the coach puts it (a scholarship, a spot or a place promised him, a school that wants him): how many, from which schools or levels, whose is the only one at a level, the level the rest are at), ranking (a recruit's own stars and his ranking with the recruiting services, unranked included), young_players (whether a program has played young players at his position: freshmen and sophomores who started or played, or that age or class had no say in who played there; its record, never what the coach says the listener himself will get (no redshirt, a chance to play right away: a promise) or how he means to use young players from now on (a plan)).
 
-DEALS (an offer's kind): Scholarship (a college scholarship), Nil (NIL money or a revenue share for a college player), Contract (an NFL player's contract: years, money, guarantees, bonuses), Restructure (changing a pro's current contract: an extension, a restructure, a pay cut), Trade (players, picks or cap room between clubs), Staff (for a coach or staff man of the coach's: pay, a raise, years, a title, the play-calling, a promotion), Yours (the coach's own contract, money or goals, with his boss), Booster (for a booster: access, a say, a building), Favour (for a high school coach: a clinic, camp invites), Outside (anything outside the rules), Promise (a promise put as the deal).
+DEALS (an offer's kind): Scholarship (a college scholarship), Nil (NIL money or a revenue share for a college player), Contract (an NFL player's contract: years, money, guarantees, bonuses), Restructure (moving a pro's money on his current contract to other years, or adding years to it), Trade (players, picks or cap room between clubs), Staff (for a coach or staff man of the coach's: pay, a raise, years, a title, the play-calling, a promotion), Yours (the coach's own contract, money or goals, with his boss), Booster (for a booster: access, a say, a building), Favour (for a high school coach: a clinic, camp invites), Outside (anything outside the rules), Promise (a promise put as the deal).
 
 REQUESTS (a request's name, by who is asked):
-- a player of his: stay (give his word he is staying on the team: no portal, no leaving), mentor (take a younger player under his wing; about him), talk_to (talk to a teammate for the coach; about him), recruit or host (bring in or host a recruit; about him), position (move to a position: value), special_teams, weight (make a weight: value), class (go to class), own_work (work of his own: on his upper body, his conditioning or a skill he is to get better at, film at night, work after practice, or help with his classes: a tutor, study hall; words keep what he is to work on), keep_quiet, play_hurt (play through an injury), report (report to camp or workouts), pay_cut, calm (calm a teammate down; about him).
-- a recruit or a transfer: commit, shut_down (end his recruitment), enrol_early.
+- a player of his: stay (give his word he is staying on the team: no portal, no leaving), mentor (take a younger player under his wing; about him), talk_to (talk to a teammate for the coach; about him), recruit or host (bring in or host a recruit; about him), position (move to a position: value), special_teams, weight (make a weight: value), class (go to class), own_work (work of his own: on his upper body, his conditioning or a skill he is to get better at, film at night, work after practice, or help with his classes: a tutor, study hall, or summer school and summer classes; words keep what he is to work on), keep_quiet, play_hurt (play through an injury), report (report to camp or workouts), pay_cut (play for less than he makes now; also asked of his agent, and of a coach or staff man of the coach's. Any ask to take less money is this request, never an offer: value is the number as he put it, \"to 8000000\" for what he'd make a year after it, \"less 3000000\" for the dollars that come off, \"less 25%\" for a share, empty when he names none; gives is what he gets for it, such as money guaranteed or incentives), calm (calm a teammate down; about him).
+- a recruit or a transfer: commit, shut_down (end his recruitment), enrol_early, own_work (a high school recruit: summer school or summer classes, to make up a class he failed or raise his grades; words keep it).
 - a high school coach: steer (point a kid toward the coach's school; about the kid).
 - an agent: take_offer (take the offer to his client), hold_off (hold off on other deals), give_number (name his number), plant (let word out that the coach likes a prospect; about the prospect).
 - another club's general manager: heads_up (a call before he moves on a man), not_our_division (keep a man out of the coach's division; about him), plant.
@@ -201,7 +244,8 @@ An ask said by name to one of the coach's own staff, or to an agent, in front of
 
 DECISIONS: benched, starting, suspended, cut, traded, offer_pulled, coach_let_go (the coach firing p1, a coach on his staff), position_moved, redshirt. Nothing else is a decision. Benching or starting p1 is a decision; any other place on the depth chart is the do depth, and a redshirt said as a plan is the do redshirt.
 
-ACTIONS (the game's own actions, run once the coach confirms; the card lists which fit each player today, with the values they take): skill_project (start a skill project for a player of the coach's: value the skill), end_skill_project, body_project (value strength or speed), end_body_project, focus (make one skill or technique a player's focus in practice: value its name), move_position (move a player to a new position in practice: value the position's short name), depth (put a player at a place on the depth chart at his position: value 1 for the starter, 2, 3...), redshirt, play (take a redshirt off), reserve (injured reserve), reserve_back, scholarship (a walk-on onto scholarship), block (the trading block), off_block, squad (a high school player to varsity, jv or freshman: value), my_players (the coach's own watch list), board (a recruit onto the recruiting board), unboard, pull_offer (pull a recruit's scholarship offer), duty (hand a recruiting desk duty to the staff or take it back: value board, visits or portal, then staff or you).
+ACTIONS (the game's own actions, run once the coach confirms; the card lists which fit each player today, with the values they take): skill_project (start a skill project for a player of the coach's: value the skill), end_skill_project, body_project (value strength or speed), end_body_project, focus (make one skill or technique a player's focus in practice: value its name), move_position (move a player to a new position in practice: value the position's short name), depth (put a player at a place on the depth chart at his position: value 1 for the starter, 2, 3...), redshirt, play (take a redshirt off), reserve (injured reserve), reserve_back, scholarship (a walk-on onto scholarship), block (the trading block), off_block, squad (a high school player to varsity, jv or freshman: value), my_players (the coach's own watch list), board (a recruit onto the recruiting board), unboard, pull_offer (pull a recruit's scholarship offer), duty (hand a recruiting desk duty to the staff or take it back: value board, visits or portal, then staff or you), meeting_call (one of the answers this meeting waits on, when the card lists them: value its tag, a1, a2...).
+When the card lists the answers a meeting waits on, a line that settles the matter one of those ways, in any words of the coach's, a bare yes or no to the listener's idea included, always has the do meeting_call with that answer's tag, beside whatever else the line does: an answer act says he agreed or refused, and never stands in for it. No other action does the same thing in its place. Asking about it, weighing it out loud, or putting it off settles nothing.
 
 COMMIT KEYS: wins (value the number of wins), postseason (a bowl or the playoffs), title (the conference, division or district), beat_rival, clean (no arrests, no NCAA trouble), grades, develop (the young players), crowds (fill the stadium), conference_rank (a top-N class in the conference), national_rank (a top-N national class), beat_rival_class (a class ranked above the rival's), state_best_class (the best class in the state), blue_chips (N four- and five-stars), hold_class (no commitment lost), early_class (N commitments early), class_fits, state_one (sign the state's #1 prospect, or keep him away from another school), fence (keep N of the state's top 10 home), all_state (N first-team all-state signees), city_best (N of the city's top 5), hometown_kid, win_back_state (more in-state signees than the state's leader), half_home (half the class from in state), five_star, two_five_stars, loud_commit, qb_future (a top-10 quarterback), elite_tackle, secondary, size_inside (N big defensive tackles), head_to_head (win N recruits the rival also offered), flip_one, flip_blue_blood, backyard (N from the rival's state), nobody_flips, beat_champion, hunt, ahead_of_services, reach (the class's combined following), qualifies (every signee qualifies), clean_class, inside_pot, every_coach.
 
@@ -399,12 +443,39 @@ pub const CLAIM_MEANINGS: [(&str, &str); 16] = [
     ),
 ];
 
+/// The number in a pay cut's value: what he'd make after it, or as a
+/// negative what comes off (dollars, or a share of his pay under 1). None
+/// when he named none.
+pub fn less_pay(value: &str) -> Option<f64> {
+    let v = afm_engine::text::lower(value).replace(['$', ','], "");
+    let at = v.find(|c: char| c.is_ascii_digit())?;
+    let end = v[at..].find(|c: char| !c.is_ascii_digit() && c != '.').map_or(v.len(), |k| at + k);
+    let n: f64 = v[at..end].trim_end_matches('.').parse().ok()?;
+    let (before, after) = (&v[..at], v[end..].trim_start());
+    let off = ["less", "off", "by", "-", "cut"].iter().any(|w| before.contains(w)) || after.contains("less");
+    let off = off && !before.contains("to ");
+    if after.starts_with('%') || after.starts_with("percent") {
+        let share = n / 100.0;
+        let less = if off { share } else { 1.0 - share };
+        return (less > 0.0 && less < 1.0).then_some(-less);
+    }
+    let by = match after.chars().next() {
+        Some('k') => 1e3,
+        Some('m') => 1e6,
+        _ if after.starts_with("thousand") => 1e3,
+        _ if after.starts_with("grand") => 1e3,
+        _ => 1.0,
+    };
+    let x = n * by;
+    (x > 0.0).then_some(if off { -x } else { x })
+}
+
 /// What each deal kind means (`terms::DealKind`).
 pub const DEAL_MEANINGS: [(&str, &str); 11] = [
     ("Scholarship", "a college scholarship"),
     ("Nil", "NIL money or a revenue share for a college player"),
     ("Contract", "an NFL player's contract"),
-    ("Restructure", "changing a pro's current contract: an extension, a restructure, a pay cut"),
+    ("Restructure", "moving a pro's money on his current contract to other years, or adding years to it"),
     ("Trade", "players, picks or cap room between clubs"),
     ("Staff", "for a coach or staff man of the coach's: pay, a raise, years, a title, the play-calling, a promotion"),
     ("Yours", "the coach's own contract, money or goals, with his boss"),
@@ -480,12 +551,15 @@ pub const REQUEST_MEANINGS: [(&str, &str); 48] = [
     ("class", "a player: go to class"),
     (
         "own_work",
-        "a player: work on something himself: his upper body, a skill, film at night, work after practice, a tutor, study hall",
+        "a player: work on something himself: his upper body, a skill, film at night, work after practice, a tutor, study hall, summer school; a recruit: summer school",
     ),
     ("keep_quiet", "keep something quiet"),
-    ("play_hurt", "a player: play through an injury"),
-    ("report", "a pro: report to camp or workouts"),
-    ("pay_cut", "a pro or a coach: take a pay cut"),
+    ("play_hurt", "a player: play through an injury, now or when he gets one"),
+    ("report", "a player: report to camp, or be there for the voluntary workouts"),
+    (
+        "pay_cut",
+        "a player, his agent or a coach: play or work for less than he makes now (value: 'to 8000000', 'less 3000000' or 'less 25%', empty with no number)",
+    ),
     ("calm", "a captain: calm a teammate (about him)"),
     ("commit", "a recruit or transfer: commit"),
     ("shut_down", "a recruit: end his recruitment"),
@@ -707,7 +781,7 @@ fn form() -> Value {
                         "about": text_field("the tag of the person the act is about (p1, p2... from the card), however the line names him, p1 included; for a request the man it is about, never the man asked to do it (he is of); empty only when it is about nobody on the card"),
                         "of": text_field("for a request: who is asked to do it, empty when it's the listener (p1), else the tag of the man in the room the coach says it to; empty for every other act"),
                         "claim": listed(&claims_list, format!("a claim's kind; none for every other act. {}", meanings(&CLAIM_MEANINGS))),
-                        "value": text_field("a claim: the fact in a few words. promise: any condition the coach set, in his words, or for draft the round as a number; for position always the short name of the spot he will play (new, or his own if he stays), then any condition. commit: its number as said. request: a number, a position (its short name: QB, RB, WR, TE, OT, IOL, EDGE, DT, LB, CB, S, K, P or LS), a plan setting or what money is for, when it needs one. decision position_moved: the new position's short name. future backed: the strength named (speed, burst, feet, strength, leaping, size, length, arm). amend condition: the condition. offer: back when it asks something in return. do: what the action takes, as the card's actions list names it (a skill, strength or speed, a focus, a position, a place on the depth chart, a squad, a duty). Else empty."),
+                        "value": text_field("a claim: the fact in a few words. promise: any condition the coach set, in his words, or for draft the round as a number; for position always the short name of the spot he will play (new, or his own if he stays), then any condition. commit: its number as said. request: a number, a position (its short name: QB, RB, WR, TE, OT, IOL, EDGE, DT, LB, CB, S, K, P or LS), a plan setting or what money is for, when it needs one. decision position_moved: the new position's short name. future backed: the strength named (speed, burst, feet, strength, leaping, size, length, arm). amend condition: the condition. offer: back when it asks something in return. do: what the action takes, as the card's actions list names it (a skill, strength or speed, a focus, a position, a place on the depth chart, a squad, a duty, the tag of an answer the meeting waits on). Else empty."),
                         "speaks_to": text_field("a claim: the tag of the \"what he wants\" or \"what they want\" item (c1, c2...) the fact is said for: the one it bears on most, named or not and wherever in the line, whether it lifts him, stings him or is about someone else; empty for a claim only when the fact has nothing to do with any want on the card, and for every other act"),
                         "deal": listed(&deals, format!("an offer's kind; none for every other act. {}", meanings(&DEAL_MEANINGS))),
                         "what": { "type": "string", "enum": whats, "description": what },
@@ -842,6 +916,40 @@ pub fn sent_out(mut r: Reading, room: &Room, line: &str) -> Reading {
     r.acts.retain(|a| !asked(a) && !(said && door(a)));
     if !r.acts.contains(&Act::End) {
         r.acts.push(Act::End);
+    }
+    r
+}
+
+/// The ways a coach asks for a yes to what he has just asked for.
+const FOR_A_YES: &[&str] = &[
+    "can i count on you",
+    "can i count on you for that",
+    "will you do that",
+    "will you do it",
+    "will you do that for me",
+    "will you do it for me",
+    "can you do that",
+    "can you do it",
+    "can you do that for me",
+    "can you do it for me",
+    "do i have your word",
+    "do i have your word on that",
+    "you with me",
+    "are you with me",
+    "are you in",
+    "you in",
+    "deal",
+];
+
+/// "Take a class this summer. Can I count on you?" is one ask (2026-12-31):
+/// the ear filed its last sentence as a question of its own, so the game
+/// answered twice, "he'll do it" and "he isn't ready to say yet", and the
+/// voice said the second. With an ask in the line, the question for his yes
+/// is that ask.
+pub fn asks_once(mut r: Reading) -> Reading {
+    if r.acts.iter().any(|a| matches!(a, Act::Request(_))) {
+        let yes = |a: &Act| matches!(a, Act::Question { words, .. } if FOR_A_YES.contains(&spaced(words).trim()));
+        r.acts.retain(|a| !yes(a));
     }
     r
 }
@@ -1235,6 +1343,8 @@ impl Tags {
             "position" => Request::Position(position(&a.value)?),
             "special_teams" => Request::SpecialTeams,
             "weight" => Request::Weight(a.value.split_whitespace().find_map(|x| x.parse::<f32>().ok())?),
+            // Classes this summer are summer school.
+            "class" if afm_engine::training::word::summer_school(&a.words) => Request::OwnWork(ask_phrase(&a.words)),
             "class" => Request::Class,
             "own_work" => Request::OwnWork(ask_phrase(&a.words)),
             "tell_me" => Request::TellMe(p()),
@@ -1367,6 +1477,23 @@ impl Tags {
                     words: text(&a.words),
                 })
             }
+            // Less pay is an offer on the deal he has: the number, and what
+            // he gets for it (`negotiate::pay_cut`).
+            K::Request if a.what == "pay_cut" => {
+                let mut gives: Vec<Give> = less_pay(&a.value).map(Give::Money).into_iter().collect();
+                gives.extend(a.gives.iter().filter_map(|g| g.give(keys)).filter(|g| !matches!(g, Give::Money(_))));
+                if gives.is_empty() {
+                    Act::Request(Request::PayCut)
+                } else {
+                    Act::Offer(Offer {
+                        kind: DealKind::PayCut,
+                        words: text(&a.words),
+                        gives,
+                        terms: self.terms(a, keys),
+                        ..Offer::default()
+                    })
+                }
+            }
             K::Request => Act::Request(self.request(a, keys)?),
             // A decision is about the man across: the game runs it on him.
             // One the ear tags on someone else is news about that man, not
@@ -1407,7 +1534,13 @@ impl Tags {
             K::Answer => Act::Answer(match a.what.as_str() {
                 "accept" => Reply::Accept,
                 "refuse" => Reply::Refuse,
-                "counter" => Reply::Counter(Offer { words: text(&a.words), ..Offer::default() }),
+                // The number he puts against the one on the table, when he
+                // names one: under a thousand it isn't said as money.
+                "counter" => Reply::Counter(Offer {
+                    words: text(&a.words),
+                    gives: less_pay(&a.value).filter(|x| *x >= 1_000.0).map(Give::Money).into_iter().collect(),
+                    ..Offer::default()
+                }),
                 _ => return None,
             }),
             K::End => Act::End,

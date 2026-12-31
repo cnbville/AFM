@@ -18,13 +18,10 @@ fn nfl_world() -> (World, usize) {
         .filter(|&t| crate::world::franchise::active_in(&w, t, w.year))
         .max_by_key(|&t| w.clubs[t].roster.len())
         .unwrap();
-    let teaching = vec![12.0; crate::world::coach::GROUP_COUNT];
     let you: You = serde_json::from_value(serde_json::json!({
         "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 60.0,
-        "teaching": teaching, "scheme": 12.0, "game_management": 12.0,
-        "motivation": 12.0, "discipline": 12.0, "recruiting": 12.0, "network": 12.0, "relationships": 12.0,
-        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 },
-        "yours": { "play_calling": 12.0, "adaptation": 12.0, "evaluation": 12.0, "negotiating": 12.0 }
+        "ability": crate::world::ten::Ability::all(12.0), "contacts": 12.0,
+        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 }
     }))
     .unwrap();
     w.start_career(&you, Job::Nfl(t), 7);
@@ -222,18 +219,18 @@ fn your_answer_on_the_desk_settles_the_ask() {
 fn an_old_world_file_loads_with_empty_stories() {
     // A save from before the stories: every store missing.
     let empty = rmp_serde::to_vec_named(&serde_json::json!({})).unwrap();
-    let s: st::Stories = rmp_serde::from_slice(&empty).unwrap();
+    let s: st::Stories = crate::save::from_bytes(&empty).unwrap();
     assert!(s.nicknames.is_empty() && s.story.entries.is_empty() && s.careers.offer.is_none());
     // A graded call written before the edge was kept.
     let call = serde_json::json!({
         "quarter": 4, "clock": 300, "togo": 2, "yardline": 45, "lead": -3,
         "chose": "Punt", "bot": "Go", "cost": 2.5, "result": "punted to the 10"
     });
-    let c: nfl::Call = rmp_serde::from_slice(&rmp_serde::to_vec_named(&call).unwrap()).unwrap();
+    let c: nfl::Call = crate::save::from_bytes(&rmp_serde::to_vec_named(&call).unwrap()).unwrap();
     assert_eq!(c.edge, 0.0);
     // And the stories round-trip with the world's own format.
     let (w, _) = nfl_world();
-    let back: st::Stories = rmp_serde::from_slice(&rmp_serde::to_vec_named(&w.stories).unwrap()).unwrap();
+    let back: st::Stories = crate::save::from_bytes(&rmp_serde::to_vec_named(&w.stories).unwrap()).unwrap();
     assert_eq!(back.story.entries.len(), w.stories.story.entries.len());
 }
 

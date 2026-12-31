@@ -72,6 +72,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         | "nil_set"
         | "nil_quiet"
         | "nil_quiet_off"
+        | "nil_agreed"
         | "nil_term"
         | "nil_usual"
         | "nil_clear"
@@ -298,6 +299,12 @@ fn act(game: &mut Game, cmd: &str, args: &Value) -> Reply {
             money_arg(args, "amount"),
             money_arg(args, "coll"),
             args.get("myself").and_then(Value::as_bool),
+        )?,
+        // Less pay he agreed to in a talk: his own yes, so no answer to it.
+        "nil_agreed" => afm_engine::world::folk::persona::negotiate::pay_cut::set_college(
+            w,
+            id_arg(args)?,
+            money_arg(args, "amount").ok_or("No number.")?,
         )?,
         "nil_quiet_off" => afm_engine::world::front_office::quiet_cut::take_off(w, id_arg(args)?)?,
         "nil_usual" => {
@@ -1458,6 +1465,7 @@ fn file(w: &World, j: usize, args: &Value) -> Reply {
     v["pot"] = pot;
     // He'd say yes today: Force Sign takes it.
     v["force"] = json!(desk::force_block(w, id).is_none());
+    v["archetype"] = crate::lane_coach::on_him(w, i);
     v["schools"] = json!(schools(w, j, i));
     v["visits"] = json!(visits_of(w, j, p));
     v["reader_role"] = json!(reader_role(w, j, p.player.position));
@@ -1741,7 +1749,7 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
             continue;
         }
         let t = d.portal.iter().find(|t| t.id == p.player.id && !t.settled);
-        let sits = desk::sits_there(w, p, mine_div, one_time);
+        let sits = desk::would_sit(w, p, mine_div);
         let read = views::person_index(w, p.player.id).map_or(reads::Read::NotSeen, |k| reads::overall(w, k));
         let key = p.last_performance.get().unwrap_or(p.player.overall()) * 0.0
             + stars_of(p) as f64 * 10.0
@@ -2042,8 +2050,7 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
         })
         .collect();
     let meter = t.filter(|t| t.offered.is_some() && shopping).and_then(|_| portal::meter(w, i));
-    let one_time = w.changes.rules(w.year + 1).one_time_transfer;
-    let sits = c.is_some() && desk::sits_there(w, p, w.programs[j].division, one_time);
+    let sits = c.is_some() && desk::would_sit(w, p, w.programs[j].division);
     let talks: Vec<Value> = t
         .map(|t| {
             t.talks
@@ -2125,6 +2132,7 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
         "read": read, "pot": pot, "yours": yours,
         "reader": reader_name(w, j, p.player.position), "reader_role": reader_role(w, j, p.player.position),
     });
+    v["archetype"] = crate::lane_coach::on_him(w, i);
     let more = json!({
         "status": status, "shopping": shopping,
         // His word is out but his day hasn't come: nobody may call him yet.
@@ -2173,7 +2181,7 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
 // --- NIL --------------------------------------------------------------------------------
 
 /// A player's first answer to your money (N1), for a screen.
-fn answer_json(r: &desk::Reaction) -> Value {
+pub(super) fn answer_json(r: &desk::Reaction) -> Value {
     json!({ "mood": r.mood.key(), "word": r.mood.word(), "text": r.text, "date": day_text(r.date), "money": r.money })
 }
 

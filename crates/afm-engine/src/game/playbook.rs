@@ -301,7 +301,12 @@ pub fn align(f: &Formation, role: ORole, los: f64, ball_y: f64) -> V2 {
     // ball, at full speed across (an orbit man is behind the quarterback).
     if f.motion_man() == Some(role) {
         match f.motion {
-            Motion::Jet => return at(-1.6, 2.2 * s),
+            Motion::Jet if f.backfield == Backfield::UnderCenter => return at(-1.6, 2.2 * s),
+            // With the quarterback in the gun he runs on a path in front of
+            // him, further from the ball at the snap (first downs,
+            // 2026-12-31: real jet men have it 3.6 yards deep a second after
+            // the snap; proposed, not confirmed).
+            Motion::Jet => return at(-3.3, 3.2 * s),
             Motion::Orbit if role != ORole::TE => return at(-6.5, -1.5 * s),
             // The tail man at the snap: behind the tackle he came from, on
             // his way across behind the quarterback.
@@ -1528,7 +1533,7 @@ impl RunConcept {
     /// Where the back aims, in yards from the center toward the play side,
     /// and whether the scheme pulls a backside guard (gap schemes).
     /// The pace a back presses the line at, yards per second: zone runs
-    /// patient, gap runs downhill, tosses and sneaks at full speed (0).
+    /// patient, gap runs downhill, sneaks at full speed (0).
     /// Proposed, not confirmed (Claude's reading of NGS time to the line,
     /// about 2.8 s from the snap).
     /// Slow to the hole, fast through it: about two thirds of what it was
@@ -1545,7 +1550,14 @@ impl RunConcept {
             // carry on the test teams).
             RunConcept::QbPower => 7.0,
             RunConcept::Draw => 3.9,
-            RunConcept::Sneak | RunConcept::Toss | RunConcept::JetSweep | RunConcept::RocketToss => 0.0,
+            RunConcept::Sneak | RunConcept::RocketToss => 0.0,
+            // Real tosses go wide at 6.1 yards a second and cross the line
+            // 3.5 s after the snap, jet sweeps at 7.3 and 3.2 s. At full
+            // speed ours were round the end before the defense could run
+            // there: 10.2 yards a toss (real 4.4 in the NFL; first downs,
+            // 2026-12-31; proposed, not confirmed).
+            RunConcept::Toss => 6.0,
+            RunConcept::JetSweep => 7.0,
             RunConcept::SpeedOption => 0.0,
             // The dive hits at full speed off the quarterback's ride.
             RunConcept::TripleOption | RunConcept::Midline => 0.0,

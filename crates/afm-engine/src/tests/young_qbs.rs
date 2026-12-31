@@ -6,7 +6,7 @@
 use super::fill_in::{club, starts};
 use super::mean;
 use crate::attributes::Attr;
-use crate::development::{SeasonContext, develop_season, usual_decline_age};
+use crate::development::{SeasonContext, USUAL_PRO_ETHIC, develop_season, usual_decline_age};
 use crate::player::{Level, PlayingTime, ProspectOptions, generate_prospect};
 use crate::positions::Position;
 use crate::rng::Rng;
@@ -30,6 +30,8 @@ fn quarterbacks_grow_and_fade_as_real_ones_do() {
                     _ => Level::NFL,
                 };
                 if level == Level::NFL {
+                    // The men who get this far work as pros do.
+                    p.personality.work_ethic = USUAL_PRO_ETHIC;
                     by.push(p.overall());
                 }
                 develop_season(&mut p, &SeasonContext::new(level, 12.0, PlayingTime::Starter), &mut rng);
@@ -58,6 +60,28 @@ fn an_open_career_keeps_its_ages() {
         usual_decline_age(Position::WR, Attr::RouteRunning, true),
         usual_decline_age(Position::WR, Attr::RouteRunning, false)
     );
+}
+
+/// Cain, 2026-12-30 (`docs/trials/gen2-fine-tuning-2.md`): four spots of an
+/// open career fade earlier than they did, craft and body alike. The rest,
+/// and every spot of a standard career, keep their years.
+#[test]
+fn an_open_careers_big_men_and_corners_fade_earlier() {
+    for (pos, open, standard) in [
+        (Position::OT, -1.5, 0.5),
+        (Position::IOL, -1.5, 0.5),
+        (Position::TE, -0.5, 0.5),
+        (Position::CB, -1.5, -0.5),
+        (Position::S, -0.5, -0.5),
+        (Position::WR, 0.0, 0.0),
+        (Position::LB, 0.0, 0.0),
+        (Position::DT, 0.5, 0.5),
+    ] {
+        for a in [Attr::Speed, Attr::Strength, Attr::HandUse, Attr::RouteRunning] {
+            let of = |open| usual_decline_age(pos, a, open) - a.profile().decline_age;
+            assert_eq!((of(true), of(false)), (open, standard), "{pos:?} {a:?}");
+        }
+    }
 }
 
 /// The club's quarterbacks in their first season, the veteran `ahead` points
@@ -161,4 +185,25 @@ fn a_first_pick_starts_over_a_better_man_and_a_late_one_waits() {
     let side = games::game_side(&w, t).unwrap();
     let p = side.team.players.iter().find(|p| p.id == id).unwrap();
     assert!((p.impression - pro::held_for(&w, t, him)).abs() < 1e-9);
+}
+
+/// Last season's starter has a head start on anyone but the man his club has
+/// just taken in round one to follow him.
+#[test]
+fn the_old_starter_has_no_head_start_on_the_man_drafted_to_follow_him() {
+    let (mut w, t, vet, him) = room(3.0, 20);
+    let drafted = w.year - i32::from(w.today <= w.dates.draft[2].date);
+    let last = ProSeason { year: w.year, starts: 12, ..Default::default() };
+    w.people[vet].pro.as_mut().unwrap().seasons.push(last);
+    // His season started here against the same one started elsewhere.
+    let mut edge = |round: u32| {
+        w.people[him].pro.as_mut().unwrap().draft = Some((drafted, round, 20, t));
+        let [here, away] = [t, t + 1].map(|club| {
+            w.people[vet].pro.as_mut().unwrap().seasons[0].team = Some(club);
+            pro::held_for(&w, t, vet)
+        });
+        here - away
+    };
+    assert!((edge(2) - 3.0).abs() < 1e-9, "last season's starter");
+    assert!(edge(1).abs() < 1e-9, "the club has drafted the next one");
 }

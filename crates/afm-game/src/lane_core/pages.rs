@@ -868,6 +868,21 @@ fn draft_case(w: &World, k: usize) -> Value {
     })
 }
 
+/// How long he'll last, in the words of the people who see him, beside the
+/// age the usual man at his position starts to fade.
+fn lasts(w: &World, k: usize) -> Value {
+    use afm_engine::world::scouting::lasts as sl;
+    let Some(r) = sl::read(w, k) else { return Value::Null };
+    let p = &w.people[k].player;
+    let qb = p.position == afm_engine::positions::Position::QB;
+    json!({
+        "words": r.words, "way": r.way, "men": sl::men(p.position),
+        "fade": if qb { "start to lose their throws" } else { "start to lose a step" },
+        "age": sl::usual_age(p.position, w.open_development()),
+        "signs": r.signs.iter().map(|s| json!({ "who": s.who, "text": s.text, "way": s.way })).collect::<Vec<_>>(),
+    })
+}
+
 /// Where he comes from (open careers): what he did before high school, the
 /// points each part put him ahead or behind the typical boy at 14, and what
 /// is left of it today.
@@ -1015,6 +1030,7 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     v["with_you"] = with_you(w, k);
     v["draft_case"] = draft_case(w, k);
     v["roots"] = roots(w, k);
+    v["lasts"] = lasts(w, k);
     v["recruiting"] = recruiting(w, k);
     v["stage"] = json!(format!("{:?}", p.stage));
     v["listed"] = json!(desk::is_listed(w, id));

@@ -1,7 +1,7 @@
 //! A standard career's offensive linemen (`docs/trials/old-tackles.md`): they
 //! learn the pro game in their first seasons, are at their best in the middle
-//! twenties and go when the men across from them do. An open career keeps its
-//! own ages.
+//! twenties and go when the men across from them do. An open career's fade
+//! earlier (`docs/trials/gen2-fine-tuning-2.md`).
 
 use super::mean;
 use crate::attributes::Attr;
@@ -26,6 +26,8 @@ pub(super) fn years(position: Position) -> Vec<f64> {
                     _ => Level::NFL,
                 };
                 if level == Level::NFL {
+                    // Who makes it works like the usual pro (`pro_year`).
+                    p.personality.work_ethic = crate::development::USUAL_PRO_ETHIC;
                     by.push(p.overall());
                 }
                 develop_season(&mut p, &SeasonContext::new(level, 12.0, PlayingTime::Starter), &mut rng);
@@ -53,10 +55,11 @@ fn linemen_learn_early_and_fade_with_the_men_across_from_them() {
 }
 
 #[test]
-fn an_open_lineman_keeps_his_ages() {
+fn a_lineman_fades_at_his_careers_own_ages() {
     for position in [Position::OT, Position::IOL] {
         for (a, usual) in [(Attr::PassBlocking, 32.0), (Attr::Strength, 31.0)] {
-            assert_eq!(usual_decline_age(position, a, true), usual + 1.5);
+            // An open career's, agreed 2026-12-30 (`OPEN_LATER_YEARS`).
+            assert_eq!(usual_decline_age(position, a, true), usual - 1.5);
             // A tight end's half year, not a year and a half.
             assert_eq!(usual_decline_age(position, a, false), usual + 0.5);
             assert_eq!(usual_decline_age(Position::TE, a, false), usual + 0.5);

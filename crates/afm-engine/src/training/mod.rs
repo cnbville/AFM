@@ -33,6 +33,7 @@ pub mod room;
 pub mod rules;
 pub mod seat;
 pub mod sports;
+pub mod study;
 pub mod testing;
 pub mod week;
 pub mod word;
@@ -125,12 +126,16 @@ pub struct GrowthYear {
     pub pcoach: u8,
     /// Growth from results: the form of the skills results test when
     /// results replace the dice (item 14), against the year's `form`, as
-    /// 2^((v - 128) / 32) (a byte, so the store stays 40 bytes: 1/16 to 16
+    /// 2^((v - 128) / 32) (a byte, so the store stays small: 1/16 to 16
     /// times, steps of 2%). Flags bit 3: snaps land in season; bit 4:
     /// results replace the dice; bits 5-7: the level the year opened at
     /// (`Level as u8`).
     #[serde(default)]
     pub form_tested: u8,
+    /// His head coach's Player Development: v / 100, 0 as 1 in an older
+    /// save.
+    #[serde(default)]
+    pub head: u8,
 }
 
 /// A player's training store (section 6b, about 34 bytes): the year's
@@ -153,7 +158,7 @@ pub struct Train {
     /// high four bits: his minutes a week on his plan's focus last week
     /// (individual practice, topic 5b), 0 never read (the usual 30), else
     /// 5 × (v − 1) minutes, 0 to 70 (a focus lifts no more past 60), so
-    /// the store stays 40 bytes.
+    /// the store stays small.
     #[serde(default)]
     pub pos: u8,
     /// Load: this week's and the last weeks' (chronic), in tens of units.
@@ -244,6 +249,7 @@ impl Train {
                 form: clamp((g.form * g.growth_multiplier * 4000.0).round(), 0.0, 65535.0) as u16,
                 pcoach: q(g.physical_boost, 0.5, 250.0).max(1),
                 form_tested: 0,
+                head: q(g.head, 0.0, 100.0).max(1),
             },
             covered: [0; FAMILIES],
             due: [0; FAMILIES],
@@ -300,7 +306,7 @@ impl Train {
         self.pending() && self.year.flags & 8 != 0
     }
 
-    fn level(&self) -> Level {
+    pub(crate) fn level(&self) -> Level {
         [Level::HS, Level::FBS, Level::FCS, Level::SmallCollege, Level::NFL][((self.year.flags >> 5) as usize).min(4)]
     }
 
@@ -336,8 +342,8 @@ impl Train {
             aptitude: crate::development::aptitude_lean(personality.traits.aptitude),
             level: self.level(),
             pro_lesson,
-            spot: self.position(),
             feet_lesson: crate::development::feet_lesson(self.position(), pro_lesson),
+            spot: self.position(),
             cost_mask: project.map_or(0, |a| crate::progression::cost_mask(self.position(), a)),
             coaching_boost: 0.5 + y.coach as f64 / 250.0,
             physical_boost: 0.5 + if y.pcoach == 0 { y.coach } else { y.pcoach } as f64 / 250.0,
@@ -347,6 +353,7 @@ impl Train {
             growth_multiplier: 1.0,
             morale_mult: 0.8 + y.morale as f64 / 600.0,
             physical_mult: 0.9 + y.physical as f64 / 1200.0,
+            head: if y.head == 0 { 1.0 } else { y.head as f64 / 100.0 },
             hs: y.flags & 1 != 0,
             college: y.flags & 2 != 0,
             redshirt: y.flags & 4 != 0,
@@ -377,7 +384,7 @@ fn grows(p: &Player, key: Attr) -> bool {
     }
     let t = &p.train;
     growth_age_factor(t.development_age(), key.profile().growth_window) > 0.01
-        && !declines(t.position(), p.longevity, key, t.year.age as f64, p.learning.is_some())
+        && !declines(t.position(), crate::lasting::years(p), key, t.year.age as f64, p.learning.is_some())
 }
 
 /// A cheap normal draw (four uniforms), for the many small installments.
@@ -550,9 +557,13 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
         focus_cost(p.position, &p.attributes, &mut attrs, a, x);
     }
     for there in &seconds {
+        let year = g.learning(p.train.age_now());
         for (a, lesson) in there.lessons(p.position) {
-            let year = crate::open_learning::everyday_year(there.pos, a) * g.learning(p.train.age_now());
-            let units = year * learns(a) * lesson.games * ratio(there.games, a.profile().experience).max(0.0);
+            let units = crate::open_learning::everyday_year(there.pos, a)
+                * year
+                * learns(a)
+                * lesson.games
+                * ratio(there.games, a.profile().experience).max(0.0);
             attrs.set(a, crate::open_learning::everyday(attrs.get(a), units, 0.0));
         }
     }

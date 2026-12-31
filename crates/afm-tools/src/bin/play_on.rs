@@ -25,7 +25,7 @@ fn main() {
             ..Default::default()
         })
     } else {
-        afm_engine::save::read_world(Path::new(&args[1])).expect("read the world")
+        afm_engine::save::open_world(Path::new(&args[1])).expect("read the world")
     };
     eprintln!("read {:?} in {:.0} s, {:?}", args[1], t.elapsed().as_secs_f64(), w.today);
     if args.get(4).map(String::as_str) == Some("engine") {

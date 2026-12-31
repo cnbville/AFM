@@ -25,12 +25,14 @@ fn season() -> World {
     w
 }
 
-/// The FBS programs with a full staff and a conference.
+/// The FBS programs with a full staff, a conference and a head coach whose
+/// season it is (one hired during it sits nowhere).
 fn staffed(w: &World) -> Vec<usize> {
     let ok = |p: &usize| {
         let q = &w.programs[*p];
+        let his = |c: usize| w.coaches[c].job.is_some_and(|j| j.first_season() <= w.dates.season);
         q.division == Division::FBS
-            && q.head_coach.is_some()
+            && q.head_coach.is_some_and(his)
             && q.oc.is_some()
             && q.dc.is_some()
             && !q.conference.contains("Independent")

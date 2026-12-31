@@ -142,6 +142,9 @@ fn ai_programs_lose_head_coaches_in_the_summer_with_an_interim_for_the_season() 
         assert!(w.coaches[i].job.unwrap().employer == Employer::College(p) && role != Role::HeadCoach);
         let last = w.coaches[heads[p].unwrap()].history.last().unwrap();
         assert!(last.employer == Employer::College(p) && summer_reason(last.ended), "{:?}", last.ended);
+        // The setup page's file for the open job says who left and why.
+        let left = crate::world::staff::interim::left_this_summer(&w, p);
+        assert_eq!(left, Some((heads[p].unwrap(), last.ended)));
     }
     let p = gone[0];
     w.today = w.dates.fall_camp;

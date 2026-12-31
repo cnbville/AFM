@@ -15,7 +15,7 @@ use afm_engine::world::data::Division;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let mut w = afm_engine::save::read_world(std::path::Path::new(&args[1])).expect("read the world");
+    let mut w = afm_engine::save::open_world(std::path::Path::new(&args[1])).expect("read the world");
     w.options.engine_from = Some(2100);
     let days: u32 = args[2].parse().expect("days");
     for _ in 0..days {
@@ -57,7 +57,7 @@ fn main() {
             p.prestige_rel,
             hc.map_or(-1, |c| c as i64),
             hc.map_or(0.0, |c| afm_engine::world::fortunes::head_skill(&w, c)),
-            a.map_or(0.0, |a| a.recruiting),
+            a.map_or(0.0, |a| a.recruiting()),
             hc.and_then(|c| w.coaches[c].job).map_or(0, |job| job.first_season()),
             score,
             3 * five + four,

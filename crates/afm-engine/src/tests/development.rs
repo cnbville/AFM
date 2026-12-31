@@ -1,6 +1,6 @@
 use super::{career, context_for, mean, prospects};
 use crate::attributes::{Attr, MIN_RATING, RATING_BOUND};
-use crate::development::{MAX_POTENTIAL_SHIFT, develop_season};
+use crate::development::{MAX_POTENTIAL_SHIFT, USUAL_PRO_ETHIC, develop_season, take_why};
 use crate::player::{DevelopmentEvent as Ev, Player, PlayingTime, ProspectOptions, generate_prospect};
 use crate::positions::Position;
 use crate::rng::Rng;
@@ -16,6 +16,10 @@ fn peaks_speed_in_the_mid_20s_and_awareness_around_30() {
         let mut best_speed = (0.0, 0.0);
         let mut best_awareness = (0.0, 0.0);
         while p.age < 36 {
+            if p.age == 22 {
+                // The men who get this far work as pros do.
+                p.personality.work_ethic = USUAL_PRO_ETHIC;
+            }
             {
                 let ctx = context_for(p.age);
                 develop_season(&mut p, &ctx, &mut rng)
@@ -35,7 +39,7 @@ fn peaks_speed_in_the_mid_20s_and_awareness_around_30() {
         awareness_peak.push(best_awareness.1);
     }
     assert!(mean(&speed_peak) > 21.0 && mean(&speed_peak) < 27.0, "speed peak {}", mean(&speed_peak));
-    assert!(mean(&awareness_peak) > 28.0);
+    assert!(mean(&awareness_peak) > 28.0, "awareness peak {}", mean(&awareness_peak));
     assert!(mean(&awareness_peak) > mean(&speed_peak) + 4.0);
     assert!(mean(&speed_loss_by_33) > 5.0);
 }
@@ -197,14 +201,26 @@ fn moves_potential_both_ways_and_mostly_before_24() {
         teen.push(p.potential() - p14);
         career(&mut p, &mut rng, 24, |_| {});
         let p24 = p.potential();
-        career(&mut p, &mut rng, 27, |_| {});
-        late.push(p.potential() - p24);
+        let mut slowed = false;
+        while p.age < 27 {
+            let ctx = context_for(p.age);
+            develop_season(&mut p, &ctx, &mut rng);
+            slowed |= take_why().unwrap().pro_click > 0.0;
+        }
+        late.push((p.potential() - p24, slowed));
     }
     let share = |xs: &[f64], f: fn(f64) -> bool| xs.iter().filter(|&&d| f(d)).count() as f64 / xs.len() as f64;
     assert!(share(&teen, |d| d >= 5.0) > 0.1);
     assert!(share(&teen, |d| d <= -5.0) > 0.025);
-    // From 24 to 27 the ceiling barely rises.
-    assert!(share(&late, |d| d >= 5.0) < 0.02);
+    // From 24 to 27 the ceiling barely rises, but for the few pros the game
+    // slows down for (`development::PRO_CLICK`): stars come late that way.
+    let rises = |who: bool| {
+        let men: Vec<f64> = late.iter().filter(|m| m.1 == who).map(|m| m.0).collect();
+        (men.len() as f64 / late.len() as f64, share(&men, |d| d >= 5.0))
+    };
+    let (usual, few) = (rises(false), rises(true));
+    assert!(usual.1 < 0.02, "{:.3}", usual.1);
+    assert!(few.0 < 0.1 && few.1 < 0.6, "{:.3} of {:.3}", few.1, few.0);
 }
 
 #[test]

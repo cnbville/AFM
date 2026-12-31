@@ -40,6 +40,7 @@
 //!
 //! Sizes are Claude's (proposed, not confirmed).
 
+use super::captain::taken;
 use super::rules::{self, Over, Response};
 use super::scene::{Kind, PickKind, Scene};
 use super::talks::{self, Reason};
@@ -92,6 +93,10 @@ pub struct ArrestRuling {
     /// (`Response::Reinstate`).
     #[serde(default)]
     pub held: u8,
+    /// His captaincy on top of it: 0 none, 1 for a game, 2 for the season
+    /// (`captain::taken`).
+    #[serde(default)]
+    pub captain: u8,
 }
 
 /// How a case ended (`Scene.f[0]` of a court day).
@@ -235,6 +240,7 @@ fn file(w: &mut World, mut s: Scene) -> Option<u32> {
     if Team::run(w).is_some() {
         return Some(super::scene::add(w, s));
     }
+    taken::his_coach(w, &mut s);
     hand(w, &mut s);
     if !s.outcome.is_empty() {
         let hc = super::head_coach(w);
@@ -444,12 +450,12 @@ pub fn reinstate(w: &mut World, id: u32) -> Result<String, String> {
         let response = Response::Reinstate;
         match x.over {
             Over::Arrest { charge, case, held, .. } => {
-                keep(w, ArrestRuling { id, case, charge, response, date, star, court: false, held });
+                keep(w, ArrestRuling { id, case, charge, response, date, star, court: false, held, captain: 0 });
             }
             Over::Rule(kind, _) => {
                 let held = x.sat.clamp(0, u8::MAX as i32) as u8;
                 why = crate::world::storylines::decided::Why::Rule(kind);
-                rules::keep(w, rules::Ruling { date, id, kind, response, star, held });
+                rules::keep(w, rules::Ruling { date, id, kind, response, star, held, captain: 0 });
             }
         }
     }
@@ -528,6 +534,9 @@ pub(crate) fn settled(w: &mut World, id: u32, case: Date, out: Outcome) {
             super::note(w, "rules", "The courts".into(), text, None);
         }
         return;
+    }
+    if !out.guilty() {
+        taken::cleared(w, id);
     }
     // The court got there before your ruling on the arrest (J19): that
     // meeting closes, and the hold's games count on the court day.
@@ -674,7 +683,11 @@ fn arrest_open(w: &mut World, s: &mut Scene, i: usize, team: Team, c: &super::co
         .cloned()
     {
         let who = super::person(w, r.id).map_or_else(|| "a player".into(), |j| player_link(w, j));
-        s.narrate(format!("When {who} was arrested ({}), you had him {}.", r.charge, r.response.words(level)));
+        s.narrate(format!(
+            "When {who} was arrested ({}), you had him {}.",
+            r.charge,
+            taken::words(r.response, r.captain, level)
+        ));
     }
     if rules::is_star(w, i) {
         s.narrate("He's one of your best players; the room and the town are watching what you do.");
@@ -824,6 +837,9 @@ fn court_open(w: &mut World, s: &mut Scene, i: usize, team: Team, c: &super::cou
         Some((Response::Wait, _)) | None => "He kept playing while it ran.".to_string(),
         Some((r, _)) => format!("He was {} for it.", r.words(level)),
     });
+    if ruled.as_ref().is_some_and(|r| r.captain > 0) {
+        s.narrate("You also took his captaincy over it.");
+    }
     rules::speak_first(w, s, i);
     let again = again(w, i, c.opened);
     let left = if out.guilty() { due_games(&c.what, again) - served } else { -served };
@@ -906,6 +922,17 @@ fn court_open(w: &mut World, s: &mut Scene, i: usize, team: Team, c: &super::cou
 pub(super) fn dues(w: &World, level: Level, i: usize, c: &super::courts::Case) -> (i32, i32) {
     let d = due(level, &c.what, again(w, i, c.opened));
     (d, d - (!c.guilty) as i32)
+}
+
+/// What the charge calls for from a captain, whoever rules on the games: at
+/// a club too. Nothing once the court cleared him.
+pub(super) fn captain_due(w: &World, s: &Scene) -> i32 {
+    let id = s.a as u32;
+    let Some((i, c)) = super::person(w, id).zip(case_of(w, id, Date(s.c as i32))) else { return 0 };
+    if s.b == COURT && !Outcome::of(s.f[0]).guilty() {
+        return 0;
+    }
+    games_sev(due_games(&c.what, again(w, i, c.opened)))
 }
 
 fn rule(w: &mut World, s: &mut Scene, resp: Response, staff: bool) {

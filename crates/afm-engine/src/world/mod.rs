@@ -24,6 +24,7 @@ pub mod broadcast;
 pub mod buildings;
 pub mod capital;
 pub mod career_end;
+pub(crate) mod character;
 pub mod charts;
 pub(crate) mod chemistry;
 pub(crate) mod clock;
@@ -140,7 +141,6 @@ pub(crate) mod recruit_risk;
 pub(crate) mod recruiting;
 pub(crate) mod red_flags;
 pub mod rest;
-pub mod road_marks;
 pub mod sandbox;
 pub mod scan;
 pub mod schedule;
@@ -170,6 +170,7 @@ pub mod storylines;
 pub mod systems;
 pub mod tally;
 pub mod tape;
+pub mod ten;
 pub mod times;
 pub mod town_mix;
 pub(crate) mod transfer_habit;
@@ -625,6 +626,9 @@ pub struct PersonCal {
     /// The services' running read of his upside: each new look moves it
     /// halfway toward what they saw (part B 6).
     pub service_read: crate::player::OptF64,
+    /// His semester in high school: the days of class he skipped
+    /// (`classes::school`), from his first Monday there.
+    pub hs_going: classes::school::School,
     /// Graduated at this May's commencement: the graduate-transfer choice
     /// is open (part B 36).
     pub may_graduate: bool,
@@ -1054,6 +1058,11 @@ pub struct RecruitingLog {
     pub transfer_seasons: Vec<(i32, PlayingTime, PlayingTime, Division)>,
 }
 
+/// `World::moment`: the world, the day and your edits.
+pub type DayKey = (u64, i32, u64);
+/// `World::records_key`: the world, your edits and the seasons on record.
+pub type RecordsKey = (u64, u64, u64);
+
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct World {
     pub options: WorldOptions,
@@ -1130,10 +1139,10 @@ pub struct World {
     /// (speed lane SP5, `recruiting::PaidScope`). Not saved.
     #[serde(skip)]
     pub(crate) paid_memo: recruiting::PaidMemo,
-    /// The usual man's effort by level and position, for the words your
-    /// staff and the tape use (`scouting::effort`). Not saved.
+    /// What the usual man is like by level, position and how good he is, for
+    /// the words your staff and the tape use (`scouting::usual`). Not saved.
     #[serde(skip)]
-    pub(crate) usual_effort: scouting::effort::Memo,
+    pub(crate) usual_men: scouting::usual::Memo,
     /// Trial tooling, see `WorldOptions::keep_game_log`.
     /// Trial tooling only: not saved (`save.rs`).
     #[serde(skip)]
@@ -1384,6 +1393,9 @@ pub struct World {
     /// Your career once it has started: you, your coach id, your notes.
     #[serde(default)]
     pub career: Option<seat::Career>,
+    /// What each level's coaches usually are in the ten (`ten::usual`).
+    #[serde(default)]
+    pub usual: ten::usual::Usual,
     /// Section 6's people built in the final build (lane 6): the people
     /// around a team, your meetings and talks, ties, lives, courts, staff
     /// contracts and your network (`folk`).
@@ -1592,6 +1604,21 @@ pub struct CalendarLog {
     pub hs_taken_back: u32,
     pub hs_no_contests: u32,
     pub hs_grade_outs: u32,
+    /// High schoolers and class credit (`classes::school::credit`): past
+    /// what they may miss, let off by the committee, lost credit, won some
+    /// back, sat for it, and seniors who didn't graduate with their class.
+    #[serde(default)]
+    pub hs_credit_over: u32,
+    #[serde(default)]
+    pub hs_credit_let: u32,
+    #[serde(default)]
+    pub hs_credit_lost: u32,
+    #[serde(default)]
+    pub hs_credit_back: u32,
+    #[serde(default)]
+    pub hs_credit_outs: u32,
+    #[serde(default)]
+    pub hs_not_graduated: u32,
     pub hs_homecomings: u32,
     pub hs_senior_nights: u32,
     pub hs_all_state: u32,
@@ -2177,7 +2204,7 @@ impl World {
             typed_talks: false,
             live_coaches: Default::default(),
             paid_memo: Default::default(),
-            usual_effort: Default::default(),
+            usual_men: Default::default(),
             rules: changes.rules(year),
             dates,
             prev_dates: None,
@@ -2225,6 +2252,7 @@ impl World {
             seat_minutes: Vec::new(),
             training: Default::default(),
             career: None,
+            usual: Default::default(),
             live: None,
             gameday: Default::default(),
             charts: Default::default(),
@@ -2387,12 +2415,24 @@ impl World {
         self.names_changed += 1;
     }
 
-    /// What a reading kept for the day is keyed by: the day, and how many
-    /// times you changed someone's numbers since the world began
-    /// (`people_edited`). The world's own steps only run as the day moves,
-    /// so between them only your edits change a man's numbers.
-    pub fn moment(&self) -> (i32, u64) {
-        (self.today.0, self.people_edited)
+    /// What a reading kept for the day is keyed by: which world this is (its
+    /// people list's own number, so another career or an earlier save on the
+    /// same seed never reads this one's), the day, and how many times you
+    /// changed someone's numbers since the world began (`people_edited`). The
+    /// world's own steps only run as the day moves, so between them only your
+    /// edits change a man's numbers.
+    pub fn moment(&self) -> DayKey {
+        (self.people.stamp().0, self.today.0, self.people_edited)
+    }
+
+    /// What a reading of the players' season records is kept by: this world,
+    /// your edits and how many seasons are on record. A season's row is
+    /// written at each development checkpoint, so this moves when a year's
+    /// growth lands and stands still the rest of the year. It walks every
+    /// person: look once a day (`moment`), not at every read.
+    pub fn records_key(&self) -> RecordsKey {
+        let rows = self.people.par_iter().map(|p| p.player.history.len() as u64).sum();
+        (self.people.stamp().0, self.people_edited, rows)
     }
 
     /// Memory tooling: the people list's spare capacity, then drops one
@@ -2461,7 +2501,7 @@ impl World {
     }
 
     /// A high school's team as the match engine sees it this week (trial
-    /// tooling only: `coach_check` plays your school against its peers).
+    /// tooling only: `ab_check` changes bodies on the world's own rosters).
     #[cfg(feature = "debug")]
     pub fn debug_hs_team(&self, school: usize) -> Option<crate::game::GameTeam> {
         hs_year::seat_team(self, school)
@@ -2857,7 +2897,7 @@ impl World {
     /// How sharply a high school's head coach reads where a boy fits.
     pub(crate) fn hs_eye(&self, hs: usize) -> crate::athlete::Eye {
         let school = &self.high_schools[hs];
-        let skill = school.coach.map_or(7.0, |c| self.coaches[c].ability().head_coach_value());
+        let skill = school.coach.map_or(7.0, |c| self.coaches[c].measured().head_coach_value());
         crate::athlete::Eye::coach(skill).staff(0x4853_0000 ^ school.coach.unwrap_or(hs) as u32)
     }
 
@@ -2870,6 +2910,8 @@ impl World {
         }
         for (i, p) in self.people.iter().enumerate() {
             match p.stage {
+                // A graduate in summer school before college has left the team.
+                Stage::HighSchool if self.folk.school_summers.get(&p.player.id).is_some_and(|s| s.hold.is_some()) => {}
                 Stage::HighSchool => self.high_schools[p.hs].roster.push(i),
                 Stage::College => {
                     if let Some(c) = p.college
@@ -2897,8 +2939,11 @@ impl World {
                 // A senior has one term left, and his final transcript grades
                 // it (`qualify::certify`): a year's drift after he signed put
                 // men who had just met the NCAA's line back under it.
+                // What class did to them is on his transcript already.
                 if p.stage == Stage::HighSchool && p.class_of > season + 1 {
-                    p.bg.gpa = clamp(p.bg.gpa + p.gpa_trend + p.rng.normal(0.0, 0.05), 0.0, 4.0);
+                    let drift = classes::school::drift(p, season);
+                    let drift = p.rng.normal(0.0, drift);
+                    p.bg.gpa = clamp(p.bg.gpa + p.gpa_trend + drift, 0.0, 4.0);
                 }
                 let ev = background::roll_life_event(&mut p.bg, age, p.later.nil_income, &mut p.rng);
                 if ev == Some(background::LifeEvent::JobLoss) {

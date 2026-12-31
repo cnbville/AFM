@@ -81,7 +81,7 @@ fn main() {
 /// `carousel_check world`: a world file played on, then its FBS head jobs.
 fn on_file(a: &[String]) {
     let path = |i: usize| a.get(i).map(std::path::Path::new);
-    let mut w = afm_engine::save::read_world(path(0).expect("a world file")).expect("read the world");
+    let mut w = afm_engine::save::open_world(path(0).expect("a world file")).expect("read the world");
     let n = |i: usize| a.get(i).and_then(|x| x.parse::<i32>().ok());
     let days = n(1).unwrap_or(0);
     // `AFM_LUCK=k` plays the same days on other luck: every draw keyed on the
@@ -782,7 +782,7 @@ fn pools(w: &World) {
         let k = by.entry(kind).or_default();
         k.0 += 1.0;
         k.1 += co.reputation;
-        k.2 += afm_engine::debug::coach_ability(co).teaching[g as usize];
+        k.2 += afm_engine::debug::coach_teaching(co, g);
         k.3 += co.age as f64;
         k.4 += f64::from(u8::from(co.ethnicity == Ethnicity::Black));
     }

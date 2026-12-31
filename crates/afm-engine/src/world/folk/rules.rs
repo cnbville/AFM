@@ -15,12 +15,14 @@
 //! when needed, never stored. Sizes no source publishes are Claude's picks
 //! (proposed, not confirmed).
 
+use super::captain::taken;
 use super::scene::{self, Kind, Pick, Scene, Who};
 use super::talks::{self, Reason};
 use super::{Team, offfield, player_link};
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::player::{PlayingTime, Trait};
 use crate::same::Same;
+use crate::training::attend::rule;
 use crate::world::classes::heed;
 use crate::world::storylines::decided::{self, Why};
 use crate::world::{Person, Stage, World};
@@ -42,10 +44,14 @@ pub enum RuleKind {
     /// clears him at the weekly grade check (`grades_rule`). A policy, not
     /// a rule a player breaks.
     Grades,
+    /// Lifts he has to be at. Broken only by his attendance record
+    /// (`training::attend::rule`), never by a roll. Last, since open cases
+    /// and scenes keep a rule by its place here.
+    Lifts,
 }
 
 impl RuleKind {
-    pub const ALL: [RuleKind; 11] = [
+    pub const ALL: [RuleKind; 12] = [
         RuleKind::Curfew,
         RuleKind::OnTime,
         RuleKind::Class,
@@ -57,6 +63,7 @@ impl RuleKind {
         RuleKind::DrugTests,
         RuleKind::Conduct,
         RuleKind::Grades,
+        RuleKind::Lifts,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -71,12 +78,13 @@ impl RuleKind {
             RuleKind::DrugTests => "Team drug testing",
             RuleKind::Conduct => "Conduct away from the facility",
             RuleKind::Grades => "Grades and practice",
+            RuleKind::Lifts => "Showing up to lifts",
         }
     }
     pub fn about(self) -> &'static str {
         match self {
             RuleKind::Curfew => "In the hotel or at home by a set hour the night before games, and in camp.",
-            RuleKind::OnTime => "Meetings, lifts, treatment and the bus. Five minutes early is on time.",
+            RuleKind::OnTime => "Meetings, treatment and the bus. Five minutes early is on time.",
             RuleKind::Class => "Class checkers in the back row. Miss one, run in the morning.",
             RuleKind::StudyHall => "Required hours for freshmen and anyone under the line.",
             RuleKind::Weight => "Weigh-ins against the target the strength staff set.",
@@ -87,6 +95,9 @@ impl RuleKind {
             RuleKind::Conduct => "Bars, parties, the people they run with. The rule behind every other rule.",
             RuleKind::Grades => {
                 "Behind in class, he sits practice until academic support clears him at the weekly grade check. The time goes to class and tutoring."
+            }
+            RuleKind::Lifts => {
+                "The strength staff takes the roll. Strict brings you a man's second skipped lift in four weeks, firm his third, lenient his fourth, and one sooner (never his first) if you answered him for it lately. Sick, excused and voluntary lifts never count."
             }
         }
     }
@@ -103,6 +114,7 @@ impl RuleKind {
             RuleKind::DrugTests => "drugs",
             RuleKind::Conduct => "conduct",
             RuleKind::Grades => "grades",
+            RuleKind::Lifts => "lifts",
         }
     }
     pub fn from_key(k: &str) -> Option<RuleKind> {
@@ -121,6 +133,11 @@ impl RuleKind {
     /// grade check runs, never a break (TD13).
     pub fn broken(self) -> bool {
         self != RuleKind::Grades
+    }
+    /// Whether a break of it comes from the weekly roll on his makeup
+    /// (`which`): a skipped lift comes from who was there.
+    fn rolled(self) -> bool {
+        self.broken() && self != RuleKind::Lifts
     }
     /// Class and study hall: what he does about it is on his attendance
     /// record (`world::classes`).
@@ -150,6 +167,7 @@ impl RuleKind {
             RuleKind::DrugTests => "failed the team's drug test",
             RuleKind::Conduct => "was at a party the police broke up",
             RuleKind::Grades => "is behind in class",
+            RuleKind::Lifts => "skipped a lift with no excuse",
         }
     }
 
@@ -170,6 +188,7 @@ impl RuleKind {
             RuleKind::DrugTests => "You failed the team's drug test",
             RuleKind::Conduct => "You were at a party the police broke up",
             RuleKind::Grades => "You're behind in class",
+            RuleKind::Lifts => "You skipped a lift and had no excuse for it",
         }
     }
 }
@@ -249,6 +268,10 @@ pub struct Ruling {
     /// (`Response::Reinstate`).
     #[serde(default)]
     pub held: u8,
+    /// His captaincy on top of it: 0 none, 1 for a game, 2 for the season
+    /// (`captain::taken`).
+    #[serde(default)]
+    pub captain: u8,
 }
 
 /// What an answer of yours was over (`Rulebook::answers`).
@@ -270,6 +293,15 @@ pub struct Answer<'a> {
     pub response: Response,
     pub star: bool,
     pub over: Broke<'a>,
+    /// His captaincy on top of it (`Ruling::captain`).
+    pub captain: u8,
+}
+
+impl Answer<'_> {
+    /// What you ruled, in words.
+    pub fn words(&self, level: Level) -> String {
+        taken::words(self.response, self.captain, level)
+    }
 }
 
 /// A violation waiting on your answer.
@@ -315,6 +347,10 @@ pub struct Rulebook {
     /// What tutoring has added to each held man's grades this term (the
     /// term's key and the lift), so it stops at `grades_rule::TERM_TOP`.
     pub tutored: Vec<(u32, (i32, u8), f64)>,
+    /// The rule on lifts has its own line in this book. A book from before
+    /// 2026-12-30 had them under being on time and gets one as strict as
+    /// that (`after_load`).
+    pub lifts: bool,
 }
 
 impl Rulebook {
@@ -330,6 +366,7 @@ impl Rulebook {
             self.rules.push((k, strict.min(3)));
         }
         self.set = true;
+        self.lifts |= k == RuleKind::Lifts;
     }
     pub fn strict(&self, k: RuleKind) -> u8 {
         self.rules.iter().find(|x| x.0 == k).map_or(0, |x| x.1)
@@ -353,6 +390,7 @@ impl Rulebook {
             response: r.response,
             star: r.star,
             over: Broke::Rule { kind: r.kind, held: r.held },
+            captain: r.captain,
         });
         let arrests = self.arrests.iter().filter(|r| who(r.id)).map(|r| Answer {
             date: r.date,
@@ -360,23 +398,27 @@ impl Rulebook {
             response: r.response,
             star: r.star,
             over: Broke::Arrest { charge: &r.charge, case: r.case, court: r.court, held: r.held },
+            captain: r.captain,
         });
         let mut v: Vec<Answer> = rules.chain(arrests).collect();
         v.sort_by_key(|x| x.date);
         v
     }
     /// The whole book's weight: number of rules times strictness (the
-    /// rules a player can break).
+    /// rules a player can break). Lifts were part of being on time, so their
+    /// own line adds nothing.
     pub fn load(&self) -> f32 {
-        self.rules.iter().filter(|x| x.0.broken()).map(|x| x.1 as f32).sum()
+        self.rules.iter().filter(|x| x.0.rolled()).map(|x| x.1 as f32).sum()
     }
 }
 
 /// The standard book a new head coach walks in with, by level (the common
 /// real set at firm strictness).
 pub fn standard(level: Level) -> Rulebook {
-    let mut b = Rulebook { rituals: 1, ..Default::default() };
-    for k in [RuleKind::Curfew, RuleKind::OnTime, RuleKind::Weight, RuleKind::Conduct, RuleKind::Phones] {
+    let mut b = Rulebook { rituals: 1, lifts: true, ..Default::default() };
+    for k in
+        [RuleKind::Curfew, RuleKind::OnTime, RuleKind::Weight, RuleKind::Conduct, RuleKind::Phones, RuleKind::Lifts]
+    {
         b.add(k, 2);
     }
     if level != Level::Nfl {
@@ -393,7 +435,7 @@ pub fn standard(level: Level) -> Rulebook {
 /// rules and how strict; structure in his style adds more.
 pub fn ai_book(w: &World, coach: usize, level: Level) -> Rulebook {
     let co = &w.coaches[coach];
-    let d = co.ability().discipline;
+    let d = co.measured().discipline;
     let strict = if d >= 14.0 {
         3
     } else if d >= 9.0 {
@@ -405,6 +447,7 @@ pub fn ai_book(w: &World, coach: usize, level: Level) -> Rulebook {
     for (k, need) in [
         (RuleKind::OnTime, 0.0),
         (RuleKind::Curfew, 4.0),
+        (RuleKind::Lifts, 4.0),
         (RuleKind::Conduct, 6.0),
         (RuleKind::Class, 6.0),
         (RuleKind::Weight, 8.0),
@@ -421,6 +464,36 @@ pub fn ai_book(w: &World, coach: usize, level: Level) -> Rulebook {
     b
 }
 
+/// The rules team `t` plays by and its head coach: yours your book, every
+/// other team's its head coach's (`ai_book`), the standard one with nobody
+/// in the job. Only the rules, none of what you ruled.
+pub(crate) fn book_of(w: &World, t: Team) -> (Rulebook, Option<usize>) {
+    let coach = t.head_coach(w).filter(|&c| c < w.coaches.len());
+    let (level, yours) = (t.level(), &w.folk.rules);
+    let run = Team::run(w) == Some(t);
+    let book = match coach {
+        _ if run && (yours.set || !yours.rules.is_empty()) => {
+            Rulebook { rules: yours.rules.clone(), set: yours.set, lifts: yours.lifts, ..Default::default() }
+        }
+        Some(c) if !run => ai_book(w, c, level),
+        _ => standard(level),
+    };
+    (book, coach)
+}
+
+/// A book from before lifts had their own rule: as strict on them as on
+/// being on time, whose line named them.
+pub(crate) fn after_load(w: &mut World) {
+    let b = &mut w.folk.rules;
+    if !b.lifts && !b.rules.is_empty() {
+        let strict = b.strict(RuleKind::OnTime);
+        if strict > 0 {
+            b.add(RuleKind::Lifts, strict);
+        }
+        b.lifts = true;
+    }
+}
+
 /// The CBA's fine for small offenses in a league year (Article 42: 2025's
 /// $3,089 for being late or missing curfew, rising about 3% a year; before
 /// the 2011 CBA the schedule was about $1,700).
@@ -429,6 +502,9 @@ pub fn nfl_fine(year: i32, kind: RuleKind) -> f64 {
     let k = match kind {
         RuleKind::Weight => 822.0 / 3089.0 * 3.0,
         RuleKind::Conduct => 4.0,
+        // A missed workout, not a late one: $14,650 against $2,745 on the
+        // 2020 schedule.
+        RuleKind::Lifts => 14650.0 / 2745.0,
         _ => 1.0,
     };
     (base * k).max(1200.0).round()
@@ -544,21 +620,37 @@ fn ai_week(w: &mut World, d: Date) {
     // team order as before.
     use rayon::prelude::*;
     let world: &World = w;
-    let acts: Vec<(Team, usize, RuleKind, Response)> =
+    let mut acts: Vec<(Team, usize, RuleKind, Response)> =
         teams.par_iter().with_min_len(16).flat_map_iter(|&t| team_week(world, t, d, seat, year)).collect();
+    // Skipped lifts, all year round: the winter's and the summer's count as
+    // much as the season's.
+    acts.extend(
+        rule::reported(world, d)
+            .into_iter()
+            .filter(|x| Some(x.1) != seat && !dismissed(world, world.people[x.0].player.id, d))
+            .map(|(i, t, _)| (t, i, RuleKind::Lifts, ai_answer(world, t, i, RuleKind::Lifts, year))),
+    );
     for (t, i, kind, resp) in acts {
         let id = w.people[i].player.id;
         let level = t.level();
-        let e = w.folk.ai_priors.entry(id).or_insert((0, year));
-        e.0 = if e.1 >= year - 1 { e.0.saturating_add(1) } else { 1 };
-        e.1 = year;
+        // Lifts keep their own count (`rule::answers`), so they make no
+        // other break's answer harder.
+        if kind != RuleKind::Lifts {
+            let e = w.folk.ai_priors.entry(id).or_insert((0, year));
+            e.0 = if e.1 >= year - 1 { e.0.saturating_add(1) } else { 1 };
+            e.1 = year;
+        }
         let p = &mut w.people[i];
         p.mood = (p.mood - 0.05 * resp.severity() as f32 / 3.0).max(-1.0);
         if kind.school()
-            && level == Level::College
             && let Some(c) = t.head_coach(w)
         {
             heed::told(w, id, resp.severity(), c);
+        }
+        if kind == RuleKind::Lifts
+            && let Some(c) = t.head_coach(w)
+        {
+            rule::told(w, id, resp.severity(), c);
         }
         let mut until = None;
         match resp {
@@ -601,6 +693,10 @@ fn ai_week(w: &mut World, d: Date) {
                 format!("{words} again at {age} for a violation of team rules ({kind}).")
             });
         }
+        // A captain may lose that too.
+        if resp != Response::Dismiss {
+            taken::ai(w, t, i, resp.severity() as i32, false);
+        }
     }
     // Old records fade: a break two seasons back no longer counts.
     if d.weekday() == Weekday::Mon && w.folk.ai_priors.len() > 4096 {
@@ -622,11 +718,11 @@ fn team_week(w: &World, t: Team, d: Date, seat: Option<Team>, year: i32) -> Vec<
     let level = t.level();
     let coach = t.head_coach(w).filter(|&c| c < w.coaches.len());
     let book = coach.map_or_else(|| standard(level), |c| ai_book(w, c, level));
-    let kinds: Vec<(RuleKind, u8)> = book.rules.iter().copied().filter(|x| x.0.at(level) && x.0.broken()).collect();
+    let kinds: Vec<(RuleKind, u8)> = book.rules.iter().copied().filter(|x| x.0.at(level) && x.0.rolled()).collect();
     if kinds.is_empty() {
         return acts;
     }
-    let disc = coach.map_or(10.0, |c| w.coaches[c].ability().discipline);
+    let disc = coach.map_or(10.0, |c| w.coaches[c].measured().discipline);
     let see = (0.45 + 0.025 * disc as f32).clamp(0.4, 0.95);
     let room = talks::team_mood(w, t);
     let base = rules_base(level);
@@ -643,39 +739,73 @@ fn team_week(w: &World, t: Team, d: Date, seat: Option<Team>, year: i32) -> Vec<
         }
         let u = super::roll(w, 0xA17F ^ d.0 as u64, id as u64) as f32;
         let Some(kind) = which(&w.people[i], level, &kinds, d, u) else { continue };
-        let prior = w.folk.ai_priors.get(&id).filter(|x| x.1 >= year - 1).map_or(0, |x| x.0);
-        let shift = if disc >= 14.0 {
-            1
-        } else if disc <= 6.0 {
-            -1
-        } else {
-            0
-        };
-        let soft = (disc < 12.0 && is_star(w, i)) as i32;
-        let sev = (kind.weight() as i32 + prior.min(3) as i32 - 1 + shift - soft).clamp(0, 6);
-        let resp = match sev {
-            0 => Response::Talk,
-            1 if level == Level::Nfl => Response::Fine,
-            1 => Response::Running,
-            2 => Response::BenchStart,
-            3 => Response::BenchGame,
-            4 => Response::Suspend(1),
-            5 => Response::Suspend(2),
-            // Released only for conduct or drugs; otherwise the longest
-            // suspension.
-            _ if level == Level::Nfl && !matches!(kind, RuleKind::Conduct | RuleKind::DrugTests) => {
-                Response::Suspend(3)
-            }
-            _ => Response::Dismiss,
-        };
-        acts.push((t, i, kind, resp));
+        acts.push((t, i, kind, ai_answer(w, t, i, kind, year)));
     }
     acts
 }
 
+/// How an AI head coach answers a break: the fair line for the offense and
+/// his record, a notch harder for a strict coach and softer for a loose
+/// one, and a loose coach goes easier on a star. For a skipped lift his
+/// record is the times he has answered for lifts.
+fn ai_answer(w: &World, t: Team, i: usize, kind: RuleKind, year: i32) -> Response {
+    let level = t.level();
+    let disc = t.head_coach(w).and_then(|c| w.coaches.get(c)).map_or(10.0, |c| c.measured().discipline);
+    let id = w.people[i].player.id;
+    let prior = match kind {
+        RuleKind::Lifts => rule::answers(w, id),
+        _ => w.folk.ai_priors.get(&id).filter(|x| x.1 >= year - 1).map_or(0, |x| x.0),
+    };
+    let shift = if disc >= 14.0 {
+        1
+    } else if disc <= 6.0 {
+        -1
+    } else {
+        0
+    };
+    let soft = (disc < 12.0 && is_star(w, i)) as i32;
+    let sev = (kind.weight() as i32 + prior.min(3) as i32 - 1 + shift - soft).clamp(0, 6);
+    let resp = match sev {
+        0 => Response::Talk,
+        1 if level == Level::Nfl => Response::Fine,
+        1 => Response::Running,
+        2 => Response::BenchStart,
+        3 => Response::BenchGame,
+        4 => Response::Suspend(1),
+        5 => Response::Suspend(2),
+        // Released only for conduct or drugs; otherwise the longest
+        // suspension.
+        _ if level == Level::Nfl && !matches!(kind, RuleKind::Conduct | RuleKind::DrugTests) => Response::Suspend(3),
+        _ => Response::Dismiss,
+    };
+    in_season(w, t, kind, resp)
+}
+
+/// A lift skipped in the winter is run off in the winter: with no game near
+/// there is no start or game to take from him. A man who keeps at it is
+/// suspended whatever the season.
+fn in_season(w: &World, t: Team, kind: RuleKind, resp: Response) -> Response {
+    match resp {
+        Response::BenchStart | Response::BenchGame
+            if kind == RuleKind::Lifts && t.level() != Level::Nfl && !offfield::near(w, t) =>
+        {
+            Response::Running
+        }
+        x => x,
+    }
+}
+
+/// What your staff's standard is for a break of `kind` by a man with
+/// `prior` breaks on record.
+pub(crate) fn staff_standard(w: &World, team: Option<Team>, kind: RuleKind, prior: u8) -> Response {
+    let level = team.map_or(Level::College, |t| t.level());
+    let resp = staff_response(w.folk.rules.strict(kind) + prior, level);
+    team.map_or(resp, |t| in_season(w, t, kind, resp))
+}
+
 /// Which rule a man broke in the week before Monday `d`: by how strict the
-/// book is on each (strict rules catch more). In college class and study
-/// hall come from his attendance record (`world::classes`): only a man who
+/// book is on each (strict rules catch more). Class and study hall come
+/// from his attendance record (`world::classes`): only a man who
 /// skipped them broke those, the more the likelier. None when nothing in the
 /// book fits him.
 pub(crate) fn which(p: &Person, level: Level, kinds: &[(RuleKind, u8)], d: Date, u: f32) -> Option<RuleKind> {
@@ -683,8 +813,8 @@ pub(crate) fn which(p: &Person, level: Level, kinds: &[(RuleKind, u8)], d: Date,
     let weight = |&(k, s): &(RuleKind, u8)| {
         f32::from(s)
             * match k {
-                RuleKind::Class if level == Level::College => class as f32,
-                RuleKind::StudyHall if level == Level::College => hall as f32,
+                RuleKind::Class if level != Level::Nfl => class as f32,
+                RuleKind::StudyHall if level != Level::Nfl => hall as f32,
                 _ => 1.0,
             }
     };
@@ -756,7 +886,7 @@ pub(crate) fn keep(w: &mut World, r: Ruling) {
 }
 
 /// A break your staff saw waits for your ruling, in your office.
-pub(crate) fn file_case(w: &mut World, team: Team, i: usize, kind: RuleKind, d: Date) {
+pub(crate) fn file_case(w: &mut World, team: Team, i: usize, kind: RuleKind, d: Date) -> u32 {
     let id = w.people[i].player.id;
     let prior = breaks(w, id);
     let name = w.people[i].name.clone();
@@ -769,6 +899,53 @@ pub(crate) fn file_case(w: &mut World, team: Team, i: usize, kind: RuleKind, d: 
     s.place = "Your office".into();
     let sid = scene::add(w, s);
     w.folk.cases.push(Violation { id, kind, date: d, scene: sid, prior });
+    sid
+}
+
+/// The most cases your staff has waiting on you before it stops bringing
+/// new ones.
+const OPEN_CASES: usize = 3;
+
+/// The men whose skipped lifts reach you this Monday, by how strict your
+/// rule is (`training::attend::rule`), all year round.
+fn your_lifts(w: &mut World, team: Team, d: Date) {
+    for (i, t, _) in rule::reported(w, d) {
+        let id = w.people[i].player.id;
+        if w.folk.cases.len() >= OPEN_CASES {
+            break;
+        }
+        if t == team && !dismissed(w, id, d) && w.folk.cases.iter().all(|v| v.id != id) {
+            file_case(w, team, i, RuleKind::Lifts, d);
+        }
+    }
+}
+
+/// Whether you can take a man's skipped lift up under your team rules on
+/// your own, before your staff would bring it to you: your team, a rule on
+/// lifts in your book, a lift he skipped with no excuse and hasn't answered
+/// for, and no case of his open.
+pub fn can_take_up(w: &World, id: u32) -> Result<(Team, usize), String> {
+    let team = Team::to_run(w, "The team's rules")?;
+    let i = super::person(w, id)
+        .filter(|&i| team.roster(w).contains(&i) && !dismissed(w, id, w.today))
+        .ok_or("He isn't on your team.")?;
+    if w.folk.rules.strict(RuleKind::Lifts) == 0 {
+        return Err("Your rulebook has no rule on lifts.".into());
+    }
+    if w.folk.cases.iter().any(|v| v.id == id) {
+        return Err("He already has a case waiting on your ruling.".into());
+    }
+    if !rule::unanswered(w, id) {
+        return Err("He has no skipped lift left to answer for.".into());
+    }
+    Ok((team, i))
+}
+
+/// Takes it up: his discipline meeting, in your office.
+pub fn take_up(w: &mut World, id: u32) -> Result<u32, String> {
+    let (team, i) = can_take_up(w, id)?;
+    let d = w.today;
+    Ok(file_case(w, team, i, RuleKind::Lifts, d))
 }
 
 /// Weekly: your players break your rules, and your staff sees some of them.
@@ -778,6 +955,8 @@ fn your_week(w: &mut World, d: Date) {
     if !w.folk.rules.set && w.folk.rules.rules.is_empty() {
         w.folk.rules = Rulebook { council: std::mem::take(&mut w.folk.rules.council), ..standard(level) };
     }
+    stranded(w, team, d);
+    your_lifts(w, team, d);
     if !rules_season(w, level, d) {
         return;
     }
@@ -790,11 +969,9 @@ fn your_week(w: &mut World, d: Date) {
     // How much your staff sees (topic 8): your discipline and the position
     // coaches' relationships.
     let you =
-        w.career.as_ref().map(|c| c.coach).and_then(|c| w.coaches.get(c)).map_or(10.0, |c| c.ability().discipline);
+        w.career.as_ref().map(|c| c.coach).and_then(|c| w.coaches.get(c)).map_or(10.0, |c| c.measured().discipline);
     let see = (0.45 + 0.025 * you as f32).clamp(0.4, 0.95);
-    stranded(w, team, d);
-    let open = w.folk.cases.len();
-    if open >= 3 {
+    if w.folk.cases.len() >= OPEN_CASES {
         return;
     }
     for i in roster {
@@ -807,7 +984,7 @@ fn your_week(w: &mut World, d: Date) {
             continue;
         }
         // Which rule: weighted by the book (strict rules catch more).
-        let kinds: Vec<(RuleKind, u8)> = book.rules.iter().copied().filter(|x| x.0.at(level) && x.0.broken()).collect();
+        let kinds: Vec<(RuleKind, u8)> = book.rules.iter().copied().filter(|x| x.0.at(level) && x.0.rolled()).collect();
         let u = super::roll(w, 0x7B1F ^ d.0 as u64, id as u64) as f32;
         let Some(kind) = which(&w.people[i], level, &kinds, d, u) else { continue };
         let seen = super::roll(w, 0x7B20 ^ d.0 as u64, id as u64) as f32 <= see;
@@ -818,7 +995,7 @@ fn your_week(w: &mut World, d: Date) {
             continue;
         }
         file_case(w, team, i, kind, d);
-        if w.folk.cases.len() >= 3 {
+        if w.folk.cases.len() >= OPEN_CASES {
             break;
         }
     }
@@ -857,11 +1034,16 @@ fn violation_open(w: &mut World, s: &mut Scene) {
     s.who.push(Who::Player(id));
     let p = &w.people[i];
     let star = is_star(w, i);
+    // A skipped lift by the record: which one, and how many it makes.
+    let lift = (kind == RuleKind::Lifts).then(|| rule::words(w, id, s.date)).flatten();
     s.narrate(format!(
         "Your staff tells you {} {}. {}",
         player_link(w, i),
-        kind.what(level),
+        lift.as_deref().unwrap_or(kind.what(level)),
         match s.c {
+            0 if lift.is_some() => "He hasn't been in your office for a broken rule before.".to_string(),
+            1 if lift.is_some() => "He has been in your office for a broken rule once before.".to_string(),
+            n if lift.is_some() => format!("He has been in your office for a broken rule {n} times before."),
             0 => "It's the first time.".to_string(),
             1 => "It's the second time this year.".to_string(),
             n => format!("It's the {} time.", ordinal(n as usize + 1)),
@@ -874,7 +1056,10 @@ fn violation_open(w: &mut World, s: &mut Scene) {
     };
     if let Some(r) = w.folk.rules.rulings.iter().rev().find(before) {
         let who = super::person(w, r.id).map_or_else(|| "a player".into(), |j| player_link(w, j));
-        s.narrate(format!("Last time someone broke it, {who} got {}. The room remembers.", r.response.words(level)));
+        s.narrate(format!(
+            "Last time someone broke it, {who} got {}. The room remembers.",
+            taken::words(r.response, r.captain, level)
+        ));
     }
     if star {
         s.narrate(format!(
@@ -886,7 +1071,7 @@ fn violation_open(w: &mut World, s: &mut Scene) {
     // Your own book's standard, as your staff would rule it (what handing
     // it to them does).
     let prior = s.c.max(0) as u8;
-    let standard = staff_response(w.folk.rules.strict(kind) + prior, level);
+    let standard = staff_standard(w, s.team, kind, prior);
     s.narrate(format!("Your staff's standard for it: {}.", standard.words(level)));
     // He speaks before you rule (talk facts lane L8): he explains, plays
     // it down, denies it or owns it.
@@ -1023,6 +1208,11 @@ pub(crate) fn speak_first(w: &mut World, s: &mut Scene, i: usize) {
     let st = tp::stance(w, i, &pt, s.id as u64 ^ 0x5EA4);
     let mut f = tp::point_facts(&talks::player_facts(w, i), &pt, Some(st));
     tp::conduct(&sheet, Some(&pt), Some(st), &mut f);
+    let id = w.people[i].player.id;
+    let lift = kind == K::RuleBreak && w.folk.cases.iter().any(|v| v.id == id && v.kind == RuleKind::Lifts);
+    if lift {
+        f = f.with("lift", "yes");
+    }
     let spk = super::voice::Speaker::player(w, i);
     let key = match (arrest, court) {
         (true, _) => format!("talk.point.open.arrest.{}", st.key()),
@@ -1036,7 +1226,7 @@ pub(crate) fn speak_first(w: &mut World, s: &mut Scene, i: usize) {
         (false, _) => line,
         (true, true) if tp::did(&pt) => "It's done, Coach. I'll take whatever comes with the team.".to_string(),
         (true, true) => "It's over, Coach. I just want to get back to football.".to_string(),
-        (true, false) => speak_fallback(st, arrest).to_string(),
+        (true, false) => speak_fallback(st, arrest, lift).to_string(),
     };
     let tell = tp::stance_tell(&pt, st, talks::sharpness(w));
     let name = w.people[i].name.clone();
@@ -1050,10 +1240,11 @@ pub(crate) fn speak_first(w: &mut World, s: &mut Scene, i: usize) {
 
 /// His words when the bank has none his voice can say: nothing in them
 /// denies or admits anything outright.
-fn speak_fallback(st: super::talk_points::Stance, arrest: bool) -> &'static str {
+fn speak_fallback(st: super::talk_points::Stance, arrest: bool, lift: bool) -> &'static str {
     use super::talk_points::Stance as S;
     match (st, arrest) {
         (S::Owns, _) => "I'm not going to make excuses, Coach. Whatever you decide, I'll take it.",
+        (S::PlaysDown, false) if lift => "Coach, it was a lift. I'll make it up.",
         (S::PlaysDown, false) => "Coach, it was a few minutes. It's not a big deal.",
         (S::PlaysDown, true) => "It's not as big as it sounds, Coach. It'll get handled.",
         (S::Denies, false) => "That's not how it went, Coach.",
@@ -1159,7 +1350,7 @@ pub(crate) fn uneven(w: &World, over: &Over, id: u32, star: bool, sev: i32) -> i
                         back.retain(|&x| x != r.id);
                         None
                     }
-                    x => Some((r.star, x.severity() as i32)),
+                    x => Some((r.star, taken::with(r.captain, x.severity() as i32))),
                 })
                 .collect()
         }
@@ -1181,7 +1372,7 @@ pub(crate) fn uneven(w: &World, over: &Over, id: u32, star: bool, sev: i32) -> i
                 .map(|r| {
                     let was = match r.response {
                         Response::Reinstate => super::arrests::games_sev(r.held as i32),
-                        x => x.severity() as i32,
+                        x => taken::with(r.captain, x.severity() as i32),
                     };
                     (r.star, was)
                 })
@@ -1233,11 +1424,15 @@ pub(crate) fn carry_out(
         Over::Arrest { held, .. } => *held,
         Over::Rule(..) => 0,
     };
-    let sev = if held > 0 && resp != Response::Dismiss && resp != Response::Indefinite {
+    let sat = if held > 0 && resp != Response::Dismiss && resp != Response::Indefinite {
         (resp.severity() as i32).max(super::arrests::games_sev(held as i32))
     } else {
         resp.severity() as i32
     };
+    // His captaincy, when the ruling takes it too.
+    let captain = taken::pending(w, s, i, resp);
+    let sev = taken::with(captain, sat);
+    let (due, his_due) = taken::dues(w, s, captain, due, his_due);
     // Fair: severity near what the offense and his record call for.
     let gap = sev - his_due;
     let room_gap = sev - due;
@@ -1254,7 +1449,7 @@ pub(crate) fn carry_out(
     let pp = &mut w.people[i];
     pp.trust = (pp.trust + dt).clamp(0.0, 1.0);
     if matches!(over, Over::Rule(..)) {
-        crate::training::lived::ruled(&mut pp.player, resp.severity());
+        crate::training::lived::ruled(&mut pp.player, taken::with(captain, resp.severity() as i32) as u8);
     }
     talks::mood_event(w, id, Reason::Discipline, dm);
     // You stood by him with a fair punishment: the bond's hard moment
@@ -1298,7 +1493,7 @@ pub(crate) fn carry_out(
         w.folk.mine.hard = (w.folk.mine.hard + 0.04 * (sev - 2) as f32).clamp(-1.0, 1.0);
     }
     // An arrest you sat him for is on his season, where scouts read it.
-    if matches!(over, Over::Arrest { .. }) && (3..6).contains(&sev) && level != Level::Nfl {
+    if matches!(over, Over::Arrest { .. }) && (3..6).contains(&sat) && level != Level::Nfl {
         offfield::mark(w, i, crate::player::DevelopmentEvent::Suspended);
     }
     let reason = match over {
@@ -1396,14 +1591,20 @@ pub(crate) fn carry_out(
     match over {
         Over::Rule(kind, _) => {
             let (date, kind) = (w.today, *kind);
-            // Back to class, as far as he listens (`classes::heed`).
+            // Back to class or to the lifts, as far as he listens
+            // (`classes::heed`): his captaincy is more than a talk.
+            let hard = taken::with(captain, resp.severity() as i32) as u8;
             if kind.school()
-                && level == Level::College
                 && let Some(by) = ruler
             {
-                heed::told(w, id, resp.severity(), by);
+                heed::told(w, id, hard, by);
             }
-            keep(w, Ruling { date, id, kind, response: resp, star, held: 0 });
+            if kind == RuleKind::Lifts
+                && let Some(by) = ruler
+            {
+                rule::told(w, id, hard, by);
+            }
+            keep(w, Ruling { date, id, kind, response: resp, star, held: 0, captain });
         }
         Over::Arrest { charge, case, court, held } => {
             super::arrests::keep(
@@ -1417,13 +1618,14 @@ pub(crate) fn carry_out(
                     star,
                     court: *court,
                     held: *held,
+                    captain,
                 },
             );
         }
     }
     w.folk.cases.retain(|v| v.id != id || v.scene != s.id);
     let yours = Team::run(w).is_some();
-    let words = resp.words(level);
+    let words = taken::words(resp, captain, level);
     s.outcome.push(format!(
         "{name}: {words}{extra}{}.{}",
         match (staff, yours) {
@@ -1437,10 +1639,25 @@ pub(crate) fn carry_out(
             (true, false) => " The room noticed it wasn't treated the way the last one was.",
         }
     ));
+    // What he says to it is about what hurts most.
+    let says = (captain > 0).then(|| taken::says(w, i, gap));
+    if captain > 0
+        && let Some(t) = team
+    {
+        let why = match over {
+            Over::Rule(..) => "for a violation of team rules",
+            Over::Arrest { court: false, .. } => "following his arrest",
+            Over::Arrest { court: true, .. } => "now that his case is settled",
+        };
+        let seen = taken::take(w, t, i, &taken::Take { captain, his: gap, room: room_gap, why });
+        s.outcome.extend(seen);
+    }
     let mut pen = scene::pen(w, s, 3);
     let spk = super::voice::Speaker::player(w, i);
     let f = super::voice::Facts::new().with("coach", format!("Coach {}", scene::your_last(w)));
-    let key = if gap > 1 {
+    let key = if let Some((key, _)) = says {
+        key
+    } else if gap > 1 {
         "rules.react.harsh"
     } else if gap < -1 {
         "rules.react.soft"
@@ -1453,7 +1670,12 @@ pub(crate) fn carry_out(
         s.them(
             &name,
             if line.is_empty() {
-                (if gap > 1 { "That's a lot for what I did, Coach." } else { "Understood, Coach." }).to_string()
+                match says {
+                    Some((_, plain)) => plain,
+                    None if gap > 1 => "That's a lot for what I did, Coach.",
+                    None => "Understood, Coach.",
+                }
+                .to_string()
             } else {
                 line
             },
@@ -1462,7 +1684,7 @@ pub(crate) fn carry_out(
     }
     // A public suspension reaches the news: through his story when he has
     // one the public follows, as loud as its heat (J3), or on its own.
-    if sev >= 3 && team.is_some() && !told {
+    if sat >= 3 && team.is_some() && !told {
         let why = match over {
             Over::Rule(..) => "for a violation of team rules",
             Over::Arrest { court: false, .. } => "following his arrest",
@@ -1551,10 +1773,20 @@ pub(crate) fn open(w: &mut World, s: &mut Scene) {
         _ if s.b >= super::arrests::ARREST => super::arrests::open(w, s),
         _ => violation_open(w, s),
     }
+    if s.kind == Kind::Discipline {
+        taken::offer(w, s);
+    }
 }
 
 pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     let _ = picked;
+    let code = match s.kind {
+        Kind::Discipline => match taken::answer(w, s, code) {
+            Some(c) => c,
+            None => return,
+        },
+        _ => code,
+    };
     match s.kind {
         Kind::Ritual => ritual_answer(w, s, code),
         _ if s.b >= super::arrests::ARREST => super::arrests::answer(w, s, code),
@@ -1613,9 +1845,7 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         _ => {
             let id = s.a as u32;
             let kind = RuleKind::ALL[s.b as usize % RuleKind::ALL.len()];
-            let level = s.team.map_or(Level::College, |t| t.level());
-            let strict = w.folk.rules.strict(kind);
-            let resp = staff_response(strict + s.c.max(0) as u8, level);
+            let resp = staff_standard(w, s.team, kind, s.c.max(0) as u8);
             s.handed = Some("your staff".into());
             apply(w, s, id, kind, resp, true);
         }

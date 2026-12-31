@@ -115,7 +115,8 @@ fn every_sign_has_his_own_side_of_it() {
     ];
     causes.extend(events.map(Cause::Life));
     causes.extend(moods.map(Cause::Mood));
-    let away = [(true, true), (true, false), (false, true)].map(|(lift, room)| Miss::Away { lift, room });
+    let away = [(true, true, false), (true, false, true), (true, false, false), (false, true, true)]
+        .map(|(lift, room, excused)| Miss::Away { lift, room, excused });
     causes.extend(away.into_iter().chain([Miss::Late, Miss::Loose]).map(Cause::Skipped));
     let cuts = [Cut::Week, Cut::Both, Cut::Class, Cut::Hall];
     causes.extend(cuts.map(|c| Cause::Skipped(Miss::School(c))));
@@ -185,7 +186,7 @@ fn a_skipped_lift_is_kept_on_him_from_the_stop() {
     assert!(w.folk.checks.noticed.iter().all(|n| n.date.days_to(last) <= noticed::KEEP_DAYS), "older ones go");
     // It saves and loads, and a file from before it loads empty.
     let c = w.folk.checks.clone();
-    let back: check_in::Checks = rmp_serde::from_slice(&rmp_serde::to_vec_named(&c).unwrap()).unwrap();
+    let back: check_in::Checks = crate::save::from_bytes(&rmp_serde::to_vec_named(&c).unwrap()).unwrap();
     assert_eq!(back, c);
     let before: check_in::Checks = serde_json::from_str("{}").unwrap();
     assert!(before.noticed.is_empty());

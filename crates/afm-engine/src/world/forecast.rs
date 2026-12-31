@@ -158,10 +158,11 @@ fn coaching_now(w: &World, i: usize, kept: Option<&SeasonContext>) -> (Level, f6
             let prog = &w.programs[c];
             (super::division_level(prog.division), super::season::college_coaching(prog, &w.coaches, group))
         }
-        Some(super::folk::Team::Nfl(t)) => (Level::NFL, w.nfl.get(t).map_or(6.0, |c| c.coaching)),
+        Some(super::folk::Team::Nfl(t)) => {
+            (Level::NFL, if t < w.nfl.len() { super::staff::nfl_teaching(w, t) } else { 6.0 })
+        }
         Some(super::folk::Team::High(h)) => {
-            let s = &w.high_schools[h];
-            let teach = s.coach.map_or(7.0, |c| w.coaches[c].teaching(group));
+            let teach = super::ten::measured_head(super::coach::CoachTier::HighSchool);
             let c = match w.hs_staff_teaching(h, group) {
                 Some(staff) => 0.6 * teach + 0.4 * staff,
                 None => kept.map_or(teach, |k| k.coaching),
@@ -170,6 +171,20 @@ fn coaching_now(w: &World, i: usize, kept: Option<&SeasonContext>) -> (Level, f6
         }
         _ => (kept.map_or(Level::FBS, |k| k.level), kept.map_or(10.0, |k| k.coaching)),
     }
+}
+
+/// Your team's head coach's Player Development over the level's typical one
+/// (`ten::usual`).
+fn head_now(w: &World) -> Option<f64> {
+    use super::coach::CoachTier;
+    Some(match super::folk::Team::seat(w)? {
+        super::folk::Team::College(c) => {
+            w.usual.develops(&w.coaches, w.programs[c].head_coach, super::staff::tier_of(w.programs[c].division))
+        }
+        super::folk::Team::High(h) => w.usual.develops(&w.coaches, w.high_schools[h].coach, CoachTier::HighSchool),
+        super::folk::Team::Nfl(t) => w.usual.develops(&w.coaches, w.nfl.get(t)?.head_coach, CoachTier::Nfl),
+        _ => return None,
+    })
 }
 
 /// His mood today, as the step reads it.
@@ -245,6 +260,7 @@ pub fn inputs(
             let mut base = k.unwrap_or_else(|| SeasonContext::new(level, 10.0, role));
             base.level = level;
             base.coaching = coaching.clamp(1.0, 20.0);
+            base.head = head_now(w).unwrap_or(base.head);
             base.morale = morale_now(w, i);
             let f = focus.get(&i).copied();
             base.focus = f.map(|x| x.0);

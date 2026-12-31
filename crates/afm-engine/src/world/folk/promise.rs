@@ -617,7 +617,7 @@ pub fn trust_part(w: &World, i: usize, h: Hearer) -> f64 {
                 .unwrap_or(0.0);
             // A family that runs it reads you warier than the boy does.
             let family = if ear == Ear::Decider { -0.03 } else { 0.0 };
-            let rel = you(w).map_or(10.0, |c| w.coaches[c].ability().relationships);
+            let rel = you(w).map_or(10.0, |c| w.coaches[c].measured().relationships);
             // The trail's name is what a stranger reads; a family that
             // knows you reads you from its own memory (Ground, GR62).
             let name = crate::world::ground::stores::family_name(w, i).unwrap_or_else(|| w.folk.mine.name(Name::Trail));
@@ -1205,6 +1205,12 @@ pub(super) fn snaps_bar(t: &Terms) -> f64 {
     ROLE_SHARE.max(t.base as f64 + 0.1).min(0.6)
 }
 
+/// The touches a game a promise of more of them asks for: a quarter more
+/// than he had, and four at least.
+pub fn touches_bar(base: f32) -> u32 {
+    (1.25 * f64::from(base)).max(4.0).ceil() as u32
+}
+
 /// He got what you promised in a game: 1, half (the man ahead was hurt),
 /// or nothing.
 fn got(kind: PromiseKind, t: &Terms, g: &seen::Game) -> f64 {
@@ -1215,7 +1221,7 @@ fn got(kind: PromiseKind, t: &Terms, g: &seen::Game) -> f64 {
         }
         PromiseKind::Snaps => share >= snaps_bar(t),
         PromiseKind::Join(_) | PromiseKind::Recruit(1, _) | PromiseKind::Place(1) => share >= ROLE_SHARE,
-        PromiseKind::Touches => g.touches() as f64 >= (1.25 * t.base as f64).max(4.0),
+        PromiseKind::Touches => g.touches() >= touches_bar(t.base),
         _ => share > 0.0,
     };
     if !ok {
@@ -2207,7 +2213,7 @@ fn games_test(w: &World, p: &Promise) -> String {
             pct(ROLE_SHARE.max(p.terms.base as f64 + 0.1).min(0.6))
         ),
         PromiseKind::Touches => {
-            format!("{} touches or more (carries and targets)", (1.25 * p.terms.base as f64).max(4.0).round() as i32)
+            format!("{} touches or more (carries and targets)", touches_bar(p.terms.base))
         }
         _ => format!("a real role ({}% or more of the most snaps on his side of the ball)", pct(ROLE_SHARE)),
     };

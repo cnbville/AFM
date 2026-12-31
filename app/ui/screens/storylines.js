@@ -263,7 +263,7 @@ screens.chapters = async (a) => {
         <div class="sl-ch-cols">
           <div><span class="st-label">The beats that mattered</span>${sel.beats.map((b) => `<div class="sl-up"><span>${esc(b.d)}</span><span>${rich(b.text)}</span></div>`).join("")}<p class="sub small">In it: ${esc(sel.cast)}</p></div>
           <div class="sl-ch-side"><div><span class="st-label">What it left</span><div class="sl-lcs">${left}</div></div>
-            <div class="sl-truth"><span class="st-label">What it paid you</span>${paid}<small>Lesson points, 0.25 to 1.00 a story by its heat, go into the ratings the story tested.</small></div></div>
+            <div class="sl-truth"><span class="st-label">What it paid you</span>${paid}<small>A story you handled counts as work on the attributes it tested, more the hotter it ran.</small></div></div>
         </div>
       </section></div>`;
   }
@@ -332,7 +332,7 @@ screens.jobpick = async (a) => {
   const bars = (w) => [0, 1, 2, 3].map((i) => `<i class="${i <= w ? `w${w}` : ""}"></i>`).join("");
   const list = x.jobs.map((j, i) => `<button class="sl-jr ${i === ji ? "on" : ""}" data-act="sljob" data-i="${i}"><span><b>${esc(j.name)}</b><small>${esc(j.sub)}</small><small class="muted">${esc(j.calls)}</small></span><span class="sl-jw"><b class="w${j.w}">${esc(j.word)}</b><span class="sl-vm">${bars(j.w)}</span><small>${j.n} stor${j.n === 1 ? "y" : "ies"}</small></span></button>`).join("");
   const stories = J.stories.length
-    ? J.stories.map((s) => `<div class="sl-js"><div class="sl-line2"><b>${rich(s.q)}</b><span class="sl-num ${slHeat(s.heat)}">${s.heat}</span></div><div class="sl-line2 left"><span class="sl-chip">${esc(s.phase)}</span><span class="sl-lp">${esc(s.lesson)} lesson points · ${esc(s.tests)}</span></div><div class="sl-rd"><div><span class="st-label">The public</span><span>${rich(s.public)}</span></div><div><span class="st-label">${esc(J.boss)}</span><em>${rich(s.spin)}</em></div></div></div>`).join("")
+    ? J.stories.map((s) => `<div class="sl-js"><div class="sl-line2"><b>${rich(s.q)}</b><span class="sl-num ${slHeat(s.heat)}">${s.heat}</span></div><div class="sl-line2 left"><span class="sl-chip">${esc(s.phase)}</span><span class="sl-lp">teaches you ${esc(s.tests)}</span></div><div class="sl-rd"><div><span class="st-label">The public</span><span>${rich(s.public)}</span></div><div><span class="st-label">${esc(J.boss)}</span><em>${rich(s.spin)}</em></div></div></div>`).join("")
     : slEmpty("Nothing is being said about it: a calm job, judged as usual.");
   const terms = J.terms.map((t) => `<div class="sl-of"><span class="muted">${esc(t.k)}</span><b>${esc(t.a)}</b><span class="muted">${esc(t.b)}</span></div>`).join("");
   const act = J.offer
@@ -351,7 +351,7 @@ screens.jobpick = async (a) => {
         ${J.premium.length ? `<p class="sub small">${esc(J.premium.join(" · "))}</p>` : ""}
         <div class="sl-rws"><span class="st-label gold">If you handle it</span>
           <div class="sl-rw"><span>Reputation, if its stories end well</span><b class="${/^up to/.test(J.rep) ? "t0" : ""}">${esc(J.rep)}</b></div>
-          <div class="sl-rw"><span>Lesson points, every story, no season cap</span><b class="${/^\+/.test(J.lessons) ? "t0" : ""}">${esc(J.lessons)}</b></div>
+          <div class="sl-rw"><span>What its stories teach you</span><span>${esc(J.lessons)}</span></div>
           <div class="sl-rw"><span>Loyal ties</span><span>${esc(J.ties)}</span></div>
           <div class="sl-rw"><span>A career chapter</span><span>${esc(plainText(J.chapter))}</span></div>
           <div class="sl-rw"><span>An office keepsake</span><span>${esc(J.memento)}</span></div>

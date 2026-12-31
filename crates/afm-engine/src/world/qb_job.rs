@@ -351,10 +351,10 @@ pub(super) fn up(w: &World, t: TeamKey, i: usize) -> bool {
     }
 }
 
-/// Your own order at quarterback decides at your team, unless an interim
+/// Your own order at quarterback decides at your team, unless another man
 /// has its games.
 fn your_order(w: &World, t: TeamKey) -> Option<u32> {
-    if stories::seat_team(w) != Some(t) || w.seat_interim().is_some() {
+    if stories::seat_team(w) != Some(t) || w.seat_acting().is_some() {
         return None;
     }
     w.seat_order().iter().find(|x| x.0 == Position::QB).and_then(|x| x.1.first().copied())
@@ -473,7 +473,7 @@ pub(crate) fn after_game(w: &mut World, t: TeamKey, d: &Day) {
     };
     let (Some(old), Some(new)) = (super::folk::person(w, c.out), super::folk::person(w, c.inn)) else { return };
     let key = (w.options.seed as u64) << 32 ^ (w.today.0 as u64) ^ super::storylines::tcode(t) << 20;
-    let gm = detect::head(w, t).map_or(9.0, |c| w.coaches[c].ability().game_management);
+    let gm = detect::head(w, t).map_or(9.0, |c| w.coaches[c].measured().game_management);
     let rated = |i: usize| match t {
         TeamKey::Nfl(n) => super::pro::rated_qb(w, n as usize, i),
         _ => w.people[i].player.overall(),
@@ -520,7 +520,7 @@ fn between(w: &mut World, t: TeamKey, d: &Day) {
     let Some(lately) = w.qb_forms.of(t, id).copied() else { return };
     let form = lately.over(w.qb_forms.usual(grade(w, t)));
     let key = (w.options.seed as u64) << 32 ^ (w.today.0 as u64) ^ super::storylines::tcode(t) << 20;
-    let gm = detect::head(w, t).map_or(9.0, |c| w.coaches[c].ability().game_management);
+    let gm = detect::head(w, t).map_or(9.0, |c| w.coaches[c].measured().game_management);
     let rated = |id: u32| d.room.iter().find(|x| x.0 == id).map_or(0.0, |x| x.1);
     // The owner's favorite is safer than his rating (`pro::order_depth`).
     let pet = matches!(t, TeamKey::Nfl(n) if w.clubs[n as usize].office.owner.pet == Some(old));

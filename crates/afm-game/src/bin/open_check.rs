@@ -62,6 +62,7 @@ use std::io::Write;
 
 use afm_engine::Attr;
 use afm_engine::athlete::{Eye, fits};
+use afm_engine::lasting;
 use afm_engine::open_learning::teachable;
 use afm_engine::positions::Position;
 use afm_engine::training::hours::{self, Cause, Own};
@@ -242,7 +243,7 @@ fn pros(w: &World, f: &mut impl Write) {
         writeln!(
             f,
             "{},{},{},{},{},{drafted},{round},{pick},{},{status},{},{},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2},{:.1},{},{},\
-             {},{},{},{},{},{},{},{:.3}",
+             {},{},{},{},{},{},{},{:.3},{:.0},{},{:.2},{:.2},{:.2},{:.2}",
             w.today,
             q.id,
             q.position,
@@ -268,6 +269,12 @@ fn pros(w: &World, f: &mut impl Write) {
             s.ps_weeks,
             p.stars,
             own.map_or(0.0, |o| o.worth()),
+            q.body.weight,
+            lasting::lost_seasons(q),
+            lasting::habits(q),
+            q.longevity,
+            lasting::care(q),
+            lasting::years(q),
         )
         .unwrap();
     }
@@ -838,7 +845,8 @@ fn main() {
         writeln!(
             f,
             "date,id,pos,age,entry,drafted,round,pick,team,status,depth,accrued,overall,skills,body,prime,grade,\
-             camp,camp_snaps,unsigned,out,games,starts,off,def,st,ps_weeks,stars,hours"
+             camp,camp_snaps,unsigned,out,games,starts,off,def,st,ps_weeks,stars,hours,\
+             lbs,lost,habits,longevity,cared,lasts"
         )
         .unwrap();
     }
@@ -874,7 +882,7 @@ fn main() {
     let dir = std::env::temp_dir().join(format!("afm-open-check-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a folder");
     let mut g = Game::new(dir.clone());
-    g.world = Some(afm_game::files::read_world(world).unwrap_or_else(|e| panic!("{e}")));
+    g.world = Some(afm_engine::save::open_world(world).unwrap_or_else(|e| panic!("{e}")));
     let job = g.call("jobs", &json!({"level": "hs"})).expect("jobs")["jobs"][0]["ref"].clone();
     // Another number plays the same world on with other luck.
     let luck: u64 =

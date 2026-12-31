@@ -730,14 +730,14 @@ pub(crate) fn offer(w: &mut World, e: Employer, r: Role, prestige: f64, rank: us
     let need = || format!("they need {} and your name came up", crate::text::with_article(r.name()));
     why.push(match r {
         Role::HeadCoach => "they want your plan for the program".into(),
-        Role::PositionCoach(g) if y.teaching[g as usize] >= 13.0 => {
+        Role::PositionCoach(g) if y.development >= 13.0 => {
             let name = g.name();
             format!("they like how you teach {}{name}", if name.ends_with(" line") { "the " } else { "" })
         }
-        Role::PositionCoach(_) if y.recruiting >= 13.0 => "they want a position coach who recruits".into(),
+        Role::PositionCoach(_) if y.recruiting() >= 13.0 => "they want a position coach who recruits".into(),
         Role::PositionCoach(_) => need(),
         _ if y.scheme >= 13.0 => "they want your scheme".into(),
-        _ if y.recruiting >= 13.0 => "they want a coordinator who recruits".into(),
+        _ if y.recruiting() >= 13.0 => "they want a coordinator who recruits".into(),
         _ => need(),
     });
     if let Some((_, share)) = hazard {
@@ -1853,8 +1853,9 @@ impl World {
     /// The order the engine plays for your team: yours where your job
     /// controls it.
     pub(crate) fn seat_order(&self) -> Vec<(Position, Vec<u32>)> {
-        // The interim's games use the last staff's chart (the Jan 1 start).
-        if self.seat_interim().is_some() {
+        // The interim's games use the last staff's chart (the Jan 1 start),
+        // your acting head coach's his staff's.
+        if self.seat_acting().is_some() {
             return Vec::new();
         }
         if self.seat_head() {
@@ -1882,11 +1883,11 @@ impl World {
         // His order, then yours: how much worse your starters grade to him.
         // He goes by his own eye, not the truth (minor bug B49): each
         // player's level with his error at this group, the same all season
-        // (proposed, not confirmed: 1 point for the best teacher, 2.5 for
+        // (proposed, not confirmed: 1 point for the best eye, 2.5 for
         // an average one, 3.85 for the worst).
         let n = crate::world::folk::parts::catalogue::your_places(self, pos).starters.max(1);
         let hc = self.your_boss();
-        let eye = hc.map_or(10.0, |h| self.coaches[h].ability().teaching[Group::of(pos) as usize]);
+        let eye = hc.map_or(10.0, |h| self.coaches[h].evaluation());
         let sd = 1.0 + 0.15 * (20.0 - eye).max(0.0);
         let salt = SALT ^ 0xD1 ^ ((self.year as u64) << 20) ^ ((hc.unwrap_or(0) as u64) << 40);
         let read = |id: u32| {

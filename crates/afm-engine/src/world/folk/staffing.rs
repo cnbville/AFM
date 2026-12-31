@@ -33,6 +33,7 @@ use crate::world::coach::{Contract, Employer, Group, Job, Role};
 use crate::world::data::Division;
 use crate::world::front_office::planned;
 use crate::world::staff::deals;
+use crate::world::ten::Attr;
 
 /// An assistant's deal as worlds and saves wrote it before the one pay
 /// store (`staff::deals`, `carry_over`): read from an old file only.
@@ -542,7 +543,7 @@ pub fn fire(w: &mut World, c: usize, why: &'static str) -> String {
         _ => None,
     };
     let off = job.role.offense();
-    let rel = w.coaches[c].ability().relationships;
+    let rel = w.coaches[c].measured().relationships;
     let grew = w.coaches[c].units.iter().map(|u| u.growth_read()).sum::<f64>() / 8.0;
     let liked = (rel - 10.0) / 10.0 + 0.5 * grew;
     let roster = team.roster(w);
@@ -620,7 +621,7 @@ pub struct Candidate {
     /// For a coordinator job, your reads of his scheme and his play
     /// calling (C26).
     pub scheme: Option<(u8, u8)>,
-    pub calling: Option<(u8, u8)>,
+    pub adjustments: Option<(u8, u8)>,
     /// Your read of his potential, in words (C35).
     pub potential: String,
     /// Hours you've put into him (film and talk).
@@ -838,8 +839,8 @@ pub fn candidates(w: &World, role: Role, f: &Filter) -> Search {
                 came_up: co.came_up.name().to_string(),
                 known,
                 read: super::coach_look::read_job_in(w, &x, c, role),
-                scheme: coord.then(|| super::coach_look::read_in(w, &x, c, 8)),
-                calling: coord.then(|| super::coach_look::read_in(w, &x, c, 10)),
+                scheme: coord.then(|| super::coach_look::read_in(w, &x, c, Attr::Scheme as usize)),
+                adjustments: coord.then(|| super::coach_look::read_in(w, &x, c, Attr::Adjustments as usize)),
                 potential: super::coach_look::potential_in(w, &x, c).0,
                 hours: look.map_or(0.0, |l| l.film + l.talk),
                 asks: super::hiring::ask(w, c, role),
@@ -931,10 +932,10 @@ pub fn role_from(code: u64) -> Role {
 /// he coaches. Returns the read the interview gives (1-20).
 fn interview_read(w: &World, c: usize, role: Role) -> f32 {
     let co = &w.coaches[c];
-    let a = co.ability();
+    let a = co.measured();
     let real = match role {
-        Role::PositionCoach(g) => a.teaching[g as usize],
-        _ => 0.5 * a.scheme + 0.5 * a.teaching.iter().sum::<f64>() / 8.0,
+        Role::PositionCoach(g) => co.teaching(g),
+        _ => 0.5 * a.scheme + 0.5 * a.development,
     };
     let talker = 0.3 * (co.personality.ambition - 10.0) + 0.2 * (a.relationships - 10.0);
     (real + talker + super::roll_n(w, 0x1E7 ^ c as u64, 1) * 1.5).clamp(1.0, 20.0) as f32
@@ -944,7 +945,7 @@ fn interview_read(w: &World, c: usize, role: Role) -> f32 {
 /// still reads better than he is, except on what he wants.
 fn interview_facet(w: &World, c: usize, f: usize) -> f32 {
     let co = &w.coaches[c];
-    let a = co.ability();
+    let a = co.measured();
     let talker = if f == super::coach_look::AMBITION {
         0.0
     } else {
@@ -955,27 +956,12 @@ fn interview_facet(w: &World, c: usize, f: usize) -> f32 {
 }
 
 /// The facets each interview question reads (C25).
-fn interview_facets(code: u32, role: Role) -> Vec<usize> {
+pub fn interview_facets(code: u32) -> Vec<usize> {
+    let of = |l: &[Attr]| l.iter().map(|&a| a as usize).collect();
     match code {
-        60 => {
-            let mut v = vec![8];
-            match role {
-                Role::PositionCoach(g) => v.push(g as usize),
-                Role::OffensiveCoordinator | Role::DefensiveCoordinator => {
-                    let off = role == Role::OffensiveCoordinator;
-                    v.extend(
-                        Group::ALL
-                            .iter()
-                            .filter(|g| g.offense() == off && **g != Group::Specialists)
-                            .map(|g| *g as usize),
-                    );
-                }
-                Role::HeadCoach => {}
-            }
-            v
-        }
-        61 => vec![13, 12],
-        62 => vec![14, 15],
+        60 => of(&[Attr::Scheme, Attr::Preparation, Attr::Development]),
+        61 => of(&[Attr::Relationships, Attr::Discipline, Attr::Leadership]),
+        62 => of(&[Attr::Evaluation, Attr::Negotiation]),
         _ => vec![super::coach_look::AMBITION],
     }
 }
@@ -1030,7 +1016,7 @@ fn interview_answer(w: &mut World, s: &mut Scene, code: u32) {
     let name = w.coaches[c].name.clone();
     let read = interview_read(w, c, role);
     let co = &w.coaches[c];
-    let a = *co.ability();
+    let a = co.measured();
     let text = match code {
         60 => {
             let mut t = if read >= 13.0 {
@@ -1119,7 +1105,7 @@ fn interview_answer(w: &mut World, s: &mut Scene, code: u32) {
     let k = Pick::default();
     let _ = k;
     // Each answer reads its own ratings onto his page (C25).
-    for f in interview_facets(code, role) {
+    for f in interview_facets(code) {
         let r = interview_facet(w, c, f);
         super::coach_look::heard(w, c, f, r);
     }
@@ -1335,7 +1321,7 @@ fn proposals_week(w: &mut World, d: Date) {
         let mut best: Option<(usize, usize, usize, f64)> = None;
         for (c, role) in facts::assistants(w, team) {
             let Role::PositionCoach(g) = role else { continue };
-            let eye = w.coaches[c].ability().teaching[g as usize];
+            let eye = w.coaches[c].evaluation();
             let room: Vec<usize> =
                 roster.iter().copied().filter(|&i| Group::of(w.people[i].player.position) == g).collect();
             let Some((y, s0)) = proposals::to_start(w, &first, &room) else { continue };
@@ -1714,7 +1700,8 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
                 _ => Some(coach_key(s.a as usize)),
             };
             if let Some(k) = who {
-                w.folk.mine.nudge(k, -0.02);
+                let cost = super::calm::waiting_cost(w, 0.02);
+                w.folk.mine.nudge(k, -cost);
             }
         }
         Kind::Firing => {

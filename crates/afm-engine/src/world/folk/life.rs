@@ -24,7 +24,7 @@
 use super::persona::office::doctor;
 use super::scene::{self, Doc, DocRow, Kind, Pick, Scene, Who};
 use super::talks::{self, Reason};
-use super::{Team, coach_link, player_link};
+use super::{Team, player_link};
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::game::sim::InjuryKind;
 use crate::player::{PlayingTime, Trait};
@@ -580,7 +580,7 @@ pub(crate) fn staff_hears(w: &mut World, i: usize, e: Event, d: Date, board: &st
         return;
     }
     let Some(man) = crate::world::scouting::dept::recruiter_for(w, j, i) else { return };
-    let ear = 0.25 + 0.03 * (w.coaches[man].ability().relationships - 10.0) + if committed { 0.3 } else { 0.0 };
+    let ear = 0.25 + 0.03 * (w.coaches[man].measured().relationships - 10.0) + if committed { 0.3 } else { 0.0 };
     if super::roll(w, 0x11FD ^ d.0 as u64, id as u64) >= ear.clamp(0.05, 0.9) {
         return;
     }
@@ -959,12 +959,27 @@ pub(crate) fn rush_back(w: &mut World, team: Team, id: u32) -> (bool, String) {
     (true, format!("{name} will be back sooner than the doctors wanted. The risk is his, and yours."))
 }
 
+/// He plays through it from today, by his own word and with the medical
+/// staff's yes (`training::word::field`): free to play, on a part no
+/// further healed than it is.
+pub(crate) fn plays_through(w: &mut World, i: usize, today: Date) {
+    let id = w.people[i].player.id;
+    if let Some(c) = w.people[i].pro.as_mut() {
+        c.out_for(0);
+    }
+    for h in w.training.hurt.iter_mut().filter(|h| h.id == id && h.until > today) {
+        h.until = today;
+    }
+    w.training.others_hurt.remove(&id);
+    w.folk.rushed.push((id, today));
+}
+
 // ---------------------------------------------------------------------------
 // P4: star player power.
 
-/// A star on your team pushes for something (P4): the ball, a coordinator
-/// out, a friend kept. How hard he pushes reads his ego and his
-/// mood; how much weight it carries reads his standing.
+/// A star on your team pushes for something (P4): how he is used or his
+/// coordinator out, as `star` reads it. How hard he pushes reads his ego
+/// and his mood; how much weight it carries reads his standing.
 fn star_week(w: &mut World, d: Date) {
     let Some(team) = Team::run(w) else { return };
     if w.folk.scenes.iter().any(|s| s.kind == Kind::StarPower && s.date.days_to(d) < 45) {
@@ -1020,26 +1035,12 @@ fn star_open(w: &mut World, s: &mut Scene) {
         s.end();
         return;
     }
-    let team = s.team.unwrap_or(Team::College(0));
-    let oc = match team {
-        Team::College(p) => w.programs[p].oc,
-        Team::Nfl(t) => w.nfl[t].oc,
-        Team::Other(f) => crate::world::pro::other::slot(w, f, crate::world::coach::Role::OffensiveCoordinator),
-        Team::High(_) => None,
+    let Some(team) = s.team.or(Team::seat(w)) else {
+        s.end();
+        return;
     };
-    let (ask, line) = match s.b {
-        1 => (
-            match oc {
-                Some(c) => format!("He wants {} gone, and he says the room agrees.", coach_link(w, c)),
-                None => "He wants the offense changed, and he says the room agrees.".into(),
-            },
-            "With respect, Coach, this scheme isn't working and everybody in that room knows it.",
-        ),
-        _ => (
-            "He wants the ball more, and a say in the game plan.".into(),
-            "I'm the best player on this team. I need the ball in my hands when it matters.",
-        ),
-    };
+    let a = super::star::ask(w, team, i, s.b == 1);
+    let (ask, line) = (&a.wants, a.line);
     s.narrate(format!("{} closes the door behind him. {ask}", player_link(w, i)));
     s.them(&name, line, Some("He's said this to someone else first. You can tell.".into()));
     s.pick(
@@ -1047,14 +1048,17 @@ fn star_open(w: &mut World, s: &mut Scene) {
         "Give him what he wants",
         "Promise",
         "warm",
-        "He's happy; the room sees one rule for the star and one for everyone else.",
+        &format!(
+            "He's happy; the room sees one rule for the star and one for everyone else. {}",
+            super::star::hint(&a)
+        ),
     );
     s.pick(
         801,
         "Meet him halfway: a voice, not a veto",
         "Give something",
         "calm",
-        "Some of what he wants, on your terms. Most stars take it.",
+        "You hear him out and the call stays yours: nothing he can hold you to. Most stars take it.",
     );
     s.pick(
         802,
@@ -1076,6 +1080,8 @@ fn star_answer(w: &mut World, s: &mut Scene, code: u32) {
     let ego = w.people[i].player.personality.traits.z(Trait::Ego) as f32;
     match code {
         800 => {
+            // What he asked for, read before your yes moves anything.
+            let ask = team.filter(|_| s.b != 3).map(|t| super::star::ask(w, t, i, s.b == 1));
             talks::mood_event(w, id, Reason::Talk, 0.25);
             w.people[i].trust = (w.people[i].trust + 0.1).min(1.0);
             if let Some(t) = team {
@@ -1090,6 +1096,12 @@ fn star_answer(w: &mut World, s: &mut Scene, code: u32) {
             }
             w.folk.mine.hard = (w.folk.mine.hard - 0.1).max(-1.0);
             s.outcome.push(format!("{name} got his way. The room noticed."));
+            // He holds you to it (`star`): judged later on what you did.
+            if let Some(a) = ask
+                && let Some(k) = super::star::promised(w, id, &a)
+            {
+                s.outcome.push(super::star::outcome(w, k, &a));
+            }
         }
         801 => {
             talks::mood_event(w, id, Reason::Talk, 0.1 - 0.05 * ego.max(0.0));
@@ -1253,8 +1265,12 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         }
         Kind::StarPower => {
             s.handed = Some("nobody".into());
-            s.outcome.push("You never got back to him. He took that as an answer.".into());
-            talks::mood_event(w, s.a as u32, Reason::Talk, -0.12);
+            if super::calm::waits(w) {
+                s.outcome.push("You didn't get to him in your first month. He let it go.".into());
+            } else {
+                s.outcome.push("You never got back to him. He took that as an answer.".into());
+                talks::mood_event(w, s.a as u32, Reason::Talk, -0.12);
+            }
         }
         Kind::Family if s.a == super::you::PUSH => super::you::push_hand(w, s),
         Kind::Family if s.a == super::life_events::EVENT => super::life_events::hand(w, s),

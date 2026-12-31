@@ -79,7 +79,7 @@ fn a_book_is_written_as_bytes_and_read_back() {
     let bytes = rmp_serde::to_vec_named(&h).unwrap();
     // Two rows of 20 bytes, with little around them.
     assert!(bytes.len() < 40 + 24, "{} bytes", bytes.len());
-    let back: Holder = rmp_serde::from_slice(&bytes).unwrap();
+    let back: Holder = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back, h);
     let json = serde_json::to_string(&h).unwrap();
     let back: Holder = serde_json::from_str(&json).unwrap();
@@ -89,6 +89,6 @@ fn a_book_is_written_as_bytes_and_read_back() {
     struct Old {
         other: u8,
     }
-    let old: Holder = rmp_serde::from_slice(&rmp_serde::to_vec_named(&Old { other: 3 }).unwrap()).unwrap();
+    let old: Holder = crate::save::from_bytes(&rmp_serde::to_vec_named(&Old { other: 3 }).unwrap()).unwrap();
     assert!(old.tests.is_empty());
 }

@@ -61,7 +61,7 @@ fn flipped(team: &GameTeam, level: Level) -> (GameTeam, [(ORole, u32); 5]) {
 fn a_line_set_by_hand_plays_where_it_is_put() {
     for level in [Level::HS, Level::FBS, Level::NFL] {
         let teams = synthetic_league(level, 8, 23);
-        let (mut all, mut held) = (0usize, 0usize);
+        let (mut all, mut held, mut first_snaps) = (0usize, 0usize, 0usize);
         for t in 0..4 {
             let (mine, want) = flipped(&teams[t], level);
             // The screens read the same seating.
@@ -76,12 +76,18 @@ fn a_line_set_by_hand_plays_where_it_is_put() {
                 // The named men off hurt, from the play each left on until he
                 // is on the field again: the order can't keep a hurt man on.
                 let mut hurt: Vec<u32> = Vec::new();
-                for r in &res.stats.plays {
+                // A named man his staff benches for poor play has lost his
+                // spot to the man who came in, so he is a backup from then
+                // on, wherever the line is short.
+                let benched = |id: u32, k: usize| {
+                    res.stats.subs.iter().any(|n| n.team == 0 && n.out == id && k >= n.play as usize)
+                };
+                for (k, r) in res.stats.plays.iter().enumerate() {
                     hurt.retain(|id| !r.on_field.iter().any(|f| f.contains(id)));
                     if is_snap(r, 0) {
                         // Wherever a named man lines up on the line, it is his
                         // spot, whoever else is hurt or resting.
-                        for (role, id) in want {
+                        for (role, id) in want.into_iter().filter(|&(_, id)| !benched(id, k)) {
                             let on = LINE.into_iter().find(|&x| at(r, x) == Some(id));
                             assert!(
                                 on.is_none_or(|x| x == role),
@@ -101,10 +107,16 @@ fn a_line_set_by_hand_plays_where_it_is_put() {
                     }
                 }
                 // The other side, whose staff names nobody, lines up as its
-                // staff seats it.
+                // staff seats it, unless one of the five was hurt before his
+                // offense had the ball (a kickoff return, say).
                 let theirs = staff_line(&teams[t + 4], level);
                 let first = snaps(&res.stats, 1).next().expect("an offensive snap");
-                assert_eq!(LINE.map(|x| at(first, x)), theirs.map(Some), "{level:?} team {}", t + 4);
+                let before = res.stats.plays.iter().take_while(|r| r.n != first.n);
+                let out = before.flat_map(|r| &r.injuries).any(|j| !j.plays_on && theirs.contains(&j.id));
+                if !out {
+                    first_snaps += 1;
+                    assert_eq!(LINE.map(|x| at(first, x)), theirs.map(Some), "{level:?} team {}", t + 4);
+                }
             }
         }
         // High school linemen play both ways and rest more: the five are
@@ -123,6 +135,7 @@ fn a_line_set_by_hand_plays_where_it_is_put() {
             _ => 0.65,
         };
         assert!(all > 900 && held as f64 > most * all as f64, "{level:?}: the five held {held} of {all} snaps");
+        assert!(first_snaps >= 20, "{level:?}: {first_snaps} of 24 first snaps with nobody hurt before");
     }
 }
 

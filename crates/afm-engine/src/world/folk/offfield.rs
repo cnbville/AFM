@@ -64,7 +64,7 @@ const ON_FILE: i32 = 365;
 /// A dismissed high schooler is off his team this long (`rules::dismiss`).
 const DISMISSED_DAYS: i32 = 200;
 /// Games owed at camp that make a season one he mostly misses.
-const LONG: u8 = 6;
+pub(crate) const LONG: u8 = 6;
 /// A rule broken in the spring or the summer costs no game at another
 /// team: its next one is further off than this.
 const NEAR_DAYS: i32 = 45;
@@ -325,6 +325,12 @@ pub(crate) fn handover(w: &World, id: u32) -> Option<String> {
     Some(format!("{what} on {}: {ruled}", crate::calendar::text::date_words_year(m.day)))
 }
 
+/// Whether he is off the team or has half a season or more still to sit
+/// (`long_sits`).
+pub(crate) fn sits_long(w: &World, id: u32) -> bool {
+    w.folk.offfield.owed.iter().any(|x| x.id == id && (x.off || x.left() >= LONG))
+}
+
 /// What a season at camp costs him: off the team, or half of it or more
 /// still to sit. Anyone else plays and practises his way through it.
 pub(crate) fn long_sits(w: &World) -> std::collections::HashMap<u32, crate::development::Trouble> {
@@ -559,6 +565,10 @@ pub(crate) fn happens(w: &mut World, i: usize, kind: Kind, d: Date) -> bool {
                     super::note(w, "rules", from, text, None);
                 }
             }
+            // A captain at another school may lose that too.
+            if kind.police() && !r.dismissed {
+                super::captain::taken::ai(w, t, i, i32::from(m.games), true);
+            }
         }
     }
     w.folk.offfield.matters.insert(id, m);
@@ -597,7 +607,7 @@ pub(crate) struct Ruling {
 fn ruling(w: &World, i: usize, team: Team, kind: Kind, d: Date, again: bool, on_notice: bool) -> Ruling {
     let id = w.people[i].player.id;
     let u = |k: u64| key_uniform(w.options.seed as u64 ^ 0x5E17 ^ k << 40 ^ (d.0 as u64) << 8, id as u64);
-    let disc = team.head_coach(w).filter(|&c| c < w.coaches.len()).map_or(10.0, |c| w.coaches[c].ability().discipline);
+    let disc = team.head_coach(w).filter(|&c| c < w.coaches.len()).map_or(10.0, |c| w.coaches[c].measured().discipline);
     let star = disc < 12.0 && rules::is_star(w, i);
     let shift = i32::from(disc >= 14.0) - i32::from(disc <= 6.0) - i32::from(star) + i32::from(again);
     let coach = |n: i32| (n + shift).clamp(0, 6) as u8;

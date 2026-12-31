@@ -28,9 +28,10 @@ use super::super::makeup;
 use super::job;
 use crate::same::Same;
 use crate::world::World;
-use crate::world::coach::{Employer, GROUP_COUNT, Group, Role};
+use crate::world::coach::{Employer, Role};
 use crate::world::data::Division;
 use crate::world::folk::{Team, coach_look};
+use crate::world::ten::Attr;
 
 /// A rating this far over the typical man at his job (points on the 1-20
 /// scale) is better than most, this far under behind most. Proposed, not
@@ -47,17 +48,6 @@ pub const PRIDE_OVER: f64 = 2.0;
 /// The fewest men at a job and level the typical man is read from; fewer
 /// reads the job at every level. Proposed, not confirmed.
 pub const MIN_MEN: usize = 5;
-
-/// The facets of his page (`coach_look::FACETS`) a job can use.
-const SCHEME: usize = 8;
-const GAME_MANAGEMENT: usize = 9;
-const CALLING: usize = 10;
-const MOTIVATION: usize = 11;
-const DISCIPLINE: usize = 12;
-const RELATIONSHIPS: usize = 13;
-const RECRUITING: usize = 14;
-const NETWORK: usize = 15;
-const ADAPT: usize = 16;
 
 /// The level a job is at, for whom a coach measures himself against.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -196,34 +186,22 @@ fn plural(role: Role) -> String {
     if n.ends_with("coach") { format!("{n}es") } else { format!("{n}s") }
 }
 
-/// The room a teaching facet is, in a coach's words.
-fn room(g: Group) -> &'static str {
-    [
-        "quarterbacks",
-        "running backs",
-        "receivers",
-        "the offensive line",
-        "the defensive line",
-        "linebackers",
-        "defensive backs",
-        "the kicking game",
-    ][g as usize]
-}
-
-/// A facet of his coaching, in a coach's words.
+/// A facet of his coaching (`coach_look::FACETS`), in a coach's words.
 pub fn facet_words(f: usize) -> String {
-    match f {
-        x if x < GROUP_COUNT => format!("coaching {}", room(Group::ALL[x])),
-        SCHEME => "scheme and game-planning".into(),
-        GAME_MANAGEMENT => "game management: the clock, timeouts and fourth downs".into(),
-        CALLING => "calling plays during a game".into(),
-        MOTIVATION => "getting players to play hard".into(),
-        DISCIPLINE => "discipline: holding players to a standard".into(),
-        RELATIONSHIPS => "connecting with players and their families".into(),
-        RECRUITING => "recruiting".into(),
-        NETWORK => "knowing people around the game".into(),
-        _ => "picking up something new".into(),
+    match Attr::ALL.get(f) {
+        Some(Attr::Evaluation) => "judging players",
+        Some(Attr::Relationships) => "connecting with players and their families",
+        Some(Attr::Negotiation) => "getting a deal done",
+        Some(Attr::Development) => "making players better",
+        Some(Attr::Leadership) => "getting players to play hard",
+        Some(Attr::Scheme) => "scheme and calling plays",
+        Some(Attr::Preparation) => "getting a team ready for the next opponent",
+        Some(Attr::Adjustments) => "adjusting during a game",
+        Some(Attr::GameManagement) => "game management: the clock, timeouts and fourth downs",
+        Some(Attr::Discipline) => "discipline: holding players to a standard",
+        None => "knowing what he wants",
     }
+    .into()
 }
 
 /// How a part of his coaching reads beside the men at his job. The list it
@@ -275,52 +253,28 @@ pub fn basis(w: &World, c: usize) -> Option<(Role, Level)> {
     Some((Role::PositionCoach(co.came_up), Level::High))
 }
 
-/// The facets a job uses: a position coach's room; a coordinator's side
-/// (his scheme, his calls and the room he'd coach on it); a head coach's
-/// scheme and game management (a high school head coach coaches a room
-/// too); every coach's work with players; recruiting and his network at a
-/// college, his network at a high school (it's his players' exposure); and
-/// picking up something new.
-pub fn facets(w: &World, c: usize, role: Role, level: Level) -> Vec<usize> {
-    let co = &w.coaches[c];
-    let mut v = Vec::new();
+/// The facets a job uses (`coach_look::FACETS`): how his players grow, for
+/// everyone; a coordinator's scheme, preparation and adjustments; a head
+/// coach's too, with the game itself; every coach's work with players; his
+/// eye and his deals at a college.
+pub fn facets(role: Role, level: Level) -> Vec<usize> {
+    let mut v = vec![Attr::Development];
     match role {
-        Role::PositionCoach(g) => v.push(g as usize),
+        Role::PositionCoach(_) => {}
         Role::OffensiveCoordinator | Role::DefensiveCoordinator => {
-            let off = role == Role::OffensiveCoordinator;
-            // The room he'd coach beside the side: the one he coaches now,
-            // else the one he came up in, when it's on that side.
-            let now = co.job.and_then(|j| match j.role {
-                Role::PositionCoach(g) => Some(g),
-                _ => None,
-            });
-            if let Some(g) =
-                now.into_iter().chain([co.came_up]).find(|g| g.offense() == off && *g != Group::Specialists)
-            {
-                v.push(g as usize);
-            }
-            v.extend([SCHEME, CALLING]);
+            v.extend([Attr::Scheme, Attr::Preparation, Attr::Adjustments])
         }
-        Role::HeadCoach => {
-            if level == Level::High {
-                v.push(co.came_up as usize);
-            }
-            v.extend([SCHEME, GAME_MANAGEMENT]);
-        }
+        Role::HeadCoach => v.extend([Attr::Scheme, Attr::Preparation, Attr::Adjustments, Attr::GameManagement]),
     }
-    v.extend([MOTIVATION, DISCIPLINE, RELATIONSHIPS]);
-    match level {
-        Level::College(_) => v.extend([RECRUITING, NETWORK]),
-        Level::High => v.push(NETWORK),
-        Level::Nfl | Level::League => {}
+    v.extend([Attr::Leadership, Attr::Discipline, Attr::Relationships]);
+    if matches!(level, Level::College(_)) {
+        v.extend([Attr::Evaluation, Attr::Negotiation]);
     }
-    v.push(ADAPT);
-    v
+    v.into_iter().map(|a| a as usize).collect()
 }
 
 /// The typical man's rating of each facet: the mean of the men who hold
-/// the job at the level today (a room's teaching reads that room's
-/// coaches), or at every level when too few hold it there. Your own coach
+/// the job at the level today, or at every level when too few hold it there. Your own coach
 /// is left out.
 pub fn typical(w: &World, role: Role, level: Level, fs: &[usize]) -> Vec<f64> {
     // (sum at the level, men there, sum anywhere, men anywhere)
@@ -332,8 +286,7 @@ pub fn typical(w: &World, role: Role, level: Level, fs: &[usize]) -> Vec<f64> {
         }
         let mut at_level: Option<bool> = None;
         for (k, &f) in fs.iter().enumerate() {
-            let at = if f < GROUP_COUNT { Role::PositionCoach(Group::ALL[f]) } else { role };
-            if j.role != at {
+            if j.role != role {
                 continue;
             }
             let x = coach_look::truth(w, c, f);
@@ -393,7 +346,7 @@ fn firsts(w: &World, c: usize) -> Vec<First> {
 /// His own read of his coaching, for a coach in the world.
 pub fn read(w: &World, c: usize) -> Option<Read> {
     let (role, level) = basis(w, c)?;
-    let fs = facets(w, c, role, level);
+    let fs = facets(role, level);
     let typical = typical(w, role, level, &fs);
     let mut gaps: Vec<(usize, f64)> =
         fs.iter().zip(&typical).map(|(&f, &t)| (f, coach_look::truth(w, c, f) - t)).collect();

@@ -324,6 +324,10 @@ const KICK_COVER: [f64; 3] = [0.6, 0.3, 0.1];
 /// bench runs out of men who can (40 and over play the same games).
 /// Proposed, not confirmed.
 const KICK_UNIT_STARTER: f64 = 30.0;
+/// How far a man who gave his word to play special teams goes ahead of a
+/// backup as good at it: his coach asked for him by name (proposed, not
+/// confirmed).
+const KICK_UNIT_WORD: f64 = 15.0;
 
 /// The play clock after an administrative stoppage such as a penalty,
 /// from the ready signal (40 seconds otherwise, from the end of the play).
@@ -713,6 +717,10 @@ pub struct GameResult {
 pub const BACK_A: f64 = 3.0;
 pub const BACK_B: f64 = 5.0;
 pub const BACK_TOUGH: f64 = 0.1;
+/// The log odds a man's word to play hurt adds to the staff's call to send
+/// him back in, for each point of his chance to stay in it adds: he argues
+/// for it (at most 0.15, so 0.6; proposed, not confirmed).
+const GRIT_BACK: f64 = 4.0;
 pub const OFF_BASE: f64 = 3.0;
 pub const OFF_WEEKS: f64 = 40.0;
 pub const CHECK_OFF: f64 = 8.0;
@@ -1370,7 +1378,7 @@ impl<'a> Side<'a> {
                         + KICK_COVER[1] * p.a(Attr::Tackling)
                         + KICK_COVER[2] * p.a(Attr::BlockShedding)
                 };
-                skill - if self.starts(i) { KICK_UNIT_STARTER } else { 0.0 }
+                skill + self.unit_lean(i)
             })
             .collect();
         pool.sort_by(|&a, &b| score[b].same_cmp(&score[a]));
@@ -1737,12 +1745,16 @@ impl<'a> Side<'a> {
     fn gunners(&self, used: &mut Vec<usize>) -> Vec<usize> {
         let score = |i: usize| {
             let p = &self.team.players[i];
-            0.5 * super::roster::deep_speed(p) + 0.3 * p.a(Attr::Release) + 0.2 * p.a(Attr::Strength)
+            0.5 * super::roster::deep_speed(p)
+                + 0.3 * p.a(Attr::Release)
+                + 0.2 * p.a(Attr::Strength)
+                + if p.units { KICK_UNIT_WORD } else { 0.0 }
         };
+        let theirs = |i: usize| !self.starts(i) || self.team.players[i].units;
         let mut pool: Vec<usize> = [Position::WR, Position::CB, Position::S]
             .iter()
             .flat_map(|&pos| self.depth.list(pos).iter().copied())
-            .filter(|&i| !self.out[i] && !used.contains(&i) && !self.benched[i] && !self.held(i) && !self.starts(i))
+            .filter(|&i| !self.out[i] && !used.contains(&i) && !self.benched[i] && !self.held(i) && theirs(i))
             .collect();
         pool.sort_by(|&a, &b| score(b).same_cmp(&score(a)));
         pool.dedup();
@@ -1863,6 +1875,16 @@ impl<'a> Side<'a> {
         m
     }
 
+    /// What a man's place on the team is worth to a kick unit's pick: a
+    /// starter is kept off, one who gave his word to play them comes first.
+    fn unit_lean(&self, i: usize) -> f64 {
+        match () {
+            _ if self.team.players[i].units => KICK_UNIT_WORD,
+            _ if self.starts(i) => -KICK_UNIT_STARTER,
+            _ => 0.0,
+        }
+    }
+
     /// The `n` who cover a kick best among these positions' men
     /// (`KICK_COVER`, a starter only when the backups are far worse, as on
     /// kickoffs), for a punt team's spot more than one position plays.
@@ -1872,7 +1894,7 @@ impl<'a> Side<'a> {
             KICK_COVER[0] * p.a(Attr::Speed)
                 + KICK_COVER[1] * p.a(Attr::Tackling)
                 + KICK_COVER[2] * p.a(Attr::BlockShedding)
-                - if self.starts(i) { KICK_UNIT_STARTER } else { 0.0 }
+                + self.unit_lean(i)
         };
         let mut pool: Vec<usize> = from
             .iter()
@@ -1900,8 +1922,9 @@ impl<'a> Side<'a> {
             .copied()
             .filter(|&i| !self.out[i] && !used.contains(&i) && !self.benched[i] && !self.held(i))
             .collect();
+        let (sworn, list): (Vec<usize>, Vec<usize>) = list.iter().partition(|&&i| self.team.players[i].units);
         let (starters, backups): (Vec<usize>, Vec<usize>) = list.iter().partition(|&&i| self.starts(i));
-        let out: Vec<usize> = backups.into_iter().chain(starters).take(n).collect();
+        let out: Vec<usize> = sworn.into_iter().chain(backups).chain(starters).take(n).collect();
         if out.len() < n {
             return self.pick(pos, n, used);
         }
@@ -2873,6 +2896,7 @@ impl<'a> Game<'a> {
             gamble: [gamble(a), gamble(1 - a)],
             stakes: [stakes; 2],
             strict: [self.sides[a].team.staff.strictness, self.sides[1 - a].team.staff.strictness],
+            flags: [self.sides[a].team.staff.flags, self.sides[1 - a].team.staff.flags],
             line: None,
             snap_y: self.ball_y,
         }
@@ -8666,8 +8690,8 @@ impl<'a> Game<'a> {
         let o = self.poss;
         let d = 1 - o;
         let crowd = self.home_crowd(o);
-        let crew = self.crew.pre_snap * self.sides[o].team.prep.rules;
-        let def_crew = self.crew.pre_snap * self.sides[d].team.prep.rules;
+        let crew = self.crew.pre_snap * self.sides[o].team.prep.rules * self.sides[o].team.staff.flags;
+        let def_crew = self.crew.pre_snap * self.sides[d].team.prep.rules * self.sides[d].team.staff.flags;
         let (share, jumps, delay) = match kick {
             KickSnap::Punt => (KICK_FALSE_PUNT, KICK_JUMP_PUNT, KICK_DELAY_PUNT),
             KickSnap::FieldGoal => (KICK_FALSE_FG, KICK_JUMP_FG, KICK_DELAY_FG),
@@ -8729,8 +8753,8 @@ impl<'a> Game<'a> {
         let d = 1 - o;
         let crowd = self.home_crowd(o);
         let silent = 0.5 * crowd.min(1.0);
-        let crew = self.crew.pre_snap * self.sides[o].team.prep.rules;
-        let def_crew = self.crew.pre_snap * self.sides[d].team.prep.rules;
+        let crew = self.crew.pre_snap * self.sides[o].team.prep.rules * self.sides[o].team.staff.flags;
+        let def_crew = self.crew.pre_snap * self.sides[d].team.prep.rules * self.sides[d].team.staff.flags;
         let mut used = Vec::new();
         let line: Vec<usize> = self.sides[o]
             .pick(Position::OT, 2, &mut used)
@@ -8804,8 +8828,8 @@ impl<'a> Game<'a> {
         let crowd = self.home_crowd(o);
         let book = self.s.rules.foul_book();
         // The week's rules clinic (TR29) on each side.
-        let crew = self.crew.pre_snap * self.sides[o].team.prep.rules;
-        let def_crew = self.crew.pre_snap * self.sides[1 - o].team.prep.rules;
+        let crew = self.crew.pre_snap * self.sides[o].team.prep.rules * self.sides[o].team.staff.flags;
+        let def_crew = self.crew.pre_snap * self.sides[1 - o].team.prep.rules * self.sides[1 - o].team.staff.flags;
         // The snap count on third and fourth down (EG5): the quarterback
         // varies it to draw the defense, and his own line jumps with it.
         // Real NFL 2021-25 false starts a snap: 0.013 on first and second
@@ -9570,6 +9594,7 @@ impl<'a> Game<'a> {
             pass_down: scrimmage::passing_down(pass_rate, book),
             pass_sure: scrimmage::pass_sure(pass_rate),
             watch: self.watching(d, call.formation.look()),
+            ahead: self.reads_ahead(o, d, call.kind),
         };
         let snap = Snap {
             teams: [&self.sides[o].team.players, &self.sides[d].team.players],
@@ -9844,6 +9869,8 @@ impl<'a> Game<'a> {
                 inj.again = Some(before);
             }
             let tough = self.sides[team].team.players[inj.p].trait20(Attr::Toughness, level);
+            // His word to his coach to play hurt.
+            let word = self.sides[team].team.players[inj.p].grit as f64;
             let staff = self.sides[team].team.medical as f64;
             let day = stakes[team];
             let w = inj.weeks;
@@ -9865,14 +9892,17 @@ impl<'a> Game<'a> {
                 }
                 InjuryKind::Acl | InjuryKind::Achilles | InjuryKind::Fracture => {}
                 _ => {
-                    if self.rng.chance(sideline::play_on(w, tough, day, staff)) {
+                    if self.rng.chance((sideline::play_on(w, tough, day, staff) + word).min(0.95)) {
                         inj.plays_on = true;
                     } else {
                         // The staff's read of how long it will keep him out:
                         // as likely too long as too short, closer the better
                         // its trainers and doctors (no MRI on a sideline).
                         let read = w * self.rng.log_normal(sideline::read_spread(level, staff));
-                        if self.rng.chance(sideline::logistic(sideline::back_logit(read, tough, day))) {
+                        if self
+                            .rng
+                            .chance(sideline::logistic(sideline::back_logit(read, tough, day) + GRIT_BACK * word))
+                        {
                             off = Some(1.0 + self.exp(OFF_BASE + OFF_WEEKS * read));
                         }
                     }
@@ -11576,6 +11606,37 @@ impl<'a> Game<'a> {
         super::repeat::watch(&super::repeat::expect(&side.mem, &side.team.staff.defense, look))
     }
 
+    /// Seconds sooner the defense reads this play from what the two staffs
+    /// bring past their level's usual one (`world::ten`): it is one of the
+    /// opponent's 20 favorites that only the better prepared staff knows, or
+    /// one of the two has its answers and the usual staff doesn't yet.
+    fn reads_ahead(&self, o: usize, d: usize, kind: PlayKind) -> f64 {
+        use crate::world::ten::sizes::{ANSWER_SOONER, KNOWN_SOONER, tried};
+        let (off, def) = (&self.sides[o].team.staff, &self.sides[d].team.staff);
+        // Between the two, for the better one or against the worse.
+        let between = |[own, usual]: [f64; 2], at: f64| {
+            (at >= usual && at < own) as i8 as f64 - (at >= own && at < usual) as i8 as f64
+        };
+        let mut sooner = 0.0;
+        if def.knows[0] != def.knows[1] {
+            // Which of the 20 he knows is luck of the week, the same all game.
+            let play = match kind {
+                PlayKind::Run(r) | PlayKind::Rpo(r, _) => r as u32,
+                PlayKind::Pass(c) => 100 + super::playbook::film_concept(c) as u32,
+                _ => return 0.0,
+            };
+            let key =
+                (self.s.seed as u32) ^ (self.s.seed >> 32) as u32 ^ (play * 2 + o as u32).wrapping_mul(0x9E37_79B9);
+            sooner += tried("KNOWN_SOONER", KNOWN_SOONER) * between(def.knows, 20.0 * Rng::new(key).next());
+        }
+        // The minute of the game, on an hour's clock at every level.
+        let quarter = self.rules().quarter;
+        let minute = 60.0 * (1.0 - self.game_left() / (4.0 * quarter)).max(0.0);
+        let minute = if self.ot { 60.0 } else { minute };
+        // `between` counts more plays known as better, an early minute too.
+        sooner - tried("ANSWER_SOONER", ANSWER_SOONER) * (between(def.answers, minute) - between(off.answers, minute))
+    }
+
     /// What the defense sitting on a pass did to this one, for the play's
     /// why (`repeat`): it had seen the play and stopped it, or it sat on
     /// another and the man broke the other way.
@@ -11847,16 +11908,17 @@ impl<'a> Game<'a> {
                         "No analyst on a high school staff: the book says 4th and {togo} converts about {:.0}% of the time.",
                         100.0 * conv
                     ));
+                    let w = self.advised(o, self.fourth_model(&worth, ot));
+                    let say = ["Go for it", "Punt it", "Kick it"];
+                    if let Some(k) =
+                        (0..3).filter(|&k| w[k] > 0.0).max_by(|&a, &b| w[a].same_cmp(&w[b]).then(b.cmp(&a)))
+                    {
+                        p.advice.push(format!("Your staff on the sideline: \"{}.\"", say[k]));
+                    }
                 } else {
-                    // The analytics staff's numbers (Q37), with its error:
-                    // a sharper staff is closer to the truth (proposed, not
-                    // confirmed: game management stands in for the analyst).
-                    let gm = self.sides[o].team.staff.game_management;
-                    let mut nr = Rng::new((self.s.seed as u32) ^ self.n.wrapping_mul(0x2C1B_3C6D) ^ 0xA5A5);
-                    let sd = 0.025 * (1.3 - gm / 20.0);
-                    let mut read = |w: f64| clamp(w + nr.normal(0.0, sd), 0.001, 0.999);
-                    // A choice that can't win needs no analyst.
-                    let w = self.fourth_model(&worth, ot).map(|x| if x <= 0.0 { 0.0 } else { read(x) });
+                    // The analytics staff's numbers (Q37), as good as the head
+                    // coach's Game Management (`advised`).
+                    let w = self.advised(o, self.fourth_model(&worth, ot));
                     p.fourth_wp = Some(w);
                     let punt = if p.no_punt { String::new() } else { format!(", punt {:.0}%", 100.0 * w[1]) };
                     let kicks = ot.map_or(worth.kick.is_some(), |o| o.make > 0.05);
@@ -12055,6 +12117,30 @@ impl<'a> Game<'a> {
         let (ctx, _) = self.off_ctx();
         let none = OffCall::new(Formation::plain(Personnel::P11, Backfield::Shotgun, 1.0), PlayKind::Kneel, 1.0, false);
         self.off_options(&sit, &ctx, &none)
+    }
+
+    /// Whether the advice on your screen is right in a hard decision: by the
+    /// head coach's Game Management (`ten::sizes::advice_right`), one draw a
+    /// play.
+    fn advice_right(&self, team: usize) -> bool {
+        let mut nr = Rng::new((self.s.seed as u32) ^ self.n.wrapping_mul(0x2C1B_3C6D) ^ 0xA5A5);
+        nr.chance(self.sides[team].team.staff.advice)
+    }
+
+    /// The win chances your staff hands you: the best choice first when its
+    /// advice is right, the two best the wrong way round when it isn't. A
+    /// decision that isn't close it always gets right, and a choice that
+    /// can't win (0) needs no analyst.
+    fn advised(&self, team: usize, w: [f64; 3]) -> [f64; 3] {
+        let mut by = [0usize, 1, 2];
+        by.sort_by(|&a, &b| w[b].same_cmp(&w[a]).then(a.cmp(&b)));
+        let (first, second) = (by[0], by[1]);
+        let hard = w[second] > 0.0 && w[first] - w[second] < crate::world::ten::sizes::HARD;
+        let mut said = w;
+        if hard && !self.advice_right(team) {
+            said.swap(first, second);
+        }
+        said.map(|x| if x <= 0.0 { 0.0 } else { clamp(x, 0.001, 0.999) })
     }
 
     /// The model's win chance of going, punting and kicking on this 4th
@@ -12438,6 +12524,8 @@ impl<'a> Game<'a> {
         let mut throw = staff_throw;
         let ruled_text = self.ruling_text(call, &ruled);
         if can_challenge && self.user_is(against) {
+            // His word on your screen is the one your staff plays on, so a
+            // game you hand to it goes as one you never watched.
             match self.ask(Ask::Challenge, false) {
                 Some(Input::Challenge(b)) => throw = b,
                 Some(_) => {}

@@ -666,6 +666,10 @@ pub struct SeatTraining {
     /// what your people see a man skip is read from here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub went: Vec<super::attend::TeamWent>,
+    /// The lifts every team's men skipped with no excuse in the last month
+    /// and what they were told about it (`attend::rule`).
+    #[serde(default, skip_serializing_if = "super::attend::rule::Roll::is_empty")]
+    pub skips: super::attend::rule::Roll,
 }
 
 /// A testing day's results (TR5).
@@ -1989,7 +1993,8 @@ pub fn team_hours(w: &World) -> HashMap<usize, super::hours::Own> {
 
 fn hours_today(w: &World, st: &SeatTeam, men: &[usize]) -> HashMap<usize, super::hours::Own> {
     let monday = w.today.on_or_before(crate::calendar::Weekday::Mon);
-    let world = (&super::hours::team_spots(w, &st.roster), &super::hours::homes(w, w.today));
+    let study = super::study::Study::read(w, w.today);
+    let world = (&super::hours::team_spots(w, &st.roster), &super::hours::homes(w, w.today), &study);
     let (block, seed) = (block_of_week(&st.frame, monday), seat_seed(w, monday));
     men.iter().map(|&i| (i, own_hours(w, st, i, world, block, w.today, does_extra(&w.people[i], seed)))).collect()
 }
@@ -2001,7 +2006,7 @@ fn own_hours(
     w: &World,
     st: &SeatTeam,
     i: usize,
-    (spots, homes): (&HashMap<usize, super::hours::Spot>, &HashMap<u32, f64>),
+    (spots, homes, study): (&HashMap<usize, super::hours::Spot>, &HashMap<u32, f64>, &super::study::Study),
     block: Block,
     d: Date,
     does: bool,
@@ -2017,6 +2022,7 @@ fn own_hours(
         spot: spots.get(&i).copied(),
         home: homes.get(&id).copied().unwrap_or(0.0),
         sport: st.tier == Tier::High && super::sports::ratio_now(p.sports, block, d).is_some(),
+        study: study.of(p, &w.programs),
         talk: w.training.urged_on(id, d),
         // An hour each: the film session and the technique session after
         // practice (bit 4 is the weight room, which teaches no skill).
@@ -2061,7 +2067,7 @@ pub fn prep_detail(
         if injury.is_some_and(|h| h.until <= d.add(3)) { Status::Limited } else { Status::Out }
     } else if pulled && practice {
         Status::Pulled
-    } else if pw.books.iter().any(|b| b.voluntary) && !super::week::attends(&p.player, key) {
+    } else if pw.books.iter().any(|b| b.voluntary) && !super::word::field::comes(w, p, d, key) {
         Status::Absent
     } else if st.tier == Tier::High && super::sports::ratio_now(p.sports, pw.block, d).is_some() {
         Status::Away
@@ -2089,7 +2095,7 @@ pub fn prep_detail(
     // before that.
     let went = w.training.week_of(id, d).unwrap_or_else(|| {
         let shape = super::attend::Shape::of(&mine, role, camp, 1.0);
-        super::attend::roll(id, chance_of(w, st, pw, i).now, shape.on, shape.lifts, key)
+        super::attend::roll(id, chance_of(w, st, pw, i), shape.on, shape.lifts, key)
     });
     (read(&p.player, &r, x.game, x.test, x.days, status, st.tier, st.frame.season, years, went), x, n)
 }
@@ -2097,7 +2103,15 @@ pub fn prep_detail(
 /// The chance a man of yours misses a day of this week (`attend`).
 fn chance_of(w: &World, st: &SeatTeam, pw: &PlannedWeek, i: usize) -> super::attend::Chance {
     let (p, d) = (&w.people[i], pw.monday);
-    super::attend::chance(p, st.tier, pw.block, super::hours::home_of(w, p.player.id, d), w.year, d)
+    let c = super::attend::chance(p, st.tier, pw.block, super::hours::home_of(w, p.player.id, d), w.year, d);
+    // His head coach's rule and his answers move what is his own doing, in
+    // the weeks he has to be there (`attend::rule`).
+    let away = st.tier == Tier::High && super::sports::ratio_now(p.sports, pw.block, d).is_some();
+    if away || pw.books.iter().any(|b| b.voluntary) {
+        c.voluntary()
+    } else {
+        c.led(super::attend::rule::pull_one(w, p, d))
+    }
 }
 
 /// Words for how a family is coming along, from your staff's read.
@@ -2212,10 +2226,12 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
     let mut craft_minutes: HashMap<usize, (f64, f64)> = HashMap::new();
     // Your staff's attendance record for the week.
     let mut short: Vec<super::attend::Short> = Vec::new();
+    let mut skips: Vec<(u32, u8)> = Vec::new();
     let (spots, homes) =
         if open { (super::hours::team_spots(w, &st.roster), super::hours::homes(w, d)) } else { Default::default() };
     let firm = if open { super::lived::firm(w, crate::world::folk::Team::seat(w)) } else { 1.0 };
     let scout = super::across::scout_share(&pw.week, pw.block == Block::Camp);
+    let study = super::study::Study::read(w, d);
     for &i in &st.roster {
         let id = w.people[i].player.id;
         if open && super::instruction::given(&w.people[i].player, d.0) {
@@ -2287,7 +2303,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
                     && super::sports::ratio_now(p.sports, pw.block, d).is_some())
                 || ((hurt || pulled)
                     && pw.books.iter().any(|b| b.voluntary)
-                    && !super::week::attends(&p.player, super::prep::key(w.options.seed as u64, d)));
+                    && !super::word::field::comes(w, p, d, super::prep::key(w.options.seed as u64, d)));
             let held = pulled || (hurt && crate::world::folk::grades_rule::sits_practice(w, id));
             let instruction = super::instruction::Instruction::from_week(&mine, &pw.neutral, role, camp, mins)
                 .restricted(hurt || held, away)
@@ -2316,6 +2332,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         let usually = super::attend::chance(p, st.tier, pw.block, 0.0, w.year, d).usual;
         if went != Default::default() {
             short.push(super::attend::Short { id, went });
+            skips.push((id, went.lifts_skipped(shape.lifts)));
         }
         let focus_of = focus.get(&i).map(|&(a, b)| {
             // Two skills in a standard career share the first one's minutes.
@@ -2334,7 +2351,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             })
         });
         // His own hours, with the extra sessions in his plan he really does.
-        let own_hours = open.then(|| own_hours(w, &st, i, (&spots, &homes), pw.block, d, does));
+        let own_hours = open.then(|| own_hours(w, &st, i, (&spots, &homes, &study), pw.block, d, does));
         let r = if absent {
             // Not at a voluntary week: his own work, as on his own time.
             [super::offseason::own_effort(p, w.year, d); FAMILIES]
@@ -2424,6 +2441,10 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             }
             // A run of poor prep slows the season's growth (TR40).
             super::prep::slow(&p.player.train, &mut s);
+            // Summer classes take hours from his own work.
+            if !open {
+                study.charge(p, &w.programs, &mut s);
+            }
             let old = p.player.learning;
             // The sessions he gave you his word on and did.
             let mut lifts = super::word::lifts(&w.training, &p.player, d, &b, focus_of);
@@ -2569,7 +2590,11 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         let all = super::attend::Shape::of(&pw.week, Role::Starter, camp, 1.0);
         let week = super::attend::TeamWent { monday: d, lifts: all.lifts, room: all.room, short };
         super::attend::keep(&mut w.training.went, week);
+        for (id, n) in skips {
+            w.training.skips.add(id, n);
+        }
     }
+    super::word::field::came(w, d, pw.books.iter().any(|b| b.voluntary), &absent_ids);
     // Practice injuries (college and high school; the NFL's come from its
     // practice day with your plan's risk).
     if st.tier != Tier::Pro && !own_time {
@@ -2708,6 +2733,7 @@ pub(crate) fn game_injuries(
         if *team > 1 {
             continue;
         }
+        super::word::field::hurt_in_game(w, date, inj);
         let days = (inj.weeks * (1.0 - 0.12 * medical[*team]) * 7.0).ceil().max(1.0) as i32;
         let back = date.add(1 + days);
         w.training.log_hurt(inj.id, inj.kind, 1 + days as u32, date);
@@ -3637,8 +3663,9 @@ impl World {
     /// chart, packages and plan (after you change them).
     pub fn refresh_seat_team(&mut self) {
         let Some(c) = self.seat_college() else { return };
-        // The interim's games are his staff's (the Jan 1 start).
-        if self.seat_interim().is_some() {
+        // Another man's games are his staff's: the interim's, or your acting
+        // head coach's.
+        if self.seat_acting().is_some() {
             return;
         }
         if self.training.design_ids.len() != self.training.designs.len() {

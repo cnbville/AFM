@@ -12,11 +12,10 @@
 //!   with you, once a man a week (`bonds::checked_in`); personal talk's
 //!   extra week still counts as built (`bonds::personal`), and a check-in
 //!   inside a hard moment's 21 days is being there (`bonds::Waiting`).
-//! - **Your word on class** (item 6): after a check-in about school a
-//!   college man skips less class, once a term, as after any talk about it
-//!   (`classes::heed`), and his grades follow. A high school keeps no
-//!   attendance record, so there it adds to his grades by his coachability,
-//!   his work ethic and his bond with you, up to `CLASS_TOP` (`class_word`).
+//! - **Your word on class** (item 6): after a check-in about school he
+//!   skips less class, once a term, as after any talk about it
+//!   (`classes::heed`), and his grades follow (`class_word`). After one about
+//!   a skipped lift he skips fewer of them (`training::attend::rule`).
 //! - **They drop by** (item 7): `building::drop_by`, a moment like any
 //!   other.
 //! - **Walked past** (item 8): a man you never stop for, while you stop for
@@ -34,15 +33,13 @@ use super::talks::{self, Reason, Subject, Topic};
 use super::{Team, bonds};
 use crate::calendar::{Date, Weekday};
 use crate::player::Trait;
+use crate::training::attend::rule;
+use crate::world::World;
 use crate::world::coach::Group;
-use crate::world::{Stage, World};
 use std::collections::BTreeMap;
 
 /// The most lines you say in a check-in (item 4).
 pub const CHECK_LINES: u8 = 4;
-/// Your word on class: the most it adds to a term's GPA (item 6, about a
-/// good academic center's lift).
-pub const CLASS_TOP: f64 = 0.02;
 /// Walked past: the weeks with no stop before it counts, the trust a week
 /// and the most a season (item 8).
 pub const WALKED_WEEKS: i32 = 6;
@@ -58,6 +55,9 @@ pub struct Open {
     pub date: Date,
     pub section: u8,
     pub school: bool,
+    /// About a lift he skipped with no excuse.
+    #[serde(default)]
+    pub lift: bool,
 }
 
 /// Your check-ins (one store per world, in `Folk`).
@@ -138,7 +138,8 @@ pub fn check_in(w: &mut World, id: u32) -> Result<u32, String> {
     // stop) wraps up when this one begins (`wrap::for_new`): you're here now.
     let sid = talks::open_one_on_one(w, id, topic_of(m.cause), Some(place_words(&here)))?;
     let date = w.local_now().date;
-    w.folk.checks.open.push(Open { scene: sid, id, date, section: here.section as u8, school: m.school() });
+    let lift = m.skipped && matches!(m.cause, Cause::Skipped(_));
+    w.folk.checks.open.push(Open { scene: sid, id, date, section: here.section as u8, school: m.school(), lift });
     w.folk.checks.last.insert(id, (date, here.section as u8));
     Ok(sid)
 }
@@ -156,6 +157,14 @@ pub(crate) fn finished(w: &mut World, s: &mut Scene, id: u32) {
     bonds::checked_in(w, id, counts);
     if o.is_some_and(|o| o.school) && class_word(w, id) {
         s.outcome.push("He knows you're watching his classes now.".into());
+    }
+    // A word about a skipped lift is a warning, by how he listens.
+    if o.is_some_and(|o| o.lift)
+        && rule::unanswered(w, id)
+        && let Some(me) = w.career.as_ref().map(|c| c.coach)
+    {
+        rule::told(w, id, 0, me);
+        s.outcome.push("He knows you're watching who is at the lifts now.".into());
     }
 }
 
@@ -215,43 +224,20 @@ fn term(d: Date) -> (i32, u8) {
     )
 }
 
-/// Your word on class (item 6), once a term: at college he goes more, by how
-/// he listens (`heed::told`; before 2026-12-29 it was grade points for a man
-/// who skipped as much as ever). In high school: 0.02 × clamp(0.5 + 0.25 × coachability z +
-/// 0.25 × work ethic z, 0, 1) × (0.5 + his closeness to you), at most
-/// `CLASS_TOP`, once a term, onto his GPA (a z is (rating − 10) / 3.5).
-/// Whether it did anything.
+/// Your word on class (item 6), once a term: he goes more, by how he listens
+/// (`heed::told`; before, it was grade points for a man who skipped as much
+/// as ever). Whether there was class to go to.
 pub(crate) fn class_word(w: &mut World, id: u32) -> bool {
     let Some(i) = super::person(w, id) else { return false };
-    let college = w.people[i].stage == Stage::College;
-    if !college && w.people[i].stage != Stage::HighSchool {
-        return false;
-    }
     let today = w.today;
     if w.folk.checks.class.get(&id).is_some_and(|&d| term(d) == term(today)) {
         return false;
     }
     let me = w.career.as_ref().map(|c| c.coach);
-    if college {
-        let (Some(me), Some(_)) = (me, crate::world::grades::term_on(today)) else { return false };
-        w.folk.checks.class.insert(id, today);
-        crate::world::classes::heed::told(w, id, 0, me);
-        return true;
-    }
-    let close = bonds::close(w, id, me) as f64;
-    let lift = class_lift(&w.people[i], close);
+    let (Some(me), Some(_)) = (me, crate::world::classes::term_now(w, &w.people[i])) else { return false };
     w.folk.checks.class.insert(id, today);
-    let p = &mut w.people[i];
-    p.bg.gpa = (p.bg.gpa + lift).clamp(0.0, 4.0);
-    lift > 0.0
-}
-
-/// The class word's size for a man at a closeness to you.
-pub fn class_lift(p: &crate::world::Person, close: f64) -> f64 {
-    let z = |x: f64| ((x - 10.0) / 3.5).clamp(-3.0, 3.0);
-    let pers = &p.player.personality;
-    let takes = (0.5 + 0.25 * z(pers.coachability) + 0.25 * z(pers.work_ethic)).clamp(0.0, 1.0);
-    (CLASS_TOP * takes * (0.5 + close.clamp(0.0, 1.0))).min(CLASS_TOP)
+    crate::world::classes::heed::told(w, id, 0, me);
+    true
 }
 
 /// Walked past (item 8), each Monday at your seat: a man on your roster
@@ -261,6 +247,10 @@ pub fn class_lift(p: &crate::world::Person, close: f64) -> f64 {
 /// trust in you, at most `WALKED_SEASON` a season. Any check-in resets the
 /// weeks.
 pub(crate) fn week(w: &mut World, d: Date) {
+    // Nobody counts the weeks you walked past him in your first month.
+    if super::calm::waits(w) {
+        return;
+    }
     let Some(team) = Team::seat(w) else { return };
     let Some(me) = w.career.as_ref().map(|c| c.coach) else { return };
     let since = *w.folk.checks.since.get_or_insert(d);
@@ -285,6 +275,7 @@ pub(crate) fn week(w: &mut World, d: Date) {
         // or he came to you, whichever is latest.
         let with_you = bonds::bond(w, id, me).map_or(0, |b| b.weeks as i32);
         let from = last_day(w, id).map_or(since, |x| x.max(since));
+        let from = super::calm::counts_from(w).map_or(from, |f| from.max(f));
         let weeks = (from.days_to(d) / 7).min(with_you);
         if weeks < WALKED_WEEKS {
             continue;

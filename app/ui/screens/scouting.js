@@ -190,8 +190,14 @@ function scFileSummary(f) {
   const hints = s.hints.length
     ? s.hints.map((h) => `<div class="sc-hint"><span class="st-pill">Hint</span><p>${esc(h.text)}</p>${h.by ? `<small>Found by ${esc(h.by)}</small>` : ""}</div>`).join("")
     : scEmpty("Nobody on your staff has picked anything up yet. Hints come from good evaluators, and any could be wrong.");
-  const comp = s.comparison
-    ? `<button class="st-row sc-comp" data-go="player" data-id="${s.comparison.id}"><span class="st-row-thumb sc-thumb">${esc(initials(s.comparison.name))}</span><span><b>${esc(s.comparison.name)}</b><small>${esc(s.comparison.where)}</small></span><span class="st-row-col">From your world's history</span></button><small class="sc-dim">Matched on body and style, never on potential.</small>`
+  // A man gone from the world has no page: his card is not a link.
+  const cp = s.comparison;
+  const who = cp ? `<span class="st-row-thumb sc-thumb">${esc(initials(cp.name))}</span><span><b>${esc(cp.name)}</b><small>${esc(cp.where)}</small></span>` : "";
+  const card = cp && cp.id != null
+    ? `<button class="st-row sc-comp" data-go="player" data-id="${cp.id}">${who}</button>`
+    : `<div class="st-row sc-comp sc-gone">${who}</div>`;
+  const comp = cp
+    ? `${card}<small class="sc-dim">From your world's history, matched on body and style, never on potential.</small>`
     : scEmpty("Nobody in your world's history plays quite like him yet.");
   const b = f.board || {};
   const reads = [
@@ -293,7 +299,7 @@ function scFileChar(f) {
   const rows = f.character;
   const seen = rows.filter((c) => c.note);
   return `${scNature(f)}<div class="grid2"><div class="panel warm"><h2>Character <small>${rows.length} traits</small></h2>
-    ${rows.length ? `<div class="sc-traits">${rows.map((c) => `<div class="sc-trait" title="${esc(c.note || "")}"><span>${esc(c.name)}</span><span>${c.word === "Not read yet" ? '<span class="muted">Not read yet</span>' : `<span class="dot ${c.good ? "good" : "warn"}"></span><b>${esc(c.word)}</b>`}</span><span class="muted">${esc(c.sure || "")}</span></div>`).join("")}</div>` : scEmpty("Your staff hasn't read his character yet: it takes calls, visits and time around him.")}</div>
+    ${rows.length ? `<div class="sc-traits">${rows.map((c) => `<div class="sc-trait" title="${esc(c.note || "")}"><span>${esc(c.name)}</span><span>${c.word === "Not read yet" ? '<span class="muted">Not read yet</span>' : `<span class="dot ${c.worry ? "warn" : c.good ? "good" : ""}"></span><b>${esc(c.word)}</b>`}</span><span class="muted">${esc(c.sure || "")}</span></div>`).join("")}</div>` : scEmpty("Your staff hasn't read his character yet: it takes calls, visits and time around him.")}</div>
     <div style="display:grid;gap:18px"><div class="panel warm"><h2>The notes <small>each says where it came from and how that source runs</small></h2>
       ${seen.length ? seen.map((c) => `<article class="sc-note"><div><span class="st-label">${esc(c.name)}</span><span class="st-pill">${esc(scCap(c.shade))}</span></div><p>${rich(c.note)}</p><small>${esc(scCap(c.source))}${c.who ? ` · ${esc(c.who)}` : ""}</small></article>`).join("") : scEmpty("No notes yet.")}</div>
     <div class="panel warm"><h2>His family</h2>${f.family.length ? `<div class="items">${f.family.map((x) => `<div class="item story"><span>${rich(x)}</span></div>`).join("")}</div>` : scEmpty("Nothing known about his family yet.")}</div></div></div>`;

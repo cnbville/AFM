@@ -29,8 +29,7 @@
 //!   me if he's slipping"); told to work with one, "push him".
 //!
 //! The rest of 8.3 is weighed here and run by its facet lane (a position
-//! move by your depth chart, a pay cut by the contract lane, a plan setting
-//! by the staff lane): `run` says so in `Ran::done` and changes nothing.
+//! move by your depth chart, a plan setting by the staff lane): `run` says so in `Ran::done` and changes nothing.
 //! Every size here is Claude's (proposed, not confirmed).
 
 use super::Them;
@@ -65,6 +64,14 @@ pub const OUT_LEAN: f64 = 0.3;
 /// Each trait that bears on an ask moves it up to this at its ends (item
 /// 16). Proposed, not confirmed.
 pub const TRAIT: f64 = 0.15;
+/// Six weeks of a high schooler's summer in class take this off his yes to
+/// summer school.
+pub const HIS_SUMMER: f64 = 0.1;
+/// What needing it adds, from the GPA it starts at to the one that puts
+/// everything on it. Proposed, not confirmed.
+pub const NEEDS_IT: f64 = 0.2;
+pub const NEED_FROM: f64 = 2.8;
+pub const NEED_ALL: f64 = 2.1;
 /// The power between you moves it this much toward the side that decides.
 /// Proposed, not confirmed.
 pub const POWER: f64 = 0.1;
@@ -169,12 +176,12 @@ fn threat(w: &World, i: usize, j: usize) -> bool {
 }
 
 /// Whether an ask goes against his own interest (talk direction item 17:
-/// a starter asked to change positions, a pay cut): weighed as for anyone,
+/// a starter asked to change positions, playing hurt): weighed as for anyone,
 /// from his trust in you, not from your word as his head coach.
 fn against_interest(w: &World, i: usize, ask: &Request) -> bool {
     let p = &w.people[i];
     match *ask {
-        Request::Position(_) | Request::PayCut | Request::PlayHurt | Request::Report => true,
+        Request::Position(_) | Request::PlayHurt | Request::Report => true,
         Request::SpecialTeams => p.last_role == Some(PlayingTime::Starter),
         Request::Mentor(kid) => person(w, kid).is_some_and(|j| threat(w, i, j)),
         _ => false,
@@ -342,9 +349,13 @@ fn score(w: &World, him: Them, ask: &Request, put_up: f64) -> Option<f64> {
             let tough = (p.player.attributes.get(crate::attributes::Attr::Toughness) - 60.0) / 30.0;
             base + 0.15 * tough + 0.12 * core(per.competitiveness) - 0.1 * z(w, i, Trait::Greed)
         }
-        Request::Weight(_) | Request::Class | Request::OwnWork(_) => base + TRAIT * core(per.work_ethic) + 0.1 * prof,
+        Request::Weight(_) | Request::Class | Request::OwnWork(_) => {
+            base + TRAIT * core(per.work_ethic) + 0.1 * prof + for_himself(p, ask)
+        }
         Request::Report => base + TRAIT * prof - TRAIT * z(w, i, Trait::Greed) - 0.05 * temper,
-        Request::PayCut => base - 0.1 + TRAIT * loyal - TRAIT * z(w, i, Trait::Greed),
+        // Only a man you pay takes less, and that is an offer on his deal
+        // (`negotiate::pay_cut`): nobody owes it as a favor.
+        Request::PayCut => 0.0,
         Request::Commit | Request::ShutDown | Request::EnrolEarly => base + 0.1 * loyal,
         // His word he's staying: where he leans now, his loyalty and his
         // drive, and what he has from you to stay for, your open word on his
@@ -359,6 +370,18 @@ fn score(w: &World, him: Them, ask: &Request, put_up: f64) -> Option<f64> {
         _ => base + 0.1 * prof + 0.05 * core(per.work_ethic),
     };
     Some((s + put_up).clamp(0.0, 1.0))
+}
+
+/// A high schooler asked to go to summer school hears it by how much he
+/// needs it (2026-12-31): the class that keeps him from playing in the fall
+/// or from the NCAA's line is worth his summer, whoever asks; one with good
+/// grades does it as a favour to you.
+fn for_himself(p: &crate::world::Person, ask: &Request) -> f64 {
+    let summer = matches!(ask, Request::OwnWork(s) if crate::training::word::summer_school(s));
+    if p.stage != Stage::HighSchool || !summer {
+        return 0.0;
+    }
+    NEEDS_IT * ((NEED_FROM - p.bg.gpa) / (NEED_FROM - NEED_ALL)).clamp(0.0, 1.0) - HIS_SUMMER
 }
 
 /// What you put up in the same line, by how he weighs it as a deal (item
@@ -554,13 +577,12 @@ pub fn names_a_man(r: &Request) -> bool {
 }
 
 /// A request that does something to your team or your money once he says
-/// yes.
+/// yes. One he keeps himself, special teams and playing hurt too, is his
+/// word the moment he gives it (`work_word`).
 pub fn costs_you(r: &Request) -> bool {
     matches!(
         r,
         Request::Position(_)
-            | Request::SpecialTeams
-            | Request::PlayHurt
             | Request::GradesHold(_)
             | Request::PayCut
             | Request::Plan(_)
@@ -898,14 +920,30 @@ impl Acting for Asks {
             // His word on his own work: real sessions every week, done or
             // skipped by who he is, and your staff keeps count
             // (`training::word`).
+            // A man holding out who agreed to report ends it today.
+            (Them::Player(id), Request::Report)
+                if person(w, id).is_some_and(|i| super::negotiate::acts::holding(w, i).is_some()) =>
+            {
+                let i = person(w, id).expect("checked above");
+                ran.done.extend(super::negotiate::acts::reports(w, i));
+                ran.report.push("I'll be there, Coach.".into());
+            }
             (Them::Player(id), ask) if !work_word(w, id, ask).is_empty() => {
                 let on = work_word(w, id, ask);
-                let there = on.iter().all(|x| x.school());
+                use crate::training::word::On;
+                let says = match on[..] {
+                    [On::Hurt] => "If they clear me, I'm playing.",
+                    _ if on.iter().all(|x| x.school() || x.with_team()) => "I'll be there, Coach.",
+                    _ => "I'll put the time in.",
+                };
                 for on in on {
                     ran.done.extend(crate::training::word::give(w, id, on, how));
                 }
-                ran.report.push(if there { "I'll be there, Coach." } else { "I'll put the time in." }.into());
+                ran.report.push(says.into());
             }
+            // He agreed to something there is nothing to hold him to: summer
+            // school in his last year here, playing on a broken leg.
+            (Them::Player(id), ask) if moot(w, id, ask).is_some() => ran.done.extend(moot(w, id, ask)),
             (_, Request::KeepQuiet) => {
                 for s in w.folk.live.persona.secrets.iter_mut().filter(|s| s.yours && s.to == him && !s.out) {
                     s.asked_quiet = true;
@@ -965,11 +1003,21 @@ impl Acting for Asks {
     }
 }
 
-/// What your player gave you his word to work on, when the ask is work of
-/// his own (`training::word::all`).
+/// A man whose word on his own work you can hold him to: your player, or a
+/// recruit, whose summer school reaches you through his counselor.
+fn works(w: &World, id: u32) -> Option<usize> {
+    person(w, id).filter(|&i| own(w, Them::Player(id)) || crate::training::word::recruited(w, i))
+}
+
+/// What he gave you his word to work on, when the ask is work of his own
+/// (`training::word::all`).
 fn work_word(w: &World, id: u32, ask: &Request) -> Vec<crate::training::word::On> {
-    let i = person(w, id).filter(|_| own(w, Them::Player(id)));
-    i.map_or_else(Vec::new, |i| crate::training::word::all(w, i, ask))
+    works(w, id).map_or_else(Vec::new, |i| crate::training::word::all(w, i, ask))
+}
+
+fn moot(w: &World, id: u32, ask: &Request) -> Option<String> {
+    let i = works(w, id)?;
+    crate::training::word::moot(w, i, ask)
 }
 
 /// An ask with nothing in it yet: "promise me one thing", "do me a favor".

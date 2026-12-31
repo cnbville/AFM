@@ -11,6 +11,7 @@ use afm_engine::world::ethnicity::Ethnicity;
 use afm_engine::world::folk::Team;
 use afm_engine::world::infractions::Org;
 use afm_engine::world::seat::{Job, Profile, You};
+use afm_engine::world::ten::archetype::{self, Archetype, Path as CoachPath};
 use serde_json::{Value, json};
 
 use crate::Game;
@@ -291,11 +292,10 @@ pub fn forget_coach_profile(home: &Path, args: &Value) -> Result<Value, String> 
     Ok(coach_profiles(home))
 }
 
-/// A road into coaching (people topic 15; coaching C3-C7, C10): its
-/// starting reputation (1-20), its name and standing (C10's agreed values,
-/// shown on the roads screen; how they work comes with the coaching people
-/// lane), whether you played pro football, the strengths it locks in (C3,
-/// C6) and the level everything else starts at (C4).
+/// A road into coaching (people topic 15; coaching C10): its starting
+/// reputation (1-20), its name and standing, whether you played pro
+/// football, who it lets you know and the room you know best. Where you
+/// start in the ten attributes is your archetype's, not the road's.
 struct Background {
     key: &'static str,
     name: &'static str,
@@ -303,14 +303,12 @@ struct Background {
     name_rep: f64,
     standing: f64,
     ex_pro: bool,
-    /// The locked strengths, highest first: a rating's key, or "pos" (the
-    /// position you played), "grp" (the group you came up coaching) or
-    /// "groups" (every teaching group), with its value.
-    locks: &'static [(&'static str, f64)],
-    /// Where every other rating starts (C4: the world's medians for the job
-    /// the road last held).
-    base: f64,
-    /// The group "pos" or "grp" goes to until you pick (board 40's).
+    /// The circle he knows in football (`Coach::contacts`).
+    contacts: f64,
+    /// What the road lets you pick: the position you played ("pos") or the
+    /// group you came up coaching ("grp"), the room you know best.
+    picks: Option<&'static str>,
+    /// The position or group until you pick (board 40's).
     group: &'static str,
 }
 
@@ -322,8 +320,8 @@ const BACKGROUNDS: [Background; 11] = [
         name_rep: 17.0,
         standing: 7.0,
         ex_pro: true,
-        locks: &[("pos", 19.0), ("network", 18.0), ("motivation", 16.0)],
-        base: 12.0,
+        contacts: 18.0,
+        picks: Some("pos"),
         group: "db",
     },
     Background {
@@ -333,8 +331,8 @@ const BACKGROUNDS: [Background; 11] = [
         name_rep: 14.0,
         standing: 9.0,
         ex_pro: true,
-        locks: &[("pos", 18.0), ("network", 17.0), ("motivation", 15.0)],
-        base: 13.0,
+        contacts: 17.0,
+        picks: Some("pos"),
         group: "lb",
     },
     Background {
@@ -344,8 +342,8 @@ const BACKGROUNDS: [Background; 11] = [
         name_rep: 11.0,
         standing: 10.0,
         ex_pro: true,
-        locks: &[("pos", 17.0), ("motivation", 15.0), ("relationships", 15.0)],
-        base: 14.0,
+        contacts: 14.0,
+        picks: Some("pos"),
         group: "wr",
     },
     Background {
@@ -355,8 +353,8 @@ const BACKGROUNDS: [Background; 11] = [
         name_rep: 8.0,
         standing: 9.0,
         ex_pro: true,
-        locks: &[("pos", 16.0), ("network", 16.0), ("scheme", 15.0)],
-        base: 13.0,
+        contacts: 16.0,
+        picks: Some("pos"),
         group: "qb",
     },
     Background {
@@ -366,8 +364,8 @@ const BACKGROUNDS: [Background; 11] = [
         name_rep: 5.0,
         standing: 6.0,
         ex_pro: false,
-        locks: &[("pos", 15.0), ("recruiting", 15.0)],
-        base: 12.0,
+        contacts: 12.0,
+        picks: Some("pos"),
         group: "db",
     },
     Background {
@@ -377,8 +375,8 @@ const BACKGROUNDS: [Background; 11] = [
         name_rep: 2.0,
         standing: 5.0,
         ex_pro: false,
-        locks: &[("scheme", 18.0), ("play_calling", 17.0)],
-        base: 12.0,
+        contacts: 12.0,
+        picks: None,
         group: "",
     },
     Background {
@@ -388,8 +386,8 @@ const BACKGROUNDS: [Background; 11] = [
         name_rep: 4.0,
         standing: 6.0,
         ex_pro: false,
-        locks: &[("motivation", 16.0), ("discipline", 16.0), ("groups", 14.0)],
-        base: 13.0,
+        contacts: 13.0,
+        picks: None,
         group: "",
     },
     Background {
@@ -399,8 +397,8 @@ const BACKGROUNDS: [Background; 11] = [
         name_rep: 6.0,
         standing: 10.0,
         ex_pro: false,
-        locks: &[("recruiting", 18.0), ("grp", 17.0), ("relationships", 15.0)],
-        base: 14.0,
+        contacts: 14.0,
+        picks: Some("grp"),
         group: "wr",
     },
     Background {
@@ -410,8 +408,8 @@ const BACKGROUNDS: [Background; 11] = [
         name_rep: 6.0,
         standing: 13.0,
         ex_pro: false,
-        locks: &[("scheme", 18.0), ("play_calling", 17.0), ("grp", 17.0)],
-        base: 14.0,
+        contacts: 14.0,
+        picks: Some("grp"),
         group: "db",
     },
     Background {
@@ -421,8 +419,8 @@ const BACKGROUNDS: [Background; 11] = [
         name_rep: 3.0,
         standing: 8.0,
         ex_pro: false,
-        locks: &[("evaluation", 19.0), ("network", 17.0), ("negotiating", 15.0)],
-        base: 11.0,
+        contacts: 17.0,
+        picks: None,
         group: "",
     },
     Background {
@@ -432,102 +430,37 @@ const BACKGROUNDS: [Background; 11] = [
         name_rep: 3.0,
         standing: 6.0,
         ex_pro: false,
-        locks: &[("evaluation", 19.0), ("game_management", 19.0), ("negotiating", 16.0)],
-        base: 11.0,
+        contacts: 11.0,
+        picks: None,
         group: "",
     },
 ];
 
-/// The 19 ratings, in the order the setup shows them: the eight teaching
-/// groups, then game day, people and building the roster. Each is (key,
-/// name, group).
-const RATINGS: [(&str, &str, &str); 19] = [
-    ("qb", "Quarterbacks", "Teaching"),
-    ("rb", "Running backs", "Teaching"),
-    ("wr", "Receivers and tight ends", "Teaching"),
-    ("ol", "Offensive line", "Teaching"),
-    ("dl", "Defensive line", "Teaching"),
-    ("lb", "Linebackers", "Teaching"),
-    ("db", "Defensive backs", "Teaching"),
-    ("st", "Special teams", "Teaching"),
-    ("scheme", "Scheme", "Game day"),
-    ("game_management", "Game management", "Game day"),
-    ("play_calling", "Play calling", "Game day"),
-    ("adaptation", "In-game adaptation", "Game day"),
-    ("motivation", "Motivation", "People"),
-    ("discipline", "Discipline", "People"),
-    ("relationships", "Relationships", "People"),
-    ("recruiting", "Recruiting", "Building the roster"),
-    ("evaluation", "Evaluation", "Building the roster"),
-    ("network", "Network", "Building the roster"),
-    ("negotiating", "Negotiating", "Building the roster"),
-];
-const RATING_COUNT: usize = RATINGS.len();
+/// The eight position groups by key, in `Group::ALL`'s order.
+const GROUPS: [&str; GROUP_COUNT] = ["qb", "rb", "wr", "ol", "dl", "lb", "db", "st"];
 
-/// A road's position or group pick (C5): the playing roads' position, the
-/// assistant roads' group.
-fn picks_group(b: &Background) -> Option<&'static str> {
-    b.locks.iter().find_map(|l| match l.0 {
-        "pos" => Some("pos"),
-        "grp" => Some("grp"),
-        _ => None,
-    })
-}
-
-/// The group a road's "pos" or "grp" strength goes to: yours if you picked
-/// one, else the road's own.
+/// The group you came up in: yours if the road lets you pick and you did,
+/// else the road's own.
 fn group_of(b: &Background, picked: Option<&str>) -> Option<usize> {
-    picks_group(b)?;
-    let key = picked.filter(|k| RATINGS[..GROUP_COUNT].iter().any(|r| r.0 == *k)).unwrap_or(b.group);
-    RATINGS[..GROUP_COUNT].iter().position(|r| r.0 == key)
+    b.picks?;
+    let key = picked.filter(|k| GROUPS.contains(k)).unwrap_or(b.group);
+    GROUPS.iter().position(|g| *g == key)
 }
 
-/// A road's starting ratings and each one's floor (C3: a locked strength
-/// can't be spent below the road's value; every other rating can go to 1).
-fn starting(b: &Background, picked: Option<&str>) -> (Vec<f64>, Vec<f64>) {
-    let mut r = vec![b.base; RATING_COUNT];
-    let mut floor = vec![1.0; RATING_COUNT];
-    let g = group_of(b, picked);
-    for &(key, v) in b.locks {
-        let at: Vec<usize> = match key {
-            "groups" => (0..GROUP_COUNT).collect(),
-            "pos" | "grp" => g.into_iter().collect(),
-            k => RATINGS.iter().position(|r| r.0 == k).into_iter().collect(),
-        };
-        for i in at {
-            r[i] = v;
-            floor[i] = v;
-        }
+/// The archetype picked on the page: the Headhunter unless you chose to
+/// start without one.
+fn archetype_of(args: &Value) -> Result<Option<Archetype>, String> {
+    match args.get("archetype").and_then(Value::as_str) {
+        None => Ok(Some(Archetype::Headhunter)),
+        Some("none") => Ok(None),
+        Some(k) => Archetype::by_key(k).map(Some).ok_or_else(|| "No such archetype.".into()),
     }
-    (r, floor)
-}
-
-fn starting_ratings(b: &Background) -> Vec<f64> {
-    starting(b, None).0
-}
-
-/// What a road is strongest at, in words ("Evaluation, network").
-fn strongest(b: &Background) -> String {
-    let words: Vec<String> = b
-        .locks
-        .iter()
-        .take(2)
-        .map(|(k, _)| match *k {
-            "pos" => "his position".to_string(),
-            "grp" => "his group".to_string(),
-            "groups" => "every group".to_string(),
-            k => RATINGS.iter().find(|r| r.0 == k).map_or(k.to_string(), |r| afm_engine::text::lower(r.1)),
-        })
-        .collect();
-    afm_engine::text::upper_first(&words.join(", "))
 }
 
 pub fn options(w: &World) -> Value {
     let mut programs: Vec<&str> = w.programs.iter().map(|p| w.program_name(p.id)).collect();
     programs.sort_unstable();
     programs.dedup();
-    let m = afm_engine::world::road_marks::road_marks(w);
-    let pair = |(a, b): (f64, f64)| json!([a, b]);
     json!({
         "today": date_text(w.today),
         // Data for the screen's age sums (your birth date against the world's day).
@@ -535,30 +468,16 @@ pub fn options(w: &World) -> Value {
         "year": w.today.year(),
         // A summer world: the morning a pro job starts, once it has played on.
         "pro_start": pro_start(w).map(afm_engine::calendar::iso),
-        "backgrounds": BACKGROUNDS.iter().map(|b| {
-            let (r, floor) = starting(b, None);
-            let locked: f64 = r.iter().zip(&floor).filter(|(_, f)| **f > 1.0).map(|(v, _)| v).sum();
-            let free = floor.iter().filter(|f| **f <= 1.0).count();
-            json!({
-                "key": b.key, "name": b.name, "reputation": b.reputation, "ex_pro": b.ex_pro,
-                "name_rep": b.name_rep, "standing": b.standing,
-                "locks": b.locks.iter().map(|(k, v)| json!([k, v])).collect::<Vec<_>>(),
-                "base": b.base, "group": b.group, "picks": picks_group(b),
-                "locked": locked, "free": free, "pool": r.iter().sum::<f64>(),
-                "ratings": r, "floor": floor, "strongest": strongest(b),
-            })
-        }).collect::<Vec<_>>(),
-        "ratings": RATINGS.iter().map(|r| json!({ "key": r.0, "name": r.1, "group": r.2 })).collect::<Vec<_>>(),
-        // How you compare (C7, board 40): the world's own coaches at each level.
-        "marks": {
-            "hs": { "best": m.hs_best, "other_top": m.hs_other_top },
-            "college": {
-                "groups": m.fbs_group.iter().map(|&g| pair(g)).collect::<Vec<_>>(),
-                "coord_scheme": m.fbs_coord_scheme,
-                "coord_other": m.coord_other,
-            },
-            "nfl": { "scheme": pair(m.nfl_scheme), "calling": pair(m.nfl_calling), "eval": pair(m.nfl_eval) },
-        },
+        "backgrounds": BACKGROUNDS.iter().map(|b| json!({
+            "key": b.key, "name": b.name, "reputation": b.reputation, "ex_pro": b.ex_pro,
+            "name_rep": b.name_rep, "standing": b.standing, "picks": b.picks, "group": b.group,
+        })).collect::<Vec<_>>(),
+        // The ten attributes every coach has, and the archetypes you can
+        // start as (`world::ten`).
+        "attributes": crate::lane_coach::attributes(),
+        "archetypes": crate::lane_coach::archetypes(),
+        "plain": archetype::plain_start().parts(),
+        "plain_says": crate::lane_coach::says(&archetype::plain_start()),
         "states": w.states.iter().map(|s| json!({ "code": s.code, "name": crate::views::state_name(&s.code) })).collect::<Vec<_>>(),
         "programs": programs,
         "style": [
@@ -809,9 +728,12 @@ pub fn jobs(w: &World, level: &str) -> Value {
                     j["coach"] = json!(coach(p.head_coach));
                     // A summer takeover (summer start, question 2): why the
                     // man you'd replace is gone, and the job an interim's.
+                    // `left` where he is gone already and the job stands open.
                     if let Some(why) = afm_engine::world::staff::interim::summer_why_for(w, p.id) {
+                        let left = afm_engine::world::staff::interim::left_this_summer(w, p.id);
                         j["summer"] = json!({
                             "why": afm_engine::world::staff::interim::why_words(why),
+                            "left": left.map(|x| w.coaches[x.0].name.clone()),
                             "season": w.dates.season,
                         });
                     }
@@ -840,8 +762,8 @@ pub fn jobs(w: &World, level: &str) -> Value {
 
 /// Three coaches in the world on a road like yours (people topic 15, the
 /// ratings step's side panel): college and NFL head coaches and
-/// coordinators who played in the NFL if you did, who came up coaching the
-/// group you teach best, nearest your starting reputation. Public facts
+/// coordinators who played in the NFL if you did, who came up in the
+/// room you did, nearest your starting reputation. Public facts
 /// only; a high school coach's road shows high school head coaches. With
 /// them, how the world reads your road's standing (`standing`, and whose
 /// view, `standing_among`).
@@ -850,18 +772,12 @@ pub fn similar(w: &World, args: &Value) -> Value {
     use afm_engine::world::staff::place::{Field, Places, Rung};
     let bg_key = args.get("background").and_then(Value::as_str).unwrap_or("college_assistant");
     let Some(b) = BACKGROUNDS.iter().find(|b| b.key == bg_key) else { return json!({ "coaches": [] }) };
-    let r: Vec<f64> = args
-        .get("ratings")
-        .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_f64).collect())
-        .filter(|v: &Vec<f64>| v.len() == RATING_COUNT)
-        .unwrap_or_else(|| starting_ratings(b));
-    let top = (0..GROUP_COUNT).max_by(|&x, &y| r[x].same_cmp(&r[y]).then(y.cmp(&x))).unwrap_or(0);
+    let top = group_of(b, args.get("position").and_then(Value::as_str)).unwrap_or(0);
     let hs = b.key == "hs_coach";
     // How the world reads your road's standing, by your place (words by
     // place, `staff::place`): a high school road among the head coaches of
     // your home state's high schools, every other road among the trade's
-    // coaches of the room you teach best, the job a coach starts at.
+    // coaches of the room you came up in, the job a coach starts at.
     let state = args
         .get("state")
         .and_then(Value::as_str)
@@ -997,6 +913,16 @@ pub(crate) fn development_choice(w: &World, args: &Value) -> Result<bool, String
     }
 }
 
+/// How your first month in a new college job plays (`folk::calm`): Calm
+/// unless you chose Full.
+pub(crate) fn pace_choice(args: &Value) -> Result<afm_engine::world::folk::calm::Pace, String> {
+    use afm_engine::world::folk::calm::Pace;
+    match args.get("pace") {
+        None | Some(Value::Null) => Ok(Pace::Calm),
+        Some(v) => v.as_str().and_then(Pace::from_name).ok_or_else(|| "Unknown first month option.".into()),
+    }
+}
+
 pub(crate) fn development_at_start(w: &mut World, open: bool) {
     if open {
         w.start_open_development();
@@ -1034,6 +960,7 @@ pub fn start(w: &mut World, args: &Value) -> Result<(), String> {
     }
     starts_today(w, args.get("job").unwrap_or(&Value::Null))?;
     let open = development_choice(w, args)?;
+    let pace = pace_choice(args)?;
     let you = you_from(w, args)?;
     let t = crate::views::TeamRef::from_args(w, args.get("job").unwrap_or(&Value::Null))?;
     let job = match t {
@@ -1045,6 +972,7 @@ pub fn start(w: &mut World, args: &Value) -> Result<(), String> {
     let seed = career_seed(args);
     w.start_career(&you, job, seed);
     development_at_start(w, open);
+    afm_engine::world::folk::calm::set(w, pace);
     let (own, stops) = crate::lane_frontoffice::setup::own_school_and_stops(w, args);
     road_ties(w, args, own, &stops);
     Ok(())
@@ -1073,45 +1001,19 @@ pub(crate) fn you_from(w: &World, args: &Value) -> Result<You, String> {
     // The position you played or the group you came up coaching (C5).
     let picked = args.get("position").and_then(Value::as_str);
     let group = group_of(b, picked);
-    let (base, floor) = starting(b, picked);
-    // The road's total as the setup page shows it, in whole points: the
-    // locked strengths and the pool together (C3, C4).
-    let total: f64 = base.iter().sum::<f64>();
-    let mut r: Vec<f64> = args
-        .get("ratings")
-        .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_f64).collect())
-        .filter(|v: &Vec<f64>| v.len() == RATING_COUNT)
-        .unwrap_or(base);
-    for (x, f) in r.iter_mut().zip(&floor) {
-        *x = x.round().clamp(*f, 20.0);
-    }
-    // The total is the limit: points past it come off the highest ratings
-    // above their floor, never off a locked strength's value.
-    let mut spent: f64 = r.iter().sum();
-    while spent > total + 1e-9 {
-        let Some(k) = (0..RATING_COUNT).filter(|&k| r[k] > floor[k]).max_by(|&a, &b| r[a].same_cmp(&r[b])) else {
-            break;
-        };
-        r[k] -= 1.0;
-        spent -= 1.0;
-    }
-    let at = |key: &str| r[RATINGS.iter().position(|x| x.0 == key).unwrap_or(0)];
-    let mut teaching = [0.0; GROUP_COUNT];
-    teaching.copy_from_slice(&r[..GROUP_COUNT]);
+    // Where your ten start: your archetype's, or ordinary in all of them.
+    let archetype = archetype_of(args)?;
+    let ability = archetype.map_or_else(archetype::plain_start, Archetype::start);
     let s = args.get("style").cloned().unwrap_or(json!({}));
     let state = args.get("home_state").and_then(Value::as_str).unwrap_or("TX");
     let home_state = w.states.iter().position(|x| x.code == state).unwrap_or(0);
     let ethnicity =
         args.get("ethnicity").and_then(Value::as_str).and_then(Ethnicity::from_key).unwrap_or(Ethnicity::White);
     let profile = profile(args);
-    // Who calls the plays: the page's choice, else the side you came up
-    // teaching (a quarterbacks man calls the offense, a secondary man the
-    // defense, a special teams man hands both to his coordinators).
-    // Your position or group decides it on the roads that pick one (C5).
-    let top = group.unwrap_or_else(|| {
-        (0..GROUP_COUNT).max_by(|&x, &y| teaching[x].same_cmp(&teaching[y]).then(y.cmp(&x))).unwrap_or(0)
-    });
+    // Who calls the plays: the page's choice, else the side you came up on
+    // (a quarterbacks man calls the offense, a secondary man the defense, a
+    // special teams man hands both to his coordinators).
+    let top = group.unwrap_or(0);
     let side = if top < 4 {
         "offense"
     } else if top < GROUP_COUNT - 1 {
@@ -1152,13 +1054,9 @@ pub(crate) fn you_from(w: &World, args: &Value) -> Result<You, String> {
         reputation: b.standing,
         renown: b.name_rep,
         played: played_grade(b.key),
-        scheme: at("scheme"),
-        game_management: at("game_management"),
-        motivation: at("motivation"),
-        discipline: at("discipline"),
-        recruiting: at("recruiting"),
-        network: at("network"),
-        relationships: at("relationships"),
+        ability,
+        contacts: b.contacts,
+        path: CoachPath { archetype, ..CoachPath::default() },
         road: b.name.to_string(),
         style: Style {
             risk: f(&s, "risk", 10.0).clamp(1.0, 20.0),
@@ -1168,21 +1066,16 @@ pub(crate) fn you_from(w: &World, args: &Value) -> Result<You, String> {
             mould: f(&s, "mould", 10.0).clamp(1.0, 20.0),
         },
         yours: Yours {
-            play_calling: at("play_calling"),
-            adaptation: at("adaptation"),
-            evaluation: at("evaluation"),
-            negotiating: at("negotiating"),
             calls_offense: matches!(calls, "offense" | "both"),
             calls_defense: matches!(calls, "defense" | "both"),
         },
         profile,
-        // Read from your road and your people ratings when the career starts.
+        // Read from your road and how you win trust when the career starts.
         aura: 0.0,
         came_up: group.map(|g| afm_engine::world::coach::Group::ALL[g]),
         // He or she: what every line in the world says about you.
         she: matches!(args.get("she"), Some(Value::Bool(true)))
             || args.get("she").and_then(Value::as_str) == Some("she"),
-        teaching,
     };
     Ok(you)
 }
@@ -1261,7 +1154,7 @@ pub(crate) fn road_ties(w: &mut World, args: &Value, own: Option<usize>, stops: 
         }
         _ => {}
     }
-    if picks_group(b) == Some("pos")
+    if b.picks == Some("pos")
         && let Some(h) = own
     {
         ties.push((h, TIE_OWN));

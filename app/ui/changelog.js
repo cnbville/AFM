@@ -17,6 +17,228 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1527", date: "31 Dec", title: "Block roster moves while you're suspended",
+    notes: [
+      "A suspension now keeps you off roster moves, and your staff looks after what can't wait until you're back.",
+      "Offers, cuts, releases, NIL and trades tell you why they're off and when you can again.",
+      "Your staff runs your roster during a longer ban and reports what it did.",
+      "Calls and deals on a clock are answered for you instead of running out.",
+      "NIL money stays yours.",
+    ],
+  },
+  {
+    v: "0.2.1526", date: "31 Dec", title: "First downs gain what real ones do, so FBS teams face fewer third and 10s",
+    notes: [
+      "First downs play like real ones: runs grind out 3 to 5 yards more often, and college teams find themselves in third and 10 less.",
+      "Runners fight through contact and fall forward instead of stopping dead when they are hit.",
+      "Blockers have to win their man to move him, so a better line shows on the field.",
+      "Tosses and jet sweeps take longer to reach the edge, so fast defenses can run them down.",
+      "College offenses throw more quick screens and run-pass options on first down.",
+      "The Data section's expected yards and completions are measured again on the new games.",
+    ],
+  },
+  {
+    v: "0.2.1525", date: "31 Dec", title: "Let build, injuries and habits decide who lasts",
+    notes: [
+      "You can now see who will last. A player's build, his injuries and how he looks after himself help decide how long his body holds up, so a future iron man can be spotted early.",
+      "A new card on the player page, \"How long he'll last\", tells you what your doctors, your strength coach, his record and his build say.",
+      "Players who take care of their bodies hold up longer. It takes years to show.",
+      "Every season lost to injury since high school takes something off a man's last seasons.",
+      "Heavy men for their position tend to fade sooner, light ones later. Luck still decides the biggest part.",
+      "A prospect's medical notes now mention his build and his habits when they stand out.",
+    ],
+  },
+  {
+    v: "0.2.1524", date: "31 Dec", title: "Gen 2: extra work counts most in the first two college years, so more juniors go in round one and 1 more",
+    notes: [
+      "Agents now quote believable money when they turn down a pay cut.",
+      "The number another club would pay sits close to your cap manager's read.",
+      "Some agents still talk their man up more than others.",
+      "Players whose pay really is above the market are now easier to talk down.",
+      "In careers with Open development, the best juniors now stand beside the best seniors, so more of them hear their names early in the draft. Get your young players working on their own from day one.",
+      "Film at night and work after practice teach a college player most in his first two years, and less from the third on.",
+    ],
+  },
+  {
+    v: "0.2.1522", date: "31 Dec", title: "Stop talks you start while suspended or on doctor's orders",
+    notes: [
+      "While you're suspended or home on doctor's orders, you can no longer start the talks your acting head coach has, and the game says when you can again.",
+      "Talks with players, staff and recruits wait until you're back, by the same rules as your meetings.",
+      "Each button tells you why and gives the date.",
+      "A game-day ban still leaves your week, and doctor's orders still leave your own calls.",
+    ],
+  },
+  {
+    v: "0.2.1521", date: "31 Dec", title: "Transfers think about the year they would sit out and 1 more",
+    notes: [
+      "Undrafted players can now grow into NFL starters and stars in standard careers. Look at how your late picks and undrafted men work, not only at where they were drafted.",
+      "A pro's work, his fit with his coaches and club and his mood now shape how good he gets.",
+      "For a few pros a year the game slows down, and they take a big step.",
+      "Two rookies who arrive alike can end up far apart after five seasons.",
+      "High picks who coast can fade, and hard workers can pass them.",
+      "Each position keeps its own ages: a receiver stays open to growth longer than a running back.",
+    ],
+  },
+  {
+    v: "0.2.1519", date: "31 Dec", title: "Punish a skipped lift under your team rules",
+    notes: [
+      "You can now punish a player who skips a lift, and it works: he shows up more. Set how strict you are on lifts under Rules.",
+      "Lifts have their own line in your team rules, from off to strict.",
+      "When you hear that a player skipped a lift, a \"Team rules\" button opens his case on the spot.",
+      "Your strength staff handles the odd one and brings you the men who keep doing it.",
+      "A strict rule, a talk or a punishment means more lifts made, and more strength over the year. Some players listen better than others.",
+      "Other head coaches punish skipped lifts too.",
+    ],
+  },
+  {
+    v: "0.2.1518", date: "31 Dec", title: "Your coach, your way: ten attributes and the Headhunter and 2 more",
+    notes: [
+      "Summer school now counts for high school players and recruits. Get a boy with a failed class to go, and it can clear him for the fall or for college.",
+      "A high school player who gives you his word goes to his state's own summer school, or skips it, by who he is.",
+      "He makes up the class he failed first. A pass lifts his GPA and can clear him to play in the fall where his state allows it.",
+      "A class he lost credit for by missing too much can be won back there too.",
+      "You can ask a recruit too. His counselor tells your staff how he goes.",
+      "A signee who is one core course short takes it at home after graduation and joins you once he passes.",
+    ],
+  },
+  {
+    v: "0.2.1515", date: "31 Dec", title: "Teams weigh how a man works when they pick who stays and 4 more",
+    notes: [
+      "Throwing near the goal line is as hard as in real football now, so the good quarterbacks stand out there.",
+      "Receivers run their routes to the goal line instead of stopping a few yards short of it.",
+      "Coaches call more plays into the end zone, and more bootlegs that get the quarterback on the move.",
+      "Quarterbacks scramble around more near the goal and throw the ball away when nobody is open.",
+      "A few more drives end in a field goal, close to the real rate in college and the NFL.",
+      "When your star asks for something and you say yes, it now counts. It goes on your promises, and he remembers whether you kept it.",
+    ],
+  },
+  {
+    v: "0.2.1510", date: "31 Dec", title: "Take a captaincy away for misconduct",
+    notes: [
+      "You can now take a captaincy away from a player who broke the rules or got arrested, for one game or the season. He, his friends and the whole locker room react to how fair it was.",
+      "When you rule on a captain, his captaincy is on the table too, alone or with a benching or suspension.",
+      "The game first tells you what it would come to, and only your next choice does it.",
+      "Take it over something small and you lose trust with him and the room.",
+      "He can earn it back with four clean weeks. His fellow captains may come and ask you for him.",
+      "Other head coaches do it too, about as rarely as real ones.",
+    ],
+  },
+  {
+    v: "0.2.1509", date: "31 Dec", title: "Answer the NCAA in your own words and 4 more",
+    notes: [
+      "College coaches in standard careers now move players to new positions about as often as real ones, and your own staff tells you whom it moved. A man stuck behind better players gets a new chance.",
+      "Coaches look at who is ahead of a player. Men who don't play are the ones who move; starters mostly stay put.",
+      "An edge rusher is no longer taken for a fast receiver: his speed is read for his size.",
+      "A player who moves keeps his weight that day, and his new position's program changes it over the years.",
+      "Your college staff's moves come to your inbox in one message each fall camp.",
+      "NFL clubs now draft each position about as often as real clubs do, so more receivers hear their name called. Your draft board is lined up the same way.",
+    ],
+  },
+  {
+    v: "0.2.1504", date: "31 Dec", title: "High school teams run as often as real ones, so passers are sacked as often as real and 12 more",
+    notes: [
+      "While you're home on doctor's orders, your acting head coach runs the team's day, press conferences included.",
+      "No press conferences to answer while you're out.",
+      "Your staff takes the team's meetings, and nobody thinks less of you for being home.",
+      "A meeting with your boss waits until you're back.",
+      "College players on every team now decide for themselves whether to take summer classes, so more of your men stay on track for their degree without you asking.",
+      "A player goes to catch up on his degree, to join the summer workouts, or just to get ahead.",
+    ],
+  },
+  {
+    v: "0.2.1491", date: "31 Dec", title: "Standard careers: juniors hear the draft round they would really go in and 2 more",
+    notes: [
+      "Hard workers are worth more everywhere now. Clubs and college staffs ask around about how a man works before they pay him, trade for him or give him a scholarship.",
+      "NFL clubs pay a man who works hard a little more, and one who coasts a little less.",
+      "A man's own team knows him best, so good workers are kept more often.",
+      "College staffs bid more for transfers with a good name in the building, and fight harder to keep their own.",
+      "Bad teams want hard workers most. A contender can carry a man who coasts.",
+      "Teams only know what people tell them, so they can be wrong.",
+    ],
+  },
+  {
+    v: "0.2.1488", date: "31 Dec", title: "Pay cuts count and 5 more",
+    notes: [
+      "A prospect's character line in the draft room now agrees with what your staff noticed about him.",
+      "\"Some questions\" shows when your staff has a worry about him.",
+      "\"What your staff noticed\" lists real worries only, not ordinary traits.",
+      "\"No concerns\" means someone asked and nothing worrying turned up.",
+      "In Open development careers, NFL clubs give their high draft picks a real chance to play, and older linemen, tight ends and corners make room for younger men the way they do in real life.",
+      "A club plays the man it took in the first three rounds for what it drafted him to be, until his snaps show what he is.",
+    ],
+  },
+  {
+    v: "0.2.1482", date: "31 Dec", title: "College and NFL red zones finish like real ones",
+    notes: [
+      "Red zones play like real ones: more drives stall near the goal, and field goals matter again.",
+      "Safeties and corners come up as the field gets short, so long runs inside the 20 are rarer.",
+      "Offenses call different passes near the goal: corners, outs and drags instead of quick throws all the time.",
+      "Receivers cut their routes short near the goal line instead of running to midfield depth.",
+      "Quarterbacks hold the ball for an open man before they force a tight throw, so there are more sacks near the goal.",
+      "College coaches run more on second and third down down there, as real ones do.",
+    ],
+  },
+  {
+    v: "0.2.1481", date: "31 Dec", title: "Screens keep up with the season and 4 more",
+    notes: [
+      "Ask a college player to go to summer school and his yes now earns him real credits. Try it on someone behind on his hours.",
+      "He takes one class in each of two summer sessions, up to 6 hours toward his degree.",
+      "Whether he signs up and shows up depends on the man and on how he meant it.",
+      "His hours and grades count before fall camp, when it is settled who can play.",
+      "Your academic staff tells you if he didn't sign up, and how his summer went.",
+      "Tell him in June or July and he joins the session still to come.",
+    ],
+  },
+  {
+    v: "0.2.1476", date: "31 Dec", title: "Draft room says when nobody has asked",
+    notes: [
+      "In the draft room, \"No concerns\" on a player's card now means your staff looked into him and found nothing. If nobody has asked, it says so.",
+      "A man only watched on film or timed reads \"Not read yet\" for character.",
+      "A school call, interview, visit or background check gets you a real answer.",
+      "Worries your club has heard or found on his record still show.",
+    ],
+  },
+  {
+    v: "0.2.1475", date: "31 Dec", title: "Free agents ask what clubs would pay, and the depth chart decides who starts",
+    notes: [
+      "NFL jobs change hands more like in real life. Good free agents sign in March, and old backups no longer walk into a starting job in August so easily.",
+      "A free agent asks for what clubs would really pay him, and comes down quickly when nobody calls.",
+      "Clubs no longer mark an older free agent down twice for his age.",
+      "At every position your club's depth chart now decides who starts, not only who dresses.",
+      "Men past 30 with a job stay at their club far more often.",
+      "When a club drafts a quarterback in round one, last year's starter has no head start on him.",
+    ],
+  },
+  {
+    v: "0.2.1474", date: "30 Dec", title: "College staffs weigh who is ahead of a player before they move him",
+    notes: [
+      "College players in Open development careers now change position when it gets them on the field, all career long.",
+      "College coaches look at who is ahead of a player before they move him, so buried players get a new spot and starters stay put.",
+      "The moves keep coming in later seasons instead of drying up after five years.",
+      "Edge rushers no longer turn into slow, heavy receivers.",
+      "A player who moves keeps his weight that day, and his new position's program changes it over the years.",
+    ],
+  },
+  {
+    v: "0.2.1473", date: "30 Dec", title: "A new NFL expansion club starts with a normal cap; report on starters signed in March",
+    notes: [
+      "A new NFL expansion club now starts with a normal salary cap.",
+      "Before, it brought along two years of cap room from before it played, almost three times the cap.",
+      "It could outbid every other club in its first spring.",
+      "It now builds with the same cap as everyone else.",
+    ],
+  },
+  {
+    v: "0.2.1472", date: "30 Dec", title: "Pocket Presence wins you games",
+    notes: [
+      "A quarterback with real pocket presence now makes your offense better. Look for one if your line leaks.",
+      "He reads how long he has before the rush gets there, so he stays in a good pocket and moves only when he must.",
+      "He slips the man who gets to him far more often than a passer who panics.",
+      "He no longer throws plays away he still had time for.",
+      "A passer with poor pocket presence bails from men who aren't coming and gets caught by those who are.",
+    ],
+  },
+  {
     v: "0.2.1470", date: "30 Dec", title: "NFL clubs find the room for good starters in March",
     notes: [
       "NFL free agency moves in March now. Clubs write contracts the way real ones do, so they can afford good starters in the first days instead of in May.",

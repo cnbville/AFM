@@ -9,7 +9,7 @@ use crate::league::Member;
 use crate::positions::Position;
 use crate::same::Same;
 use crate::world::World;
-use crate::world::pro::{self, DeadWhy, Status, cap_room, market, money};
+use crate::world::pro::{self, DeadWhy, Status, cap_room, market, market::Ideal, money};
 
 /// Your best man at `pos`, with a chart of his club that holds only him and
 /// men of the ratings in `behind`.
@@ -229,6 +229,51 @@ fn a_club_signs_no_long_deal_next_years_books_cannot_hold() {
     w.clubs[o].add_dead(year + 1, left, 0, DeadWhy::CapCut);
     let full = ask(&w);
     assert!(full.is_none_or(|x| x.years < 2), "next year is full: {:?} after {:?}", full, free);
+    // A deal for this season alone takes nothing of next year's.
+    let one = Ideal { years: 1, ..ideal };
+    let rent = market::make_offer(&w, o, i, &one, 60, 0.0, year).expect("it can still rent him");
+    assert_eq!(rent.years, 1);
+}
+
+/// The man in the middle of the league's starters at each position costs what
+/// one there really earns, not what an edge rusher at the same rank does; and
+/// a Gen 2 career keeps the curve it had.
+#[test]
+fn a_lower_starter_costs_what_one_at_his_position_earns() {
+    let (mut w, _) = nfl_world();
+    let year = w.year;
+    // The grade of a man at the middle starting place (`market_grade`).
+    let middle = 66.0 + 24.0 * 0.36f64.same_powf(1.0 / 1.6);
+    let of_top =
+        |w: &World, pos: Position, grade: f64| market::going_share(w, year, pos, grade) / market::top5(w, year, pos);
+    for (pos, real) in [(Position::WR, 0.13), (Position::IOL, 0.18), (Position::S, 0.20), (Position::TE, 0.47)] {
+        let now = of_top(&w, pos, middle);
+        assert!((now - real).abs() < 0.01, "{pos}: {now:.2} of the top five, real {real}");
+        // Never less for a better man, and the top as it was.
+        let steps: Vec<f64> = (60..100).map(|g| of_top(&w, pos, g as f64)).collect();
+        assert!(steps.windows(2).all(|x| x[1] >= x[0]), "{pos}: {steps:.2?}");
+        assert!((of_top(&w, pos, 90.0) - 1.0).abs() < 1e-9);
+    }
+    w.career.as_mut().unwrap().open_development = true;
+    let old = of_top(&w, Position::WR, middle);
+    assert!((old - 0.36).abs() < 0.03, "a Gen 2 career: {old:.2}");
+}
+
+/// While only the 51 biggest hits count, a man who comes in among them pushes
+/// the 51st off the count, and a deal costs the room that much less.
+#[test]
+fn an_offer_costs_the_room_it_takes_on_the_rule_of_51() {
+    let (mut w, t) = nfl_world();
+    let o = (0..w.nfl.len()).find(|&o| o != t && crate::world::franchise::active_in(&w, o, w.year)).unwrap();
+    let i = starter(&mut w, t, Position::OT, &[62.0]);
+    w.today = w.dates.league_year.date.add(1);
+    let year = w.year;
+    let hit = money::price_cap(year) * 0.02;
+    let off = market::pushed_off(&w, o, i, hit, year);
+    let taken = pro::payroll_after(&w, o, year, &[], &[hit]) - pro::payroll(&w, o, year);
+    assert!((hit - off - taken).abs() < 1.0, "{hit} less {off} is the {taken} the books take");
+    w.career.as_mut().unwrap().open_development = true;
+    assert_eq!(market::pushed_off(&w, o, i, hit, year), 0.0, "a Gen 2 career reads the whole hit");
 }
 
 /// In March, as in the summer, a club out of room restructures for a man who
@@ -263,4 +308,44 @@ fn a_club_restructures_for_a_starter_in_the_first_days_of_free_agency() {
     assert!(cap_room(&w, o, year) >= 0.0, "and it is under the cap the same day");
     // Your own club's restructures are yours to make.
     assert!(!pro::late::stretches(&w, t, year));
+}
+
+/// The desk's table shows the deal as it will be signed: this year's salary
+/// turned into bonus, the bonus counted from today, and the room it needs
+/// read in this league year.
+#[test]
+fn your_extension_is_read_in_the_year_you_sign_it() {
+    use crate::world::front_office::nfl::{self, Proposal, TalkKind};
+    let (mut w, t) = nfl_world();
+    let i = starter(&mut w, t, Position::QB, &[62.0]);
+    w.today = w.dates.june_1;
+    let year = w.year;
+    let cap = money::price_cap(year);
+    let old = money::build(t, money::Kind::Veteran, year, &money::Terms::flat(1, 0.05 * cap));
+    w.people[i].pro.as_mut().unwrap().contract = Some(old);
+    let p = Proposal {
+        years: 4,
+        apy: 0.08 * cap,
+        gtd: 0.5,
+        bonus: 0.2,
+        void_years: 0,
+        incentives: 0.0,
+        no_trade: false,
+        start: false,
+        ramp: 0.06,
+        low_first: true,
+        option_bonus: false,
+    };
+    let k = nfl::as_signed(&w, t, i, &p, TalkKind::Extension);
+    let now = k.year(year).unwrap();
+    let turned = 0.05 * cap - money::minimum(year, 7);
+    assert!((now.base - money::minimum(year, 7)).abs() < 1.0);
+    assert!((now.bonus_paid - turned - p.total() * p.bonus).abs() < 1.0);
+    assert!((now.proration - now.bonus_paid / 5.0).abs() < 1.0);
+    assert!((k.apy() - p.apy).abs() < 1.0 && k.last_year() == year + 4);
+    let (hit, _) = nfl::year_one(&w, t, i, &p, TalkKind::Extension).expect("a capped year");
+    assert_eq!(hit, now.cap_hit());
+    // Without it his salary stays and only the new bonus is spread.
+    let k = nfl::as_signed(&w, t, i, &Proposal { low_first: false, ..p }, TalkKind::Extension);
+    assert!((k.cap_hit(year) - 0.05 * cap - p.total() * p.bonus / 5.0).abs() < 1.0);
 }

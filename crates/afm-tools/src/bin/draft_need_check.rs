@@ -14,7 +14,7 @@
 //! man at one position in rounds 1-3; examples; and that the world's own
 //! draft is the one with the calls heard.
 //! With `demand` it compares the boards' scale instead (2026-12-22): the
-//! same morning's draft on the places clubs have to fill (`league::demand`)
+//! same morning's draft on the places clubs have to fill (`pro::demand`)
 //! against each position lined up on its own entrants, as boards read before,
 //! with the class's own mix, each position's share of the openings and the
 //! real drafts (`draft_demand.json`).
@@ -61,7 +61,7 @@ fn main() {
                 ..Default::default()
             })
         } else {
-            afm_engine::save::read_world(std::path::Path::new(file)).expect("read the world")
+            afm_engine::save::open_world(std::path::Path::new(file)).expect("read the world")
         };
         return demand(file, w, num(3, if file == "new" { 6.0 } else { 4.0 }) as usize);
     }
@@ -300,7 +300,7 @@ fn demand(file: &str, mut w: World, drafts: usize) {
     let mut years: Vec<[[f64; POSITION_COUNT]; 2]> = Vec::new();
     while years.len() < drafts {
         if w.draft_run.is_none() && w.today == w.dates.draft[0].date {
-            let need = afm_engine::league::demand(&w.nfl);
+            let need = afm_engine::world::pro::demand(&w);
             let arms = afm_engine::debug::draft_scales(&mut w);
             for &(i, _) in &w.draft_run.as_ref().expect("the draft is set up").pool {
                 class[w.people[i].player.position.index()] += 1;

@@ -78,21 +78,33 @@ pub fn alumnus_visibility(a: &crate::world::Alumnus) -> f64 {
 
 /// A coach's hidden ability.
 pub fn coach_ability(c: &crate::world::coach::Coach) -> crate::world::coach::Ability {
-    *c.ability()
+    c.ability
 }
 
-/// Changes a coach's hidden ability and, for your own coach, the four
-/// ratings only you have (trial tooling: `coach_check` moves one rating an
-/// arm on the world's own coaches).
-pub fn set_coach(
-    w: &mut World,
-    c: usize,
-    f: impl FnOnce(&mut crate::world::coach::Ability, Option<&mut crate::world::coach::Yours>),
-) {
-    let co = &mut w.coaches[c];
-    let mut y = co.yours;
-    f(&mut co.ability, y.as_mut());
-    co.yours = y;
+/// How well he teaches a position group, 1-20.
+pub fn coach_teaching(c: &crate::world::coach::Coach, g: crate::world::coach::Group) -> f64 {
+    c.teaching(g)
+}
+
+/// The people he knows around the game, 1-20.
+pub fn coach_contacts(c: &crate::world::coach::Coach) -> f64 {
+    c.contacts
+}
+
+/// Changes a coach's ten attributes (trial tooling: one attribute an arm).
+pub fn set_coach(w: &mut World, c: usize, f: impl FnOnce(&mut crate::world::coach::Ability)) {
+    f(&mut w.coaches[c].ability);
+}
+
+/// The level a job is at.
+pub fn job_tier(w: &World, j: &crate::world::coach::Job) -> crate::world::coach::CoachTier {
+    crate::world::staff::employer_tier(w, j.employer)
+}
+
+/// What a level's head coaches usually are in one of the ten
+/// (`ten::usual`).
+pub fn usual_head(w: &World, t: crate::world::coach::CoachTier, a: crate::world::ten::Attr) -> f64 {
+    w.usual.head(t, a)
 }
 
 /// A coach's hidden sportsmanship (dynasty item 3), 1-20.
@@ -1022,6 +1034,38 @@ pub fn life_year(w: &mut World) {
     }
 }
 
+/// Where a club would put a man at the cut: the 53, the practice squad, let
+/// go.
+pub type Cut = (Vec<usize>, Vec<usize>, Vec<usize>);
+
+/// Every club's cut to 53 read twice on the same morning (`character_check
+/// stays`): with what his club makes of how each man works, and without it.
+/// The men with their scores, what his work counts for and the club's read,
+/// then both cuts.
+#[allow(clippy::type_complexity)]
+pub fn cuts_by_work(w: &World) -> Vec<(usize, Vec<(usize, f64, f64, f64)>, Cut, Cut)> {
+    use crate::world::{character, pro};
+    let marks = crate::world::folk::roster_call::LevelMarks::nfl(w);
+    let league = pro::CutMarks::read(w);
+    crate::world::franchise::active_teams_in(w, w.year)
+        .into_iter()
+        .map(|t| {
+            let keep = pro::cut_scores_at(w, t, Some(&marks));
+            let men: Vec<_> =
+                keep.iter().map(|&(i, s)| (i, s, character::stays(w, t, i), pro::grade(w, t, i))).collect();
+            let mut bare: Vec<(usize, f64)> = men.iter().map(|x| (x.0, x.1 - x.2)).collect();
+            bare.sort_by(|a, b| b.1.same_cmp(&a.1));
+            (t, men, pro::cut_split_at(w, t, &keep, &league), pro::cut_split_at(w, t, &bare, &league))
+        })
+        .collect()
+}
+
+/// Every AI college staff's calls on its men today, as the winter window
+/// reads them.
+pub fn window_calls(w: &World) -> Vec<(usize, Vec<crate::world::folk::roster_call::Call>)> {
+    crate::world::folk::roster_call::window_calls(w)
+}
+
 /// A club's cut ranking as its staff sees it (`pro::cut_scores`), best
 /// first: (person, score, the club's read of him), for trial tools.
 pub fn cut_scores(w: &World, t: usize) -> Vec<(usize, f64, f64)> {
@@ -1427,10 +1471,8 @@ pub struct GradeRow {
 pub fn open_career(w: &mut crate::world::World) {
     let you = serde_json::json!({
         "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 40.0,
-        "teaching": vec![10.0; crate::world::coach::GROUP_COUNT], "scheme": 10.0, "game_management": 10.0,
-        "motivation": 10.0, "discipline": 10.0, "recruiting": 10.0, "network": 10.0, "relationships": 10.0,
-        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 },
-        "yours": { "play_calling": 10.0, "adaptation": 10.0, "evaluation": 10.0, "negotiating": 10.0 }
+        "came_up": "QB",
+        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 }
     });
     let you = serde_json::from_value(you).expect("a coach");
     w.start_career(&you, crate::world::seat::Job::HighSchool(0), 99);
@@ -1694,4 +1736,75 @@ pub fn plant_trouble(w: &mut crate::world::World, i: usize, what: &str, games: u
         r.grade -= more;
     }
     true
+}
+
+/// The film room's yardsticks (`film_check`): a rating of a man in the
+/// tape's five bands as it was read before 31 December 2026, on the level's
+/// one mark for every position, and as it is read now.
+pub fn film_bands(w: &World, i: usize, a: crate::attributes::Attr) -> (usize, usize) {
+    use crate::world::scouting::{film::words, usual};
+    let p = &w.people[i];
+    let r = crate::world::grade::skills::yours(w, i, a);
+    let now = words::band_at(usual::stands(w, p, a, r));
+    let old = if usual::is_like(a) { now } else { words::band_at((r - words::level_mark(p.stage)) / words::BAND) };
+    (old, now)
+}
+
+/// Each question his tape can answer for a staff at a level: its name and
+/// how far he clears it, on one bar for every position (`bar`) and on the
+/// level's own starters'.
+pub fn film_questions(
+    w: &World,
+    i: usize,
+    y: crate::world::scouting::usual::Yard,
+    bar: f64,
+) -> Vec<(&'static str, f64, f64)> {
+    use crate::world::scouting::{film::words, usual};
+    let p = &w.people[i];
+    let (now, r) = (p.player.overall(), |a| p.player.attributes.get(a));
+    let mean = |ask: &words::Ask, over: &dyn Fn(crate::attributes::Attr) -> f64| {
+        ask.attrs.iter().map(|&a| over(a)).sum::<f64>() / ask.attrs.len().max(1) as f64
+    };
+    let new = |a| usual::clears(w, y, p, now, a, r(a));
+    let old = |a| if usual::is_like(a) { new(a) } else { r(a) - bar };
+    words::asks(p.player.position).iter().map(|q| (q.key, mean(q, &old), mean(q, &new))).collect()
+}
+
+/// The starters at a position on a level (`norms`), as the yardsticks read
+/// them.
+pub fn film_starters(w: &World, pool: crate::world::norms::Pool, pos: crate::positions::Position) -> Vec<usize> {
+    crate::world::norms::starters_in(w, pool, pos)
+}
+
+/// A man's best and worst of what matters at his position, against his own
+/// overall (the old way) and beside the men there as good as he is.
+pub fn film_best_worst(w: &World, i: usize) -> [(crate::attributes::Attr, crate::attributes::Attr); 2] {
+    use crate::attributes::Attr;
+    let p = &w.people[i];
+    let (pos, now) = (p.player.position, p.player.overall());
+    let pick = |over: &dyn Fn(Attr, f64) -> f64| {
+        let mut v: Vec<(f64, Attr)> = Attr::ALL
+            .iter()
+            .map(|&a| (crate::positions::weight(pos, a), a))
+            .filter(|x| x.0 > 0.0)
+            .map(|(wt, a)| (wt * over(a, p.player.attributes.get(a)), a))
+            .collect();
+        v.sort_by(|a, b| b.0.same_cmp(&a.0));
+        (v[0].1, v[v.len() - 1].1)
+    };
+    [pick(&|_, r| r - now), pick(&|a, r| crate::world::scouting::usual::beside(w, p, now, a, r))]
+}
+
+/// Whether a college man would turn an NFL coach's head at practice, seen
+/// as he is: over one mark, and over the FBS's starters at his position.
+pub fn film_turns_heads(w: &World, i: usize) -> (bool, bool) {
+    use crate::world::scouting::{film::words, usual};
+    let p = &w.people[i];
+    let r = |a| p.player.attributes.get(a);
+    let any = |over: &dyn Fn(crate::attributes::Attr) -> f64| {
+        words::asks(p.player.position).iter().flat_map(|q| q.attrs).any(|&a| over(a) >= 1.2)
+    };
+    let new = |a| usual::stands(w, p, a, r(a));
+    let old = |a| if usual::is_like(a) { new(a) } else { (r(a) - words::level_mark(p.stage)) / words::BAND };
+    (any(&old), any(&new))
 }

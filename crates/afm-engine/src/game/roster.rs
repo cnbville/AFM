@@ -104,6 +104,14 @@ pub struct GamePlayer {
     /// after a bye or a week out. The world sets it for the game's day.
     #[serde(default)]
     pub battered: f32,
+    /// He gave his head coach his word to play special teams and works at
+    /// it: the units pick him first, a starter too (`training::word`).
+    #[serde(default)]
+    pub units: bool,
+    /// How much his word to play hurt adds to his chance to stay in a game,
+    /// or go back in, when he is hurt in it. 0 changes nothing.
+    #[serde(default)]
+    pub grit: f32,
 }
 
 fn half() -> f32 {
@@ -178,6 +186,8 @@ impl GamePlayer {
             craft: p.craft.worn(),
             weak: None,
             battered: 0.0,
+            units: false,
+            grit: 0.0,
         }
     }
 
@@ -536,6 +546,30 @@ pub struct Staff {
     /// How it plays the option, when that is its offense.
     #[serde(default)]
     pub option: super::option::Mix,
+    /// How many flags the team draws against a typical coach's at its level
+    /// (1): its head coach's Discipline (`world::ten::sizes::flags`).
+    #[serde(default = "one")]
+    pub flags: f64,
+    /// How often the advice on its sideline is right in a hard decision:
+    /// its head coach's Game Management (`world::ten::sizes::advice_right`).
+    #[serde(default = "advice")]
+    pub advice: f64,
+    /// How many of the opponent's 20 favorite plays the staff knows before
+    /// the kickoff, and how many its level's usual staff does.
+    #[serde(default)]
+    pub knows: [f64; 2],
+    /// The minute it has the answer to what hurts it, and its level's usual
+    /// staff's.
+    #[serde(default)]
+    pub answers: [f64; 2],
+}
+
+pub(crate) fn advice() -> f64 {
+    crate::world::ten::sizes::advice_right(crate::world::ten::sizes::ORDINARY)
+}
+
+fn one() -> f64 {
+    1.0
 }
 
 fn ten() -> f64 {
@@ -580,6 +614,10 @@ impl Staff {
             kick_lean: 0.0,
             option: Default::default(),
             head: None,
+            flags: 1.0,
+            advice: advice(),
+            knows: [0.0; 2],
+            answers: [0.0; 2],
         }
     }
 
@@ -949,10 +987,6 @@ pub struct Teams {
     /// at the first chance (once).
     pub fake: u8,
     pub onside: u8,
-}
-
-fn one() -> f64 {
-    1.0
 }
 
 impl Default for Prep {

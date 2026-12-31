@@ -13,6 +13,7 @@
 use crate::calendar::date_text;
 use crate::same::Same;
 use crate::text::upper_first;
+use crate::world::ten::{self, growth};
 use std::collections::HashMap;
 
 use super::Kind;
@@ -47,9 +48,6 @@ pub struct Own {
     /// SK14: the looks of yours already credited to your eye.
     #[serde(default)]
     pub eye_credited: Vec<u32>,
-    /// What your eye has gained from your own looks (rating points).
-    #[serde(default)]
-    pub eye_gain: f32,
     /// SK15: the interviews you ran.
     #[serde(default)]
     pub interviews: Vec<Interview>,
@@ -1102,13 +1100,13 @@ pub fn seen_lift(w: &World) -> HashMap<u32, f64> {
     out
 }
 
-/// SK14: your eye grows from your own looks and how they turned out.
-/// Each settled look-back you took part in teaches you something: a
-/// read that held up a little, a miss you face up to a little more. Up
-/// to 3 points over a career (proposed, not confirmed).
+/// SK14: your Evaluation grows from your own looks and how they turned
+/// out. Each settled look-back you took part in teaches you something: a
+/// read that held up, and more a miss you face up to
+/// (`ten::growth::count`).
 fn credit_eye(w: &mut World) {
     let Some(you) = me(w) else { return };
-    let mut gain = 0.0f32;
+    let (mut held, mut missed) = (0, 0);
     let mut credited = Vec::new();
     for g in w.scouting.records.drafts.iter().chain(w.scouting.records.classes.iter()) {
         if g.outcome.is_none() || w.scouting.own.eye_credited.contains(&g.id) {
@@ -1119,23 +1117,18 @@ fn credit_eye(w: &mut World) {
             continue;
         }
         credited.push(g.id);
-        gain += match super::lookback::verdict(g) {
-            super::lookback::Verdict::Held => 0.04,
-            super::lookback::Verdict::TooHigh | super::lookback::Verdict::TooLow => 0.06,
-            _ => 0.0,
-        };
+        match super::lookback::verdict(g) {
+            super::lookback::Verdict::Held => held += 1,
+            super::lookback::Verdict::TooHigh | super::lookback::Verdict::TooLow => missed += 1,
+            _ => {}
+        }
     }
-    if credited.is_empty() {
-        return;
-    }
-    let room = 3.0 - w.scouting.own.eye_gain;
-    let gain = gain.min(room.max(0.0));
-    w.scouting.own.eye_gain += gain;
     w.scouting.own.eye_credited.extend(credited);
-    if let Some(c) = readers::you(w)
-        && let Some(y) = w.coaches[c].yours.as_mut()
-    {
-        y.evaluation = (y.evaluation + gain as f64).min(20.0);
+    for _ in 0..held {
+        growth::count(w, ten::Attr::Evaluation, "Men you had right", 2.0);
+    }
+    for _ in 0..missed {
+        growth::count(w, ten::Attr::Evaluation, "Men you had wrong", 3.0);
     }
 }
 
@@ -1362,7 +1355,7 @@ fn answer_band(p: &crate::world::Person, t: Topic) -> u8 {
 pub(crate) fn interview_traits(w: &World, id: u32, traits: &mut [super::file::TraitRead]) {
     let Some(i) = super::place(w, id) else { return };
     let p = &w.people[i];
-    let rel = readers::you(w).map_or(10.0, |c| w.coaches[c].ability().relationships);
+    let rel = readers::you(w).map_or(10.0, |c| w.coaches[c].measured().relationships);
     // He tells it well: the room reads him a little better than he is.
     // A coached answer reads better still on the stock questions, less each
     // follow-up (live talks N5e, `persona::draft::coached`).
@@ -1429,10 +1422,7 @@ pub fn flagged_worries(w: &World, id: u32) -> Vec<usize> {
         .iter()
         .enumerate()
         .filter(|(_, t)| t.seen)
-        .filter_map(|(k, t)| {
-            let depth = if super::file::trait_good_high(k) { 8.0 - t.centre } else { t.centre - 12.0 };
-            (depth > 0.0).then_some((depth, k))
-        })
+        .filter_map(|(k, t)| super::file::worry_depth(k, t.centre).map(|d| (d, k)))
         .collect();
     v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.into_iter().take(WORRIES).map(|x| x.1).collect()
@@ -1577,7 +1567,7 @@ pub fn sources(w: &World, id: u32) -> Vec<Source> {
             role,
             kind,
             shade,
-            eye: w.coaches[c].ability().recruiting,
+            eye: w.coaches[c].measured().evaluation,
             coach: Some(c),
             warmth,
             record,
@@ -1753,8 +1743,8 @@ pub(crate) fn source_traits(w: &World, id: u32, traits: &mut [super::file::Trait
     let Some(i) = super::place(w, id) else { return };
     let p = &w.people[i];
     let (rel, net) = readers::you(w).map_or((10.0, 10.0), |c| {
-        let a = w.coaches[c].ability();
-        (a.relationships, a.network)
+        let k = &w.coaches[c];
+        (k.measured().relationships, k.contacts)
     });
     let see_through = clamp((rel + net - 16.0) / 24.0, 0.0, 0.85);
     for a in asks {
@@ -2381,7 +2371,7 @@ pub fn cred(w: &World, club: usize) -> f64 {
     if let Some(&c) = w.scouting.own.cred.get(&(club as u8)) {
         return c as f64;
     }
-    let net = readers::you(w).map_or(10.0, |c| w.coaches[c].ability().network);
+    let net = readers::you(w).map_or(10.0, |c| w.coaches[c].contacts);
     (0.35 + 0.02 * (net - 10.0)).clamp(0.1, 0.7)
 }
 
@@ -2600,7 +2590,6 @@ pub fn stay_or_go(w: &mut World, id: u32, say: u8) -> Result<String, String> {
     w.scouting.own.talks.push((id, year, say));
     // A plan made after the committee's grades is weighed again now.
     let factor = talk_factor(w, i, say);
-    let open = w.open_development();
     let p = &mut w.people[i];
     let name = p.name.clone();
     if let Some(plan) = p.cal.declare_plan {
@@ -2611,9 +2600,7 @@ pub fn stay_or_go(w: &mut World, id: u32, say: u8) -> Result<String, String> {
         };
         if flip {
             p.cal.declare_plan = Some(!plan);
-            if open {
-                p.cal.declare_why = Some(crate::world::early_entry::Why::Word.code());
-            }
+            p.cal.declare_why = Some(crate::world::early_entry::Why::Word.code());
         }
     }
     Ok(match say {
@@ -2628,7 +2615,7 @@ pub fn stay_or_go(w: &mut World, id: u32, say: u8) -> Result<String, String> {
 /// "go" pushes a little (proposed, not confirmed: at most a 45% cut).
 pub fn talk_factor(w: &World, i: usize, say: u8) -> f64 {
     let p = &w.people[i];
-    let rel = readers::you(w).map_or(10.0, |c| w.coaches[c].ability().relationships);
+    let rel = readers::you(w).map_or(10.0, |c| w.coaches[c].measured().relationships);
     let per = &p.player.personality;
     let trust = clamp(
         0.35 + 0.02 * (rel - 10.0)
@@ -2793,7 +2780,7 @@ pub(crate) fn ai_athletes(w: &mut World) {
             .filter(|a| a.truth >= 14.0)
             .max_by(|a, b| a.truth.same_cmp(&b.truth));
         let Some(a) = best else { continue };
-        let rel = w.high_schools[h].coach.map_or(10.0, |c| w.coaches[c].ability().relationships);
+        let rel = w.high_schools[h].coach.map_or(10.0, |c| w.coaches[c].measured().relationships);
         if key_uniform(a.key ^ 0x5A7, season as u64) < yes_chance(&a, rel, season) {
             adds.push((h, a));
         }
@@ -2827,7 +2814,7 @@ pub fn recruit_athlete(w: &mut World, key: u64) -> Result<String, String> {
         return Err("Only a high school coach recruits his own building.".into());
     };
     let a = athletes(w).into_iter().find(|a| a.key == key).ok_or("You've already talked to him this year.")?;
-    let rel = readers::you(w).map_or(10.0, |c| w.coaches[c].ability().relationships);
+    let rel = readers::you(w).map_or(10.0, |c| w.coaches[c].measured().relationships);
     let yes = key_uniform(key ^ 0x5A7, w.dates.season as u64) < yes_chance(&a, rel, w.dates.season);
     let d = w.today;
     if !yes {

@@ -699,7 +699,7 @@ pub(crate) fn area_scout(scouts: &[Scout], region: u8) -> Option<u8> {
     scouts.iter().position(|s| s.role == Role::Area && s.region == region % areas).map(|k| k as u8)
 }
 
-pub(super) fn director(scouts: &[Scout]) -> u8 {
+pub(crate) fn director(scouts: &[Scout]) -> u8 {
     scouts.iter().position(|s| s.role == Role::Director).unwrap_or(0) as u8
 }
 
@@ -824,8 +824,8 @@ fn eye(w: &World, t: usize, who: u8, group: usize) -> Eye {
                 _ => tm.dc.or(tm.head_coach),
             };
             let (key, teach, rel) = c.map_or(((t as u64) << 20 ^ who as u64, 10.0, 10.0), |c| {
-                let a = w.coaches[c].ability();
-                (w.coaches[c].id as u64 ^ 0xC0AC_0000, a.teaching[group], a.relationships)
+                let a = w.coaches[c].measured();
+                (w.coaches[c].id as u64 ^ 0xC0AC_0000, a.evaluation, a.relationships)
             });
             Eye {
                 key,
@@ -1021,8 +1021,8 @@ fn other_eye(w: &World, fr: usize, who: u8, group: usize) -> Eye {
                 _ => tm.head_coach,
             };
             let (key, teach, rel) = c.map_or(((fr as u64) << 24 ^ 0x07E0 ^ who as u64, 10.0, 10.0), |c| {
-                let a = w.coaches[c].ability();
-                (w.coaches[c].id as u64 ^ 0xC0AC_0000, a.teaching[group], a.relationships)
+                let a = w.coaches[c].measured();
+                (w.coaches[c].id as u64 ^ 0xC0AC_0000, a.evaluation, a.relationships)
             });
             Eye {
                 key,
@@ -2079,11 +2079,11 @@ pub struct Board {
 /// grades leans on the public less), less what its character read costs;
 /// a do-not-draft line for the worst reads. Prospects it never looked at
 /// get the public grade and a rough read of its own from the services.
-pub(crate) fn boards(w: &World, pool: &[(usize, f64)], align: &crate::level_rating::PositionAligner) -> Vec<Board> {
+pub(crate) fn boards(w: &World, pool: &[(usize, f64)], scale: &crate::world::draft_scale::DraftScale) -> Vec<Board> {
     let people: Vec<usize> = pool.iter().map(|x| x.0).collect();
     let ctx = Ctx::new(w, &people);
     let r = reads_in(w, &people, &ctx);
-    (0..w.nfl.len()).into_par_iter().map(|t| board_from(w, t, pool, align, r.get(t), &ctx)).collect()
+    (0..w.nfl.len()).into_par_iter().map(|t| board_from(w, t, pool, scale, r.get(t), &ctx)).collect()
 }
 
 /// One club's board (your war room's, on its screens), the same way.
@@ -2091,7 +2091,7 @@ pub(crate) fn board_for(
     w: &World,
     t: usize,
     pool: &[(usize, f64)],
-    align: &crate::level_rating::PositionAligner,
+    scale: &crate::world::draft_scale::DraftScale,
 ) -> Board {
     let people: Vec<usize> = pool.iter().map(|x| x.0).collect();
     let ctx = Ctx::new(w, &people);
@@ -2102,7 +2102,7 @@ pub(crate) fn board_for(
             .collect(),
         None => HashMap::new(),
     };
-    board_from(w, t, pool, align, Some(&r), &ctx)
+    board_from(w, t, pool, scale, Some(&r), &ctx)
 }
 
 /// What a spread of a prospect's work in the week (`WORK_APART` points) is
@@ -2140,7 +2140,7 @@ fn board_from(
     w: &World,
     t: usize,
     pool: &[(usize, f64)],
-    align: &crate::level_rating::PositionAligner,
+    scale: &crate::world::draft_scale::DraftScale,
     r: Option<&HashMap<usize, Read>>,
     ctx: &Ctx,
 ) -> Board {
@@ -2166,11 +2166,44 @@ fn board_from(
     let said = |x: In| seat && w.scouting.dept.instructions.contains(&x);
     let (ask_first, fit_first, numbers_first) = (said(In::AskBeforeDnd), said(In::SchemeFit), said(In::Analytics));
     let need = needs_workers(w, t);
+    // The scouts' and the services' word on a man, by how much each knows.
+    let blend = |x: &Read, own: f64, public: f64| {
+        let v_own = 1.0 / x.var.max(0.25);
+        let v_pub = trust_public / 16.0;
+        (v_own * own + v_pub * public) / (v_own + v_pub)
+    };
+    // A club ranks the men at each position itself and lines its own rankings
+    // up at the depths the league drafts to. Its scouts' grades run apart
+    // from the services' by position (they saw the tests, and they pay for
+    // gifts), so put on the services' line one class's tackles stood 8 points
+    // too high on every board and took 15 picks of 100 for 7 of the jobs.
+    let spot = |i: usize| crate::world::draft_scale::pro_spot(&w.people[i]);
+    let services = |i: usize| w.people[i].cal.draft_read.map(|d| d.grade);
+    let own_line = ctx.shown.is_none().then(|| {
+        let reads: Vec<(crate::positions::Position, f64)> = pool
+            .iter()
+            .filter_map(|&(i, _)| {
+                let g = match (r.and_then(|r| r.get(&i)), services(i)) {
+                    (Some(x), Some(raw)) => blend(x, x.grade, raw),
+                    (Some(x), None) => x.grade,
+                    (None, raw) => raw?,
+                };
+                Some((spot(i), g))
+            })
+            .collect();
+        scale.lined_up(&reads)
+    });
+    let align = own_line.as_ref().unwrap_or(&scale.align);
     // Each job grade's lift, centred per position after the loop.
     let mut lifts: Vec<(usize, f64)> = Vec::new();
     for &(i, public) in pool {
         let p = &w.people[i];
         let id = p.player.id as u64;
+        // The services' word, on the club's own line.
+        let public = match (&own_line, services(i)) {
+            (Some(a), Some(raw)) => public + a.align(spot(i), raw) - scale.align.align(spot(i), raw),
+            _ => public,
+        };
         match r.and_then(|r| r.get(&i)) {
             Some(x) => {
                 b.filed += 1;
@@ -2178,11 +2211,9 @@ fn board_from(
                 let shown = ctx.shown.as_ref().map(|c| c.get(i));
                 let own = match shown {
                     Some(_) => x.grade,
-                    None => align.align(crate::world::draft_scale::pro_spot(p), x.grade),
+                    None => align.align(spot(i), x.grade),
                 };
-                let v_own = 1.0 / x.var.max(0.25);
-                let v_pub = trust_public / 16.0;
-                let mut g = (v_own * own + v_pub * public) / (v_own + v_pub);
+                let mut g = blend(x, own, public);
                 // His character as the club reads it (section 6
                 // traits): a real worry costs up to a few points. The
                 // combined grade's clubs only have his record, and it has

@@ -28,6 +28,7 @@ pub mod owners;
 pub(crate) mod passed_over;
 pub mod passers;
 pub mod pay;
+pub mod pay_cut;
 pub mod playoff_pay;
 pub mod release;
 pub mod reopen;
@@ -47,6 +48,7 @@ use crate::player::{Level, PlayingTime, ProspectOptions, generate_prospect};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::rng::{Rng, clamp, round_half_up};
 use crate::same::Same;
+use std::cell::Cell;
 
 /// Where a pro is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -367,6 +369,9 @@ pub struct Club {
     pub support: super::people::Support,
     pub team_mood: f32,
     pub captains: Vec<usize>,
+    /// The last season it named captains for (`folk::captain::vote_day`).
+    #[serde(default)]
+    pub captains_for: i32,
     /// Section 7: its personnel department and its file on each draft
     /// prospect (by player id), kept from the spring meetings to the
     /// undrafted rush, longer for a man who goes back to school.
@@ -576,9 +581,7 @@ pub(crate) fn rebuild(w: &mut World) {
             w.clubs[t].roster.push(i);
         }
     }
-    for t in 0..n {
-        order_depth(w, t);
-    }
+    order_depths(w);
     mirror(w);
 }
 
@@ -622,55 +625,39 @@ fn unproven(pro: &ProCareer, year: i32) -> f64 {
     let round = pro.draft.map_or(0, |x| x.1 as usize).min(8);
     let snaps: u32 = pro.seasons.iter().map(|s| s.snaps[0] + s.snaps[1]).sum();
     let years = pro.seasons.iter().filter(|s| s.year < year).count() as f64;
-    let shown = f64::from(snaps) / crate::tune::get("SHOWN", SHOWN_SNAPS) + SHOWN_YEAR * years;
-    crate::tune::get("UNPROVEN", UNPROVEN) * PASSED_ON[round] * (1.0 - shown).max(0.0)
+    let shown = f64::from(snaps) / SHOWN_SNAPS + SHOWN_YEAR * years;
+    UNPROVEN * PASSED_ON[round] * (1.0 - shown).max(0.0)
 }
 
 /// How good team `t` holds player `i` for when it names its starters: its
 /// own grade, less for an old man and for one it has yet to see do it
-/// (`unproven`, in an open career), more for last season's starter here.
-fn standing(w: &World, t: usize, i: usize) -> f64 {
+/// (`unproven`, in an open career), more for what it drafted him to be
+/// (`belief`) and for last season's starter here.
+fn standing(w: &World, t: usize, i: usize, usual: &Usual) -> f64 {
     let p = &w.people[i];
     let mut v = grade(w, t, i);
     let Some(pro) = p.pro.as_ref() else { return v };
     let pos = p.player.position;
     let age = p.player.age as f64;
-    // A standard career's quarterback is held for what his club drafted him
-    // to be, and counts as old only past his prime.
-    let believes = pos == Position::QB && !w.open_development();
-    let old = if believes { market::prime_end(pos) as f64 } else { 30.0 };
+    // A standard career's quarterback counts as old only past his prime.
+    let passer = pos == Position::QB && !w.open_development();
+    let old = if passer { market::prime_end(pos) as f64 } else { 30.0 };
     if !pos.is_specialist() {
         v -= (age - old).max(0.0) * 0.6;
         if w.open_development() {
             v -= unproven(pro, w.year);
         }
     }
-    if believes {
-        v = v.max(belief(w, t, i, v));
-    } else if w.open_development() && !pos.is_specialist() {
-        // Trial only: an open career's club holds its own pick for what it drafted him to be.
-        let size = crate::tune::get(if pos == Position::QB { "BELIEF_QB" } else { "BELIEF" }, 0.0);
-        let own = pro.draft.filter(|d| d.3 == t && d.2 > 0 && d.2 <= 105);
-        if size > 0.0
-            && let Some((_, _, pick, _)) = own
-        {
-            let snaps: u32 = pro.seasons.iter().map(|s| s.snaps[0] + s.snaps[1]).sum();
-            let years = pro.seasons.iter().filter(|s| s.year < w.year).count() as f64;
-            let full = crate::tune::get(if pos == Position::QB { "PROOF_QB" } else { "PROOF" }, QB_SHOWN_SNAPS);
-            let trust = size / (1.0 + f64::from(snaps) / full + SHOWN_YEAR * years);
-            v = v.max(v + trust * (usual_starter(w, pos) + drafted_to_be(f64::from(pick)) - v));
-        }
+    if passer || w.open_development() && !pos.is_specialist() {
+        v = v.max(belief(w, t, i, v, usual));
     }
-    // Last season's starter here, his playoff starts counted. Where it says who
-    // plays (`held_for`) it is read all season; elsewhere he loses it on
-    // opening day until he has started eight, which only says who dresses.
+    // Last season's starter here, his playoff starts counted. A club that has
+    // just drafted its next quarterback in round one no longer holds the job
+    // for the old one: the better man in its eyes plays.
     let started = |s: &ProSeason| s.team == Some(t) && s.starts_all() >= 8;
-    let job = if w.open_development() || believes {
-        pro.seasons.iter().rev().take_while(|s| s.year >= w.year - 1).any(started)
-    } else {
-        pro.seasons.last().is_some_and(started)
-    };
-    if job && age < if believes { old + 1.0 } else { 32.0 } {
+    let job = pro.seasons.iter().rev().take_while(|s| s.year >= w.year - 1).any(started)
+        && !(passer && plans_on_quarterback(w, t) && !first_round_plan(w, t, i));
+    if job && age < if passer { old + 1.0 } else { 32.0 } {
         v += if pos == Position::QB { 3.0 } else { 1.5 };
     }
     v
@@ -679,29 +666,30 @@ fn standing(w: &World, t: usize, i: usize) -> f64 {
 /// The points between what his club holds a man for and what he is
 /// (`standing`), for the match engine, which names its starters from the
 /// ratings: without them a club's depth chart said who dressed and never who
-/// played. In a standard career it is only a quarterback's yet; every other
-/// job there still goes by the ratings alone.
+/// played. The kicking jobs go by the ratings alone.
 pub(crate) fn held_for(w: &World, t: usize, i: usize) -> f64 {
+    held_beside(w, t, i, &Usual::default())
+}
+
+/// [`held_for`] for many men at once: they share the league's usual starters.
+pub(crate) fn held_beside(w: &World, t: usize, i: usize, usual: &Usual) -> f64 {
     let p = &w.people[i].player;
-    if p.position.is_specialist() || !w.open_development() && p.position != Position::QB {
+    if p.position.is_specialist() {
         return 0.0;
     }
-    standing(w, t, i) - p.overall()
+    standing(w, t, i, usual) - p.overall()
 }
 
-/// How club `t` rates a man when it settles who starts (`held_for`): a
-/// standard career's quarterback by what it holds him for, everyone else by
-/// his rating. An open career still reads the rating alone here, though its
-/// games don't.
+/// How club `t` rates a man when it settles who starts at quarterback: by
+/// what it holds him for, as its games do (`held_for`).
 pub(crate) fn rated_qb(w: &World, t: usize, i: usize) -> f64 {
-    w.people[i].player.overall()
-        + if w.open_development() && crate::tune::get("BELIEF_QB", 0.0) <= 0.0 { 0.0 } else { held_for(w, t, i) }
+    w.people[i].player.overall() + held_for(w, t, i)
 }
 
-/// What clubs draft a quarterback at a pick to be, in rating points beside
+/// What clubs draft a man at a pick to be, in rating points beside
 /// the league's usual starter: a top-10 pick a little better than him, the
 /// 20th a point worse, and 2 points less each time the pick doubles. Real
-/// ones by draft slot in their third to eighth seasons are worth 0.03,
+/// quarterbacks by draft slot in their third to eighth seasons are worth 0.03,
 /// 0.03, -0.01 and -0.01 expected points a dropback beside the league's for
 /// picks 1-10, 11-32, 33-64 and 65-105, of the men who still play
 /// (`data/real-world/qb_careers.json`). Proposed, not confirmed.
@@ -709,69 +697,95 @@ pub(crate) fn drafted_to_be(pick: f64) -> f64 {
     1.0 - 2.0 * (pick / 10.0).max(1.0).same_log2()
 }
 
-/// Trial only: the league's usual starter at a position, the middle club's
-/// last man in the starting places.
-fn usual_starter(w: &World, pos: Position) -> f64 {
-    if pos == Position::QB {
-        return usual_quarterback(w);
+/// The league's usual starter at each position, read once a pass over the
+/// clubs' men: it goes through every roster in the league.
+#[derive(Default)]
+pub(crate) struct Usual([Cell<Option<f64>>; POSITION_COUNT]);
+
+impl Usual {
+    fn at(&self, w: &World, pos: Position) -> f64 {
+        let kept = &self.0[pos.index()];
+        let v = kept.get().unwrap_or_else(|| usual_starter(w, pos));
+        kept.set(Some(v));
+        v
     }
-    let n = crate::league::depth_slots(pos).starters;
+}
+
+/// The league's usual starter at a position: the middle club's last man in
+/// the starting places, so its best quarterback and its third receiver.
+fn usual_starter(w: &World, pos: Position) -> f64 {
+    let places = depth_slots(pos).starters;
     let last = |c: &Club| {
         let men = c.roster.iter().map(|&i| &w.people[i].player).filter(|p| p.position == pos);
-        let mut v: Vec<f64> = men.map(|p| p.overall()).collect();
-        v.sort_by(|a, b| b.same_cmp(a));
-        v.get(n - 1).copied()
+        let mut rated: Vec<f64> = men.map(|p| p.overall()).collect();
+        rated.sort_by(|a, b| b.same_cmp(a));
+        rated.get(places - 1).copied()
     };
     let mut all: Vec<f64> = w.clubs.iter().filter_map(last).collect();
     all.sort_by(f64::same_cmp);
     all.get(all.len() / 2).copied().unwrap_or(0.0)
 }
 
-/// The league's usual starting quarterback: the middle club's best man.
-fn usual_quarterback(w: &World) -> f64 {
-    let best = |c: &Club| {
-        let men = c.roster.iter().map(|&i| &w.people[i].player).filter(|p| p.position == Position::QB);
-        men.map(|p| p.overall()).max_by(f64::same_cmp)
-    };
-    let mut all: Vec<f64> = w.clubs.iter().filter_map(best).collect();
-    all.sort_by(f64::same_cmp);
-    all.get(all.len() / 2).copied().unwrap_or(0.0)
-}
+/// The last pick an open career's club holds a man for, about the end of
+/// round three (Cain, 2026-12-30: "agreed"; `docs/trials/gen2-fine-tuning-2.md`).
+/// Of 100 real first-rounders 7.3 never start in five years; in an open
+/// career 17.6 never did without it and 10.4 with it, and what the later
+/// picks play doesn't move.
+pub(crate) const HELD_PICKS: u32 = 105;
 
-/// The snaps that prove half of what a quarterback is. Over real careers a
+/// The snaps that prove half of what a man is, first read at quarterback and
+/// agreed for every position of an open career. Over real careers a
 /// season of `n` dropbacks says as much about the next as `n / (n + 600)`
 /// (nflverse 2006-2025), and 600 dropbacks are about 1,000 snaps.
 const QB_SHOWN_SNAPS: f64 = 1000.0;
 
-/// The share of what a club drafted a quarterback to be that it still goes
-/// by, 0-1: all of it before he plays, half after a season as its starter, a
+/// The share of what a club drafted a man to be that it still goes by, 0-1:
+/// all of it before he plays, half after a season as its starter, a
 /// third after two (`QB_SHOWN_SNAPS`). A season in the building shows some of
-/// him by itself, as it does of an undrafted man (`SHOWN_YEAR`). Sizes
-/// proposed, not confirmed.
+/// him by itself, as it does of an undrafted man (`SHOWN_YEAR`).
+/// Agreed for an open career; a standard career's sizes are proposed, not
+/// confirmed.
 pub(crate) fn trust(w: &World, i: usize) -> f64 {
     let Some(c) = w.people[i].pro.as_ref() else { return 0.0 };
-    let snaps: u32 = c.seasons.iter().map(|s| s.snaps[0]).sum();
+    let passer = w.people[i].player.position == Position::QB;
+    let snaps: u32 = c.seasons.iter().map(|s| s.snaps[0] + if passer { 0 } else { s.snaps[1] }).sum();
     let years = c.seasons.iter().filter(|s| s.year < w.year).count() as f64;
     1.0 / (1.0 + f64::from(snaps) / QB_SHOWN_SNAPS + SHOWN_YEAR * years)
 }
 
-/// What club `t` holds a quarterback it drafted for, when it rates him `now`:
+/// What club `t` holds a man it drafted for, when it rates him `now`:
 /// as much of what it drafted him to be (`drafted_to_be`) as it still goes by
 /// (`trust`), and what he is for the rest. Real clubs start a first-round
 /// rookie who plays like a backup, 62 snaps in 100, and 72 in 100 a year
 /// later, because the job is what they drafted him for and playing is how
-/// they find out.
-fn belief(w: &World, t: usize, i: usize, now: f64) -> f64 {
+/// they find out. In an open career they do it with every high pick
+/// (`HELD_PICKS`), at any position but the specialists': a man who sits there
+/// hardly grows, and four in ten first-rounders arrive under the league's
+/// lowest starters. It reads the pick, the club and his snaps, never a hidden
+/// number, and never the draft's own grade.
+fn belief(w: &World, t: usize, i: usize, now: f64, usual: &Usual) -> f64 {
     let Some((_, _, pick, club)) = w.people[i].pro.as_ref().and_then(|c| c.draft) else { return now };
-    if club != t {
+    if club != t || w.open_development() && !(1..=HELD_PICKS).contains(&pick) {
         return now;
     }
-    now + trust(w, i) * (usual_quarterback(w) + drafted_to_be(f64::from(pick)) - now)
+    now + trust(w, i) * (usual.at(w, w.people[i].player.position) + drafted_to_be(f64::from(pick)) - now)
 }
 
 /// The drafts a club goes by its plan at quarterback for, once it has used a
 /// first-round pick on one.
 const QB_PLAN_DRAFTS: i32 = 2;
+
+/// Whether man `i` is a quarterback club `t` took in the first round of one
+/// of its last [`QB_PLAN_DRAFTS`] drafts.
+fn first_round_plan(w: &World, t: usize, i: usize) -> bool {
+    let next = if w.today <= w.dates.draft[2].date { w.year } else { w.year + 1 };
+    let p = &w.people[i];
+    p.player.position == Position::QB
+        && p.pro
+            .as_ref()
+            .and_then(|c| c.draft)
+            .is_some_and(|(y, round, _, club)| club == t && round == 1 && (1..=QB_PLAN_DRAFTS).contains(&(next - y)))
+}
 
 /// Whether club `t` has its quarterback of the future already: a man it took
 /// in the first round of one of the last two drafts. Real clubs with one
@@ -780,22 +794,25 @@ const QB_PLAN_DRAFTS: i32 = 2;
 /// everyone else, and so do clubs that took theirs in rounds two or three
 /// (nflverse, 1996-2025). An open career's draft has its own rule.
 pub(crate) fn plans_on_quarterback(w: &World, t: usize) -> bool {
-    let next = if w.today <= w.dates.draft[2].date { w.year } else { w.year + 1 };
-    !w.open_development()
-        && w.clubs.get(t).is_some_and(|c| {
-            c.roster.iter().map(|&i| &w.people[i]).filter(|p| p.player.position == Position::QB).any(|p| {
-                let drafted = p.pro.as_ref().and_then(|c| c.draft);
-                drafted.is_some_and(|(y, round, _, club)| {
-                    club == t && round == 1 && (1..=QB_PLAN_DRAFTS).contains(&(next - y))
-                })
-            })
-        })
+    !w.open_development() && w.clubs.get(t).is_some_and(|c| c.roster.iter().any(|&i| first_round_plan(w, t, i)))
 }
 
 /// Orders a team's active players at each position by its view of them:
 /// last year's starter keeps the job unless clearly beaten, and staffs lean
 /// from a fading veteran to the younger man (as the class model's camp).
 pub(crate) fn order_depth(w: &mut World, t: usize) {
+    order_beside(w, t, &Usual::default());
+}
+
+/// [`order_depth`] for every club.
+fn order_depths(w: &mut World) {
+    let usual = Usual::default();
+    for t in 0..w.clubs.len() {
+        order_beside(w, t, &usual);
+    }
+}
+
+fn order_beside(w: &mut World, t: usize, usual: &Usual) {
     let mut depth: Vec<Vec<(usize, f64)>> = vec![Vec::new(); POSITION_COUNT];
     let trial = super::rest::trial(w, t);
     let job = super::qb_job::holder(w, super::stories::TeamKey::Nfl(t as u16));
@@ -806,7 +823,7 @@ pub(crate) fn order_depth(w: &mut World, t: usize) {
             continue;
         }
         let pos = p.player.position;
-        let mut v = standing(w, t, i);
+        let mut v = standing(w, t, i, usual);
         if pro.out_weeks > 0 || pro.hold == market::Hold::Out {
             v -= 50.0;
         }
@@ -1450,9 +1467,7 @@ pub(crate) fn join_undrafted(w: &mut World, i: usize, t: usize, year: i32, terms
 
 /// After the draft and the rush: depth charts from the people.
 pub(crate) fn after_draft(w: &mut World) {
-    for t in 0..w.clubs.len() {
-        order_depth(w, t);
-    }
+    order_depths(w);
     mirror(w);
 }
 
@@ -1908,9 +1923,7 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
     }
     if changed {
         super::clock::timed("pro depth", || {
-            for t in 0..w.nfl.len() {
-                order_depth(w, t);
-            }
+            order_depths(w);
             mirror(w);
         });
     }
@@ -2009,9 +2022,7 @@ pub(crate) fn league_year(w: &mut World, d: Date) {
             market::sign_agent(w, i);
         }
     }
-    for t in 0..w.clubs.len() {
-        order_depth(w, t);
-    }
+    order_depths(w);
     mirror(w);
 }
 
@@ -2194,7 +2205,7 @@ pub(crate) fn ask(w: &World, i: usize, year: i32, d: Date) -> (f64, u32) {
     }
     let rel = market::market_grade(w, p.player.position, g);
     let price = money::price_cap(year)
-        * money::market_share(market::top5(w, year, p.player.position), rel)
+        * market::going_share(w, year, p.player.position, rel)
         * market::decline(p.player.position, p.player.age)
         * ASK_WEEK.same_powi(weeks as i32);
     (price.max(min), years)
@@ -2358,10 +2369,12 @@ fn camp(w: &mut World, d: Date) {
     // What the pros' tools support on average at each position (trial 8
     // finding 3): habits are read against it.
     let mut centres = crate::tendencies::Centres::new();
+    let mut usual = crate::lasting::Usual::default();
     for &i in &pros {
         let p = &w.people[i];
         if p.pro.as_ref().is_some_and(|c| c.team.is_some()) {
             centres.add(Level::NFL, p.player.position, &p.player.attributes);
+            usual.add(&p.player);
         }
     }
     let focus = w.focus_by_person();
@@ -2484,7 +2497,10 @@ fn camp(w: &mut World, d: Date) {
         let typ = live.first().and_then(|&t| {
             super::departments::typical_head(w, super::people::Who::Club(t), super::departments::Area::Strength)
         });
-        (live.iter().map(|&t| w.nfl[t].coaching).sum::<f64>() / n, typ.unwrap_or_else(|| heads.sum::<f64>() / n))
+        (
+            live.iter().map(|&t| super::staff::nfl_teaching(w, t)).sum::<f64>() / n,
+            typ.unwrap_or_else(|| heads.sum::<f64>() / n),
+        )
     };
     for i in pros {
         let (team, first, new_team, payday) = {
@@ -2504,7 +2520,7 @@ fn camp(w: &mut World, d: Date) {
                 // The body's rooms around the league's typical (Capital
                 // lane C6).
                 let rooms = crate::world::capital::nfl::physical_lift(&w.capital, t);
-                (Some(0.6 * w.nfl[t].coaching + 0.4 * (t_coach + dev) + rooms), dev)
+                (Some(0.6 * super::staff::nfl_teaching(w, t) + 0.4 * (t_coach + dev) + rooms), dev)
             }
             None => (None, 0.0),
         };
@@ -2518,7 +2534,7 @@ fn camp(w: &mut World, d: Date) {
                     Position::WR | Position::TE | Position::RB => 0.7,
                     _ => 0.4,
                 };
-                (tm.coaching, clamp(reliance * (0.5 * cast + 0.5 * org), -1.0, 1.0))
+                (super::staff::nfl_teaching(w, t), clamp(reliance * (0.5 * cast + 0.5 * org), -1.0, 1.0))
             }
             None => (6.0, 0.0),
         };
@@ -2606,10 +2622,12 @@ fn camp(w: &mut World, d: Date) {
             style,
             scheme,
             tend_centre: centres.get(Level::NFL, p.player.position),
+            usual_habits: usual.get(p.player.position),
             morale,
             physical,
             medical,
             diet: team.map_or(0.0, |t| reads[t].2[tier]),
+            head: team.map_or(0.0, |t| w.usual.develops(&w.coaches, w.nfl[t].head_coach, super::coach::CoachTier::Nfl)),
             physical_coaching,
             strength_dev,
             focus: focus.get(&i).map(|x| x.0),
@@ -2960,8 +2978,8 @@ pub(crate) fn coaches_needs(w: &World, t: usize, marks: Option<&LevelMarks>) -> 
 pub const CUT_PATIENCE: [f64; 9] = [0.0, 9.0, 7.0, 5.0, 4.5, 3.5, 3.0, 2.5, 0.0];
 
 /// The front office's own ranking for the cut, before its coaches' calls:
-/// its grade, camp, tape and rust, a rookie deal's patience, last year's
-/// starter, youth, a veteran backup's cost, the GM's biases, the owner's
+/// its grade, camp, tape and rust, how he works in the week (`character`),
+/// a rookie deal's patience, last year's starter, youth, a veteran backup's cost, the GM's biases, the owner's
 /// pet and a man hurt in camp.
 pub(crate) fn desk_scores(w: &World, t: usize) -> Vec<(usize, f64)> {
     let year = w.year;
@@ -3027,7 +3045,9 @@ pub(crate) fn desk_scores(w: &World, t: usize) -> Vec<(usize, f64)> {
         let hurt = if c.out_weeks >= 6 { 2.0 } else { 0.0 };
         // His salary is owed for the season once he plays the opener here.
         let lock = if ovr < crate::career::NFL_LEVELS.starter { release::lock_cost(w, i, w.today) } else { 0.0 };
-        keep.push((i, seen + protection + if starter { 3.0 } else { 0.0 } + youth - cost + bias - hurt - lock));
+        // Two men who play alike: the one who works stays.
+        let work = super::character::stays(w, t, i);
+        keep.push((i, seen + work + protection + if starter { 3.0 } else { 0.0 } + youth - cost + bias - hurt - lock));
     }
     keep
 }
@@ -3388,8 +3408,9 @@ pub(crate) fn black_monday(w: &mut World) {
     let year = w.year;
     // Termination pay is claimed, or its room comes back.
     release::claim_day(w);
-    // The books close on the regular season: what is left carries over.
-    for t in 0..w.clubs.len() {
+    // The books close on the regular season: what is left carries over. A
+    // club awarded but not playing yet had no cap to leave unused.
+    for t in super::franchise::active_teams_in(w, year) {
         w.clubs[t].unused = Some((year, space(w, t, year).max(0.0)));
     }
     office::fan_year(w);
@@ -3527,15 +3548,15 @@ fn back_from_reserve(w: &mut World, i: usize, t: usize, pup: bool, d: Date) {
     let over =
         count(w, t, Status::Roster) > w.rules.nfl_roster as usize && !crate::world::front_office::roster_lifted(w, t);
     if over {
-        // Room for him: the team lets its lowest-rated player go, what it
-        // would owe him for nothing weighed in.
+        // Room for him: the team lets its lowest-rated player go, how he
+        // works and what it would owe him for nothing weighed in.
         let cut = w.clubs[t]
             .roster
             .iter()
             .copied()
             .filter(|&j| j != i && w.people[j].pro.as_ref().is_some_and(|c| c.status == Status::Roster))
             .min_by(|&a, &b| {
-                let v = |j: usize| grade(w, t, j) + release::costs(w, j, d);
+                let v = |j: usize| grade(w, t, j) + super::character::stays(w, t, j) + release::costs(w, j, d);
                 v(a).same_cmp(&v(b))
             });
         if let Some(j) = cut {
@@ -3733,7 +3754,8 @@ fn season_end(w: &mut World, d: Date) {
             _ if ovr >= 78.0 => (retire_age(pos), 0.6),
             _ => (retire_age(pos), 1.0),
         };
-        let typical = usual + p.player.longevity * 0.8 + (love - 10.0) * 0.2 - (p.player.wear - 6.0).max(0.0) * 0.3;
+        let typical =
+            usual + crate::lasting::years(&p.player) * 0.8 + (love - 10.0) * 0.2 - (p.player.wear - 6.0).max(0.0) * 0.3;
         if age > typical + 2.0 {
             standing += (1.0 - standing) * ((age - typical - 2.0) / 3.0).min(1.0);
         }
@@ -3852,4 +3874,18 @@ fn post(w: &mut World, d: Date, team: Option<usize>, loud: Loudness, text: Strin
         e = e.team(t);
     }
     w.calendar.post(e);
+}
+
+/// What the league's clubs draft for (`league::demand_past`): each
+/// position's share of the places they have to fill, past the men on no
+/// club's books, the ones who have agreed to a deal and not signed it too.
+pub fn demand(w: &World) -> [f64; POSITION_COUNT] {
+    let free: Vec<(Position, f64, u32)> = (0..w.people.len())
+        .filter(|&i| {
+            let p = &w.people[i];
+            p.stage == Stage::Pro && p.pro.as_ref().is_some_and(|c| c.status == Status::FreeAgent)
+        })
+        .map(|i| (w.people[i].player.position, kicks::seen(w, i), w.people[i].player.age))
+        .collect();
+    crate::league::demand_past(&w.nfl, &free)
 }

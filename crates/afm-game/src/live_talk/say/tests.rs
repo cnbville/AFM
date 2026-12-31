@@ -22,13 +22,10 @@ use crate::Game;
 use crate::live_talk::{card, filter};
 
 fn you() -> You {
-    let teaching = vec![12.0; afm_engine::world::coach::GROUP_COUNT];
     serde_json::from_value(json!({
         "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 60.0,
-        "teaching": teaching, "scheme": 12.0, "game_management": 12.0,
-        "motivation": 12.0, "discipline": 12.0, "recruiting": 12.0, "network": 12.0, "relationships": 12.0,
-        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 },
-        "yours": { "play_calling": 12.0, "adaptation": 12.0, "evaluation": 12.0, "negotiating": 12.0 }
+        "ability": afm_engine::world::ten::Ability::all(12.0), "contacts": 12.0,
+        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 }
     }))
     .unwrap()
 }
@@ -150,7 +147,7 @@ fn a_staff_interview_can_be_typed_on_the_fake() {
     // in words, and no number but those in its card.
     let asked = f.asked();
     let wr = asked.iter().find(|r| r.label == WRITER).unwrap();
-    assert!(wr.user.contains("Scheme: ") && wr.user.contains("Teaching, quarterbacks: "), "{}", wr.user);
+    assert!(wr.user.contains("Scheme: ") && wr.user.contains("Player Development: "), "{}", wr.user);
     let rd = asked.iter().find(|r| r.label == READER).unwrap();
     assert!(rd.schema.is_some() && rd.user.contains("- o1: Ask about his scheme"), "{}", rd.user);
     // The scene saved what was shown.
@@ -359,7 +356,7 @@ fn the_staff_reads_match_the_interview() {
         f.push(WRITER, Err(Failure::Timeout));
         assert_eq!(say(&mut g, id, "Tell me.")["state"], "done");
         let wr = f.asked().into_iter().rev().find(|r| r.label == WRITER).unwrap();
-        for fc in super::hiring::facets(code, Role::PositionCoach(Group::QB)) {
+        for fc in afm_engine::world::folk::staffing::interview_facets(code) {
             let words = super::hiring::read_words(w(&g), c, fc);
             assert!(wr.user.contains(&words), "{code}: {words}");
         }

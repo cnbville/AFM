@@ -9,7 +9,7 @@
 //! physical can void a deal. Also the compensatory picks (topic 5 question
 //! 4). Sizes are Claude's, proposed, not confirmed.
 
-use super::market::{consensus, post, worth};
+use super::market::{consensus, post};
 use super::office::Mode;
 use super::{cap_room, money};
 use crate::calendar::{Date, Kind, Loudness};
@@ -547,7 +547,8 @@ pub(crate) fn unproven(w: &World, i: usize) -> f64 {
 /// What club `t` reads of a man from where he was drafted, in picks: his
 /// slot (an undrafted man just past the last pick), for the share of his
 /// deal still to run, times `BELIEF` at the club and GM that drafted him,
-/// less what a recent off-field case takes off its price.
+/// less what a recent off-field case takes off its price, and moved by what it
+/// heard of his work in the week.
 fn draft_read(w: &World, t: usize, i: usize) -> f64 {
     let Some(c) = w.people[i].pro.as_ref() else { return 0.0 };
     let Some(k) = c.contract.as_ref() else { return 0.0 };
@@ -560,7 +561,10 @@ fn draft_read(w: &World, t: usize, i: usize) -> f64 {
     let to_run = (k.last_year() - w.year) as f64 + 1.0 - paid_share(w, w.today);
     let share = clamp(to_run / k.real_years().max(1) as f64, 0.0, 1.0);
     let ours = c.draft.is_some_and(|d| d.3 == t && o.gm.drafted(d.0));
-    pts * share * if ours { BELIEF } else { 1.0 } * (1.0 - super::market::price_cut(w, t, i))
+    pts * share
+        * if ours { BELIEF } else { 1.0 }
+        * (1.0 - super::market::price_cut(w, t, i))
+        * super::super::character::pro_share(w, t, i)
 }
 
 /// What money buys: the first 5% of the cap of a man's worth a year, a good
@@ -625,7 +629,7 @@ pub(crate) fn money_price(w: &World, dollars: f64) -> f64 {
 pub(crate) fn deal_price(w: &World, t: usize, i: usize, last: i32, pay: impl Fn(i32) -> f64) -> f64 {
     let year = super::handshake::first_year(w);
     let next = year > w.year;
-    let a_year = worth(w, t, i).1 / money::price_cap(w.year);
+    let a_year = super::market::worth_in_trade(w, t, i) / money::price_cap(w.year);
     let pos = w.people[i].player.position;
     let age = w.people[i].player.age;
     let rebuild = w.clubs[t].office.mode == Mode::Rebuild && age >= 27;
@@ -969,6 +973,14 @@ pub fn shopped(w: &World, d: Date, caller: usize, seller: usize, i: usize) -> Ve
     bids
 }
 
+/// Whether club `seller` would take `picks` for man `i`: what an AI seller
+/// asks of a package in a trade window (`close_deal`), for your front office
+/// answering a call while a suspension keeps you off the job.
+pub(crate) fn would_sell(w: &World, seller: usize, i: usize, pk: &super::bargain::Package) -> bool {
+    let ask = super::bargain::reservation(w, seller, i);
+    super::bargain::priced(w, seller, i, pk) >= read_by(w, seller, 0.95 * ask)
+}
+
 /// Two clubs' talks over player `i`, from the seller's `ask` (in picks) to a
 /// deal, a call to your club (which waits for your answer) or none. An AI seller
 /// calls around first (`shopped`): he goes to the club that pays most, at a
@@ -1248,7 +1260,7 @@ pub struct TradeCost {
 
 pub fn trade_cost(w: &World, k: &money::Contract, d: Date) -> TradeCost {
     let year = w.year;
-    let buyer_next = k.year(year + 1).filter(|y| !y.void).map_or(0.0, |y| y.pay() + y.ltbe);
+    let buyer_next = k.year(year + 1).filter(|y| !y.void).map_or(0.0, |y| k.cap_hit(y.year) - y.proration);
     if super::handshake::first_year(w) > year {
         let seller_next = kept_bonus(k, year + 1, false).0;
         return TradeCost { buyer_next, seller_next, ..Default::default() };

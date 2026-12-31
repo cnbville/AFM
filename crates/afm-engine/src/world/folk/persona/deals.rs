@@ -1292,12 +1292,16 @@ pub fn offered(w: &mut World, him: Them, offer: &Offer, weighed: &Weighed) {
         (Weighed::Later(_), Who::Recruit(i, j)) => rival_now(w, i, j),
         _ => None,
     };
-    // A round of haggling kept (talk replies item 15).
-    super::office::deals::haggled(w, him, offer, weighed);
-    own_haggled(w, him, offer, weighed);
+    // A round of haggling kept (talk replies item 15). A pay cut is no bid
+    // for him: it sets no first number and no round of one.
+    let cut = offer.kind == DealKind::PayCut;
+    if !cut {
+        super::office::deals::haggled(w, him, offer, weighed);
+        own_haggled(w, him, offer, weighed);
+    }
     let today = w.today;
     let m = &mut w.folk.live.persona;
-    if let Some(x) = offer_money(offer) {
+    if let Some(x) = offer_money(offer).filter(|_| !cut) {
         m.anchors.retain(|a| a.day.days_to(today) < 365);
         if !m.anchors.iter().any(|a| a.with == him) {
             m.anchors.push(Anchor { with: him, day: today, money: x });
@@ -1437,18 +1441,18 @@ pub fn agree(w: &mut World, deals: &Deals, him: Them, offer: &Offer) -> Agreemen
             _ => out.left.push(g.clone()),
         }
     }
-    if let Some(to @ talks::PromiseTo::Player(_)) = to
+    if let Some(talks::PromiseTo::Player(id)) = to
         && matches!(whom, Who::Own(_) | Who::Pro(_, true))
     {
         // A season term (an incentive's, a clause's) is never a promise:
         // it rides on the deal its facet lane signs.
         out.left_terms.extend(offer.terms.iter().filter(|u| u.season).copied());
         for u in offer.terms.iter().filter(|u| !u.shown_only() && !u.season) {
-            talks::promise(w, to, PromiseKind::Usage, 0);
-            let k = w.folk.promises.len() - 1;
-            hangs(w, k);
-            let t = Terms { usage: Some(*u), ..w.folk.promises[k].terms };
-            talks::set_terms(w, k, t);
+            let mut t = Terms { usage: Some(*u), ..Terms::default() };
+            if his_work {
+                (t.cond, t.fair) = (crate::world::folk::promise::Cond::Work, 1);
+            }
+            let k = talks::promise_usage(w, id, t);
             out.promised.push(k as u32);
             out.done.push(format!("You promised {name} {}.", u.words()));
         }
@@ -1500,6 +1504,16 @@ pub fn kind_of(w: &World, him: Them, offer: &Offer) -> DealKind {
     } else {
         DealKind::Promise
     }
+}
+
+/// Keeps a pay cut your player agreed to with what was agreed in talks, so
+/// nothing later reads it as one you made on him (`agreed_money`).
+pub fn agreed_cut(w: &mut World, id: u32, offer: &Offer) {
+    let him = Them::Player(id);
+    let day = w.today;
+    let m = &mut w.folk.live.persona;
+    m.owed.retain(|o| o.with != him);
+    m.agreed.push(Agreed { with: him, day, offer: offer.clone() });
 }
 
 /// Whether your player agreed a money deal with you in a talk since

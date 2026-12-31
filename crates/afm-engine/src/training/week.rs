@@ -471,6 +471,10 @@ pub(crate) fn monday(w: &mut World, d: Date) {
     let pkey = super::prep::key(w.options.seed as u64, d);
     // Your team first: its real plan, its battles, its notes.
     super::word::monday(w, d);
+    w.training.skips.turn(d);
+    // Who is in summer school this week: class takes hours from his own work.
+    crate::world::classes::summer_school(w, d);
+    let study = super::study::Study::read(w, d);
     let seat_people = crate::world::clock::timed("training seat", || super::seat::week(w, d, &frames));
     // The week's games by team.
     let next = |x: Date| x >= d && x < d.add(7);
@@ -682,6 +686,16 @@ pub(crate) fn monday(w: &mut World, d: Date) {
     if let Some(career) = w.career.as_mut().filter(|_| open) {
         career.rooms = Some(rooms);
     }
+    // His head coach's rule on lifts and his answers move the lifts he skips
+    // (`attend::rule`). A man who never skips one isn't asked.
+    let led: Vec<f64> = {
+        let ww: &World = w;
+        let firm = super::attend::rule::Firm::all(ww);
+        let asked =
+            |p: &crate::world::Person| p.stage == Stage::College || super::attend::ordinary(&p.player).own > 0.0;
+        ww.people.par_iter().map(|p| if asked(p) { super::attend::rule::pull(ww, &firm, p, d) } else { 0.0 }).collect()
+    };
+    let mut skipped: Vec<u8> = vec![0; w.people.len()];
     let (people, programs, schools) = (&mut w.people, &w.programs, &w.high_schools);
     let training = &w.training;
     let others_hurt = &training.others_hurt;
@@ -691,8 +705,9 @@ pub(crate) fn monday(w: &mut World, d: Date) {
     // Stars missing a voluntary week (TR11: it makes news).
     let missing: Vec<usize> = people
         .par_iter_mut()
+        .zip(skipped.par_iter_mut())
         .enumerate()
-        .filter_map(|(i, p)| {
+        .filter_map(|(i, (p, skipped))| {
             if skip[i] || (open && super::instruction::given(&p.player, d.0)) {
                 return None;
             }
@@ -766,24 +781,28 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                 Stage::Pro => Tier::Pro,
                 _ => Tier::College,
             };
+            // A high schooler's other sport (topic 10).
+            let sport = if matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) {
+                super::sports::ratio_now(p.sports, block, d)
+            } else {
+                None
+            };
             let home = homes.get(&p.player.id).copied().unwrap_or(0.0);
             let (went, usually) = match tw {
                 Some(tw) if !tw.prep.none => {
                     let c = super::attend::chance(p, tier, block, home, year, d);
                     let s = &tw.shape[role as usize];
-                    (super::attend::roll(p.player.id, c.now, s.on, s.lifts, pkey), c.usual)
+                    let there = !tw.own && !tw.voluntary && !out && !absent && sport.is_none();
+                    let c = if there { c.led(led[i]) } else { c.voluntary() };
+                    let went = super::attend::roll(p.player.id, c, s.on, s.lifts, pkey);
+                    *skipped = went.lifts_skipped(s.lifts);
+                    (went, c.usual)
                 }
                 _ => Default::default(),
             };
             let load = match tw {
                 Some(tw) if !tw.own && !out && !absent => tw.load[role as usize] * tw.shape[role as usize].load(went),
                 _ => 150.0,
-            };
-            // A high schooler's other sport (topic 10).
-            let sport = if matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) {
-                super::sports::ratio_now(p.sports, block, d)
-            } else {
-                None
             };
             let open_role = tw.and_then(|t| t.open.as_deref()).map(|roles| &roles[role as usize]);
             let restricted = open_role.filter(|_| out && !absent && sport.is_none());
@@ -884,6 +903,11 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             }
             // A run of poor prep slows the season's growth (TR40).
             super::prep::slow(&p.player.train, &mut s);
+            // Summer classes take hours from his own work (`study`); in an
+            // open career they are in his hours (`hours::read`).
+            if !open {
+                study.charge(p, programs, &mut s);
+            }
             if let Some((pair, instruction, makeup)) = assignment {
                 let days = super::instruction::Days {
                     passed: b,
@@ -903,6 +927,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                             spot: spots[i],
                             home,
                             sport: sport.is_some(),
+                            study: study.of(p, programs),
                             ..Default::default()
                         },
                     )
@@ -946,6 +971,9 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             star.then_some(i)
         })
         .collect();
+    for (i, &n) in skipped.iter().enumerate().filter(|x| *x.1 > 0) {
+        w.training.skips.add(w.people[i].player.id, n);
+    }
     if block_of_week(&frames.pro, d) == Block::Otas {
         absent_news(w, &missing);
     }

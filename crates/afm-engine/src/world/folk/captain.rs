@@ -1,12 +1,19 @@
 //! The captain promise (2026-11-18, GAPS "You'll be a captain"): telling
 //! your player he'll be a captain is a promise the game holds you to.
 //!
-//! Real captains are named before the season, at college usually by a
-//! team vote (some head coaches pick their own), and in the NFL by the
-//! players' vote at camp. So the promise is judged the day your room names
-//! its captains (`people::settle_room`: college fall camp, the NFL's
-//! veterans report), never on games.
+//! Real captains are named once camp is nearly done, at college usually by
+//! a team vote (some head coaches pick their own), and in the NFL by the
+//! players' vote once the 53 is set (`naming_day`). So the promise is
+//! judged the day your room names its captains (`vote_day`), never on
+//! games. Until 2026-12-31 both voted on camp's first day, so a man hurt in
+//! camp or cut at the end of it had already been named; and last year's
+//! captains who are back still lead the room until the vote.
 //!
+//! - The room names men who play the season (`plays`): not a man sitting it
+//!   for grades or as a transfer, holding out, hurt or shut down past its last game, or
+//!   with half of it or more still to sit (2026-12-30: before, camp's vote
+//!   asked only his year in school, so rooms named men who couldn't play).
+//!   A short injury or suspension keeps nobody off.
 //! - The room votes as it always does. Voted in, the promise is kept.
 //! - Not voted in, you keep your word: a head coach has the last say on
 //!   his captains, so you name him one more captain beside the men the
@@ -48,12 +55,16 @@
 //!   or handed on, the room votes.
 //! - Out of season nobody votes: the place waits for the next camp.
 //!
+//! A captaincy taken away for misconduct is `taken`.
+//!
 //! Every size here is Claude's (proposed, not confirmed).
+
+pub mod taken;
 
 use super::scene::{self, Kind, Scene, Who};
 use super::talks::{PromiseKind, PromiseTo, Reason};
 use super::{Name, Team};
-use crate::calendar::{Date, Weekday};
+use crate::calendar::{Date, Weekday, YearDates};
 use crate::player::Trait;
 use crate::same::Same;
 use crate::world::{Stage, World, people};
@@ -80,22 +91,101 @@ pub const PASSED_MOOD: f32 = -0.03;
 /// the vote.
 pub const HEARD_ROOM: f32 = 0.03;
 
-/// The day your room next names its captains: college fall camp, the NFL's
-/// veterans report (next year's once this year's is past). None where the
-/// world names no captains (a high school, another league).
+/// The day a college program names this season's captains: the Monday
+/// before its opener's week, 9 to 12 days before a Thursday to Sunday
+/// opener. Twenty real votes of 2022-26 were announced a median 11 days
+/// before the team's own opener, the middle half 8 to 14 (Penn State,
+/// Illinois and Ohio State 14, Missouri 12, Michigan State and NC State 11,
+/// Michigan and NDSU 9, Purdue and Pitt 8, Duke 3; a few before camp).
+fn college_day(opener: Date) -> Date {
+    let d = opener.add(-7);
+    d.add(-((d.weekday() as i32 - Weekday::Mon as i32).rem_euclid(7)))
+}
+
+/// The day the NFL's clubs name theirs: the Monday of the opening week,
+/// with the 53 set (the 2025 and 2026 clubs' announcements ran from the day
+/// after the final cuts to that Wednesday).
+fn nfl_day(y: &YearDates) -> Date {
+    let d = y.nfl_kickoff.on_or_after(Weekday::Sun).add(-6);
+    d.max(y.cutdown.date.add(1))
+}
+
+/// Each college program's first game this season, by its place in the list.
+fn openers(w: &World) -> Vec<Option<Date>> {
+    let mut v = vec![None; w.programs.len()];
+    if let Some(cs) = w.college.as_ref().filter(|c| c.year == w.dates.season) {
+        for g in &cs.games {
+            for t in [g.home, g.away] {
+                if let Some(x) = v.get_mut(t)
+                    && x.is_none_or(|d| g.date < d)
+                {
+                    *x = Some(g.date);
+                }
+            }
+        }
+    }
+    v
+}
+
+/// The vote's day in a year whose schedule isn't out: a college's from the
+/// season's opening Saturday.
+fn usual_day(team: Team, y: &YearDates) -> Option<Date> {
+    match team {
+        Team::College(_) => Some(college_day(y.cfb_opener().unwrap_or(y.fall_camp.add(25))).max(y.fall_camp.add(1))),
+        Team::Nfl(_) => Some(nfl_day(y)),
+        _ => None,
+    }
+}
+
+/// The day `team` names this season's captains, from its own schedule;
+/// never before camp's second day. None where the world names no captains
+/// (a high school, another league).
+pub fn naming_day(w: &World, team: Team) -> Option<Date> {
+    if let Team::College(p) = team
+        && let Some(o) = openers(w).get(p).copied().flatten()
+    {
+        return Some(college_day(o).max(w.dates.fall_camp.add(1)));
+    }
+    usual_day(team, &w.dates)
+}
+
+/// The last season `team` named captains for (0: never).
+fn named_for(w: &World, team: Team) -> i32 {
+    match team {
+        Team::College(p) => w.programs.get(p).map_or(0, |x| x.captains_for),
+        Team::Nfl(t) => w.clubs.get(t).map_or(0, |c| c.captains_for),
+        _ => 0,
+    }
+}
+
+/// Whether `team` has named this season's captains: until it does, its list
+/// holds last year's who are back.
+pub fn named_this_year(w: &World, team: Team) -> bool {
+    named_for(w, team) >= w.dates.season
+}
+
+/// Whether he is a captain by a vote or a pick: never a man who only leads
+/// a room that has none (`takeover::captains_of` fills those in). A high
+/// school names none in the world, so its leaders are its captains.
+pub fn is_captain(w: &World, team: Team, i: usize) -> bool {
+    match team {
+        Team::College(_) | Team::Nfl(_) => list(w, team).contains(&i),
+        _ => super::takeover::captains_of(w, team).contains(&i),
+    }
+}
+
+/// The day your room next names its captains (`naming_day`), next year's
+/// once this year's are named. None where the world names no captains.
 pub fn next_naming(w: &World) -> Option<Date> {
-    let d = match Team::seat(w)? {
-        Team::College(_) => w.dates.fall_camp,
-        Team::Nfl(_) => w.dates.veterans_report,
-        _ => return None,
-    };
-    Some(if d > w.today { d } else { d.add(364) })
+    let team = Team::seat(w)?;
+    let d = naming_day(w, team)?;
+    if named_this_year(w, team) || d < w.today { usual_day(team, &YearDates::new(w.dates.season + 1)) } else { Some(d) }
 }
 
 /// Whether you can promise him a captaincy: the college or NFL team you run,
 /// and he's on it.
 pub fn open(w: &World, i: usize) -> bool {
-    next_naming(w).is_some() && Team::run(w).is_some_and(|t| t.roster(w).contains(&i))
+    Team::run(w).is_some_and(|t| matches!(t, Team::College(_) | Team::Nfl(_)) && t.roster(w).contains(&i))
 }
 
 /// How likely it looks to him: within the captains his read of the vote
@@ -108,6 +198,9 @@ pub fn likely(w: &World, i: usize) -> f64 {
     let Some(crate::world::people::RoomRead { votes, strict, n }) = crate::world::people::room_read(w, team) else {
         return 0.5;
     };
+    if taken::barred(w, i) {
+        return 0.35;
+    }
     if strict {
         return 0.9;
     }
@@ -142,8 +235,11 @@ fn open_promises(w: &World, team: Team) -> Vec<(usize, usize)> {
 /// added. The room's costs land here.
 pub(crate) fn name(w: &mut World, team: Team, votes: &[(usize, f64)], strict: bool, captains: &mut Vec<usize>) {
     let n = captains.len();
+    let last = season_end(w, team);
     for (k, i) in open_promises(w, team) {
-        if captains.contains(&i) {
+        // One who lost it over what he did and hasn't earned it back is
+        // released or broken by its verdict, never named over the room.
+        if captains.contains(&i) || taken::barred(w, i) {
             continue;
         }
         let p = w.folk.promises[k].clone();
@@ -153,13 +249,19 @@ pub(crate) fn name(w: &mut World, team: Team, votes: &[(usize, f64)], strict: bo
         // The men the room put ahead of him who aren't captains: all of the
         // rest for a man it couldn't vote (a first-year).
         let rank = votes.iter().position(|v| v.0 == i).unwrap_or(votes.len());
-        let passed: Vec<usize> =
-            votes[n.min(rank)..rank].iter().map(|v| v.0).filter(|j| !captains.contains(j)).collect();
+        let passed: Vec<usize> = votes[n.min(rank)..rank]
+            .iter()
+            .map(|v| v.0)
+            .filter(|&j| !captains.contains(&j) && plays(w, team, j, last))
+            .collect();
         let over = if rank >= votes.len() { PASSED_MAX } else { passed.len().min(PASSED_MAX) };
         pass_over(w, &passed, over, strict);
         captains.push(i);
         let who = super::player_link(w, i);
-        let how = if strict {
+        let how = if !plays(w, team, i, last) {
+            "He can't play this season, so the room passed over him; you named him a captain anyway, as you told him."
+                .to_string()
+        } else if strict {
             "You named your captains, and he is one of them, as you told him.".to_string()
         } else if over == 0 {
             "The room's vote left him just outside; you named him a captain beside the men it voted, as you told him."
@@ -220,11 +322,10 @@ fn judge(w: &mut World, due: Vec<usize>) {
 /// named, kept; else released when he missed its condition; else broken.
 pub fn verdict(w: &World, p: &super::talks::Promise, i: usize) -> super::promise::Verdict {
     use super::promise::Verdict;
-    let named =
-        Team::seat(w).is_some_and(|t| t.roster(w).contains(&i) && super::takeover::captains_of(w, t).contains(&i));
+    let named = Team::seat(w).is_some_and(|t| t.roster(w).contains(&i) && is_captain(w, t, i));
     if named {
         Verdict::Kept
-    } else if super::promise::cond_now(w, i, p) == Some(false) {
+    } else if super::promise::cond_now(w, i, p) == Some(false) || taken::fair(w, w.people[i].player.id) {
         Verdict::Released(0.0)
     } else {
         Verdict::Broken(1.0)
@@ -244,6 +345,9 @@ pub(crate) fn heard(w: &mut World, name: &str) -> String {
 /// The games a team must still have to play for a captain's place to be
 /// filled: with one left, nobody holds a vote.
 pub const GAMES_LEFT: usize = 2;
+
+/// A season's length from camp, where no schedule says.
+const SEASON_DAYS: i32 = 120;
 
 /// What being named in season does to his mood.
 pub const NAMED_MOOD: f32 = 0.05;
@@ -361,15 +465,34 @@ fn games_left(w: &World, team: Team) -> Vec<Date> {
     v
 }
 
+/// Whether he plays this season, which ends on `last`, as the room knows
+/// it the day it names a captain: a man sitting it for grades or as a
+/// transfer, cut, holding out, hurt or shut down past its last game, or
+/// with `offfield::LONG` games or more still to sit isn't named.
+pub(crate) fn plays(w: &World, team: Team, i: usize, last: Date) -> bool {
+    let p = &w.people[i];
+    if matches!(team, Team::College(_))
+        && (p.stage != Stage::College || crate::world::season::sits_fall(p) || p.cut_here().is_some())
+    {
+        return false;
+    }
+    let away = p
+        .pro
+        .as_ref()
+        .is_some_and(|c| c.suspended >= super::offfield::LONG as u32 || c.hold == crate::world::pro::market::Hold::Out);
+    !away && !super::offfield::sits_long(w, p.player.id) && lost(w, i, last).is_none()
+}
+
+/// The last game on the schedule of the season coming or under way; with no
+/// games scheduled, `SEASON_DAYS` from today.
+pub(crate) fn season_end(w: &World, team: Team) -> Date {
+    games_left(w, team).last().copied().unwrap_or_else(|| w.today.add(SEASON_DAYS))
+}
+
 /// The last game of a season worth naming a captain for: this year's
 /// captains are named and enough games are left.
 fn season(w: &World, team: Team) -> Option<Date> {
-    let named = match team {
-        Team::College(_) => w.dates.fall_camp,
-        Team::Nfl(_) => w.dates.veterans_report,
-        _ => return None,
-    };
-    if w.today <= named {
+    if !matches!(team, Team::College(_) | Team::Nfl(_)) || !named_this_year(w, team) {
         return None;
     }
     let v = games_left(w, team);
@@ -382,7 +505,8 @@ fn full(team: Team) -> usize {
 
 /// The places open on a team whose season ends on `last`.
 fn short(w: &World, team: Team, last: Date) -> usize {
-    full(team).saturating_sub(list(w, team).iter().filter(|&&i| lost(w, i, last).is_none()).count())
+    let here = list(w, team).iter().filter(|&&i| lost(w, i, last).is_none()).count();
+    full(team).saturating_sub(here + taken::held(w, team))
 }
 
 /// His side of the ball: offense, defense, or neither (a specialist).
@@ -408,7 +532,7 @@ fn bare(w: &World, team: Team, last: Date) -> Option<bool> {
 fn order(w: &World, team: Team, last: Date, strict: bool, ballots: bool) -> Vec<usize> {
     let caps = list(w, team);
     let mut v = people::room_vote(w, team, strict, ballots);
-    v.retain(|&i| !caps.contains(&i) && !left(w, team, i) && lost(w, i, last).is_none());
+    v.retain(|&i| !caps.contains(&i) && !left(w, team, i) && plays(w, team, i, last) && !taken::barred(w, i));
     if let Some(o) = bare(w, team, last) {
         v.sort_by_key(|&i| side(w, i) != Some(o));
     }
@@ -421,6 +545,7 @@ fn seat_one(w: &mut World, team: Team, i: usize) {
     let Some(v) = list_mut(w, team) else { return };
     v.push(i);
     let id = w.people[i].player.id;
+    w.folk.taken.retain(|t| t.id != id);
     super::talks::mood_event(w, id, Reason::Room, NAMED_MOOD);
     if Team::seat(w) == Some(team) {
         let due = open_promises(w, team).into_iter().filter(|x| x.1 == i).map(|x| x.0).collect();
@@ -440,10 +565,96 @@ fn fill(w: &mut World, team: Team, last: Date, strict: bool, places: usize) -> V
 }
 
 fn strict(w: &World, team: Team) -> bool {
-    team.head_coach(w).is_some_and(|c| w.coaches[c].ability().discipline >= people::STRICT)
+    team.head_coach(w).is_some_and(|c| w.coaches[c].measured().discipline >= people::STRICT)
 }
 
-/// Every morning: the men who left come off their team's captains, and on
+/// The year's vote (or a strict head coach's picks), on `naming_day`: the
+/// best of the room's vote who play the season (`plays`), each on the role
+/// camp gave him; at your team the men you promised it beside them.
+fn vote_day(w: &mut World, team: Team) {
+    let pick = strict(w, team);
+    let votes = people::room_ballots(w, team, pick, true);
+    if votes.is_empty() {
+        return;
+    }
+    let last = season_end(w, team);
+    let can = |i: usize| plays(w, team, i, last) && !taken::barred(w, i);
+    let mut men: Vec<usize> = votes.iter().map(|x| x.0).filter(|&i| can(i)).take(full(team)).collect();
+    let yours = Team::seat(w) == Some(team);
+    if yours {
+        name(w, team, &votes, pick, &mut men);
+    }
+    let season = w.dates.season;
+    match team {
+        Team::College(p) => {
+            w.programs[p].captains = men.clone();
+            w.programs[p].captains_for = season;
+        }
+        Team::Nfl(t) => {
+            w.clubs[t].captains = men.clone();
+            w.clubs[t].captains_for = season;
+        }
+        _ => return,
+    }
+    // The room is read again with the men who hold it.
+    super::season_mood::reread(w, team);
+    if yours {
+        let names: Vec<String> = men.iter().map(|&i| w.people[i].name.clone()).collect();
+        let how = if pick { "You named your captains for the season" } else { "The room voted its captains" };
+        let text = format!("{how}: {}.", crate::text::list(&names));
+        let today = w.today;
+        super::post_mine(w, today, crate::calendar::Loudness::Small, false, "people: captains", &text);
+        named(w, team);
+    }
+}
+
+/// Your promises of a captaincy wait for this season's vote: one due before
+/// it (made when your schedule wasn't out, or in a career from when the
+/// room voted on camp's first day) is judged with it.
+fn wait_for_vote(w: &mut World) {
+    let Some(team) = Team::seat(w) else { return };
+    if named_this_year(w, team) {
+        return;
+    }
+    let Some(day) = naming_day(w, team).filter(|&d| d >= w.today) else { return };
+    let due = day.add(GRACE);
+    for p in w.folk.promises.iter_mut().filter(|p| p.kept.is_none()) {
+        if p.kind == PromiseKind::Captain && p.due < due {
+            p.due = due;
+        }
+        let Some(s) = p.shape.as_deref_mut() else { continue };
+        let mut moved = false;
+        for x in s.parts.iter_mut() {
+            if x.fact == super::parts::Fact::Captain && x.done.is_none() && x.day < due {
+                x.day = due;
+                p.due = p.due.max(due);
+                moved = true;
+            }
+        }
+        // His side of it runs as long as yours.
+        for x in s.side.iter_mut().filter(|x| moved && x.done.is_none() && x.day < due) {
+            x.day = due;
+        }
+    }
+}
+
+/// A file from before the vote moved to the end of camp (2026-12-31): a
+/// team whose camp has opened has already named this season's captains, and
+/// keeps them; the rest vote on the new day.
+pub(crate) fn after_load(w: &mut World) {
+    let season = w.dates.season;
+    let camp = w.college.as_ref().is_some_and(|c| c.year == season && c.started);
+    for p in w.programs.iter_mut().filter(|p| p.captains_for == 0 && !p.captains.is_empty()) {
+        p.captains_for = if camp { season } else { season - 1 };
+    }
+    let camp = w.today >= w.dates.veterans_report;
+    for c in w.clubs.iter_mut().filter(|c| c.captains_for == 0 && !c.captains.is_empty()) {
+        c.captains_for = if camp { season } else { season - 1 };
+    }
+}
+
+/// Every morning: the men who left come off their team's captains, a team
+/// whose day it is names the year's captains, and on
 /// the day of the week's team meeting a team short of captains fills the
 /// place. The team you run comes to you; an assistant's head coach sees to
 /// his own.
@@ -452,6 +663,12 @@ pub(crate) fn day(w: &mut World, d: Date) {
     if w.folk.captains.team != mine {
         w.folk.captains = Book { team: mine, ..Default::default() };
     }
+    wait_for_vote(w);
+    taken::day(w, d);
+    // The schedule is read only while camps are on.
+    let camp = d > w.dates.fall_camp && d <= w.dates.fbs_regular_end;
+    let opens = if camp { openers(w) } else { Vec::new() };
+    let usual = [usual_day(Team::College(0), &w.dates), usual_day(Team::Nfl(0), &w.dates)];
     let teams = (0..w.programs.len()).map(Team::College).chain((0..w.clubs.len()).map(Team::Nfl));
     for team in teams.collect::<Vec<_>>() {
         let gone: Vec<usize> = list(w, team).iter().copied().filter(|&i| left(w, team, i)).collect();
@@ -465,6 +682,19 @@ pub(crate) fn day(w: &mut World, d: Date) {
             if let Some(v) = list_mut(w, team) {
                 v.retain(|i| !gone.contains(i));
             }
+        }
+        // The day itself, or the first morning past it while there is a
+        // season left (a career or a team that starts late).
+        if !named_this_year(w, team) {
+            let day = match team {
+                Team::College(p) if camp => opens[p].map(|o| college_day(o).max(w.dates.fall_camp.add(1))).or(usual[0]),
+                Team::Nfl(_) => usual[1],
+                _ => None,
+            };
+            if day.is_some_and(|x| d == x || d > x && games_left(w, team).len() >= GAMES_LEFT) {
+                vote_day(w, team);
+            }
+            continue;
         }
         let meets = match team {
             Team::Nfl(_) => Weekday::Wed,
@@ -483,13 +713,23 @@ pub(crate) fn day(w: &mut World, d: Date) {
         let places = short(w, team, last);
         if mine != Some(team) {
             let pick = strict(w, team);
-            fill(w, team, last, pick, places);
+            // It plays on without a man who lost it for misconduct, unless a
+            // side of the ball has nobody left.
+            let quiet = if bare(w, team, last).is_some() { 0 } else { taken::quiet(w, team) };
+            fill(w, team, last, pick, places.saturating_sub(quiet));
         } else if places > w.folk.captains.open && !w.folk.scenes.iter().any(|s| s.kind == Kind::Captains && !s.done) {
             let mut s = Scene::new(Kind::Captains, d, "The room is a captain short");
             s.place = "Your office".into();
             s.team = Some(team);
             s.his_ask = true;
             scene::add(w, s);
+        }
+    }
+    // Your captains ask for a man who has earned his place back.
+    if let Some(team) = mine {
+        let meets = if matches!(team, Team::Nfl(_)) { Weekday::Wed } else { Weekday::Mon };
+        if d.weekday() == meets && !w.folk.scenes.iter().any(|s| s.kind == Kind::Captains && !s.done) {
+            taken::asks(w, team, d);
         }
     }
 }
@@ -517,7 +757,8 @@ fn offer(w: &World, team: Team, last: Date) -> Vec<(usize, Vec<usize>, usize)> {
     let v = order(w, team, last, false, false);
     let mut out: Vec<usize> = v.iter().copied().take(OFFERED).collect();
     for (_, i) in open_promises(w, team) {
-        if !out.contains(&i) && !list(w, team).contains(&i) && !left(w, team, i) && lost(w, i, last).is_none() {
+        let free = !list(w, team).contains(&i) && !taken::barred(w, i);
+        if free && !out.contains(&i) && !left(w, team, i) && lost(w, i, last).is_none() {
             out.push(i);
         }
     }
@@ -578,6 +819,9 @@ fn choices(w: &World, s: &mut Scene, team: Team, last: Date) {
 /// A captain at your door: who is gone, who the room looks to, and your
 /// choices.
 pub(crate) fn meet(w: &mut World, s: &mut Scene) {
+    if s.b == taken::ASKS {
+        return taken::meet(w, s);
+    }
     let Some((team, last, n)) = yours(w, s) else {
         s.outcome.push("The captains are all here: nothing to settle.".into());
         s.end();
@@ -623,6 +867,9 @@ pub(crate) fn meet(w: &mut World, s: &mut Scene) {
 }
 
 pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32) {
+    if s.b == taken::ASKS {
+        return taken::answer_ask(w, s, code);
+    }
     let Some((team, last, n)) = yours(w, s) else {
         s.outcome.push("The captains are all here: nothing to settle.".into());
         s.end();
@@ -689,6 +936,9 @@ fn vote(w: &mut World, s: &mut Scene, team: Team, last: Date, n: usize) {
 
 /// You didn't hold it: the room votes.
 pub(crate) fn hand(w: &mut World, s: &mut Scene) {
+    if s.b == taken::ASKS {
+        return taken::hand(w, s);
+    }
     s.handed = Some("the room".into());
     if let Some((team, last, n)) = yours(w, s) {
         vote(w, s, team, last, n);

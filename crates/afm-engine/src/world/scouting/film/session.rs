@@ -23,6 +23,7 @@ use crate::world::World;
 use crate::world::grade::skills::yours;
 use crate::world::scouting::file;
 use crate::world::scouting::readers::{self, COACH, Staff};
+use crate::world::scouting::usual::{self, Yard};
 use crate::world::season::{key_normal, key_uniform};
 use std::collections::HashSet;
 
@@ -194,7 +195,28 @@ pub struct Question {
     pub text: String,
     pub why: String,
     pub attrs: Vec<u8>,
-    pub bar: f32,
+    /// Whose starters set the bar for the skills in it (`usual::Yard`): our
+    /// level's. What a man is like has no bar (`over_bar`).
+    #[serde(default)]
+    pub yard: Option<Yard>,
+    /// What reports from before 31 December 2026 kept in its place: one
+    /// number for every position, which says the level (`Question::yard`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bar: Option<f32>,
+}
+
+impl Question {
+    /// Whose starters set the bar for the skills in it.
+    pub(crate) fn yard(&self) -> Yard {
+        self.yard.unwrap_or(match self.bar.unwrap_or(0.0) as i32 {
+            70.. => Yard::Nfl,
+            62.. => Yard::Fbs,
+            60.. => Yard::League(crate::world::pro::other::CFL),
+            57.. => Yard::Fcs,
+            50.. => Yard::Small,
+            _ => Yard::School,
+        })
+    }
 }
 
 /// One snap kept with a report, for the look-back (SK58).
@@ -353,22 +375,15 @@ pub fn notes(s: &Session, upto: usize) -> Vec<Note> {
 
 // --- Opening ----------------------------------------------------------------------------------
 
-/// The bar "at our level" for a question's attributes (SK47): an NFL
-/// starter's, an FBS starter's, and so on down.
-pub fn bar(w: &World) -> f32 {
-    use crate::world::data::Division;
-    match readers::seat_staff(w) {
-        Some(Staff::Club(_)) => 70.0,
-        // A CFL starter's level (SK77).
-        Some(Staff::League(_)) => 60.0,
-        Some(Staff::Program(p)) => match w.programs[p].division {
-            Division::FBS => 62.0,
-            Division::FCS => 57.0,
-            _ => 52.0,
-        },
-        Some(Staff::School(_)) => 46.0,
-        None => 60.0,
-    }
+/// How far a man clears a question's bar, in rating points, the mean over
+/// its ratings: a skill over the usual starter at his position at our level,
+/// what a man is like (effort, nerve, discipline) over the usual man as good
+/// as he is (`usual::clears`), as the tape's lines read them.
+pub(crate) fn over_bar(w: &World, i: usize, q: &Question, rating: impl Fn(Attr) -> f64) -> f64 {
+    let p = &w.people[i];
+    let (now, yard) = (p.player.overall(), q.yard());
+    let over = |a: Attr| usual::clears(w, yard, p, now, a, rating(a));
+    q.attrs.iter().map(|&a| over(Attr::ALL[a as usize])).sum::<f64>() / q.attrs.len().max(1) as f64
 }
 
 /// The questions on offer for a player (SK47), the default first: where
@@ -403,19 +418,14 @@ pub fn questions(w: &World, id: u32) -> Vec<Question> {
         }
         s
     };
-    let b = bar(w);
-    // What a man is like sits lower than his skills on college rosters.
-    let college = matches!(staff, Staff::Program(_));
+    let yard = usual::ours(w);
     let make = |a: &words::Ask, why: String| Question {
         key: a.key.into(),
         text: a.text.into(),
         why,
         attrs: a.attrs.iter().map(|x| x.index() as u8).collect(),
-        bar: b - if college && a.attrs.iter().all(|&x| words::trait_like(x)) {
-            words::COLLEGE_TRAITS as f32
-        } else {
-            0.0
-        },
+        yard,
+        bar: None,
     };
     // How far your read sits above your eye's floor there: what more of
     // his tape can still teach you (minor bug 352: each trait has its own
@@ -839,7 +849,8 @@ pub fn open_team(
             text: format!("What are {name} running when it matters?"),
             why: "Their habits on the downs that decide games.".into(),
             attrs: Vec::new(),
-            bar: 0.0,
+            yard: None,
+            bar: None,
         }),
         games,
         snaps,
@@ -1559,10 +1570,8 @@ fn finish(w: &mut World, s: Session, verdict: Option<u8>, read_says: bool) -> St
     // The coach's answer to the question, from his read.
     let coach_answer = match (&s.target, &s.ask, &s.coach) {
         (Target::Player(id), Some(q), Some(_)) => super::super::place(w, *id).map(|i| {
-            let m: f64 =
-                q.attrs.iter().map(|&a| yours(w, i, Attr::ALL[a as usize])).sum::<f64>() / q.attrs.len().max(1) as f64;
             let lean = key_normal(0xC0A5 ^ (d.0 as u64), *id as u64) * 4.0;
-            let v = m + lean - q.bar as f64;
+            let v = over_bar(w, i, q, |a| yours(w, i, a)) + lean;
             if v >= 2.0 {
                 0
             } else if v <= -2.0 {
@@ -1740,8 +1749,8 @@ fn finish(w: &mut World, s: Session, verdict: Option<u8>, read_says: bool) -> St
     // read's answer to the question goes on the record, so the look-back
     // checks it three years on (proposed, not confirmed). No stills.
     let says = match (&s.ask, s.target) {
-        (Some(q), Target::Player(_)) if read_says && verdict.is_none() && !q.attrs.is_empty() => {
-            Some(read_answer(&after, q))
+        (Some(q), Target::Player(id)) if read_says && verdict.is_none() && !q.attrs.is_empty() => {
+            super::super::place(w, id).map(|i| read_answer(w, i, &after, q))
         }
         _ => None,
     };
@@ -1816,14 +1825,14 @@ fn finish(w: &mut World, s: Session, verdict: Option<u8>, read_says: bool) -> St
 /// confirmed): the mean of your read's centres on its ratings against its
 /// bar, yes or no only when it clears the bar by two points and by your
 /// read's own spread there; not sure without a read of each.
-fn read_answer(after: &[Option<(f64, f64)>], q: &Question) -> u8 {
-    let got: Vec<(f64, f64)> = q.attrs.iter().filter_map(|&a| after.get(a as usize).copied().flatten()).collect();
+fn read_answer(w: &World, i: usize, after: &[Option<(f64, f64)>], q: &Question) -> u8 {
+    let has = |a: usize| after.get(a).copied().flatten();
+    let got: Vec<(f64, f64)> = q.attrs.iter().filter_map(|&a| has(a as usize)).collect();
     if got.is_empty() || got.len() < q.attrs.len() {
         return 2;
     }
-    let n = got.len() as f64;
-    let (m, sd) = (got.iter().map(|x| x.0).sum::<f64>() / n, got.iter().map(|x| x.1).sum::<f64>() / n);
-    let (v, edge) = (m - q.bar as f64, sd.max(2.0));
+    let sd = got.iter().map(|x| x.1).sum::<f64>() / got.len() as f64;
+    let (v, edge) = (over_bar(w, i, q, |a| has(a.index()).map_or(0.0, |x| x.0)), sd.max(2.0));
     if v >= edge {
         0
     } else if v <= -edge {

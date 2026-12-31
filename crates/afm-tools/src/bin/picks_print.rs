@@ -13,7 +13,7 @@ use std::path::Path;
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let mut w = afm_engine::save::read_world(Path::new(&a[1])).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(&a[1])).expect("read the world");
     let drafts: u32 = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(20);
     let seeds: Vec<u32> = (0..drafts).map(|k| 7919 + 104_729 * k).collect();
     let (_, nights) = draft_replays(&mut w, &seeds);
@@ -27,7 +27,7 @@ fn main() {
         println!("draft {k}: {} picks, print {:016x}", d.len(), h.finish());
     }
     println!("all replays: {:016x}", all.finish());
-    let mut w = afm_engine::save::read_world(Path::new(&a[1])).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(&a[1])).expect("read the world");
     w.options.engine_from = Some(2100);
     let end = w.dates.draft[2].date.add(10);
     while w.today < end {

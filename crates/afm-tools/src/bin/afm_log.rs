@@ -100,7 +100,7 @@ fn build(a: &[String]) {
 
 fn book(world: &Path, folder: &Path) {
     let t = Instant::now();
-    let mut w = afm_engine::save::read_world(world).expect("a world file");
+    let mut w = afm_engine::save::open_world(world).expect("a world file");
     println!(
         "read in {:.0}s: {} people, resident {}",
         t.elapsed().as_secs_f64(),

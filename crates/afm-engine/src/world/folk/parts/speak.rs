@@ -375,9 +375,15 @@ fn clause(w: &World, to: PromiseTo, x: &Part, v: Voice) -> Option<String> {
                 Some(Role::PositionCoach(_)) | None => "position coach",
                 Some(r) => r.name(),
             };
+            if x.mark == Mark::Isnt {
+                return Some(format!("Coach {last} wouldn't be the {role} {win}"));
+            }
             format!("Coach {last} would still be {his} {role} {win}")
         }
         Fact::YouStay => would(c, &format!("still be head coach here {win}")),
+        Fact::System if x.mark == Mark::Isnt => {
+            would(v.team(), &format!("be out of {} {win}", catalogue::system_words(x.arg)?))
+        }
         Fact::System => would(v.team(), &format!("run {} {win}", catalogue::system_words(x.arg)?)),
         Fact::Signings => {
             let pos = spot(x.arg);

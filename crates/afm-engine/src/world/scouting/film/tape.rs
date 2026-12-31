@@ -557,7 +557,7 @@ fn tape_of(w: &World, id: u32, live: Option<crate::calendar::Date>, set: u8) -> 
         let res = play_game(&s);
         let side = if home { 0 } else { 1 };
         let skill = |a: Attr| crate::world::grade::skills::yours_of(w, p, a);
-        let stands = |a: Attr| crate::world::scouting::effort::stands(w, p, a, skill(a));
+        let stands = |a: Attr| crate::world::scouting::usual::stands(w, p, a, skill(a));
         let look = Look { hash: s.rules.hash as f32, name: &|id| name_of(w, id), stands: &stands };
         let label = match (live, src) {
             (Some(d), _) => format!("{} {} {}", date_text(d), if home { "vs" } else { "at" }, name),
@@ -596,7 +596,7 @@ pub fn our_tape(w: &World, id: u32) -> Result<Tape, String> {
         };
         let res = rs.play(true);
         let skill = |a: Attr| crate::world::grade::skills::yours_of(w, p, a);
-        let stands = |a: Attr| crate::world::scouting::effort::stands(w, p, a, skill(a));
+        let stands = |a: Attr| crate::world::scouting::usual::stands(w, p, a, skill(a));
         let look = Look { hash: rs.rules.hash as f32, name: &|id| name_of(w, id), stands: &stands };
         let opp = 1 - side;
         let vs = if side == 0 || w.game_neutral(g) { "vs" } else { "at" };
@@ -618,7 +618,7 @@ pub fn our_tape(w: &World, id: u32) -> Result<Tape, String> {
 
 /// What a still needs beyond the snap: the level's hashes, the men's names
 /// and how far over the usual man's a skill of the man on film is
-/// (`grade::skills::yours`, `effort::stands`).
+/// (`grade::skills::yours`, `usual::stands`).
 struct Look<'a> {
     hash: f32,
     name: &'a dyn Fn(u32) -> Option<String>,
@@ -2047,6 +2047,12 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if db_or_lb {
                 // A blitzer a back picks up plays off him with his body.
                 v.extend([Strength, Traffic, FootballIq]);
+            }
+            // A throw off a run-pass option: the line blocks him as on the
+            // run, and the block reads him as it does there (`game::sim`,
+            // `shed_power`), whatever move he meant to make.
+            if r.blocks.iter().any(|b| b.1 == me && !b.2) {
+                v.extend([Strength, Anchor]);
             }
             // A man doubled holds his ground (`anchor`), a blitzing back or
             // linebacker as much as a lineman.

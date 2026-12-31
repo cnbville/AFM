@@ -586,7 +586,8 @@ fn room_yours(w: &World) -> Result<(), String> {
     if super::super::lane_compliance::sits::on_game(w, w.today).is_some() {
         return Err("You're suspended: your staff has the locker room and the game today.".into());
     }
-    Ok(())
+    // Home on your doctor's orders, the locker room is your staff's too.
+    afm_engine::world::folk::scene::can_hold(w, afm_engine::world::folk::scene::Kind::TeamTalk)
 }
 
 /// The pregame room (D4), or the halftime room (D5) while your live game

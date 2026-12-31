@@ -6,9 +6,9 @@
 use super::legacy::seat;
 use super::nil::season_row;
 use crate::attributes::Attr;
-use crate::level_rating::PositionAligner;
 use crate::player::{DevelopmentEvent as Ev, Level, PlayingTime, SeasonRecord};
 use crate::positions::Position;
+use crate::world::draft_scale::DraftScale;
 use crate::world::folk::Team;
 use crate::world::pro::scouts;
 use crate::world::recruiting::{self, DraftRun};
@@ -47,6 +47,9 @@ fn man(w: &World) -> usize {
 fn an_injury_counts_once_and_heals() {
     let mut w = seat("nfl");
     let i = man(&w);
+    // As heavy as the usual man, so his build is no worry of its own.
+    let p = &mut w.people[i].player;
+    p.body.weight = crate::body::combine_size(p.position).2;
     let truth = |w: &mut World, hurts: &[(usize, bool)]| {
         clean(w, i, 8);
         for &(ago, lasting) in hurts {
@@ -97,8 +100,8 @@ fn only_doctors_who_examined_him_fail_him() {
         date: d.add(-60),
     });
     let pos = w.people[i].player.position;
-    let align = PositionAligner::for_draft(&[(pos, 60.0)], 1, &crate::league::demand(&w.nfl), 1);
-    let board = |w: &World| scouts::board_for(w, t, &[(i, 60.0)], &align);
+    let scale = DraftScale::on(&[(pos, 60.0)], 1, 1, &crate::league::demand(&w.nfl));
+    let board = |w: &World| scouts::board_for(w, t, &[(i, 60.0)], &scale);
     w.people[i].cal.combine_invite = false;
     let read = board(&w);
     assert!(!read.failed.contains(&i) && !read.dnd.contains(&i), "read from the records only");

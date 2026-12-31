@@ -106,7 +106,7 @@ pub fn room_coach(w: &World, i: usize) -> Option<usize> {
 /// closeness to you.
 pub fn size(w: &World, i: usize, c: usize) -> f32 {
     let id = w.people[i].player.id;
-    let rel = w.coaches[c].ability().relationships;
+    let rel = w.coaches[c].measured().relationships;
     talks::hand_step(rel) + CLOSE_LIFT * bonds::close(w, id, Some(c)) - WANTED_YOU * bonds::close(w, id, you(w))
 }
 
@@ -156,7 +156,7 @@ pub fn carry(w: &mut World, ids: &[u32], how: Leave) -> Vec<Done> {
             continue;
         };
         let d = size(w, i, c);
-        let step = talks::hand_step(w.coaches[c].ability().relationships);
+        let step = talks::hand_step(w.coaches[c].measured().relationships);
         talks::mood_event(w, id, talks::Reason::StaffWord, d);
         // His trust in you moves by half the coach's step, as a handed
         // talk's does; only when it is you he trusts.

@@ -363,6 +363,11 @@ pub struct Tactics {
     /// The passes the defense was told to expect (`repeat::watch`).
     #[serde(default)]
     pub watch: [Option<super::repeat::Watch>; 2],
+    /// Seconds sooner (below nothing, later) the defense reads this play
+    /// from its staff's Preparation and Adjustments, and the offense's
+    /// (`flow`, `reads_ahead`).
+    #[serde(default)]
+    pub ahead: f64,
     /// The staff teaches the low block (option offense OP1): only an option
     /// staff does (`option::cut`).
     #[serde(default)]
@@ -409,6 +414,7 @@ impl Default for Tactics {
             pass_down: 0.0,
             pass_sure: 0.0,
             watch: [None; 2],
+            ahead: 0.0,
             cut: false,
         }
     }
@@ -599,6 +605,8 @@ struct Pass {
     /// His move in the pocket against the rush (`pocket_move`): the spot
     /// he is moving to and the kind of move (`POCKET`'s first three).
     dodge: Option<(V2, u8)>,
+    /// His misread of each defender's time to him, in spreads (`read_time`).
+    misread: [Option<f64>; super::sim::MAX_AGENTS],
     /// Where he sets up once a move in the pocket is done (else the top of
     /// his drop and its hitch).
     hang: Option<V2>,
@@ -1149,7 +1157,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             (_, true) => SURE_READ.0 * tac.pass_sure,
             (_, false) => -SURE_READ.1 * tac.pass_sure,
         };
-        sim.agents[i].read_at = (base + extra + tend + slow + prep + freeze + fresh + new_job + sure).max(0.12);
+        sim.agents[i].read_at =
+            (base + extra + tend + slow + prep + freeze + fresh + new_job + sure - tac.ahead).max(0.12);
         // A drill is a throw and everyone knows it: no run to read.
         if s.drill != Drill::Team {
             sim.agents[i].read_at = 0.12;
@@ -1390,7 +1399,11 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 Drop::Quick => 0.97,
                 Drop::Medium => 1.6,
                 Drop::Deep => 2.1,
-                Drop::Boot => 2.2,
+                // He turns out of the fake with his eyes already up and
+                // throws at 2.8 s (FTN 2022-25), on the move. He read nothing
+                // for 2.65 s and threw at 3.7, so a real staff's surest throw
+                // was its worst (the red zone throws lane, 2026-12-31).
+                Drop::Boot => BOOT_EYES,
                 Drop::Screen if c.reads == [ORole::Z] => TUNNEL_SET,
                 Drop::Screen => 1.4,
                 Drop::Bubble => {
@@ -1462,6 +1475,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 broken: false,
                 fake: None,
                 dodge: None,
+                misread: [None; super::sim::MAX_AGENTS],
                 hang: None,
                 escape_until: 0.0,
                 eyes_down: false,
@@ -1641,6 +1655,10 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 (RunConcept::TripleOption, _) => v2(los - 4.0, by + 1.3 * dir),
                 (RunConcept::Midline, _) => v2(los - 4.0, by + 0.6 * dir),
                 (RunConcept::RocketToss, _) => v2(los - 5.0, by + 2.0 * dir),
+                // A toss is caught on the way outside, 5.9 yards deep and
+                // 4.9 wide (`run_tracking.json`).
+                (RunConcept::Toss, Backfield::Shotgun) => v2(los - 5.4, by + TOSS_WIDE * dir),
+                (RunConcept::Toss, _) => v2(los - 6.0, by + TOSS_WIDE * dir),
                 (_, Backfield::UnderCenter) => v2(los - 4.0, by + 0.6 * dir),
                 (_, Backfield::Pistol) => v2(los - 4.6, by + 0.5 * dir),
                 (_, Backfield::Shotgun) => v2(los - 5.2, by + 0.4 * dir),
@@ -1652,7 +1670,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             let mesh_t = match rc {
                 RunConcept::Sneak => 0.0,
                 RunConcept::Draw => 1.5,
-                RunConcept::Toss => 0.45,
+                RunConcept::Toss => TOSS_CAUGHT,
                 RunConcept::RocketToss => 0.4,
                 // The fullback in the flexbone lines up right behind the
                 // quarterback and hits it at once.
@@ -1730,6 +1748,11 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     };
                 }
             }
+            // The quarterback pitches it and stays where he is.
+            if rc == RunConcept::Toss {
+                let q = sim.agents[qb].pos;
+                sim.agents[qb].job = Job::Fake { to: v2(q.x - 1.0, q.y + 0.5 * dir) };
+            }
             assign_defense(&mut sim, s, off_n, &slot_of, &role_of, false, travel);
             sim.gap_run = match rc {
                 RunConcept::InsideZone
@@ -1787,10 +1810,14 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 && let Some(m) = motion_man
             {
                 // The mesh sits on his path in front of the quarterback, who
-                // steps to meet him.
+                // steps to meet him: where his run takes him by the time the
+                // snap is there (`JET_GUN`, `JET_UNDER`).
                 let (q, jp) = (sim.agents[qb].pos, sim.agents[m].pos);
-                sim.agents[m].job = Job::Handoff { aim: aim_pt, mesh: v2(jp.x + 0.2, q.y), at: 0.25 };
-                sim.agents[qb].job = Job::Fake { to: v2(jp.x + 0.7, q.y) };
+                let under = f.backfield == Backfield::UnderCenter;
+                let at = if under { JET_UNDER } else { JET_GUN };
+                let mesh = v2(jp.x - if under { 0.6 } else { 0.0 }, jp.y + sim.agents[m].vel.y * at);
+                sim.agents[m].job = Job::Handoff { aim: aim_pt, mesh, at };
+                sim.agents[qb].job = Job::Fake { to: v2(if under { mesh.x + 0.5 } else { q.x + 0.4 }, q.y) };
                 if let Some(rb) = find(ORole::RB) {
                     sim.agents[rb].job = Job::RunBlock { target: None, pull: false };
                 }
@@ -2190,7 +2217,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     let cap = if jet_man { 1.0 } else { 0.7 };
                     if t < at && d > 0.3 {
                         let speed = (d / (at - t).max(DT)).min(sim.agents[i].vmax * cap);
-                        sim.steer(i, (mesh - me).norm().scale(if jet_man { sim.agents[i].vmax } else { speed }));
+                        let jet = if sim.press > 0.0 { sim.press.min(sim.agents[i].vmax) } else { sim.agents[i].vmax };
+                        sim.steer(i, (mesh - me).norm().scale(if jet_man { jet } else { speed }));
                     } else {
                         // Slow through the mesh (individual practice): his
                         // press to the line starts the flaw slower.
@@ -2200,7 +2228,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             (hole - me).norm().scale(sim.agents[i].vmax * if jet_man { 1.0 } else { 0.55 + slow }),
                         );
                     }
-                    if (t >= at || jet_man && t > 0.1) && d < 1.3 && !handoff_done {
+                    if (t >= at || jet_man && t > 0.1 && f.motion == Motion::Tail) && d < 1.3 && !handoff_done {
                         handoff_done = true;
                         // The RPO read at the mesh: the quarterback pulls it
                         // and throws when the defender in conflict plays the
@@ -2245,6 +2273,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                                     broken: false,
                                     fake: None,
                                     dodge: None,
+                                    misread: [None; super::sim::MAX_AGENTS],
                                     hang: None,
                                     escape_until: 0.0,
                                     eyes_down: false,
@@ -3978,13 +4007,21 @@ fn align_defense(s: &Snap, agents: &[Agent], roles: &[Option<ORole>], travel: bo
                 _ => p,
             }
         })
-        .map(|p: V2| {
+        .zip(s.defense.iter())
+        .map(|(p, (d, _)): (V2, _)| {
             // Near the goal line the defense tightens: corners and
             // linebackers come up, and safeties line up around the goal line,
             // halfway to the end line at most (`DEEP_LINEUP`).
             let room = end_line() - los;
             let depth = p.x - los;
             let cap = if depth < 9.0 { 1.0 + 0.25 * room } else { DEEP_LINEUP * room };
+            // The deep men and a zone's corners stand as deep as the field
+            // behind them is worth (`room_behind`). A man corner stands on
+            // his man, wherever the ball is.
+            let off = matches!(d, DSlot::CBL | DSlot::CBR | DSlot::NCB | DSlot::DCB)
+                && !s.dcall.coverage.is_man()
+                && depth > PRESS_DEPTH;
+            let depth = if depth >= 9.0 || off { depth * room_behind(&STAND_ROOM, los) } else { depth };
             v2(los + depth.min(cap), p.y)
         })
         .collect()
@@ -4001,6 +4038,54 @@ fn route_job(a: &Agent, route: Route, los: f64, by: f64, hurry: bool) -> Job {
 /// 2022). At 4 he turned a yard and a half behind it (the completions lane,
 /// 2026-12-29; proposed, not confirmed).
 const OUTLET_DEEP: f64 = 6.5;
+
+/// The stem of a route that breaks in, out or back, on a short field (the red
+/// zone lane, 2026-12-30): it shortens as the goal line comes nearer, as
+/// receivers are coached to run these to the goal line and not to their
+/// midfield depth, down to `SHORT_BREAK` yards for one that breaks across and
+/// `SHORT_CURL` for one that comes back. NFL targets on digs are 12.0 yards
+/// deep as the ball gets there outside the 35, 10.4 from the 16 to the 35, 7.6
+/// from the 11 to the 15 and 5.9 from the 6 to the 10 (player tracking 2023-25,
+/// `data/real-world/red_zone.json`, `route_depth`, only 8 and 12 throws in the
+/// last two); the engine's stayed at 15 down to the 6. A post, a corner or a go
+/// runs on into it and only the end line shortens it. Proposed, not confirmed.
+pub(crate) fn short_field(route: Route, los: f64) -> Route {
+    let left = (goal() - los).max(0.5);
+    let stem = |d: f64, least: f64| {
+        to_goal_line(d, left).unwrap_or_else(|| (d / (1.0 + (d / left) * (d / left)).sqrt()).max(d.min(least)))
+    };
+    match route {
+        Route::In(d) => Route::In(stem(d, SHORT_BREAK)),
+        Route::Out(d) => Route::Out(stem(d, SHORT_BREAK)),
+        Route::Curl(d) => Route::Curl(stem(d, SHORT_CURL)),
+        Route::Hitch(d) => Route::Hitch(stem(d, SHORT_CURL)),
+        Route::Comeback(d) => Route::Comeback(stem(d, SHORT_CURL)),
+        Route::Sit(d) => Route::Sit(to_goal_line(d, left).unwrap_or(d)),
+        r => r,
+    }
+}
+
+/// The break of a route run to the goal line (the red zone throws lane,
+/// 2026-12-31): one whose stem would take him to within `GOAL_REACH` yards of
+/// it or past it breaks `GOAL_PAST` yards into the end zone instead, as every
+/// receiver is coached ("get your feet in the end zone"). None when it is too
+/// far off for him, or so near (`GOAL_NEAR`) that his stem ends past it as it is.
+/// They broke at their own depth, or at the shorter one above, so from the 6 to
+/// the 15 a third of the throws came down 1 to 5 yards short of the goal line
+/// and were caught seven times in ten. Real passers hardly throw there and
+/// throw over it instead: 85% of real digs from the 6 to the 10 and 47% from the
+/// 11 to the 15 go into the end zone (nflverse 2023-25,
+/// `data/real-world/goal_passing.json`). Proposed, not confirmed.
+pub(crate) fn to_goal_line(d: f64, left: f64) -> Option<f64> {
+    (left > GOAL_NEAR && d >= left - GOAL_REACH).then_some(left + GOAL_PAST)
+}
+const GOAL_REACH: f64 = 2.5;
+const GOAL_PAST: f64 = 1.5;
+const GOAL_NEAR: f64 = 3.0;
+/// A drag's depth when it has no goal line to run to, yards.
+const DRAG_DEPTH: f64 = 4.5;
+const SHORT_BREAK: f64 = 7.0;
+const SHORT_CURL: f64 = 9.0;
 
 /// A route job with its outside named (+1 the offense's left), else the
 /// side of the ball he lines up on.
@@ -4023,6 +4108,7 @@ fn route_job_to(a: &Agent, route: Route, los: f64, by: f64, hurry: bool, out: Op
             r => r,
         };
     }
+    let route = short_field(route, los);
     let (mut pts, settle) = match route {
         Route::CheckRelease => (vec![a.pos + v2(1.5, 3.5 * out), a.pos + v2(OUTLET_DEEP, 5.0 * out)], true),
         // The back from where he stands; a tight end from the line drops
@@ -4046,6 +4132,12 @@ fn route_job_to(a: &Agent, route: Route, los: f64, by: f64, hurry: bool, out: Op
         }
         r => r.points(a.pos, los, out),
     };
+    if route == Route::Drag
+        && let Some(x) = to_goal_line(DRAG_DEPTH, goal() - los)
+        && let [a, b] = &mut pts[..]
+    {
+        (a.x, b.x) = (los + 0.7 * x, los + x);
+    }
     // Near the goal line the field shrinks a route that breaks off a stem
     // (goal-line passing lane): a corner run from the 8 breaks at 7 yards
     // and heads for the pylon, as red zone routes are coached, where its
@@ -4211,7 +4303,8 @@ fn assign_defense(
         let back = end_line() - 2.0;
         let room = back - los;
         let x = if deep {
-            spot.x.min(back).min(los + DEEP_LINEUP * (end_line() - los))
+            let landmark = los + (spot.x - los) * room_behind(&STAND_ROOM, los);
+            landmark.min(back).min(los + DEEP_LINEUP * (end_line() - los))
         } else {
             spot.x.min(los + 0.55 * room)
         };
@@ -5669,6 +5762,9 @@ const SELL_PER_POINT: f64 = 0.01;
 const PA_PAST_MESH: f64 = 2.0;
 const PA_FILL: f64 = 2.0;
 const PA_EYES_UC: f64 = 0.2;
+/// When a boot's passer starts reading, seconds, before the fake's own time:
+/// he throws at 2.8 s as real ones do (FTN 2022-25; proposed, not confirmed).
+const BOOT_EYES: f64 = 1.3;
 /// The boot's roll after the top of it: yards upfield for each two across;
 /// the pace, of his top speed (proposed, not confirmed: about 4.8 yd/s,
 /// 10.7 mph, for the NFL's typical starter, the 4.7 every passer rolled at
@@ -6773,7 +6869,7 @@ pub(crate) fn escort(sim: &mut Sim, i: usize) {
         Some(d)
             if sim.closest(i, d) < 1.3 && sim.lands_block(i, d, cp) && (!from_behind(sim, d) || throws_it(sim, d)) =>
         {
-            if from_behind(sim, d) && sim.rng.chance(IBB_SEEN * sim.crew.holding) {
+            if from_behind(sim, d) && sim.rng.chance(IBB_SEEN * sim.crew.holding * sim.mood.flags[side]) {
                 let (id, side, at) = (sim.agents[i].id, side, me.x);
                 sim.notes.fouls.push(Foul { kind: FoulKind::IllegalBlock, side, player: id, at });
             }
@@ -7483,7 +7579,7 @@ const AWAY_TRY: (f64, f64) = (0.2, 0.6);
 /// How much likelier than before he takes the open lane and runs, now that
 /// the rush leaves him the time to see it (proposed, not confirmed; NFL
 /// scrambles 1.8 a team game, real 1.84).
-const RUN_CHANCE: f64 = 2.0;
+const RUN_CHANCE: f64 = 2.4;
 
 /// A passing down (realism audit item 11, lane D3): how sure a defense is
 /// of a pass from the down, distance, score and clock, read as the level's
@@ -7598,10 +7694,13 @@ const DOUBLE_ZONE: f64 = 0.8;
 /// sooner. Real NFL man coverage (nflverse participation data 2023-25, no
 /// throwaways) is completed 54.0% of the time inside the 10, 60.2% from 11 to 20 and 61.9% outside
 /// the 20; on main it was 67.1%, 69.9% and 70.8%. Proposed, not confirmed.
+/// The sit was 0.4 and man coverage's alone: once receivers run their routes to
+/// the goal line, the defense knows where they break (the red zone throws
+/// lane, 2026-12-31).
 const END_LINE_ROOM: f64 = 20.0;
 const END_LINE_UNDER: f64 = 1.5;
 const END_LINE_INSIDE: f64 = 2.0;
-const END_LINE_SIT: f64 = 0.4;
+const END_LINE_SIT: f64 = 0.6;
 
 /// A throw to a covered man (end zone throws lane, 2026-12-28): the passer has
 /// to put it where only his man gets it, a smaller spot than an open man's
@@ -7650,6 +7749,30 @@ const DEEP_ROOF: f64 = 7.5;
 const DEEP_UNDER: f64 = 1.2;
 const DEEP_CARRY: f64 = 0.8;
 
+/// The field behind the defense (the red zone lane, 2026-12-30): how much of
+/// his midfield depth a man keeps with this much field left behind him, a share
+/// at the goal line and more a yard from it, all of it from about the 22.
+/// `STAND_ROOM`: where the deep men and a zone's corners line up and drop to.
+/// Real safeties stand 11.6 yards deep at midfield, 10.3 from the 16 to the 20,
+/// 9.8, 7.9 and 6.2 in the bands inside it, and zone corners 5.3, 4.9, 4.7, 4.1
+/// and 2.6. `FIT_ROOM`: how deep a deep man waits and from where he comes on a
+/// run: two and a half seconds after the snap real ones are 5.75 yards deep
+/// from the 6 to the 10 and 8.8 from the 16 to the 20, 10.8 at midfield (player
+/// tracking of the 2023-25 NFL seasons, `data/real-world/red_zone.json`,
+/// `safeties` and `zone_corners`; read the engine's with `safety_check`).
+/// Nothing but the end line itself read how little field was left, so from the
+/// 11 to the 20 they stood and waited as at midfield, and a run there broke 10
+/// yards a third more often than real ones. Proposed, not confirmed.
+pub(crate) const STAND_ROOM: (f64, f64) = (0.53, 0.0215);
+pub(crate) const FIT_ROOM: (f64, f64) = (0.35, 0.027);
+
+/// A corner this near the line is up on his man and stays there.
+const PRESS_DEPTH: f64 = 3.0;
+
+pub(crate) fn room_behind(share: &(f64, f64), los: f64) -> f64 {
+    (share.0 + share.1 * (goal() - los)).min(1.0)
+}
+
 /// The end zone fade (end zone throws lane, 2026-12-28): it ends `FADE_ROOM`
 /// yards short of the end line and `FADE_SIDE` in from the sideline, after a
 /// stem of `FADE_STEM` of the way there, for a man split `FADE_SPLIT` yards or
@@ -7681,9 +7804,18 @@ const OVER_NEAR: f64 = 4.5;
 /// contested ball on 22.7% of throws inside the 5, 20.0% from 6 to 10 and
 /// 13.4% outside the 20 (FTN charting 2022-25); the engine's, a catch point
 /// with under a yard of separation, was 13.5%, 13.1% and 12.1% on main.
-/// Proposed, not confirmed.
-const END_ZONE_TRUST: f64 = 0.8;
-const RED_ZONE_TRUST: f64 = 0.8;
+///
+/// He takes it only once nothing better has come open (the red zone lane,
+/// 2026-12-30): none of it until `TRUST_FROM` seconds after the snap, all of it
+/// at `TRUST_FULL`. Real passers hold the ball as long there as anywhere, 2.6
+/// seconds, and 2.7 to 3.0 for a throw into the end zone (nflverse
+/// participation data 2022-25), and are sacked as often; taking the tight
+/// window from the first look had the ball out at 2.4 with two thirds of the
+/// real sacks. Both trusts 0.8 before. Proposed, not confirmed.
+const END_ZONE_TRUST: f64 = 1.2;
+const RED_ZONE_TRUST: f64 = 1.2;
+const TRUST_FROM: f64 = 2.2;
+const TRUST_FULL: f64 = 3.2;
 
 /// The hot read: a free blitzer this early, seconds from the snap, makes
 /// the hot man his first read (on play action as much later as the fake
@@ -7789,15 +7921,17 @@ const THROW_AWAY_DECIDE: f64 = 0.004;
 /// Seeing the sack coming (the throwaway lane, 2026-12-20; proposed, not
 /// confirmed): he gets rid of a dead play once the first man who can bring
 /// him down (a free rusher he sees or feels, or one through his block) will
-/// be on him within `AWAY_SEE` seconds for his level's typical starter,
-/// `AWAY_SEE_PP` sooner a 10 points of Pocket Presence over his. A man
+/// be on him within `AWAY_SEE` seconds, as he reads it (`read_time`). A man
 /// still on his block can drag him down once he is this far through it
 /// (`sack_check`'s `through`). It read a rusher 2.2 yards off, and a free
 /// man closing at full speed stops the flick from about 4 yards
 /// (`flicked`), so in 94% of the sacks on a pressured pocket on the NFL
 /// test league he never had a moment to throw it away.
-const AWAY_SEE: f64 = 0.35;
-const AWAY_SEE_PP: f64 = 0.2;
+/// The same moment for every passer (the Pocket Presence lane, 2026-12-30):
+/// it came 0.2 s sooner a 10 points of Pocket Presence, so a passer who felt
+/// the rush gave up on plays he still had time for (thrown away on 8% of
+/// dropbacks 15 points over the typical starter, 1% under him; 0.35 then).
+const AWAY_SEE: f64 = 0.45;
 const THROUGH_W: f64 = 0.45;
 
 /// Intentional grounding (EG5): the share of throwaways inside the pocket a
@@ -8644,9 +8778,10 @@ fn big_base(level: crate::player::Level) -> f64 {
 }
 
 /// Pocket Presence in the sack escape, logit a 10 points over his level's
-/// typical passer (minor bug 283; it moved sacks 0.09 of real starters'
-/// spread).
-const POCKET_ESCAPE: f64 = 0.5;
+/// typical starter (minor bug 283; it moved sacks 0.09 of real starters'
+/// spread; 0.5 and read about every passer on the rosters, backups too, until
+/// the Pocket Presence lane, 2026-12-30).
+const POCKET_ESCAPE: f64 = 2.0;
 
 /// When a quarterback is pressured (minor bug 284): the nearest rusher
 /// within this many yards (an engaged one counts 1.5 yards farther unless
@@ -8682,16 +8817,25 @@ struct Rusher {
     free: bool,
     /// How far he is winning his block (1 for a free man).
     w: f64,
+    /// How the passer misreads the time he takes to get there (`read_time`):
+    /// under 1 he looks nearer than he is, over 1 farther off.
+    misread: f64,
 }
 
 /// The pocket lane (2026-12-08; every size proposed, not confirmed). How
 /// far ahead he moves against the rush, seconds of the first man's time to
-/// him, for his level's typical starter, and how much sooner a 10 points of
-/// Pocket Presence over his (at 0.5 a passer 15 under the typical starter
-/// moves only once the rush is on him; at 0.1 Pocket Presence moved sacks
-/// under pressure no more than before the lane).
+/// him as he reads it (`read_time`). The same for every passer since the
+/// Pocket Presence lane (2026-12-30): it came 0.5 s sooner a 10 points of
+/// Pocket Presence, so a passer 15 over the typical starter left his spot
+/// for a man almost two seconds away and gave up a good pocket for it.
 const POCKET_SEE: f64 = 1.1;
-const POCKET_SEE_PP: f64 = 0.5;
+/// How far off he reads the time a rusher needs to get to him (the Pocket
+/// Presence lane, 2026-12-30; proposed, not confirmed): the spread of his
+/// misread of one man, log scale, for his level's typical starter, and how
+/// fast it shrinks a 10 points of Pocket Presence over his. A poor one
+/// bails from a man who is not coming and stands there for one who is.
+const TIME_MISREAD: f64 = 0.3;
+const TIME_FEEL: f64 = 0.5;
 /// A free rusher carries on as he is going this long before he can turn to
 /// a new spot, seconds; a man still on his block comes no faster than the
 /// pocket gives, yards a second.
@@ -8759,20 +8903,36 @@ fn pocket_count(k: usize) {
 /// How soon a rusher can be on the passer at `p`, seconds, as the passer
 /// reads him: a free man carries on as he is going for `RUSH_CARRY`, then
 /// comes at his top speed to within reach; a man on his block comes at the
-/// pace the pocket gives (`PUSH_PACE`).
+/// pace the pocket gives (`PUSH_PACE`). Off by his misread of that man.
 fn rush_eta(r: &Rusher, p: V2) -> f64 {
-    if r.free {
-        let carry = RUSH_CARRY;
-        let at = r.pos + r.vel.scale(carry);
-        carry + ((p - at).len() - 1.25).max(0.0) / r.top.max(1.0)
-    } else {
-        ((p - r.pos).len() - 1.2).max(0.0) / PUSH_PACE
-    }
+    r.misread
+        * if r.free {
+            let carry = RUSH_CARRY;
+            let at = r.pos + r.vel.scale(carry);
+            carry + ((p - at).len() - 1.25).max(0.0) / r.top.max(1.0)
+        } else {
+            ((p - r.pos).len() - 1.2).max(0.0) / PUSH_PACE
+        }
+}
+
+/// How he reads the time rusher `d` needs to get to him (Pocket Presence,
+/// the Pocket Presence lane): one misread a man a play, `spread` wide, drawn
+/// the first time he counts on that man.
+fn read_time(sim: &mut Sim, ps: &mut Pass, d: usize, spread: f64) -> f64 {
+    let z = match ps.misread[d] {
+        Some(z) => z,
+        None => {
+            let z = gauss(sim.rng);
+            ps.misread[d] = Some(z);
+            z
+        }
+    };
+    (spread * z).same_exp()
 }
 
 /// The passer's move in the pocket (the pocket lane), as passers are
 /// coached to read the rusher's angle: once the first man of the rush he
-/// sees or feels is within `horizon` of him (his Pocket Presence), he steps
+/// sees or feels is within `POCKET_SEE` of him, as he reads it, he steps
 /// up under a man coming from outside or behind him (the edge's arc carries
 /// him past) and slides away from a man coming at him from in front (up the
 /// middle). When the rush would be on him at that spot as soon as he got
@@ -8781,14 +8941,7 @@ fn rush_eta(r: &Rusher, p: V2) -> f64 {
 /// than the move he would make, or when neither move buys him any; with no
 /// side open and no move he sets up where he is. Returns the spot and his
 /// pace, or `None` to set up where he is.
-fn pocket_move(
-    sim: &mut Sim,
-    ps: &mut Pass,
-    qb: usize,
-    s: &Snap,
-    rushers: &[Rusher],
-    horizon: f64,
-) -> Option<(V2, f64)> {
+fn pocket_move(sim: &mut Sim, ps: &mut Pass, qb: usize, s: &Snap, rushers: &[Rusher]) -> Option<(V2, f64)> {
     let t = sim.t;
     let me = sim.agents[qb].pos;
     let eta = |p: V2| rushers.iter().map(|r| rush_eta(r, p)).fold(f64::INFINITY, f64::min);
@@ -8805,7 +8958,7 @@ fn pocket_move(
         if p.dist(me) > 0.3 {
             // On his way there: he goes on unless the rush will be on him
             // there as soon as he gets there.
-            if here >= horizon || margin(p) >= break_at {
+            if here >= POCKET_SEE || margin(p) >= break_at {
                 return Some((p, pace));
             }
         } else {
@@ -8814,7 +8967,7 @@ fn pocket_move(
             ps.eyes_down = false;
         }
     }
-    if here >= horizon {
+    if here >= POCKET_SEE {
         return None;
     }
     sim.notes.felt_rush = true;
@@ -8963,6 +9116,7 @@ fn quarterback(
     // The rush he reads for his move in the pocket (`pocket_move`): the
     // free men he sees or feels and the men winning their blocks close by.
     let mut rushers = [Rusher::default(); POCKET_MEN];
+    let mut coming = [0; POCKET_MEN];
     let mut n_rush = 0;
     for d in 0..sim.agents.len() {
         let a = &sim.agents[d];
@@ -9002,7 +9156,9 @@ fn quarterback(
                 pressure += (4.5 - dist) / 4.5;
             }
             if seen && n_rush < POCKET_MEN {
-                rushers[n_rush] = Rusher { pos: a.pos, vel: a.vel, top: RUSH_SEEN * a.vmax, free: true, w: 1.0 };
+                rushers[n_rush] =
+                    Rusher { pos: a.pos, vel: a.vel, top: RUSH_SEEN * a.vmax, free: true, w: 1.0, misread: 1.0 };
+                coming[n_rush] = d;
                 n_rush += 1;
             }
             if seen {
@@ -9022,10 +9178,18 @@ fn quarterback(
                     top: a.vmax,
                     free: false,
                     w: a.engaged.map_or(0.0, |k| sim.eng[k].w),
+                    misread: 1.0,
                 };
+                coming[n_rush] = d;
                 n_rush += 1;
             }
         }
+    }
+    // How long he has: a passer who feels the pocket reads it more truly, not
+    // sooner (the Pocket Presence lane).
+    let spread = TIME_MISREAD * (-TIME_FEEL * (feel - ts_feel) / 10.0).same_exp();
+    for (r, &d) in rushers[..n_rush].iter_mut().zip(&coming) {
+        r.misread = read_time(sim, ps, d, spread);
     }
     // A pressure (minor bug 284): the nearest rusher within 3.2 yards once
     // the snap and the first punch are past (0.6 s). Before that a tackle
@@ -9053,8 +9217,7 @@ fn quarterback(
     // set, off a dropback that keeps him in the pocket.
     let rolling = matches!(ps.concept.drop, Drop::Screen | Drop::Bubble | Drop::Boot);
     let moved = if t >= ps.set_at && ps.extend.is_none() && !rolling {
-        let horizon = clamp(POCKET_SEE + POCKET_SEE_PP * (feel - ts_feel) / 10.0, 0.2, 2.5);
-        pocket_move(sim, ps, qb, s, &rushers[..n_rush], horizon)
+        pocket_move(sim, ps, qb, s, &rushers[..n_rush])
     } else {
         None
     };
@@ -9101,8 +9264,14 @@ fn quarterback(
         // no faster than a slow one); he slows only as the line or the
         // sideline stops him.
         let side = if ps.drop_to.y >= s.ball_y { 1.0 } else { -1.0 };
+        // Flat out until he is outside, eyes up or not.
+        let outside = (ps.drop_to.y - me.y) * side <= 0.7;
         let to = me + v2(BOOT_UP, 2.0 * side).scale(BOOT_AHEAD);
-        sim.go_to(qb, v2(to.x.min(los - 1.5), clamp(to.y, 5.0, width() - 5.0)), BOOT_PACE);
+        if outside {
+            sim.go_to(qb, v2(to.x.min(los - 1.5), clamp(to.y, 5.0, width() - 5.0)), BOOT_PACE);
+        } else {
+            sim.go_to(qb, ps.drop_to + v2(0.0, side), 0.95);
+        }
     } else {
         match ps.hang {
             Some(spot) => sim.go_to(qb, spot, 0.3),
@@ -9324,7 +9493,9 @@ fn quarterback(
         // throws whichever of the first two routes is open. (Read one at a
         // time, he forced the stick into the flat defender: 48% complete
         // against Cover 3 from a 3x1 set, real stick about three in four.)
-        let pair = ps.concept.drop == Drop::Quick && ps.read == 0 && ps.reads.len() > 1;
+        // The boot is one too: the flat and the crosser come out on his
+        // side, one over the other in front of him.
+        let pair = matches!(ps.concept.drop, Drop::Quick | Drop::Boot) && ps.read == 0 && ps.reads.len() > 1;
         (
             if pair { &ps.reads[..2] } else { std::slice::from_ref(&ps.reads[ps.read]) },
             READ_NEED_SET + caution - 0.18 * tired.max(0.0) - 0.44 * panic + if ps.read == 0 { 0.1 } else { 0.0 },
@@ -9419,9 +9590,11 @@ fn quarterback(
         // Near the goal he takes a tighter window (lane EG6): a catch in the
         // end zone is a touchdown and a miss only a down, and the short
         // field leaves no open grass to wait for (`END_ZONE_TRUST`,
-        // `RED_ZONE_TRUST`).
+        // `RED_ZONE_TRUST`), once he has waited for a better one
+        // (`TRUST_FROM`).
         // A deep route isn't there yet (`unripe`).
         let wait = if over || urgent { 0.0 } else { UNRIPE_NEED * unripe(sim, r, s.los, antic) };
+        let waited = clamp((t - TRUST_FROM) / (TRUST_FULL - TRUST_FROM), 0.0, 1.0);
         let need = thresh
             + wait
             + if ps.extend.is_some() && t < clock_out && !urgent {
@@ -9434,8 +9607,8 @@ fn quarterback(
             - big
             - contest * (DEEP_CHANCE * (depth - 12.0).max(0.0)).min(DEEP_CHANCE_MOST)
             - if alone { contest * MAN_CHANCE } else { 0.0 }
-            - if s.los + depth >= goal() { END_ZONE_TRUST } else { 0.0 }
-            - RED_ZONE_TRUST * clamp((20.0 - (goal() - s.los)) / 20.0, 0.0, 1.0)
+            - waited * if s.los + depth >= goal() { END_ZONE_TRUST } else { 0.0 }
+            - waited * RED_ZONE_TRUST * clamp((20.0 - (goal() - s.los)) / 20.0, 0.0, 1.0)
             - 1.0 * sling
             - if depth > 12.0 { 0.4 * sling } else { 0.0 }
             + if over { 0.0 } else { 0.5 * hold + if depth < 10.0 { 0.9 * hold } else { 0.0 } }
@@ -9803,14 +9976,13 @@ fn quarterback(
     }
     // The sack coming (the throwaway lane): when the first man who can
     // bring him down will be on him, as he reads the rush for his move in
-    // the pocket, against how soon he sees it coming (his feel).
+    // the pocket.
     let on_him = rushers[..n_rush]
         .iter()
         .filter(|r| r.free || r.w > THROUGH_W)
         .map(|r| rush_eta(r, me))
         .fold(f64::INFINITY, f64::min);
-    let see = clamp(AWAY_SEE + AWAY_SEE_PP * (feel - ts_feel) / 10.0, 0.1, 1.5);
-    let dead = on_him < see;
+    let dead = on_him < AWAY_SEE;
     let imminent = urgent || dead;
     let away = s.drill != Drill::Routes
         && (ps.give_up && (outside || !flicked)
@@ -9819,6 +9991,7 @@ fn quarterback(
                 && (imminent || t > clock_out + 0.5)
                 && sim.rng.chance(
                     (if outside { AWAY_TRY.1 } else { AWAY_TRY.0 })
+                        * (1.0 + POINTS_AWAY * near_points(s.los))
                         * (0.06
                             + 0.003 * pro(ts(Attr::Decisions))
                             + THROW_AWAY_DECIDE * (pro(sim.agents[qb].a(Attr::Decisions)) - pro(ts(Attr::Decisions)))
@@ -9942,6 +10115,20 @@ fn run_on(sim: &Sim, qb: usize) -> bool {
     })
 }
 
+/// Near the goal he already has a field goal, so he gives a covered play up
+/// sooner: `POINTS_SAFE` on the log-odds at the 5 and `POINTS_AWAY` more tries a
+/// tick with the rush on him, none of either from the 25 out (`near_points`; the
+/// red zone throws lane, 2026-12-31). NFL passers throw away 7.7% of their throws
+/// inside the 10 and 3.7% outside the 20, 4.0% and 1.8% from the pocket (FTN
+/// 2022-25, `data/real-world/goal_passing.json`); FBS throws with no target rise
+/// by a third to a half. Proposed, not confirmed.
+const POINTS_SAFE: f64 = 1.5;
+const POINTS_AWAY: f64 = 1.0;
+
+fn near_points(los: f64) -> f64 {
+    clamp((25.0 - (goal() - los)) / 20.0, 0.0, 1.0)
+}
+
 /// The chance he throws it away rather than throw to a covered man (minor
 /// bug 138): `GIVE_UP` at sense 75 (Decisions and Football IQ on the
 /// passer's scale, his level's typical starter's), moved on the log-odds
@@ -9953,7 +10140,8 @@ fn give_up_chance(sim: &Sim, qb: usize) -> f64 {
     let p0 = clamp(GIVE_UP + 0.015 * (sense - 75.0), 0.05, 0.95);
     let lg = (p0 / (1.0 - p0)).same_ln()
         + GIVE_UP_DECIDE * (sim.agents[qb].a(Attr::Decisions) - ts(Attr::Decisions)) / 10.0
-        + GIVE_UP_IQ * (sim.agents[qb].a(Attr::FootballIq) - ts(Attr::FootballIq)) / 10.0;
+        + GIVE_UP_IQ * (sim.agents[qb].a(Attr::FootballIq) - ts(Attr::FootballIq)) / 10.0
+        + POINTS_SAFE * near_points(sim.los);
     1.0 / (1.0 + (-lg).same_exp())
 }
 
@@ -10744,7 +10932,12 @@ fn throw(
         // team game on scrimmage plays, FBS about 0.10 (it was 0.1 and
         // 0.015 at every level; proposed, not confirmed).
         let base = if contact > 0.4 { 0.082 } else { 0.0123 };
-        if sim.rng.chance(base * (1.5 - disc / 20.0) * sim.crew.personal * super::fouls::roughing_share(sim.fouls)) {
+        if sim.rng.chance(
+            base * (1.5 - disc / 20.0)
+                * sim.crew.personal
+                * super::fouls::roughing_share(sim.fouls)
+                * sim.mood.flags[1],
+        ) {
             sim.notes.fouls.push(Foul { kind: FoulKind::RoughingPasser, side: 1, player: id, at: q.x });
         }
     }
@@ -11598,10 +11791,10 @@ fn bag_touch(sim: &mut Sim, qb: usize) {
 /// from this far, yards, the full of it once the rep is won and nothing at
 /// `GRAB_W`: a blocker on him doesn't take his arms away. It took a rep
 /// nearly won (0.45) and 1.2 yards, so a blocked man never got there.
-const GRAB_REACH: f64 = 2.1;
+const GRAB_REACH: f64 = 2.2;
 const GRAB_W: f64 = -0.8;
 /// The log-odds he slips the first man who gets to him, evenly matched.
-const SPIN_OUT: f64 = -2.9;
+const SPIN_OUT: f64 = -3.4;
 /// Having hold of him isn't a sack yet: the passer fights on, at this share
 /// of his top speed at most and with no throw in him, until he is dragged
 /// down `DRAG_DOWN` seconds later, longer by `DRAG_BY` a point his Agility,
@@ -11736,7 +11929,7 @@ fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
         + if seen { 0.0 } else { -1.0 }
         + if grabbing { 1.2 } else { 0.0 }
         + ANGLE_ESC * angle
-        + POCKET_ESCAPE * (q.a(Attr::PocketPresence) - sim.typical_passers(Attr::PocketPresence)) / 10.0;
+        + POCKET_ESCAPE * (q.a(Attr::PocketPresence) - sim.typical_passer(Attr::PocketPresence)) / 10.0;
     pocket_count(4);
     if sim.rng.chance(1.0 / (1.0 + (-logit).same_exp())) {
         let (rid, qid) = (r.id, q.id);
@@ -12220,6 +12413,11 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     // it, he meets the runner short of it (goal-line runs,
                     // `goal_short`), and a man in the box short of the
                     // sticks too.
+                    // A deep man has less field behind him the nearer the
+                    // goal, so he waits shallower and comes sooner
+                    // (`room_behind`).
+                    let room = if boxed { 1.0 } else { room_behind(&FIT_ROOM, s.los) };
+                    let (wait, fill) = (wait * room, fill * room);
                     let short = if boxed { stop_short(s) } else { goal_short(s) };
                     let (wait, fill) = (wait.min(short), fill.min(short));
                     let through = (cp.x - s.los) * sim.goal > wait - 0.02 * (pr - 50.0);
@@ -12362,6 +12560,18 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
     }
 }
 
+/// When a toss is caught, in seconds after the snap, and how wide of the
+/// ball: on 166 tracked NFL tosses 1.6 s and 4.9 yards. Caught at 0.45 s and
+/// half a yard wide, the back was round the end before the defense had run
+/// anywhere (first downs, 2026-12-31). Proposed, not confirmed.
+const TOSS_CAUGHT: f64 = 1.5;
+const TOSS_WIDE: f64 = 4.8;
+/// When the jet man takes it, in seconds after the snap, from the gun and
+/// from under center: tracked NFL ones have it by 0.98 s. Proposed, not
+/// confirmed.
+const JET_GUN: f64 = 0.75;
+const JET_UNDER: f64 = 0.35;
+
 /// How far past the line a linebacker fills to on a run, and how far past
 /// it he holds once he is nearly on the runner (yards, by his fit:
 /// `LB_FILL`, `LB_HOLD`). On third and fourth down he plays the sticks:
@@ -12497,8 +12707,10 @@ const MISFIT_GAP: f64 = 2.5;
 /// only the man at the hole or the bounce fills to the line and the cutback
 /// man keeps the 2.6 (blocks and tackles, 2026-12-25; proposed, not
 /// confirmed). `LB_FLOW` is the hold of a man who goes with the ball on the
-/// option.
-const LB_FILL: f64 = 1.0;
+/// option. The fill was 1.0 until first downs (2026-12-31): with the line no
+/// longer driven back a linebacker a yard past it stood among the linemen
+/// and was run past; real ones are 2.2 yards past it two seconds into a run.
+const LB_FILL: f64 = 1.5;
 const LB_HOLD: f64 = 0.5;
 const LB_CUTBACK: f64 = 2.6;
 const LB_FLOW: f64 = 2.0;
@@ -12656,14 +12868,14 @@ fn read_told(sim: &Sim, trail: &Trails, r: usize, lead: f64, told: f64) -> (V2, 
 fn sit_on_play(sim: &mut Sim, s: &Snap, roles: &[Option<ORole>], off_n: usize) {
     use super::repeat::{HELP_DEEP, HELP_NEAR, HELP_UNDER, sooner};
     let (PlayKind::Pass(c) | PlayKind::Rpo(_, c)) = s.call.kind else { return };
-    if s.tac.watch.iter().all(|w| w.is_none()) {
+    if s.tac.watch.iter().all(|w| w.is_none()) && s.tac.ahead == 0.0 {
         return;
     }
     let f = s.call.formation;
     let concept = super::playbook::drawn(c, s.call.inside);
     for i in 0..off_n {
         if let Some(r) = roles[i] {
-            sim.sooner[i] = sooner(&s.tac.watch, &f, r, route_in(concept, &f, r), s.call.inside);
+            sim.sooner[i] = s.tac.ahead + sooner(&s.tac.watch, &f, r, route_in(concept, &f, r), s.call.inside);
         }
     }
     for w in s.tac.watch.iter().flatten() {
@@ -12671,8 +12883,8 @@ fn sit_on_play(sim: &mut Sim, s: &Snap, roles: &[Option<ORole>], off_n: usize) {
         let Some(role) = roles[b] else { continue };
         let at = sim.agents[b].pos;
         let out = if at.y >= s.ball_y { 1.0 } else { -1.0 };
-        let (pts, _) =
-            route_in(super::playbook::drawn(w.concept as usize, s.call.inside), &f, role).points(at, s.los, out);
+        let route = route_in(super::playbook::drawn(w.concept as usize, s.call.inside), &f, role);
+        let (pts, _) = short_field(route, s.los).points(at, s.los, out);
         let Some(&brk) = pts.first() else { continue };
         let near = |sim: &Sim, is_deep: bool, to: V2| {
             (off_n..sim.agents.len())
@@ -13106,9 +13318,16 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 let pos_i = sim.player(i).position;
                 let ts = |a: Attr| super::synthetic::typical_starter(sim.level, pos_i, a);
                 let pr_s = 0.6 * ts(Attr::ZoneCoverage) + 0.4 * ts(Attr::PlayRecognition);
+                // The end line covers what is behind them, so he sits on the
+                // break sooner too, as a man defender does (`END_LINE_SIT`).
+                let shut = 1.0 - clamp((end_line() - sim.agents[r].pos.x - 1.0) / END_LINE_ROOM, 0.0, 1.0);
                 // The route runner's stem and break against his read
                 // (`zone_stem`): a better one hides the break longer.
-                let lag = clamp(0.3 - 0.004 * (pr_s - 60.0) - ZONE_LAG * (pr - pr_s) + zone_stem(sim, i, r), 0.05, 0.6);
+                let lag = clamp(
+                    0.3 - 0.004 * (pr_s - 60.0) - ZONE_LAG * (pr - pr_s) + zone_stem(sim, i, r) - END_LINE_SIT * shut,
+                    0.05,
+                    0.6,
+                );
                 let n = trail.ticks;
                 let k = ((lag / DT).round() as usize).min(n.saturating_sub(1));
                 // What he knows of the routes himself, and what the Mike
@@ -13281,6 +13500,7 @@ fn hand_fight(sim: &mut Sim, i: usize, target: usize, s: &Snap, pass: &Option<Pa
         && sim.rng.chance(
             HAND_FIGHT
                 * sim.crew.holding
+                * sim.mood.flags[1]
                 * (0.886 + 0.7 * (10.0 - sim.trait20(i, Attr::Discipline)) / 14.0).max(0.1)
                 * hold_body(sim, i),
         )
@@ -14060,13 +14280,16 @@ fn pi_contact(
     let p = base
         * (1.35 - disc / 20.0)
         * sim.crew.pass_interference
+        * sim.mood.flags[1]
         * if broke_up { 1.2 } else { 0.7 }
         * (PI_DEPTH.0 + air / PI_DEPTH.1)
         * tall
         * pi_level(sim, d);
     if sim.rng.chance(p) {
         Some(FoulKind::PassInterference)
-    } else if sim.rng.chance(OPI_BASE * (1.3 - sim.trait20(r, Attr::Discipline) / 20.0) * sim.crew.pass_interference) {
+    } else if sim.rng.chance(
+        OPI_BASE * (1.3 - sim.trait20(r, Attr::Discipline) / 20.0) * sim.crew.pass_interference * sim.mood.flags[0],
+    ) {
         Some(FoulKind::OffensivePassInterference)
     } else {
         None

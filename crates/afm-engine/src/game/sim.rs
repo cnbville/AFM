@@ -1273,8 +1273,10 @@ pub const TACKLER_SHARE: f64 = 0.26;
 pub const BLOCK_SHARE: f64 = 0.026;
 pub const PANCAKE_SHARE: f64 = 0.26;
 /// Each man within `PILE_REACH` yards of a man going down at a tackle or a
-/// sack, either side (`Sim::pile_checks`).
-pub const PILE_SHARE: f64 = 0.26;
+/// sack, either side (`Sim::pile_checks`). 0.26 until first downs
+/// (2026-12-31): a runner who stays on his feet draws more men to the pile,
+/// and this keeps its injuries a team game where they were.
+pub const PILE_SHARE: f64 = 0.09;
 pub const PILE_REACH: f64 = 1.5;
 /// The receiver hit as the ball arrives (a defenseless man) and the man
 /// hitting him; the passer hit as he throws or sacked.
@@ -1925,15 +1927,23 @@ pub struct Mood {
     /// Head coach strictness, 1-20: a strict coach's instructions are
     /// followed more often.
     pub strict: [f64; 2],
+    /// How many flags each side draws against a typical coach's team
+    /// (`GameStaff::flags`, the head coach's Discipline).
+    #[serde(default = "even")]
+    pub flags: [f64; 2],
     /// The line to gain, in the sim's frame (None on returns).
     pub line: Option<f64>,
     /// Where the ball was snapped, across the field.
     pub snap_y: f64,
 }
 
+fn even() -> [f64; 2] {
+    [1.0; 2]
+}
+
 impl Default for Mood {
     fn default() -> Mood {
-        Mood { gamble: [0.0; 2], stakes: [0.0; 2], strict: [10.0; 2], line: None, snap_y: mid() }
+        Mood { gamble: [0.0; 2], stakes: [0.0; 2], strict: [10.0; 2], flags: even(), line: None, snap_y: mid() }
     }
 }
 
@@ -1944,6 +1954,7 @@ impl Mood {
             gamble: [self.gamble[1], self.gamble[0]],
             stakes: [self.stakes[1], self.stakes[0]],
             strict: [self.strict[1], self.strict[0]],
+            flags: [self.flags[1], self.flags[0]],
             line: None,
             snap_y: self.snap_y,
         }
@@ -2175,6 +2186,34 @@ pub(crate) fn reach_memo() -> [std::cell::Cell<Option<(f64, f64, f64)>>; MAX_AGE
 
 /// The men a tackle is credited to at most (`Sim::tackled`).
 const TACKLE_CREDIT: usize = 2;
+/// How long before the runner goes down the second man has to be on him to
+/// share the tackle, in seconds: more than the last tick. A tackle lasts
+/// long enough now for the next man to get there (`WRAP_TIME`), and named
+/// all the same he was in on 52% of the NFL's tackled runs (real 43%,
+/// nflverse 2023-24); 39% with it. Proposed, not confirmed.
+const JOINED: f64 = 0.1 - 1e-9;
+
+/// How a tackle takes hold (first downs, 2026-12-31): the grip comes on over
+/// `WRAP_TIME` seconds, to `WRAP_GRIP` times what it was. It was whole from
+/// the first instant, so a runner was down 0.17 s after he was first hit
+/// where real backs stay up 1.6 to 1.8 s, churn, and gain 2.2 yards more
+/// (0.5 at the tenth percentile; ours 0.0; `run_tracking.json`). Proposed,
+/// not confirmed.
+const WRAP_TIME: f64 = 0.8;
+const WRAP_GRIP: f64 = 1.6;
+/// The chance a tick that one man alone loses his grip, for two men even in
+/// it (0.026 before the longer tackle, which gives it more ticks; it keeps
+/// broken tackles where they were). Proposed, not confirmed.
+const BREAK_GRIP: f64 = 0.0104;
+/// The share of the way a tick from the runner's speed to the pile's (0.4
+/// while a tackle lasted two ticks). Proposed, not confirmed.
+const PILE_TAKES: f64 = 0.2;
+/// A tackled runner falls this many seconds of the pile's way, and the ball
+/// lands up to this many yards ahead of his hips (0.3 and 1.05 while he had
+/// to gain most of his yards after contact in the fall; he makes them on
+/// his feet now). Proposed, not confirmed.
+const FALL_TIME: f64 = 0.2;
+const FALL_REACH: f64 = 0.7;
 
 /// A lineman's feet in the pass set (lineman footwork lane, 2026-12-06):
 /// the share of his set against each move that is his Footwork, taken from
@@ -2276,8 +2315,11 @@ const SHED_RUNNER: f64 = 1.0;
 /// what they did: at 3.0 world seed 659's NFL clubs gain 4.44 a carry on
 /// their backs' designed runs with linemen and edges making 36.9% of the
 /// first tackles, at 4.0 4.35 and 37.5% (real 4.36 and 41.1%). Proposed,
-/// not confirmed.
-const SHED_LINE: f64 = 3.0;
+/// not confirmed. 2.5 since first downs (2026-12-31): with the line holding
+/// even (`RUN_EVEN`) twice as many of them are still at the line when the
+/// runner comes, and at 3.0 the best interior men had three times the
+/// tackles for loss they had before.
+const SHED_LINE: f64 = 2.5;
 /// Where a run block starts, w (minor bug 253; -0.4 before): the blocker
 /// further ahead, so a lineman who makes the stop does it 2.3 yards on
 /// (real 2.5; 2.0 before). On the NFL test rosters with the force fit
@@ -2350,15 +2392,26 @@ const SHED_EDGE: f64 = 9.0;
 /// 0.6% from one he wasn't winning; now 2.2% and none (`match_check nfl
 /// 4000`, test rosters; proposed, not confirmed).
 const ARM_OUT: f64 = 0.55;
-/// A run block's push fades: a man driven back goes back for 2 seconds at
-/// most (1.6 yards when the block is won outright), and a defender driving
-/// his blocker into the backfield does it for 1 second, while the fight
-/// still slides toward the runner. It drove on at 1.6 × w yards a second
-/// for as long as it lasted, so a tackle was pushed 11 yards downfield in a
-/// trace (minor bug 164; real drive blocks move a man 1-3 yards; proposed,
-/// not confirmed).
-const RUN_PUSH_BACK: f64 = 2.0;
-const RUN_PUSH_UP: f64 = 1.0;
+/// A run block's push along the field (first downs, 2026-12-31): the pair
+/// moves at `RUN_DRIVE` yards a second for each point the block stands away
+/// from `RUN_EVEN`, the point where nobody gives ground, fading to nothing
+/// over `RUN_PUSH` seconds (minor bug 164: without the fade a tackle went
+/// 11 yards downfield). A defender walks his blocker back at `RUN_WALK` at
+/// most: no man carries 310 lb faster. The fight still slides across the
+/// field toward the runner as before.
+///
+/// A block starts well won (`RUN_BLOCK_START`) and nobody gave ground only
+/// at 0, so every blocker drove his man from the snap: two seconds in, the
+/// defensive linemen stood 2.2 yards past the line (real NFL 0.2,
+/// `data/real-world/run_tracking.json`), nobody was in the backfield, and a
+/// run seldom lost yards but often died at the pile. Now 1.5 yards. Even
+/// closer to real (-0.8) FBS teams lose yards on 14% of first-down runs
+/// (real 8.4%), since too few of our backs find the way round a man in the
+/// backfield. Proposed, not confirmed.
+const RUN_EVEN: f64 = -0.5;
+const RUN_DRIVE: f64 = 3.0;
+const RUN_WALK: f64 = 1.2;
+const RUN_PUSH: f64 = 2.0;
 /// Within this far of the line a man barely moving is in the phone booth
 /// and is always hit; past it a linebacker who waits can still slip a
 /// climbing blocker (it was anywhere, so linebackers were blocked to the
@@ -3342,11 +3395,6 @@ impl<'a> Sim<'a> {
     pub fn over(&self, i: usize, a: Attr) -> f64 {
         let g = &self.agents[i];
         (g.a(a) - super::roster_fit::typical_defender(self.level, self.passer_league, g.label, a)) / 10.0
-    }
-
-    /// The typical passer on a roster (`roster_fit::typical_passers`).
-    pub fn typical_passers(&self, a: Attr) -> f64 {
-        super::roster_fit::typical_passers(self.level, self.passer_league, a)
     }
 
     /// Can `i` see point `p`? A cone of about 140 degrees in front, with
@@ -4564,7 +4612,7 @@ impl<'a> Sim<'a> {
                     self.eng[k].w = 0.35;
                     // The crew's eye.
                     let eye = if e.pass { HOLD_CALLED_PASS } else { HOLD_CALLED };
-                    if self.rng.chance(eye * self.crew.holding) {
+                    if self.rng.chance(eye * self.crew.holding * self.mood.flags[self.agents[b].side]) {
                         let id = self.agents[b].id;
                         let at = self.agents[b].pos.x;
                         let side = self.agents[b].side;
@@ -4729,14 +4777,12 @@ impl<'a> Sim<'a> {
                 // behind the line.
                 dir.scale(drive.max(0.0)) + if arc.is_none() { v2(-self.goal * give, 0.0) } else { V2::default() }
             } else {
-                // The surge fades (`RUN_PUSH_BACK`, `RUN_PUSH_UP`): the push
-                // along the field stops, the slide toward the runner goes on.
-                let fade = |tt: f64| clamp(1.0 - (t - e.start) / tt, 0.0, 1.0);
-                if w < 0.0 {
-                    dir.scale((drive * fade(RUN_PUSH_BACK)).max(-2.0))
-                } else {
-                    v2(dir.x * drive * fade(RUN_PUSH_UP), dir.y * drive)
-                }
+                // The surge fades (`RUN_PUSH`): the push along the field
+                // stops, the slide toward the runner goes on.
+                let fade = clamp(1.0 - (t - e.start) / RUN_PUSH, 0.0, 1.0);
+                let back = (RUN_DRIVE * (w - RUN_EVEN)).min(RUN_WALK);
+                let across = if w < 0.0 { (drive * fade).max(-2.0) } else { drive };
+                v2(-self.goal * (back * fade).max(-2.0), dir.y * across)
             };
             let lateral = if e.pass && e.mv == Move::Speed { dir.perp().scale(0.0) } else { V2::default() };
             // An RPO's line sits on its blocks inside its limit downfield
@@ -5714,6 +5760,11 @@ impl<'a> Sim<'a> {
         let pd = d.mass * d.vel.dot(along);
         let v = (pr + pd * share) / (r.mass + d.mass * share);
         self.agents[c].vel = along.scale(v.max(-1.0));
+        // They go on together. The tackler kept the speed he came in with,
+        // so when the runner went down in the same instant `tackled` counted
+        // his weight a second time and stopped a quarter of all runners dead
+        // where they were hit (first downs, 2026-12-31).
+        self.agents[i].vel = self.agents[c].vel;
         // The pile's way, across the field too: a ball knocked loose goes
         // with it.
         let pile = (r.vel.scale(r.mass) + d.vel.scale(d.mass * share)).scale(1.0 / (r.mass + d.mass * share));
@@ -5880,6 +5931,13 @@ impl<'a> Sim<'a> {
             hold += d.mass * f.max(0.3);
         }
         hazard /= resist.max(0.4);
+        // The grip comes on (`WRAP_TIME`), sooner on a man who has just
+        // caught it and isn't running yet (`UPFIELD_TIME`).
+        let legs = self.since_catch(UPFIELD_TIME);
+        if legs > 0.0 {
+            let on = clamp((t - self.fight_since + 0.05) / (WRAP_TIME * legs), 0.0, 1.0);
+            hazard *= (1.0 - legs) + legs * WRAP_GRIP * on;
+        }
         let n = self.fight.len();
         // One man alone may lose his grip: a broken tackle.
         if n == 1 && t - self.fight_since > 0.15 {
@@ -5894,7 +5952,7 @@ impl<'a> Sim<'a> {
                 + 0.5 * r.a(Attr::Elusiveness)
                 + (r.mass - 215.0) * 0.08
                 + self.link(c, &[Link::BatteringRam, Link::LowCenter]);
-            let p_break = 0.026 * (1.0 + (rb - tk) / 60.0).max(0.05);
+            let p_break = BREAK_GRIP * (1.0 + (rb - tk) / 60.0).max(0.05);
             if self.rng.chance(p_break) {
                 if TRACE.load(std::sync::atomic::Ordering::Relaxed) {
                     println!("BREAK t={t:.1} from {} p {p_break:.3}", d.label);
@@ -5918,7 +5976,7 @@ impl<'a> Sim<'a> {
         // proposed, not confirmed).
         let drive = (r.mass * (3.0 + 0.03 * (r.a(Attr::LowerBody) - 60.0)) - 0.35 * hold) / (r.mass + 0.6 * hold);
         let v = self.agents[c].vel.x * self.goal;
-        let nv = (0.6 * v + 0.4 * drive * 2.0).clamp(-1.5, 4.0);
+        let nv = ((1.0 - PILE_TAKES) * v + PILE_TAKES * drive * 2.0).clamp(-1.5, 4.0);
         self.agents[c].vel = v2(nv * self.goal, self.agents[c].vel.y * 0.5);
         for &i in &self.fight.clone() {
             let p = self.agents[c].pos;
@@ -6268,7 +6326,11 @@ impl<'a> Sim<'a> {
         // NCAA's and the NFL's count credit two men at most). It named every
         // man in the pile, three or more on 7% of FBS tackles, so a team's
         // tackles ran 69.0 a game on world seed 321's FBS teams, real 65.9.
-        self.notes.tacklers = self.fight.iter().take(TACKLE_CREDIT).map(|&i| self.agents[i].id).collect();
+        // A man who only got there as the runner went down made no tackle
+        // (`JOINED`).
+        let made = |k: usize, i: usize| k == 0 || self.t - self.agents[i].last_try >= JOINED;
+        let men = self.fight.iter().enumerate().filter(|&(k, &i)| made(k, i));
+        self.notes.tacklers = men.take(TACKLE_CREDIT).map(|(_, &i)| self.agents[i].id).collect();
         self.notes.helped = false;
         let x = self.agents[c].pos.x;
         if (x - self.progress) * self.goal > 0.0 {
@@ -6285,7 +6347,7 @@ impl<'a> Sim<'a> {
         }
         // Hit as he catches it he goes down where he is (`UPFIELD_TIME`).
         let up = self.since_catch(UPFIELD_TIME);
-        let fall = mv.scale(0.3 * up / mass);
+        let fall = mv.scale(FALL_TIME * up / mass);
         let fall = if fall.len() > 1.5 { fall.norm().scale(1.5) } else { fall };
         self.pile_credit(c, fall);
         // The pile where he goes down (engine gaps item 1).
@@ -6299,7 +6361,7 @@ impl<'a> Sim<'a> {
         // Driven back, the spot is where he got.
         let fwd = fall.x * self.goal;
         if fwd > 0.0 {
-            let body = 1.05 * up * (fwd / 0.6).min(1.0);
+            let body = FALL_REACH * up * (fwd / 0.6).min(1.0);
             let spot = x + (fwd + body) * self.goal;
             if (spot - self.progress) * self.goal > 0.0 {
                 self.progress = spot;
@@ -6325,9 +6387,9 @@ impl<'a> Sim<'a> {
                 * (1.0 + self.agents[i].heat).max(0.3);
             let (id, side) = (self.agents[i].id, self.agents[i].side);
             let held = super::fouls::hit_restraint(self.fouls);
-            if self.rng.chance(FACE_MASK * self.crew.personal * technique * held) {
+            if self.rng.chance(FACE_MASK * self.crew.personal * technique * held * self.mood.flags[side]) {
                 self.notes.fouls.push(Foul { kind: FoulKind::FaceMask, side, player: id, at: x });
-            } else if self.rng.chance(LATE_HIT * self.crew.personal * temper * held) {
+            } else if self.rng.chance(LATE_HIT * self.crew.personal * temper * held * self.mood.flags[side]) {
                 // Some lead with the crown of the helmet: targeting where
                 // the level's rule has it (coach fire, item 4).
                 self.hit_foul(i, x, HIGH_ON_TACKLE, false);

@@ -155,7 +155,7 @@ fn a_posted_sheet_lives_through_a_save_and_goes_with_him() {
     let before = w.times.marks.clone();
     assert!(!before.is_empty());
     let bytes = rmp_serde::to_vec_named(&w.times).unwrap();
-    let back: times::Times = rmp_serde::from_slice(&bytes).unwrap();
+    let back: times::Times = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back.marks, before);
     assert_eq!(back.by_id.len(), w.times.by_id.len());
     // Packed by place, the way a file from before the circuit reads: no
@@ -165,7 +165,7 @@ fn a_posted_sheet_lives_through_a_save_and_goes_with_him() {
         by_id: &'a std::collections::BTreeMap<u32, Vec<times::Time>>,
     }
     let old = rmp_serde::to_vec(&Old { by_id: &w.times.by_id }).unwrap();
-    let back: times::Times = rmp_serde::from_slice(&old).unwrap();
+    let back: times::Times = crate::save::from_bytes(&old).unwrap();
     assert!(back.marks.is_empty() && back.by_id.len() == w.times.by_id.len());
     // On 1 July the kids who left high school take theirs along.
     let gone = *before.keys().next().unwrap();

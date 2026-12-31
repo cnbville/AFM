@@ -431,10 +431,11 @@ fn everyday_work(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
 /// of them as he plays there: what only that spot teaches (`jobs::Second`).
 fn second_spots(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
     for there in Second::read(p) {
+        let year = g.learning(age) * hours::pays(days.own, age, g.level);
         for (a, lesson) in there.lessons(p.position) {
-            let year = everyday_year(there.pos, a) * g.learning(age) * days.own;
             let f = family_of(a) as usize;
-            let units = year * ripens(a, age) * g.snaps(a) * days.worked[f] * lesson.practice;
+            let units =
+                everyday_year(there.pos, a) * year * ripens(a, age) * g.snaps(a) * days.worked[f] * lesson.practice;
             p.attributes.set(a, everyday(p.attributes.get(a), units, days.passed[f] * there.practice()));
         }
     }
@@ -458,14 +459,15 @@ pub(crate) fn skill_week(
     let f = family_of(a) as usize;
     if (days.passed[f] > 0.0 || games > 0.0) && taught_at(pos, a) {
         let year = everyday_year(pos, a) * g.learning(age) * ripens(a, age) * g.snaps(a);
-        let usual = everyday_year(pos, a) * pace_at(age, g.level, pos) * g.staff() * ripens(a, age);
+        let usual = everyday_year(pos, a) * pace_at(age, g.level, g.spot) * g.staff() * ripens(a, age);
         // The usual man's work over the same days under his coaches: what he
         // does beside it counts for more in the NFL (`stakes`).
         let usual = usual * USUAL_PRO * days.passed[f];
         // Who is across changes what his plays teach, not the drills his
         // whole room does together.
         let plays = SAME + (lesson.practice - SAME) * days.across;
-        let practice = set_apart(year * days.worked[f] * days.own, usual, g.level) * plays;
+        let own = hours::pays(days.own, age, g.level);
+        let practice = set_apart(year * days.worked[f] * own, usual, g.level) * plays;
         let games = year * stakes(g.level) * games * lesson.games;
         let units = practice + games + past.catches_up(age) * days.worked[f];
         ratings.set(a, everyday(ratings.get(a), units, days.passed[f]));
@@ -479,7 +481,7 @@ pub(crate) fn usual_work(p: &mut Player, g: &GrowthCtx, age: u32, rest: &[f64; F
     let own = hours::usual_worth(&p.personality, g.level);
     everyday_work(p, g, age, &Days { passed: *rest, worked: *rest, own, around: Default::default(), across: 1.0 });
     let share = rest[lesson_family(p) as usize].clamp(0.0, 1.0);
-    let year = crate::open_learning::FOCUS_YEAR * g.learning(age) * own * share;
+    let year = crate::open_learning::FOCUS_YEAR * g.learning(age) * hours::pays(own, age, g.level) * share;
     let (now, uses) = (p.attributes, Uses::read(p));
     let mut give = |a: Attr, part: f64| p.attributes.set(a, everyday(now.get(a), year * part, 0.0));
     match plan {
@@ -594,7 +596,7 @@ pub(crate) fn apply(
             replacements[1] = (Some(m.target.rating()), m.lift);
         }
     }
-    let learning = g.learning(age) * days.own;
+    let learning = g.learning(age) * hours::pays(days.own, age, g.level);
     let usual = if instruction.staff { usual_drill(g.level, p.position) } else { 1.0 };
     let fresh = fresh_pay(g.level) / usual;
     let verified = &evidence[..count];

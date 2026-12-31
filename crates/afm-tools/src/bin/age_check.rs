@@ -11,9 +11,11 @@
 //! beside real careers (`data/real-world/nfl_ageing.json`).
 
 use afm_engine::attributes::Attr;
+use afm_engine::body::Drills;
 use afm_engine::calendar::Date;
 use afm_engine::career::{CohortOptions, watch_cohort};
-use afm_engine::player::{Level, Player};
+use afm_engine::lasting;
+use afm_engine::player::{DevelopmentEvent, Level, Player, Trait};
 use afm_engine::same::Same;
 use afm_engine::world::{Stage, World};
 use std::collections::BTreeMap;
@@ -25,6 +27,27 @@ use std::time::Instant;
 fn ratings(p: &Player) -> String {
     let mut s =
         format!("{},{},{:.2},{:.3},{:.2},{:.1}", p.position, p.age, p.overall(), p.longevity, p.wear, p.body.weight);
+    let d = Drills::of(p).expected();
+    // How he is built, how he looks after himself and what has happened to
+    // his body, for who lasts (`nfl_longevity.py`).
+    let hurt = |e| p.history.iter().filter(|h| h.events.has(e)).count();
+    s += &format!(
+        ",{:.1},{:.3},{:.1},{:.1},{:.2},{},{},{:.1},{},{},{},{},{:.2},{:.2}",
+        p.body.height,
+        d.forty,
+        d.vertical,
+        d.broad,
+        d.cone,
+        p.personality.work_ethic,
+        p.personality.traits.get(Trait::Professionalism),
+        p.injury_proneness,
+        lasting::lost_seasons(p),
+        hurt(DevelopmentEvent::MajorInjury),
+        hurt(DevelopmentEvent::LostBurst),
+        hurt(DevelopmentEvent::WeightGain),
+        lasting::years(p),
+        lasting::care(p)
+    );
     for k in Attr::ALL {
         s += &format!(",{:.2}", p.attributes.get(k));
     }
@@ -32,7 +55,10 @@ fn ratings(p: &Player) -> String {
 }
 
 fn head(f: &mut BufWriter<File>, more: &str) {
-    write!(f, "id,pos,age,overall,longevity,wear,lbs").unwrap();
+    write!(
+        f,
+        "id,pos,age,overall,longevity,wear,lbs,inches,forty,vertical,broad,cone,ethic,pro,prone,lost,majors,lost_burst,gained,lasts,cared"
+    ).unwrap();
     for k in Attr::ALL {
         write!(f, ",{k:?}").unwrap();
     }
@@ -60,7 +86,7 @@ fn class(a: &[String]) {
 
 fn world(a: &[String]) {
     let t0 = Instant::now();
-    let mut w = afm_engine::save::read_world(Path::new(&a[1])).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(&a[1])).expect("read the world");
     let seasons: i32 = a[2].parse().expect("seasons");
     if a[3] == "open" {
         afm_engine::debug::open_career(&mut w);

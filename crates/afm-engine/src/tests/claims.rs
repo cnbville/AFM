@@ -426,7 +426,7 @@ fn a_point_counts_once_then_half_then_a_quarter() {
 
     // It saves by key, and a key a build doesn't know drops that row only.
     let bytes = rmp_serde::encode::to_vec_named(&t).unwrap();
-    let back: Talked = rmp_serde::from_slice(&bytes).unwrap();
+    let back: Talked = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back, t);
     let old: Talked = serde_json::from_str(
         r#"[{"who":1,"kind":"no_such_point","on":10},{"who":1,"kind":"big_game","on":10,"times":2,"landed":true}]"#,
@@ -453,7 +453,7 @@ fn a_point_counts_once_then_half_then_a_quarter() {
     assert_eq!(t.times(d.add(1), 7, &start), 1);
     // The topic is saved with it.
     let bytes = rmp_serde::encode::to_vec_named(&t).unwrap();
-    let back: Talked = rmp_serde::from_slice(&bytes).unwrap();
+    let back: Talked = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back, t);
 }
 
@@ -830,7 +830,7 @@ fn the_shared_scene_names_leave_plain_picks_and_old_saves_as_they_were() {
     );
     s.reach.push(Pick { label: "Something else".into(), code: 10, ..Pick::default() }.of(PickKind::Nav));
     let bytes = rmp_serde::encode::to_vec_named(&s).unwrap();
-    let back: Scene = rmp_serde::from_slice(&bytes).unwrap();
+    let back: Scene = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back.reach.len(), 2);
     assert_eq!((back.reach[0].point.as_str(), back.reach[0].kind), ("stadium", PickKind::Free));
     assert_eq!(back.reach[1].kind, PickKind::Nav);
