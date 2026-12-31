@@ -2216,10 +2216,12 @@ const JOINED: f64 = 0.1 - 1e-9;
 /// `WRAP_TIME` seconds, to `WRAP_GRIP` times what it was. It was whole from
 /// the first instant, so a runner was down 0.17 s after he was first hit
 /// where real backs stay up 1.6 to 1.8 s, churn, and gain 2.2 yards more
-/// (0.5 at the tenth percentile; ours 0.0; `run_tracking.json`). Proposed,
-/// not confirmed.
-const WRAP_TIME: f64 = 0.8;
-const WRAP_GRIP: f64 = 1.6;
+/// (0.5 at the tenth percentile; ours 0.0; `run_tracking.json`). At 0.8 s
+/// to 1.6 most tackles took the same time, so four runs in ten that were hit
+/// at the line gained 2 yards; a grip that is on sooner and stays looser
+/// spreads them as real ones spread. Proposed, not confirmed.
+const WRAP_TIME: f64 = 0.3;
+const WRAP_GRIP: f64 = 1.2;
 /// The chance a tick that one man alone loses his grip, for two men even in
 /// it (0.026 before the longer tackle, which gives it more ticks; it keeps
 /// broken tackles where they were). Proposed, not confirmed.
@@ -2228,10 +2230,10 @@ const BREAK_GRIP: f64 = 0.0104;
 /// while a tackle lasted two ticks). Proposed, not confirmed.
 const PILE_TAKES: f64 = 0.2;
 /// A tackled runner falls this many seconds of the pile's way, and the ball
-/// lands up to this many yards ahead of his hips (0.3 and 1.05 while he had
-/// to gain most of his yards after contact in the fall; he makes them on
-/// his feet now). Proposed, not confirmed.
-const FALL_TIME: f64 = 0.2;
+/// lands up to this many yards ahead of his hips (1.05 while he had to gain
+/// most of his yards after contact in the fall; he makes them on his feet
+/// now). Proposed, not confirmed.
+const FALL_TIME: f64 = 0.3;
 const FALL_REACH: f64 = 0.7;
 
 /// A lineman's feet in the pass set (lineman footwork lane, 2026-12-06):
@@ -2337,8 +2339,9 @@ const SHED_RUNNER: f64 = 1.0;
 /// runners pick up speed as real ones do (`PUSH_CARRY`): a slower runner is
 /// beside each blocked man for longer, and with the line holding even
 /// (`RUN_EVEN`, first downs) twice as many of them are still at the line
-/// when he comes. Proposed, not confirmed.
-const SHED_LINE: f64 = 1.6;
+/// when he comes; 1.9 once he no longer held back for blocked men
+/// (`open_field`). Proposed, not confirmed.
+const SHED_LINE: f64 = 1.9;
 /// Where a run block starts, w (minor bug 253; -0.4 before): the blocker
 /// further ahead, so a lineman who makes the stop does it 2.3 yards on
 /// (real 2.5; 2.0 before). On the NFL test rosters with the force fit
@@ -3467,7 +3470,10 @@ impl<'a> Sim<'a> {
     /// Once a man has the ball in the open field nobody runs a forty: how
     /// hard each man pushes off to pick up speed, a share of his sprint's
     /// (`PUSH_*`). Behind the line, in a block and with nobody running with
-    /// the ball everybody pushes off whole.
+    /// the ball everybody pushes off whole. The man with the ball holds back
+    /// for the nearest man who can get to him: one who is being blocked
+    /// can't (counting him, a runner behind a line that holds its ground
+    /// never picked up speed through it, and a carry gained 4.3 yards).
     fn open_field(&mut self) {
         let kick = self.agents.first().is_some_and(|a| a.label == "KR");
         let runner = self.carrier().filter(|&c| {
@@ -3484,7 +3490,7 @@ impl<'a> Sim<'a> {
         let near = self
             .agents
             .iter()
-            .filter(|a| a.side != side && a.up(self.t))
+            .filter(|a| a.side != side && a.engaged.is_none() && a.up(self.t))
             .map(|a| a.pos.dist(at))
             .fold(f64::INFINITY, f64::min);
         let room = clamp((near - PUSH_NEAR) / (PUSH_ROOM - PUSH_NEAR), 0.0, 1.0);

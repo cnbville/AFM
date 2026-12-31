@@ -12806,7 +12806,10 @@ const MISFIT_GAP: f64 = 2.5;
 /// option. The fill was 1.0 until first downs (2026-12-31): with the line no
 /// longer driven back a linebacker a yard past it stood among the linemen
 /// and was run past; real ones are 2.2 yards past it two seconds into a run.
-const LB_FILL: f64 = 1.5;
+/// 1.5 still met the runner within a yard of the line on 21% of the runs he
+/// was tackled on and 1 to 3 yards past it on 18%; at 2.5 15% and 22% (real
+/// 17% and 26%, `run_tracking.json`).
+const LB_FILL: f64 = 2.5;
 const LB_HOLD: f64 = 0.5;
 const LB_CUTBACK: f64 = 2.6;
 const LB_FLOW: f64 = 2.0;
