@@ -15,7 +15,7 @@ Nothing counts picks by position. A club takes the best value on its own board, 
 ## What was built
 
 1. Each club ranks the men at every position by its own grades and lines its own rankings up at the depths the league drafts to (`scouts.rs`, `board_from`; `DraftScale::lined_up`). Its opinion still decides which men, not how many of a position.
-2. The best free agents fill the league's empty places before the draft counts them, if they are at least as good as the middle club's last man there (`league::demand_past`, `pro::demand`). A place one of them fills opens as often as any other.
+2. The best free agents fill the league's empty places before the draft counts them, if they are at least as good as the last man there at the middle club of those deep enough to have one (`league::demand_past`, `pro::demand`). A place one of them fills opens as often as any other.
 
 After the second fix, receivers are 12.1% of what clubs draft for and corners 12.3%.
 

@@ -227,9 +227,9 @@ pub fn demand(teams: &[Team]) -> [f64; POSITION_COUNT] {
 /// receivers and five corners into April with corners enough unsigned, and
 /// counted as a whole job each, the empty corner's places took the draft from
 /// receivers. The best free men fill the empty places, those at least as good
-/// as the middle club's last man there, and a place one of them fills opens
-/// as often as one a club's own man holds ([`leave_chance`]; proposed, not
-/// confirmed: he may be gone sooner).
+/// as the last man there at the middle club of those deep enough to have one,
+/// and a place one of them fills opens as often as one a club's own man holds
+/// ([`leave_chance`]; proposed, not confirmed: he may be gone sooner).
 pub fn demand_past(teams: &[Team], free: &[(Position, f64, u32)]) -> [f64; POSITION_COUNT] {
     let lines = if free.is_empty() { Vec::new() } else { depth_lines(teams) };
     let mut out = Position::ALL.map(|pos| {
@@ -238,7 +238,8 @@ pub fn demand_past(teams: &[Team], free: &[(Position, f64, u32)]) -> [f64; POSIT
         }
         let open = teams.iter().map(|t| t.openings(pos)).sum::<f64>();
         let empty = teams.iter().map(|t| t.empty_places(pos)).sum::<f64>();
-        let line = lines.get(pos.index()).and_then(|l| l.last()).copied().unwrap_or(f64::MAX);
+        // The deepest place any club holds: one nobody holds has no man to read (0).
+        let line = lines.get(pos.index()).and_then(|l| l.iter().rfind(|&&x| x > 0.0)).copied().unwrap_or(f64::MAX);
         let mut men: Vec<(f64, u32)> = free.iter().filter(|m| m.0 == pos && m.1 >= line).map(|m| (m.1, m.2)).collect();
         men.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         open - men
