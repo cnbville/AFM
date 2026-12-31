@@ -9,8 +9,10 @@ use std::collections::{HashMap, HashSet};
 
 use afm_engine::positions::Position;
 use afm_engine::world::World;
+use afm_engine::world::draft_case;
 use afm_engine::world::pro::scouts::Role;
-use afm_engine::world::scouting::file::{Evidence, PROFESSIONALISM, TEMPER, TraitRead, worry_depth};
+use afm_engine::world::scouting::file::{Evidence, PROFESSIONALISM, TEMPER, TRAIT_NAMES, TraitRead, worry_depth};
+use afm_engine::world::scouting::lines::trait_word;
 use afm_engine::world::scouting::{self as sc, Kind, board, jobs, live, nature, readers};
 use serde_json::{Value, json};
 
@@ -91,6 +93,27 @@ fn character_word(risk: Option<f32>, asked: bool, noticed: bool) -> &'static str
         Some(_) if asked => "No concerns",
         _ => "Not read yet",
     }
+}
+
+/// Why the board's read of his character makes the line say "Concern" or
+/// "Some questions", from what the club knows: the trouble on his record,
+/// and your staff's own reads of the two things trouble is made of. With
+/// neither it is only talk, which is all the board's number is then.
+fn character_why(record: &[String], traits: &[TraitRead], asked: bool) -> String {
+    let mut why: Vec<String> = Vec::new();
+    if !record.is_empty() {
+        why.push(format!("On his record: {}.", record.iter().take(2).cloned().collect::<Vec<_>>().join("; ")));
+    }
+    for k in [TEMPER, PROFESSIONALISM] {
+        if let Some(t) = traits.get(k).filter(|t| t.seen && worry_depth(k, t.centre).is_some()) {
+            why.push(format!("{}: {}.", TRAIT_NAMES[k], trait_word(k, t.centre)));
+        }
+    }
+    if why.is_empty() {
+        let more = if asked { "nothing your staff can pin down" } else { "nobody on your staff has asked yet" };
+        why.push(format!("Only talk around him: {more}."));
+    }
+    why.join(" ")
 }
 
 pub fn view(w: &World) -> Reply {
@@ -187,6 +210,10 @@ pub fn view(w: &World) -> Reply {
             (asked(looks, &f.traits), noticed(&f.traits, lines.ball.tone))
         });
         r["character"] = json!(character_word(character, looked, flagged));
+        r["character_why"] = json!(character.filter(|&x| x >= 0.5).map(|_| {
+            let traits = file.as_ref().map_or(&[][..], |(_, _, f)| &f.traits[..]);
+            character_why(&draft_case::record_words(p), traits, looked)
+        }));
         // The job your staff graded him for in your scheme.
         r["job"] = json!(mine.and_then(|b| b.role.get(&i)).map(|j| j.words()));
         r["there"] = json!(th.map(|x| (x * 100.0).round()));
@@ -332,6 +359,20 @@ mod tests {
     }
 
     #[test]
+    fn a_concern_says_what_is_behind_it() {
+        let mut t = vec![TraitRead::default(); 13];
+        t[TEMPER].seen = true;
+        t[TEMPER].centre = 14.0;
+        t[PROFESSIONALISM].seen = true;
+        t[PROFESSIONALISM].centre = 10.0;
+        let record = vec!["a DUI, sat 1 game".to_string()];
+        assert_eq!(character_why(&record, &t, true), "On his record: a DUI, sat 1 game. Temper: a short fuse.");
+        let none = vec![TraitRead::default(); 13];
+        assert_eq!(character_why(&[], &none, false), "Only talk around him: nobody on your staff has asked yet.");
+        assert_eq!(character_why(&[], &none, true), "Only talk around him: nothing your staff can pin down.");
+    }
+
+    #[test]
     fn a_clean_word_never_sits_over_a_flagged_note() {
         let read = |k: usize, centre: f64| {
             let mut t = vec![TraitRead::default(); 13];
@@ -342,6 +383,8 @@ mod tests {
         assert!(noticed(&read(TEMPER, 14.0), 0), "a short fuse");
         assert!(noticed(&read(2, 6.0), 0), "shies from the fight");
         assert!(!noticed(&read(TEMPER, 10.0), 0), "can flare up is no worry");
+        assert!(!noticed(&read(TEMPER, 12.3), 0), "still reads can flare up");
+        assert!(noticed(&read(TEMPER, 12.5), 0), "reads a short fuse");
         assert!(!noticed(&read(2, 10.0), 1), "competes is no worry");
         assert!(noticed(&read(2, 10.0), -1), "eases off without the ball");
         assert!(!noticed(&vec![TraitRead::default(); 13], 0), "nothing read");

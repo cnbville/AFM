@@ -56,6 +56,8 @@ fn meetings(w: &World, from: Date) -> Vec<&Scene> {
         .iter()
         .filter(|s| s.date >= from && s.date < to && decisions::is_meeting(s))
         .filter(|s| s.team.is_none() || s.team == seat || job::yours(s.kind))
+        // The men who may leave are one page in your calm first month.
+        .filter(|s| !(s.with_staff && afm_engine::world::portal_day::is_asked(s)))
         .collect();
     v.sort_by_key(|s| (s.date, hour(s).unwrap_or(0), s.id));
     v
@@ -93,6 +95,7 @@ fn meeting_row(w: &World, s: &Scene, open: Option<&Decision>) -> Value {
             None => ("handed", format!("Handed to {who}")),
         },
         (None, true) => ("held", "Held".to_string()),
+        _ if s.with_staff => ("ahead", "Your staff has it".to_string()),
         _ if open.is_some_and(|d| d.holds) => ("waits", "Waiting now".to_string()),
         _ if s.date <= w.today => ("open", open.map_or("Today", |d| d.kind).to_string()),
         _ => ("ahead", if s.kind == Kind::Story { "A story you decide" } else { "A meeting" }.to_string()),

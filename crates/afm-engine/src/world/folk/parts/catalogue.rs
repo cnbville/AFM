@@ -806,7 +806,10 @@ pub fn value(w: &World, to: PromiseTo, team: Option<Team>, p: &Part) -> Option<f
             }
             w.people[i?].nil_paid()
         }
-        Fact::Captain => b(crate::world::folk::takeover::captains_of(w, team).contains(&i?)),
+        Fact::Captain => {
+            let i = i?;
+            b(team.roster(w).contains(&i) && crate::world::folk::captain::is_captain(w, team, i))
+        }
         Fact::Graduates => b(w.people[i?].cal.graduated),
         Fact::Eligible => {
             let q = &w.people[i?];

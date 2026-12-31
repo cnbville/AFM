@@ -388,7 +388,7 @@ fn the_ground_store_saves_and_an_old_file_loads_empty() {
     let who = hc(&w, h);
     standing::contact(&mut w, prog, None, who, Contact::Visit, 1.0, today);
     let bytes = rmp_serde::to_vec_named(&w.ground).unwrap();
-    let back: crate::world::ground::Ground = rmp_serde::from_slice(&bytes).unwrap();
+    let back: crate::world::ground::Ground = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back.memories.len(), w.ground.memories.len());
     let old: crate::world::ground::Ground = serde_json::from_str("{}").unwrap();
     assert!(old.memories.is_empty());
@@ -552,6 +552,8 @@ fn the_kept_talent_rows_match_a_walk_of_everyone() {
     }
     let bits = |w: &World| standing::talents(w).iter().map(|x| x.same_bits()).collect::<Vec<u32>>();
     let (mut w, _, _, _) = world();
+    // The year's games on the stand-in: no game writes a school or a star.
+    w.options.engine_from = Some(2100);
     let end = w.today.add(380);
     let mut days = 0;
     while w.today < end {

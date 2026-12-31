@@ -1257,7 +1257,7 @@ fn fit(w: &World, s: &Story, mv: Move) -> f32 {
 /// Makes a move on a story: its beat, what it does to the story and the
 /// people, and the words for the outcome.
 pub(crate) fn make(w: &mut World, id: u32, mv: Move, said: &str) -> Vec<String> {
-    make_with(w, id, mv, said, None, false)
+    make_with(w, id, mv, said, None, false, false)
 }
 
 /// The story told after a private talk you held (sanity check J9,
@@ -1269,7 +1269,7 @@ pub(crate) fn make_after(w: &mut World, id: u32, mv: Move, said: &str, text: &st
         add_beat(w, id, BeatKind::Private, Voice::You, 255, 0.0, text.to_string());
         return;
     }
-    make_with(w, id, mv, said, Some((text, went)), false);
+    make_with(w, id, mv, said, Some((text, went)), false, false);
 }
 
 /// A no-comment cools a story this much (`Move::Quiet`), unless the one
@@ -1278,7 +1278,9 @@ pub const QUIET_COOL: f32 = 0.92;
 
 /// `anyway`: the reporter you answered has the story with or without you
 /// (his hand is strong, leverage lane LV8), so a no-comment is news in it
-/// and doesn't cool it.
+/// and doesn't cool it. `office`: the communications office said it for you.
+/// In the calm first month the writers know you are new and don't cool on you
+/// for that.
 fn make_with(
     w: &mut World,
     id: u32,
@@ -1286,6 +1288,7 @@ fn make_with(
     said: &str,
     talked: Option<(&str, private::Went)>,
     anyway: bool,
+    office: bool,
 ) -> Vec<String> {
     let Some(s) = w.storylines.get(id).cloned() else { return Vec::new() };
     if !s.phase.open() {
@@ -1530,6 +1533,7 @@ fn make_with(
             crate::world::folk::boss::nudge(w, t, by);
         }
         let writers = match mv {
+            Move::Quiet if office => -crate::world::folk::calm::waiting_cost(w, 0.015),
             Move::Quiet => -0.015,
             Move::FireBack => -0.08,
             Move::Leak => 0.03,
@@ -1635,7 +1639,7 @@ pub(crate) fn press_answer(w: &mut World, id: u32, opt: u32, anyway: bool) -> Ve
     let Some(s) = w.storylines.get(id).cloned() else { return Vec::new() };
     let menu = menu(w, &s, true);
     let Some(o) = menu.get(opt as usize).cloned() else { return Vec::new() };
-    make_with(w, id, o.mv, &o.label, None, anyway)
+    make_with(w, id, o.mv, &o.label, None, anyway, false)
 }
 
 // --- Story meetings ---------------------------------------------------------
@@ -1900,7 +1904,7 @@ pub(crate) fn hand(w: &mut World, sc: &mut Scene) {
     if let Some(s) = w.storylines.get(id).cloned()
         && s.phase.open()
     {
-        let _ = make(w, id, Move::Quiet, "\"The program has no comment.\"");
+        let _ = make_with(w, id, Move::Quiet, "\"The program has no comment.\"", None, false, true);
         sc.outcome.push("Your staff put out a no-comment.".into());
     }
 }

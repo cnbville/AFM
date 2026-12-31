@@ -170,6 +170,8 @@ pub fn list(w: &World, args: &Value) -> Value {
         })
         .filter(|m| bit.is_none_or(|b| m.keys & b != 0))
         .filter(|m| !saved || m.saved)
+        // A letter behind a staff note keeps to it, unless you look for it.
+        .filter(|m| both || bit.is_some() || own_row(w, m))
         .filter(|m| matches(m, q))
         .map(|m| row(w, m))
         .collect();
@@ -184,7 +186,8 @@ pub fn list(w: &World, args: &Value) -> Value {
     json!({
         "rows": rows,
         "decisions": beside,
-        "total": mails.len(),
+        "total": mails.iter().filter(|m| own_row(w, m)).count(),
+        "tucked": mails.iter().filter(|m| !own_row(w, m)).count(),
         "unread": unread(w),
         "quiet": quiet(w),
         "need": super::needs::count(w),
@@ -271,6 +274,11 @@ pub fn open(w: &mut World, id: u64) -> Result<Value, String> {
         "answers": m.answers.iter().map(|a| json!({ "label": a.label, "does": a.does })).collect::<Vec<_>>(),
         "kind": kind_of(w, &m),
         "count": count_of(&m),
+        // The letters behind the day's staff note (the calm first month).
+        "behind": super::staff_note::behind(w, m.id),
+        "needs": super::staff_note::needs(w, &m),
+        // The staff note this one is behind: the way back to it.
+        "note": w.career.as_ref().and_then(|c| c.desk.behind(m.id)).map(|n| n.to_string()),
         "answered": m.answered,
         "answer_by": m.answer_by.map(views::date_text),
         "saved": m.saved,
@@ -873,14 +881,22 @@ pub fn reveal_again(w: &World, n: Option<usize>, recap: Option<usize>) -> Value 
 
 /// Pinned under Continue (S10): mails waiting on an answer by a date.
 pub fn unread(w: &World) -> usize {
-    w.career.as_ref().map_or(0, |c| c.desk.mails.iter().filter(|m| !m.read && shown(w, m)).count())
+    w.career.as_ref().map_or(0, |c| c.desk.mails.iter().filter(|m| !m.read && shown(w, m) && own_row(w, m)).count())
 }
 
 /// The unread mail that doesn't need you (sanity check T6): the inbox's
 /// badge counts what needs you (the open-decisions list, `needs::count`)
 /// and this counts quietly beside it.
 pub fn quiet(w: &World) -> usize {
-    w.career.as_ref().map_or(0, |c| c.desk.mails.iter().filter(|m| !m.read && shown(w, m) && !needs_you(w, m)).count())
+    w.career.as_ref().map_or(0, |c| {
+        c.desk.mails.iter().filter(|m| !m.read && shown(w, m) && own_row(w, m) && !needs_you(w, m)).count()
+    })
+}
+
+/// Whether a letter has a row of its own in the inbox: one behind the
+/// day's staff note doesn't, unless it waits on you after all.
+fn own_row(w: &World, m: &Mail) -> bool {
+    w.career.as_ref().is_none_or(|c| c.desk.behind(m.id).is_none()) || needs_you(w, m)
 }
 
 /// Whether a letter's stamp has come on the clock (the six-part day: mail

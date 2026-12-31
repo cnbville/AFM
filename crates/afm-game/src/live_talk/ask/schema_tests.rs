@@ -22,6 +22,7 @@ fn every_schema() -> Vec<(&'static str, Value)> {
         ("say one-on-one", say::one_on_one::schema()),
         ("say rooms", say::rooms::schema()),
         ("persona ear", persona::ear::schema()),
+        ("persona ear, a meeting that waits", persona::ear::schema_waiting()),
         ("persona voice", persona::voice::schema()),
         ("persona game-day words", persona::gameday::word_schema()),
     ]

@@ -2597,7 +2597,6 @@ pub fn stay_or_go(w: &mut World, id: u32, say: u8) -> Result<String, String> {
     w.scouting.own.talks.push((id, year, say));
     // A plan made after the committee's grades is weighed again now.
     let factor = talk_factor(w, i, say);
-    let open = w.open_development();
     let p = &mut w.people[i];
     let name = p.name.clone();
     if let Some(plan) = p.cal.declare_plan {
@@ -2608,9 +2607,7 @@ pub fn stay_or_go(w: &mut World, id: u32, say: u8) -> Result<String, String> {
         };
         if flip {
             p.cal.declare_plan = Some(!plan);
-            if open {
-                p.cal.declare_why = Some(crate::world::early_entry::Why::Word.code());
-            }
+            p.cal.declare_why = Some(crate::world::early_entry::Why::Word.code());
         }
     }
     Ok(match say {

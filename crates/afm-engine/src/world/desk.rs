@@ -388,6 +388,10 @@ pub struct Desk {
     /// gap 7). A man who can play again leaves it.
     #[serde(default)]
     pub ruled_out: Vec<u32>,
+    /// The letters that asked nothing of you in your calm first month, each
+    /// behind the day's one staff note: (the letter, the note).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tucked: Vec<(u64, u64)>,
 }
 
 /// Days mail is kept (10d): it clears the morning it turns 31 days old.
@@ -403,11 +407,21 @@ pub fn digest_day(d: Date) -> Date {
 pub const DIGEST_MINUTE: u16 = 8 * 60;
 
 impl Desk {
+    /// The staff note a letter is behind (the calm first month).
+    pub fn behind(&self, mail: u64) -> Option<u64> {
+        self.tucked.iter().find(|t| t.0 == mail).map(|t| t.1)
+    }
+
     /// Clears mail older than 30 days (saved mail stays) and forgets old
     /// deletions.
     pub fn clear_old(&mut self, today: Date) {
         self.mails.retain(|m| m.saved || m.date.days_to(today) <= KEEP_DAYS);
         self.gone.retain(|g| g.1.days_to(today) <= KEEP_DAYS + 1);
+        // A letter is behind its note while both are here.
+        if !self.tucked.is_empty() {
+            let here: std::collections::BTreeSet<u64> = self.mails.iter().map(|m| m.id).collect();
+            self.tucked.retain(|t| here.contains(&t.0) && here.contains(&t.1));
+        }
         if self.revealed.len() > 400 {
             let cut = self.revealed.len() - 400;
             self.revealed.drain(..cut);

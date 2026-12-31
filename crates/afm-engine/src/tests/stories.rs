@@ -222,18 +222,18 @@ fn your_answer_on_the_desk_settles_the_ask() {
 fn an_old_world_file_loads_with_empty_stories() {
     // A save from before the stories: every store missing.
     let empty = rmp_serde::to_vec_named(&serde_json::json!({})).unwrap();
-    let s: st::Stories = rmp_serde::from_slice(&empty).unwrap();
+    let s: st::Stories = crate::save::from_bytes(&empty).unwrap();
     assert!(s.nicknames.is_empty() && s.story.entries.is_empty() && s.careers.offer.is_none());
     // A graded call written before the edge was kept.
     let call = serde_json::json!({
         "quarter": 4, "clock": 300, "togo": 2, "yardline": 45, "lead": -3,
         "chose": "Punt", "bot": "Go", "cost": 2.5, "result": "punted to the 10"
     });
-    let c: nfl::Call = rmp_serde::from_slice(&rmp_serde::to_vec_named(&call).unwrap()).unwrap();
+    let c: nfl::Call = crate::save::from_bytes(&rmp_serde::to_vec_named(&call).unwrap()).unwrap();
     assert_eq!(c.edge, 0.0);
     // And the stories round-trip with the world's own format.
     let (w, _) = nfl_world();
-    let back: st::Stories = rmp_serde::from_slice(&rmp_serde::to_vec_named(&w.stories).unwrap()).unwrap();
+    let back: st::Stories = crate::save::from_bytes(&rmp_serde::to_vec_named(&w.stories).unwrap()).unwrap();
     assert_eq!(back.story.entries.len(), w.stories.story.entries.len());
 }
 

@@ -1000,11 +1000,12 @@ fn skipping(m: Miss, eye: Eye) -> &'static [Said] {
 /// How a session he skipped looks from here to this eye, or None when he
 /// wouldn't know: the strength coach has the weight room's list wherever he
 /// is, his position coach the meeting's, you see who isn't at a lift you
-/// are at, and the academic adviser has who wasn't in class.
+/// are at, and the academic adviser, or a teacher at a high school, has who
+/// wasn't in class.
 fn skipped_at(m: Miss, eye: Eye, here: Place) -> Option<Miss> {
     let lifts = matches!(here, Place::WeightRoom | Place::MorningLifts | Place::AfterSchoolLift | Place::EarlyFilm);
     if let Miss::School(_) = m {
-        return (eye == Eye::Adviser).then_some(m);
+        return matches!(eye, Eye::Adviser | Eye::Teacher).then_some(m);
     }
     let lift = !matches!(m, Miss::Away { lift: false, .. });
     match (eye, m) {
@@ -1047,7 +1048,7 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
     let me = w.career.as_ref().map(|c| c.coach);
     let ids: BTreeSet<u32> = roster.iter().map(|&i| w.people[i].player.id).collect();
     let mine = Mine::of(w, &ids);
-    let advised = places.iter().any(|p| p.eyes().contains(&Eye::Adviser));
+    let advised = places.iter().any(|p| p.eyes().iter().any(|e| matches!(e, Eye::Adviser | Eye::Teacher)));
     let mut moments: Vec<(f64, Moment)> = Vec::new();
     for &i in &roster {
         let id = w.people[i].player.id;

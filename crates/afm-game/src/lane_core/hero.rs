@@ -14,13 +14,13 @@
 //! reached or missed; C the room's mood, who's unhappy and who's hurt.
 //! Nothing hidden shows: no ratings at all, only records, names and words.
 
-use afm_engine::calendar::{Date, Level as CalLevel};
+use afm_engine::calendar::{Date, Level as CalLevel, day_text};
 use afm_engine::player::PlayingTime;
 use afm_engine::positions::Position;
 use afm_engine::same::Same;
 use afm_engine::text::upper_first;
 use afm_engine::world::coach::{Employer, Role};
-use afm_engine::world::folk::{Team, boss, takeover, talks};
+use afm_engine::world::folk::{Team, boss, captain, takeover, talks};
 use afm_engine::world::records::{self, Stat};
 use afm_engine::world::season_page::{self as sp, Held, PageGame, SeasonPage};
 use afm_engine::world::stories::{numbers, traditions};
@@ -1837,16 +1837,21 @@ fn starters(c: &Ctx) -> Vec<usize> {
     out
 }
 
+/// Days before the captains' vote that the room's card gives its day.
+const VOTE_NEAR: i32 = 45;
+
 fn room(c: &Ctx) -> Value {
     let w = c.w;
     let roster = views::roster_people(w, c.me);
     let n = roster.len();
     let caps = captains(c);
+    // The men out front lead the room; only a voted one is its captain.
+    let is_cap = |k: usize| Team::seat(w).is_some_and(|t| captain::is_captain(w, t, k));
     let starters = starters(c);
     let group = |k: usize| views::unit(w.people[k].player.position);
     let row = |k: usize| {
         let mut v = person_brief(c, k);
-        v["cap"] = json!(caps.contains(&k));
+        v["cap"] = json!(is_cap(k));
         v
     };
     let back: Vec<Value> =
@@ -1996,12 +2001,18 @@ fn room(c: &Ctx) -> Value {
     } else {
         format!("{n} players, and a {} room.", mood_short.split_whitespace().next().unwrap_or("steady"))
     };
-    let cap_names: Vec<String> = caps.iter().map(|&k| last_name(&w.people[k].name)).collect();
-    let sub = match cap_names.len() {
+    let cap_names: Vec<String> = caps.iter().filter(|&&k| is_cap(k)).map(|&k| last_name(&w.people[k].name)).collect();
+    // Until this year's vote the captains are last season's who are back.
+    let waiting = captain::next_naming(w).filter(|_| team.is_some_and(|t| !captain::named_this_year(w, t)));
+    let still = if waiting.is_some() { " back" } else { "" };
+    let mut sub = match cap_names.len() {
         0 => "No captains named yet.".to_string(),
-        1 => format!("One captain: {}.", cap_names[0]),
-        k => format!("{} captains: {} and {}.", word(k), cap_names[..k - 1].join(", "), cap_names[k - 1]),
+        1 => format!("One captain{still}: {}.", cap_names[0]),
+        k => format!("{} captains{still}: {} and {}.", word(k), cap_names[..k - 1].join(", "), cap_names[k - 1]),
     };
+    if let Some(d) = waiting.filter(|d| w.today.days_to(*d) <= VOTE_NEAR) {
+        sub.push_str(&format!(" This season's are named on {}.", day_text(d)));
+    }
     let year = c.this.as_ref().map_or(w.year, |p| p.year);
 
     json!({
@@ -2063,13 +2074,15 @@ pub fn know(w: &World, me: TeamRef) -> Vec<Value> {
             .unwrap_or_else(|| talks::concern_seen(w, k, &afm_engine::world::stay_seen::Seer::new(w)).1);
         add(k, upper_first(&why), 2, &mut out);
     }
+    // A man who only leads a room with no captains yet isn't called one.
+    let leads = |k: usize| {
+        let p = &w.people[k];
+        let what = if team.is_some_and(|t| captain::is_captain(w, t, k)) { "Captain" } else { "A team leader" };
+        format!("{what}. {} · {}", views::class_text(w, p), views::hometown(w, p))
+    };
     for &k in &caps {
         if w.people.get(k).is_some_and(|p| p.stage != Stage::Done) {
-            let line = {
-                let p = &w.people[k];
-                format!("Captain. {} · {}", views::class_text(w, p), views::hometown(w, p))
-            };
-            add(k, line, 0, &mut out);
+            add(k, leads(k), 0, &mut out);
             break;
         }
     }
@@ -2081,8 +2094,7 @@ pub fn know(w: &World, me: TeamRef) -> Vec<Value> {
     }
     for &k in caps.iter().skip(1) {
         if w.people.get(k).is_some_and(|p| p.stage != Stage::Done) {
-            let p = &w.people[k];
-            add(k, format!("Captain. {} · {}", views::class_text(w, p), views::hometown(w, p)), 0, &mut out);
+            add(k, leads(k), 0, &mut out);
         }
     }
     out

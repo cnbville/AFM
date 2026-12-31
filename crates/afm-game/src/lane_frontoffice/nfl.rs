@@ -777,14 +777,19 @@ fn proposal_of(args: &Value) -> nfl::Proposal {
 /// proration, roster and workout bonuses, the cap number and what's
 /// guaranteed each year, void years at the end.
 fn preview(w: &World, args: &Value) -> Reply {
-    let t = my_club(w)?;
     let i = fo::index_of(w, id(args)?).ok_or("No such player.")?;
-    let p = proposal_of(args);
+    laid_out(w, i, &proposal_of(args))
+}
+
+/// The same for any proposal: the desk's boxes, and the deal table in a
+/// call with his agent (`live_talk::persona::table`).
+pub(crate) fn laid_out(w: &World, i: usize, p: &nfl::Proposal) -> Reply {
+    let t = my_club(w)?;
     let kind = nfl::negotiable(w, i).unwrap_or(nfl::TalkKind::FreeAgent);
     let ext = kind == nfl::TalkKind::Extension;
     let start = w.year;
     // An extension keeps this year's row and his old bonus with the new years.
-    let k = nfl::as_signed(w, t, i, &p, kind);
+    let k = nfl::as_signed(w, t, i, p, kind);
     // Your room after the deal: the years it replaces of his current deal
     // come off the books, the new cap numbers go on.
     let old = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).filter(|o| o.team == t);
@@ -828,7 +833,7 @@ fn preview(w: &World, args: &Value) -> Reply {
         "years": years, "start": start, "total": k.total().round(), "apy": k.apy().round(),
         "guaranteed": k.guaranteed().round(), "bonus": k.signing_bonus.round(),
         "first_cash": k.year(start).map_or(0.0, |y| y.cash()).round(),
-        "text": nfl::describe_proposal(&p, w.year),
+        "text": nfl::describe_proposal(p, w.year),
         "over": money::capped(start).then_some(-short).filter(|x| *x > 0.0).map(f64::round),
     }))
 }
