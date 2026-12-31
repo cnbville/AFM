@@ -1824,12 +1824,18 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         }
         Role::Target => {
             let mut v = if r.separation < 1.0 {
-                vec![ContestedCatch, Catching, RouteRunning, BodyControl]
+                vec![Catching, RouteRunning, BodyControl]
             } else if r.air_yards >= 20.0 {
                 vec![BallTracking, Speed, RouteRunning, Acceleration, Catching]
             } else {
                 vec![RouteRunning, Catching, Agility]
             };
+            // The ball he fought a defender for (`scrimmage`, the catch), not
+            // every throw at a covered man: one that sailed past him shows
+            // no contest.
+            if r.contested {
+                v.insert(0, ContestedCatch);
+            }
             // Finding the ball in the air (`ball_react`) on every throw, his
             // route's cuts and burst, his read of the coverage, the bodies he
             // works through.

@@ -1626,6 +1626,10 @@ pub struct Notes {
     /// (`scrimmage::after_reaching`): the tape shows his body control from it.
     #[serde(skip)]
     pub reached: bool,
+    /// The receiver fought a defender for the ball at the catch
+    /// (`scrimmage`, the catch): the tape shows his contested catch from it.
+    #[serde(skip)]
+    pub contested: bool,
     /// The passer felt a rusher near enough to move for
     /// (`scrimmage::pocket_move`): the tape shows his pocket presence from it.
     #[serde(skip)]

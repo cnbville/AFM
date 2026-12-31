@@ -170,6 +170,10 @@ pub struct PlayRecord {
     /// never written (`film::tape`, `Notes::reached`).
     #[serde(skip)]
     pub reached: bool,
+    /// The receiver fought a defender for the ball at the catch; never
+    /// written (`film::tape`, `Notes::contested`).
+    #[serde(skip)]
+    pub contested: bool,
     /// The passer felt the rush from the pocket: a rusher was as near as he
     /// lets one come before he moves or breaks out; never written
     /// (`film::tape`, `Notes::felt_rush`).
@@ -503,6 +507,7 @@ impl PlayRecord {
             weighed: Vec::new(),
             broke_down: Vec::new(),
             reached: false,
+            contested: false,
             felt_rush: false,
             chased: Vec::new(),
             doubled: Vec::new(),

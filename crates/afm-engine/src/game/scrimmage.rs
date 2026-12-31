@@ -14097,6 +14097,7 @@ fn catch_point(
             // point off his hands (scheme-fit item 6), the timing at the top
             // and late hands with it.
             let late = sim.craft_at(r, crate::craft::Craft::LateHands);
+            sim.notes.contested = true;
             let fight_edge = contest_edge(sim, r) + hp_r + late;
             // With the receiver off him nobody keeps him from the ball.
             let fight = if broke { 0.0 } else { fought_for(sim, d, r) };
@@ -14196,6 +14197,7 @@ fn catch_point(
         // fight per ten inches of reach, on a ball up high.
         // Late hands (individual practice) win the contested catch.
         let late = sim.craft_at(r, crate::craft::Craft::LateHands);
+        sim.notes.contested = true;
         let fight = 0.5 * (ra.a(Attr::ContestedCatch) + hp_r_all + late)
             + 0.25 * ra.a(Attr::Strength)
             + 0.25 * ra.a(Attr::Jumping)
