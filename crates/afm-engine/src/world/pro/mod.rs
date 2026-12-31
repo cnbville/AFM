@@ -3726,9 +3726,9 @@ fn season_end(w: &mut World, d: Date) {
         }
     }
     // Where every man on a club stands at his position in the league, for the
-    // men who weigh going on (`goes_on`).
-    let places = places(w, &pros);
-    let open = w.open_development();
+    // men who weigh going on (`walks_away`). An open career's men and
+    // quarterbacks still go by the rating itself.
+    let places = (!w.open_development()).then(|| places(w, &pros));
     for (n, i) in pros.into_iter().enumerate() {
         let p = &w.people[i];
         let c = p.pro.as_ref().unwrap();
@@ -3739,7 +3739,12 @@ fn season_end(w: &mut World, d: Date) {
         if c.status == Status::FreeAgent {
             continue;
         }
-        let (usual, mut standing) = goes_on(pos, ovr, places[n], open);
+        let (usual, mut standing) = match &places {
+            Some(at) if pos != Position::QB => walks_away(pos, at[n]),
+            _ if ovr >= 85.0 => (retire_age(pos), 0.35),
+            _ if ovr >= 78.0 => (retire_age(pos), 0.6),
+            _ => (retire_age(pos), 1.0),
+        };
         let typical = usual + p.player.longevity * 0.8 + (love - 10.0) * 0.2 - (p.player.wear - 6.0).max(0.0) * 0.3;
         if age > typical + 2.0 {
             standing += (1.0 - standing) * ((age - typical - 2.0) / 3.0).min(1.0);
@@ -3801,31 +3806,18 @@ pub(crate) fn places_of(men: &[(Position, Option<f64>)], teams: usize) -> Vec<f6
         .collect()
 }
 
-/// The usual age a man walks away at and how much of the usual chance is his:
-/// by his place at his position (`walks_away`), a standard career's
-/// quarterback still by the rating itself.
-pub(crate) fn goes_on(pos: Position, rating: f64, place: f64, open: bool) -> (f64, f64) {
-    match rating {
-        _ if open || pos != Position::QB => walks_away(pos, place),
-        _ if rating >= 85.0 => (retire_age(pos), 0.35),
-        _ if rating >= 78.0 => (retire_age(pos), 0.6),
-        _ => (retire_age(pos), 1.0),
-    }
-}
-
-/// The usual age a man walks away at, and how much of the usual chance is his,
-/// by his `place` at his position (`places`). A man with a starting job goes on
-/// at every position alike: of 100 real regulars 10 never play again at 29 or
-/// 30, 14 at 31 or 32 and 28 later, edge rushers 11, 16 and 28 (nflverse, 2013
-/// to 2025). A man without one goes at his position's own age.
+/// The usual age a man of a standard career walks away at, and how much of
+/// the usual chance is his, by his `place` at his position (`places`). A man
+/// with a starting job goes on at every position alike: of 100 real regulars 10
+/// never play again at 29 or 30, 14 at 31 or 32 and 28 later, edge rushers 11,
+/// 16 and 28 (nflverse, 2013 to 2025). A man without one goes at his
+/// position's own age.
 ///
 /// Until 2026-12-29 it was his rating, 78 and 85 at every position. A typical
 /// starting tackle rates 84 and a typical starting edge rusher 78, so good
 /// edge rushers walked away like men who couldn't find a job, 36 of 100 at 31
 /// or 32 and 74 later, and men of 31 and older took 10 of 100 snaps (real 13;
-/// `docs/trials/old-veterans.md`). An open career kept the rating until
-/// 2026-12-31, and starters past 30 left it far too soon
-/// (`docs/trials/gen2-starters-kept.md`).
+/// `docs/trials/old-veterans.md`).
 pub(crate) fn walks_away(pos: Position, place: f64) -> (f64, f64) {
     let own = retire_age(pos);
     let starts = clamp((LOST_JOB - place) / (LOST_JOB - 1.0), 0.0, 1.0);
