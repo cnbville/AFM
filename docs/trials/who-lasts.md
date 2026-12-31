@@ -89,7 +89,7 @@ Two full worlds for twelve seasons (seed 421, 1,170 men who played at 27 in the 
 | A spread of better habits | can't be seen | +0.15 ± 0.04 | +0.32 ± 0.05 |
 | A year born with | can't be seen | +0.14 ± 0.03 | +0.18 ± 0.04 |
 
-So in a played world, unlike in the classes, injuries cost a man what they cost real men in both kinds of career, and weight does in a standard one. In an open career a heavy man pays about twice the real price, 2 noises over, and good habits pay twice what they do in a standard one: a man's own hours also grow his skills there, which keeps him in the league on their own. Not traced further.
+So in a played world, unlike in the classes, injuries cost a man what they cost real men in both kinds of career, and weight does in a standard one. In an open career a heavy man pays about twice the real price, 2 noises over, and good habits pay twice what they do in a standard one. A likely reason for the habits is that a man's own hours also grow his skills there; neither was traced.
 
 ## What a coach sees
 
