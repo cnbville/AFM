@@ -26,7 +26,7 @@ use crate::positions::{POSITION_COUNT, Position};
 use crate::roots::body;
 use crate::same::Same;
 use crate::training::Family;
-use crate::training::hours::{foreseen, usual_there};
+use crate::training::hours::{foreseen, pays, usual_there};
 use crate::training::instruction::{drilled_year, drills, lesson_family};
 use crate::training::jobs::Uses;
 use crate::training::lived::{asks, settles, usual_year};
@@ -206,7 +206,7 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
     let staff = if open { g.learning(age) / (pace_at(age, g.level, g.spot) * g.morale_mult).max(1e-9) } else { 1.0 };
     if open {
         a.time = 1.0 - p.train.landed(lesson_family(p));
-        a.now = a.time * g.learning(age) * own(now) * lately;
+        a.now = a.time * g.learning(age) * pays(own(now) * lately, age, g.level);
         a.left = a.time;
         a.his = a.time;
         a.catches_up = a.time * past.catches_up(age);
@@ -224,7 +224,7 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
         let typical = pace_at(year, level, p.position);
         let mut units = typical;
         if k < HIS_YEARS {
-            units *= own(tier) * lately * if tier == now { staff } else { 1.0 };
+            units *= pays(own(tier) * lately, year, level) * if tier == now { staff } else { 1.0 };
             a.his += 1.0;
         } else {
             // What a pro's makeup puts in counts for more (`stakes`) and is

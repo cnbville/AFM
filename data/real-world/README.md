@@ -660,6 +660,7 @@ Downloads (all open, no key). nflverse: `https://github.com/nflverse/nflverse-da
 | `scripts/award_votes.py DIR` | prints the fits | `award_votes.json` (Wikipedia's season and award pages, by hand), `college_ap_polls.csv`, cfb_schedules and ESPN player boxes 2004-2025, nflverse season stats 1999-2025, nfldata games |
 | `scripts/nfl_ageing.py build DIR OUT` (`read ROWS.csv` sets `age_check` rows beside it) | `nfl_ageing.json` | nflverse players, season stats 1999-2025, snap counts 2013-2025, Next Gen Stats and PFR rushing: each position's snaps by age, who plays again next season, backs' carries, lead backs and 1,000-yard seasons by age, and the same men's yards a carry, long runs, broken tackles and separation against their own at 24; body speed by age from baseball and track, since no NFL source publishes it (needs pandas and numpy) |
 | `scripts/production_draft.py DIR` | `production_draft.json` | the wikitext of Wikipedia's award pages and draft pages 2005-2026 (DIR), `college_players.json` (season leaders), `award_votes.json` (Heisman) |
+| `scripts/best_by_year.py RECRUITS NFLVERSE ALL_AMERICA.json [OUT]` | `best_by_year.json` | 247Sports' signing classes 2012-2025, nflverse draft picks and players, Wikipedia's All-America pages 2016-2025 |
 | `scripts/defenders.py DIR` | prints `defenders.json` | ESPN player boxes 2024-2025, team info, cfbfastR rosters; nflverse weekly defense lines and snap counts 2021-2024; nflverse play-by-play and participation 2023-2024 |
 | `scripts/rest_starters.py [DIR] [OUT]` | `rest_starters.json` | nfldata games; nflverse snap counts, injuries and players 2015-2025, depth charts 2015-2024 |
 | `scripts/blitz.py FILE` | prints `blitz.json` | nflverse-data `pfr_advstats` advstats_season_def.csv, 2018-2024 |
@@ -708,6 +709,12 @@ Checks that differ from the code (results-changing, so not changed here): Christ
 - NFL 2021-25 regular seasons, season by season, from nflverse play by play (`scripts/nfl_baseline.py`), every row counted as `match_check` counts the engine's: whole yards, sacks and scrambles apart from throws and runs, kneels and spikes out.
 - Red zone trips are 3.29 a team game, not `engine_targets.json`'s 3.98: that file counted a touchdown from outside the 20 as a trip, because the try after it starts at the 15.
 - Used by `match_check nfl` and `tools/engine-baseline/baseline.py` (`docs/engine-baseline.md`).
+
+### best_by_year.json (how far out of high school the best college men are)
+
+- Made by `scripts/best_by_year.py` (its head names the downloads) on 2026-12-30: 247Sports' signing classes 2012-2025 (sportsdataverse), nflverse's players and draft picks 2018-2026, and everybody a selector named to an All-America first team 2016-2025 on Wikipedia (CC BY-SA). In 100 men by years out of high school (two or fewer, three, four, five or more): the All-Americans and the first round, both by position, and the draft's rounds.
+- An All-American is found in a signing class by his name: 94 in 100 are, 453 men. The first rounds are 276 men.
+- Read by `tools/gen2/juniors.py` beside a world's college men (the Draft check workflow, `check` on `juniors`).
 
 ### playing_time.json (who plays in the NFL, by age and draft slot)
 

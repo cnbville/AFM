@@ -483,7 +483,12 @@ fn open_development_all_positions_two_points_and_year_close() {
         assert_eq!(cpu.attributes.get(field), low.attributes.get(field));
         // The part of the year no Monday reached lands at its close as a
         // usual one, once: every skill his job uses and the six he lives,
-        // and no other.
+        // and no other. He works as the usual freshman does on his own: one
+        // who does less can lose a little of a skill his job hardly uses
+        // (`hours::pays`).
+        let short = f64::from(hours::GROWN[Level::FBS as usize]) - hours::natural(&low.personality, Tier::College);
+        low.personality.work_ethic += short / 1.6 * 3.5 / 0.3;
+        assert!((hours::usual_worth(&low.personality, Level::FBS) - 1.0).abs() < 1e-6);
         reps_land(&mut low, 0.0, 0.5, None);
         close_year(&mut low, None);
         let closed = low.attributes;
