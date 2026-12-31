@@ -444,7 +444,7 @@ pub fn preview(w: &World, c: &Ctx, d: &Draft) -> Result<Card, String> {
     if matches!(c.to, PromiseTo::Player(_)) {
         card.read = read_words(b).into();
     }
-    let blame = shape.parts.iter().map(|p| catalogue::entry(p.fact).control).max_by_key(|x| *x as u8);
+    let blame = shape.parts.iter().map(catalogue::control).max_by_key(|x| *x as u8);
     card.cost = match (shape.care, blame) {
         (true, _) => "Broken with no reason, it costs what any broken promise costs: his trust, his mood, the room and your name. A good reason he can see makes it cost less, never nothing.".into(),
         (_, Some(catalogue::Control::You)) => "It's in your hands: broken, it costs in full (his trust, his mood, the room and your name), less for a reason he can see.".into(),
@@ -466,9 +466,6 @@ pub fn preview(w: &World, c: &Ctx, d: &Draft) -> Result<Card, String> {
     Ok(card)
 }
 
-/// Makes a promise from a draft: logged on P1's ledger as a promise of
-/// parts, heard (his belief now) and spread as any promise is. Returns its
-/// index.
 /// The open promise of parts to the same man in the same plain words: said
 /// again in a talk, it is the promise he holds, never a second one judged
 /// and broken beside it (the repeat traced on 2026-12-12).
@@ -481,8 +478,17 @@ pub fn repeat(w: &World, c: &Ctx, shape: &Shape) -> Option<usize> {
     })
 }
 
+/// Makes a promise from a draft: logged on P1's ledger as a promise of
+/// parts, heard (his belief now) and spread as any promise is. Returns its
+/// index.
 pub fn make(w: &mut World, c: &Ctx, d: &Draft) -> Result<usize, String> {
     let shape = build(w, c, d)?;
+    log(w, c, shape, d.written, d.public)
+}
+
+/// Logs a promise of parts already built (`make`; a yes to your star,
+/// `star`), heard and spread. Returns its index.
+pub(crate) fn log(w: &mut World, c: &Ctx, shape: Shape, written: bool, public: bool) -> Result<usize, String> {
     let today = w.today;
     let due = if shape.care { today.add(365 * CARE_YEARS) } else { shape.last_day().unwrap_or(today).max(today) };
     let who = match c.to {
@@ -497,8 +503,8 @@ pub fn make(w: &mut World, c: &Ctx, d: &Draft) -> Result<usize, String> {
     }
     let team = Team::seat(w);
     let words = shape.plain.clone();
-    let mut p = Promise { made: today, due, who, team, public: d.public, ..Promise::blank(c.to, PromiseKind::Parts) };
-    p.terms.written = d.written;
+    let mut p = Promise { made: today, due, who, team, public, ..Promise::blank(c.to, PromiseKind::Parts) };
+    p.terms.written = written;
     p.terms.dated = !shape.care;
     // Your newest word on where he plays replaces a yes to another spot.
     let spot = shape.parts.iter().find(|x| x.fact == catalogue::Fact::Position).map(|x| x.arg as u8);

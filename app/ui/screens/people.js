@@ -56,7 +56,7 @@ function ppWordRow(p) {
   const reads = p.read ? [`read ${p.read}`, p.next ? `next read ${p.next}` : ""] : [p.next ? `first read ${p.next}` : ""];
   const days = ppCap([...reads, `judged ${p.due}`].filter(Boolean).join(" · "));
   const plan = p.plan
-    ? `<br><span class="small">${esc(p.plan.kept_by)}</span> ${p.plan.off ? '<span class="tag soft">Setting off</span> ' : ""}<a class="link small" data-act="ppplan" data-i="${p.index}" data-off="${p.plan.off ? "" : "1"}">${p.plan.off ? "Turn it back on" : "Turn it off"}</a>`
+    ? `<br><span class="small">${esc(p.plan.kept_by)}</span> ${p.plan.off ? '<span class="tag soft">Setting off</span> ' : ""}<a class="link small" data-act="ppplan" data-i="${p.index}" data-off="${p.plan.off ? "" : "1"}">${p.plan.off ? "Turn it on" : "Turn it off"}</a>`
     : "";
   // Your own words beside a promise you built (custom promises PW1), and the
   // real reason your staff found since: tell him (and his family, when they
