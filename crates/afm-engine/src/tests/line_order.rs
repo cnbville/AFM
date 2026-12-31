@@ -76,12 +76,18 @@ fn a_line_set_by_hand_plays_where_it_is_put() {
                 // The named men off hurt, from the play each left on until he
                 // is on the field again: the order can't keep a hurt man on.
                 let mut hurt: Vec<u32> = Vec::new();
-                for r in &res.stats.plays {
+                // A named man his staff benches for poor play has lost his
+                // spot to the man who came in, so he is a backup from then
+                // on, wherever the line is short.
+                let benched = |id: u32, k: usize| {
+                    res.stats.subs.iter().any(|n| n.team == 0 && n.out == id && k >= n.play as usize)
+                };
+                for (k, r) in res.stats.plays.iter().enumerate() {
                     hurt.retain(|id| !r.on_field.iter().any(|f| f.contains(id)));
                     if is_snap(r, 0) {
                         // Wherever a named man lines up on the line, it is his
                         // spot, whoever else is hurt or resting.
-                        for (role, id) in want {
+                        for (role, id) in want.into_iter().filter(|&(_, id)| !benched(id, k)) {
                             let on = LINE.into_iter().find(|&x| at(r, x) == Some(id));
                             assert!(
                                 on.is_none_or(|x| x == role),
