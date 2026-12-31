@@ -72,6 +72,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         | "nil_set"
         | "nil_quiet"
         | "nil_quiet_off"
+        | "nil_agreed"
         | "nil_term"
         | "nil_usual"
         | "nil_clear"
@@ -298,6 +299,12 @@ fn act(game: &mut Game, cmd: &str, args: &Value) -> Reply {
             money_arg(args, "amount"),
             money_arg(args, "coll"),
             args.get("myself").and_then(Value::as_bool),
+        )?,
+        // Less pay he agreed to in a talk: his own yes, so no answer to it.
+        "nil_agreed" => afm_engine::world::folk::persona::negotiate::pay_cut::set_college(
+            w,
+            id_arg(args)?,
+            money_arg(args, "amount").ok_or("No number.")?,
         )?,
         "nil_quiet_off" => afm_engine::world::front_office::quiet_cut::take_off(w, id_arg(args)?)?,
         "nil_usual" => {

@@ -6,6 +6,8 @@ Going to class in high school, and the grade checks that read it (`world/classes
 
 Summer school on a player's word (`grades::summer`, `extra`, `session`; `classes::summer`) over main 05f7eee4 on 2026-12-30, before it merged.
 
+A college player's own yes to less money (`negotiate::pay_cut::set_college`) over main 6b4fbc5 on 2026-12-30, before it merged.
+
 What a player's own word on class, a tutor and study hall does to his attendance and his term's grades (`training/word.rs`, `classes::Going::help`) over main 2844009a on 2026-12-29, before it merged.
 
 The pull of miles and of the home state (`closeness`, `drive`, `staff_time`, `TRANSFER_HOME`, `lives_near`, `miles_to_campus`; recruit weights lane RW4) built over main d375d8d on 2026-12-29, before it merged.
@@ -17,6 +19,8 @@ Going to class in college (`world/classes.rs`) and what it does to a term's grad
 The linebacker spots on the Needs map (`world/needs.rs`, `best_fill`) checked over main 188d9cb3 on 2026-12-27, before it merged.
 
 How a new world's rosters fill (`ncaa::opening_share`): built over main 07d6aee2 on 2026-12-27, before it merged.
+
+How a man works, and what a staff pays for it (`world/character.rs`) over main e4f349a on 2026-12-31, before it merged.
 
 What keeps a signing evening quick (`recruiting.rs`, `Glance`, `Fixed`, `Kept`, `fit_ends`; `kept.rs`, `offers_reach`), with the same results as before: built over main 62ff8156 on 2026-12-26, before it merged.
 
@@ -380,6 +384,17 @@ Recruiting gap 5 (2026-12-22; every size proposed, not confirmed). Before it an 
 - **Money** (`bid_share`): every NIL bid, a recruit's and a transfer's, is cut by the worry (about a fifth for a fresh torn knee) and by the games he will miss in the season the money is for (up to 70%). A place in a school's July paid set keeps its floor. For a transfer the line rises with how much better he is than the level's typical starter; a staff that knows him (a bond, his old head coach) isn't put off.
 - **Yours:** your offers and commitments are never pulled for you, and the usual price you see at your school is the market's, read by a typical staff.
 - **Real cases it was set by:** Drue Tranquill kept eight of nine offers after a torn ACL ([Rivals](https://n.rivals.com/news/injury-changes-tranquills-recruiting-outlook)); Northwestern pulled an open offer after Damari Roberson's second and said it would have honored a commitment made before it ([Yahoo](https://ca.sports.yahoo.com/news/northwestern-pulling-offer-injured-wr-shows-cold-world-recruiting-can-171123970.html)); Georgia dropped a recruit over his posts in 2014 ([EdWeek](https://www.edweek.org/leadership/georgia-football-coach-dropped-recruit-due-to-twitter-activity/2014/08)); SI and CBS found two of 25 top programs ran regular background checks in 2010 ([SI](https://vault.si.com/vault/2011/03/07/rap-sheets-recruits-and-repercussions)). No study gives rates, so the sizes are Claude's reading of these cases.
+
+## How a man works, on a staff's board and in its bids
+
+2026-12-30; every size proposed, not confirmed (`world/character.rs`; `docs/trials/teams-weigh-character.md`). Before it only the NFL draft asked: a recruit, a transfer and a returning man who worked cost what one who coasts did.
+
+- **Recruits** (standard careers): a staff in touch with him (an offer out, his commitment, or his high school coach knows it) asks his coach how he works. What it hears, counted by how sure it is (off by about 3 trait points, less with a better eye), moves his place on the board by 0.2 spreads of the class's film for each spread (3.5 trait points) from the usual recruit (`recruit`, `ON_BOARD`): a little less than scheme fit does, less than half a star. In an Open development career the projection already counts the hours he will put in (`training/hours.rs`, `foreseen`), so nothing is added.
+- **Transfers**: whether a staff calls (the bar it holds out for) counts his work in points of play (`college`): 0.32 a spread for each fall on (0.72 in an Open career), averaged over the falls he has left, and never less than what teams pay for it (0.38 points with one fall left, 0.56 with two, 0.75 with more).
+- **What it bids** (`bid_share`, `college_money`): 9% a spread of what it heard, the same share of his pay as in the NFL (`PAY_SHARE`), half that with one fall left. A point of play moves a bid by only 3%, so this is counted as a share. It never moves the place a staff tells him he'd have.
+- **Who tells a staff** (`told_program`): a coach who had him at another school knows him well (off by 1.8); the rest call (3.0).
+- **Keeping its own**: his own staff sees him every day (off by 1.0), so what it would pay to keep him counts his work too (`nil_bid.rs`, `StaffRead::keep`), and a rival's bid is the season it watched.
+- **Yours**: the figure shown at your school is the market's. What his work is worth to you is your own call.
 
 ## Class plans (how many a staff signs)
 
@@ -910,6 +925,7 @@ An offer with a day on it: his place, or something added on top, is his only if 
 
 Cain asked for it on 2026-12-19 (a backup quarterback on $2.5M: the money off the books at once for recruits, the player told before the portal) and said yes to all ten items. Sizes are proposed, not confirmed. The code is `world/front_office/quiet_cut.rs`; the NIL desk's Quiet cut column (`app/ui/screens/fo-college.js`, `quietCell`) and the commands `nil_quiet` and `nil_quiet_off` (`crates/afm-game/src/lane_frontoffice/college.rs`).
 
+- Can he agree to it himself? Yes, since 2026-12-30: ask him in a talk to play for less and his yes is written on his deal from the next 1 July, and any quiet plan for him ends (`negotiate::pay_cut::set_college`; live-talks.md, "A pay cut").
 - Why was this needed? A cut set on the desk was heard the moment you set it: `college::set_deal` fires his answer, and the stay read reads the desk's number for next July (`next_year_pay`), so the push toward the portal landed in the middle of the season. The desk held one number, read alike by your staff and by him. A quiet plan keeps the number he knows (`Quiet::was`) beside the desk's (`Quiet::to`) until he is told.
 - What does it set? His deal for next July, a number in each pot, $0 by default (`plan`). Cut quietly on a row takes the boxes you changed as the plan's numbers and the rest as $0, and the game's question names both deals before anything moves (`big/said.rs`, `nil_quiet`).
 - When is the money mine? The day you file it: the desk's deal is set through the same door as Set (`college::put_deal`), so the budget reads the new number at once and recruit and portal offers spend the room.

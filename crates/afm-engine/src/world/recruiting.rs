@@ -8236,8 +8236,12 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 // it offers him no more, or no longer holds the place of
                 // its own commitment: he keeps it while the class has room.
                 let mut holds = ours;
+                let touch = ours || pts >= 25.0 || c.offers.contains(&prog.id);
+                // What his coach says of how he works, once it has asked.
+                if touch {
+                    eval += all_mean_sd.1 * super::character::recruit(&w.people[pool[c.k].person], pe, pk);
+                }
                 if let Some(r) = &c.record {
-                    let touch = ours || pts >= 25.0 || c.offers.contains(&prog.id);
                     let worry = super::recruit_risk::worry(stances[prog.id], c.id as u32, r, touch);
                     if super::recruit_risk::out(worry, c.stars) && !ours {
                         continue;
@@ -13243,6 +13247,9 @@ fn suitors(
                     return None;
                 }
             }
+            // What it heard of how he works: whether it calls and what it
+            // pays, never where he'd play.
+            let heard = perf + super::character::college(wr, j, p0, left);
             let ahead = mk.depth[j][k].iter().take_while(|&&v| v >= perf).count();
             let limit = super::ncaa::roster_limits(&wr.programs[j], season).0;
             // A program with room on its roster also takes an entrant as
@@ -13258,7 +13265,7 @@ fn suitors(
                 Some(fits) => fits.binary_search(&wr.people[i].player.id).is_ok(),
                 None => {
                     // A man who sits next fall fills no hole there next fall.
-                    ahead < deep * slots(j) || (!sits && mk.open[j][k] > 0 && perf > mk.backups_best[j][k])
+                    ahead < deep * slots(j) || (!sits && mk.open[j][k] > 0 && heard > mk.backups_best[j][k])
                 }
             };
             // No count of transfers stops a staff: only its places under
@@ -13297,7 +13304,7 @@ fn suitors(
             // (`PortalMarket::clears`). Your staff's board has its own bar,
             // from its reads.
             let level = transfer_level(&wr.programs[j], wr.year);
-            let floored = board.is_none() && bond == 0.0 && mk.clears(level, k, perf, gets) < 0.0;
+            let floored = board.is_none() && bond == 0.0 && mk.clears(level, k, heard, gets) < 0.0;
             if !allowed || floored {
                 return None;
             }
@@ -15413,12 +15420,14 @@ pub(crate) fn portal_nil(
     // range reads the payroll's weight, on his division's medians.
     let lift = lifts[super::nil_bid::level(prog)][p.player.position.index()];
     let talent = super::nil_bid::bid_talent(Some(role), recruiting_stars(p), edge - lift);
-    // A man the college sports law has sit a season is worth less to it, and
-    // a torn knee or an arrest costs him money (`recruit_risk`).
+    // A man who would sit a season is worth less to it, a
+    // torn knee or an arrest costs him money (`recruit_risk`), and what the
+    // staff heard of how he works moves it (`character`).
     let gross = super::nil_bid::top_bid(super::sports_act::newcomer_budget(w, j), p.player.position, talent)
         * super::legacy::college::split_q(w, j, 1)
         * super::sports_act::bid_share(w, j, p)
-        * super::recruit_risk::bid_share(w, j, p);
+        * super::recruit_risk::bid_share(w, j, p)
+        * super::character::bid_share(w, j, p);
     let (school, coll) =
         pots(prog, &w.changes, w.today, gross, super::nil_bid::range_top(w, j, p, Some(role), edge), free);
     (school, coll, gross)

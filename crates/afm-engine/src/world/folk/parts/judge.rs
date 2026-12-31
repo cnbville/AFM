@@ -361,7 +361,9 @@ fn care(w: &mut World, k: usize, d: Date) {
     let here = p.team.or(Team::seat(w)).is_some_and(|t| t.roster(w).contains(&i));
     let money = d == w.dates.money_year.add(1) && p.made < w.dates.money_year;
     let pay = w.people[i].nil_paid() as f32;
-    if here && money && shape.pay > 0.0 && pay < PAY_CUT * shape.pay {
+    // A cut he agreed to himself is no cut you made on him.
+    let his_own = crate::world::folk::persona::deals::agreed_money(w, id, p.made.max(d.add(-365)));
+    if here && money && !his_own && shape.pay > 0.0 && pay < PAY_CUT * shape.pay {
         care_broken(w, k, d, "you cut what the school pays him");
         return;
     }
