@@ -2043,6 +2043,9 @@ pub struct Sim<'a> {
     /// Who tackled in the current fight.
     pub fight: Vec<usize>,
     pub fight_since: f64,
+    /// The man a screen of any kind goes to, who runs behind the men who
+    /// block for him (`convoy_pace`).
+    pub convoy: Option<usize>,
     /// The back on a screen: linemen who leak out block for him before the catch.
     pub screen: Option<usize>,
     /// When the line lets the rush go on it, seconds after the snap.
@@ -2706,6 +2709,20 @@ const LB_SLIP: f64 = 0.25;
 /// nothing or less (real 22%; `data/real-world/screens.json`). Proposed, not
 /// confirmed.
 const CONVOY_SLIP: f64 = 0.35;
+/// Running behind the convoy of a screen (`convoy_pace`; 2026-12-31,
+/// proposed, not confirmed): the yards to a free man at which he stops
+/// waiting and goes; how near his man a blocker has to be to be worth
+/// waiting for; how fast the runner closes a gap to the blocker, in yards a
+/// second a yard past the first 1.5; and the slowest he goes.
+const CONVOY_GO: f64 = 5.0;
+const CONVOY_WORK: f64 = 3.0;
+const CONVOY_CLOSE: f64 = 4.0;
+const CONVOY_LEAST: f64 = 2.5;
+/// Yards to the side of a blocked rusher that a thrown or caught ball has to
+/// be for him to work off the block and go to it, as he does for one that
+/// went past him (proposed, not confirmed). A screen goes past nobody, so
+/// he stayed on his block to the whistle.
+const BALL_BESIDE: f64 = 2.0;
 /// A block in space lands by the man's path (the block in space lane,
 /// 2026-12-11, `lands_block`): the yards his path passes from the blocker,
 /// after the blocker's shuffle, from a set block's whiff to an open one's
@@ -4543,11 +4560,12 @@ impl<'a> Sim<'a> {
             // 2023-24) and holding was still called after the throw.
             let past = match (e.pass, &self.ball) {
                 (true, _) if qb.is_some() => None,
-                (true, Ball::Air { to, .. }) => Some(to.x),
-                _ => carrier.map(|c| self.agents[c].pos.x),
+                (true, Ball::Air { to, .. }) => Some(*to),
+                _ => carrier.map(|c| self.agents[c].pos),
             };
-            if let Some(x) = past
-                && (x - self.agents[d].pos.x) * self.goal > 1.5
+            if let Some(at) = past
+                && ((at.x - self.agents[d].pos.x) * self.goal > 1.5
+                    || e.pass && (at.y - self.agents[d].pos.y).abs() > BALL_BESIDE)
                 && {
                     let motor = self.motor(d);
                     self.rng.chance(
@@ -5300,11 +5318,51 @@ impl<'a> Sim<'a> {
         }
         let dir = best.1.map_or(v2(goal, 0.0), dir_of);
         let top = self.agents[c].vmax * IN_PADS;
+        let top = if self.convoy == Some(c) && self.caught > 0.0 { self.convoy_pace(c, dir, top) } else { top };
         self.steer(c, dir.scale(if pressing { speed.min(top) } else { top }));
         let x = self.agents[c].pos.x;
         if (x - self.progress) * goal > 0.0 {
             self.progress = x;
         }
+    }
+
+    /// The pace the man a screen went to runs at along `dir`: behind a
+    /// blocker who has a free man to block he waits for the block and runs
+    /// off it, until somebody free is on him (`CONVOY_*`). He ran at his top
+    /// speed whoever was in front of him, past his own blockers: 7 yards a
+    /// second two seconds after the catch, real 5 to 6
+    /// (`data/real-world/screen_timing.json`).
+    fn convoy_pace(&self, c: usize, dir: V2, top: f64) -> f64 {
+        let me = &self.agents[c];
+        let free = |d: &Agent| d.side != me.side && d.engaged.is_none() && d.up(self.t);
+        if self.agents.iter().any(|d| free(d) && d.pos.dist(me.pos) < CONVOY_GO) {
+            return top;
+        }
+        let mut pace = top;
+        for b in self.agents.iter() {
+            if b.side != me.side || b.id == me.id || b.engaged.is_some() || !b.up(self.t) {
+                continue;
+            }
+            if !matches!(b.job, Job::Escort | Job::RunBlock { .. }) {
+                continue;
+            }
+            let rel = b.pos - me.pos;
+            let ahead = rel.dot(dir);
+            if !(-1.5..7.0).contains(&ahead) || (rel - dir.scale(ahead)).len() > 5.0 {
+                continue;
+            }
+            // Somebody there for him to block.
+            let work = self.agents.iter().any(|d| {
+                free(d) && {
+                    let to = d.pos - b.pos;
+                    to.len() < CONVOY_WORK && to.dot(dir) > -1.0 && b.pos.dist(d.pos) < me.pos.dist(d.pos)
+                }
+            });
+            if work {
+                pace = pace.min((b.vel.dot(dir).max(0.0) + CONVOY_CLOSE * (ahead - 1.5)).max(CONVOY_LEAST));
+            }
+        }
+        pace
     }
 
     /// Keeps the way the man with the ball is running, a tick at a time. A

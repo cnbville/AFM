@@ -132,7 +132,7 @@ What is off, in order of what it does to a game:
 
 - Points, plays, throws, carries and yards a carry are at real or within 2% of it. **Third downs are converted 37.5% of the time** (real 39.7%; 36.4% until 2026-12-30): most of what is left is that third downs are too long, since first downs gain 4 to 6 yards too seldom. Completions are a point and a half short.
 - **Red zone trips end in a touchdown a little too often**: 64.5%, real 61.1% (cfbfastR 2022-24; 67.1% until 2026-12-30), with 1.49 field goals tried a team game against 1.58. Throws from the 6 to the 20 are caught 5 to 7 in 100 too often.
-- Screens off a play fake gain about 10 yards at FBS (`screens` in `crates/afm-tools-tests`, seeds 21 to 23), where real NFL screens gain 5 to 7: the test fails on the old league too.
+- Screens gain what real ones do since 2026-12-31 (`docs/match-engine.md`, "Screens from the throw to the tackle"), except a college tight end's, about a yard long; the test `screens` passes again.
 
 ## High school
 

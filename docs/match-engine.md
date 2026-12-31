@@ -8601,3 +8601,57 @@ The level's own numbers were held with what every passer shares: when he gives i
 - High school teams score 23.8 points, real 25.2: the shorter field took 0.7 off. No open data says how real high school trips inside the 20 end.
 
 **Tests:** `crates/afm-engine/src/tests/red_zone.rs`. **Tool:** `safety_check <nfl|fbs|fcs|hs> [games] [seed]`, how deep safeties and corners stand and come. **Real numbers:** `data/real-world/red_zone.json` (`scripts/red_zone.py`).
+
+## Screens from the throw to the tackle (2026-12-31)
+
+**What was wrong.** Nearly every screen gained too much, at every level: 7 to 8 yards to an NFL back or tight end (real 5.6), 10 to 12 to a college tight end off a play fake (real NFL 6.8), 8 to a college receiver off a fake (5.5). Too many went a long way and too few for nothing: 8 of 100 caught in college for 20 or more (real 5), 15 for nothing or less (18). The test `screens` had failed on college since 28 December.
+
+**Real screens** (`data/real-world/screen_timing.json`, `scripts/screen_timing.py`: 643 caught NFL screens in player tracking, 2022). The ball hangs: 0.9 seconds on its 11 yards, a third longer than another throw of that length. The rushers turn round as it leaves and come back; one of them is the nearest man at the tackle on a third of the screens to backs and tight ends. The man who catches it doesn't sprint. He runs behind his blockers at 5 to 6 yards a second, and the play lasts 2.5 to 3 seconds more.
+
+**The causes, each fixed where it starts:**
+
+- **The rush was no part of the play.** A rusher who had read the screen turned for the back, and went back to the passer the moment the ball was thrown: while it was in the air nobody had it, so the read was not looked at. He keeps coming now (`scrimmage.rs`, `defend`).
+- **Blocked linemen stayed on their blocks to the whistle.** A rusher works off his block when the ball goes past him. A screen goes past nobody: it is caught behind him or beside him. He goes to a ball 2 yards or more to his side now (`sim.rs`, `BALL_BESIDE`).
+- **The man with the ball outran his own blockers.** He ran at his top speed whoever was in front of him. Behind a blocker who has a man to block he waits for the block now, until somebody free is within 5 yards of him (`convoy_pace`, `CONVOY_*`). This was the biggest one for the long gains.
+- **A man in coverage ran through the line at a back who had only just slipped out,** and was on him before he gained a yard on 45 of 100 screens against man (real 24), while the same play against zone was free. He stays on his side of the line until he reads the screen or the ball is thrown (`MAN_HOLD`), and no longer reads it four times as often as everyone else.
+- **The ball was there too soon.** It hangs a little longer now (`SCREEN_LOFT`: 0.15 seconds to a back or tight end, 0.25 to a receiver).
+- **The line let the rush go too soon:** at 1.6 seconds now, 1.2 before (`SCREEN_FROM`).
+- **The man over the next receiver played the back's fake on a bubble.** Everyone within 8 yards of the receiver reads him now, 5 before (`SCREEN_NEAR`).
+
+Every size is proposed, not confirmed.
+
+**What screens gain now** (2,560 games a level, seeds 33 and 57; yards, and how many of 100 caught ones go for nothing or less; no open data below the NFL):
+
+| Screen | Real NFL | NFL before | NFL now | FBS before | FBS now | High school before | High school now |
+|---|---|---|---|---|---|---|---|
+| Back, straight | 5.6 | 7.7 | 5.2 | 7.2 | 5.7 | 11.5 | 9.4 |
+| Back, off a fake | 7.4 | 7.0 | 5.4 | 7.2 | 5.9 | 9.8 | 8.7 |
+| Tight end, straight | 5.6 | 6.9 | 5.1 | 8.0 | 6.6 | 12.5 | 11.1 |
+| Tight end, off a fake | 6.8 | 7.3 | 5.9 | 9.6 | 7.8 | 16.4 | 12.3 |
+| Receiver, bubble | 5.0 | 4.8 | 4.8 | 5.0 | 5.3 | 7.9 | 7.6 |
+| Receiver, bubble off a fake | 5.5 | 6.9 | 5.9 | 8.2 | 5.8 | 11.9 | 10.2 |
+| Receiver, tunnel | 5.0 | 5.7 | 5.1 | 6.7 | 6.4 | 10.7 | 8.7 |
+| Receiver, bubble on a run | 4.8 | 4.1 | 4.1 | 5.0 | 5.4 | 9.1 | 8.2 |
+| All: nothing or less | 18 | 14 | 21 | 15 | 20 | 10 | 13 |
+| All: 20 or more | 5.4 | 6.0 | 4.7 | 7.7 | 5.8 | 17.7 | 13.5 |
+
+("Before" is with the open-field speed change of the same day, which had already taken about 2 yards off a college tight end's.) FCS screens sit within half a yard of FBS ones, a tight end's off a fake a yard longer. They are called as often as real ones: 3.3 of 100 NFL dropbacks to backs (real 3.3) and 0.95 to tight ends (1.05).
+
+**Games** (12 leagues of 600 games on the same men, before and after; sure to about ±0.25 points):
+
+| | NFL | FBS | FCS | High school |
+|---|---|---|---|---|
+| Points a team game | 21.8 to 21.2 (real 22.5) | 26.5 to 25.9 (27.0) | 26.7 to 26.2 | 24.3 to 24.0 |
+| Yards a pass | 6.79 to 6.63 (7.09) | 6.98 to 6.83 (7.29) | 6.83 to 6.69 | 6.94 to 6.75 |
+
+Completions, sacks, interceptions and yards a carry did not move at the NFL and FBS. The half point was the screens' extra yards, which had made up for passes that gain too little everywhere else.
+
+**The tables.** What each call gains (`call_values.csv`) and the usual man's jobs (`job_mix.csv`) were measured again. A back's screen had read 8.2 yards there and reads 4.8 now, so how often staffs call each screen was set to the real share again (`calling.rs`, `screen_kind`). Not measured again: the roster table and the scheme fit.
+
+**Left.**
+
+- Rushers still end too few screens. They run 2 to 3 yards deeper than real ones before they turn, and corners and safeties make the tackles instead.
+- A screen off a fake pays a back less than it should in the NFL (5.4 yards, real 7.4), and a college tight end a yard and a half more than an NFL one.
+- High school screens are still the longest: 9 yards to a back and 11 to 12 to a tight end. No open data says what real ones gain.
+
+**Test:** `crates/afm-tools-tests/tests/screens.rs`, which now also holds how many are caught for nothing and how many go for 20.

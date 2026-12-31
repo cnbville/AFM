@@ -2492,15 +2492,16 @@ const BOOT_CALL: f64 = 8.0;
 /// the real NFL's (`data/real-world/screens.json`, of 100 dropbacks: a
 /// back's 2.4 and 0.9, a tight end's 0.6 and 0.45, a receiver's 2.4 and
 /// 0.6). They weigh on top of what the coaches' table says each is worth, so
-/// a rebuilt table (`call_values`) asks for them again. College staffs call
+/// a rebuilt table (`call_values`) asks for them again (last on the table of
+/// 2026-12-31). College staffs call
 /// about an eighth more on the same sizes, as PFF counts them. Every size
 /// here is proposed, not confirmed.
 fn screen_kind(name: &str, fake: bool) -> f64 {
     let (straight, faked) = match name {
-        "bubble screen" => (1.05, 0.75),
-        "tunnel screen" => (0.67, 0.6),
-        "RB screen" => (1.09, 1.25),
-        _ => (0.45, 3.4),
+        "bubble screen" => (1.0, 1.5),
+        "tunnel screen" => (0.62, 0.8),
+        "RB screen" => (1.1, 1.0),
+        _ => (0.42, 1.55),
     };
     if fake { faked } else { straight }
 }

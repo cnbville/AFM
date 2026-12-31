@@ -2410,6 +2410,7 @@ fn kick_sim<'a>(
         fight: Vec::new(),
         fight_since: 0.0,
         screen: None,
+        convoy: None,
         screen_from: 0.0,
         hold_edge: None,
         hold_slip: [0.0; super::sim::MAX_AGENTS],
