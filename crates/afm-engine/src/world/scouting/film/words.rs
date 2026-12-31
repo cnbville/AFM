@@ -200,10 +200,9 @@ pub fn subtle(a: Attr) -> f64 {
     }
 }
 
-/// The level's usual mark for an attribute that matters (rating points):
-/// a high school starter's, a college starter's, an NFL starter's. What a
-/// man is like has no mark: it is read beside the men as good as he is
-/// (`scouting::usual`).
+/// One mark a level (rating points), for a world too small to show what the
+/// usual starter at a position is: everywhere else each position's own
+/// starters set it (`scouting::usual`).
 pub fn level_mark(stage: crate::world::Stage) -> f64 {
     use crate::world::Stage;
     match stage {

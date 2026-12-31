@@ -7,7 +7,8 @@
 //!
 //! Now each signee's last three core courses get their grades, drawn as a
 //! college term's are (`grades::draw`) around his academic level, a little
-//! under it (the senior slump), and he is certified on all 16:
+//! under it (the senior slump) and less for the class he skipped that
+//! spring (`classes::school`), and he is certified on all 16:
 //!
 //! - **A core course he failed** the staffs that wanted him
 //!   (`recruiting::pursued`) have him make up before he graduates, a night
@@ -17,6 +18,11 @@
 //!   an on-time graduation) counts toward the 16 or toward the average: a
 //!   man with all 16 who is still under a line takes one more, and it
 //!   stands in for his lowest mark.
+//! - **Credit he lost for missing class** (`classes::school::credit`) leaves
+//!   him a core course short for every two semesters he hasn't won back, and
+//!   without his diploma. The staffs that want him have him win it back as
+//!   they do a class he fails; one course he can still take in the summer. With
+//!   more he can't enroll anywhere but at a junior college.
 //! - **His core GPA** may now sit across a line: an academic redshirt who
 //!   finishes strong plays as a freshman, a qualifier who slips sits his
 //!   first year, and one under the floor can't enroll.
@@ -28,7 +34,7 @@
 //! the junior colleges have nobody to certify him. Early enrollees finished
 //! their courses in December. Sizes proposed, not confirmed.
 
-use super::classes::Class;
+use super::classes::{self, Class};
 use super::data::Division;
 use super::grades::{self, HOURS, SUMMER_LIFT};
 use super::recruiting::{self, Eligibility, eligibility_gpa, ncaa_tier};
@@ -60,24 +66,29 @@ pub(crate) struct Final {
     pub core: f64,
     /// Core courses he never made up.
     pub missing: u8,
+    /// Those of them he lost credit for by missing class.
+    pub owed: u8,
 }
 
-/// His final transcript at a division, `class` his class's year. The draws
+/// His final transcript at a division, `class` his class's year and `owed`
+/// the courses he lost credit for and hasn't won back. The draws
 /// are keyed on him, so his own stream does not move.
-pub(crate) fn certify(p: &Person, d: Division, pursued: f64, class: i32, seed: u64) -> Final {
+pub(crate) fn certify(p: &Person, d: Division, pursued: f64, owed: u8, class: i32, seed: u64) -> Final {
     let level = p.bg.gpa;
     // The staffs behind him and his counselor walk him to class: the
     // held-out man's half chance of quitting on it (`grades::HELD_LOST`).
     let support = 0.3 + 0.7 * pursued;
     let work = recruiting::PURSUED_WORK * pursued;
     let mut rng = Rng::new((seed ^ p.player.id as u64 ^ 0x7E12) as u32);
-    let last = grades::draw(p, support, LEFT, -SLUMP, seed, true, Class::NONE);
+    let last = grades::draw(p, support, LEFT, -SLUMP, seed, true, classes::last_semester(p));
     let failed = LEFT - last.passed / HOURS;
     // The classes the staffs have him make up before he graduates.
     let made_up = (0..failed).filter(|_| rng.chance(work)).count() as u8;
-    let mut missing = failed - made_up;
+    // Credit he lost for missing class they have him win back the same way.
+    let owed = (0..owed.min(CORE as u8 - LEFT)).filter(|_| !rng.chance(work)).count() as u8;
+    let mut missing = failed - made_up + owed;
     let low = if made_up > 0 { MADE_UP } else { last.low };
-    let points = level * (CORE - LEFT as f64) + last.gpa * LEFT as f64 + made_up as f64 * MADE_UP;
+    let points = level * (CORE - f64::from(LEFT + owed)) + last.gpa * LEFT as f64 + made_up as f64 * MADE_UP;
     let mut core = points / (CORE - missing as f64);
     let read = |g: f64| ncaa_tier(d, eligibility_gpa(g, p.cal.test_score, class));
     // Close to a line, the staffs that want him get him over it with his
@@ -101,8 +112,10 @@ pub(crate) fn certify(p: &Person, d: Division, pursued: f64, class: i32, seed: u
             }
         }
     }
-    let short = missing > 0 && d != Division::NAIA;
-    Final { tier: if short { Eligibility::NonQualifier } else { read(core) }, core, missing }
+    // The NAIA and Division III count no courses, but a man needs his
+    // diploma: what he owes comes first in the summer.
+    let short = missing > 0 && (owed > 0 || !matches!(d, Division::NAIA | Division::D3));
+    Final { tier: if short { Eligibility::NonQualifier } else { read(core) }, core, missing, owed }
 }
 
 /// The final transcripts are in, the day the signees report for summer
@@ -114,15 +127,18 @@ pub(crate) fn final_transcripts(w: &mut World, men: &[usize]) {
     let mut events = Vec::new();
     let today = w.today;
     for &i in men {
-        let p = &w.people[i];
-        let Some(s) = p.cal.signed.filter(|_| p.stage == Stage::HighSchool) else { continue };
-        let prog = &w.programs[s.program];
-        let d = prog.division;
-        if s.early_enrollee || matches!(d, Division::D3 | Division::JUCO) {
+        let Some(s) = w.people[i].cal.signed.filter(|_| w.people[i].stage == Stage::HighSchool) else { continue };
+        let d = w.programs[s.program].division;
+        if s.early_enrollee || d == Division::JUCO {
             continue;
         }
+        let owed = classes::school::credit::graduation(w, i);
+        if d == Division::D3 && owed == 0 {
+            continue;
+        }
+        let p = &w.people[i];
         let seed = w.options.seed as u64 ^ ((p.class_of as u64) << 32) ^ (0x4F1A << 20);
-        let end = certify(p, d, recruiting::pursued(&w.programs, p), p.class_of, seed);
+        let end = certify(p, d, recruiting::pursued(&w.programs, p), owed, p.class_of, seed);
         let was = if p.academic_redshirt { Eligibility::AcademicRedshirt } else { Eligibility::Qualifier };
         if end.tier == was {
             continue;
@@ -132,7 +148,7 @@ pub(crate) fn final_transcripts(w: &mut World, men: &[usize]) {
         let age = p.row_age();
         let core = end.core;
         let told = stars >= 4 || w.seat_program(s.program);
-        let link = prog.real_name.clone();
+        let link = w.programs[s.program].real_name.clone();
         let mut post = |text: String, loud: bool| {
             if told {
                 let l = if loud { Loudness::Medium } else { Loudness::Small };
@@ -174,6 +190,10 @@ pub(crate) fn final_transcripts(w: &mut World, men: &[usize]) {
             Eligibility::NonQualifier => {
                 w.log.signees_not_qualified += 1;
                 let why = match end.missing {
+                    n if n > 0 && end.owed > 0 => format!(
+                        "no diploma, {} short after the credit he lost for missing class",
+                        if n == 1 { "a course".to_string() } else { format!("{n} courses") }
+                    ),
                     0 => format!("a {core:.2} core GPA, under the NCAA's line"),
                     1 => "a core course short of the NCAA's 16".to_string(),
                     n => format!("{n} core courses short of the NCAA's 16"),

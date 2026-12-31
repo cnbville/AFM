@@ -366,7 +366,7 @@ fn your_own_word_proves_what_you_did_and_a_contest_goes_to_a_hearing() {
     );
     // Saved and loaded, your part reads the same.
     let bytes = rmp_serde::to_vec_named(&w.infractions).unwrap();
-    assert_eq!(rmp_serde::from_slice::<inf::Infractions>(&bytes).unwrap(), w.infractions);
+    assert_eq!(crate::save::from_bytes::<inf::Infractions>(&bytes).unwrap(), w.infractions);
 }
 
 #[test]

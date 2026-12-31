@@ -252,7 +252,7 @@ fn an_old_file_reads_and_a_new_one_keeps_the_ask() {
     asked(&mut w, i, Reason::Home);
     let c = w.people[i].pro.as_ref().unwrap();
     let bytes = rmp_serde::to_vec_named(c).unwrap();
-    let back: ProCareer = rmp_serde::from_slice(&bytes).unwrap();
+    let back: ProCareer = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back.ask, c.ask);
 }
 

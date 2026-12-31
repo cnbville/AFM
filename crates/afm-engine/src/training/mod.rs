@@ -300,7 +300,7 @@ impl Train {
         self.pending() && self.year.flags & 8 != 0
     }
 
-    fn level(&self) -> Level {
+    pub(crate) fn level(&self) -> Level {
         [Level::HS, Level::FBS, Level::FCS, Level::SmallCollege, Level::NFL][((self.year.flags >> 5) as usize).min(4)]
     }
 
@@ -337,6 +337,7 @@ impl Train {
             level: self.level(),
             pro_lesson,
             feet_lesson: crate::development::feet_lesson(self.position(), pro_lesson),
+            spot: self.position(),
             cost_mask: project.map_or(0, |a| crate::progression::cost_mask(self.position(), a)),
             coaching_boost: 0.5 + y.coach as f64 / 250.0,
             physical_boost: 0.5 + if y.pcoach == 0 { y.coach } else { y.pcoach } as f64 / 250.0,

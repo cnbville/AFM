@@ -1,6 +1,8 @@
 # The inbox: how it works today
 Your own targets who chose another school as big for you, and news that stops only Next for you (`News::gear`), over main 40fb483 on 2026-12-24, before it merged.
 
+The staff note of the calm first month (`lane_core/staff_note.rs`) added over main 505f23c on 2026-12-31, before it merged.
+
 The players and coaches of the year in the honors memos (`honors.rs`, `Group::Year`) over main 3e2c4f74 on 2026-12-25, before they merged. The award finalists' memo and the honor teams' (`honors.rs`, `teams`) over main bbce4e8 on 2026-12-24, before it merged.
 
 Selection day's word moved from its own letter to big for you (`yours/selection.rs`) over main 2762c18 on 2026-12-24, before it merged.
@@ -42,6 +44,14 @@ Mail from past jobs on a list of its own, and letters from a team that isn't you
 - Which lines does a college seat's Continue card leave out? The portal's lines and the services' class ranking, because a message carries them (`mail.rs`, `card_covered`; `views.rs`, `stopped`). The morning clips leave out the portal's too.
 - Does any message raise a world event? No. Every writer reads what the world already holds (the calendar's lines, the news store, the people's dated records, the training desk, the honors book).
 - Is the Monday recruiting digest still one mail? Yes, with an "Around the trail" part (`mail.rs`, the digest block; `mail/trail.rs`).
+
+## The staff note (your calm first month, 2026-12-31)
+
+With the switch on Calm, your first 30 days in a college job have one note a day from your chief of staff (else the man who runs the football office): `staff_note::fold`, run last in `lane_core::file_days`, once everyone has written. Sizes proposed, not confirmed.
+
+- **What is in it**: what your staff took since the last one (`folk.calm.settled`), six lines at most (`LINES`), the rest in your people log. On the screen, up to three things that wait on you stand over it (`needs`, read as you open it) and the letters behind it are listed under it (`behind`).
+- **Which letters go behind it** (`Desk.tucked`): new, unread ones that ask nothing. A letter that waits on your answer, one about a meeting still open, one from your boss, a task of your guided first week you haven't done (`lane_handbook::task_letter`) and one of loudness 3 or more keep their own row. A letter behind a note is out of the list and the counts (`desk::own_row`), found by search and by topic, and gets its row back if it comes to wait on you.
+- **One a day**: more on the same day grows the note and turns it unread again. A note you delete doesn't come back that day.
 
 ## The portal's messages
 

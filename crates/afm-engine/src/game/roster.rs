@@ -104,6 +104,14 @@ pub struct GamePlayer {
     /// after a bye or a week out. The world sets it for the game's day.
     #[serde(default)]
     pub battered: f32,
+    /// He gave his head coach his word to play special teams and works at
+    /// it: the units pick him first, a starter too (`training::word`).
+    #[serde(default)]
+    pub units: bool,
+    /// How much his word to play hurt adds to his chance to stay in a game,
+    /// or go back in, when he is hurt in it. 0 changes nothing.
+    #[serde(default)]
+    pub grit: f32,
 }
 
 fn half() -> f32 {
@@ -178,6 +186,8 @@ impl GamePlayer {
             craft: p.craft.worn(),
             weak: None,
             battered: 0.0,
+            units: false,
+            grit: 0.0,
         }
     }
 

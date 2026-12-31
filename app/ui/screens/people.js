@@ -88,11 +88,11 @@ function ppWho(list) {
 const ppHandLabel = (s) => (s.hand && s.hand.label) || "Hand to your staff";
 const ppHandCls = (s) => (s.hand && s.hand.tone === "skip" ? "ho-skip" : "");
 function ppSceneCard(s, opts = {}) {
-  const when = s.today ? '<span class="tag due">Today</span>' : s.late ? '<span class="tag due">Waiting</span>' : `<span class="tag soft">${esc(s.dateText)}</span>`;
+  const when = s.withStaff ? `<span class="tag soft">With your staff · ${esc(s.dateText)}</span>` : s.today ? '<span class="tag due">Today</span>' : s.late ? '<span class="tag due">Waiting</span>' : `<span class="tag soft">${esc(s.dateText)}</span>`;
   const state = s.done ? (s.handed ? `<span class="tag soft">Handed to ${esc(s.handed)}</span>` : '<span class="tag gold">Held</span>') : when;
   const out = s.done && s.outcome && s.outcome.length ? `<div class="pp-out">${s.outcome.slice(0, 2).map((o) => `<p>${rich(o)}</p>`).join("")}</div>` : "";
   const hold = s.today || s.late || s.opened ? `<button class="st-btn small primary" data-act="ppopen" data-id="${s.id}">${s.opened ? "Go back in" : s.stops ? "Hold it" : "Take it"}</button>` : "";
-  const acts = s.done || opts.noActs ? "" : `<div class="pp-acts">${hold}<button class="st-btn small glass ${ppHandCls(s)}" data-act="pphand" data-id="${s.id}" title="See what you give up and what you get first">${esc(ppHandLabel(s))}</button></div>`;
+  const acts = s.done || opts.noActs ? "" : s.withStaff ? `<div class="pp-acts">${hold}</div>` : `<div class="pp-acts">${hold}<button class="st-btn small glass ${ppHandCls(s)}" data-act="pphand" data-id="${s.id}" title="See what you give up and what you get first">${esc(ppHandLabel(s))}</button></div>`;
   return `<article class="pp-card ${s.today ? "now" : ""} ${s.done ? "done" : ""}" data-act="ppopen" data-id="${s.id}">
     <div class="pp-card-top"><span class="st-label">${esc(s.kindName)}</span>${state}</div>
     <h3>${rich(s.title)}</h3>
@@ -169,6 +169,8 @@ function ppAgenda(x) {
     ? `<div class="pp-cards">${now.map((s) => ppSceneCard(s)).join("")}</div>`
     : stEmpty("", "Nothing is waiting for you today.", "Your door is open: talk to a player from his page, or call a team talk.");
   const later = ahead.length ? `<section class="panel"><h2>On the calendar <small>${ahead.length} set</small></h2><div class="pp-cards slim">${ahead.map((s) => ppSceneCard(s)).join("")}</div></section>` : "";
+  const theirs = x.withStaff || [];
+  const staffed = theirs.length ? `<section class="panel"><h2>With your staff <small>${theirs.length}, in your first month</small></h2><div class="items">${theirs.map((s) => `<div class="item"><span class="when">${esc(s.date)}</span><span><a class="link" data-act="ppopen" data-id="${s.id}">${esc(plainText(s.title))}</a></span></div>`).join("")}</div><p class="small muted">They hold each on its day and tell you in the staff note. Open one on its day to take it yourself.</p></section>` : "";
   const recent = x.recent.length ? `<div class="pp-cards slim">${x.recent.map((s) => ppSceneCard(s, { noActs: true })).join("")}</div>` : stEmpty("", "No meetings yet.");
   const goals = x.goals.length
     ? `<div class="items">${x.goals.map((g) => `<div class="item"><span class="when">${g.season}</span><span>${esc(g.words)} ${ppGoalTag(g)}</span></div>`).join("")}</div>`
@@ -186,7 +188,7 @@ function ppAgenda(x) {
   const due = x.due.length ? `<div class="items">${x.due.map((d) => `<div class="item"><span class="when">${esc(d.date)}</span><span>${rich(d.text)}</span></div>`).join("")}</div>` : stEmpty("", "Nothing dated ahead.");
   const log = x.log.length ? `<div class="items">${x.log.map((e) => `<div class="item"><span class="when">${esc(e.date || "")}</span><span><b>${rich(e.source)}</b> ${rich(e.text)}</span></div>`).join("")}</div>` : stEmpty("", "Nothing said yet.");
   return `<div class="grid2">
-    <div class="col"><section class="panel"><h2>Waiting for you <small>${now.length || ""}</small></h2>${waiting}</section><section class="panel"><h2>You're waiting on <small>${(x.waitingOn || []).length || ""}</small></h2>${waitsHtml(x.waitingOn || [], 40)}</section>${later}
+    <div class="col"><section class="panel"><h2>Waiting for you <small>${now.length || ""}</small></h2>${waiting}</section><section class="panel"><h2>You're waiting on <small>${(x.waitingOn || []).length || ""}</small></h2>${waitsHtml(x.waitingOn || [], 40)}</section>${later}${staffed}
       <section class="panel"><h2>Lately <small>what came of it</small></h2>${recent}</section></div>
     <div class="col">
       <section class="panel"><h2>Your boss <small>${esc(x.boss.title)}</small></h2><p class="bigline">${rich(x.boss.link)}</p><p class="muted">${esc(x.boss.words)}</p>${x.run ? goals : '<p class="muted small">The team’s goals are his. Yours is the job he gave you.</p>'}<div class="pp-acts"><button class="st-btn small glass" data-act="ppbossmeet">${x.run ? "Ask for a meeting" : "Ask him for a word"}</button><a class="link small" data-act="pptabgo" data-t="Boss">The full file</a></div></section>
@@ -267,7 +269,7 @@ async function ppRules() {
   // A case still waiting for your ruling stands over the ones you made.
   const waiting = r.waiting.length ? `<div class="pp-cards slim">${r.waiting.map((s) => ppSceneCard(s)).join("")}</div>` : "";
   const rulings = r.rulings.length
-    ? table("pp-rulings", [{ k: "date", t: "Date", l: true }, { k: "who", t: "Player", l: true, f: (x) => rich(x.who), v: (x) => plainText(x.who) }, { k: "rule", t: "What for", l: true, wrap: true }, { k: "response", t: "What you did", l: true, wrap: true }, { k: "star", t: "Starter", f: (x) => (x.star ? "Yes" : "") }], r.rulings, { tools: false, pin: 2 })
+    ? table("pp-rulings", [{ k: "date", t: "Date", l: true }, { k: "who", t: "Player", l: true, f: (x) => rich(x.who), v: (x) => plainText(x.who) }, { k: "rule", t: "What for", l: true, wrap: true }, { k: "response", t: "What you did", l: true, wrap: true, f: (x) => `${esc(x.response)}${x.captaincy_back != null ? ` <a class="link small" data-act="ppcaptaincy" data-id="${x.captaincy_back}">Give it&nbsp;back</a>` : ""}` }, { k: "star", t: "Starter", f: (x) => (x.star ? "Yes" : "") }], r.rulings, { tools: false, pin: 2 })
     : waiting ? "" : stEmpty("", "No rulings yet.", "The room watches the first few closely: a star treated softer than a walk-on is noticed.");
   const t = r.trouble;
   const tw = t < 0.92 ? "Your book keeps trouble down" : t > 1.08 ? "A loose book: more trouble than usual" : "About the usual trouble";
@@ -363,6 +365,8 @@ screens.people_scene = async (a) => {
     setColors((S.status && S.status.mine && S.status.mine.colors) || ["#2b3140", "#11141b"]);
     return gvScene(s);
   }
+  // The calm month's page of the men who may leave (screens/calm.js).
+  if (s.leavers) return cmPage(s);
   const lead = (s.who || [])[0];
   const pp = lead && lead.kind === "player" ? await api("people_player", { id: lead.id }).catch(() => null) : null;
   const cast = lead && lead.kind === "cast" && lead.tok ? await api("people_cast", { tok: lead.tok }).catch(() => null) : null;
@@ -389,7 +393,7 @@ screens.people_scene = async (a) => {
   // Your moves.
   let moves = "";
   if (s.future) {
-    moves = `<aside class="pp-moves"><div class="st-label">On the calendar</div><p class="pp-quote">${esc(s.dateText)}${s.place ? ` · ${esc(s.place)}` : ""}</p><p class="muted small">It opens that morning, and Continue stops for it. Can't make it? Your staff will hold it the way they would and tell you how it went.</p>
+    moves = `<aside class="pp-moves"><div class="st-label">On the calendar</div><p class="pp-quote">${esc(s.dateText)}${s.place ? ` · ${esc(s.place)}` : ""}</p><p class="muted small">${s.withStaff ? "Your staff holds it that day and tells you in the staff note. Open it that morning to take it yourself." : "It opens that morning, and Continue stops for it. Can't make it? Your staff will hold it the way they would and tell you how it went."}</p>
       <div class="pp-movefoot">${s.canMoveUp ? `<button class="st-btn small primary" data-act="ppmoveup" data-id="${s.id}" title="Call him in today: same meeting, same reason, same man who asked">Call him in today</button>` : ""}<button class="st-btn small glass ${ppHandCls(s)}" data-act="pphand" data-id="${s.id}" title="See what you give up and what you get first">${esc(ppHandLabel(s))}</button></div></aside>`;
   } else if (!s.done) {
     const talk = s.kind === "OneOnOne";
@@ -653,6 +657,7 @@ Object.assign(CORE_MORE, {
   pprule: async (el) => { try { await api("people_rules_set", { key: el.dataset.k, strict: Number(el.dataset.v) }); refresh(el); } catch (e) { toast(e.message); } },
   ppgradesyou: async (el) => { try { await api("people_rules_set", { gradesYou: el.dataset.v === "1" }); refresh(el); } catch (e) { toast(e.message); } },
   ppgradepull: async (el) => { try { await api("people_rules_set", { pull: Number(el.dataset.id), sit: el.dataset.sit === "1" }); refresh(el); } catch (e) { toast(e.message); } },
+  ppcaptaincy: async (el) => { try { const r = await api("people_captaincy_back", { id: Number(el.dataset.id) }); toast(r.said); refresh(el); } catch (e) { toast(e.message); } },
   ppreinstate: async (el) => { try { const r = await api("people_reinstate", { id: Number(el.dataset.id) }); toast(r.said); refresh(el); } catch (e) { toast(e.message); } },
   pprituals: async (el) => { try { await api("people_rules_set", { rituals: Number(el.dataset.v) }); refresh(el); } catch (e) { toast(e.message); } },
   ppcouncil: async (el) => {

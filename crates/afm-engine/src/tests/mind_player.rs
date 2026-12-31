@@ -55,6 +55,7 @@ fn frame_of(w: &World, id: u32) -> Frame {
         names: Vec::new(),
         coach_lines: vec!["I need to know where your head is, son.".into(), "You have my word on that.".into()],
         means: None,
+        pay: None,
         own_work: false,
     }
 }

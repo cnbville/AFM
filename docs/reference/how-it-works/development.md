@@ -2,6 +2,8 @@
 
 What a pro makes of himself after the draft (`pro_year`) over main ac2b913 on 2026-12-31, before it merged.
 
+When a lineman, a tight end and a corner fade in an Open career (`OPEN_LATER_YEARS`) over main 5192168 on 2026-12-30, before it merged.
+
 Which positions learn the pro game in their first seasons, and when an edge rusher fades, over main 9e58360 on 2026-12-29, before it merged.
 
 A standard career's offensive linemen (their first pro seasons, when they fade) over main 168250a on 2026-12-28, before it merged.
@@ -168,7 +170,7 @@ Standard careers only, every NFL season without a suspension (`development.rs`, 
 `develop_season`, "Ageing"; `declines`.
 
 - Onset per attribute: `decline_age + longevity + offset`. His body and his craft have an offset each (`positions.rs`): `body_aging_offset` for the physical ratings and Elusiveness (`Attr::fades_with_body`), `aging_offset` for everything learned (`decline_onset`).
-- Body offsets (`later_years`): QB, K, P and LS +1.5, OT and IOL +0.5 in a standard career (`LINE_AGES`; +1.5 in an Open one and until 2026-12-28), EDGE +0.5 in a standard career (`LINE_AGES`; 0 in an Open one and until 2026-12-29), TE and DT +0.5, WR and LB 0, CB and S -0.5, RB 0 (what his carries take comes on top, `wear_mult`). Craft offsets: QB -2.0 in a standard career (`QB_CRAFT_AGES`; +3.0 in an Open one and until 2026-12-28), K/P/LS +2.0, OT, IOL and EDGE the same as their bodies, TE and DT +0.5, WR and LB 0, CB and S -0.5, RB -2.5. Real linemen play no older than the men across from them: the usual snap at tackle at 26.9, guard and center 27.0, edge and defensive tackle 26.8.
+- Body offsets (`later_years`): QB, K, P and LS +1.5, OT and IOL +0.5 in a standard career (`LINE_AGES`; +1.5 until 2026-12-28), EDGE +0.5 in a standard career (`LINE_AGES`; 0 in an Open one and until 2026-12-29), TE and DT +0.5, WR and LB 0, CB and S -0.5, RB 0 (what his carries take comes on top, `wear_mult`). Craft offsets: QB -2.0 in a standard career (`QB_CRAFT_AGES`; +3.0 in an Open one and until 2026-12-28), K/P/LS +2.0, OT, IOL and EDGE the same as their bodies, TE and DT +0.5, WR and LB 0, CB and S -0.5, RB -2.5. In an Open career since 2026-12-30 OT, IOL and CB fade from -1.5 and TE from -0.5, body and craft alike (`OPEN_LATER_YEARS`; Cain agreed to each; OT and IOL +1.5, TE +0.5 and CB -0.5 before), sized together with how fast they learn by age ([open-development.md](open-development.md), "Does age matter?"). Real linemen play no older than the men across from them: the usual snap at tackle at 26.9, guard and center 27.0, edge and defensive tackle 26.8.
 - Loss each year past onset: `decline_rate * years * decline_resistance * logNormal(0.3) * wear_mult` (wear_mult on physical only), off both rating and ceiling. `years = age + 1 - onset`, so the loss grows each year; for the body, and for a standard career's quarterback's craft too, it stops growing at 2.5 years (`BODY_LEVELS`), about 2 points of Speed a year.
 - What it gives a typical back: quickness (Speed, Acceleration, Agility, Elusiveness) holds until 26, slips at 27 (1.0 point that year) and falls clearly from 28 (1.5, then about 2 a year; 2.2, 3.1 and more each year before). On eight classes 1.6% of backs have lost 4 points by 26 (17% before), 9% by 27 (44%) and 27% by 28 (82%), the same in Open careers.
 - Freaks: `longevity` moves the start in full, both ways. In 100 men about 7 have a body that lasts two years or more longer than usual, and at 31 they have lost less than the usual back has at 29. Nothing caps them. Backs whose bodies last 1.3 years or more longer have lost 3.6 points at 30, the usual back 8.6.
@@ -273,7 +275,7 @@ Cain, 2026-12-13. Seen only while the sandbox's truth switch is on ([sandbox.md]
 - `positions.rs`: `aging_offset`, `injury_risk` per position.
 - `player.rs`: `talent_from_z`, bloom and longevity draws in `generate_prospect`, `GameTraits::age_one_year`.
 - `career.rs`: `PIPELINE.college_trouble`, `first_year_adjustment`.
-- `development.rs`, a standard career's quarterback, big men and first pro seasons (proposed, not confirmed): `QB_CRAFT_AGES` -2, `LINE_AGES` 0.5, `PRO_LESSON` 2.6, `PRO_LESSON_KEPT` 0.58.
+- `development.rs`, a standard career's quarterback, big men and first pro seasons (proposed, not confirmed): `QB_CRAFT_AGES` -2, `LINE_AGES` 0.5, `PRO_LESSON` 2.6, `PRO_LESSON_KEPT` 0.58. An open career's big men and corners (agreed 2026-12-30): `OPEN_LATER_YEARS`.
 - `development.rs` (update 3, lane 1): `moves_to`, `unrelated`, `speed_with_body`, `season_wear`, the weight room and the corners' 2.5%.
 - `world/forecast.rs`: `COPIES` (200), `SEASONS` (5), `LOW` and `HIGH` (the 10th and 90th copy in a hundred), `role_for`.
 - `world/mod.rs`: `WorldOptions.yearly_growth` (trial tooling), `WorldOptions.results` (growth from results).

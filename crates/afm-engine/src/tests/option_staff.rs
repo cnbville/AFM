@@ -141,7 +141,7 @@ fn a_file_from_before_it_loads_and_the_academies_switch_next_spring() {
         know: [f64; 11],
     }
     let bytes = rmp_serde::to_vec_named(&Old { know: [0.5; 11] }).unwrap();
-    let s: systems::Systems = rmp_serde::from_slice(&bytes).expect("eleven numbers read as twelve");
+    let s: systems::Systems = crate::save::from_bytes(&bytes).expect("eleven numbers read as twelve");
     assert_eq!((s.know[10], s.know[OPTION_SLOT], s.option), (0.5, 0.0, None));
 
     let mut w = crate::tests::legacy::seat("scholarship");

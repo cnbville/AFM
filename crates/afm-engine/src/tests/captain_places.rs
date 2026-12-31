@@ -13,7 +13,7 @@ use crate::world::{Stage, World, college};
 
 /// Your program at camp with its captains voted, then the season's third
 /// Monday, with its schedule in front of it.
-fn season(strict: bool) -> (World, usize, Vec<usize>) {
+pub(super) fn season(strict: bool) -> (World, usize, Vec<usize>) {
     let (mut w, p, v) = room(12, strict);
     // Both sides of the ball: even men defend, odd men play receiver.
     for (k, &i) in v.iter().enumerate() {
@@ -32,21 +32,21 @@ fn season(strict: bool) -> (World, usize, Vec<usize>) {
 }
 
 /// He leaves the team.
-fn go(w: &mut World, p: usize, i: usize) {
+pub(super) fn go(w: &mut World, p: usize, i: usize) {
     w.programs[p].roster.retain(|&j| j != i);
     w.people[i].college = None;
 }
 
-fn caps(w: &World, p: usize) -> Vec<usize> {
+pub(super) fn caps(w: &World, p: usize) -> Vec<usize> {
     w.programs[p].captains.clone()
 }
 
 /// Another program's room: the seat moves off it.
-fn not_mine(w: &mut World) {
+pub(super) fn not_mine(w: &mut World) {
     w.seat = None;
 }
 
-fn meeting(w: &World) -> Option<u32> {
+pub(super) fn meeting(w: &World) -> Option<u32> {
     w.folk.scenes.iter().find(|s| s.kind == Kind::Captains && !s.done).map(|s| s.id)
 }
 
@@ -245,4 +245,39 @@ fn a_meeting_you_miss_is_the_rooms_vote() {
     let s = scene::hand(&mut w, sid).unwrap();
     assert!(s.done && s.outcome[0].contains("The room voted"), "{:?}", s.outcome);
     assert_eq!(caps(&w, p).len(), 4);
+}
+
+#[test]
+fn an_answer_said_in_words_is_the_captains_meeting_pick() {
+    use crate::world::folk::persona::Them;
+    use crate::world::folk::persona::ear::{Action, Confirm};
+    use crate::world::folk::persona::talk::{wrap, your_call};
+    let (mut w, p, _) = season(false);
+    let gone = caps(&w, p)[0];
+    go(&mut w, p, gone);
+    let d = w.today;
+    captain::day(&mut w, d);
+    let sid = meeting(&w).expect("a captain comes to you");
+    let s = scene::open(&mut w, sid).unwrap();
+    // The vote, each man you can name and playing on: whoever is on offer
+    // today is on the ear's card.
+    let on = your_call::listed(&s);
+    assert_eq!(on.len(), s.picks.len());
+    let named = on.iter().find(|x| x.code >= 100).expect("a man to name").code;
+    let said = |code: u32| {
+        Confirm::Action(Action {
+            key: your_call::CALL.into(),
+            about: None,
+            card: String::new(),
+            steps: vec![("people_answer".into(), serde_json::json!({ "id": sid, "code": code }))],
+            word: None,
+        })
+    };
+    let Some(scene::Who::Player(him)) = s.who.first().cloned() else { panic!("a captain across") };
+    let him = Them::Player(him);
+    assert_eq!(wrap::own_answer(&s, him, &said(named)), Some(named));
+    assert_eq!(wrap::own_answer(&s, him, &said(999)), None, "only what the meeting offers");
+    wrap::decide(&mut w, sid, named).unwrap();
+    assert_eq!(caps(&w, p).len(), 4, "the place is filled");
+    assert!(meeting(&w).is_none(), "and the meeting is over");
 }

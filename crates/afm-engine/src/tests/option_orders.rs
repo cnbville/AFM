@@ -127,10 +127,10 @@ fn a_sheet_from_before_still_reads() {
     assert!(run_fits(Personnel::Flex, RunConcept::TripleOption) && run_fits(Personnel::Flex, RunConcept::RocketToss));
     assert!(!run_fits(Personnel::P12, RunConcept::TripleOption));
     let old = (Personnel::Flex, Backfield::UnderCenter, Set::Doubles, PlayKind::Run(RunConcept::TripleOption));
-    let call: SheetCall = rmp_serde::from_slice(&rmp_serde::to_vec_named(&old).unwrap()).unwrap();
+    let call: SheetCall = crate::save::from_bytes(&rmp_serde::to_vec_named(&old).unwrap()).unwrap();
     assert_eq!(call, SheetCall(old.0, old.1, old.2, old.3, None, None));
     let new = SheetCall(old.0, old.1, old.2, old.3, Some(Order::Pitch), None);
-    assert_eq!(rmp_serde::from_slice::<SheetCall>(&rmp_serde::to_vec_named(&new).unwrap()).unwrap(), new);
+    assert_eq!(crate::save::from_bytes::<SheetCall>(&rmp_serde::to_vec_named(&new).unwrap()).unwrap(), new);
     // Four answers by group became five.
     #[derive(serde::Serialize)]
     struct Was {
@@ -138,7 +138,7 @@ fn a_sheet_from_before_still_reads() {
     }
     let was = Was { answers: [Answer { pkg: 2, man: Some(0.4), rush: None }; 4] };
     let bytes = rmp_serde::to_vec_named(&was).unwrap();
-    let week: crate::world::plans::Week = rmp_serde::from_slice(&bytes).unwrap();
+    let week: crate::world::plans::Week = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(week.answers[..4], was.answers);
     assert_eq!(week.answers[4], Answer::default());
     assert_eq!(answer_slot(Personnel::Flex), Some(ANSWERS - 1));

@@ -209,7 +209,7 @@ pub fn if_not(w: &World, s: &Scene) -> String {
 pub fn costs(w: &World, s: &Scene) -> Vec<String> {
     // He asked for you: handed on, his trust drops (`coming::handed`).
     let mut asked = Vec::new();
-    if super::persona::coming::holds_ask(w, s.id) {
+    if super::persona::coming::holds_ask(w, s.id) && !super::calm::waits(w) {
         asked.push("He asked for you: his trust in you drops.".to_string());
     }
     let mut v = match s.kind {
@@ -295,6 +295,16 @@ fn skip(label: &str, text: impl Into<String>) -> Fixed {
 /// What a kind does when you hand it on, read from the hand it runs
 /// (`scene::dispatch_hand`): the standard it applies, or the skip.
 fn fixed(w: &World, s: &Scene) -> Fixed {
+    let mut f = fixed_any(w, s);
+    // Nobody holds it against you in your first month that you haven't got
+    // to him yet; your boss is the one who does.
+    if super::calm::waits(w) && !matches!(s.kind, Kind::BossFirst | Kind::BossMeeting) {
+        f.bars.retain(|b| b.1 >= 0.0);
+    }
+    f
+}
+
+fn fixed_any(w: &World, s: &Scene) -> Fixed {
     let level = level_of(w, s);
     let team = s.team.or(Team::seat(w));
     let who = || team.map_or_else(|| "your staff".to_string(), |t| takeover::staff_hand(w, t, s.kind));
@@ -400,6 +410,11 @@ fn fixed(w: &World, s: &Scene) -> Fixed {
         Kind::Firing => skip("Let it drop", "You let it drop. He stays.")
             .gets(&["The decision, made your way."])
             .hold("Your decision", "Keep him or let him go."),
+        Kind::Captains if s.b == super::captain::taken::ASKS => {
+            skip("Leave it for now", "He waits; the captains can ask again in three weeks.")
+                .gets(&["The choice: give it back, wait, or not this season."])
+                .hold("Your choice", "Whether he is a captain again.")
+        }
         Kind::Captains => Fixed::new(
             Tone::Standard,
             "Let the room vote",
@@ -1137,7 +1152,7 @@ pub fn holiday(w: &World, until: Date) -> HolidayPreview {
         .scenes
         .iter()
         .filter(|s| !s.done)
-        .filter(|s| if super::scene::on_its_day(s) { s.date < until } else { s.date.add(7) < until })
+        .filter(|s| if super::scene::on_its_day(s) || s.with_staff { s.date < until } else { s.date.add(7) < until })
         .map(|s| {
             let (tone, line) = one_line(w, s);
             HolidayRow { id: s.id, date: s.date.0, title: super::plain(&s.title), tone, line }

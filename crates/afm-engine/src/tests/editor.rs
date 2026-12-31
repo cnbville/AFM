@@ -232,6 +232,9 @@ fn a_padlock_holds_through_a_year_of_the_clock_and_is_saved_with_the_career() {
     assert_eq!(id, idf, "the same world twice");
     free.set_editor(true);
     for x in [&mut w, &mut free] {
+        // A year of games on the engine is nine tenths of this test, and
+        // nothing here reads one.
+        x.options.engine_from = Some(2100);
         editor::apply(x, id, &edits(&[("a.speed", json!(25.0))]), true).unwrap();
     }
     editor::lock(&mut w, id, "speed", true).unwrap();

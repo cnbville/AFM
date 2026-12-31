@@ -53,7 +53,8 @@ fn a_college_seat_hears_the_carousel_the_ncaa_and_the_honors_in_its_inbox() {
     common::build_world(&mut g, json!({ "seed": 12, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
     let jobs = ok(&mut g, "jobs", json!({ "level": "college" }));
     let job = jobs["jobs"][0]["ref"].clone();
-    ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3 }));
+    // Every letter of its own: a calm first month puts them behind the staff note.
+    ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3, "pace": "full" }));
 
     let (days, own_id, own_name) = {
         let w = g.world.as_mut().unwrap();

@@ -34,7 +34,8 @@ fn the_portal_comes_as_messages_with_the_names_matched() {
     common::build_world(&mut g, json!({ "seed": 12, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
     let jobs = ok(&mut g, "jobs", json!({ "level": "college" }));
     let job = jobs["jobs"][0]["ref"].clone();
-    ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3 }));
+    // Every letter of its own: a calm first month puts them behind the staff note.
+    ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3, "pace": "full" }));
     // The window your own hire opens: its days are told one by one (outside
     // one the week's news comes on Monday).
     let wait = {

@@ -45,7 +45,13 @@
 //!
 //! - so does an answer to what your staff brought you, said in your own
 //!   words ("yes, rest him"): the ear's card lists the answers the meeting
-//!   waits on (`your_call`).
+//!   waits on (`your_call`);
+//! - a broken rule or a case still waits on you when you end its talk
+//!   without an answer: you see them again tomorrow, once, and leave that
+//!   one unanswered too and it goes as it does when you never hold it
+//!   (`yours::put_off`; 2026-12-31: before this the meeting closed and the
+//!   report, the interview or the path was never answered at all). Your
+//!   boss's goals for the class stand as he set them (`settle`).
 //!
 //! Which meetings hold a decision, which move is each meeting's own answer
 //! and the follow-up meeting on a ruling are Claude's calls, proposed, not
@@ -58,6 +64,8 @@ use crate::world::folk::persona::ear::Confirm;
 use crate::world::folk::persona::terms::{Decision, Request};
 use crate::world::folk::scene::{self, Kind, Scene};
 use crate::world::folk::{arrests, hiring, rules, staffing};
+use crate::world::ground::campaign::talk as campaign;
+use crate::world::infractions::yours;
 
 /// The meetings that hold a decision of yours: when the talk ends without
 /// settling it, the decision is still yours (`waits`). An interview, a
@@ -113,6 +121,22 @@ pub fn close(w: &mut World, id: u32) -> bool {
         super::store::close(w, id);
         return true;
     }
+    if s.kind == Kind::Compliance && !s.picks.is_empty() {
+        let s = s.clone();
+        let who = across_name(w, &s).map_or_else(|| "them".to_string(), |n| crate::world::folk::plain(&n));
+        let again = yours::put_off(w, &s);
+        scene::leave(w, id, |w, s| {
+            if again {
+                s.outcome.insert(0, format!("{PUT_OFF} You'll see {who} again tomorrow."));
+            } else {
+                yours::hand(w, s);
+                s.handed = None;
+                s.outcome.insert(0, "You ended the talk without an answer.".into());
+            }
+        });
+        super::store::close(w, id);
+        return true;
+    }
     if let Some((what, whr)) = waits(w, s) {
         let name = across_name(w, s).map(|n| crate::world::folk::plain(&n));
         let about = scene::subject_coach(w, s);
@@ -152,6 +176,25 @@ pub fn close(w: &mut World, id: u32) -> bool {
     });
     super::store::close(w, id);
     true
+}
+
+/// What ending a broken rule's or a case's talk comes to the first time.
+const PUT_OFF: &str = "You ended the talk without an answer. It's still yours.";
+
+/// What ending the talk now does, where it is more than a goodbye: a
+/// broken rule or a case that still waits on your answer. The page says it
+/// before you end it.
+pub fn leaves(s: &Scene) -> Option<String> {
+    if s.done || s.kind != Kind::Compliance || s.picks.is_empty() {
+        return None;
+    }
+    Some(if yours::can_wait(s) {
+        "You haven't answered yet. End it and you see them again tomorrow.".into()
+    } else if s.step > 0 {
+        "You haven't answered the last question. End it and it goes on without your word.".into()
+    } else {
+        format!("You haven't answered yet, and it won't wait again. End it and: {}", yours::hand_words(s.b)[1])
+    })
 }
 
 /// A talk is beginning (its first opening, a first answer, a call that
@@ -286,6 +329,7 @@ fn settle(w: &mut World, s: &mut Scene) {
     match s.kind {
         Kind::Recruiting | Kind::FlightRisks | Kind::Trainer => crate::world::folk::takeover::settle(w, s),
         Kind::JobInterview => crate::world::folk::dialogue::settle(w, s),
+        Kind::BossMeeting if s.c == campaign::CODE => campaign::settle(w, s),
         _ => {}
     }
 }
@@ -352,12 +396,16 @@ pub const BACK: &str = "reinstate";
 /// The ear's action that moves a man on your depth chart.
 pub const DEPTH: &str = "depth";
 
+/// The ear's action that pulls a recruit's offer.
+pub const PULL: &str = "pull_offer";
+
 /// The meeting's own answer that a move you confirm in its talk is: letting
 /// the coach across go in his firing meeting or a holdover's, a second
 /// opinion or clearing him in the trainer's meeting about his injury, a
 /// punishment in a discipline meeting (sitting him a game for "suspended",
 /// the start for "benched", dismissal or release for "cut"; telling him he's
-/// back lets him play on his arrest's or his court day's). Only a pick the
+/// back lets him play on his arrest's or his court day's), a signee's offer
+/// pulled (he goes) or his visit (he comes before he decides). Only a pick the
 /// meeting still offers, and only on the man the meeting is about. None
 /// leaves the move to run as it always has. Proposed, not confirmed.
 pub fn own_answer(s: &Scene, him: Them, c: &Confirm) -> Option<u32> {
@@ -372,20 +420,37 @@ pub fn own_answer(s: &Scene, him: Them, c: &Confirm) -> Option<u32> {
     let codes: &[u32] = match (s.kind, c) {
         (Kind::Firing, Confirm::Decision(Decision::CoachLetGo)) if him == coach => &[70],
         (Kind::Holdover, Confirm::Decision(Decision::CoachLetGo)) if him == coach && s.a != u64::MAX => &[22],
+        // "Report it" as an ask of your director is your call on the lead.
+        (Kind::Compliance, Confirm::Request(Request::SelfReport)) => &[601, 701],
         (Kind::SecondOpinion, Confirm::Request(r) | Confirm::RequestOf(_, r)) => match r {
             Request::SecondOpinion(id) if *id == player => &[700],
             Request::Clear(id) if *id == player => &[702],
             _ => &[],
         },
+        // A signee who asks out: pulling his offer or cutting him loose is
+        // letting him go.
+        (Kind::SigneeRelease, Confirm::Decision(Decision::OfferPulled | Decision::Cut)) => &[70],
+        (Kind::SigneeRelease, Confirm::Action(a)) if a.key == PULL && a.about == Some(player) => &[70],
+        (Kind::SigneeRelease, Confirm::Request(Request::Other(x))) if x == super::recruit::VISIT => &[71],
         (Kind::Discipline, Confirm::Decision(d)) if him == Them::Player(player) => match (s.b, d) {
-            (arrests::ARREST, Decision::Suspended) => &[521],
+            (arrests::ARREST, Decision::Suspended | Decision::Benched) => &[521],
             (arrests::ARREST, Decision::Cut) => &[524],
+            (arrests::ARREST, Decision::Starting) => &[523],
+            (arrests::COURT, Decision::Starting) => &[530, 534, 533, 537],
             (arrests::COURT, Decision::Cut) => &[536],
+            (arrests::COURT, Decision::Suspended | Decision::Benched) => &[535, 531],
             (b, Decision::Suspended) if b < arrests::ARREST => &[503],
             (b, Decision::Benched) if b < arrests::ARREST => &[506],
             (b, Decision::Cut) if b < arrests::ARREST => &[505],
             _ => &[],
         },
+        // A scholarship said to the one family on your campus is the offer on
+        // the spot; with more of them there, whose son it is for is on the
+        // answer you give.
+        (Kind::Ground, Confirm::Offer(_)) => {
+            let mut on = s.picks.iter().filter(|p| your_call::on_the_spot(s, p));
+            return on.next().map(|p| p.code).filter(|_| on.next().is_none());
+        }
         // A coach argued for a young starter and you put him ahead of the
         // man he'd replace: that is your yes to his proposal.
         (Kind::Proposal, Confirm::Action(a)) if a.key == DEPTH && matches!(s.c, 1 | 5) => {
@@ -411,15 +476,20 @@ pub fn own_answer(s: &Scene, him: Them, c: &Confirm) -> Option<u32> {
 /// answer (`own_answer`): the meeting runs it as if you had picked it, and
 /// what it comes to stands as its outcome. What the pick would have had
 /// you and him say is left out, since the talk said it in your words and
-/// his. A meeting it closes closes its talk.
+/// his. What a meeting that goes on asks you next stays, and so does a
+/// ruling on your job. A meeting it closes closes its talk.
 pub fn decide(w: &mut World, id: u32, code: u32) -> Result<(), String> {
-    let before = w.folk.scenes.iter().find(|s| s.id == id).map(|s| s.lines.len()).ok_or("No such meeting.")?;
+    let was = w.folk.scenes.iter().find(|s| s.id == id).ok_or("No such meeting.")?;
+    let (before, at, on) = (was.lines.len(), was.a, was.picks.iter().map(|p| p.code).collect::<Vec<_>>());
     let s = scene::answer(w, id, code)?;
+    // The boss's goals come one by one on the same answers (`Scene.a`).
+    let next = !s.done && (s.a != at || s.picks.iter().any(|p| !on.contains(&p.code)));
+    let theirs = next || s.kind == Kind::Compliance;
     if let Some(k) = w.folk.scenes.iter().position(|x| x.id == id) {
         let mut n = 0;
         w.folk.scenes[k].lines.retain(|l| {
             n += 1;
-            n <= before || l.by == 0
+            n <= before || l.by == 0 || (theirs && l.by != 1)
         });
     }
     if s.done {

@@ -30,7 +30,7 @@ use afm_engine::world::folk::persona::negotiate::{self, Played};
 use afm_engine::world::folk::persona::room::Room;
 use afm_engine::world::folk::persona::talk::dates::Dated;
 use afm_engine::world::folk::persona::talk::{self, Conversation, Parts, Said, channels, store};
-use afm_engine::world::folk::persona::terms::{Decision, Request as Ask, Valuing, Weighed};
+use afm_engine::world::folk::persona::terms::{Decision, Offer, Request as Ask, Valuing, Weighed};
 use afm_engine::world::folk::persona::{asks, coaching, crowd, deals, meetings, office};
 use afm_engine::world::folk::scene::{Kind, Scene};
 use serde_json::{Value, json};
@@ -168,6 +168,14 @@ impl Waits {
     pub fn holds(&self, ticket: u64) -> bool {
         self.map.get(&ticket).is_some_and(|w| w.items.iter().any(Option::is_some))
     }
+    /// The offer that waits on your confirm in a scene, the last one said.
+    pub fn offer_waiting(&self, scene: u32) -> Option<&Offer> {
+        self.map.values().rev().filter(|w| w.scene == scene).flat_map(|w| w.items.iter().rev().flatten()).find_map(
+            |c| {
+                if let Confirm::Offer(o) = c { Some(o) } else { None }
+            },
+        )
+    }
     /// What waits on your confirm in a scene, as the page draws it.
     pub fn pending(&self, scene: u32) -> Vec<Value> {
         self.map
@@ -232,7 +240,11 @@ pub fn say(g: &mut Game, id: u32, text: String) -> Reply {
     let (card, keys) =
         if group::is_group(s) { super::group::ear(w, s, &room, &p, &text) } else { cards::ear(w, s, &room, &p, &text) };
     let body = card.text(&format!("{} ({})", crate::views::date_text(w.today), w.today));
-    let req = ear::request(&body);
+    let req = match card.calls.is_empty() {
+        true => ear::request(&body),
+        false if card.careful => ear::request_careful(&body),
+        false => ear::request_waiting(&body),
+    };
     if let Some(f) = g.ai.browser_fake() {
         f.push(ear::EAR, Ok(stand_in(&card)));
     }
@@ -244,8 +256,9 @@ pub fn say(g: &mut Game, id: u32, text: String) -> Reply {
 /// The browser build's stand-in ear (`AFM_AI_FAKE=1`): a line with a
 /// question mark is a question about how he's doing, one that says
 /// "promise" a promise of a start by midseason, one that says "bench" a
-/// decision to bench him (it waits on your confirm); anything else touches
-/// nothing. It lets the page's marks and confirm cards be checked in the
+/// decision to bench him (it waits on your confirm), one that says "offer"
+/// a deal with its first number as millions a year and its second as years
+/// ("I'll offer 8 for 3"); anything else touches nothing. It lets the page's marks and confirm cards be checked in the
 /// browser with no key.
 pub(crate) fn stand_in(card: &super::EarCard) -> Value {
     let line = card.line.to_lowercase();
@@ -262,6 +275,16 @@ pub(crate) fn stand_in(card: &super::EarCard) -> Value {
     }
     if line.contains("bench") {
         acts.push(act("decision", "benched", "none", ""));
+    }
+    if line.contains("offer") {
+        let mut n = line.split(|c: char| !c.is_ascii_digit() && c != '.').filter_map(|x| x.parse::<f64>().ok());
+        let mut a = act("offer", "", "none", "");
+        a["words"] = json!(card.line);
+        a["gives"] = [("money", 1.0e6), ("years", 1.0)]
+            .iter()
+            .filter_map(|(k, by)| n.next().map(|x| json!({ "give": k, "number": x * by, "who": "" })))
+            .collect();
+        acts.push(a);
     }
     // A promise on a fact the game doesn't keep (custom promises lane PW2):
     // "Heard as" names what's missing.
@@ -294,7 +317,7 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
             Err(f) => return Step::off(&f),
         };
         let Some(v) = reply.json else { return Step::off(&Failure::BadReply("no reading".into())) };
-        let Some(er) = ear::reply(&v) else { return Step::off(&Failure::BadReply("no reading".into())) };
+        let Some(mut er) = ear::reply(&v) else { return Step::off(&Failure::BadReply("no reading".into())) };
         let Some(w) = g.world.as_mut() else { return Step::Done(tickets::off("No world is loaded.")) };
         let Some(s) = w.folk.scenes.iter().find(|s| s.id == id).cloned() else {
             return Step::Done(tickets::off("No such meeting."));
@@ -318,6 +341,7 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
             _ => negotiate::subject(w, played.facet),
         }
         .and_then(|pid| folk::person(w, pid));
+        super::actions::answer_only(&s, &mut er);
         let tags = ear::Tags::on(w, about);
         let reading = tags.resolve(&er, &keys);
         // A line the ear read as a goodbye doesn't close the talk by itself:
@@ -1065,8 +1089,16 @@ fn done(g: &mut Game, id: u32, out: Outcome) -> Value {
 mod tests;
 
 #[cfg(test)]
+#[path = "table_tests.rs"]
+mod table_tests;
+
+#[cfg(test)]
 #[path = "your_call_tests.rs"]
 mod your_call_tests;
+
+#[cfg(test)]
+#[path = "your_call_player_tests.rs"]
+mod your_call_player_tests;
 
 #[cfg(test)]
 #[path = "purpose_tests.rs"]
@@ -1095,6 +1127,10 @@ mod fact_tests;
 #[cfg(test)]
 #[path = "stay_tests.rs"]
 mod stay_tests;
+
+#[cfg(test)]
+#[path = "cut_tests.rs"]
+mod cut_tests;
 
 #[cfg(test)]
 #[path = "n7_tests.rs"]
@@ -1250,3 +1286,7 @@ mod repeat_tests;
 #[cfg(test)]
 #[path = "new_coach_tests.rs"]
 mod new_coach_tests;
+
+#[cfg(test)]
+#[path = "your_call_case_tests.rs"]
+mod your_call_case_tests;

@@ -431,6 +431,7 @@ pub fn ear(w: &World, s: &Scene, room: &Room, parts: &Parts, line: &str) -> (Ear
     // replies item 13).
     c.actions = super::actions::card_lines(w, &keys);
     c.calls = super::actions::call_lines(s);
+    c.careful = talk::your_call::careful(s);
     (c, keys)
 }
 
@@ -1305,7 +1306,9 @@ impl EarCard {
             }
         }
         if !self.calls.is_empty() {
-            out.push_str("The answers this meeting waits on from the coach (do meeting_call, value its tag):\n");
+            out.push_str(
+                "The answers this meeting waits on from the coach (meeting_answer is the one his line gives):\n",
+            );
             for x in &self.calls {
                 out.push_str(&format!("- {x}\n"));
             }
