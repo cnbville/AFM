@@ -2568,6 +2568,16 @@ pub(super) const IN_PADS: f64 = 0.94;
 /// stopped giving yards away NFL teams were 1.3 points a game short for it. A
 /// run of 40 yards still tops out at 9.9 yards a second (real 9.8).
 const PUSH_CARRY: (f64, f64) = (0.3, 0.8);
+/// The man a screen was thrown to, with nobody near him: he waits for his
+/// blockers and picks his way, so he picks up speed slower than a receiver
+/// caught alone, whom `PUSH_CARRY` is sized on. At 0.8 an NFL back ran 6.4
+/// yards a second one second after the catch (real 4.8) and 7.1 after two
+/// (4.9), a receiver 6.3 and 7.6 (4.8 and 4.3;
+/// `data/real-world/screen_timing.json`), and an FBS tight end's screen off a
+/// play fake went for 20 or more too often. At 0.6 one still gained 8.2 yards
+/// over eight leagues, 8.0 now. Slower the speeds come nearer still, but at
+/// 0.35 NFL backs gain a yard too little. 2026-12-31; proposed, not confirmed.
+const PUSH_SCREEN: f64 = 0.5;
 const PUSH_NEAR: f64 = 2.0;
 const PUSH_ROOM: f64 = 8.0;
 /// A kick returner's: the wall opens his lane, so he hits it harder.
@@ -3494,7 +3504,12 @@ impl<'a> Sim<'a> {
             .map(|a| a.pos.dist(at))
             .fold(f64::INFINITY, f64::min);
         let room = clamp((near - PUSH_NEAR) / (PUSH_ROOM - PUSH_NEAR), 0.0, 1.0);
-        let (close, free) = if kick { (PUSH_RETURN, PUSH_RETURN) } else { PUSH_CARRY };
+        let screen = self.convoy == Some(c) && self.caught > 0.0;
+        let (close, free) = match (kick, screen) {
+            (true, _) => (PUSH_RETURN, PUSH_RETURN),
+            (_, true) => (PUSH_CARRY.0, PUSH_SCREEN),
+            _ => PUSH_CARRY,
+        };
         for i in 0..self.agents.len() {
             let a = &self.agents[i];
             let push = if i == c {

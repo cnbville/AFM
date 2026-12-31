@@ -8861,7 +8861,7 @@ Every size is proposed, not confirmed.
 | All: nothing or less | 18 | 14 | 21 | 15 | 20 | 10 | 13 |
 | All: 20 or more | 5.4 | 6.0 | 4.7 | 7.7 | 5.8 | 17.7 | 13.5 |
 
-("Before" is with the open-field speed change of the same day, which had already taken about 2 yards off a college tight end's.) FCS screens sit within half a yard of FBS ones, a tight end's off a fake a yard longer. With the runner's last push (above), measured after this table, they gain about half a yard more. They are called as often as real ones: 3.3 of 100 NFL dropbacks to backs (real 3.3) and 0.95 to tight ends (1.05).
+("Before" is with the open-field speed change of the same day, which had already taken about 2 yards off a college tight end's.) FCS screens sit within half a yard of FBS ones, a tight end's off a fake a yard longer. What they gain since the runner's push grew is below ("The man on a screen picks his way"). They are called as often as real ones: 3.3 of 100 NFL dropbacks to backs (real 3.3) and 0.95 to tight ends (1.05).
 
 **Games** (12 leagues of 1,000 games a level, beside the open-field speed change's own baseline of the same day, `docs/engine-baseline.md`; on the same men the difference is sure to about 0.25 points):
 
@@ -8874,11 +8874,27 @@ Completions, sacks, interceptions and yards a carry did not move at the NFL and 
 
 **The tables.** What each call gains (`call_values.csv`) and the usual man's jobs (`job_mix.csv`) were measured again. A back's screen had read 8.2 yards there and reads 4.8 now, so how often staffs call each screen was set to the real share again (`calling.rs`, `screen_kind`). The roster table and the scheme fit were measured with the open-field speed.
 
+**The man on a screen picks his way** (2026-12-31, after both changes met on main). The runner's push with nobody near him (`PUSH_CARRY`, above) is sized on receivers caught alone, and screens are not in those catches. With it every screen gained half a yard to a yard again, and the test `screens` failed on the merged code: 8.04 of 100 college screens went for 20 or more (limit 8). A man on a screen has nobody near him either, but he waits for his blockers and picks his way. He pushes off at 0.5 of a sprint's there, not 0.8 (`PUSH_SCREEN`, proposed, not confirmed).
+
+| 2,560 games a level, seeds 33 and 57 | Real NFL | NFL with 0.8 | NFL now | FBS with 0.8 | FBS now |
+|---|---|---|---|---|---|
+| Back's speed 1 and 2 seconds after the catch, yards a second | 4.8, 4.9 | 6.4, 7.1 | 5.7, 6.5 | 6.0, 6.8 | 5.3, 6.2 |
+| Receiver's | 4.8, 4.3 | 6.3, 7.6 | 5.6, 6.9 | 5.9, 7.2 | 5.3, 6.6 |
+| Back, straight and off a fake, yards | 5.6, 7.4 | 6.2, 6.4 | 5.0, 5.8 | 6.6, 7.2 | 5.4, 6.1 |
+| Tight end | 5.6, 6.8 | 5.5, 6.7 | 5.1, 5.5 | 7.1, 8.4 | 5.7, 7.1 |
+| Receiver, bubble | 5.0, 5.5 | 5.9, 6.9 | 5.3, 6.2 | 6.2, 7.6 | 5.6, 7.3 |
+| Every screen | about 5.6 | 5.9 | 5.1 | 6.4 | 5.7 |
+
+Over eight FBS leagues (10,240 games) a tight end's screen gains 6.3 yards straight and 8.0 off a fake. Points a team game went from 23.4 to 23.1 in the NFL and from 24.5 to 24.1 in FBS on these two leagues. At 0.6 the college tight end's fake still gained 8.2 over eight leagues; at 0.35 the speeds come nearest, but an NFL back gains 4.4.
+
+What each call gains (`call_values.csv`) was measured again: a back's screen is worth 1.2 yards less there, a tight end's 0.9, a tunnel 0.6, and no other pass moved. `route_speed`'s line on a man caught alone had 125 moments in its 60 games and swung by 0.25; it plays 400 games now with the same limit (1.23 over 2,400 games, limit 1.4).
+
 **Left.**
 
 - Rushers still end too few screens. They run 2 to 3 yards deeper than real ones before they turn, and corners and safeties make the tackles instead.
-- A screen off a fake pays a back less than it should in the NFL (5.4 yards, real 7.4), and a college tight end a yard and a half more than an NFL one.
-- High school screens are still the longest: 9 yards to a back and 11 to 12 to a tight end. No open data says what real ones gain.
+- The man on a screen is still faster than a real one from the second second on, and he is brought down sooner: 1.4 to 2.1 seconds after the catch, real 2.5 to 3.1.
+- A screen off a fake pays a back less than it should in the NFL (5.8 yards, real 7.4), and a college tight end two yards more than an NFL one (8.0 over eight leagues).
+- High school screens are still the longest: 8 yards to a back and 11 to 12 to a tight end. No open data says what real ones gain.
 - Seen on the way, not from screens: defenders who expect a pass save half a yard on it, a yard when that was built ("Defenses answer a repeated pass"), so slant-flat on two dropbacks in three gains +0.21 EPA a call in the NFL and hardly wears out (+0.28 on its first call, +0.18 from the 21st on; 600 games). It was +0.09, down to +0.05, on 24 December. The test's limit went from 0.5 to 0.3 yards.
 
 **Test:** `crates/afm-tools-tests/tests/screens.rs`, which now also holds how many are caught for nothing and how many go for 20.
