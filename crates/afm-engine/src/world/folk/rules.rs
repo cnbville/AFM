@@ -608,10 +608,12 @@ fn ai_week(w: &mut World, d: Date) {
         teams.par_iter().with_min_len(16).flat_map_iter(|&t| team_week(world, t, d, seat, year)).collect();
     // Skipped lifts, all year round: the winter's and the summer's count as
     // much as the season's.
-    acts.extend(rule::reported(world, d).into_iter().filter(|x| Some(x.1) != seat).filter_map(|(i, t, _)| {
-        (!dismissed(world, world.people[i].player.id, d))
-            .then(|| (t, i, RuleKind::Lifts, ai_answer(world, t, i, RuleKind::Lifts, year)))
-    }));
+    acts.extend(
+        rule::reported(world, d)
+            .into_iter()
+            .filter(|x| Some(x.1) != seat && !dismissed(world, world.people[x.0].player.id, d))
+            .map(|(i, t, _)| (t, i, RuleKind::Lifts, ai_answer(world, t, i, RuleKind::Lifts, year))),
+    );
     for (t, i, kind, resp) in acts {
         let id = w.people[i].player.id;
         let level = t.level();
