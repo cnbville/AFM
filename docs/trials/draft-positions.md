@@ -28,22 +28,26 @@ After the second fix, receivers are 12.1% of what clubs draft for and corners 12
 | Before | 5.0 | 7.9 | 9.7 | 5.6 | 8.2 | 8.9 | 12.7 | 11.8 | 9.7 | 13.0 | 7.7 | 11.6 |
 | Real | 4.8 | 8.8 | 12.7 | 5.8 | 8.3 | 8.4 | 11.0 | 8.3 | 10.1 | 12.2 | 7.9 | |
 
-**Before and after, the same mornings.** The seed 421 world on draft morning of 2026 and 2027, each draft made four times on today's code (31 December) and four times with both changes. Picks in 100, against every real draft of 2000-2025:
+**Before and after, the same mornings.** Four draft mornings (seed 421 in 2026, 2027 and 2028, seed 431 in 2026), each draft made four times on today's code (31 December) and four times with both changes. Picks in 100, against every real draft of 2000-2025:
 
-| | QB | RB | WR | TE | OT | IOL | EDGE | DT | LB | CB | S | Summed gap |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Before | 4.3 | 8.4 | 10.5 | 5.4 | 10.5 | 10.0 | 10.5 | 8.1 | 11.1 | 11.5 | 8.0 | 14.0 |
-| After | 4.0 | 8.4 | 13.4 | 5.5 | 8.1 | 8.7 | 10.5 | 8.9 | 10.2 | 10.7 | 7.8 | 6.0 |
-| Real | 5.0 | 9.3 | 13.4 | 6.1 | 8.1 | 8.2 | 11.6 | 8.8 | 10.7 | 10.4 | 6.7 | |
+| | QB | RB | WR | TE | OT | IOL | EDGE | DT | LB | CB | S |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Before | 4.9 | 8.4 | 10.4 | 6.0 | 9.8 | 10.0 | 11.9 | 9.3 | 10.1 | 10.2 | 7.2 |
+| After | 4.3 | 7.6 | 12.6 | 5.5 | 7.7 | 8.9 | 11.3 | 9.9 | 10.5 | 10.4 | 7.7 |
+| Real | 5.0 | 9.3 | 13.4 | 6.1 | 8.1 | 8.2 | 11.6 | 8.8 | 10.7 | 10.4 | 6.7 |
 
-Which position stands too high on clubs' boards differs by class: tackles in these two, defensive tackles and edge rushers in the long runs. The cause is the same, and so is the fix.
+- **Receivers** went from 10.5 to 13.4, 9.8 to 13.4 and 10.6 to 10.2 (seed 421's first two classes, its third, seed 431's). The last one didn't move: one class of 257 swings by about two picks in 100 at a position on its own.
+- **The summed gap to real** went from 14.0 to 6.0 points on seed 421's first two classes, 15.4 to 11.4 on its third and 14.0 to 13.8 on seed 431's.
+- **Which position stood too high differs by class**: tackles in seed 421's first two, edge rushers and defensive tackles in the others and in the long runs. That is what a club's own grades on the services' line do.
+- **What clubs draft for** is at real in both worlds: receivers 10.3 to 10.5 before and 12.1 to 12.8 after (real 12.8), corners 12.1 to 14.6 before and 11.6 to 12.3 after (11.4).
 
-**By round** the summed gap went from 31.1 to 16.8 in round one (receivers 4.7 to 12.5 of 100, real 13.4; tackles 19.1 to 11.3, real 12.1), 39.2 to 28.6 in round two and 16.4 to 12.9 in rounds four to seven. Round three went from 26.1 to 32.8. One round of two classes is 64 picks, so a single round's number is mostly the class.
+The long run hasn't been played again on the new code. The four classes are the evidence.
 
 ## Tried and left out
 
 - **A higher draft price for receivers.** Round one looked as if it priced them too low. With both causes fixed, today's price gives 12.5 of 100 in round one (real 13.4). At .124 it gives 17.2 and at .136 20.3, so the price stays.
 - **Coaches' calls, position value and need.** Each was switched off on the same mornings. None moved the shares by much.
+- **Empty backup places in the late rounds.** The late rounds' need reads an empty backup place as the biggest hole there is, as the demand did. Reading it by the free agent who would fill it changed no round by more than 0.3 of 100 on the four mornings, so it was left out.
 
 ## Open development
 
@@ -51,6 +55,7 @@ Those careers draft on their own grade and prices, so neither cause is in them a
 
 ## What's left
 
-- Receivers in Open development careers (above).
-- Edge rushers in round one: 21.9 of 100 after (18.4 before, real 16.8), on two classes.
-- Corners without a club in April while clubs keep eight receivers: that is the spring market's.
+- **Edge rushers in round one**: 23 of 100 picks after, 20 before (real 17), on four classes. Without what a position is worth on draft day they are 14, so that price, set from real first rounds before each club had its own line, now lifts them too far. Four classes are too few to size it on.
+- **Receivers in Open development careers** (above).
+- **Tackles in rounds one and two**: round one takes 9.6 of 100 (real 12.1), round two 14.5 (real 8.2).
+- **Corners without a club in April** while clubs keep eight receivers: that is the spring market's.
