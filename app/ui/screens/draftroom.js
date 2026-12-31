@@ -177,7 +177,7 @@ async function drFileCard(c, dr, w, tab) {
     const m = f && f.medical;
     // Who he is without the ball and in the week, known or not.
     const own = f && f.nature ? f.nature.map((l) => `<p class="dr-note"><b>${esc(l.title)}:</b> ${l.said ? esc(l.said) : `<span class="dr-dim">Not known yet.</span>`}</p>`).join("") : "";
-    const worries = f && f.character ? f.character.filter((x) => x.word !== "Not read yet" && x.good === false) : [];
+    const worries = f && f.character ? f.character.filter((x) => x.worry) : [];
     const lists = f && f.board && f.board.lists ? f.board.lists : [];
     body = `<div class="dr-med"><div class="dr-kv"><span>Medical</span><b class="${m && m.grade >= 1 ? "warn" : ""}">${m ? esc(m.words) : "No read"}</b></div><p class="dr-note">${m ? (m.notes && m.notes.length ? m.notes.map(esc).join(" ") : "Clean: nothing on file.") + (m.examined ? "" : " Records only: your doctors haven't examined him.") : "Your doctors have nothing on him."}</p></div>
       <div class="dr-med"><div class="dr-kv"><span>Character</span><b class="${c.character === "Concern" ? "warn" : ""}">${esc(c.character || "Not read yet")}</b></div>${own}${worries.length ? `<span class="dr-dim">What your staff noticed</span>` + worries.slice(0, 3).map((x) => `<p class="dr-note"><b>${esc(x.name)}: ${esc(x.word)}.</b> ${esc(x.note || "")}</p>`).join("") : ""}</div>

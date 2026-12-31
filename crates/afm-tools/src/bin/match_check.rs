@@ -3244,14 +3244,14 @@ fn main() {
     if let Ok(f) = std::env::var("AFM_PLAYLOG") {
         use std::fmt::Write as _;
         let mut out = String::from(
-            "game,home,away,q,clock,off,down,yl,kind,yards,td,to,sf,sh,sa,togo,fd,cmp,int,fum,air,yac,thrown_away,nullified,kick_good,touchback,dist,ret,blitz,man,hit,press,ttt,scr,rushers,pa,call,box,bc,dcall,pers,oob,dur,drop,pbu,sep,fc,blk,pens\n",
+            "game,home,away,q,clock,off,down,yl,kind,yards,td,to,sf,sh,sa,togo,fd,cmp,int,fum,air,yac,thrown_away,nullified,kick_good,touchback,dist,ret,blitz,man,hit,press,ttt,scr,rushers,pa,call,box,bc,dcall,pers,oob,dur,drop,pbu,sep,fc,blk,pens,route\n",
         );
         for (g, r) in results.iter().enumerate() {
             let (h, a) = pair(g);
             for pl in &r.stats.plays {
                 let _ = writeln!(
                     out,
-                    "{g},{h},{a},{},{:.0},{},{},{:.0},{:?},{:.0},{},{},{},{},{},{:.1},{},{},{},{},{:.1},{:.1},{},{},{},{},{:.1},{:.1},{},{},{},{},{:.2},{},{},{},{},{},{:.1},{},{},{},{},{},{},{:.1},{},{},{}",
+                    "{g},{h},{a},{},{:.0},{},{},{:.0},{:?},{:.0},{},{},{},{},{},{:.1},{},{},{},{},{:.1},{:.1},{},{},{},{},{:.1},{:.1},{},{},{},{},{:.2},{},{},{},{},{},{:.1},{},{},{},{},{},{},{:.1},{},{},{},{}",
                     pl.quarter,
                     pl.clock,
                     pl.offense,
@@ -3297,7 +3297,8 @@ fn main() {
                     pl.separation,
                     pl.fair_catch as u8,
                     pl.blocked as u8,
-                    pl.penalties.iter().filter(|p| p.4).count()
+                    pl.penalties.iter().filter(|p| p.4).count(),
+                    pl.route
                 );
             }
         }

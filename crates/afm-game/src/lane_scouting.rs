@@ -658,6 +658,7 @@ pub fn scout_file(w: &World, id: u32) -> Reply {
                         "name": file::TRAIT_NAMES[k],
                         "word": lines::trait_word(k, t.centre),
                         "good": if file::trait_good_high(k) { t.centre >= 11.0 } else { t.centre <= 9.0 },
+                        "worry": file::worry_depth(k, t.centre).is_some(),
                         "sure": file::sure_words(t.sd * 1.6),
                         "note": lines::trait_note(k, t.centre, shade, key, id as u64),
                         "source": src,

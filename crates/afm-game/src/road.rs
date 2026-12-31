@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use afm_engine::world::scouting::yours;
-use afm_engine::world::{Person, Stage, World};
+use afm_engine::world::{DayKey, Person, RecordsKey, Stage, World};
 
 use crate::lane_squadboards::{growth_at, growth_table, tier_of};
 use crate::reads::{self, Judging};
@@ -53,20 +53,41 @@ impl Road {
     }
 }
 
-/// The world's gap fit, kept for the season.
-fn fit(w: &World) -> Arc<HashMap<(u32, u8), [f64; 2]>> {
-    type G = Arc<HashMap<(u32, u8), [f64; 2]>>;
-    static CACHE: Mutex<Option<((u32, i32), G)>> = Mutex::new(None);
-    let key = (w.options.seed, w.year);
-    let mut g = CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((k, v)) = g.as_ref()
-        && *k == key
-    {
-        return v.clone();
+/// A world-wide fit read off the players' season records, kept for the
+/// screens. The records are looked at once a day (`World::moment`); the fit
+/// is worked out again only when they have moved (`World::records_key`): a
+/// year's growth has landed, you edited someone, or another world is open.
+/// Kept by seed and year, it showed the numbers of before fall camp for the
+/// rest of the year, and one career's numbers in another on the same world.
+pub(crate) struct Fit<T>(Mutex<Option<(DayKey, RecordsKey, Arc<T>)>>);
+
+impl<T> Fit<T> {
+    pub(crate) const fn new() -> Fit<T> {
+        Fit(Mutex::new(None))
     }
-    let v = Arc::new(yours::gap_fit(w));
-    *g = Some((key, v.clone()));
-    v
+
+    pub(crate) fn get(&self, w: &World, make: impl FnOnce(&World) -> T) -> Arc<T> {
+        let today = w.moment();
+        let mut g = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((day, _, v)) = g.as_ref()
+            && *day == today
+        {
+            return v.clone();
+        }
+        let records = w.records_key();
+        let v = match g.take() {
+            Some((_, was, v)) if was == records => v,
+            _ => Arc::new(make(w)),
+        };
+        *g = Some((today, records, v.clone()));
+        v
+    }
+}
+
+/// The world's gap fit (`Fit`).
+fn fit(w: &World) -> Arc<HashMap<(u32, u8), [f64; 2]>> {
+    static CACHE: Fit<HashMap<(u32, u8), [f64; 2]>> = Fit::new();
+    CACHE.get(w, yours::gap_fit)
 }
 
 /// His coming seasons: the season, his age then and the level he'd be at
@@ -178,4 +199,26 @@ pub fn mids(w: &World, now: f64, ceiling: f64, seasons: &[(i32, u32, u8)]) -> Ve
             p50
         })
         .collect()
+}
+
+#[cfg(test)]
+mod kept_tests {
+    use super::*;
+    use afm_engine::world::WorldOptions;
+
+    #[test]
+    fn a_kept_fit_is_this_worlds_and_moves_with_its_records() {
+        let world = || World::empty(WorldOptions { seed: 7, scale: 0.001, history_years: 0, ..Default::default() });
+        let (mut a, b) = (world(), world());
+        static CACHE: Fit<u32> = Fit::new();
+        assert_eq!(*CACHE.get(&a, |_| 1), 1);
+        a.today = a.today.add(1);
+        // A later day with the same records keeps the fit.
+        assert_eq!(*CACHE.get(&a, |_| 2), 1);
+        // Another world on the same seed and day never reads it.
+        assert_eq!(*CACHE.get(&b, |_| 3), 3);
+        // Your edit moves the records.
+        a.people_edited += 1;
+        assert_eq!(*CACHE.get(&a, |_| 4), 4);
+    }
 }
