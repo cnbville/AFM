@@ -155,8 +155,9 @@ fn only_grown_years_count() {
 #[test]
 fn a_late_injury_is_no_lost_season() {
     let mut p = at(Position::WR, 1, "lasting-late").remove(0);
-    let mut row = p.history.last().unwrap().clone();
-    row.level = Level::NFL;
+    let ctx = SeasonContext::new(Level::NFL, 12.0, PlayingTime::Starter);
+    develop_season(&mut p, &ctx, &mut Rng::new("lasting-late-year"));
+    let mut row = p.history.pop().unwrap();
     p.history.clear();
     row.events.add(DevelopmentEvent::MajorInjury);
     row.games_missed = 3;
