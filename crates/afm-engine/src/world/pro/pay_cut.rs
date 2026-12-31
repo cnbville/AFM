@@ -85,6 +85,20 @@ pub struct Read {
     pub no: Option<No>,
 }
 
+/// How far the least honest agent talks his man up when he says what another
+/// club would pay: the market's own bluff is 8% at the usual honesty
+/// (`market::bluff`), which this gives at 0.7.
+pub const TALK_UP: f64 = 0.25;
+
+/// The number his side names for what another club would pay, `bids` being
+/// what the market really would: talked up as far as his agent's honesty
+/// lets him (a man without one, as the usual agent).
+pub fn quoted(w: &World, i: usize, bids: f64) -> f64 {
+    let agent = w.people[i].pro.as_ref().and_then(|c| c.agent);
+    let honesty = agent.map_or(0.7, |a| w.market.agents[a].honesty);
+    round(bids * (1.0 + TALK_UP * (1.0 - honesty)))
+}
+
 /// What another club would pay him for the rest of this season if he were
 /// free today, by the clubs' own bids (`market::agent_read`).
 fn elsewhere(w: &World, i: usize, t: usize) -> f64 {

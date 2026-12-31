@@ -250,7 +250,8 @@ pub fn pro_words(w: &World, i: usize, o: &Offer) -> Vec<String> {
             money_words(x)
         ),
         Answer::No(No::Market(x)) => {
-            format!("\"No. If you let him go, somebody pays him around {} for the year.\"", money_words(x))
+            let x = money_words(pro::quoted(w, i, x));
+            format!("\"No. If you let him go, somebody pays him around {x} for the year.\"")
         }
         Answer::No(No::NoThreat) => {
             "\"No. Letting him go would save you next to nothing, so why would he take less?\"".into()
