@@ -919,14 +919,10 @@ pub(crate) fn summer_ids(w: &World) -> impl Iterator<Item = u32> {
 pub(crate) fn signs_up(w: &World, i: usize, d: Date) -> bool {
     let p = &w.people[i];
     let word = w.training.words.iter().find(|x| x.id == p.player.id && x.on == On::Summer && x.end.is_none());
-    let Some(x) = word.filter(|_| !barred(p)) else { return false };
+    let Some(x) = word.filter(|_| !classes::summer::barred(p)) else { return false };
     let goes = lives_up(w, p, x, d);
     let key = w.options.seed as u64 ^ (d.0 as u64) << 20 ^ 0x51_6E5;
     key_uniform(key, u64::from(x.id)) >= (1.0 - goes) * (1.0 - goes)
-}
-
-fn barred(p: &Person) -> bool {
-    p.cal.term.is_some_and(|t| t.short & grades::SHORT_SUSPENDED != 0)
 }
 
 /// He has to be at study hall this term.
@@ -1094,7 +1090,7 @@ fn summer_week(w: &mut World, k: usize, i: usize, d: Date) {
     }
     let g = p.cal.going.filter(|g| g.monday == from && g.kind == grades::TermKind::Summer);
     let signed = g.filter(|g| g.sessions & (1 << s) != 0);
-    let due = if barred(p) { 0 } else { 5 };
+    let due = if classes::summer::barred(p) { 0 } else { 5 };
     let done = signed.map_or(0, |g| 5 - g.class[0].count_ones() as u8);
     let [first, next] = [s, s + 1].map(|s| summers::session(w, p, from.year(), s).0);
     let x = &mut w.training.words[k];

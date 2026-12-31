@@ -190,8 +190,14 @@ function scFileSummary(f) {
   const hints = s.hints.length
     ? s.hints.map((h) => `<div class="sc-hint"><span class="st-pill">Hint</span><p>${esc(h.text)}</p>${h.by ? `<small>Found by ${esc(h.by)}</small>` : ""}</div>`).join("")
     : scEmpty("Nobody on your staff has picked anything up yet. Hints come from good evaluators, and any could be wrong.");
-  const comp = s.comparison
-    ? `<button class="st-row sc-comp" data-go="player" data-id="${s.comparison.id}"><span class="st-row-thumb sc-thumb">${esc(initials(s.comparison.name))}</span><span><b>${esc(s.comparison.name)}</b><small>${esc(s.comparison.where)}</small></span><span class="st-row-col">From your world's history</span></button><small class="sc-dim">Matched on body and style, never on potential.</small>`
+  // A man gone from the world has no page: his card is not a link.
+  const cp = s.comparison;
+  const who = cp ? `<span class="st-row-thumb sc-thumb">${esc(initials(cp.name))}</span><span><b>${esc(cp.name)}</b><small>${esc(cp.where)}</small></span>` : "";
+  const card = cp && cp.id != null
+    ? `<button class="st-row sc-comp" data-go="player" data-id="${cp.id}">${who}</button>`
+    : `<div class="st-row sc-comp sc-gone">${who}</div>`;
+  const comp = cp
+    ? `${card}<small class="sc-dim">From your world's history, matched on body and style, never on potential.</small>`
     : scEmpty("Nobody in your world's history plays quite like him yet.");
   const b = f.board || {};
   const reads = [

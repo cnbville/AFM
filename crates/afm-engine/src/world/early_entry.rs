@@ -71,7 +71,8 @@ pub(crate) enum Why {
     /// service or his schooling's cost, and only a graduate is
     /// commissioned and can play on the reserve route.
     Service,
-    // From here on only in Open development careers (`open`).
+    // From here on only in Open development careers (`open`), but for his
+    // coach's word.
     /// Sure he will go higher than they tell him.
     Sure,
     /// Wanting the league's money now.
@@ -99,56 +100,40 @@ impl Why {
         .get(c.checked_sub(1)? as usize)
         .copied()
     }
-    /// The reason as the end of a sentence about him.
-    pub(crate) fn text(self) -> &'static str {
-        match self {
-            Why::Slot => "where he was told he'd be picked",
-            Why::Age => "his age and the clock to a second contract",
-            Why::Degree => "his degree done",
-            Why::Family => "his family's need for the money",
-            Why::Coach => "the head coaching change",
-            Why::Position => "how short careers at his position run",
-            Why::Drive => "his own drive to get to the league",
-            Why::Nil => "the NIL money he would give up",
-            Why::Young => "how much better another year could make him",
-            Why::Loyal => "his ties to the program",
-            Why::Service => "what he owes the academy",
-            Why::Sure => "how sure he is he'll go higher than they say",
-            Why::Money => "the money waiting for him in the league",
-            Why::School => "the degree he wants to finish",
-            Why::Season => "the season his team just had",
-            Why::Hurt => "the season an injury took from him",
-            Why::Word => "what his head coach told him",
-        }
-    }
 }
 
-/// His lean: the chance he goes, and the part that weighed most.
+/// His lean: the chance he goes, and what weighs most on each side.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Lean {
     pub chance: f64,
-    pub why: Why,
-    /// In an Open development career, what weighs most on each side: going,
-    /// staying.
-    sides: Option<(Why, Why)>,
+    pub go: Why,
+    pub stay: Why,
 }
 
 impl Lean {
-    /// What weighed most in the choice he made.
+    /// From the log-odds of going and the parts that are his own.
+    fn of(odds: f64, parts: &[(f64, Why)]) -> Lean {
+        let top = |sign: f64| {
+            parts.iter().filter(|x| x.0 * sign > 0.0).max_by(|a, b| (a.0 * sign).same_cmp(&(b.0 * sign))).map(|x| x.1)
+        };
+        Lean {
+            chance: clamp(1.0 / (1.0 + (-odds).same_exp()), 0.0, 0.97),
+            go: top(1.0).unwrap_or(Why::Slot),
+            stay: top(-1.0).unwrap_or(Why::Slot),
+        }
+    }
+    /// What weighed most in the choice he made, whichever way he leaned: a
+    /// man who goes against his odds has a reason for that too.
     pub(crate) fn why_he(&self, goes: bool) -> Why {
-        self.sides.map_or(self.why, |(go, stay)| if goes { go } else { stay })
+        if goes { self.go } else { self.stay }
     }
 }
 
 /// What weighed most in the choice he made, in words, for the man himself
 /// (`you`) or about him; none before he has weighed it.
 pub(crate) fn reason(w: &World, i: usize, you: bool) -> Option<String> {
-    let p = &w.people[i];
-    let why = Why::from_code(p.cal.declare_why?)?;
-    if w.open_development() {
-        return Some(open::words(why, p.cal.declare_plan?, you));
-    }
-    Some(why.text().to_string())
+    let cal = &w.people[i].cal;
+    Some(open::words(Why::from_code(cal.declare_why?)?, cal.declare_plan?, you))
 }
 
 /// Whether he chose to go, and the key of what weighed most, for the lines
@@ -279,13 +264,6 @@ fn parts(f: &Facts) -> Vec<(f64, Why)> {
     if f.nil > 0.0 {
         parts.push((-NIL_MOST * f.nil / (f.nil + NIL_HALF), Why::Nil));
     }
-    // The rookie scale (2011 CBA): a slotted four-year deal makes the
-    // second contract the prize, and its clock starts on draft day. Real
-    // underclass entrants went from about 40-55 a year before it to about
-    // 95-115 in 2016-2021. A first-rounder went anyway.
-    if f.round >= 1.5 {
-        parts.push((1.5 * f.scale, Why::Age));
-    }
     // His position: backs wear out young; a quarterback needs reps;
     // specialists are rarely drafted.
     let pos = match f.pos {
@@ -320,29 +298,52 @@ fn choice(w: &World, p: &Person, round: f64, draft_year: i32) -> Lean {
     // who leaves owes enlisted service or his schooling's cost, and only a
     // graduate is commissioned and may take the reserve route.
     if p.college.is_some_and(|c| super::ncaa::service_academy(&w.programs[c])) {
-        return Lean { chance: 0.0, why: Why::Service, sides: None };
+        return Lean { chance: 0.0, go: Why::Service, stay: Why::Service };
     }
     let f = facts(w, p, round, draft_year);
-    if w.open_development() {
-        let x = open::weigh(&f, &open::man(w, p));
-        let why = if x.chance >= 0.5 { x.go } else { x.stay };
-        return Lean { chance: x.chance, why, sides: Some((x.go, x.stay)) };
-    }
-    weigh(&f)
+    if w.open_development() { open::weigh(&f, &open::man(w, p)) } else { weigh(&f) }
+}
+
+/// The rookie scale (2011 CBA): a slotted four-year deal makes the second
+/// contract the prize, and its clock starts on draft day. Real underclass
+/// entrants went from about 40-55 a year before it to about 95-115 in
+/// 2016-2021. A first-rounder went anyway. It pulls everybody alike, so it
+/// is nobody's own reason.
+fn clock(f: &Facts) -> f64 {
+    if f.round >= 1.5 { 1.5 * f.scale } else { 0.0 }
 }
 
 /// His lean from what he weighs.
 fn weigh(f: &Facts) -> Lean {
     let parts = parts(f);
-    let logit = by_round(3.5) + parts.iter().map(|x| x.0).sum::<f64>();
-    let chance = clamp(1.0 / (1.0 + (-logit).same_exp()), 0.0, 0.97);
-    let going = chance >= 0.5;
-    let why = parts
-        .iter()
-        .filter(|x| if going { x.0 > 0.0 } else { x.0 < 0.0 })
-        .max_by(|a, b| a.0.abs().same_cmp(&b.0.abs()))
-        .map_or(Why::Slot, |x| x.1);
-    Lean { chance, why, sides: None }
+    Lean::of(by_round(3.5) + clock(f) + parts.iter().map(|x| x.0).sum::<f64>(), &parts)
+}
+
+/// Where the men of a list, best first, would go in the draft: each one's
+/// place on the draft's scale (1.0 the top pick, 8.0 just past the last)
+/// among the men who will be in it, and the chance he is. Most good juniors
+/// ahead of him go back to school, so a man's place in the draft is far
+/// better than his place on the list of everyone who could come out; told
+/// the second, too many good juniors stayed (2026-12-30, Open development
+/// careers first, then every career).
+pub(crate) fn places(w: &World, list: impl Iterator<Item = usize>, draft_year: i32, slots: f64) -> Vec<(f64, f64)> {
+    let mut ahead = 0.0;
+    list.map(|i| {
+        let p = &w.people[i];
+        let place = 1.0 + 7.0 * ahead / slots;
+        let sure = p.stage == super::Stage::Declared || super::recruiting::exhausted(p, &w.programs, draft_year);
+        let chance = if sure { 1.0 } else { choice(w, p, place, draft_year).chance };
+        ahead += chance;
+        (place, chance)
+    })
+    .collect()
+}
+
+/// The round a place on the draft's scale ([`places`]) stands for, among
+/// `slots` picks; 8 past the last.
+pub(crate) fn round_of(place: f64, slots: usize) -> u32 {
+    let ahead = ((place - 1.0) / 7.0 * slots as f64).round() as usize;
+    if ahead < slots { crate::career::draft_round(ahead as u32 + 1, slots as u32) } else { 8 }
 }
 
 /// Trial tooling: `AFM_ENTRY_DUMP=file` appends every lean's facts, one
@@ -387,7 +388,7 @@ pub fn rows(w: &World) -> Vec<String> {
         .filter_map(|i| w.people[i].cal.draft_read.map(|r| (i, r)))
         .collect();
     men.sort_by(|a, b| b.1.score.same_cmp(&a.1.score).then(a.0.cmp(&b.0)));
-    let places = open::places(w, men.iter().map(|m| m.0), draft_year, slots);
+    let places = places(w, men.iter().map(|m| m.0), draft_year, slots);
     men.into_iter()
         .zip(places)
         .enumerate()
@@ -529,8 +530,73 @@ mod tests {
     }
 
     #[test]
+    fn his_reason_is_for_the_choice_he_made() {
+        // Paid three times his slot, he most likely stays; the one in twenty
+        // like him who goes doesn't go for the pay he gives up.
+        let f = Facts { nil: 3.0, ambition: 0.4, ..junior(8.0) };
+        let x = weigh(&f);
+        assert!(x.chance < 0.1, "{x:?}");
+        assert_eq!((x.why_he(true), x.why_he(false)), (Why::Drive, Why::Slot));
+        let paid = weigh(&Facts { nil: 3.0, ambition: 0.4, ..junior(4.0) });
+        assert_eq!((paid.why_he(true), paid.why_he(false)), (Why::Drive, Why::Nil));
+        // A likely first-rounder who stays all the same: his ties, not the
+        // slot he turns down.
+        let star = weigh(&Facts { loyalty: 0.6, ..junior(1.2) });
+        assert!(star.chance > 0.8, "{star:?}");
+        assert_eq!((star.why_he(true), star.why_he(false)), (Why::Slot, Why::Loyal));
+        // The second contract's clock pulls everybody alike: it moves his
+        // odds and is never what he names.
+        let before = weigh(&Facts { scale: 0.0, ..f });
+        assert!(x.chance > before.chance);
+        assert_eq!(x.go, before.go);
+    }
+
+    #[test]
+    fn the_round_he_hears_counts_the_men_who_will_be_there() {
+        use crate::world::{Stage, recruiting};
+        for open in [false, true] {
+            let mut w = crate::tests::legacy::seat("college");
+            if open {
+                w.start_open_development();
+            }
+            recruiting::draft_reads(&mut w);
+            let draft_year = w.year + 1;
+            let slots = recruiting::read_slots(&w);
+            let mut men: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].cal.draft_read.is_some()).collect();
+            let score = |i: usize| w.people[i].cal.draft_read.unwrap().score;
+            men.sort_by(|&a, &b| score(b).same_cmp(&score(a)).then(a.cmp(&b)));
+            let left = |i: usize| !recruiting::exhausted(&w.people[i], &w.programs, draft_year);
+            assert!(men.iter().any(|&i| left(i)) && men.iter().any(|&i| !left(i)), "{}", men.len());
+            let places = places(&w, men.iter().copied(), draft_year, slots as f64);
+            let mut ahead = 0.0;
+            for (&i, &(place, there)) in men.iter().zip(&places) {
+                assert!((place - (1.0 + 7.0 * ahead / slots as f64)).abs() < 1e-9);
+                assert!(left(i) || there == 1.0);
+                ahead += there;
+                // He is told that round, and his reason is his own side's.
+                let p = &w.people[i];
+                assert_eq!(p.cal.draft_read.unwrap().round, round_of(place, slots));
+                if left(i) {
+                    let x = choice(&w, p, place, draft_year);
+                    let goes = p.cal.declare_plan.unwrap();
+                    assert_eq!(p.cal.declare_why, Some(x.why_he(goes).code()));
+                }
+            }
+            assert!(ahead < men.len() as f64, "nobody is expected back");
+            // Once everybody left on the list is in, each counts whole.
+            for &i in &men {
+                w.people[i].stage = Stage::Declared;
+            }
+            let set = super::places(&w, men.iter().copied(), draft_year, slots as f64);
+            for (k, x) in set.iter().enumerate() {
+                assert!((x.0 - (1.0 + 7.0 * k as f64 / slots as f64)).abs() < 1e-9);
+            }
+        }
+    }
+
+    #[test]
     fn reasons_round_trip() {
-        for c in 1..=10u8 {
+        for c in 1..=17u8 {
             assert_eq!(Why::from_code(c).unwrap().code(), c);
         }
         assert!(Why::from_code(0).is_none());

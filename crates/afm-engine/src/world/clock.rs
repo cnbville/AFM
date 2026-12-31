@@ -457,6 +457,9 @@ fn run_step(w: &mut World, t: u16) {
     timed("nfl", || nfl_year::step(w, d, t));
     super::front_office::finder::step(w, d, t);
     timed("people", || super::folk::step(w, d, t));
+    // What this step put on your calendar while you're out goes to your
+    // acting head coach.
+    super::folk::scene::cover(w);
     // News written in this step comes out at its moment.
     for n in w.news.iter_mut().rev() {
         if n.date.is_some() {
@@ -666,6 +669,8 @@ fn office(w: &mut World, d: Date, y: &YearDates) {
         recruiting::enroll(w, false);
         // The freshmen are on campus: the entrants still shopping see them.
         recruiting::refresh_market(w);
+        // Summer school opened this morning: the new men choose too.
+        super::classes::enrolled(w, d);
     }
     // A senior in a state whose school year ends after that Monday (New
     // York, late June) comes the day after his last day of school, and
