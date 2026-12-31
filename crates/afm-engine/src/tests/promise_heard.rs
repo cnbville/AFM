@@ -174,6 +174,6 @@ fn the_missing_facts_are_counted_and_kept_with_your_save() {
     assert_eq!(w.folk.missing_facts.len(), heard::MISSING_MAX);
     assert!(heard::missing(&w).iter().any(|x| x.label == "his jersey number"), "the most said stays");
     let bytes = rmp_serde::to_vec_named(&w.folk).unwrap();
-    let back: crate::world::folk::Folk = rmp_serde::from_slice(&bytes).unwrap();
+    let back: crate::world::folk::Folk = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back.missing_facts, w.folk.missing_facts);
 }

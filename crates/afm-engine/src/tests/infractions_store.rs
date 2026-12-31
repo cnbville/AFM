@@ -446,10 +446,10 @@ fn an_older_file_moves_into_the_store() {
     assert!(!w.infractions.open.contains(&leak) || w.infractions.cases[leak as usize].ruled, "ruled or closed");
     // Nothing old is written again, and the store round-trips.
     let bytes = rmp_serde::to_vec_named(&w.programs[j].era).unwrap();
-    let back: ncaa::ProgramEra = rmp_serde::from_slice(&bytes).unwrap();
+    let back: ncaa::ProgramEra = crate::save::from_bytes(&bytes).unwrap();
     assert!(back.old_paid.is_empty() && back.old_cases.is_empty());
     let bytes = rmp_serde::to_vec_named(&w.infractions).unwrap();
-    assert_eq!(rmp_serde::from_slice::<inf::Infractions>(&bytes).unwrap(), w.infractions);
+    assert_eq!(crate::save::from_bytes::<inf::Infractions>(&bytes).unwrap(), w.infractions);
 }
 
 /// The acts nothing can reach are let go each New Year (`inf::store`): the

@@ -515,7 +515,7 @@ fn the_new_store_saves_and_an_old_file_loads_empty() {
     news::deliver(&mut w, prog, d.add(5));
     finds::on_offer(&mut w, prog, kids[0], d);
     let bytes = rmp_serde::to_vec_named(&w.ground).unwrap();
-    let back: crate::world::ground::Ground = rmp_serde::from_slice(&bytes).unwrap();
+    let back: crate::world::ground::Ground = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back.news.len(), w.ground.news.len());
     assert_eq!(back.leads.len(), w.ground.leads.len());
     assert_eq!(back.finds.len(), 1);

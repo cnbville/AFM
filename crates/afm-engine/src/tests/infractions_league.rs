@@ -407,7 +407,7 @@ fn an_older_file_s_leads_stay_and_its_leak_moves_on() {
     assert_eq!(steps(&w, c).stage, Stage::Investigation);
     ruled(&mut w, c);
     let bytes = rmp_serde::to_vec_named(&w.infractions).unwrap();
-    assert_eq!(rmp_serde::from_slice::<inf::Infractions>(&bytes).unwrap(), w.infractions);
+    assert_eq!(crate::save::from_bytes::<inf::Infractions>(&bytes).unwrap(), w.infractions);
 }
 
 /// The league's rules and a club's acts read as words a player sees: no
