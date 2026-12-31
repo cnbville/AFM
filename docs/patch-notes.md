@@ -8,6 +8,28 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1518 (31 Dec, shipped): make high school summer school count (PR #1783), ask for a pay cut from the contract menus (PR #1794), your coach, your way: ten attributes and the Headhunter (PR #1760)
+**TLDR:** 3 changes ship together. Summer school now counts for high school players and recruits. Get a boy with a failed class to go, and it can clear him for the fall or for college. You can now ask a player to take a pay cut straight from his contract menus. You see what it frees before you ask. Plus 1 more below.
+- Make high school summer school count (PR #1783): Summer school now counts for high school players and recruits. Get a boy with a failed class to go, and it can clear him for the fall or for college.
+- A high school player who gives you his word goes to his state's own summer school, or skips it, by who he is. (PR #1783)
+- He makes up the class he failed first. A pass lifts his GPA and can clear him to play in the fall where his state allows it. (PR #1783)
+- A class he lost credit for by missing too much can be won back there too. (PR #1783)
+- You can ask a recruit too. His counselor tells your staff how he goes. (PR #1783)
+- A signee who is one core course short takes it at home after graduation and joins you once he passes. (PR #1783)
+- His School tab shows the class, the days he missed and his mark. (PR #1783)
+- Ask for a pay cut from the contract menus (PR #1794): You can now ask a player to take a pay cut straight from his contract menus. You see what it frees before you ask.
+- Pick the new number and watch your cap room change. (PR #1794)
+- Say yes to the confirm and his answer comes back at once. (PR #1794)
+- If he names his own number, one press asks him at that figure. (PR #1794)
+- College coaches see how much NIL money the cut frees. (PR #1794)
+- Your coach, your way: ten attributes and the Headhunter (PR #1760): Your coach has ten attributes that each do one clear thing, and they grow from what you do yourself. Start as the Headhunter and win players away from bigger names.
+- Ten attributes for every coach in the world, from Evaluation to Discipline. One more point is something you can feel, such as a read one point closer or trust half a week sooner. (PR #1760)
+- First Call: good players want to play for you before you have called them, and every week some of them call you. (PR #1760)
+- Not Signed Yet: a yes to somebody else doesn't stop you until he has signed. (PR #1760)
+- Coach development, a new page under Your career: where you started, where you are today and what to do next to get better. (PR #1760)
+- Playing a career already? Your coach carries over, and you can pick the archetype once. (PR #1760)
+- Look at: a recruit with a low core GPA. Call him in spring and ask him to go to summer school. (PR #1783) a veteran's Contract talks screen, then "Ask for a pay cut". (PR #1794) Your career, then Coach development. (PR #1760)
+
 ## 0.2.1515 (31 Dec, shipped): college red zone throws: routes run to the goal line (PR #1786), your word to a star (PR #1789), summer classes take hours from a player's own football (PR #1790), and 2 more
 **TLDR:** 5 changes ship together. Throwing near the goal line is as hard as in real football now, so the good quarterbacks stand out there. When your star asks for something and you say yes, it now counts. It goes on your promises, and he remembers whether you kept it. Plus 3 more below.
 - College red zone throws: routes run to the goal line (PR #1786): Throwing near the goal line is as hard as in real football now, so the good quarterbacks stand out there.

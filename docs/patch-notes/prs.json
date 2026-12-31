@@ -9578,6 +9578,21 @@
   "title": "Teams weigh how a man works in free agency, trades, recruiting and the portal",
   "tldr": "Hard workers are worth more everywhere now. Clubs and college staffs ask around about how a man works before they pay him, trade for him or give him a scholarship."
  },
+ "1760": {
+  "auto": false,
+  "bullets": [
+   "Ten attributes for every coach in the world, from Evaluation to Discipline. One more point is something you can feel, such as a read one point closer or trust half a week sooner.",
+   "First Call: good players want to play for you before you have called them, and every week some of them call you.",
+   "Not Signed Yet: a yes to somebody else doesn't stop you until he has signed.",
+   "Coach development, a new page under Your career: where you started, where you are today and what to do next to get better.",
+   "Playing a career already? Your coach carries over, and you can pick the archetype once."
+  ],
+  "h": "3639eb67ef94",
+  "look": "Your career, then Coach development.",
+  "players": true,
+  "title": "Your coach, your way: ten attributes and the Headhunter",
+  "tldr": "Your coach has ten attributes that each do one clear thing, and they grow from what you do yourself. Start as the Headhunter and win players away from bigger names."
+ },
  "1761": {
   "auto": false,
   "bullets": [
@@ -9833,6 +9848,22 @@
   "title": "Missed class can cost credit",
   "tldr": "High schoolers who miss too much class can lose credit for it, and you hear about it while there is still time to help. Check your boys' School tab."
  },
+ "1783": {
+  "auto": false,
+  "bullets": [
+   "A high school player who gives you his word goes to his state's own summer school, or skips it, by who he is.",
+   "He makes up the class he failed first. A pass lifts his GPA and can clear him to play in the fall where his state allows it.",
+   "A class he lost credit for by missing too much can be won back there too.",
+   "You can ask a recruit too. His counselor tells your staff how he goes.",
+   "A signee who is one core course short takes it at home after graduation and joins you once he passes.",
+   "His School tab shows the class, the days he missed and his mark."
+  ],
+  "h": "1f5387d8a68c",
+  "look": "a recruit with a low core GPA. Call him in spring and ask him to go to summer school.",
+  "players": true,
+  "title": "Make high school summer school count",
+  "tldr": "Summer school now counts for high school players and recruits. Get a boy with a failed class to go, and it can clear him for the fall or for college."
+ },
  "1784": {
   "auto": false,
   "bullets": [
@@ -9946,6 +9977,20 @@
   "players": true,
   "title": "Teams weigh how a man works when they pick who stays",
   "tldr": "Hard work now earns roster spots. When two players are close, college staffs and NFL clubs keep the one who puts in the work every day."
+ },
+ "1794": {
+  "auto": false,
+  "bullets": [
+   "Pick the new number and watch your cap room change.",
+   "Say yes to the confirm and his answer comes back at once.",
+   "If he names his own number, one press asks him at that figure.",
+   "College coaches see how much NIL money the cut frees."
+  ],
+  "h": "75bbc2e45d76",
+  "look": "a veteran's Contract talks screen, then \"Ask for a pay cut\".",
+  "players": true,
+  "title": "Ask for a pay cut from the contract menus",
+  "tldr": "You can now ask a player to take a pay cut straight from his contract menus. You see what it frees before you ask."
  },
  "1796": {
   "auto": false,

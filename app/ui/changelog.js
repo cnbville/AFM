@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1518", date: "31 Dec", title: "Your coach, your way: ten attributes and the Headhunter and 2 more",
+    notes: [
+      "Summer school now counts for high school players and recruits. Get a boy with a failed class to go, and it can clear him for the fall or for college.",
+      "A high school player who gives you his word goes to his state's own summer school, or skips it, by who he is.",
+      "He makes up the class he failed first. A pass lifts his GPA and can clear him to play in the fall where his state allows it.",
+      "A class he lost credit for by missing too much can be won back there too.",
+      "You can ask a recruit too. His counselor tells your staff how he goes.",
+      "A signee who is one core course short takes it at home after graduation and joins you once he passes.",
+    ],
+  },
+  {
     v: "0.2.1515", date: "31 Dec", title: "Teams weigh how a man works when they pick who stays and 4 more",
     notes: [
       "Throwing near the goal line is as hard as in real football now, so the good quarterbacks stand out there.",
