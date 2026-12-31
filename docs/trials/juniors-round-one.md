@@ -41,3 +41,62 @@ Ten sizes ran on whole classes first (250,000 boys, three seeds each). Taking th
 
 How it's read: four full-size worlds (seeds 421, 431, 451, 651), 12 seasons each from 1 January 2026, college and NFL games on the engine, one luck (501) for all three, today's main of 30 December against both sizes, seasons and drafts 2031 to 2037 (`growth`, then `check` on `juniors`, `young`, `careers`, `misses`).
 
+## What it does
+
+Averages of the four worlds. Real is in the last column.
+
+| | Today | First size | **Proposed** | Real |
+| --- | --- | --- | --- | --- |
+| Third-year men, in 100 first-rounders | 33.3 | 40.0 | **41.3** | 57 to 59 |
+| - world by world | 35.9, 37.4, 30.5, 29.6 | 36.9, 41.5, 40.2, 41.5 | 39.5, 41.3, 41.1, 43.5 | |
+| - picks 1 to 16 | 38.3 | 43.9 | 45.5 | |
+| - picks 33 to 64 | 23.8 | 28.2 | 28.5 | 35 |
+| - whole draft | 15.2 | 17.6 | 17.7 | 16 to 20 |
+| Men of five years or more, in 100 first-rounders | 32.9 | 24.6 | 25.1 | 13 to 15 |
+| The season's best 46 men (as many as the All-America teams name), in their third year, in 100 | 22.0 | 28.3 | 30.2 | 35.1 |
+| The same, in their fifth year or later | 41.9 | 30.2 | 28.3 | 22.7 |
+| The best 15 at a position gain from year three to four | 3.0 | 2.4 | 2.4 | 2.3 in standard careers |
+| The same from year four to five | 2.5 | 1.9 | 1.8 | 2.0 in standard careers |
+
+The watch list:
+
+| | Today | First size | **Proposed** | Real |
+| --- | --- | --- | --- | --- |
+| Rookies of rounds one to three under the weakest starters (the lowest quarter), points | 2.4 | 2.8 | 2.2 | |
+| Drafted rookies as good as those starters, men a class | 44 | 40 | 43 | |
+| First-rounders who never start in five years, in 100 | 15.3 | 15.9 | 16.4 | 6.6 |
+| Picks with two stars or fewer, drafts 2030 on, in 100 | 10.9 | 9.6 | 12.2 | 14 to 15 |
+| Undrafted men, in 100 NFL starters | 15.6 | 14.8 | 14.2 | 13.3 |
+| Third-year men with a first-round grade who leave, in 100 | 85.5 | 91.8 | 88.4 | |
+| Snaps by men of 22 or younger, in 100 in the NFL | 4.4 | 5.6 | 5.8 | 6.9 |
+| NFL, average overall | 74.8 | 73.7 | 74.3 | 75.2 in standard careers |
+| FBS, average overall | 54.8 | 54.7 | 54.8 | 55.0 in standard careers |
+| Points a team game, NFL | 23.5 | 23.6 | 24.0 | 22.5 |
+| Points a team game, FBS | 28.2 | 28.5 | 28.2 | 27.6 |
+
+Read plainly:
+
+- The growth itself is fixed: the best men now gain what they do in a standard career, and the ages of the season's best players are close to the real All-Americans'.
+- The first round gets about eight more third-year men in 100 and stops there. Standard careers, whose growth was never too steep, sit at 40 too. So the rest is not growth.
+- The first size cost a full point of the NFL's level, weaker rookies and late risers. The proposed one doesn't: late risers go up. The NFL is half a point lower.
+- Points a game move less than one world differs from the next.
+- First-rounders who never start didn't move. That is the clubs' side (PR 1744, not in these worlds).
+
+By position, third-year men in 100 first-rounders (a position is 7 to 60 men a world, so single positions swing):
+
+| | QB | RB | WR | TE | OT | IOL | EDGE | DT | LB | CB | S |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Today | 16 | 26 | 11 | 47 | 45 | 51 | 41 | 45 | 35 | 40 | 18 |
+| Proposed | 20 | 56 | 26 | 51 | 51 | 55 | 43 | 60 | 37 | 44 | 31 |
+| Real | 50 | 62 | 70 | 75 | 67 | 45 | 55 | 48 | 50 | 59 | 75 |
+
+## Proposed, not confirmed
+
+**In Open development careers, a man's own extra work counts more in his first college years and less in his last ones: 1.6, 1.6, 1.2, 0.5, 0.2 by college year.** Two attempts were made, as agreed, and this is the better one.
+
+The code of both trials is kept as a patch in the project folder (`afm/gen2/finetune/juniors/trial.patch`: one function, `own_on` in `training/hours.rs`, read where practice, second spots and the forecast use his hours). The worlds ran before PR 1744 came in, so a build plays them once more on that day's main.
+
+## Gaps
+
+1. **The best third-year men are drafted too late, in both kinds of career (high).** Of the third-year men who are truly good enough for the draft, clubs take 27 in 100 today and 24 with the proposed size; of the fifth-year ones 65 and 66. A young man has fewer snaps and a shorter record, so the grade puts him lower than he is. This is what holds the first round at 41. Giving youth more weight in the grade was tried before and didn't work: it has to come from what a scout can see in a man with one full season.
+2. **Receivers, safeties and quarterbacks are still the oldest first-rounders (medium).** 26, 31 and 20 third-year men in 100 against 70, 75 and 50. Read them again once gap 1 is done.
