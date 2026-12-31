@@ -1208,7 +1208,12 @@ fn ask_open(w: &mut World, s: &mut Scene) {
     // Calling in what you owe him (Ground's favors).
     let line = if s.f[3] > 0.0 { format!("You owe me one, Coach. {line}") } else { line };
     s.them(&name, line, None);
-    s.pick(85, "\"Of course. Send it over.\"", "Promise", "warm", "Costs some of your week; he owes you one.");
+    let yes = match s.b {
+        0 => "\"Of course. Have him call me.\"",
+        1 => "\"Of course. I'll be there.\"",
+        _ => "\"Of course. Send it over.\"",
+    };
+    s.pick(85, yes, "Promise", "warm", "Costs some of your week; he owes you one.");
     s.pick(86, "\"I can't right now. I'm sorry.\"", "Tell it straight", "calm", "He understands, mostly.");
 }
 
