@@ -1,0 +1,22 @@
+{
+  "what": "NFL men who played at 27: the seasons (six games active or more) they still played",
+  "source": "nflverse weekly rosters 2002-2026, snap counts, combine, contracts",
+  "seasons_after_27": {
+    "QB": {"mean": 5.01, "std": 4.16, "size": 89},
+    "RB": {"mean": 1.81, "std": 1.83, "size": 163},
+    "WR": {"mean": 2.61, "std": 2.37, "size": 232},
+    "TE": {"mean": 2.79, "std": 2.49, "size": 141},
+    "OT": {"mean": 3.17, "std": 2.55, "size": 160},
+    "IOL": {"mean": 2.95, "std": 2.24, "size": 236},
+    "EDGE": {"mean": 3.12, "std": 2.5, "size": 278},
+    "DT": {"mean": 2.63, "std": 2.32, "size": 153},
+    "LB": {"mean": 2.35, "std": 2.27, "size": 269},
+    "CB": {"mean": 2.34, "std": 2.11, "size": 259},
+    "S": {"mean": 2.92, "std": 2.36, "size": 157}
+  },
+  "lost_by_27": 0.21,
+  "whole_careers": {"quality": [0.88, 0.06], "games": [0.18, 0.07], "pick": [-0.16, 0.05], "lost": [-0.44, 0.1], "heavy": [-0.13, 0.05], "men": 2137, "athlete": [0.16, 0.13]},
+  "within_five_years": {"quality": [0.5, 0.03], "games": [0.23, 0.05], "pick": [-0.12, 0.03], "lost": [-0.24, 0.07], "heavy": [-0.07, 0.03], "men": 2589},
+  "heavy_by_position": {"QB": [-0.16, 0.36], "RB": [-0.26, 0.14], "WR": [-0.19, 0.13], "TE": [0.35, 0.17], "OT": [-0.06, 0.19], "IOL": [-0.25, 0.14], "EDGE": [-0.04, 0.14], "DT": [-0.0, 0.22], "LB": [-0.03, 0.13], "CB": [-0.11, 0.09], "S": [-0.66, 0.14]},
+  "mean_within_five_years": 2.35
+}

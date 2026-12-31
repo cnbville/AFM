@@ -251,3 +251,33 @@ fn what_goes_on_at_home_takes_his_hours_for_three_months() {
     w.today = day.add(90);
     assert_eq!(home(&w).parts[Cause::Home as usize], 0.0);
 }
+
+/// At college what a man does on his own counts most as a freshman and least
+/// at the end (`PAYS`); at home, in the NFL and for the usual man it counts
+/// as it stands. A true freshman is 19 while his first year plays, so the
+/// table's years are the ones it says.
+#[test]
+fn extra_work_teaches_most_in_the_first_college_years() {
+    let worker = worth(2f64.same_ln());
+    let by_year: Vec<f64> = (19..=23).map(|age| pays(worker, age, Level::FBS)).collect();
+    assert!(by_year[0] > worker && by_year[1] > worker && by_year[2] < worker, "{by_year:.2?} of {worker:.2}");
+    assert!(by_year.windows(2).all(|x| x[0] >= x[1]) && by_year[4] > 1.0, "{by_year:.2?}");
+    for age in 14..=23 {
+        assert_eq!((pays(worker, age, Level::HS), pays(worker, age, Level::NFL)), (worker, worker));
+        assert_eq!(pays(1.0, age, Level::FCS), 1.0);
+    }
+    // The slacker catches up a little for the same reason.
+    assert!(pays(0.7, 19, Level::FBS) < 0.7 && pays(0.7, 22, Level::FBS) > 0.9);
+
+    let class = crate::career::simulate_cohort(crate::career::CohortOptions::new(2_000, "first year").open());
+    let mut men = 0;
+    for r in &class.records {
+        let first = r.player.history.iter().find(|s| s.level.is_college());
+        if let Some(first) = first {
+            // His season's row keeps his age as the year opened.
+            assert_eq!(first.age + 1, 19, "his first college year");
+            men += 1;
+        }
+    }
+    assert!(men > 50, "{men} went on to college");
+}

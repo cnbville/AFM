@@ -34,8 +34,10 @@ fn fumble_rules_by_level() {
 #[test]
 fn loose_balls_play_out() {
     let (mut fumbles, mut out, mut ran, mut scores, mut snaps) = (0, 0, 0, 0, [0, 0]);
-    for level in [Level::NFL, Level::FBS] {
-        let teams = synthetic_league(level, 32, 11);
+    // Three leagues a level: how often the ball goes out swings from 1 in 100
+    // to 3 in 100 with the league's own men (real NFL 8.5).
+    for (level, league) in [Level::NFL, Level::FBS].into_iter().flat_map(|l| [11, 12, 13].map(|s| (l, s))) {
+        let teams = synthetic_league(level, 32, league);
         for g in 0..120u64 {
             let h = (g as usize * 7) % 32;
             let a = (g as usize * 13 + 5) % 32;
@@ -69,9 +71,9 @@ fn loose_balls_play_out() {
             }
         }
     }
-    assert!(fumbles >= 300, "only {fumbles} fumbles in 240 games");
-    assert!(out >= 5, "only {out} of {fumbles} fumbles went out of bounds");
-    assert!(ran >= 20, "the defense ran back only {ran} of {fumbles} fumbles");
-    assert!(scores >= 1, "no fumble went back for a score in 240 games");
-    assert!(snaps[0] >= 10 && snaps[1] >= 10, "fumbled snaps in the gun and under center: {snaps:?}");
+    assert!(fumbles >= 900, "only {fumbles} fumbles in 720 games");
+    assert!(out * 100 >= fumbles, "only {out} of {fumbles} fumbles went out of bounds");
+    assert!(ran >= 60, "the defense ran back only {ran} of {fumbles} fumbles");
+    assert!(scores >= 3, "only {scores} fumbles went back for a score in 720 games");
+    assert!(snaps[0] >= 30 && snaps[1] >= 30, "fumbled snaps in the gun and under center: {snaps:?}");
 }

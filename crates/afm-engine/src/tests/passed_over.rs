@@ -47,6 +47,9 @@ fn man(w: &World) -> usize {
 fn an_injury_counts_once_and_heals() {
     let mut w = seat("nfl");
     let i = man(&w);
+    // As heavy as the usual man, so his build is no worry of its own.
+    let p = &mut w.people[i].player;
+    p.body.weight = crate::body::combine_size(p.position).2;
     let truth = |w: &mut World, hurts: &[(usize, bool)]| {
         clean(w, i, 8);
         for &(ago, lasting) in hurts {

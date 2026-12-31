@@ -105,12 +105,16 @@ fn backs_age_as_real_ones_do_and_the_rare_bodies_last() {
     const QUICK: [Attr; 4] = [Attr::Speed, Attr::Acceleration, Attr::Agility, Attr::Elusiveness];
     let quick = |p: &Player| mean(&QUICK.map(|k| p.attributes.get(k)));
     let mut rng = Rng::new("backs-age");
-    // Each man's longevity, his best by 24 and his quickness at 21 to 32.
+    // How long each man's body lasts as he turns 27, his best by 24 and his
+    // quickness at 21 to 32.
     let men: Vec<(f64, f64, Vec<f64>)> = at(Position::RB, 1200, "backs-age")
         .into_iter()
         .map(|mut p| {
-            let (mut best, mut by) = (0.0f64, Vec::new());
+            let (mut best, mut by, mut lasts) = (0.0f64, Vec::new(), 0.0);
+            let luck = p.longevity;
             while p.age < 33 {
+                // Most of these boys never weigh what a pro back does.
+                crate::lasting::stand_in(&mut p, luck);
                 let level = match p.age {
                     ..18 => Level::HS,
                     18..22 => Level::FBS,
@@ -121,11 +125,14 @@ fn backs_age_as_real_ones_do_and_the_rare_bodies_last() {
                 if shown >= 21 {
                     by.push(quick(&p));
                 }
+                if shown == 26 {
+                    lasts = crate::lasting::years(&p);
+                }
                 if shown <= 24 {
                     best = best.max(quick(&p));
                 }
             }
-            (p.longevity, best, by)
+            (lasts, best, by)
         })
         .collect();
     let lost = |age: usize, who: &dyn Fn(f64) -> bool| -> Vec<f64> {
@@ -149,7 +156,12 @@ fn backs_age_as_real_ones_do_and_the_rare_bodies_last() {
     assert!(year(32) < 1.25 * year(30), "the fall levels off: {:.2} then {:.2}", year(30), year(32));
     // The rare bodies: a man in fifteen has a body made to last two years
     // longer, and at 31 he has lost less than the usual back has at 29.
-    let rare = |l: f64| l >= 2.0;
+    let mut lasts: Vec<f64> = men.iter().map(|m| m.0).collect();
+    lasts.sort_by(|a, b| b.same_cmp(a));
+    let bar = lasts[men.len() / 15];
+    println!("the rare body lasts {bar:.2} years, the usual one {:.2}", mean(&lasts));
+    assert!(bar > mean(&lasts) + 1.7, "{bar:.2} years beside {:.2}", mean(&lasts));
+    let rare = |l: f64| l > bar;
     let kept = lost(31, &rare);
     println!("{} rare bodies, at 31 they have lost {:.2}", kept.len(), mean(&kept));
     assert!(kept.len() > 40, "{}", kept.len());

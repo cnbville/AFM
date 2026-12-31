@@ -33,6 +33,31 @@ pub(crate) fn day(w: &mut World) {
     for r in due {
         call_back(w, r);
     }
+    sign_for_you(w);
+}
+
+/// Barred for a stretch: your front office signs the deals he said yes to and
+/// passes on his counters, so nothing lapses while you're out.
+fn sign_for_you(w: &mut World) {
+    if !crate::world::infractions::sitting::stretch(w) {
+        return;
+    }
+    let open: Vec<u32> = w.folk.live.persona.ready.iter().filter(|r| r.scene != 0).map(|r| r.scene).collect();
+    for id in open {
+        let Some(s) = w.folk.scenes.iter().find(|s| s.id == id && !s.done && s.kind == Kind::Negotiation) else {
+            continue;
+        };
+        let mut s = s.clone();
+        let yes = s.picks.iter().any(|p| p.code == SIGN && p.mv == "Sign it");
+        super::answer(w, &mut s, if yes { SIGN } else { PASS });
+        let how = if yes { "signed it" } else { "passed on his number" };
+        let said = format!("Your front office {how} while you're suspended.");
+        s.handed = Some("your front office".into());
+        s.outcome.push(said.clone());
+        let title = s.title.clone();
+        scene::close_for_you(w, s);
+        crate::world::front_office::tell(w, w.today, format!("{title}: {said}"), false);
+    }
 }
 
 fn call_back(w: &mut World, mut r: Ready) {

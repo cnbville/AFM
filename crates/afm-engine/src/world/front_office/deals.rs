@@ -984,6 +984,34 @@ pub fn answer_call(w: &mut World, k: usize, yes: bool) -> Result<String, String>
     Ok(make(w, h))
 }
 
+/// Your front office answers, on their last day, the calls you left open
+/// while a suspension keeps you off the job: yes when the picks are worth what
+/// the club asks.
+pub(crate) fn answer_for_you(w: &mut World) {
+    let Some(me) = super::club(w) else { return };
+    let open: Vec<usize> = (0..w.front_office.trades.calls.len())
+        .filter(|&k| !w.front_office.trades.calls[k].answered && w.front_office.trades.calls[k].until == w.today)
+        .collect();
+    for k in open {
+        let call = w.front_office.trades.calls[k].clone();
+        let Some(i) = super::index_of(w, call.player) else { continue };
+        let pk = bargain::Package { picks: call.picks.clone(), ..Default::default() };
+        let yes = trades::would_sell(w, me, i, &pk);
+        let text = answer_call(w, k, yes).unwrap_or_else(|e| e);
+        let name = w.people[i].name.clone();
+        let what = if yes {
+            format!("Traded {name} to the {}", w.nfl[call.buyer].name)
+        } else {
+            format!("Turned down the {}'s call about {name}", w.nfl[call.buyer].name)
+        };
+        let why =
+            if yes { "their picks met what the club asks for him" } else { "their picks fell short of his price" };
+        let why = format!("{why}; {}", crate::text::lower_first(text.trim_end_matches('.')));
+        let door = super::report::Door::to("fo_trades", "See your trade desk");
+        super::report::club(w, me, super::Duty::Trades, Some(i), what, why, door);
+    }
+}
+
 /// The desk's day: calls that ran out, conditional picks settled once
 /// their season is over.
 pub(crate) fn day(w: &mut World, d: Date) {

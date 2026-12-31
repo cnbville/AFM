@@ -177,6 +177,56 @@ fn a_game_day_ban_leaves_the_week_for_talks() {
     assert!(scene::can_hold(&w, Kind::OneOnOne).is_err());
 }
 
+#[test]
+fn your_staff_has_your_duties_and_your_moves_wait_while_you_are_barred() {
+    use crate::world::front_office::{Duty, Owner};
+    let mut w = seat("nfl");
+    w.nfl_season = Some(crate::world::nfl_year::new_season(&w));
+    w.front_office.set_owner(Duty::Trades, Owner::You);
+    held(&mut w, 4);
+    assert_eq!(w.duty_owner(Duty::Trades), Owner::Staff);
+    assert_eq!(w.duty_owner(Duty::Nil), Owner::You, "NIL is never your staff's");
+    let why = scene::can_move(&w).unwrap_err();
+    let back = crate::calendar::date_text(w.today.add(30));
+    assert!(why.starts_with("You're suspended.") && why.contains(&back), "{why}");
+    w.infractions.held.coaches.clear();
+    assert_eq!(w.duty_owner(Duty::Trades), Owner::You);
+    assert!(scene::can_move(&w).is_ok());
+}
+
+#[test]
+fn a_game_day_ban_hands_nothing_over() {
+    use crate::world::front_office::{Duty, Owner};
+    let (mut w, days) = suspended(1);
+    on(&mut w, days[0]);
+    w.front_office.set_owner(Duty::Cutdown, Owner::You);
+    assert_eq!(w.duty_owner(Duty::Cutdown), Owner::You);
+    assert!(scene::can_move(&w).is_err(), "no moves on the day he is barred");
+}
+
+#[test]
+fn a_trade_call_is_answered_for_you_before_it_runs_out() {
+    let mut w = seat("nfl");
+    w.nfl_season = Some(crate::world::nfl_year::new_season(&w));
+    let me = crate::world::front_office::club(&w).unwrap();
+    let i = w.clubs[me].roster[0];
+    let player = w.people[i].player.id;
+    let (date, until) = (w.today, w.today);
+    let buyer = (me + 1) % w.clubs.len();
+    w.front_office.trades.calls.push(crate::world::front_office::deals::Call {
+        date,
+        until,
+        buyer,
+        player,
+        picks: Vec::new(),
+        answered: false,
+    });
+    held(&mut w, 4);
+    crate::world::front_office::day(&mut w, date);
+    assert!(w.front_office.trades.calls[0].answered, "answered, not left to run out");
+    assert_eq!(w.clubs[me].roster.iter().filter(|&&x| x == i).count(), 1, "nothing offered, so no trade");
+}
+
 /// A game day's morning: your own college coaching, with a schedule and a
 /// stand-in only where the ban holds (the sideline is read at dawn).
 fn dawn(w: &mut World, d: Date) {

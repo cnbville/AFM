@@ -28,6 +28,7 @@ pub mod grades;
 pub mod handover;
 pub mod hs;
 pub mod jobs;
+pub mod lasts;
 pub mod letters;
 pub mod lines;
 pub mod live;
