@@ -650,10 +650,7 @@ fn settle(w: &mut World, d: Date) {
         let r = &w.scouting.film.reports[k];
         let (Target::Player(id), Some(q)) = (r.target, r.ask.clone()) else { continue };
         let Some(i) = super::place(w, id) else { continue };
-        let p = &w.people[i];
-        let m: f64 = q.attrs.iter().map(|&a| p.player.attributes.get(Attr::ALL[a as usize])).sum::<f64>()
-            / q.attrs.len().max(1) as f64;
-        let yes = m >= q.bar as f64;
+        let yes = session::over_bar(w, i, &q, |a| w.people[i].player.attributes.get(a)) >= 0.0;
         let right = (r.verdict == Some(0)) == yes;
         w.scouting.film.reports[k].settled = Some(right);
     }

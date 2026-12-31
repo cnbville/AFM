@@ -370,7 +370,7 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
         let mut notes = negotiate::said(w, played.facet, &mut t);
         // The game's own actions said in the line (talk replies item 13):
         // each waits on your confirm, or he hears why it can't run.
-        super::actions::said(w, &er, &keys, &mut t, &mut notes);
+        super::actions::said(w, &s, &er, &keys, &mut t, &mut notes);
         // The day you gave a recruit in it waits on your confirm too.
         super::actions::dated(w, talk::across(&room), &mut t);
         // The game's own staff notes under his line (a firm recruit: what
@@ -1063,6 +1063,10 @@ fn done(g: &mut Game, id: u32, out: Outcome) -> Value {
 #[cfg(test)]
 #[path = "talk_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "your_call_tests.rs"]
+mod your_call_tests;
 
 #[cfg(test)]
 #[path = "purpose_tests.rs"]
