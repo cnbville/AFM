@@ -188,8 +188,8 @@ function foDraft(t) {
   // The offer you're writing: kept per player until you send it.
   return keep("fodraft:" + t.id, (() => {
     const a = (t.talk && (t.talk.offer || t.talk.ask)) || null;
-    const base = a ? { ...a } : { years: 3, apy: Math.max(t.minimum, t.market[0]), gtd: 0.3, bonus: 0.15, void_years: 0, incentives: 0, no_trade: false, start: false, ramp: 0.06, low_first: false };
-    return { years: base.years, apy: base.apy, gtd: base.gtd, bonus: base.bonus, void_years: base.void_years || 0, incentives: base.incentives || 0, no_trade: !!base.no_trade, start: !!base.start, ramp: base.ramp ?? 0.06, low_first: !!base.low_first };
+    const base = a ? { ...a } : { years: 3, apy: Math.max(t.minimum, t.market[0]), gtd: 0.3, bonus: 0.15, void_years: 0, incentives: 0, no_trade: false, start: false, ramp: 0.06, low_first: false, option_bonus: false };
+    return { years: base.years, apy: base.apy, gtd: base.gtd, bonus: base.bonus, void_years: base.void_years || 0, incentives: base.incentives || 0, no_trade: !!base.no_trade, start: !!base.start, ramp: base.ramp ?? 0.06, low_first: !!base.low_first, option_bonus: !!base.option_bonus };
   })());
 }
 screens.fo_talk = async (a) => {
@@ -222,6 +222,7 @@ screens.fo_talk = async (a) => {
           <label>Shape${stMenu('data-fo-d="ramp"', [[0, "Even"], [0.06, "Rising (6% a year)"], [0.15, "Back-loaded (15%)"], [0.25, "Steeply back-loaded (25%)"]], (v) => Math.abs(v - d.ramp) < 0.001)}</label>
           <label>Incentives a year ($M)<input type="number" step="0.25" min="0" data-fo-d="incentives" value="${(d.incentives / 1e6).toFixed(2)}"></label>
           <label class="fo-check" title="${t.kind === "Extension" ? "Real extensions turn most of this year's salary into bonus, so the cap spreads it over the new deal" : "Real deals keep year one low: a big bonus and a base near the minimum"}"><input type="checkbox" data-fo-d="low_first" ${d.low_first ? "checked" : ""}> ${t.kind === "Extension" ? "This year's salary into bonus, down to the minimum" : "Year one's base at the minimum"}</label>
+          ${t.kind === "Extension" && t.option_ok && d.years >= 2 ? `<label class="fo-check" title="Next year's salary is paid as a bonus when that league year opens, so the cap spreads it over the rest of the deal. Later years count more. If you trade him first, his new club pays it"><input type="checkbox" data-fo-d="option_bonus" ${d.option_bonus ? "checked" : ""}> Option bonus next year, his salary down to the minimum</label>` : ""}
           <label class="fo-check"><input type="checkbox" data-fo-d="no_trade" ${d.no_trade ? "checked" : ""}> No-trade clause</label>
           <label class="fo-check"><input type="checkbox" data-fo-d="start" ${d.start ? "checked" : ""}> Promise him a starting job</label>
         </div>

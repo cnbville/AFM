@@ -728,6 +728,28 @@
      "hit_3": 0.6,
      "hit_4": 0.65
     }
+   },
+   "option_bonus": {
+    "off_a_rookie_deal": {
+     "deals": 4,
+     "up_front": 0.0,
+     "with_option": 1.0,
+     "was": 0.11,
+     "cash_1": 1.11,
+     "hit_1": 0.48,
+     "hit_2": 0.41,
+     "hit_3": 0.51,
+     "hit_4": 0.7,
+     "mean": {
+      "was": 0.1,
+      "cash_1": 1.14,
+      "hit_1": 0.51,
+      "hit_2": 0.49,
+      "hit_3": 0.58,
+      "hit_4": 0.74
+     },
+     "option_2": 0.09
+    }
    }
   },
   "2021-26": {
@@ -862,6 +884,48 @@
      "hit_2": 0.51,
      "hit_3": 0.67,
      "hit_4": 0.85
+    }
+   },
+   "option_bonus": {
+    "off_a_rookie_deal": {
+     "deals": 67,
+     "up_front": 0.0,
+     "with_option": 1.0,
+     "was": 0.12,
+     "cash_1": 0.7,
+     "hit_1": 0.27,
+     "hit_2": 0.36,
+     "hit_3": 0.55,
+     "hit_4": 0.86,
+     "mean": {
+      "was": 0.14,
+      "cash_1": 0.71,
+      "hit_1": 0.27,
+      "hit_2": 0.38,
+      "hit_3": 0.68,
+      "hit_4": 0.87
+     },
+     "option_2": 0.13
+    },
+    "veterans": {
+     "deals": 21,
+     "up_front": 0.05,
+     "with_option": 1.0,
+     "was": 0.65,
+     "cash_1": 0.98,
+     "hit_1": 0.51,
+     "hit_2": 0.54,
+     "hit_3": 0.87,
+     "hit_4": 1.11,
+     "mean": {
+      "was": 0.68,
+      "cash_1": 0.92,
+      "hit_1": 0.54,
+      "hit_2": 0.58,
+      "hit_3": 0.83,
+      "hit_4": 1.01
+     },
+     "option_2": 0.12
     }
    }
   },

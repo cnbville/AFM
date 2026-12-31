@@ -256,6 +256,7 @@ fn shapes(w: &World) {
             if k.kind != money::Kind::Extension || k.new_from != year + 1 || k.apy() < cap * 0.03 {
                 continue;
             }
+            let k = k.laid_out();
             let rows: Vec<String> = k
                 .years
                 .iter()

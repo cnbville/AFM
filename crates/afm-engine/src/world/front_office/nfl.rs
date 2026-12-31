@@ -76,6 +76,10 @@ pub struct Proposal {
     /// Year one's base at the veteran minimum, the money in the later years.
     #[serde(default)]
     pub low_first: bool,
+    /// An extension's first new year pays most of its salary as an option
+    /// bonus (`money::Contract::option_bonus`).
+    #[serde(default)]
+    pub option_bonus: bool,
 }
 
 fn rising() -> f64 {
@@ -120,6 +124,7 @@ impl Proposal {
         t.no_trade = self.no_trade;
         if let Some(now) = extends {
             t.first_base = if self.low_first { money::minimum(now, 7) } else { 0.0 };
+            t.option_bonus = self.option_bonus && self.years >= 2 && now >= money::OPTION_FROM;
             return t;
         }
         if self.low_first && self.years >= 2 {
@@ -586,6 +591,7 @@ fn agent_ask(w: &World, i: usize, kind: TalkKind, ideal: &Ideal, want: f64) -> P
         start: ideal.start,
         ramp: rising(),
         low_first: spread,
+        option_bonus: false,
     }
 }
 
@@ -953,6 +959,7 @@ fn prove_it(
         start: ask.start,
         ramp: 0.0,
         low_first: false,
+        option_bonus: false,
     };
     Some((a, u))
 }
@@ -1247,6 +1254,9 @@ pub fn describe_proposal(p: &Proposal, _year: i32) -> String {
     );
     if p.bonus > 0.0 {
         s += &format!(", {} signing bonus", super::dollars(p.total() * p.bonus));
+    }
+    if p.option_bonus && p.years >= 2 {
+        s += ", an option bonus next year";
     }
     if p.void_years > 0 {
         s += &format!(", {} void year{}", p.void_years, if p.void_years == 1 { "" } else { "s" });
@@ -1843,7 +1853,10 @@ pub fn restructure(w: &mut World, id: u32, voids: u32) -> Result<String, String>
         return Err("There's little base salary above the minimum to convert.".into());
     }
     if !lifted
-        && trial.years.iter().any(|y| y.year > year && y.cap_hit() > money::price_cap(y.year) * money::CAP_HIT_MAX)
+        && trial
+            .years
+            .iter()
+            .any(|y| y.year > year && trial.cap_hit(y.year) > money::price_cap(y.year) * money::CAP_HIT_MAX)
     {
         return Err("That would push a later year's cap number past anything a club has carried.".into());
     }

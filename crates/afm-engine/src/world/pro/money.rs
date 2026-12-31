@@ -175,6 +175,14 @@ pub struct Contract {
     /// Only your deals carry them (lane N5b makes them).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub clauses: Vec<Incentive>,
+    /// The league year whose salary above the minimum is an option bonus: it
+    /// is paid when that league year opens and counts from then on, over at
+    /// most five years (`exercise`). Until then it is that year's salary, so
+    /// it goes with him in a trade and is owed as his guarantee says when he
+    /// is cut; the cap numbers of the years ahead read it as the bonus it
+    /// will be (`cap_hit`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub option_bonus: Option<i32>,
     /// What it has handed out this league year (`pay`).
     #[serde(default, skip_serializing_if = "super::pay::untouched")]
     pub paid: super::pay::Paid,
@@ -219,7 +227,36 @@ impl Contract {
         self.years.iter().filter(|x| !x.void && x.year >= self.new_from).count() as u32
     }
     pub fn cap_hit(&self, y: i32) -> f64 {
-        self.year(y).map_or(0.0, Year::cap_hit)
+        let hit = self.year(y).map_or(0.0, Year::cap_hit);
+        let Some((at, amount, over)) = self.option_due() else { return hit };
+        let Some(k) = self.years.iter().position(|x| x.year == y) else { return hit };
+        let salary = if k == at { amount } else { 0.0 };
+        let share = if (at..at + over).contains(&k) { amount / over as f64 } else { 0.0 };
+        hit - salary + share
+    }
+    /// The option bonus still to be paid: the row of its year, the salary it
+    /// turns into bonus and the years the cap spreads it over.
+    fn option_due(&self) -> Option<(usize, f64, usize)> {
+        let y = self.option_bonus?;
+        let at = self.years.iter().position(|x| x.year == y && !x.void)?;
+        let amount = (self.years[at].base - minimum(y, 7)).max(0.0);
+        Some((at, amount, (self.years.len() - at).min(5)))
+    }
+    /// The option bonus of league year `y` is paid: its salary down to the
+    /// minimum becomes a bonus.
+    pub fn exercise(&mut self, y: i32) {
+        if self.option_bonus == Some(y) {
+            restructure(self, y, minimum(y, 7), 0);
+            self.option_bonus = None;
+        }
+    }
+    /// The deal as its years will count, its option bonus paid.
+    pub fn laid_out(&self) -> Contract {
+        let mut k = self.clone();
+        if let Some(y) = k.option_bonus {
+            k.exercise(y);
+        }
+        k
     }
     /// Total new money over the real years: bonuses plus pay. A year held
     /// only in part (signed in season, traded for) reads as the whole year.
@@ -299,6 +336,10 @@ pub struct Terms {
     /// club with room to spare writes it.
     #[serde(default)]
     pub up_front: bool,
+    /// An extension whose second year pays an option bonus
+    /// (`Contract::option_bonus`).
+    #[serde(default)]
+    pub option_bonus: bool,
 }
 
 impl Terms {
@@ -320,6 +361,7 @@ impl Terms {
             offsets: false,
             first_base: 0.0,
             up_front: false,
+            option_bonus: false,
         }
     }
 
@@ -362,7 +404,8 @@ impl Terms {
         if total <= 0.0 {
             return;
         }
-        let bonus = (self.apy * extension_cash(year) - now * (1.0 - OLD_PAY)).clamp(0.0, total * gtd.clamp(0.0, 1.0));
+        let cash = if self.option_bonus { OPTION_CASH } else { extension_cash(year) };
+        let bonus = (self.apy * cash - now * (1.0 - OLD_PAY)).clamp(0.0, total * gtd.clamp(0.0, 1.0));
         self.bonus_share = bonus / total;
         self.base_guarantee = (gtd - self.bonus_share).max(0.0);
         self.first_base = if low { minimum(year, 7) } else { first_salary(year, self.apy) };
@@ -470,6 +513,7 @@ pub fn build(team: usize, kind: Kind, start: i32, t: &Terms) -> Contract {
         option: None,
         new_from: start,
         clauses: Vec::new(),
+        option_bonus: None,
         paid: Default::default(),
     }
 }
@@ -526,6 +570,9 @@ pub fn extend(old: &Contract, team: usize, year: i32, start: i32, t: &Terms) -> 
     if early && keep > 0.0 && !t.up_front {
         restructure(&mut new, year, keep, 0);
     }
+    if early && t.option_bonus && t.years >= 2 {
+        new.option_bonus = Some(start);
+    }
     new
 }
 
@@ -537,6 +584,18 @@ pub fn extend(old: &Contract, team: usize, year: i32, start: i32, t: &Terms) -> 
 pub fn extension_cash(year: i32) -> f64 {
     1.16 - 0.05 * (year - 2015).clamp(0, 6) as f64
 }
+
+/// The first year real clubs write an option bonus into an extension as a
+/// rule: 43% of 205 big ones since 2021 pay one in the second year (48% off
+/// rookie deals, 33% of veterans'), 7% of 57 from 2018 to 2020 and none
+/// before (`data/real-world/nfl_deal_shape.json`).
+pub const OPTION_FROM: i32 = 2021;
+
+/// `extension_cash` of an extension with an option bonus: part of the first
+/// year's money waits for the second (88 real deals since 2021: 0.71 of the
+/// yearly price for men off a rookie deal and 0.92 for veterans, less a third
+/// of what the old deal paid).
+const OPTION_CASH: f64 = 0.68;
 
 /// The part of his old pay that comes on top of it: a man on $18M a year who
 /// signs for $30M gets more that year than one on a rookie deal, by about a
@@ -593,6 +652,10 @@ pub fn restructure(c: &mut Contract, y: i32, keep: f64, add_void: u32) -> f64 {
     let last = c.years.iter().map(|x| x.year).max().unwrap_or(y);
     for v in 0..add_void as i32 {
         c.years.push(Year { year: last + 1 + v, void: true, ..Default::default() });
+    }
+    // A salary turned into bonus is no option bonus any more.
+    if c.option_bonus == Some(y) {
+        c.option_bonus = None;
     }
     c.years[k].base -= amount;
     c.years[k].bonus_paid += amount;

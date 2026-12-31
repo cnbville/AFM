@@ -410,11 +410,12 @@ fn cap_sheet(w: &World) -> Reply {
         let Some(c) = p.pro.as_ref() else { continue };
         let Some(k) = c.contract.as_ref().filter(|k| k.team == t) else { continue };
         let mut v = prow(w, i);
+        let out = k.laid_out();
         v["hits"] = json!(
             years
                 .iter()
                 .map(|&y| {
-                    k.year(y).map(|x| json!({
+                    out.year(y).map(|x| json!({
             "hit": x.cap_hit().round(), "base": x.base.round(), "bonus": x.proration.round(),
             "roster": (x.roster_bonus + x.workout + x.per_game).round(), "gtd": (x.guaranteed + x.injury).round(),
             "void": x.void,
@@ -673,7 +674,7 @@ fn talk_brief(w: &World, id: u32) -> Value {
 
 fn proposal_json(p: &nfl::Proposal) -> Value {
     json!({ "years": p.years, "apy": p.apy.round(), "gtd": p.gtd, "bonus": p.bonus, "void_years": p.void_years,
-        "incentives": p.incentives.round(), "no_trade": p.no_trade, "start": p.start, "ramp": p.ramp, "low_first": p.low_first, "total": p.total().round() })
+        "incentives": p.incentives.round(), "no_trade": p.no_trade, "start": p.start, "ramp": p.ramp, "low_first": p.low_first, "option_bonus": p.option_bonus, "total": p.total().round() })
 }
 
 // --- A talk with an agent ----------------------------------------------------------------------
@@ -746,6 +747,7 @@ fn talk(w: &World, id: u32) -> Reply {
     );
     v["minimum"] = json!(minimum.round());
     v["voids_ok"] = json!(nfl::void_years_allowed(year));
+    v["option_ok"] = json!(year >= money::OPTION_FROM);
     v["room"] = json!(pro::cap_room(w, t, year).round());
     v["room_next"] = json!(pro::cap_room(w, t, year + 1).round());
     v["cap"] = json!(money::price_cap(year).round());
@@ -767,6 +769,7 @@ fn proposal_of(args: &Value) -> nfl::Proposal {
         start: flag(args, "start"),
         ramp: args.get("ramp").and_then(Value::as_f64).unwrap_or(0.06).clamp(0.0, 0.3),
         low_first: flag(args, "low_first"),
+        option_bonus: flag(args, "option_bonus"),
     }
 }
 
@@ -807,6 +810,7 @@ fn preview(w: &World, args: &Value) -> Reply {
     };
     let short = after(start);
     let years: Vec<Value> = k
+        .laid_out()
         .years
         .iter()
         .filter(|y| y.year >= start)

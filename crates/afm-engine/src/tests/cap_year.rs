@@ -228,3 +228,42 @@ fn an_extension_needs_this_year_s_room_too() {
     last_year(&mut w, t, i, 0.08 * money::price_cap(year));
     assert!(market::extension_adds(&w, i, &o, year) < 0.0);
 }
+
+#[test]
+fn a_club_short_of_room_writes_an_option_bonus_into_an_extension() {
+    let mut w = world();
+    let (t, _) = two(&w);
+    let year = w.year;
+    let (i, _) = hit_at(&w, t, 0);
+    last_year(&mut w, t, i, 0.01 * money::price_cap(year));
+    let o = extension(&w, t, 0.08);
+    let low = market::Offer { low: true, ..o };
+    let (plain, k) = (market::extension_deal(&w, i, &o).unwrap(), market::extension_deal(&w, i, &low).unwrap());
+    assert_eq!((plain.option_bonus, k.option_bonus), (None, Some(year + 1)));
+    // The same money, less of it counted this year and next.
+    assert!((k.apy() - plain.apy()).abs() < 1.0);
+    let share = |k: &money::Contract, y: i32| k.cap_hit(y) / o.apy;
+    assert!(share(&k, year) < share(&plain, year), "{:.2}", share(&k, year));
+    assert!((0.25..0.5).contains(&share(&k, year + 1)), "{:.2} next year", share(&k, year + 1));
+    assert!(share(&plain, year + 1) > 0.75, "{:.2} without one", share(&plain, year + 1));
+    // Every dollar still counts once, whichever way the years are read.
+    let all = |k: &money::Contract| k.years.iter().filter(|y| y.year >= year).map(|y| k.cap_hit(y.year)).sum::<f64>();
+    assert!((all(&k) - all(&plain)).abs() < 1.0);
+    let out = k.laid_out();
+    for y in &k.years {
+        assert!((k.cap_hit(y.year) - out.cap_hit(y.year)).abs() < 1.0, "{} reads another number once paid", y.year);
+    }
+    // Traded before it is paid, it goes with him: the club he leaves keeps
+    // only the bonus it has paid.
+    let paid: f64 = k.years.iter().map(|y| y.proration).sum();
+    assert!((trades::kept_bonus(&k, year, false).0 - paid).abs() < 1.0);
+    // The new league year opens: it is paid and counted by the club he is on.
+    let d = w.today;
+    market::extend(&mut w, i, &low, d);
+    let c = w.people[i].pro.as_mut().unwrap().contract.as_mut().unwrap();
+    let before = c.cap_hit(year + 1);
+    c.exercise(year + 1);
+    assert_eq!(c.option_bonus, None);
+    assert!((c.cap_hit(year + 1) - before).abs() < 1.0);
+    assert!(c.year(year + 1).unwrap().bonus_paid > 0.4 * o.apy);
+}

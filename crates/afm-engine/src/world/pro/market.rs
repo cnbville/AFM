@@ -1307,23 +1307,26 @@ fn offer_with(
     // room a club keeps for the season (`space`) gives way to a starting job
     // with nobody in it: a club with no kicker in April signs one inside the
     // cap itself (`cap_room`).
+    let habit = o.gm.restructures;
     // Until the draft its class's money stays apart. From the first day of
     // talks a man who would start is worth a restructure and the part of that
     // reserve kept for injuries (`late`).
     let fits = |bill: f64| {
+        // His own club weighs next year's books as it will run them.
+        let plan = if own { habit * spring_savings(w, t, i, cap_year) } else { 0.0 };
         if bodies < slots.starters {
-            super::free_room(w, t, cap_year) >= bill
+            super::free_room(w, t, cap_year) + plan >= bill
         } else {
-            let room = space(w, t, cap_year);
+            let room = space(w, t, cap_year) + plan;
             room >= bill && room - super::late::class_money(w, t, cap_year) >= bill
         }
     };
-    let habit = o.gm.restructures;
     // Next year is the first of the new money, and its salary is the first a
-    // club turns into bonus: half the real extensions off rookie deals since
-    // 2021 write that down as an option bonus, the rest are restructured the
-    // next spring (`nfl_deal_shape.json`: 0.78 of the yearly price as written,
-    // 0.59 in the end). A club counts on it as far as its GM has the habit.
+    // club turns into bonus. A club short of room writes that into the deal
+    // as an option bonus (`low`, `money::OPTION_FROM`); the others restructure
+    // it the next spring (`nfl_deal_shape.json`: 0.78 of the yearly price as
+    // written, 0.66 in the end), and count on it as far as the GM has the
+    // habit.
     let counts = |o: &Offer| {
         if !own {
             return first_hit(w, i, o, cap_year);
@@ -1361,7 +1364,7 @@ fn offer_with(
         let k = extension_deal(w, i, &lean)
             .filter(|_| own)
             .unwrap_or_else(|| money::build(t, money::Kind::Veteran, cap_year, &terms_for(w, i, &lean, cap_year)));
-        if k.years.iter().all(|y| y.cap_hit() <= money::price_cap(y.year) * money::CAP_HIT_MAX) {
+        if k.years.iter().all(|y| k.cap_hit(y.year) <= money::price_cap(y.year) * money::CAP_HIT_MAX) {
             // A man it can't replace is worth filling next year's books for.
             ahead_fits = later(&lean, 1.0) && carries_now(&lean);
             offer = lean;
@@ -1385,7 +1388,27 @@ fn offer_with(
 /// `y` when he writes deal `k`: that year's salary above about the minimum as
 /// a bonus over the years left, as far as the habit goes.
 fn planned(mut k: money::Contract, y: i32, habit: f64) -> f64 {
+    if k.option_bonus == Some(y) {
+        return 0.0;
+    }
     money::restructure(&mut k, y, money::minimum(y, 7), 0) * habit.clamp(0.0, 1.0)
+}
+
+/// What club `t` would save in league year `y` by turning the salaries of its
+/// long deals into bonuses that spring, man `i` apart: the veterans it has
+/// under contract past that year at more than a small price. Every club does
+/// it each spring (`clear_room`), so when it weighs an extension it reads next
+/// year's books with that done as far as its GM has the habit, not as if every
+/// deal stayed as written.
+fn spring_savings(w: &World, t: usize, i: usize, y: i32) -> f64 {
+    w.clubs[t]
+        .roster
+        .iter()
+        .filter(|&&j| j != i)
+        .filter_map(|&j| w.people[j].pro.as_ref()?.contract.as_ref())
+        .filter(|k| k.team == t && k.kind != money::Kind::Rookie && k.last_year() > y && k.big())
+        .map(|k| planned(k.clone(), y, 1.0))
+        .sum::<f64>()
 }
 
 /// The last year a club with room to spare paid an extension up front. Real
@@ -1614,6 +1637,7 @@ fn lay_out(w: &World, i: usize, o: &Offer, start: i32, extends: Option<(i32, f64
     }
     if let Some((signed, now)) = extends {
         if big {
+            t.option_bonus = o.low && o.years >= 2 && signed >= money::OPTION_FROM;
             t.spread_extension(signed, now, o.gtd, o.low);
         }
         if o.front {
@@ -2492,6 +2516,12 @@ pub(crate) fn top_cap_hits(w: &World) -> Vec<Vec<f64>> {
 /// players left off a team's 37 protected went free.
 pub(crate) fn open_league_year(w: &mut World, d: Date) {
     let year = w.year;
+    // Option bonuses written into deals are paid now.
+    for c in w.people.iter_mut().filter_map(|p| p.pro.as_mut()) {
+        if let Some(k) = c.contract.as_mut() {
+            k.exercise(year);
+        }
+    }
     for (t, i) in expiring(w) {
         // The bonus still spread over void years (or unspread) accelerates.
         let dead: f64 = w.people[i]
@@ -3313,7 +3343,11 @@ fn carries(w: &World, t: usize, i: usize, keep: f64, voids: u32, habit: f64, lef
     let k = w.people[i].pro.as_ref()?.contract.as_ref()?;
     let mut trial = k.clone();
     let saved = money::restructure(&mut trial, year, keep, voids);
-    if trial.years.iter().any(|y| y.year > year && y.cap_hit() > money::price_cap(y.year) * money::CAP_HIT_MAX) {
+    if trial
+        .years
+        .iter()
+        .any(|y| y.year > year && trial.cap_hit(y.year) > money::price_cap(y.year) * money::CAP_HIT_MAX)
+    {
         return None;
     }
     // A man under contract next year must still be worth the hit it leaves

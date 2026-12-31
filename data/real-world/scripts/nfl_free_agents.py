@@ -167,7 +167,8 @@ def by_year(d, s):
     deal: what they count over their yearly average in the year of the
     signature and the three after it, and that year's cash, old salary in it:
     the middle deal, and the average under "mean" (what `signing_check` prints).
-    Apart, those with an option bonus in the second year (since 2018), and
+    Apart, those with an option bonus in the second year (since 2018; under
+    "option_bonus", with its average size over the yearly average), and
     men up to four years after their first deal beside the veterans;
     `up_front` is the share that counts over 0.8 in the first year."""
     d = d.sort_values(["id", "y"])
@@ -181,7 +182,7 @@ def by_year(d, s):
         if x[0] is None or not 0 < x[0].hit < 3 or x[0].cash <= 0:
             continue
         hits = {f"hit_{k + 1}": v.hit if v is not None else np.nan for k, v in enumerate(x)}
-        rows.append({"y": r.y, "share": r.share, "first": r.first, "was": r.was, "cash_1": x[0].cash, "option": x[1] is not None and x[1].option > 0.005, **hits})
+        rows.append({"y": r.y, "share": r.share, "first": r.first, "was": r.was, "cash_1": x[0].cash, "option": x[1] is not None and x[1].option > 0.005, "option_2": x[1].option if x[1] is not None else 0.0, **hits})
     b = pd.DataFrame(rows)
     b["era"] = pd.cut(b.y, [2010, 2015, 2017, 2020, 2026], labels=["2011-15", "2016-17", "2018-20", "2021-26"])
     b["size"] = pd.cut(b.share, [0.0299, 0.05, 0.08, 0.4], labels=["3-5%", "5-8%", "8%+"])
@@ -189,7 +190,7 @@ def by_year(d, s):
     line = lambda g: {"deals": len(g), "up_front": round((g.hit_1 > 0.8).mean(), 2), "with_option": round(g.option.mean(), 2), **g[cols].median().round(2).to_dict(), "mean": g[cols].mean().round(2).to_dict()}
     out = {}
     for era, g in b.groupby("era", observed=True):
-        out[era] = {"all": line(g), "without_option": line(g[~g.option]), "off_a_rookie_deal": line(g[g["first"]]), "veterans": line(g[~g["first"]])}
+        out[era] = {"all": line(g), "without_option": line(g[~g.option]), "option_bonus": {who: line(q) | {"option_2": round(q.option_2.mean(), 2)} for who, q in (("off_a_rookie_deal", g[g.option & g["first"]]), ("veterans", g[g.option & ~g["first"]])) if len(q)}, "off_a_rookie_deal": line(g[g["first"]]), "veterans": line(g[~g["first"]])}
         out[era].update({size: line(q) for size, q in g.groupby("size", observed=True)})
     # The last year's deals carry their later years as written, before any
     # restructure: what a new AFM deal is read against.

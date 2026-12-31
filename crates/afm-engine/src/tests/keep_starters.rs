@@ -289,6 +289,7 @@ fn your_extension_is_read_in_the_year_you_sign_it() {
         start: false,
         ramp: 0.06,
         low_first: true,
+        option_bonus: false,
     };
     let k = nfl::as_signed(&w, t, i, &p, TalkKind::Extension);
     let now = k.year(year).unwrap();
