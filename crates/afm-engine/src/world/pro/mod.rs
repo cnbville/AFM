@@ -3724,7 +3724,7 @@ fn season_end(w: &mut World, d: Date) {
     // Where every man on a club stands at his position in the league, for the
     // men who weigh going on (`walks_away`). An open career's men and
     // quarterbacks still go by the rating itself.
-    let places = (!w.open_development()).then(|| places(w, &pros));
+    let places = (!w.open_development() || crate::knob::ret() > 0.0).then(|| places(w, &pros));
     for (n, i) in pros.into_iter().enumerate() {
         let p = &w.people[i];
         let c = p.pro.as_ref().unwrap();

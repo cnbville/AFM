@@ -20,6 +20,7 @@ pub mod craft;
 mod crew;
 pub mod development;
 pub mod game;
+pub mod knob;
 pub mod league;
 pub mod level_rating;
 pub mod links;

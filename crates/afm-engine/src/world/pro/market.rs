@@ -539,6 +539,10 @@ pub(crate) fn prime_end(pos: Position) -> u32 {
     }
 }
 
+fn old_market(w: &World) -> bool {
+    w.open_development() && crate::knob::ask() == 0.0
+}
+
 /// How a team values a player (topic 2 and topic 7): its own grade, moved
 /// toward his tape or his totals by the GM's lean, with each GM bias at its
 /// hidden strength, his fit in the team's own systems (topic 8), the age
@@ -698,7 +702,7 @@ pub fn case_prices(w: &World) -> (usize, f64, f64) {
 /// word on him (`worth_heard`), for this season alone when `one_year`
 /// (`bid`).
 fn worth_clean(w: &World, t: usize, i: usize, word: f64, one_year: bool) -> (f64, f64, f64) {
-    worth_of(w, t, i, word, one_year, w.open_development())
+    worth_of(w, t, i, word, one_year, w.open_development() && crate::knob::once() == 0.0)
 }
 
 /// [`worth_clean`], with a point off the read for each year past his prime
@@ -1137,7 +1141,7 @@ fn others_pay(w: &World, i: usize, t: usize, ideal: &Ideal, cap_year: i32) -> Op
 /// none, so his agent heard nothing from clubs that would gladly pay less.
 pub(crate) fn agent_read(w: &World, i: usize, t: usize, ideal: &Ideal, cap_year: i32) -> f64 {
     let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
-    let best = if w.open_development() {
+    let best = if old_market(w) {
         (0..w.nfl.len())
             .filter(|&o| o != t)
             .filter_map(|o| make_offer(w, o, i, ideal, 30, 0.0, cap_year).map(|x| x.apy))
@@ -1726,7 +1730,7 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
         coming_in[p.offer.team] += 1;
     }
     // A standard career's agents hear what the clubs would pay (`calls`).
-    let reads = !w.open_development();
+    let reads = !old_market(w);
     let least = |w: &World, i: usize| money::minimum(year, w.people[i].pro.as_ref().map_or(0, |c| c.credited));
     let places = |w: &World, i: usize, coming_in: &[usize]| -> std::vec::IntoIter<usize> {
         // Your own club speaks for itself when free agency is yours.
@@ -2111,11 +2115,16 @@ pub(crate) fn resign_talks(w: &mut World, d: Date, deadline: bool) {
         // confirmed: a relative grade of 68).
         let (view, _) = worth(w, t, i);
         let mut id = ideal(w, i, d);
-        let view = if w.open_development() { view } else { bid(w, t, i, &id, year).0 };
+        let view = if old_market(w) { view } else { bid(w, t, i, &id, year).0 };
         if market_grade(w, w.people[i].player.position, view) < 68.0 {
+            if crate::knob::talk() > 0.0 {
+                let p = &w.people[i];
+                eprintln!("TALK,{year},{deadline},{},{},{},{:.1},{:.4},{:.4},low,0,0,0", p.player.id, p.player.position, p.player.age,
+                    market_grade(w, p.player.position, view), worth(w, t, i).1 / money::price_cap(year), id.apy / money::price_cap(year));
+            }
             continue;
         }
-        if !w.open_development() {
+        if !old_market(w) {
             // What his agent hears the other clubs would pay is what he asks.
             let top = others_pay(w, i, t, &id, year);
             heard(w, i, &mut id, top);
@@ -2141,9 +2150,20 @@ pub(crate) fn resign_talks(w: &mut World, d: Date, deadline: bool) {
                 offer = make_offer(w, t, i, &id, 30, 0.0, year);
             }
         }
+        if crate::knob::talk() > 0.0 && offer.is_none() {
+            let any = offer_with(w, t, i, &id, 30, 0.0, year, true).is_some();
+            let p = &w.people[i];
+            eprintln!("TALK,{year},{deadline},{},{},{},{:.1},{:.4},{:.4},{},0,{bar:.3},0", p.player.id, p.player.position, p.player.age,
+                market_grade(w, p.player.position, view), worth(w, t, i).1 / money::price_cap(year), id.apy / money::price_cap(year), if any { "room" } else { "none" });
+        }
         let Some(o) = offer else { continue };
         id.best = Some(agent_read(w, i, t, &id, year));
         let s = score(w, i, &o, &id, Some(t));
+        if crate::knob::talk() > 0.0 {
+            let p = &w.people[i];
+            eprintln!("TALK,{year},{deadline},{},{},{},{:.1},{:.4},{:.4},offer,{s:.3},{bar:.3},{:.4}", p.player.id, p.player.position, p.player.age,
+                market_grade(w, p.player.position, view), worth(w, t, i).1 / money::price_cap(year), id.apy / money::price_cap(year), o.apy / money::price_cap(year));
+        }
         if s >= bar || year < 1993 {
             sign_offer(w, i, &o, d, money::Kind::Veteran, "before free agency");
             w.market.year_mut(year).resigned += 1;
@@ -3651,6 +3671,12 @@ fn let_go(
             why,
             fo::report::Door::to("fo_cap", "Take cap moves back"),
         );
+    }
+    if crate::knob::talk() > 0.0 {
+        let p = &w.people[i];
+        let (v, walk) = worth(w, t, i);
+        eprintln!("CUT,{year},{why:?},{},{},{},{:.1},{:.4},{:.4},{:.4},{:?}", p.player.id, p.player.position, p.player.age, market_grade(w, p.player.position, v),
+            walk / money::price_cap(year), save / money::price_cap(year), p.pro.as_ref().and_then(|c| c.contract.as_ref()).map_or(0.0, |k| k.cap_hit(year)) / money::price_cap(year), w.clubs[t].office.mode);
     }
     super::club_lets_go(w, i);
     let reason = if designate { format!("{kind}, designated post-June 1") } else { kind.to_string() };
