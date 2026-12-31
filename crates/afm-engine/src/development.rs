@@ -738,7 +738,14 @@ const PRO_CLICK_COMES: [f64; 3] = [0.5, 0.3, 0.2];
 /// What the usual pro gives back of it a year: what the clicks come to for
 /// everybody, and what keeps the league as good as it was, since the men who
 /// rise stay and the men who fall leave.
-const PRO_KEEPS_UP: f64 = 0.6;
+const PRO_KEEPS_UP: f64 = 0.5;
+
+/// A pro's year moves him in full through his first four seasons, then a
+/// quarter less with each: he settles into what he is. Without it receivers of
+/// 31 and older kept 6 of 100 starting jobs over eight classes, 10 before
+/// there were pro years.
+const PRO_LEARNS: usize = 4;
+const PRO_SETTLED: f64 = 0.75;
 
 /// The share of an overall that is craft and reads at the usual position
 /// (`craft_share`).
@@ -766,6 +773,8 @@ struct ProYear {
     click: f64,
     /// Whether this is the year it happened.
     clicked: bool,
+    /// How much of it he still takes in (`PRO_SETTLED`).
+    takes: f64,
 }
 
 /// A pro's year in a standard career. It moves his craft and his reads both
@@ -779,7 +788,8 @@ fn pro_year(p: &Player, ctx: &SeasonContext, takes: f64, situation: f64) -> ProY
     let mut r = Rng::new(p.id.wrapping_mul(0x9E37_79B9) ^ p.age.wrapping_mul(0x0100_0193) ^ 0x50_52_4F);
     let seasons = p.history.iter().filter(|h| h.level == Level::NFL).count();
     let click = (0..=seasons as u32).zip(PRO_CLICK_COMES).map(|(ago, share)| pro_click(p, p.age - ago) * share).sum();
-    ProYear { own, luck: r.normal(0.0, PRO_LUCK), click, clicked: pro_click(p, p.age) > 0.0 }
+    let takes = PRO_SETTLED.same_powi(seasons.saturating_sub(PRO_LEARNS) as i32);
+    ProYear { own, luck: r.normal(0.0, PRO_LUCK), click, clicked: pro_click(p, p.age) > 0.0, takes }
 }
 
 /// What it is worth in all if the game slows down for him at this age, else 0:
@@ -1784,8 +1794,8 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         why.pro_own = year.own;
         why.pro_luck = year.luck;
         why.pro_click = year.click;
-        clicked = year.clicked && craft_open(position, player.longevity, Attr::FootballIq, age) >= 0.5;
-        let by_craft = USUAL_CRAFT / craft_share(position);
+        clicked = year.clicked && year.takes * craft_open(position, player.longevity, Attr::FootballIq, age) >= 0.5;
+        let by_craft = year.takes * USUAL_CRAFT / craft_share(position);
         for key in Attr::ALL {
             if key.fades_with_body() || unrelated(position, key, false) {
                 continue;
