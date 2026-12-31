@@ -2048,6 +2048,12 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
                 // A blitzer a back picks up plays off him with his body.
                 v.extend([Strength, Traffic, FootballIq]);
             }
+            // A throw off a run-pass option: the line blocks him as on the
+            // run, and the block reads him as it does there (`game::sim`,
+            // `shed_power`), whatever move he meant to make.
+            if r.blocks.iter().any(|b| b.1 == me && !b.2) {
+                v.extend([Strength, Anchor]);
+            }
             // A man doubled holds his ground (`anchor`), a blitzing back or
             // linebacker as much as a lineman.
             if c.doubled {

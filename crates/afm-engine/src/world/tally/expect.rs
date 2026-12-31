@@ -68,18 +68,19 @@ pub fn xrush_features(box_count: u8, outside: bool, to_goal: f64, togo: f64) -> 
 /// yards a carry, the old weights 5.07; the NFL's 4.37 against 4.46), and
 /// again with screens at their real share (FBS 5.37 against 5.27, the NFL's
 /// 4.47 against 4.35), and 2026-12-27 with receivers and tacklers at a real
-/// pace.
+/// pace, and 2026-12-31 with first downs (FBS designed runs went 5.19 yards a
+/// carry, the old weights 5.28; the NFL's 4.30 against 4.46).
 pub const XRUSH: [[f64; XRUSH_TERMS]; 5] = [
     // High school.
-    [6.4948, 0.0039, -0.1591, -0.7241, 2.8903, -3.6708, -1.2429, -0.8456],
+    [6.2461, 0.2011, -0.1370, -0.4969, 2.4115, -3.5519, -1.4675, -0.8155],
     // FBS.
-    [5.6666, -0.0910, -0.2113, -0.8654, 1.6248, -2.9559, -0.7276, -0.3595],
+    [4.9177, 0.5995, 0.3827, -0.0835, 1.4427, -2.7816, -0.8543, -0.3439],
     // FCS.
-    [5.5010, 0.3904, -0.0061, -0.6078, 1.8648, -3.2407, -0.9075, -0.2631],
+    [5.7438, 0.1847, -0.2451, -0.7982, 1.7299, -3.1220, -1.2828, -0.3295],
     // Small colleges.
-    [6.2124, -0.3479, -0.3041, -0.9161, 2.4194, -3.4339, -1.0819, -0.4640],
+    [5.9804, -0.1021, -0.2558, -0.7463, 1.7310, -3.2085, -1.2129, -0.5197],
     // NFL.
-    [4.7722, -0.0664, -0.2972, -0.8609, 2.2407, -2.5788, -0.6549, -0.2789],
+    [4.6933, 0.1065, -0.3844, -0.9848, 1.1472, -2.2621, -0.7639, 0.0021],
 ];
 
 /// Expected yards on a designed run, no more than the field left.
@@ -126,18 +127,19 @@ pub fn xyac_features(air: f64, sep: f64, man: bool, middle: bool) -> [f64; XYAC_
 /// catch, the old weights 5.60; a catch in the end zone counts 0), and
 /// 2026-12-29 with throws into the end zone and to covered men, and the same
 /// day with balls that get there in time (FBS catches went 5.98 yards after
-/// the catch, the old weights 7.37).
+/// the catch, the old weights 7.37), and 2026-12-31 with first downs (FBS
+/// catches 6.58, the old weights 6.47).
 pub const XYAC: [[f64; XYAC_TERMS]; 5] = [
     // High school.
-    [-0.8416, 3.6734, 0.1201, 1.9241, 2.1385, 1.6201, 0.9034],
+    [-1.5902, 3.1657, 0.4701, 0.9081, 2.2746, 1.6744, 0.9211],
     // FBS.
-    [-1.0318, 3.5569, 0.3724, 2.8329, 1.7472, 0.8253, 1.1321],
+    [-1.3675, 3.1871, 0.0577, 1.9492, 1.9862, 0.8497, 0.8724],
     // FCS.
-    [-1.1962, 3.7433, 0.0465, 2.3994, 1.8674, 0.9899, 1.1710],
+    [-1.1094, 3.4026, -0.4883, 1.9183, 1.9193, 1.2315, 1.0831],
     // Small colleges.
-    [-0.9812, 3.7967, -0.1574, 1.9943, 1.8069, 1.1193, 0.9751],
+    [-1.3876, 3.9456, -0.0509, 1.7597, 1.9363, 1.3274, 1.1546],
     // NFL.
-    [-0.8344, 2.4227, 0.6843, 2.7664, 1.5840, 0.4128, 0.3901],
+    [-1.3318, 2.5155, 0.3083, 3.3080, 1.7103, 0.2838, 0.5286],
 ];
 
 /// Expected yards after the catch, never below zero.
@@ -254,19 +256,19 @@ pub fn xpass_features(
 /// real pace, and 2026-12-29 with throws into the end zone and to covered
 /// men, and 2026-12-30 with college coaches who pass where real ones pass or
 /// scramble (FBS teams dropped back on 52.3% of snaps, the old weights 49.1%),
-/// and 2026-12-31 the high schools' row with coaches who run as often as
-/// real ones (dropbacks on 41.6% of snaps, the old weights 48.2%).
+/// and 2026-12-31 with first downs (FBS teams dropped back on 52.0%) and high
+/// school coaches who run as often as real ones (41.7%; 48.2% before).
 pub const XPASS: [[f64; XPASS_TERMS]; 5] = [
     // High school.
-    [-1.7699, 0.4190, 1.2732, 1.0722, 0.5219, -0.0340, -0.2186, -0.1122, 0.3298, -0.3138, 1.1560, -1.2966, -0.9854],
+    [-1.8527, 0.4668, 1.4049, 1.2293, 0.5377, -0.0151, -0.2212, -0.1342, 0.2885, -0.2740, 1.1835, -1.2387, -1.0299],
     // FBS.
-    [-1.5685, 0.5075, 1.6713, 1.4171, 0.6044, -0.0167, -0.1347, -0.0975, 0.3694, -0.3119, 1.1141, -1.2967, -1.2170],
+    [-1.8142, 0.5585, 1.7566, 1.5833, 0.6811, 0.0176, -0.0382, -0.1136, 0.3803, -0.3231, 1.1585, -1.3487, -1.1880],
     // FCS.
-    [-1.6111, 0.5343, 1.7440, 1.4206, 0.6407, -0.0445, -0.2160, -0.0475, 0.4078, -0.3046, 1.0962, -1.5117, -1.2934],
+    [-1.6388, 0.5590, 1.7712, 1.5819, 0.6396, -0.0999, -0.1678, -0.1329, 0.3992, -0.3462, 1.1283, -1.4189, -1.1962],
     // Small colleges.
-    [-1.7019, 0.5115, 1.6902, 1.5425, 0.6549, -0.0113, -0.1542, -0.1289, 0.3194, -0.2905, 1.1554, -1.1257, -1.2275],
+    [-1.8114, 0.5577, 1.7394, 1.6161, 0.6689, -0.0164, -0.0007, -0.0739, 0.3512, -0.3109, 1.1281, -1.2593, -1.1901],
     // NFL.
-    [-2.0239, 0.8050, 2.4248, 1.9880, 0.8693, -0.0231, -0.0944, -0.0164, 0.4403, -0.6180, 1.0920, -1.0805, -0.9367],
+    [-2.2566, 0.8469, 2.5898, 2.3232, 1.0001, 0.0546, -0.1737, 0.0858, 0.5415, -0.7199, 1.0864, -1.2557, -0.9342],
 ];
 
 /// The chance a snap is a dropback (a throw, a sack or a scramble) by the

@@ -1275,9 +1275,12 @@ pub fn call_offense_memo(
         // teams up 28+ passed 32% in the fourth quarter, real 28%; minor
         // bug 142, proposed, not confirmed).
         let pc = pass_concept(concept);
+        // How often one takes a pass's place depends on how much he is
+        // passing (`rpo_for_pass`).
         if !call.play_action()
             && pc.depth != PassDepth::Screen
-            && let Some(i) = pick_rpo(staff, sit, &formation, RunConcept::InsideZone, ctx, short, rng)
+            && let Some(p) = rpo_chance(staff, sit, &formation, RunConcept::InsideZone, ctx, short)
+            && let Some(i) = pick_rpo(p * rpo_for_pass(p_pass), &formation, ctx, rng)
         {
             call.kind = PlayKind::Rpo(RunConcept::InsideZone, i);
             run_away(&mut call);
@@ -1299,7 +1302,9 @@ pub fn call_offense_memo(
         let mut call = OffCall::new(formation, PlayKind::Run(rc), dir, hurry);
         option_look(&mut call);
         // An RPO (topic 1): the same run with a quick throw attached.
-        if let Some(i) = pick_rpo(staff, sit, &call.formation, rc, ctx, short, rng) {
+        if let Some(p) = rpo_chance(staff, sit, &call.formation, rc, ctx, short)
+            && let Some(i) = pick_rpo(p, &call.formation, ctx, rng)
+        {
             call.kind = PlayKind::Rpo(rc, i);
             run_away(&mut call);
             why = "a run with a throw tagged on for the defender in conflict";
@@ -2296,20 +2301,30 @@ fn rpo_chance(
     {
         return None;
     }
-    let scheme = match staff.off_scheme {
-        OffScheme::SpreadOption => 0.4,
-        OffScheme::AirRaid => 0.35,
-        OffScheme::WestCoast => 0.15,
-        OffScheme::PowerGap => 0.15,
-        OffScheme::WideZone => 0.08,
-        OffScheme::WingT | OffScheme::Option => 0.0,
+    // A college spread tags most of the runs that can take a throw, and every
+    // other staff there far more than its pro namesake. At the pros' sizes
+    // an RPO was 4% of FBS plays, the NFL's share, and too few throws went
+    // at or behind the line (`COLLEGE_SCREENS`; first downs, 2026-12-31;
+    // proposed, not confirmed).
+    let college = !matches!(ctx.level, Level::NFL | Level::HS);
+    let scheme = match (staff.off_scheme, college) {
+        (OffScheme::SpreadOption, true) => 0.75,
+        (OffScheme::AirRaid, true) => 0.7,
+        (OffScheme::WestCoast | OffScheme::PowerGap, true) => 0.45,
+        (OffScheme::WideZone, true) => 0.25,
+        (OffScheme::SpreadOption, false) => 0.4,
+        (OffScheme::AirRaid, false) => 0.35,
+        (OffScheme::WestCoast | OffScheme::PowerGap, false) => 0.15,
+        (OffScheme::WideZone, false) => 0.08,
+        (OffScheme::WingT | OffScheme::Option, _) => 0.0,
     };
     let level = match ctx.level {
         Level::NFL => 0.4,
         Level::HS => 0.8,
         _ => 1.0,
     };
-    Some(scheme * level * rpo_down(sit) * era(staff.year, 2010, 8.0) * (1.0 + ctx.lean.quick))
+    let chance = scheme * level * rpo_down(sit) * era(staff.year, 2010, 8.0) * (1.0 + ctx.lean.quick);
+    Some(chance.min(1.0))
 }
 
 /// How often an RPO is called for the down and distance, against first down:
@@ -2352,22 +2367,28 @@ fn rpo_throws() -> [(usize, f64); 3] {
     *THROWS.get_or_init(|| [(concept("RPO glance"), 0.06), (concept("RPO bubble"), 0.74), (concept("RPO slant"), 0.2)])
 }
 
-/// The throw tagged onto the call, if he tags one (`rpo_chance`): among the
+/// How often an RPO takes a pass's place, against a run's, so that RPOs leave
+/// his pass rate where the score and the down put it: the throws they make of
+/// called runs replace the handoffs they make of called passes. Taken at one
+/// rate from both, each point more of RPOs cost passes, and most of all where
+/// a staff throws most: with college's share of RPOs an FBS team down 17 or
+/// more late threw on 50% of its early downs (53% before, real 64%). Three
+/// runs in five can take a tag, and about as many of the passes
+/// (first downs, 2026-12-31; proposed, not confirmed).
+fn rpo_for_pass(p_pass: f64) -> f64 {
+    (RPO_THROWN / (1.0 - RPO_THROWN) * (1.0 - p_pass) / p_pass.max(0.05)).min(1.5)
+}
+
+/// RPOs that end in a throw: 0.42 of them in FBS games, real NFL 0.32.
+const RPO_THROWN: f64 = 0.42;
+
+/// The throw tagged onto the call, if he tags one (`p`, `rpo_chance`): among the
 /// RPO throws the group can run as the rule book fields it (`readable`, one
 /// of its reads on the field). Before, 12 and 21 personnel drew the bubble,
 /// whose slots they don't have, and the snap played as a plain run filmed
 /// as an RPO.
-fn pick_rpo(
-    staff: &Staff,
-    sit: &Situation,
-    formation: &Formation,
-    rc: RunConcept,
-    ctx: &OffCtx,
-    short: bool,
-    rng: &mut Rng,
-) -> Option<usize> {
-    let p = rpo_chance(staff, sit, formation, rc, ctx, short)?;
-    if !rng.chance(p) {
+fn pick_rpo(p: f64, formation: &Formation, ctx: &OffCtx, rng: &mut Rng) -> Option<usize> {
+    if !rng.chance(p.min(1.0)) {
         return None;
     }
     let library = readable_library(formation.personnel.for_players(ctx.players));
@@ -2532,6 +2553,13 @@ fn screen_down(sit: &Situation) -> f64 {
         _ => 1.0,
     }
 }
+
+/// College staffs throw more of them than the pros, receivers' screens most,
+/// a back's and a tight end's a little (first downs, 2026-12-31). With their
+/// RPOs (`rpo_chance`) FBS teams throw 20% of their first-and-10 passes at
+/// or behind the line (16% before, real 24%, cfbfastR 2023-25), so fewer
+/// fall incomplete and leave second and 10. Proposed, not confirmed.
+const COLLEGE_SCREENS: (f64, f64) = (1.4, 1.2);
 
 /// High school staffs weigh them this much less, to land on college's
 /// share: their sheets have fewer other throws off a fake. No open file
@@ -2758,6 +2786,12 @@ fn concept_weights(
                 // and punish blitzes.
                 PassDepth::Screen => {
                     w *= screen_kind(name, fake) * screen_down(sit);
+                    if college {
+                        w *= match name {
+                            "bubble screen" | "tunnel screen" => COLLEGE_SCREENS.0,
+                            _ => COLLEGE_SCREENS.1,
+                        };
+                    }
                     if ctx.level == Level::HS {
                         w *= HS_SCREENS;
                     }

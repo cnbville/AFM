@@ -90,7 +90,7 @@ fn median(mut v: Vec<f64>) -> f64 {
 fn the_end_line_covers_what_is_behind_the_defense() {
     for level in [Level::NFL, Level::FBS, Level::HS] {
         let teams = test_league(level, 32, 11);
-        let all: Vec<Throw> = (0..600).into_par_iter().flat_map_iter(|g| read(&teams, level, g)).collect();
+        let all: Vec<Throw> = (0..960).into_par_iter().flat_map_iter(|g| read(&teams, level, g)).collect();
         let of = |f: &dyn Fn(&Throw) -> bool| all.iter().filter(|t| f(t)).collect::<Vec<_>>();
         let share =
             |v: &[&Throw], f: &dyn Fn(&Throw) -> bool| v.iter().filter(|t| f(t)).count() as f64 / v.len() as f64;
@@ -102,9 +102,10 @@ fn the_end_line_covers_what_is_behind_the_defense() {
         assert!(near.len() > 150 && deepest < 4.5, "{level:?}: {deepest:.1} deep on {} throws", near.len());
 
         // Fades: real 3.7 yards deep and 2.1 from the sideline, 7.1 and 5.2
-        // before. The NFL's lie 7.0 deep over many games (main and the red
-        // zone throws lane alike, 2026-12-31), and 600 games read that to
-        // about 0.3: at 240 a limit of 6.9 was luck.
+        // before. The NFL's lie about 7.0 deep over many games, before and after
+        // the red zone throws and the first downs lanes, and sets of 240 games
+        // ran from 5.8 to 7.5: the depth is read on four times as many and only
+        // has to stay clear of the back line.
         let fades =
             of(&|t| (t.route == "fade" || t.route == "go") && t.split > 12.0 && t.depth >= 0.0 && t.to_go <= 20.0);
         let (deep, side) =
