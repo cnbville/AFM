@@ -1279,8 +1279,8 @@ pub fn call_offense_memo(
         // passing (`rpo_for_pass`).
         if !call.play_action()
             && pc.depth != PassDepth::Screen
-            && let Some(i) =
-                pick_rpo(staff, sit, &formation, RunConcept::InsideZone, ctx, short, rpo_for_pass(p_pass), rng)
+            && let Some(p) = rpo_chance(staff, sit, &formation, RunConcept::InsideZone, ctx, short)
+            && let Some(i) = pick_rpo(p * rpo_for_pass(p_pass), &formation, ctx, rng)
         {
             call.kind = PlayKind::Rpo(RunConcept::InsideZone, i);
             run_away(&mut call);
@@ -1302,7 +1302,9 @@ pub fn call_offense_memo(
         let mut call = OffCall::new(formation, PlayKind::Run(rc), dir, hurry);
         option_look(&mut call);
         // An RPO (topic 1): the same run with a quick throw attached.
-        if let Some(i) = pick_rpo(staff, sit, &call.formation, rc, ctx, short, 1.0, rng) {
+        if let Some(p) = rpo_chance(staff, sit, &call.formation, rc, ctx, short)
+            && let Some(i) = pick_rpo(p, &call.formation, ctx, rng)
+        {
             call.kind = PlayKind::Rpo(rc, i);
             run_away(&mut call);
             why = "a run with a throw tagged on for the defender in conflict";
@@ -2380,23 +2382,13 @@ fn rpo_for_pass(p_pass: f64) -> f64 {
 /// RPOs that end in a throw: 0.42 of them in FBS games, real NFL 0.32.
 const RPO_THROWN: f64 = 0.42;
 
-/// The throw tagged onto the call, if he tags one (`rpo_chance`): among the
+/// The throw tagged onto the call, if he tags one (`p`, `rpo_chance`): among the
 /// RPO throws the group can run as the rule book fields it (`readable`, one
 /// of its reads on the field). Before, 12 and 21 personnel drew the bubble,
 /// whose slots they don't have, and the snap played as a plain run filmed
 /// as an RPO.
-fn pick_rpo(
-    staff: &Staff,
-    sit: &Situation,
-    formation: &Formation,
-    rc: RunConcept,
-    ctx: &OffCtx,
-    short: bool,
-    side: f64,
-    rng: &mut Rng,
-) -> Option<usize> {
-    let p = (rpo_chance(staff, sit, formation, rc, ctx, short)? * side).min(1.0);
-    if !rng.chance(p) {
+fn pick_rpo(p: f64, formation: &Formation, ctx: &OffCtx, rng: &mut Rng) -> Option<usize> {
+    if !rng.chance(p.min(1.0)) {
         return None;
     }
     let library = readable_library(formation.personnel.for_players(ctx.players));
