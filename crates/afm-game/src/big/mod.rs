@@ -99,6 +99,7 @@ pub const TABLE: &[Big] = &[
     // The portal's opening day (J8): a talk moved, a man let go.
     big("portal_day_see", Kind::Roster, said::portal_day_see),
     big("portal_day_go", Kind::Roster, said::portal_day_go),
+    big("calm_leavers", Kind::Roster, said::calm_leavers),
     big("college_scholarship", Kind::Contract, said::college_scholarship),
     big("tryout_keep", Kind::Roster, said::tryout_keep),
     big("redshirt_set", Kind::Roster, said::redshirt_set),
@@ -135,6 +136,7 @@ pub const TABLE: &[Big] = &[
     big("cfl_offer", Kind::Roster, said::cfl_offer),
     // Your staff: hires, raises and your own job.
     big("people_reinstate", Kind::Roster, said::reinstate),
+    big("people_captaincy_back", Kind::Roster, said::captaincy_back),
     big("people_offer", Kind::Staff, said::staff_offer),
     big("hiring_offer", Kind::Staff, said::staff_offer),
     big("people_raise", Kind::Contract, said::people_raise),

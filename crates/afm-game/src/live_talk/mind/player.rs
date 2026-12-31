@@ -32,6 +32,7 @@ use afm_engine::world::folk::persona::Them;
 use afm_engine::world::folk::persona::home::{self, Layer};
 use afm_engine::world::folk::persona::mind::{Frame, Move, Source, WordState, spoken};
 use afm_engine::world::folk::persona::mind_player as mp;
+use afm_engine::world::folk::persona::negotiate::pay_cut;
 use afm_engine::world::folk::persona::room::{Channel, Room};
 use afm_engine::world::folk::persona::speech;
 use afm_engine::world::folk::persona::talk::{self, between, channels, leverage, standing, who};
@@ -111,6 +112,7 @@ pub fn frame(w: &World, id: u32, coach_lines: Vec<String>) -> Frame {
         names: Vec::new(),
         coach_lines,
         means: None,
+        pay: pay_cut::cuttable(w, id).ok().flatten(),
         own_work: mp::owns_his_hours(w, id),
     }
 }
@@ -164,7 +166,7 @@ pub fn picture(w: &World, id: u32, opening: &[String]) -> Picture {
     // reasons each way.
     let captain = folk::person(w, id)
         .zip(folk::Team::seat(w))
-        .is_some_and(|(i, t)| afm_engine::world::folk::takeover::captains_of(w, t).contains(&i));
+        .is_some_and(|(i, t)| afm_engine::world::folk::captain::is_captain(w, t, i));
     if captain && !hand {
         sit.push("You're a captain: the room listens to you.".to_string());
     }
@@ -257,6 +259,7 @@ fn rules(w: &World, id: u32) -> String {
     }
     if let Some(i) = folk::person(w, id) {
         out.extend(afm_engine::world::folk::persona::own_pay::card(w, Them::Player(w.people[i].player.id)));
+        out.extend(pay_cut::card(w, i));
     }
     if afm_engine::world::bowl_talk::doubt(w, id).is_some() {
         out.push(
@@ -331,6 +334,7 @@ fn frame_for(w: &World, him: Them, coach_lines: Vec<String>) -> Frame {
             names: Vec::new(),
             coach_lines,
             means: None,
+            pay: None,
             own_work: false,
         }),
     }
@@ -526,6 +530,7 @@ fn land(g: &mut Game, line: Line, ready: Ready) -> Step {
         marks,
         plan,
         agreed: answer.filter(|a| a.yes).map(|a| a.to),
+        less_pay: ready.checked.rec.less_pay.filter(|_| !turn.stale),
     };
     match (quote, does) {
         (Some(q), does) => {
@@ -575,6 +580,8 @@ struct Said {
     plan: Option<String>,
     /// The new position he said yes to in this line.
     agreed: Option<Position>,
+    /// The lower pay he said yes to in this line.
+    less_pay: Option<f64>,
 }
 
 /// Whether one quote's words sit inside another's.
@@ -703,6 +710,14 @@ fn finish(
         && let Some(a) = actions::of_request(w, Them::Player(said.pid), &Ask::Position(to as u8))
     {
         acts.push(Ok(a));
+    }
+    // Less pay he said yes to is written on his deal once you confirm.
+    if let (Some(x), Some(w)) = (said.less_pay, g.world.as_ref()) {
+        match actions::less_pay(w, said.pid, x) {
+            Ok(Some(a)) => acts.push(Ok(a)),
+            Ok(None) => {}
+            Err(why) => acts.push(Err(("nil_agreed".into(), why))),
+        }
     }
     let marks = match (said.word, read) {
         (Some(wk), Some(read)) => word_onto_ledger(g, said.id, wk, read, &said.condition, acting, &mut heard),
@@ -1073,7 +1088,18 @@ fn stand_in(frame: &Frame, line: &str) -> Value {
     // "Promise me you'll work on your upper body", "you'll go to class": he
     // says yes to it.
     let sworn = low.contains("promise")
-        && ["work on", "class", "tutor", "study hall", "summer school"].iter().any(|x| low.contains(x));
+        && [
+            "work on",
+            "class",
+            "tutor",
+            "study hall",
+            "summer school",
+            "special teams",
+            "play through",
+            "report to camp",
+        ]
+        .iter()
+        .any(|x| low.contains(x));
     let v = json!({
         "line": if decision.is_null() { "Yes, Coach. I hear you." } else { "Alright, Coach. I'm staying." },
         "note": "He talked straight with me.",

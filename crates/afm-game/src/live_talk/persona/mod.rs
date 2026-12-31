@@ -34,6 +34,7 @@ pub mod ear;
 pub mod gameday;
 pub mod group;
 pub mod staff;
+pub mod table;
 pub mod talk;
 pub mod view;
 pub mod voice;
@@ -81,6 +82,9 @@ pub struct EarCard {
     /// The answers this meeting waits on, with their tags
     /// (`actions::call_lines`).
     pub calls: Vec<String>,
+    /// They can't be taken back, so a line that leaves it open decides
+    /// nothing (`your_call::careful`).
+    pub careful: bool,
     pub so_far: Vec<Spoken>,
     /// Your line, quoted (`card::quoted`).
     pub line: String,
@@ -373,6 +377,14 @@ pub struct EarReply {
     /// key of `purpose::Purpose`, empty from an answer without it.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub purpose: String,
+    /// The answer the line gives to what the meeting waits on, its tag and
+    /// words (`ear::request_waiting`). Empty for none and in every talk
+    /// that waits on nothing.
+    /// In a meeting whose answers can't be taken back it names every answer
+    /// the line could mean, with a question mark after a tag he only hints
+    /// at (`ear::request_careful`: "a1, a4", "a4?").
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub meeting_answer: String,
 }
 
 /// The ear's read of where the line takes the talk: each a subject's word

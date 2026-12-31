@@ -124,7 +124,7 @@ fn half_a_week_of_contact_once_a_man_a_week() {
     assert_eq!(extra(&w), (0, true), "a check-in is half a week");
     // The half week owed saves and loads.
     let b = *bonds::bond(&w, m.id, you).unwrap();
-    let back: bonds::Bond = rmp_serde::from_slice(&rmp_serde::to_vec_named(&b).unwrap()).unwrap();
+    let back: bonds::Bond = crate::save::from_bytes(&rmp_serde::to_vec_named(&b).unwrap()).unwrap();
     assert_eq!(back, b);
     assert!(w.folk.checks.open.is_empty());
     // A second one the same week counts nothing more.
@@ -213,26 +213,15 @@ fn your_word_on_class_once_a_term() {
     // Next term it counts again.
     w.today = Date::ymd(year + 1, 2, 10);
     assert!(check_in::class_word(&mut w, id));
-    // A high school keeps no attendance record: it lifts his grades.
-    let p = &mut w.people[i];
-    p.stage = Stage::HighSchool;
-    p.player.personality.coachability = 14.0;
-    p.player.personality.work_ethic = 14.0;
+    // In high school the same: he is told, and his level stays as it was.
+    w.people[i].stage = Stage::HighSchool;
+    w.today = Date::ymd(year + 1, 7, 6);
+    assert!(!check_in::class_word(&mut w, id), "no school in July");
     w.today = Date::ymd(year + 1, 10, 6);
     assert!(check_in::class_word(&mut w, id));
-    let lift = w.people[i].bg.gpa - 2.25;
-    assert!(lift > 0.0 && lift <= check_in::CLASS_TOP, "{lift}");
-    // A man who doesn't take coaching gets nothing from it; a close one who
-    // does gets the most.
-    let p = &mut w.people[i];
-    p.player.personality.coachability = 3.0;
-    p.player.personality.work_ethic = 3.0;
-    assert_eq!(check_in::class_lift(&w.people[i], 1.0), 0.0);
-    let p = &mut w.people[i];
-    p.player.personality.coachability = 20.0;
-    p.player.personality.work_ethic = 20.0;
-    assert!((check_in::class_lift(&w.people[i], 1.0) - check_in::CLASS_TOP).abs() < 1e-12);
-    assert!(check_in::class_lift(&w.people[i], 0.0) < check_in::CLASS_TOP);
+    let told = w.folk.school_told.get(&id).expect("he was told");
+    assert_eq!((told.on, told.hard), (w.today, 0));
+    assert_eq!(w.people[i].bg.gpa, 2.25);
 }
 
 #[test]

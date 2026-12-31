@@ -24,6 +24,7 @@ pub mod broadcast;
 pub mod buildings;
 pub mod capital;
 pub mod career_end;
+pub(crate) mod character;
 pub mod charts;
 pub(crate) mod chemistry;
 pub(crate) mod clock;
@@ -625,6 +626,9 @@ pub struct PersonCal {
     /// The services' running read of his upside: each new look moves it
     /// halfway toward what they saw (part B 6).
     pub service_read: crate::player::OptF64,
+    /// His semester in high school: the days of class he skipped
+    /// (`classes::school`), from his first Monday there.
+    pub hs_going: classes::school::School,
     /// Graduated at this May's commencement: the graduate-transfer choice
     /// is open (part B 36).
     pub may_graduate: bool,
@@ -1597,6 +1601,21 @@ pub struct CalendarLog {
     pub hs_taken_back: u32,
     pub hs_no_contests: u32,
     pub hs_grade_outs: u32,
+    /// High schoolers and class credit (`classes::school::credit`): past
+    /// what they may miss, let off by the committee, lost credit, won some
+    /// back, sat for it, and seniors who didn't graduate with their class.
+    #[serde(default)]
+    pub hs_credit_over: u32,
+    #[serde(default)]
+    pub hs_credit_let: u32,
+    #[serde(default)]
+    pub hs_credit_lost: u32,
+    #[serde(default)]
+    pub hs_credit_back: u32,
+    #[serde(default)]
+    pub hs_credit_outs: u32,
+    #[serde(default)]
+    pub hs_not_graduated: u32,
     pub hs_homecomings: u32,
     pub hs_senior_nights: u32,
     pub hs_all_state: u32,
@@ -2914,8 +2933,11 @@ impl World {
                 // A senior has one term left, and his final transcript grades
                 // it (`qualify::certify`): a year's drift after he signed put
                 // men who had just met the NCAA's line back under it.
+                // What class did to them is on his transcript already.
                 if p.stage == Stage::HighSchool && p.class_of > season + 1 {
-                    p.bg.gpa = clamp(p.bg.gpa + p.gpa_trend + p.rng.normal(0.0, 0.05), 0.0, 4.0);
+                    let drift = classes::school::drift(p, season);
+                    let drift = p.rng.normal(0.0, drift);
+                    p.bg.gpa = clamp(p.bg.gpa + p.gpa_trend + drift, 0.0, 4.0);
                 }
                 let ev = background::roll_life_event(&mut p.bg, age, p.later.nil_income, &mut p.rng);
                 if ev == Some(background::LifeEvent::JobLoss) {

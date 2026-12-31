@@ -397,6 +397,8 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
     team.medical = crate::world::departments::sideline(w, crate::world::people::Who::Club(t)) as f32;
     // The parts still healing (engine gaps item 17).
     w.training.mark_weak(&mut team, w.today);
+    // His word to you: special teams, playing hurt.
+    crate::training::word::field::mark(w, &mut team, w.today);
     w.battered.mark(&mut team, w.today);
     super::super::chemistry::apply(w, &mut team, super::super::chemistry::Unit::Nfl);
     // The league's own typical men this season (realism audit, the run lean).
@@ -757,6 +759,7 @@ pub(crate) fn record_preseason(w: &mut World, r: &GameResult, sides: &[Side; 2])
         let you = crate::world::front_office::reserve::you_decide(w, i);
         w.hurt_pros.0.push(w.people[i].player.id);
         w.training.log_hurt(inj.id, inj.kind, 1 + days, w.today);
+        crate::training::word::field::hurt_in_game(w, w.today, inj);
         if days >= 28 {
             crate::world::folk::bonds::injured(w, inj.id);
             crate::world::folk::season_mood::hurt(w, inj.id, 1 + days as i32);
@@ -957,6 +960,7 @@ pub(crate) fn record(
         let you = crate::world::front_office::reserve::you_decide(w, i);
         w.hurt_pros.0.push(w.people[i].player.id);
         w.training.log_hurt(inj.id, inj.kind, 1 + days, w.today);
+        crate::training::word::field::hurt_in_game(w, w.today, inj);
         if days >= 28 {
             crate::world::folk::bonds::injured(w, inj.id);
             crate::world::folk::season_mood::hurt(w, inj.id, 1 + days as i32);

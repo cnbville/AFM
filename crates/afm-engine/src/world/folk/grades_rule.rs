@@ -8,7 +8,8 @@
 //!
 //! The grade check reads how his classes really stand: in college the term
 //! in progress as it would land today (`grades::pace`), at a high school
-//! his grades this grading period around his academic level. Behind is
+//! his grades this grading period around his academic level, less what the
+//! class he skipped costs him (`classes::school`). Behind is
 //! under a C average or failing a class. Sizes are Claude's, proposed, not
 //! confirmed. How it works: `docs/reference/how-it-works/people.md`,
 //! "Grades and practice".
@@ -16,7 +17,8 @@
 use super::Team;
 use super::rules::RuleKind;
 use super::talks::{self, Reason};
-use crate::calendar::{Date, Level, Weekday};
+use crate::calendar::{Date, Weekday, anchors};
+use crate::world::classes;
 use crate::world::grades::{self, TermKind};
 use crate::world::season::key_normal;
 use crate::world::{Person, Stage, World};
@@ -59,25 +61,21 @@ pub fn sits_games(w: &World, id: u32) -> bool {
     setting(w) >= 2 && held(w, id)
 }
 
-/// The grading term in school on `d` at your level: the college term in
-/// class (`grades::term_on`), or a high school's grading period (from the
-/// second Monday of August to the winter break and from the new year to
-/// the end of May, in six-week periods). None between terms.
-pub fn school_on(level: Level, d: Date) -> Option<(i32, u8)> {
-    match level {
-        Level::Nfl => None,
-        Level::HighSchool => {
-            use crate::calendar::Weekday as Wd;
-            let y = d.year();
-            let fall = Date::nth_weekday(y, 8, Wd::Mon, 2);
-            if d >= fall && d < Date::ymd(y, 12, 20) {
-                return Some((y, (fall.days_to(d) / (7 * HS_PERIOD_WEEKS)) as u8));
-            }
-            let spring = Date::ymd(y, 1, 6);
-            (d >= spring && d < Date::ymd(y, 6, 1))
-                .then(|| (y - 1, 10 + (spring.days_to(d) / (7 * HS_PERIOD_WEEKS)) as u8))
+/// The grading term in school on `d` at a team: the college term in class
+/// (`grades::term_on`), or a high school's grading period in its own state's
+/// school year (`anchors::hs_semester`, in six-week periods). None between
+/// terms.
+pub fn school_on(w: &World, team: Team, d: Date) -> Option<(i32, u8)> {
+    match team {
+        Team::High(h) => {
+            let code = classes::school::code(w, h);
+            let (y, spring) = anchors::hs_semester(code, d)?;
+            let from = if spring { Date::ymd(y + 1, 1, 6) } else { anchors::hs_year_start(code, y) };
+            let period = (from.days_to(d) / (7 * HS_PERIOD_WEEKS)) as u8;
+            Some((y, if spring { 10 + period } else { period }))
         }
-        _ => grades::term_on(d).map(|(s, k)| (s, if k == TermKind::Fall { 0 } else { 1 })),
+        Team::College(_) => grades::term_on(d).map(|(s, k)| (s, if k == TermKind::Fall { 0 } else { 1 })),
+        _ => None,
     }
 }
 
@@ -87,9 +85,11 @@ pub fn standing(w: &World, p: &Person, held: bool) -> Option<(f64, u8)> {
     match p.stage {
         Stage::College => grades::pace(w, p, held),
         Stage::HighSchool => {
-            let (y, k) = school_on(Level::HighSchool, w.today)?;
+            let (y, k) = school_on(w, Team::High(p.hs), w.today)?;
             let seed = w.options.seed as u64 ^ ((y as u64) << 32) ^ ((k as u64) << 24) ^ 0x6A_DE5;
-            let g = (p.bg.gpa + HS_SWING * key_normal(seed, p.player.id as u64)).clamp(0.0, 4.0);
+            // The days of class he skipped come off it.
+            let (cost, swing) = classes::school::period(p, HS_SWING);
+            let g = (p.bg.gpa - cost + swing * key_normal(seed, p.player.id as u64)).clamp(0.0, 4.0);
             // A grading period well under a C fails a class.
             Some((g, u8::from(g < BEHIND - 0.5)))
         }
@@ -152,7 +152,7 @@ pub(crate) fn week(w: &mut World, d: Date) {
         return;
     }
     let Some(team) = Team::run(w) else { return };
-    if let Some(term) = school_on(team.level(), d) {
+    if let Some(term) = school_on(w, team, d) {
         let ids: Vec<u32> = w.folk.rules.held.iter().map(|x| x.0).collect();
         for id in ids {
             if let Some(i) = super::person(w, id) {
@@ -176,7 +176,7 @@ pub fn check(w: &mut World, d: Date, letter: bool) -> (Vec<u32>, Vec<u32>, Vec<u
     // Gone from the roster: off the lists (sanity check J4's rule).
     w.folk.rules.held.retain(|x| ids.contains(&x.0));
     w.folk.rules.flagged.retain(|x| ids.contains(x));
-    if setting(w) == 0 || school_on(team.level(), d).is_none() {
+    if setting(w) == 0 || school_on(w, team, d).is_none() {
         // The term is over: its grades are in and the eligibility rules
         // take over. No letter: nobody was cleared by a check.
         w.folk.rules.held.clear();

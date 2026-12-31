@@ -27,6 +27,7 @@ pub mod bonds;
 pub mod boss;
 pub mod boss_moments;
 pub mod building;
+pub mod calm;
 pub mod captain;
 pub mod case;
 pub mod cast;
@@ -502,6 +503,9 @@ pub struct Folk {
     /// Your people log: everything the meetings, talks and reports told you.
     pub log: Vec<Entry>,
     pub promises: Vec<talks::Promise>,
+    /// What your staff took off your desk in your first month (`calm`).
+    #[serde(default)]
+    pub calm: calm::Calm,
     /// The plans you told your players (`plans`): no promise, but one you
     /// don't do costs you his trust.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -603,6 +607,11 @@ pub struct Folk {
     pub ai_out: std::collections::BTreeMap<u32, Date>,
     /// Other teams' rule breaks their staffs saw: id, (count, last season).
     pub ai_priors: std::collections::BTreeMap<u32, (u8, i32)>,
+    /// What high schoolers were last told for skipping class, by id
+    /// (`classes::heed`): a college man's is on his own record.
+    pub school_told: std::collections::BTreeMap<u32, crate::world::classes::heed::Told>,
+    /// High schoolers who owe class credit, by id (`classes::school::credit`).
+    pub school_credit: std::collections::BTreeMap<u32, crate::world::classes::school::credit::Credit>,
     /// Players you brought back early from an injury (P3), and when.
     pub rushed: Vec<(u32, Date)>,
     /// Bulletin-board material you handed a rival: who and when.
@@ -662,6 +671,10 @@ pub struct Folk {
     /// Your team's captain places that opened this season (`captain::day`).
     #[serde(default, skip_serializing_if = "captain::Book::is_empty")]
     pub captains: captain::Book,
+    /// Captaincies taken away for misconduct and not back yet
+    /// (`captain::taken`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub taken: Vec<captain::taken::Taken>,
     /// Your standing order for a stay-or-go talk handed on without the
     /// sheet (sanity check J12, `aim`): keep him unless you set another.
     #[serde(default, skip_serializing_if = "aim::Aim::is_keep")]
@@ -691,6 +704,7 @@ pub fn ensure_base(w: &mut World) {
 pub fn after_load(w: &mut World) {
     ensure_base(w);
     offfield::after_load(w);
+    captain::after_load(w);
     staffing::ensure(w);
     // A save from before minor bug 326 may owe past the limit.
     for x in &mut w.folk.network.contacts {
@@ -787,6 +801,8 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
                 backers::day(w, d);
                 takeover::day(w, d);
                 roster_call::day(w, d);
+                // Who plays hurt this week by his word to you.
+                crate::training::word::field::day(w, d);
                 scene::day(w, d);
                 // After the sweep: who asked to see you, an urgent ask a
                 // meeting that waits for you (`coming::day`).

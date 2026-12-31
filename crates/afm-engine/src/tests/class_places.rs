@@ -139,13 +139,13 @@ fn the_lines_survive_save_and_load() {
     let kept = w.front_office.college.class_places.clone();
     assert!(!kept.lines.is_empty() && kept.last.is_some());
     let bytes = rmp_serde::to_vec_named(&w.front_office.college).unwrap();
-    let back: crate::world::front_office::college::CollegeDesk = rmp_serde::from_slice(&bytes).unwrap();
+    let back: crate::world::front_office::college::CollegeDesk = crate::save::from_bytes(&bytes).unwrap();
     assert_eq!(back.class_places, kept);
     // An old save without the book loads empty.
     let mut old = w.front_office.college.clone();
     old.class_places = Book::default();
     let bytes = rmp_serde::to_vec_named(&old).unwrap();
-    let back: crate::world::front_office::college::CollegeDesk = rmp_serde::from_slice(&bytes).unwrap();
+    let back: crate::world::front_office::college::CollegeDesk = crate::save::from_bytes(&bytes).unwrap();
     assert!(back.class_places.is_empty());
 }
 

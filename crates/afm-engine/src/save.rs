@@ -426,8 +426,7 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     let mut f = BufReader::new(std::fs::File::open(path)?);
     let (_, version) = header(&mut f)?;
     let mut w = if version == 1 {
-        let z = BufReader::with_capacity(BUFFER, zstd::Decoder::new(f)?);
-        rmp_serde::decode::from_read(z).map_err(std::io::Error::other)?
+        rmp_serde::decode::from_read(whole(f)?).map_err(std::io::Error::other)?
     } else {
         read_parts(path, &mut f)?
     };
@@ -519,8 +518,9 @@ pub fn check(path: &Path) -> std::io::Result<()> {
     if version == 1 {
         // One stream: whole and well formed, as far as it can be told
         // without the world.
-        let z = BufReader::with_capacity(BUFFER, zstd::Decoder::new(f)?);
-        return rmp_serde::decode::from_read::<_, serde::de::IgnoredAny>(z).map(|_| ()).map_err(std::io::Error::other);
+        return rmp_serde::decode::from_read::<_, serde::de::IgnoredAny>(whole(f)?)
+            .map(|_| ())
+            .map_err(std::io::Error::other);
     }
     let parts = table(&mut f)?;
     let mut order: Vec<usize> = (0..parts.len()).collect();
@@ -571,12 +571,52 @@ fn bad(why: &str) -> std::io::Error {
     std::io::Error::new(std::io::ErrorKind::InvalidData, format!("damaged world file: {why}"))
 }
 
+/// What every save and world is read from, whichever format its file has.
+/// One type on purpose: the compiler builds the reading code of every type
+/// a world holds (about 19,000 functions, 25 MB) once for each type of
+/// stream it is read from, all in one piece that only one core can work on.
+/// Two formats with a stream each, and the tests' reads from memory as a
+/// third, took 27 of the test build's 34 minutes (2026-12-31).
+type Stream = BufReader<Source>;
+
+enum Source {
+    Packed(zstd::Decoder<'static, BufReader<std::io::Take<std::fs::File>>>),
+    #[cfg(test)]
+    Bytes(std::io::Cursor<Vec<u8>>),
+}
+
+impl Read for Source {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        match self {
+            Source::Packed(z) => z.read(buf),
+            #[cfg(test)]
+            Source::Bytes(b) => b.read(buf),
+        }
+    }
+}
+
 /// One part's zstd stream, opened on its own handle to the file.
-fn open_part(path: &Path, p: &Part) -> std::io::Result<impl Read> {
+fn open_part(path: &Path, p: &Part) -> std::io::Result<Stream> {
     let mut f = std::fs::File::open(path)?;
     f.seek(SeekFrom::Start(p.offset))?;
     let z = zstd::Decoder::new(f.take(p.len))?.single_frame();
-    Ok(BufReader::with_capacity(BUFFER, z))
+    Ok(BufReader::with_capacity(BUFFER, Source::Packed(z)))
+}
+
+/// The one zstd stream of a format 1 file, from where its header ends.
+fn whole(mut f: BufReader<std::fs::File>) -> std::io::Result<Stream> {
+    let at = f.stream_position()?;
+    let mut f = f.into_inner();
+    f.seek(SeekFrom::Start(at))?;
+    Ok(BufReader::with_capacity(BUFFER, Source::Packed(zstd::Decoder::new(f.take(u64::MAX))?)))
+}
+
+/// A stored value from memory, as a save's file gives it: what a test reads
+/// back with, never `rmp_serde::from_slice` (`Stream` says why).
+#[cfg(test)]
+pub(crate) fn from_bytes<T: DeserializeOwned>(b: &[u8]) -> Result<T, rmp_serde::decode::Error> {
+    let from = Source::Bytes(std::io::Cursor::new(b.to_vec()));
+    rmp_serde::decode::from_read(BufReader::with_capacity(b.len().clamp(64, BUFFER), from))
 }
 
 fn unpack<T: DeserializeOwned>(path: &Path, p: &Part) -> std::io::Result<T> {

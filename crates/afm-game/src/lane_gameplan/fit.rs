@@ -7,6 +7,7 @@
 use afm_engine::attributes::Attr;
 use afm_engine::calendar::Level as Cal;
 use afm_engine::game::guide::{self, Guidelines};
+use afm_engine::game::tables::Book;
 use afm_engine::positions::Position;
 use afm_engine::same::Same;
 use afm_engine::world::coach::Role;
@@ -52,7 +53,7 @@ pub(super) fn staff(w: &World, a: &Value) -> Reply {
     };
     let offense = role == Role::OffensiveCoordinator;
     let g = guidelines(w);
-    let college = !w.seat_team().is_some_and(|x| matches!(x.0, Cal::Nfl | Cal::Other));
+    let book = w.seat_team().map_or(Book::College, |x| afm_engine::world::guide::calls_of(x.0));
     let mut against: Vec<Value> = Vec::new();
     if offense {
         if let Some(s) = g.system.to {
@@ -114,8 +115,7 @@ pub(super) fn staff(w: &World, a: &Value) -> Reply {
                     // At your level, with his aggressiveness as your staff
                     // reads it (the engine's caller is his ambition).
                     let own = 1.0
-                        - (guide::habit_pass(college, o, amb) + afm_engine::world::plans::book_lean(w))
-                            .clamp(0.05, 0.95);
+                        - (guide::habit_pass(book, o, amb) + afm_engine::world::plans::book_lean(w)).clamp(0.05, 0.95);
                     add(
                         "Run or pass",
                         1.0 - (r - own).abs() * 3.0,

@@ -640,8 +640,17 @@ pub(crate) fn draft_reads(w: &mut World) {
         }
         read.into_iter().map(|x| (x.i, x.read, x.place)).collect()
     } else {
-        let place = |rank: usize| 1.0 + 7.0 * (rank as f64 - 1.0) / slots as f64;
-        class_reads(w, &rows, slots).into_iter().map(|(i, read, rank)| (i, read, place(rank))).collect()
+        // Best first, each man's round counts the men ahead of him who will
+        // be there (`early_entry::places`), as his agent and the public do.
+        let mut men = class_reads(w, &rows, slots);
+        men.sort_by(|a, b| a.2.cmp(&b.2).then(a.0.cmp(&b.0)));
+        let places = super::early_entry::places(w, men.iter().map(|m| m.0), draft_year, slots as f64);
+        men.into_iter()
+            .zip(places)
+            .map(|((i, read, _), (place, _))| {
+                (i, super::DraftRead { round: super::early_entry::round_of(place, slots), ..read }, place)
+            })
+            .collect()
     };
     w.scouting.public.reading = None;
     for &(i, read, place) in &class {
@@ -1041,7 +1050,6 @@ pub(crate) fn declarations(w: &mut World, phase: Declare) {
                 // He declared against his advisory grade; some think again.
                 let advisory = p.cal.advisory.map_or(read.round as f64, |a| a as f64);
                 if advisory >= 5.0 && key_uniform(seed ^ 0xAE, p.player.id as u64) < 0.3 {
-                    let open = w.open_development();
                     let p = &mut w.people[i];
                     p.stage = Stage::College;
                     if let Some(c) = p.college {
@@ -1049,9 +1057,7 @@ pub(crate) fn declarations(w: &mut World, phase: Declare) {
                     }
                     // He is back for next season: no second declaration this winter.
                     p.cal.declare_plan = Some(false);
-                    if open {
-                        p.cal.declare_why = Some(super::early_entry::Why::Slot.code());
-                    }
+                    p.cal.declare_why = Some(super::early_entry::Why::Slot.code());
                     // He has eligibility left again: no all-star game this winter.
                     p.cal.all_star = None;
                     let age = p.row_age();
@@ -1673,7 +1679,7 @@ impl DraftRun {
 /// Sets the draft up: the class moves to its pro positions, the pool in
 /// public order, the slots with their owners, and every club's board.
 pub(crate) fn draft_begin(w: &mut World) -> DraftRun {
-    let demand = crate::league::demand(&w.nfl);
+    let demand = super::pro::demand(w);
     draft_begin_on(w, Some(&demand))
 }
 
@@ -1763,7 +1769,7 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
     pool.sort_by(|a, b| b.1.same_cmp(&a.1));
     // Each club picks from its own board, read from its own scouts' files
     // (section 7, topic 9); the public grade only fills in what it barely saw.
-    let mut boards = super::pro::scouts::boards(w, &pool, &scale.align);
+    let mut boards = super::pro::scouts::boards(w, &pool, &scale);
     super::scouting::predraft::on_boards(w, &board, &mut boards);
     // The public's order prices each position and the spring's news on him
     // (his workout, his medicals), as its boards did all spring.
@@ -8188,8 +8194,12 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 // it offers him no more, or no longer holds the place of
                 // its own commitment: he keeps it while the class has room.
                 let mut holds = ours;
+                let touch = ours || pts >= 25.0 || c.offers.contains(&prog.id);
+                // What his coach says of how he works, once it has asked.
+                if touch {
+                    eval += all_mean_sd.1 * super::character::recruit(&w.people[pool[c.k].person], pe, pk);
+                }
                 if let Some(r) = &c.record {
-                    let touch = ours || pts >= 25.0 || c.offers.contains(&prog.id);
                     let worry = super::recruit_risk::worry(stances[prog.id], c.id as u32, r, touch);
                     if super::recruit_risk::out(worry, c.stars) && !ours {
                         continue;
@@ -10906,6 +10916,7 @@ pub(crate) fn prep_year(p: &mut Person, year: i32) {
 /// how many came.
 pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
     let mut n = 0;
+    let mut stayed = Vec::new();
     if !early {
         let due: Vec<usize> = (0..w.people.len())
             .filter(|&i| {
@@ -10918,6 +10929,20 @@ pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
     for i in 0..w.people.len() {
         let Some(s) = w.people[i].cal.signed else { continue };
         if early && !s.early_enrollee {
+            continue;
+        }
+        // Short of credits for class he missed, he can't graduate early: he
+        // finishes the year at home and comes in June.
+        if early && w.people[i].stage == Stage::HighSchool && super::classes::school::credit::stays(w, i) {
+            let p = &mut w.people[i];
+            p.cal.signed = Some(super::Signed { early_enrollee: false, ..s });
+            let age = p.row_age();
+            p.note(format!(
+                "Couldn't enroll early at {age}: short of credit for class he missed, he finishes high school first."
+            ));
+            if fo::program(w) == Some(s.program) {
+                stayed.push(w.people[i].name.clone());
+            }
             continue;
         }
         if !early && !super::hs_year::school_out(w, &w.people[i]) {
@@ -10948,6 +10973,7 @@ pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
         }
         n += 1;
     }
+    super::classes::school::credit::stayed(w, stayed);
     if early {
         w.log.early_enrollees += n;
     }
@@ -11424,6 +11450,7 @@ fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
     let last_hour = super::portal_day::HOURS[super::portal_day::HOURS.len() - 1];
     let too_late = asked_at.date > today || (asked_at.date == today && asked_at.minute > last_hour);
     let first = today.add((!hours && too_late) as i32);
+    let calm = super::folk::calm::month(w);
     let mut booked_now: Vec<(usize, u32, Date)> = Vec::new();
     for (k, (i, entered_on, decide_in, why, bar)) in list.into_iter().enumerate() {
         let id = w.people[i].player.id;
@@ -11446,7 +11473,9 @@ fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
                     k / ASKS_A_DAY_AFTER
                 };
                 let d = first.add(day as i32);
-                let hour = (hours && k < super::portal_day::HOURS.len()).then(|| super::portal_day::HOURS[k]);
+                // In your calm first month nobody has your hours before you
+                // have picked him (`folk::calm`): the day is his all the same.
+                let hour = (hours && !calm && k < super::portal_day::HOURS.len()).then(|| super::portal_day::HOURS[k]);
                 booked_now.push((i, super::folk::talks::portal_ask(w, i, d, hour), d));
                 d
             }
@@ -11454,7 +11483,10 @@ fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
         let enters = entered_on.max(talk.add(1));
         w.portal_intents.push(Intent { id, program, talk, enters, decide_in, why, bar, entered: entered_on });
     }
-    super::folk::letters::for_leavers(w, &booked_now);
+    // In the calm month the page of the men who may leave tells you.
+    if !calm {
+        super::folk::letters::for_leavers(w, &booked_now);
+    }
 }
 
 /// A man of yours whose own mind decided to go in a talk (lane MT2): he
@@ -13168,6 +13200,9 @@ fn suitors(
                     return None;
                 }
             }
+            // What it heard of how he works: whether it calls and what it
+            // pays, never where he'd play.
+            let heard = perf + super::character::college(wr, j, p0, left);
             let ahead = mk.depth[j][k].iter().take_while(|&&v| v >= perf).count();
             let limit = super::ncaa::roster_limits(&wr.programs[j], season).0;
             // A program with room on its roster also takes an entrant as
@@ -13181,7 +13216,7 @@ fn suitors(
             let board = s.board.filter(|b| b.0 == j).map(|b| b.1);
             let wanted = match board {
                 Some(fits) => fits.binary_search(&wr.people[i].player.id).is_ok(),
-                None => ahead < deep * slots(j) || (mk.open[j][k] > 0 && perf > mk.backups_best[j][k]),
+                None => ahead < deep * slots(j) || (mk.open[j][k] > 0 && heard > mk.backups_best[j][k]),
             };
             // No count of transfers stops a staff: only its places under
             // the roster limit and whether he'd make its two-deep (realism
@@ -13219,7 +13254,7 @@ fn suitors(
             // (`PortalMarket::clears`). Your staff's board has its own bar,
             // from its reads.
             let level = transfer_level(&wr.programs[j], wr.year);
-            let floored = board.is_none() && bond == 0.0 && mk.clears(level, k, perf, left) < 0.0;
+            let floored = board.is_none() && bond == 0.0 && mk.clears(level, k, heard, left) < 0.0;
             if !allowed || floored {
                 return None;
             }
@@ -15339,12 +15374,14 @@ pub(crate) fn portal_nil(
     // range reads the payroll's weight, on his division's medians.
     let lift = lifts[super::nil_bid::level(prog)][p.player.position.index()];
     let talent = super::nil_bid::bid_talent(Some(role), recruiting_stars(p), edge - lift);
-    // A man the college sports law has sit a season is worth less to it, and
-    // a torn knee or an arrest costs him money (`recruit_risk`).
+    // A man the college sports law has sit a season is worth less to it, a
+    // torn knee or an arrest costs him money (`recruit_risk`), and what the
+    // staff heard of how he works moves it (`character`).
     let gross = super::nil_bid::top_bid(super::sports_act::newcomer_budget(w, j), p.player.position, talent)
         * super::legacy::college::split_q(w, j, 1)
         * super::sports_act::bid_share(w, j, p)
-        * super::recruit_risk::bid_share(w, j, p);
+        * super::recruit_risk::bid_share(w, j, p)
+        * super::character::bid_share(w, j, p);
     let (school, coll) =
         pots(prog, &w.changes, w.today, gross, super::nil_bid::range_top(w, j, p, Some(role), edge), free);
     (school, coll, gross)

@@ -28,6 +28,7 @@ pub mod owners;
 pub(crate) mod passed_over;
 pub mod passers;
 pub mod pay;
+pub mod pay_cut;
 pub mod playoff_pay;
 pub mod release;
 pub mod reopen;
@@ -368,6 +369,9 @@ pub struct Club {
     pub support: super::people::Support,
     pub team_mood: f32,
     pub captains: Vec<usize>,
+    /// The last season it named captains for (`folk::captain::vote_day`).
+    #[serde(default)]
+    pub captains_for: i32,
     /// Section 7: its personnel department and its file on each draft
     /// prospect (by player id), kept from the spring meetings to the
     /// undrafted rush, longer for a man who goes back to school.
@@ -2201,7 +2205,7 @@ pub(crate) fn ask(w: &World, i: usize, year: i32, d: Date) -> (f64, u32) {
     }
     let rel = market::market_grade(w, p.player.position, g);
     let price = money::price_cap(year)
-        * money::market_share(market::top5(w, year, p.player.position), rel)
+        * market::going_share(w, year, p.player.position, rel)
         * market::decline(p.player.position, p.player.age)
         * ASK_WEEK.same_powi(weeks as i32);
     (price.max(min), years)
@@ -3860,4 +3864,18 @@ fn post(w: &mut World, d: Date, team: Option<usize>, loud: Loudness, text: Strin
         e = e.team(t);
     }
     w.calendar.post(e);
+}
+
+/// What the league's clubs draft for (`league::demand_past`): each
+/// position's share of the places they have to fill, past the men on no
+/// club's books, the ones who have agreed to a deal and not signed it too.
+pub fn demand(w: &World) -> [f64; POSITION_COUNT] {
+    let free: Vec<(Position, f64, u32)> = (0..w.people.len())
+        .filter(|&i| {
+            let p = &w.people[i];
+            p.stage == Stage::Pro && p.pro.as_ref().is_some_and(|c| c.status == Status::FreeAgent)
+        })
+        .map(|i| (w.people[i].player.position, kicks::seen(w, i), w.people[i].player.age))
+        .collect();
+    crate::league::demand_past(&w.nfl, &free)
 }

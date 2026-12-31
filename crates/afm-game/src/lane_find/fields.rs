@@ -1438,18 +1438,22 @@ pub fn core_behind(ctx: &Ctx, i: usize) -> Option<u32> {
     if !ctx.read(i).is_some_and(|r| r.transcript) {
         return None;
     }
+    // Class credit he lost for missing too much of it, two semesters a course.
+    let owed = afm_engine::world::classes::school::credit::courses_owed(ctx.w, p.player.id);
     let gpa = file::gpa(p);
     if gpa >= 2.6 {
-        return Some(0);
+        return Some(owed);
     }
     let u = key_uniform(0xC0E5, p.player.id as u64);
-    Some(if gpa < 2.2 && u < 0.7 {
-        2
-    } else if u < 0.45 {
-        1
-    } else {
-        0
-    })
+    Some(
+        owed + if gpa < 2.2 && u < 0.7 {
+            2
+        } else if u < 0.45 {
+            1
+        } else {
+            0
+        },
+    )
 }
 
 /// The academic staff's risk word (FR3): 0 high, 1 some, 2 none. With his

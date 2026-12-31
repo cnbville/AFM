@@ -14,7 +14,7 @@ use crate::world::folk::persona::wants::{Acting, Willing};
 use crate::world::folk::usage::Usage;
 
 /// Your college program with one ordinary sophomore on it.
-fn one_man() -> (World, usize) {
+pub(super) fn one_man() -> (World, usize) {
     let mut w = crate::tests::legacy::seat("college");
     let p = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(19);
@@ -34,7 +34,7 @@ fn one_man() -> (World, usize) {
 }
 
 /// Every trait he has at 10, and his work ethic and professionalism at `x`.
-fn makeup(w: &mut World, i: usize, x: f64) {
+pub(super) fn makeup(w: &mut World, i: usize, x: f64) {
     let per = &mut w.people[i].player.personality;
     for t in Trait::ALL {
         per.traits.set(t, 10.0);
@@ -44,7 +44,7 @@ fn makeup(w: &mut World, i: usize, x: f64) {
 }
 
 /// Mondays from today, `n` of them, on his sheet alone.
-fn weeks(w: &mut World, n: i32) {
+pub(super) fn weeks(w: &mut World, n: i32) {
     for _ in 0..n {
         w.today = w.today.add(1);
         while w.today.weekday() != crate::calendar::Weekday::Mon {
@@ -110,9 +110,11 @@ fn schoolwork_is_read_for_what_it_is() {
     {
         assert_eq!(ask(&w, s), [], "{s}");
     }
-    // A high school keeps no record of class, and a pro has none.
+    // A high schooler's class is on his record too; summer school's sessions
+    // are a college's, and a pro has no school.
     w.people[i].stage = Stage::HighSchool;
-    assert_eq!(all(&w, i, &Request::Class), []);
+    assert_eq!(all(&w, i, &Request::Class), [On::Class]);
+    assert_eq!(own(&w, "going to class and seeing my tutor twice a week"), [On::Class, On::Tutor]);
     assert_eq!(own(&w, "summer school"), []);
     assert_eq!(own(&w, "see a tutor"), [On::Tutor]);
     w.people[i].stage = Stage::Pro;

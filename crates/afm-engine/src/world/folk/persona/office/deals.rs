@@ -22,7 +22,7 @@ use crate::world::staff::deals;
 /// An offer that is about a coach's job: money, years, a title, the
 /// play-calling or the job itself.
 fn staff_deal(o: &Offer) -> bool {
-    o.kind == DealKind::Staff
+    matches!(o.kind, DealKind::Staff | DealKind::PayCut)
         || o.gives
             .iter()
             .any(|g| matches!(g, Give::Money(_) | Give::Years(_) | Give::Title | Give::Calling | Give::StaffJob(_)))
@@ -311,6 +311,19 @@ fn own(w: &World, c: usize, o: &Offer) -> Weighed {
     // post's own).
     if junior && o.gives.iter().any(|g| matches!(g, Give::Years(_) | Give::Title | Give::Calling)) {
         return Weighed::No;
+    }
+    // "Would you take less?" with no number: he names the least he'd keep his
+    // job for, or says no (a junior post has no deal to lower).
+    if o.kind == DealKind::PayCut && !o.gives.iter().any(|g| matches!(g, Give::Money(_))) {
+        return match super::super::negotiate::pay_cut::coach_floor(w, c).filter(|_| !junior) {
+            Some(f) => Weighed::Counter(Counter {
+                asks: vec![format!("he'd go down to {} a year to keep his job", super::super::terms::money_words(f))],
+                gives: vec![Give::Money(f)],
+                terms: Vec::new(),
+                why: None,
+            }),
+            None => Weighed::No,
+        };
     }
     for g in &o.gives {
         if let (Give::Money(x), Some(s)) = (g, salary)

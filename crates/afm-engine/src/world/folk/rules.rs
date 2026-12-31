@@ -15,6 +15,7 @@
 //! when needed, never stored. Sizes no source publishes are Claude's picks
 //! (proposed, not confirmed).
 
+use super::captain::taken;
 use super::scene::{self, Kind, Pick, Scene, Who};
 use super::talks::{self, Reason};
 use super::{Team, offfield, player_link};
@@ -249,6 +250,10 @@ pub struct Ruling {
     /// (`Response::Reinstate`).
     #[serde(default)]
     pub held: u8,
+    /// His captaincy on top of it: 0 none, 1 for a game, 2 for the season
+    /// (`captain::taken`).
+    #[serde(default)]
+    pub captain: u8,
 }
 
 /// What an answer of yours was over (`Rulebook::answers`).
@@ -270,6 +275,15 @@ pub struct Answer<'a> {
     pub response: Response,
     pub star: bool,
     pub over: Broke<'a>,
+    /// His captaincy on top of it (`Ruling::captain`).
+    pub captain: u8,
+}
+
+impl Answer<'_> {
+    /// What you ruled, in words.
+    pub fn words(&self, level: Level) -> String {
+        taken::words(self.response, self.captain, level)
+    }
 }
 
 /// A violation waiting on your answer.
@@ -353,6 +367,7 @@ impl Rulebook {
             response: r.response,
             star: r.star,
             over: Broke::Rule { kind: r.kind, held: r.held },
+            captain: r.captain,
         });
         let arrests = self.arrests.iter().filter(|r| who(r.id)).map(|r| Answer {
             date: r.date,
@@ -360,6 +375,7 @@ impl Rulebook {
             response: r.response,
             star: r.star,
             over: Broke::Arrest { charge: &r.charge, case: r.case, court: r.court, held: r.held },
+            captain: r.captain,
         });
         let mut v: Vec<Answer> = rules.chain(arrests).collect();
         v.sort_by_key(|x| x.date);
@@ -555,7 +571,6 @@ fn ai_week(w: &mut World, d: Date) {
         let p = &mut w.people[i];
         p.mood = (p.mood - 0.05 * resp.severity() as f32 / 3.0).max(-1.0);
         if kind.school()
-            && level == Level::College
             && let Some(c) = t.head_coach(w)
         {
             heed::told(w, id, resp.severity(), c);
@@ -600,6 +615,10 @@ fn ai_week(w: &mut World, d: Date) {
             p.note_again(format!("{words} at {age} for a violation of team rules ({kind})."), || {
                 format!("{words} again at {age} for a violation of team rules ({kind}).")
             });
+        }
+        // A captain may lose that too.
+        if resp != Response::Dismiss {
+            taken::ai(w, t, i, resp.severity() as i32, false);
         }
     }
     // Old records fade: a break two seasons back no longer counts.
@@ -674,8 +693,8 @@ fn team_week(w: &World, t: Team, d: Date, seat: Option<Team>, year: i32) -> Vec<
 }
 
 /// Which rule a man broke in the week before Monday `d`: by how strict the
-/// book is on each (strict rules catch more). In college class and study
-/// hall come from his attendance record (`world::classes`): only a man who
+/// book is on each (strict rules catch more). Class and study hall come
+/// from his attendance record (`world::classes`): only a man who
 /// skipped them broke those, the more the likelier. None when nothing in the
 /// book fits him.
 pub(crate) fn which(p: &Person, level: Level, kinds: &[(RuleKind, u8)], d: Date, u: f32) -> Option<RuleKind> {
@@ -683,8 +702,8 @@ pub(crate) fn which(p: &Person, level: Level, kinds: &[(RuleKind, u8)], d: Date,
     let weight = |&(k, s): &(RuleKind, u8)| {
         f32::from(s)
             * match k {
-                RuleKind::Class if level == Level::College => class as f32,
-                RuleKind::StudyHall if level == Level::College => hall as f32,
+                RuleKind::Class if level != Level::Nfl => class as f32,
+                RuleKind::StudyHall if level != Level::Nfl => hall as f32,
                 _ => 1.0,
             }
     };
@@ -874,7 +893,10 @@ fn violation_open(w: &mut World, s: &mut Scene) {
     };
     if let Some(r) = w.folk.rules.rulings.iter().rev().find(before) {
         let who = super::person(w, r.id).map_or_else(|| "a player".into(), |j| player_link(w, j));
-        s.narrate(format!("Last time someone broke it, {who} got {}. The room remembers.", r.response.words(level)));
+        s.narrate(format!(
+            "Last time someone broke it, {who} got {}. The room remembers.",
+            taken::words(r.response, r.captain, level)
+        ));
     }
     if star {
         s.narrate(format!(
@@ -1159,7 +1181,7 @@ pub(crate) fn uneven(w: &World, over: &Over, id: u32, star: bool, sev: i32) -> i
                         back.retain(|&x| x != r.id);
                         None
                     }
-                    x => Some((r.star, x.severity() as i32)),
+                    x => Some((r.star, taken::with(r.captain, x.severity() as i32))),
                 })
                 .collect()
         }
@@ -1181,7 +1203,7 @@ pub(crate) fn uneven(w: &World, over: &Over, id: u32, star: bool, sev: i32) -> i
                 .map(|r| {
                     let was = match r.response {
                         Response::Reinstate => super::arrests::games_sev(r.held as i32),
-                        x => x.severity() as i32,
+                        x => taken::with(r.captain, x.severity() as i32),
                     };
                     (r.star, was)
                 })
@@ -1233,11 +1255,15 @@ pub(crate) fn carry_out(
         Over::Arrest { held, .. } => *held,
         Over::Rule(..) => 0,
     };
-    let sev = if held > 0 && resp != Response::Dismiss && resp != Response::Indefinite {
+    let sat = if held > 0 && resp != Response::Dismiss && resp != Response::Indefinite {
         (resp.severity() as i32).max(super::arrests::games_sev(held as i32))
     } else {
         resp.severity() as i32
     };
+    // His captaincy, when the ruling takes it too.
+    let captain = taken::pending(w, s, i, resp);
+    let sev = taken::with(captain, sat);
+    let (due, his_due) = taken::dues(w, s, captain, due, his_due);
     // Fair: severity near what the offense and his record call for.
     let gap = sev - his_due;
     let room_gap = sev - due;
@@ -1254,7 +1280,7 @@ pub(crate) fn carry_out(
     let pp = &mut w.people[i];
     pp.trust = (pp.trust + dt).clamp(0.0, 1.0);
     if matches!(over, Over::Rule(..)) {
-        crate::training::lived::ruled(&mut pp.player, resp.severity());
+        crate::training::lived::ruled(&mut pp.player, taken::with(captain, resp.severity() as i32) as u8);
     }
     talks::mood_event(w, id, Reason::Discipline, dm);
     // You stood by him with a fair punishment: the bond's hard moment
@@ -1298,7 +1324,7 @@ pub(crate) fn carry_out(
         w.folk.mine.hard = (w.folk.mine.hard + 0.04 * (sev - 2) as f32).clamp(-1.0, 1.0);
     }
     // An arrest you sat him for is on his season, where scouts read it.
-    if matches!(over, Over::Arrest { .. }) && (3..6).contains(&sev) && level != Level::Nfl {
+    if matches!(over, Over::Arrest { .. }) && (3..6).contains(&sat) && level != Level::Nfl {
         offfield::mark(w, i, crate::player::DevelopmentEvent::Suspended);
     }
     let reason = match over {
@@ -1398,12 +1424,11 @@ pub(crate) fn carry_out(
             let (date, kind) = (w.today, *kind);
             // Back to class, as far as he listens (`classes::heed`).
             if kind.school()
-                && level == Level::College
                 && let Some(by) = ruler
             {
                 heed::told(w, id, resp.severity(), by);
             }
-            keep(w, Ruling { date, id, kind, response: resp, star, held: 0 });
+            keep(w, Ruling { date, id, kind, response: resp, star, held: 0, captain });
         }
         Over::Arrest { charge, case, court, held } => {
             super::arrests::keep(
@@ -1417,13 +1442,14 @@ pub(crate) fn carry_out(
                     star,
                     court: *court,
                     held: *held,
+                    captain,
                 },
             );
         }
     }
     w.folk.cases.retain(|v| v.id != id || v.scene != s.id);
     let yours = Team::run(w).is_some();
-    let words = resp.words(level);
+    let words = taken::words(resp, captain, level);
     s.outcome.push(format!(
         "{name}: {words}{extra}{}.{}",
         match (staff, yours) {
@@ -1437,10 +1463,25 @@ pub(crate) fn carry_out(
             (true, false) => " The room noticed it wasn't treated the way the last one was.",
         }
     ));
+    // What he says to it is about what hurts most.
+    let says = (captain > 0).then(|| taken::says(w, i, gap));
+    if captain > 0
+        && let Some(t) = team
+    {
+        let why = match over {
+            Over::Rule(..) => "for a violation of team rules",
+            Over::Arrest { court: false, .. } => "following his arrest",
+            Over::Arrest { court: true, .. } => "now that his case is settled",
+        };
+        let seen = taken::take(w, t, i, &taken::Take { captain, his: gap, room: room_gap, why });
+        s.outcome.extend(seen);
+    }
     let mut pen = scene::pen(w, s, 3);
     let spk = super::voice::Speaker::player(w, i);
     let f = super::voice::Facts::new().with("coach", format!("Coach {}", scene::your_last(w)));
-    let key = if gap > 1 {
+    let key = if let Some((key, _)) = says {
+        key
+    } else if gap > 1 {
         "rules.react.harsh"
     } else if gap < -1 {
         "rules.react.soft"
@@ -1453,7 +1494,12 @@ pub(crate) fn carry_out(
         s.them(
             &name,
             if line.is_empty() {
-                (if gap > 1 { "That's a lot for what I did, Coach." } else { "Understood, Coach." }).to_string()
+                match says {
+                    Some((_, plain)) => plain,
+                    None if gap > 1 => "That's a lot for what I did, Coach.",
+                    None => "Understood, Coach.",
+                }
+                .to_string()
             } else {
                 line
             },
@@ -1462,7 +1508,7 @@ pub(crate) fn carry_out(
     }
     // A public suspension reaches the news: through his story when he has
     // one the public follows, as loud as its heat (J3), or on its own.
-    if sev >= 3 && team.is_some() && !told {
+    if sat >= 3 && team.is_some() && !told {
         let why = match over {
             Over::Rule(..) => "for a violation of team rules",
             Over::Arrest { court: false, .. } => "following his arrest",
@@ -1551,10 +1597,20 @@ pub(crate) fn open(w: &mut World, s: &mut Scene) {
         _ if s.b >= super::arrests::ARREST => super::arrests::open(w, s),
         _ => violation_open(w, s),
     }
+    if s.kind == Kind::Discipline {
+        taken::offer(w, s);
+    }
 }
 
 pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     let _ = picked;
+    let code = match s.kind {
+        Kind::Discipline => match taken::answer(w, s, code) {
+            Some(c) => c,
+            None => return,
+        },
+        _ => code,
+    };
     match s.kind {
         Kind::Ritual => ritual_answer(w, s, code),
         _ if s.b >= super::arrests::ARREST => super::arrests::answer(w, s, code),

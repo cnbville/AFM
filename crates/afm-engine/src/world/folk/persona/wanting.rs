@@ -434,7 +434,7 @@ pub fn met(w: &World, him: Them, k: WantKind) -> bool {
     w.folk.live.persona.agreed.iter().any(|a| {
         a.with == him
             && match a.offer.kind {
-                DealKind::Nil | DealKind::Contract | DealKind::Restructure => k == WantKind::Money,
+                DealKind::Nil | DealKind::Contract | DealKind::Restructure | DealKind::PayCut => k == WantKind::Money,
                 DealKind::Scholarship => {
                     matches!(k, WantKind::Role | WantKind::Academics | WantKind::Players | WantKind::Scholarship)
                 }

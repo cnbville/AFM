@@ -605,9 +605,39 @@ pub fn portal_day_go(w: &World, a: &Value) -> Option<Said> {
     said(
         format!("Let {who} go?"),
         "You won't hold his talk. He decides tomorrow morning, and nothing you could have said will reach him.",
-        "He asked for your time and had none of it: a little of his trust.",
+        if afm_engine::world::folk::calm::waits(w) {
+            ""
+        } else {
+            "He asked for your time and had none of it: a little of his trust."
+        },
         "It can't be taken back.",
         "Let him go",
+    )
+}
+
+/// The page of the men who may leave: it asks when you let a man go.
+pub fn calm_leavers(w: &World, a: &Value) -> Option<Said> {
+    let go: Vec<String> = a
+        .get("go")
+        .and_then(Value::as_array)?
+        .iter()
+        .filter_map(Value::as_u64)
+        .map(|x| name(w, Some(x as u32)))
+        .collect();
+    let (who, him) = match go.len() {
+        0 => return None,
+        1 => (go[0].clone(), "He decides"),
+        n => (format!("{n} men"), "They decide"),
+    };
+    said(
+        format!("Let {who} go?"),
+        format!(
+            "Nobody holds the talk: {}. {him} tomorrow morning, and nothing you could have said will be heard.",
+            go.join(", ")
+        ),
+        "",
+        "It can't be taken back.",
+        if go.len() == 1 { "Let him go" } else { "Let them go" },
     )
 }
 
@@ -1350,6 +1380,26 @@ pub fn reinstate(w: &World, a: &Value) -> Option<Said> {
         r.weighed.unwrap_or_default(),
         back,
         "Reinstate him",
+    )
+}
+
+/// His captaincy given back: whether the room thinks he has earned it.
+/// Nothing to ask when he can't have it today (the command says why).
+pub fn captaincy_back(w: &World, a: &Value) -> Option<Said> {
+    let id = id(a)?;
+    let soon = folk::captain::taken::can_give(w, id).ok()?;
+    let days = folk::captain::taken::find(w, id)?.on.days_to(w.today).max(0);
+    let when = if days == 0 { "today".into() } else { format!("{} ago", noun(days as usize, "day", "days")) };
+    said(
+        format!("Give {} his captaincy back?", name(w, Some(id))),
+        format!("You took it {when}. He's a captain again from today."),
+        if soon {
+            "The room thinks it's too soon, and your name with it drops."
+        } else {
+            "The room thinks he has earned it."
+        },
+        "It takes a new break of the rules to take it away again.",
+        "Give it back",
     )
 }
 
