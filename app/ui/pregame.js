@@ -1171,7 +1171,8 @@ function jobFile(st, j) {
   // A summer takeover (summer start, question 2): why he is gone, and the
   // job an interim's until the athletic director's call.
   const gone = j.summer ? `He ${j.summer.why}.` : "He goes to the coaching market.";
-  const replace = c ? `${c.name}, ${c.record} in ${c.seasons} season${c.seasons === 1 ? "" : "s"}. ${gone}` : "Nobody: the job is open.";
+  const replace = c ? `${c.name}, ${c.record} in ${c.seasons} season${c.seasons === 1 ? "" : "s"}. ${gone}`
+    : j.summer && j.summer.left ? `Nobody: ${j.summer.left} ${j.summer.why}, and the job is open.` : "Nobody: the job is open.";
   let kv = `<span>${PG.opts.year - 1}</span><span>${esc(j.record)}${j.playoffs ? " · " + esc(j.playoffs) : ""}</span>`;
   if (st.level === "college") {
     kv += `<span>Stadium</span><span>${numText(j.stadium)} seats</span><span>NIL budget</span><span>${j.nil ? money(j.nil) + " a year" : "-"}</span>

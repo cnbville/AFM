@@ -59,7 +59,8 @@ fn the_first_summer_morning() {
     assert_eq!((today.year(), g.world.as_ref().unwrap().year), (2025, 2025));
 
     // The job's file, before you take it: why it is open, and the man who
-    // left with the seasons he coached (this one isn't played yet).
+    // left with the seasons he coached (this one isn't played yet), or his
+    // name where a summer exit took him before you came.
     let jobs = ok(&mut g, "jobs", json!({ "level": "college" }));
     let file = &jobs["jobs"][0];
     assert_eq!(file["summer"]["season"], 2025, "{file}");
@@ -67,10 +68,16 @@ fn the_first_summer_morning() {
     let p = file["ref"]["id"].as_u64().unwrap() as usize;
     let (before, old) = {
         let w = g.world.as_ref().unwrap();
-        (staff(w, p), w.programs[p].head_coach.unwrap())
+        (staff(w, p), w.programs[p].head_coach)
     };
-    let first = g.world.as_ref().unwrap().coaches[old].job.unwrap().first_season();
-    assert_eq!(file["coach"]["seasons"], json!((2025 - first).max(0)), "{file}");
+    match old {
+        Some(old) => {
+            let first = g.world.as_ref().unwrap().coaches[old].job.unwrap().first_season();
+            assert_eq!(file["coach"]["seasons"], json!((2025 - first).max(0)), "{file}");
+            assert!(file["summer"]["left"].is_null(), "{file}");
+        }
+        None => assert!(file["summer"]["left"].as_str().is_some_and(|s| !s.is_empty()), "{file}"),
+    }
 
     let st = ok(
         &mut g,
