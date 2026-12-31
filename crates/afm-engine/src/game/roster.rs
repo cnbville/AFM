@@ -104,6 +104,12 @@ pub struct GamePlayer {
     /// after a bye or a week out. The world sets it for the game's day.
     #[serde(default)]
     pub battered: f32,
+    /// The rating points between what his NFL club holds him for and what he
+    /// is, in an open career (`world::pro::held_for`): his staff goes by them
+    /// for every place it gives him on the field, not only the first ones.
+    /// 0 everywhere else.
+    #[serde(default)]
+    pub held: f64,
 }
 
 fn half() -> f32 {
@@ -178,6 +184,7 @@ impl GamePlayer {
             craft: p.craft.worn(),
             weak: None,
             battered: 0.0,
+            held: 0.0,
         }
     }
 

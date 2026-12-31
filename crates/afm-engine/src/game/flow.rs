@@ -1045,7 +1045,7 @@ impl<'a> Side<'a> {
         }
         let mut rated: [Vec<f64>; crate::positions::POSITION_COUNT] = Default::default();
         for pos in Position::ALL {
-            rated[pos.index()] = depth.list(pos).iter().map(|&i| team.players[i].overall_at(pos)).collect();
+            rated[pos.index()] = depth.list(pos).iter().map(|&i| seen_at(&team.players[i], pos)).collect();
         }
         let lung = [crate::links::Link::Lungs];
         Side {
@@ -1171,7 +1171,7 @@ impl<'a> Side<'a> {
                     Some(b) => list.swap(a, b),
                     None => list.insert(a, inn),
                 }
-                self.rated[pos.index()] = list.iter().map(|&i| self.team.players[i].overall_at(pos)).collect();
+                self.rated[pos.index()] = list.iter().map(|&i| seen_at(&self.team.players[i], pos)).collect();
             }
             if self.job[out].is_some() {
                 self.job[inn] = self.job[out];
@@ -2069,7 +2069,7 @@ impl<'a> Side<'a> {
     }
 
     fn rating(&self, i: usize, pos: Position) -> f64 {
-        self.team.players[i].overall_at(pos)
+        seen_at(&self.team.players[i], pos)
     }
 
     /// The first player on a list who is still in the game.
@@ -2431,7 +2431,7 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
     // it added 1.4 points of runs stuffed at or behind the line (a run is
     // stuffed by the one block that loses) and widened the score spread.
     for side in sides.iter_mut() {
-        side.inside = side.team.players.iter().map(|p| inside_rush(setup.rules.level, p)).collect();
+        side.inside = side.team.players.iter().map(|p| inside_rush(setup.rules.level, p) + p.held).collect();
         for (i, p) in side.team.players.iter().enumerate() {
             let mut r = Rng::new(((setup.seed >> 21) as u32) ^ (setup.seed as u32).rotate_left(9) ^ p.id ^ 0x0F0E_2870);
             let steady = clamp(1.0 + 0.6 * (10.0 - p.traits.consistency) / 10.0, 0.2, 2.0);
@@ -8546,12 +8546,16 @@ impl<'a> Game<'a> {
             && d.team.prep.package(b).is_none()
         {
             let wr = call.formation.personnel.wide_receivers();
+            let [nb, ss] = d.team.league.as_deref().map_or([0.0; 2], |l| l.thirds.map(f64::from));
             let mut spare: Option<usize> = None;
             for slot in [DSlot::NCB, DSlot::DCB] {
                 let Some(k) = def.iter().position(|x| x.0 == slot) else { continue };
                 let w = flex_cover(slot, wr);
-                let value =
-                    |i: usize| w * d.at_spot(i, Spot::NB) + (1.0 - w) * d.team.players[i].spot_r[Spot::SS.index()];
+                let value = |i: usize| {
+                    let p = &d.team.players[i];
+                    let ahead = if p.position == Position::S { w * nb + (1.0 - w) * ss } else { 0.0 };
+                    w * d.at_spot(i, Spot::NB) + (1.0 - w) * p.spot_r[Spot::SS.index()] + p.held - ahead
+                };
                 if let Some(c) = spare.take()
                     && value(c) > value(def[k].1)
                     && !d.owed[def[k].1]
@@ -12634,6 +12638,22 @@ pub fn league_men(teams: &[&GameTeam], level: Level) -> roster_fit::LeagueMen {
     sum.finish(level)
 }
 
+/// How far a league's third safeties are ahead of its third corners as their
+/// staffs see them, at the nickel's job and at the strong safety's: the mean
+/// over the teams that dress both.
+pub fn third_backs(teams: &[&GameTeam], level: Level) -> [f64; 2] {
+    use rayon::prelude::*;
+    let of = |t: &&GameTeam| -> Option<[f64; 2]> {
+        let depth = depth_chart(t, two_way_margin(level));
+        let third = |pos: Position| depth.list(pos).iter().map(|&i| &t.players[i]).filter(|p| p.position == pos).nth(2);
+        let (s, c) = (third(Position::S)?, third(Position::CB)?);
+        Some([Spot::NB, Spot::SS].map(|x| s.spot_r[x.index()] + s.held - c.spot_r[x.index()] - c.held))
+    };
+    let all: Vec<[f64; 2]> = teams.par_iter().filter_map(of).collect();
+    let n = all.len().max(1) as f64;
+    [0, 1].map(|k| all.iter().map(|x| x[k]).sum::<f64>() / n)
+}
+
 /// Adds a batch of a league's teams to its sum, in order: each read on all
 /// cores, then summed one by one.
 pub fn league_add(sum: &mut roster_fit::LeagueSum, teams: &[&GameTeam], level: Level) {
@@ -13453,6 +13473,13 @@ fn dslot_spot(s: DSlot) -> Spot {
 /// the nickel and the dime. Proposed, not confirmed.
 const FLEX_COVER: [f64; 4] = [0.3, 0.35, 0.72, 0.72];
 const FLEX_DIME: f64 = 0.42;
+
+/// How good his staff takes him for at a position: what he gives there and,
+/// for an NFL club in an open career, what it holds him for beside what he is
+/// (`GamePlayer::held`).
+fn seen_at(p: &GamePlayer, pos: Position) -> f64 {
+    p.overall_at(pos) + p.held
+}
 
 fn flex_cover(slot: DSlot, wr: usize) -> f64 {
     if slot == DSlot::DCB { FLEX_DIME } else { FLEX_COVER[wr.clamp(1, 4) - 1] }

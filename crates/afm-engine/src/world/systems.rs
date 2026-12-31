@@ -850,14 +850,23 @@ pub(crate) fn set_spots(w: &mut World) {
 /// over a camp, your club's named jobs included.
 pub(crate) fn set_club_spots(w: &mut World) {
     let mut moves: Vec<(usize, crate::spots::Spot)> = Vec::new();
+    // An open career's clubs seat the men they hold for their best, as their
+    // games do (`pro::held_for`), so the man learning the nickel is the third
+    // safety the depth chart names.
+    let open = w.open_development();
+    let usual = super::pro::Usual::default();
     for (k, club) in w.clubs.iter().enumerate() {
         let ids: Vec<usize> = club.roster.clone();
         if ids.is_empty() {
             continue;
         }
         let players: Vec<&Player> = ids.iter().map(|&i| &w.people[i].player).collect();
-        let spots = crate::spots::choose_spots(&players);
-        let subs: Vec<usize> = crate::spots::sub_safeties(&players).into_iter().map(|j| ids[j]).collect();
+        let seen: Vec<f64> = (ids.iter().zip(&players))
+            .map(|(&i, p)| p.overall() + if open { super::pro::held_beside(w, k, i, &usual) } else { 0.0 })
+            .collect();
+        let spots = crate::spots::choose_spots_by(&players, &|j| seen[j]);
+        let subs: Vec<usize> =
+            crate::spots::sub_safeties_by(&players, &|j| seen[j]).into_iter().map(|j| ids[j]).collect();
         moves.extend(ids.into_iter().zip(spots));
         if w.seat_club(k) {
             named_jobs(w, &mut moves);
