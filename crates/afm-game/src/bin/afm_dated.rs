@@ -89,21 +89,22 @@ fn main() {
     println!("{} written, today {}", to.display(), w.today);
     drop(w);
     if std::env::var_os("AFM_SMOKE").is_some() {
-        smoke(&to, &out);
+        smoke(&to, &out, if kind == "jan1" { "nfl" } else { "college" });
     }
 }
 
 /// AFM_SMOKE=1: the way a player starts from this file, a career in the
-/// game's own calls (open the world, take a college job, play three days),
+/// game's own calls (open the world, take a job, a pro one for a jan1 world
+/// and a college one for the rest, play three days),
 /// printing what the first mornings read.
-fn smoke(to: &std::path::Path, out: &std::path::Path) {
+fn smoke(to: &std::path::Path, out: &std::path::Path, level: &str) {
     use serde_json::json;
     let mut g = afm_game::Game::new(out.join("smoke-home"));
     g.call("open_world", &json!({ "path": to })).unwrap_or_else(|e| panic!("open_world: {e}"));
-    let job = g.call("jobs", &json!({ "level": "college" })).unwrap()["jobs"][0]["ref"].clone();
+    let job = g.call("jobs", &json!({ "level": level })).unwrap()["jobs"][0]["ref"].clone();
     g.call(
         "start_career",
-        &json!({ "name": "Test Coach", "age": 46, "background": "college_assistant", "job": job, "seed": 9 }),
+        &json!({ "name": "Test Coach", "age": 46, "background": format!("{level}_assistant"), "job": job, "seed": 9 }),
     )
     .unwrap_or_else(|e| panic!("start_career: {e}"));
     for _ in 0..3 {
