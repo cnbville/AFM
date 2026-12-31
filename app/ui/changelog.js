@@ -17,6 +17,36 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1476", date: "31 Dec", title: "Draft room says when nobody has asked",
+    notes: [
+      "In the draft room, \"No concerns\" on a player's card now means your staff looked into him and found nothing. If nobody has asked, it says so.",
+      "A man only watched on film or timed reads \"Not read yet\" for character.",
+      "A school call, interview, visit or background check gets you a real answer.",
+      "Worries your club has heard or found on his record still show.",
+    ],
+  },
+  {
+    v: "0.2.1475", date: "31 Dec", title: "Free agents ask what clubs would pay, and the depth chart decides who starts",
+    notes: [
+      "NFL jobs change hands more like in real life. Good free agents sign in March, and old backups no longer walk into a starting job in August so easily.",
+      "A free agent asks for what clubs would really pay him, and comes down quickly when nobody calls.",
+      "Clubs no longer mark an older free agent down twice for his age.",
+      "At every position your club's depth chart now decides who starts, not only who dresses.",
+      "Men past 30 with a job stay at their club far more often.",
+      "When a club drafts a quarterback in round one, last year's starter has no head start on him.",
+    ],
+  },
+  {
+    v: "0.2.1474", date: "30 Dec", title: "College staffs weigh who is ahead of a player before they move him",
+    notes: [
+      "College players in Open development careers now change position when it gets them on the field, all career long.",
+      "College coaches look at who is ahead of a player before they move him, so buried players get a new spot and starters stay put.",
+      "The moves keep coming in later seasons instead of drying up after five years.",
+      "Edge rushers no longer turn into slow, heavy receivers.",
+      "A player who moves keeps his weight that day, and his new position's program changes it over the years.",
+    ],
+  },
+  {
     v: "0.2.1473", date: "30 Dec", title: "A new NFL expansion club starts with a normal cap; report on starters signed in March",
     notes: [
       "A new NFL expansion club now starts with a normal salary cap.",

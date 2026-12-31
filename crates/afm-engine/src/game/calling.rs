@@ -1363,7 +1363,8 @@ pub(super) fn league_pass(sit: &Situation) -> f64 {
     } else {
         3
     };
-    lean_odds(p, RED_ZONE_PASS[z][usize::from(sit.down.clamp(1, 3) - 1)])
+    let leans = if sit.book() == tables::Book::College { &COLLEGE_RED_ZONE_PASS } else { &RED_ZONE_PASS };
+    lean_odds(p, leans[z][usize::from(sit.down.clamp(1, 3) - 1)])
 }
 
 /// How often a defense expects an offense of this system to throw here:
@@ -2521,12 +2522,6 @@ fn screen_down(sit: &Situation) -> f64 {
     }
 }
 
-/// Inside the 8 and from there to the 20: with little grass left for the
-/// deep throws a screen keeps its share down to the 10 (real 9.8 of 100
-/// dropbacks from the 11 to the 20, 6.5 from the 6 to the 10, 2.7 inside).
-const SCREEN_AT_GOAL: f64 = 0.65;
-const SCREEN_IN_RED: f64 = 1.7;
-
 /// High school staffs weigh them this much less, to land on college's
 /// share: their sheets have fewer other throws off a fake. No open file
 /// counts high school screens.
@@ -2580,6 +2575,86 @@ fn by_route(name: &str) -> f64 {
     }
 }
 
+/// What a pass concept is worth near the goal by the routes it throws (the
+/// red zone lane, 2026-12-30): each route's lean by yards to the goal line
+/// (1-5, 6-10, 11-15 and 16-20), drawn between the bands' middles and back to
+/// nothing at the 23. Sized until the engine's NFL passers throw each route as
+/// often as real ones do there (nflverse participation data 2023-25,
+/// `data/real-world/red_zone.json`, `routes`): corners three times as often
+/// inside the 10 as in the field, drags and quick outs more, curls and hitches
+/// half as often. One flat rule doubled the quick game and the fades from the
+/// 20 in, so 58 of 100 dropbacks inside the 10 were quick game (32 in the
+/// field), the ball was out before the rush got there and too much of it was
+/// caught. Proposed, not confirmed.
+mod near {
+    pub const VERTICAL: [f64; 4] = [0.4, 0.55, 0.95, 2.2];
+    pub const SLANT: [f64; 4] = [0.9, 0.95, 0.85, 0.8];
+    pub const QUICK_OUT: [f64; 4] = [2.4, 2.0, 1.5, 1.3];
+    pub const DEEP_OUT: [f64; 4] = [1.5, 2.0, 1.6, 1.2];
+    pub const DIG: [f64; 4] = [1.3, 1.0, 0.8, 0.5];
+    pub const CURL: [f64; 4] = [0.07, 0.13, 0.22, 0.22];
+    pub const POST: [f64; 4] = [2.5, 2.5, 3.5, 1.4];
+    pub const CORNER: [f64; 4] = [10.0, 8.0, 3.0, 1.7];
+    pub const DRAG: [f64; 4] = [6.0, 2.6, 1.5, 1.45];
+    pub const SCREEN: [f64; 4] = [0.22, 0.76, 1.25, 1.59];
+    /// What each later read counts against the one before it.
+    pub const NEXT_READ: f64 = 0.6;
+    /// The end zone fade: rare in the field, and this much more at the goal line.
+    pub const FADE: f64 = 0.15;
+    pub const FADE_MORE: f64 = 1.0;
+}
+
+/// Where the bands of `near` sit, yards to the goal line, and where they end.
+const NEAR_AT: [f64; 4] = [3.0, 8.0, 13.0, 18.0];
+const NEAR_FROM: f64 = 23.0;
+
+/// A lean of `near` this many yards from the goal line.
+fn near_at(row: &[f64; 4], yl: f64) -> f64 {
+    if yl <= NEAR_AT[0] {
+        return row[0];
+    }
+    let k = NEAR_AT.iter().filter(|&&x| x < yl).count();
+    let (x1, v1) = if k < 4 { (NEAR_AT[k], row[k]) } else { (NEAR_FROM, 1.0) };
+    row[k - 1] + (v1 - row[k - 1]) * clamp((yl - NEAR_AT[k - 1]) / (x1 - NEAR_AT[k - 1]), 0.0, 1.0)
+}
+
+/// A pass concept's weight by how near the goal is (`near`): its reads'
+/// routes, the first most, and less of a deep concept as the field runs out.
+pub(crate) fn near_goal(pc: &PassConcept, yl: f64) -> f64 {
+    let gone = clamp(1.0 - yl / 20.0, 0.0, 1.0);
+    let fades = if pc.name == "fades" { near::FADE * (1.0 + near::FADE_MORE * gone) } else { 1.0 };
+    if yl >= NEAR_FROM {
+        return fades;
+    }
+    if pc.depth == PassDepth::Screen {
+        return near_at(&near::SCREEN, yl);
+    }
+    let (mut sum, mut all, mut w) = (0.0, 0.0, 1.0);
+    for r in pc.reads {
+        let route = pc.routes.iter().find(|x| x.0 == *r).map(|x| x.1);
+        let row = match route {
+            Some(Route::Go | Route::Fade | Route::Seam) => Some(&near::VERTICAL),
+            Some(Route::Slant) => Some(&near::SLANT),
+            Some(Route::Out(d)) if d > 8.0 => Some(&near::DEEP_OUT),
+            Some(Route::Out(_) | Route::Flat) => Some(&near::QUICK_OUT),
+            Some(Route::In(_)) => Some(&near::DIG),
+            Some(Route::Curl(_) | Route::Hitch(_) | Route::Sit(_) | Route::Comeback(_)) => Some(&near::CURL),
+            Some(Route::Post(_)) => Some(&near::POST),
+            Some(Route::Corner(_)) => Some(&near::CORNER),
+            Some(Route::Drag) => Some(&near::DRAG),
+            _ => None,
+        };
+        if let Some(row) = row {
+            sum += w * near_at(row, yl).same_ln();
+            all += w;
+        }
+        w *= near::NEXT_READ;
+    }
+    let routes = if all > 0.0 { (sum / all).same_exp() } else { 1.0 };
+    let deep = if pc.depth == PassDepth::Deep { (1.0 - gone).max(0.02).sqrt() } else { 1.0 };
+    routes * deep * fades
+}
+
 /// Each pass concept's weight on this snap, before `weigh` draws from them.
 /// It draws nothing and reads only the staff, memory, situation, context,
 /// the formation's backfield, set and (for designs, and on third and
@@ -2598,8 +2673,6 @@ fn concept_weights(
     let scheme = staff.off_scheme;
     let long = sit.togo >= 8.0 && sit.down >= 2;
     let short = sit.togo <= 3.0;
-    let red = sit.yardline_100 <= 20.0;
-    let goal = sit.yardline_100 <= 8.0;
     let college = matches!(ctx.level, Level::FBS | Level::FCS | Level::SmallCollege);
     let hurry = sit.hurry();
     // What the defense has been showing, as well as this coordinator can
@@ -2674,23 +2747,7 @@ fn concept_weights(
                     w *= 0.5;
                 }
             }
-            if red {
-                if pc.depth == PassDepth::Deep {
-                    w *= 0.3;
-                }
-                if matches!(name, "fades" | "flood" | "slant-flat" | "snag" | "spacing") {
-                    w *= 2.0;
-                }
-            } else if name == "fades" {
-                w *= 0.15;
-            }
-            if pc.depth == PassDepth::Screen {
-                if goal {
-                    w *= SCREEN_AT_GOAL;
-                } else if red {
-                    w *= SCREEN_IN_RED;
-                }
-            }
+            w *= near_goal(pc, sit.yardline_100);
             if hurry {
                 if pc.depth == PassDepth::Screen {
                     w *= 0.3;
@@ -3534,10 +3591,17 @@ fn third_lean(sit: &Situation, lean: &[f64; 4]) -> f64 {
 /// outside the last two minutes of a half and close late games, each down
 /// and distance read against the same down, distance and score outside the
 /// 20. First and goal from the 8 is thrown 30% of the time, first and 10
-/// from the 15 36%, both against 46% at midfield. The same at every level
+/// from the 15 36%, both against 46% at midfield. The NFL's and high school's
 /// (proposed, not confirmed).
 const RED_ZONE_PASS: [[f64; 3]; 4] =
     [[-0.708, 0.276, -0.020], [-0.512, 0.093, -0.330], [-0.378, -0.216, 0.068], [-0.230, 0.044, -0.150]];
+
+/// The same for college (the red zone lane, 2026-12-30), whose staffs run
+/// more on second and third down there, where the NFL's throw: cfbfastR
+/// 2022-24, read the same way (`data/real-world/red_zone.json`,
+/// `throws_more`). They used the NFL's. Proposed, not confirmed.
+const COLLEGE_RED_ZONE_PASS: [[f64; 3]; 4] =
+    [[-0.60, -0.37, 0.14], [-0.71, -0.24, -0.26], [-0.47, -0.25, -0.33], [-0.21, -0.19, -0.25]];
 
 /// The defense's red zone calls (engine gaps lane EG6, item 8): man coverage
 /// and Cover 0 more often as the goal comes nearer, on the log-odds, from

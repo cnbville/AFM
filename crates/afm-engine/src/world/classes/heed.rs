@@ -27,9 +27,11 @@
 //!   with himself, so the stronger of the two counts, never both.
 //! - **Not on a man with trouble at home**: what home takes stays as it is.
 //!
-//! Every college team's men follow the same rule: yours your book, every
-//! other team's its head coach's (`rules::ai_book`). Every size is Claude's,
-//! proposed, not confirmed.
+//! Every college and high school team's men follow the same rule: yours your
+//! book, every other team's its head coach's (`rules::ai_book`), read
+//! against the typical program at its own level (`Usual`). What a high
+//! schooler was told is kept with the world's people (`Folk::school_told`),
+//! not on a million boys. Every size is Claude's, proposed, not confirmed.
 
 use crate::calendar::Date;
 use crate::player::{PlayingTime, Trait};
@@ -43,11 +45,30 @@ use crate::world::{Person, Stage, World};
 /// How much a step of the rule moves a man who listens to every word, on a
 /// log scale.
 const RULE: f64 = 0.46;
-/// How strict the typical college program is on class and on study hall
-/// (0 off to 3 strict), over the men on every college roster (seed 641,
-/// `grades_check`).
-pub const TYPICAL_CLASS: f64 = 2.5;
-pub const TYPICAL_HALL: f64 = 2.2;
+/// What the rule and the bond are read against at a level, over the men on
+/// every roster (seed 641, `grades_check`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Usual {
+    /// How strict the typical program is on class and on study hall (0 off
+    /// to 3 strict).
+    pub class: f64,
+    pub hall: f64,
+    /// A man's trust in his head coach and his closeness to him, on average.
+    pub trust: f64,
+    pub close: f64,
+}
+
+pub const COLLEGE: Usual = Usual { class: 2.5, hall: 2.2, trust: 0.58, close: 0.13 };
+/// High school coaches are looser, and no bond is kept between a boy and a
+/// coach who isn't you (seed 641, `grades_check`, as college's above).
+pub const HIGH: Usual = Usual { class: 1.6, hall: 0.6, trust: 0.61, close: 0.0 };
+
+impl Usual {
+    pub fn of(p: &Person) -> Usual {
+        if p.stage == Stage::HighSchool { HIGH } else { COLLEGE }
+    }
+}
+
 /// How a usual man listens, and what moves it.
 const LISTENS: f64 = 0.5;
 const COACHABLE: f64 = 0.12;
@@ -55,10 +76,6 @@ const EGO: f64 = 0.06;
 const TEMPER: f64 = 0.04;
 const TRUST: f64 = 0.5;
 const CLOSE: f64 = 0.4;
-/// A college man's trust in his head coach and his closeness to him, on
-/// average, measured the same way.
-pub const TYPICAL_TRUST: f64 = 0.58;
-pub const TYPICAL_CLOSE: f64 = 0.13;
 /// What an answer is worth the day it lands to a man who listens to every
 /// word, by how hard it was (`rules::Response::severity`): a talk, running,
 /// the start, a game, more. A warning leaves a usual man with 0.6 of his
@@ -103,25 +120,32 @@ pub struct Firm {
 }
 
 impl Firm {
-    pub fn at(w: &World, college: usize) -> Firm {
-        let t = Team::College(college);
+    pub fn at(w: &World, t: Team) -> Firm {
         let (b, coach) = rules::book_of(w, t);
         Firm { class: b.strict(RuleKind::Class), hall: b.strict(RuleKind::StudyHall), coach }
     }
 
+    /// Every college program's.
     pub fn all(w: &World) -> Vec<Firm> {
-        (0..w.programs.len()).map(|c| Firm::at(w, c)).collect()
+        (0..w.programs.len()).map(|c| Firm::at(w, Team::College(c))).collect()
+    }
+
+    /// Every high school's.
+    pub fn schools(w: &World) -> Vec<Firm> {
+        use rayon::prelude::*;
+        (0..w.high_schools.len()).into_par_iter().map(|h| Firm::at(w, Team::High(h))).collect()
     }
 }
 
 /// How much he listens to a coach, 0-1: himself, and himself with the bond
 /// between them.
 pub fn listens(w: &World, p: &Person, coach: Option<usize>) -> (f64, f64) {
-    listens_as(w, p, coach, (TYPICAL_TRUST, TYPICAL_CLOSE))
+    let usual = Usual::of(p);
+    listens_as(w, p, coach, (usual.trust, usual.close))
 }
 
-/// The same against a usual bond of another level's: its men's average trust
-/// in their head coach and closeness to him.
+/// The same against a given usual bond: men's average trust in their head
+/// coach and closeness to him.
 pub fn listens_as(w: &World, p: &Person, coach: Option<usize>, usual: (f64, f64)) -> (f64, f64) {
     let per = &p.player.personality;
     let z = |t: Trait| per.traits.z(t);
@@ -157,35 +181,58 @@ pub(crate) fn after(p: &Person, listens: f64, t: &Told, d: Date) -> f64 {
 }
 
 /// Whether what he was told still comes from his own school's staff.
-fn stands(w: &World, p: &Person, t: &Told) -> bool {
+pub(super) fn stands(w: &World, p: &Person, t: &Told) -> bool {
     let at = w.coaches.get(t.by as usize).and_then(|c| c.job).map(|j| j.employer);
-    p.college.is_some_and(|c| at == Some(Employer::College(c)))
+    let his = match p.stage {
+        Stage::HighSchool => Some(Employer::HighSchool(p.hs)),
+        _ => p.college.map(Employer::College),
+    };
+    his.is_some() && at == his
 }
 
 /// What his coaches do to how often he skips class and study hall in the
 /// week from `d`, on a log scale.
 pub(super) fn pull(w: &World, firm: &[Firm], p: &Person, d: Date) -> (f64, f64) {
     let (Stage::College, Some(f)) = (p.stage, p.college.and_then(|c| firm.get(c))) else { return (0.0, 0.0) };
+    pulled(w, *f, p, p.cal.going.and_then(|g| g.told), d)
+}
+
+/// The same for a high schooler, by his school's place.
+pub(super) fn school_pull(w: &World, firm: &[Firm], p: &Person, d: Date) -> (f64, f64) {
+    let (Stage::HighSchool, Some(f)) = (p.stage, firm.get(p.hs)) else { return (0.0, 0.0) };
+    pulled(w, *f, p, w.folk.school_told.get(&p.player.id).copied(), d)
+}
+
+fn pulled(w: &World, f: Firm, p: &Person, told: Option<Told>, d: Date) -> (f64, f64) {
+    let usual = Usual::of(p);
     let ear = listens(w, p, f.coach);
-    let said = p.cal.going.and_then(|g| g.told).filter(|t| stands(w, p, t)).map_or(0.0, |t| {
+    let said = told.filter(|t| stands(w, p, t)).map_or(0.0, |t| {
         let to = if f.coach == Some(t.by as usize) { ear.1 } else { listens(w, p, Some(t.by as usize)).1 };
         after(p, to, &t, d)
     });
     let word = crate::training::word::schoolward(w, p, d);
-    (rule(ear, f.class, TYPICAL_CLASS) + said.min(word.0), rule(ear, f.hall, TYPICAL_HALL) + said.min(word.1))
+    (rule(ear, f.class, usual.class) + said.min(word.0), rule(ear, f.hall, usual.hall) + said.min(word.1))
 }
 
-/// A college man is told off or punished for skipping class or study hall
+/// A student is told off or punished for skipping class or study hall
 /// by coach `by`: `hard` as `rules::Response::severity` counts it. A talk
 /// never takes the edge off a harder answer still working on him.
 pub(crate) fn told(w: &mut World, id: u32, hard: u8, by: usize) {
     let d = w.today;
-    let Some(i) = folk::person(w, id).filter(|&i| w.people[i].stage == Stage::College) else { return };
+    let student = |i: &usize| matches!(w.people[*i].stage, Stage::College | Stage::HighSchool);
+    let Some(i) = folk::person(w, id).filter(student) else { return };
     let p = &w.people[i];
-    let old = p.cal.going.and_then(|g| g.told).filter(|t| stands(w, p, t));
-    let (days, missed) = p.cal.going.map_or((0, 0), |g| (g.days, g.missed));
+    let school = p.stage == Stage::HighSchool;
+    let last = if school { w.folk.school_told.get(&id).copied() } else { p.cal.going.and_then(|g| g.told) };
+    let old = last.filter(|t| stands(w, p, t));
+    let (days, missed) = super::of(p).map_or((0, 0), |g| (g.days, g.missed));
     let Some(new) = answered(p, listens(w, p, Some(by)).1, old, hard, by, d) else { return };
-    w.people[i].cal.going.get_or_insert_default().told = Some(Told { days, missed, ..new });
+    let new = Told { days, missed, ..new };
+    if school {
+        w.folk.school_told.insert(id, new);
+    } else {
+        w.people[i].cal.going.get_or_insert_default().told = Some(new);
+    }
 }
 
 /// What an answer from coach `by` leaves him with on day `d`, after the

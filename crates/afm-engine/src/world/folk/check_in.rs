@@ -12,12 +12,10 @@
 //!   with you, once a man a week (`bonds::checked_in`); personal talk's
 //!   extra week still counts as built (`bonds::personal`), and a check-in
 //!   inside a hard moment's 21 days is being there (`bonds::Waiting`).
-//! - **Your word on class** (item 6): after a check-in about school a
-//!   college man skips less class, once a term, as after any talk about it
-//!   (`classes::heed`), and his grades follow. After one about a skipped
-//!   lift he skips fewer of them (`training::attend::rule`). A high school keeps no
-//!   attendance record, so there it adds to his grades by his coachability,
-//!   his work ethic and his bond with you, up to `CLASS_TOP` (`class_word`).
+//! - **Your word on class** (item 6): after a check-in about school he
+//!   skips less class, once a term, as after any talk about it
+//!   (`classes::heed`), and his grades follow (`class_word`). After one about
+//!   a skipped lift he skips fewer of them (`training::attend::rule`).
 //! - **They drop by** (item 7): `building::drop_by`, a moment like any
 //!   other.
 //! - **Walked past** (item 8): a man you never stop for, while you stop for
@@ -36,15 +34,12 @@ use super::{Team, bonds};
 use crate::calendar::{Date, Weekday};
 use crate::player::Trait;
 use crate::training::attend::rule;
+use crate::world::World;
 use crate::world::coach::Group;
-use crate::world::{Stage, World};
 use std::collections::BTreeMap;
 
 /// The most lines you say in a check-in (item 4).
 pub const CHECK_LINES: u8 = 4;
-/// Your word on class: the most it adds to a term's GPA (item 6, about a
-/// good academic center's lift).
-pub const CLASS_TOP: f64 = 0.02;
 /// Walked past: the weeks with no stop before it counts, the trust a week
 /// and the most a season (item 8).
 pub const WALKED_WEEKS: i32 = 6;
@@ -229,43 +224,20 @@ fn term(d: Date) -> (i32, u8) {
     )
 }
 
-/// Your word on class (item 6), once a term: at college he goes more, by how
-/// he listens (`heed::told`; before 2026-12-29 it was grade points for a man
-/// who skipped as much as ever). In high school: 0.02 × clamp(0.5 + 0.25 × coachability z +
-/// 0.25 × work ethic z, 0, 1) × (0.5 + his closeness to you), at most
-/// `CLASS_TOP`, once a term, onto his GPA (a z is (rating − 10) / 3.5).
-/// Whether it did anything.
+/// Your word on class (item 6), once a term: he goes more, by how he listens
+/// (`heed::told`; before, it was grade points for a man who skipped as much
+/// as ever). Whether there was class to go to.
 pub(crate) fn class_word(w: &mut World, id: u32) -> bool {
     let Some(i) = super::person(w, id) else { return false };
-    let college = w.people[i].stage == Stage::College;
-    if !college && w.people[i].stage != Stage::HighSchool {
-        return false;
-    }
     let today = w.today;
     if w.folk.checks.class.get(&id).is_some_and(|&d| term(d) == term(today)) {
         return false;
     }
     let me = w.career.as_ref().map(|c| c.coach);
-    if college {
-        let (Some(me), Some(_)) = (me, crate::world::grades::term_on(today)) else { return false };
-        w.folk.checks.class.insert(id, today);
-        crate::world::classes::heed::told(w, id, 0, me);
-        return true;
-    }
-    let close = bonds::close(w, id, me) as f64;
-    let lift = class_lift(&w.people[i], close);
+    let (Some(me), Some(_)) = (me, crate::world::classes::term_now(w, &w.people[i])) else { return false };
     w.folk.checks.class.insert(id, today);
-    let p = &mut w.people[i];
-    p.bg.gpa = (p.bg.gpa + lift).clamp(0.0, 4.0);
-    lift > 0.0
-}
-
-/// The class word's size for a man at a closeness to you.
-pub fn class_lift(p: &crate::world::Person, close: f64) -> f64 {
-    let z = |x: f64| ((x - 10.0) / 3.5).clamp(-3.0, 3.0);
-    let pers = &p.player.personality;
-    let takes = (0.5 + 0.25 * z(pers.coachability) + 0.25 * z(pers.work_ethic)).clamp(0.0, 1.0);
-    (CLASS_TOP * takes * (0.5 + close.clamp(0.0, 1.0))).min(CLASS_TOP)
+    crate::world::classes::heed::told(w, id, 0, me);
+    true
 }
 
 /// Walked past (item 8), each Monday at your seat: a man on your roster

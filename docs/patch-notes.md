@@ -8,6 +8,32 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1476 (31 Dec, shipped): draft room says when nobody has asked (PR #1750)
+**TLDR:** In the draft room, "No concerns" on a player's card now means your staff looked into him and found nothing. If nobody has asked, it says so.
+- A man only watched on film or timed reads "Not read yet" for character. (PR #1750)
+- A school call, interview, visit or background check gets you a real answer. (PR #1750)
+- Worries your club has heard or found on his record still show. (PR #1750)
+- Look at: the draft room, a player's card, Medical tab. (PR #1750)
+
+## 0.2.1475 (31 Dec, shipped): free agents ask what clubs would pay, and the depth chart decides who starts (PR #1747)
+**TLDR:** NFL jobs change hands more like in real life. Good free agents sign in March, and old backups no longer walk into a starting job in August so easily.
+- A free agent asks for what clubs would really pay him, and comes down quickly when nobody calls. (PR #1747)
+- Clubs no longer mark an older free agent down twice for his age. (PR #1747)
+- At every position your club's depth chart now decides who starts, not only who dresses. (PR #1747)
+- Men past 30 with a job stay at their club far more often. (PR #1747)
+- When a club drafts a quarterback in round one, last year's starter has no head start on him. (PR #1747)
+- Value tables measured again: FBS, FCS, NFL, HS on engine fd9ef43 [skip ci]
+- Look at: free agency in March, and the depth charts of AI clubs at safety and receiver. Gen 2 careers are unchanged. (PR #1747)
+- Docs and tooling merged too, no game change: Good starters signed: NFL points a game in the report (PR #1745).
+
+## 0.2.1474 (30 Dec, shipped): college staffs weigh who is ahead of a player before they move him (PR #1740)
+**TLDR:** College players in Open development careers now change position when it gets them on the field, all career long.
+- College coaches look at who is ahead of a player before they move him, so buried players get a new spot and starters stay put. (PR #1740)
+- The moves keep coming in later seasons instead of drying up after five years. (PR #1740)
+- Edge rushers no longer turn into slow, heavy receivers. (PR #1740)
+- A player who moves keeps his weight that day, and his new position's program changes it over the years. (PR #1740)
+- Look at: the August message from your staff that names the players it moved. (PR #1740)
+
 ## 0.2.1473 (30 Dec, shipped): a new NFL expansion club starts with a normal cap; report on starters signed in March (PR #1743)
 **TLDR:** A new NFL expansion club now starts with a normal salary cap.
 - Before, it brought along two years of cap room from before it played, almost three times the cap. (PR #1743)

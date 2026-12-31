@@ -785,7 +785,7 @@ fn saw(w: &World, t: usize, i: usize, kind: Kind, d: Date) -> String {
     let Some(rd) = readers::reader(w, Staff::Club(t), COACH + you as u32, group) else { return String::new() };
     let one = [file::Evidence { reader: 0, kind, date: d }];
     let read = file::read_in(w, i, &[rd], &one, None, &readers::norms(w, Staff::Club(t), i), 10.0, None);
-    let over = |k: usize, c: f64| super::effort::stands(w, p, Attr::ALL[k], c) * words::BAND;
+    let over = |k: usize, c: f64| super::usual::stands(w, p, Attr::ALL[k], c) * words::BAND;
     let asked: BTreeSet<usize> =
         words::asks(p.player.position).iter().flat_map(|a| a.attrs.iter().map(|x| x.index())).collect();
     let seen: Vec<(f64, usize)> =
@@ -943,7 +943,7 @@ fn strangers(w: &World, t: usize, school: usize) -> Vec<usize> {
 fn stands_out(w: &World, i: usize, kind: Kind, eye: f64, salt: u64, notice: bool) -> Option<(f64, Attr)> {
     let p = &w.people[i];
     let id = p.player.id as u64;
-    let over = |k: usize, c: f64| super::effort::stands(w, p, Attr::ALL[k], c) * words::BAND;
+    let over = |k: usize, c: f64| super::usual::stands(w, p, Attr::ALL[k], c) * words::BAND;
     let asked: BTreeSet<usize> =
         words::asks(p.player.position).iter().flat_map(|a| a.attrs.iter().map(|x| x.index())).collect();
     asked
@@ -963,7 +963,7 @@ fn stands_out(w: &World, i: usize, kind: Kind, eye: f64, salt: u64, notice: bool
 }
 
 /// How far over the level's mark a skill has to be to turn your head: a
-/// standout there (`words::band`).
+/// standout there (`words::band_at`).
 const STANDOUT: f64 = 8.4;
 /// And for a coach to bring him up: good there.
 const GOOD: f64 = 2.8;

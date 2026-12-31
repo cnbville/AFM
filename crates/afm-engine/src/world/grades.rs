@@ -23,6 +23,7 @@ use super::data::Division;
 use super::progress::{self, GOOD_STANDING, NINE_BACK, NINE_GAMES, NINE_HOURS, NINE_REPAIR};
 use super::season::{AT_RISK_GPA, key_normal, key_uniform};
 use super::{Person, Stage, World};
+use crate::calendar::{Date, Weekday};
 use crate::rng::clamp;
 
 /// Which term a grade report is for.
@@ -158,6 +159,17 @@ const SPRING_HOURS: u16 = SPRING_CLASSES as u16 * HOURS as u16;
 /// get him eligible and the academic staff's full time (proposed, not
 /// confirmed).
 pub(super) const SUMMER_LIFT: f64 = 0.6;
+/// The same for a man who has nothing to make up and takes the course he
+/// would have taken anyway: four-week summer courses still bring better
+/// grades than a semester's (Austin and Gustafson 2006, 45,000 grades).
+/// Proposed, not confirmed.
+const SUMMER_OWN: f64 = 0.3;
+
+/// Summer school's sessions, four weeks each over the eight weeks of summer
+/// workouts. A man who has nothing to make up takes one class in each.
+pub const SESSIONS: u8 = 2;
+/// Days of class in a session.
+const SESSION_DAYS: f64 = 20.0;
 
 /// The academic year in progress or just ended, by its fall's year: the
 /// football year turns after the Super Bowl, so its spring and summer
@@ -177,7 +189,13 @@ pub fn year_now(w: &World, p: &Person) -> i32 {
 /// Whether a college man is in his first term on campus: no term on his
 /// record yet, in his first year.
 pub fn first_term(w: &World, p: &Person) -> bool {
-    p.stage == Stage::College && p.cal.term.is_none() && year_now(w, p) <= 1
+    p.stage == Stage::College && no_term_yet(p) && year_now(w, p) <= 1
+}
+
+/// No fall or spring term on his record: nothing at all, or only a summer
+/// class before his first fall.
+pub(super) fn no_term_yet(p: &Person) -> bool {
+    p.cal.term.is_none_or(|t| t.kind == TermKind::Summer && i32::from(t.season) < p.class_of)
 }
 
 /// A program's academic support for one student, 0-1: the academic center
@@ -555,29 +573,42 @@ pub(crate) fn spring_check(w: &mut World) -> u32 {
 /// degree's pace takes two to four classes at his school, as many as the
 /// hours and the GPA he is short need, and is cleared for the fall if they
 /// get him there. A Division I player who owes next season's first games
-/// for his fall term (`Term::nine`) takes what he needs for 27 hours.
-/// Returns the players still short.
+/// for his fall term (`Term::nine`) takes what he needs for 27 hours. A man
+/// who gave his head coach his word to go (`training::word`) takes a class
+/// in each session he signed up for, short or not, and his days in class
+/// count (`classes::summer`). His hours and grades go on his transcript as
+/// any others. Returns the players still short.
 pub(crate) fn summer(w: &mut World) -> u32 {
     let season = w.year - 1;
     let seed = term_seed(w, season, TermKind::Summer);
     let sup = supports(w);
     let programs = &w.programs;
-    w.people
+    let still = w
+        .people
         .par_iter_mut()
         .map(|p| {
             let (Stage::College, Some(c)) = (p.stage, p.college) else { return 0 };
             let division = programs[c].division;
             let short_now = p.cal.spring_ineligible;
             let owes = p.cal.term.is_some_and(|t| t.nine > 0) && progress::nine_hour_rule(division, season);
-            if !short_now && !owes {
+            let signed = classes::summer_sessions(p, season);
+            if !short_now && !owes && signed == 0 {
                 return 0;
             }
-            let Some(t) = p.cal.term.filter(|t| t.season == season as i16 && t.kind == TermKind::Spring) else {
+            // The classes he said he'd take, and how he went to them.
+            let went = match signed {
+                0 => Class::NONE,
+                n => Class::of(p, season, TermKind::Summer, SESSION_DAYS * f64::from(n)),
+            };
+            let support = sup.get(c).map_or(0.5, |s| s[0]);
+            let spring = p.cal.term.filter(|t| t.season == season as i16 && t.kind == TermKind::Spring);
+            let repairs = |t: &Term| (short_now || owes) && !(t.short == 0 && short_now) && t.short & !FIXABLE == 0;
+            let Some(t) = spring.filter(repairs) else {
+                if signed > 0 {
+                    extra(p, division, season, draw(p, support, signed, SUMMER_OWN, seed, false, went));
+                }
                 return 0;
             };
-            if (t.short == 0 && short_now) || t.short & !FIXABLE != 0 {
-                return 0;
-            }
             // Enough classes to make up the hours he is behind and to lift
             // his GPA over the line if they go as summer classes go for him,
             // two at least and four at most.
@@ -594,8 +625,7 @@ pub(crate) fn summer(w: &mut World) -> u32 {
                 0
             };
             let classes = (hours.div_ceil(HOURS as u16).max(lift) as u8).clamp(SUMMER_CLASSES.0, SUMMER_CLASSES.1);
-            let support = sup.get(c).map_or(0.5, |s| s[0]);
-            let grades = draw(p, support, classes, SUMMER_LIFT, seed, false, Class::NONE);
+            let grades = draw(p, support, classes, SUMMER_LIFT, seed, false, went);
             let mut after = post(p, season, TermKind::Summer, grades);
             let short = verdict(p, &after, division, season, false, true);
             after.short = short;
@@ -640,7 +670,30 @@ pub(crate) fn summer(w: &mut World) -> u32 {
                 1
             }
         })
-        .sum()
+        .sum();
+    crate::training::word::summer_home(w);
+    still
+}
+
+/// A summer term for a man it can't make eligible or who needs nothing from
+/// it: his hours and grades, and what they do to his line for the fall. A
+/// bad enough summer takes a man under his GPA line as any term does; what
+/// already has him out for the fall stays.
+fn extra(p: &mut Person, division: Division, season: i32, grades: Grades) {
+    let mut t = post(p, season, TermKind::Summer, grades);
+    let age = p.row_age();
+    p.note(format!("Went to summer school at {age}: passed {} of {} hours (a {:.2} summer).", t.passed, t.took, t.gpa));
+    if !p.cal.spring_ineligible && division != Division::JUCO {
+        t.short = verdict(p, &t, division, season, false, true);
+        if t.short != 0 {
+            p.cal.spring_ineligible = true;
+            let why = reasons(p, &t, t.short, division, season);
+            p.note(format!(
+                "His summer classes left him short at {age} ({why}): academically ineligible for the fall."
+            ));
+        }
+        p.cal.term = Some(t);
+    }
 }
 
 /// Fall camp, once summer school is done: every man still out for the fall
@@ -832,8 +885,7 @@ pub(crate) fn support_at(w: &World, c: usize, p: &Person) -> f64 {
 /// days the calendar keeps (`calendar::anchors`), read from the day itself
 /// since the calendar's year turns after the Super Bowl. None between terms
 /// and in summer (TD13's weekly grade check runs only in term).
-pub fn term_on(d: crate::calendar::Date) -> Option<(i32, TermKind)> {
-    use crate::calendar::{Date, Weekday};
+pub fn term_on(d: Date) -> Option<(i32, TermKind)> {
     let y = d.year();
     if d >= Date::ymd(y, 1, 12) && d < Date::nth_weekday(y, 5, Weekday::Fri, 2) {
         return Some((y - 1, TermKind::Spring));
@@ -842,9 +894,29 @@ pub fn term_on(d: crate::calendar::Date) -> Option<(i32, TermKind)> {
         .then_some((y, TermKind::Fall))
 }
 
+/// Summer school's session `k` in year `y`: its Monday and its last Friday.
+pub fn session(y: i32, k: u8) -> (Date, Date) {
+    let from = Date::nth_weekday(y, 6, Weekday::Mon, 1).add(28 * i32::from(k));
+    (from, from.add(25))
+}
+
+/// The session in class on day `d`, if summer school is on.
+pub fn session_on(d: Date) -> Option<u8> {
+    (0..SESSIONS).find(|&k| {
+        let (from, to) = session(d.year(), k);
+        d >= from && d <= to
+    })
+}
+
+/// The sessions of summer school still to start after day `d`: the year and
+/// the first of them.
+pub fn next_summer(d: Date) -> (i32, u8) {
+    let y = d.year();
+    (0..SESSIONS).find(|&k| session(y, k).0 > d).map_or((y + 1, 0), |k| (y, k))
+}
+
 /// The days of class in a fall or spring term (`term_on`).
 pub(super) fn class_days(season: i32, kind: TermKind) -> f64 {
-    use crate::calendar::{Date, Weekday};
     let from = if kind == TermKind::Fall { Date::ymd(season, 8, 1) } else { Date::ymd(season + 1, 1, 1) };
     let on = |d: Date| !matches!(d.weekday(), Weekday::Sat | Weekday::Sun) && term_on(d) == Some((season, kind));
     (0..160).filter(|&k| on(from.add(k))).count() as f64
@@ -946,13 +1018,23 @@ pub fn report_line(w: &World, p: &Person) -> Option<String> {
             Some(format!("{}: on the watch list", v.join("; ")))
         }
         Stage::HighSchool => {
+            // Ruled out by the grade checks so far this season.
             if p.cal.hs_grade_out > 0 {
                 let n = p.cal.hs_grade_out;
                 return Some(format!("missed {n} game{} for grades this season", if n == 1 { "" } else { "s" }));
             }
             let line = crate::training::seat::eligibility_line(crate::training::rules::Tier::High, None, 0, 0);
-            (p.bg.gpa < line)
-                .then(|| format!("a {:.2} GPA, under the {line:.1} to play: at risk at the next grade check", p.bg.gpa))
+            let cut = classes::now(w, p)
+                .filter(|g| g.days >= 10 && classes::a_lot(p, g))
+                .map(|g| format!("{} this semester", g.words()));
+            if p.bg.gpa < line {
+                let cut = cut.map_or(String::new(), |c| format!(", {c}"));
+                let gpa = p.bg.gpa;
+                return Some(format!(
+                    "a {gpa:.2} GPA, under the {line:.1} to play{cut}: at risk at the next grade check"
+                ));
+            }
+            cut.map(|c| format!("{c}: his grades are paying for it"))
         }
         _ => None,
     }
@@ -981,14 +1063,18 @@ pub fn sheet(w: &World, p: &Person) -> Vec<SheetLine> {
     let mut out: Vec<SheetLine> = Vec::new();
     let mut add = |what, words: String, ok| out.push(SheetLine { what, words, ok });
     let now = grades_rule::standing(w, p, grades_rule::held(w, p.player.id));
-    let classes = |n: u8| if n == 1 { "1 class".to_string() } else { format!("{n} classes") };
+    let count = |n: u8| if n == 1 { "1 class".to_string() } else { format!("{n} classes") };
     let so_far = |(g, failing): (f64, u8)| match failing {
         0 => (format!("A {g:.2} GPA so far"), Some(true)),
-        n => (format!("A {g:.2} GPA so far, failing {}", classes(n)), Some(false)),
+        n => (format!("A {g:.2} GPA so far, failing {}", count(n)), Some(false)),
     };
     if p.stage == Stage::HighSchool {
         if let Some((words, ok)) = now.map(so_far) {
             add("This grading period", words, ok);
+        }
+        if let Some(g) = classes::now(w, p) {
+            let words = format!("{} this semester", crate::text::upper_first(&g.words()));
+            add("Going to class", words, Some(!classes::a_lot(p, &g)));
         }
         return out;
     }
@@ -1003,7 +1089,7 @@ pub fn sheet(w: &World, p: &Person) -> Vec<SheetLine> {
             let year = t.season as i32 + i32::from(t.kind != TermKind::Fall);
             let failed = match t.failed() {
                 0 => String::new(),
-                n => format!(", {} failed", classes(n)),
+                n => format!(", {} failed", count(n)),
             };
             let name = crate::text::upper_first(t.kind.name());
             let cut =
@@ -1017,8 +1103,16 @@ pub fn sheet(w: &World, p: &Person) -> Vec<SheetLine> {
     if let Some((words, ok)) = now.map(so_far) {
         add("This term", words, ok);
     }
-    if let Some(g) = term_on(w.today).and_then(|(season, kind)| classes::in_term(p, season, kind)) {
-        let ok = if g.share() >= CUTS_A_LOT { Some(false) } else { Some(true) };
+    // Summer school, from the day he signs up until its grades are in.
+    if let Some(n) = Some(classes::summer_sessions(p, season)).filter(|&n| n > 0)
+        && p.cal.term.is_none_or(|t| (i32::from(t.season), t.kind) != (season, TermKind::Summer))
+        && let Some(g) = p.cal.going
+    {
+        let words = format!("Signed up for {} ({} hours); {} so far", count(n), n * HOURS, g.words());
+        add("Summer school", words, Some(g.share() < CUTS_A_LOT));
+    }
+    if let Some(g) = classes::now(w, p) {
+        let ok = Some(!classes::a_lot(p, &g));
         add("Going to class", format!("{} this term", crate::text::upper_first(&g.words())), ok);
     }
     for (words, ok) in crate::training::word::at_school(w, p.player.id) {
