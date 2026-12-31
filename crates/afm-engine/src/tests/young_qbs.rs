@@ -184,7 +184,10 @@ fn a_first_pick_starts_over_a_better_man_and_a_late_one_waits() {
     let id = w.people[him].player.id;
     let side = games::game_side(&w, t).unwrap();
     let p = side.team.players.iter().find(|p| p.id == id).unwrap();
-    assert!((p.impression - pro::held_for(&w, t, him)).abs() < 1e-9);
+    // As the depth chart reads him: a coach's scheme moves how he plays in it,
+    // never his place (`ten::field`).
+    let seen = p.overall_at(Position::QB) + p.impression;
+    assert!((seen - w.people[him].player.overall() - pro::held_for(&w, t, him)).abs() < 1e-9);
 }
 
 /// Last season's starter has a head start on anyone but the man his club has
