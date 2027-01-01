@@ -2,6 +2,179 @@
 
 Each night the engine changed, the Value check workflow measures the value tables again at every level whose games changed (lane VM3, `docs/design/value-model.md`, topic 7) and lands them on main for the next app build. This page is its log, newest first: which levels were measured again, on which engine, and what moved past its noise since the last tables. The tables are in `crates/afm-engine/data/value/` (`measured.csv` says which engine each level is on); how they are read is `docs/value-tables.md`. Nothing in the world reads them yet (step 2); the player page's Attributes tab shows them (step 6), as exact numbers only under the sandbox's truth switch.
 
+## 2027-01-01: FBS, FCS, the NFL and high school measured again
+
+On engine `5e3d4fe` (the last tables: `20fd81b`), GitHub run 53141881273.
+
+What changed the games or the measure since the last tables:
+
+- `561be2a4a` Worlds whose whole past is played on Open development (#1806)
+- `adb32b9ed` Screens gain like real ones again: the man with the ball waits for his blockers (#1807)
+- `f7365eef8` Real speed in the open field, and screens that play out like real ones (#1768)
+- `1a691ddcc` Gen 2: clubs stop drifting to three safeties, and undrafted rookies earn every place (#1797)
+- `64642a057` Merge main: block roster moves while suspended
+- `64cfdf9bc` Keep your plan until a suspension starts
+- `bba26e3bf` First downs gain what real ones do, so FBS teams face fewer third and 10s (#1764)
+- `7c0735c4a` Let build, injuries and habits decide who lasts (#1782)
+- `969d96db1` Gen 2: extra work counts most in the first two college years, so more juniors go in round one (#1795)
+- `14cdf1d32` Let undrafted stars emerge in standard careers (#1792)
+- `d2a3de68a` Punish a skipped lift under your team rules (#1756)
+
+What a typical starter is worth above the next man up, in points a game (\* moved past 3 of its noise):
+
+| Job | FBS before | FBS now | FCS before | FCS now | NFL before | NFL now | HS before | HS now |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| QB1 | +4.22 | +3.90\* | +3.57 | +3.40\* | +3.80 | +3.76 | +3.10 | +3.04 |
+| RB1 | +1.10 | +0.77\* | +0.88 | +0.60\* | +1.13 | +0.74\* | +1.14 | +0.89\* |
+| FB | +0.31 | +0.23 | +0.40 | +0.28 | +0.28 | +0.37 | +0.62 | +0.61 |
+| X | +0.97 | +0.98 | +0.71 | +0.68 | +1.09 | +1.22 | +0.69 | +0.73 |
+| Z | +1.12 | +0.96 | +0.82 | +0.71 | +1.19 | +1.25 | +0.81 | +0.63 |
+| SLOT | +0.99 | +0.87 | +0.87 | +0.78 | +0.90 | +1.00 | +0.74 | +0.73 |
+| TE1 | +0.82 | +0.61\* | +0.70 | +0.57 | +0.70 | +0.55 | +0.99 | +0.80 |
+| LT | +0.78 | +0.74 | +0.65 | +0.68 | +0.78 | +0.82 | +0.45 | +0.55 |
+| LG | +0.57 | +0.67 | +0.47 | +0.58 | +0.58 | +0.71\* | +0.49 | +0.63 |
+| C | +0.45 | +0.61\* | +0.42 | +0.51 | +0.44 | +0.46 | +0.52 | +0.75\* |
+| RG | +0.47 | +0.66\* | +0.47 | +0.59\* | +0.46 | +0.65\* | +0.55 | +0.77\* |
+| RT | +0.69 | +0.67 | +0.67 | +0.65 | +0.78 | +0.81 | +0.53 | +0.46 |
+| EDGE1 | +1.10 | +0.90\* | +0.94 | +0.80 | +0.99 | +0.92 | +0.79 | +0.76 |
+| EDGE2 | +1.09 | +0.94 | +0.95 | +0.90 | +0.99 | +0.89 | +0.99 | +0.87 |
+| DT1 | +0.63 | +0.70 | +0.61 | +0.76 | +0.39 | +0.49 | +0.61 | +0.85\* |
+| DT2 | +0.57 | +0.79\* | +0.61 | +0.82\* | +0.34 | +0.49\* | +0.62 | +0.86\* |
+| SAM | +0.52 | +0.40 | +0.55 | +0.66 | +0.49 | +0.54 | +0.21 | +0.23 |
+| MIKE | +2.58 | +2.57 | +2.63 | +2.63 | +2.10 | +2.02 | +0.94 | +0.91 |
+| WILL | +2.43 | +2.32 | +2.20 | +2.26 | +1.69 | +1.44 | +1.00 | +0.96 |
+| CB1 | +2.17 | +2.15 | +1.94 | +1.84 | +2.14 | +2.24 | -0.12 | -0.14 |
+| CB2 | +2.21 | +2.09 | +1.91 | +1.95 | +2.25 | +2.30 | -0.12 | -0.01 |
+| NCB | +1.73 | +1.72 | +1.72 | +1.78 | +1.50 | +1.52 | -0.11 | -0.14 |
+| FS | +1.77 | +1.77 | +1.73 | +1.70 | +1.36 | +1.42 | -0.06 | -0.05 |
+| SS | +1.85 | +1.83 | +1.96 | +1.81 | +1.69 | +1.64 | -0.03 | -0.02 |
+
+20 of 96 jobs moved past 3 of their noise (luck alone would give about 0.3).
+
+Inputs whose worth moved past 4 of their noise: 118 of 10,548 (luck alone would give about 0.7), the biggest first:
+
+- FBS, QB1 tend:Gunslinger: 4 steps were worth +0.51 a game, now +0.02 (36.6 noises)
+- FBS, QB1 tend:Hold: 4 steps were worth -0.43 a game, now -0.04 (29.0 noises)
+- the NFL, QB1 PocketPresence: 10 points were worth +0.42 a game, now +0.24 (16.2 noises)
+- high school, RB1 tend:Patience: 4 steps were worth -0.04 a game, now -0.19 (8.4 noises)
+- the NFL, QB1 ThrowOnMove: 10 points were worth +0.69 a game, now +0.54 (15.5 noises)
+- the NFL, QB1 tend:Gunslinger: 4 steps were worth +0.55 a game, now +0.69 (10.5 noises)
+- FCS, RB1 tend:Patience: 4 steps were worth -0.03 a game, now -0.17 (10.0 noises)
+- FCS, MIKE tend:BigHit: 4 steps were worth -0.02 a game, now -0.14 (7.5 noises)
+- FCS, SS Tackling: 10 points were worth +0.50 a game, now +0.37 (9.6 noises)
+- the NFL, QB1 Decisions: 10 points were worth +0.56 a game, now +0.68 (10.9 noises)
+- FBS, QB1 ArmStrength: 10 points were worth +0.75 a game, now +0.63 (11.7 noises)
+- FBS, RB1 tend:Patience: 4 steps were worth 0.00 a game, now -0.12 (8.8 noises)
+- FCS, FS Pursuit: 10 points were worth +0.13 a game, now +0.24 (8.6 noises)
+- FCS, WILL tend:Downhill: 4 steps were worth +0.06 a game, now +0.17 (6.4 noises)
+- high school, RG RunBlocking: 10 points were worth +0.18 a game, now +0.28 (7.5 noises)
+- the NFL, QB1 ArmStrength: 10 points were worth +0.68 a game, now +0.78 (9.3 noises)
+- FCS, DT2 BlockShedding: 10 points were worth +0.16 a game, now +0.26 (7.8 noises)
+- FBS, QB1 DeepAccuracy: 10 points were worth +0.50 a game, now +0.40 (10.0 noises)
+- FCS, FS Tackling: 10 points were worth +0.53 a game, now +0.44 (7.6 noises)
+- FCS, QB1 PocketPresence: 10 points were worth +0.68 a game, now +0.58 (9.5 noises)
+- FCS, MIKE tend:Downhill: 4 steps were worth +0.12 a game, now +0.21 (5.5 noises)
+- the NFL, QB1 tend:Hold: 4 steps were worth -0.50 a game, now -0.59 (7.1 noises)
+- FBS, QB1 ThrowOnMove: 10 points were worth +0.70 a game, now +0.60 (9.2 noises)
+- FBS, QB1 Consistency: 4 steps were worth +0.34 a game, now +0.25 (6.9 noises)
+- FBS, WILL Tackling: 10 points were worth +0.37 a game, now +0.28 (8.2 noises)
+- high school, C RunBlocking: 10 points were worth +0.16 a game, now +0.25 (6.5 noises)
+- the NFL, QB1 Arm: an inch was worth +0.06 a game, now -0.03 (4.2 noises)
+- FBS, TE1 RunBlocking: 10 points were worth +0.19 a game, now +0.10 (8.2 noises)
+- the NFL, SS Tackling: 10 points were worth +0.30 a game, now +0.22 (7.4 noises)
+- FBS, Z RouteRunning: 10 points were worth +0.36 a game, now +0.28 (7.8 noises)
+- and 88 more
+
+Pairs and rooms that hold on new games: 94 (before 113).
+- now holds: FBS, FS Weight with FS tend:Contact
+- now holds: FBS, QB1 ArmStrength with QB1 MediumAccuracy
+- now holds: FBS, QB1 ArmStrength with QB1 PocketPresence
+- now holds: FBS, QB1 ArmStrength with QB1 ShortAccuracy
+- now holds: FBS, QB1 PocketPresence with QB1 tend:Contact
+- now holds: FBS, X RouteRunning with X Arm
+- now holds: FBS, the receivers' RouteRunning for QB1 Decisions
+- now holds: FCS, CB1 ManCoverage with CB2 ManCoverage
+- now holds: FCS, CB2 ZoneCoverage with CB2 Anticipation
+- now holds: FCS, QB1 ArmStrength with QB1 ShortAccuracy
+- now holds: FCS, Z RouteRunning with Z Height
+- now holds: high school, QB1 Speed with QB1 Elusiveness
+- now holds: high school, RG RunBlocking with RG HandUse
+- now holds: high school, RG RunBlocking with RG LowerBody
+- now holds: the NFL, CB1 ManCoverage with CB2 ManCoverage
+- now holds: the NFL, QB1 Composure with QB1 tend:Scramble
+- now holds: the NFL, QB1 PlayRecognition with QB1 Decisions
+- now holds: the NFL, QB1 PocketPresence with QB1 Composure
+- now holds: the NFL, QB1 PocketPresence with QB1 tend:Scramble
+- now holds: the NFL, QB1 tend:Gunslinger with SLOT RouteRunning
+- now holds: the NFL, TE1 Speed with TE1 RouteRunning
+- now holds: the NFL, X Acceleration with X RouteRunning
+- now holds: the NFL, X RouteRunning with X Release
+- now holds: the NFL, Z Speed with Z Acceleration
+- now holds: the NFL, the receivers' Speed for QB1 DeepAccuracy
+- no longer holds: FBS, FS ZoneCoverage with FS Anticipation
+- no longer holds: FBS, QB1 ArmStrength with QB1 Consistency
+- no longer holds: FBS, QB1 ArmStrength with QB1 tend:Gunslinger
+- no longer holds: FBS, QB1 DeepAccuracy with QB1 tend:Gunslinger
+- no longer holds: FBS, QB1 PlayRecognition with QB1 Decisions
+- no longer holds: FBS, QB1 PocketPresence with QB1 Weight
+- no longer holds: FBS, QB1 PocketPresence with QB1 tend:Gunslinger
+- no longer holds: FBS, QB1 PocketPresence with QB1 tend:Hold
+- no longer holds: FBS, SLOT RouteRunning with SLOT Height
+- no longer holds: FBS, SS Weight with SS tend:Contact
+- no longer holds: FBS, X RouteRunning with SLOT RouteRunning
+- no longer holds: FBS, X RouteRunning with X Release
+- no longer holds: FBS, Z Acceleration with Z RouteRunning
+- no longer holds: FBS, Z RouteRunning with SLOT RouteRunning
+- no longer holds: FBS, Z Speed with Z RouteRunning
+- no longer holds: FBS, the edges' spread in tend:Upfield
+- no longer holds: FBS, the line's spread in RunBlocking
+- no longer holds: FBS, the receivers' RouteRunning for QB1 DeepAccuracy
+- no longer holds: FBS, the receivers' RouteRunning for QB1 ThrowOnMove
+- no longer holds: FBS, the receivers' RouteRunning for TE1 RouteRunning
+- no longer holds: FCS, FS ZoneCoverage with FS Anticipation
+- no longer holds: FCS, QB1 ArmStrength with SLOT RouteRunning
+- no longer holds: FCS, QB1 DeepAccuracy with QB1 tend:Gunslinger
+- no longer holds: FCS, QB1 PocketPresence with QB1 tend:Contact
+- no longer holds: FCS, QB1 PocketPresence with QB1 tend:Hold
+- no longer holds: FCS, SLOT RouteRunning with SLOT Arm
+- no longer holds: FCS, X RouteRunning with SLOT RouteRunning
+- no longer holds: FCS, Z Speed with Z RouteRunning
+- no longer holds: FCS, the linebackers' spread in Communication
+- no longer holds: FCS, the receivers' RouteRunning for QB1 ThrowOnMove
+- no longer holds: FCS, the receivers' RouteRunning for QB1 tend:Gunslinger
+- no longer holds: high school, QB1 ArmStrength with QB1 PocketPresence
+- no longer holds: high school, QB1 PocketPresence with QB1 tend:Hold
+- no longer holds: high school, RT RunBlocking with RT LowerBody
+- no longer holds: high school, X Catching with X RouteRunning
+- no longer holds: high school, the edges' spread in tend:Upfield
+- no longer holds: the NFL, CB1 ZoneCoverage with CB1 Anticipation
+- no longer holds: the NFL, SLOT Catching with SLOT Height
+- no longer holds: the NFL, X RouteRunning with SLOT RouteRunning
+- no longer holds: the NFL, X RouteRunning with X Height
+- no longer holds: the NFL, Z Acceleration with Z RouteRunning
+- no longer holds: the NFL, Z BallTracking with Z RouteRunning
+- no longer holds: the NFL, Z RouteRunning with Z Release
+- no longer holds: the NFL, the receivers' RouteRunning for TE1 RouteRunning
+
+Flaws and tools whose price moved past 4 of its noise: 102 of 609.
+- FCS, DT2 ChestBlocker: -0.04 a game, now -0.07
+- the NFL, RB1 Upright: -0.05 a game, now -0.02
+- FCS, WILL ShockShed: +0.05 a game, now +0.08
+- FCS, WILL CatchesBlocks: -0.05 a game, now -0.08
+- FCS, DT1 ChestBlocker: -0.04 a game, now -0.06
+- high school, DT2 ChestBlocker: -0.03 a game, now -0.06
+- high school, RG OverToes: -0.04 a game, now -0.06
+- FBS, TE1 OverToes: -0.05 a game, now -0.03
+- FBS, DT2 ChestBlocker: -0.03 a game, now -0.05
+- high school, DT1 ChestBlocker: -0.03 a game, now -0.06
+- FBS, RB1 Upright: -0.04 a game, now -0.02
+- the NFL, QB1 FirstRead: -0.12 a game, now -0.14
+- high school, C OverToes: -0.03 a game, now -0.05
+- FCS, RB1 Upright: -0.03 a game, now -0.02
+- the NFL, QB1 EyesDown: -0.04 a game, now -0.02
+
+Every job and rating is as sure as agreed.
+
 ## 2026-12-31: FBS, FCS, the NFL and high school measured again
 
 On engine `20fd81b` (the last tables: `fd9ef43`), GitHub run 52965272072.
