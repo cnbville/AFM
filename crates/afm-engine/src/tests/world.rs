@@ -185,10 +185,10 @@ fn a_coordinator_is_worth_his_play_calling() {
     let mut rng = Rng::new("caller");
     let mut a = generate_coach(0, "A".into(), crate::world::ethnicity::Ethnicity::White, CoachTier::Fbs, 45, &mut rng);
     let mut b = a.clone();
-    a.ability.scheme = 16.0;
-    a.ability.game_management = 16.0;
-    b.ability.scheme = 11.0;
-    b.ability.game_management = 11.0;
+    a.ratings_mut().unwrap().scheme = 16.0;
+    a.ratings_mut().unwrap().game_management = 16.0;
+    b.ratings_mut().unwrap().scheme = 11.0;
+    b.ratings_mut().unwrap().game_management = 11.0;
     use crate::world::staff::staff_worth;
     assert!(staff_worth(&a, Role::OffensiveCoordinator) > staff_worth(&b, Role::OffensiveCoordinator) + 2.5);
     assert_eq!(staff_worth(&a, Role::PositionCoach(Group::QB)), staff_worth(&b, Role::PositionCoach(Group::QB)));
@@ -202,15 +202,15 @@ fn coaches_lose_sharpness_with_age_even_at_their_ceiling() {
     c.learning_ceiling = 1.0;
     c.decline_from = 58.0;
     c.decline_rate = 0.2;
-    let start = c.measured().head_coach_value();
+    let start = c.head_coach_value();
     for _ in 0..7 {
         c.age_one_year(None, &mut rng);
     }
-    let at_57 = c.measured().head_coach_value();
+    let at_57 = c.head_coach_value();
     for _ in 0..8 {
         c.age_one_year(None, &mut rng);
     }
-    let at_65 = c.measured().head_coach_value();
+    let at_65 = c.head_coach_value();
     assert!((at_57 - start).abs() < 0.5, "no decline before 58: {start:.2} -> {at_57:.2}");
     assert!(at_57 - at_65 > 1.0, "decline from 58 to 65: {at_57:.2} -> {at_65:.2}");
 }

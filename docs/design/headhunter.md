@@ -4,12 +4,13 @@ Designed with Cain 2026-12-26, built 2026-12-30. The words he agreed to: https:/
 
 Cain, 2026-12-30: "I like the idea and i'm fine with implementing it now and removing the old because we have so much usage left, however i'll eventually finetune it or change it. Just make sure the old structure is removed and the headhunter is in, we'll eventually add different archetypes."
 
+**Only for you.** Cain, 2027-01-01: "my new coach system was only meant for me, the user player. Never for the coaches in the game". The first build gave the ten to every coach in the world; since 2027-01-01 only your coach has them, and every other coach works by the ratings he had before.
+
 How it works today, with files and functions: `docs/reference/how-it-works/coach-attributes.md`. Every size is **proposed, not confirmed** and sits in one file for him to tune: `crates/afm-engine/src/world/ten/sizes.rs`.
 
 ## His rules
 
-- Cain, 2027-01-01: "my new coach system was only meant for me, the user player. Never for the coaches in the game". **It was built for every coach; that was wrong, and taking it off every other coach is not built yet.**
-- Ten attributes, 1 to 20, "with a direct causation". 5 is weak, 10 ordinary, 16 overpowered and a few years away.
+- Your coach has ten attributes, 1 to 20, "with a direct causation". 5 is weak, 10 ordinary, 16 overpowered and a few years away.
 - One attribute changes one direct thing. "Don't get too cute."
 - They work in the NFL and in college.
 - A number is no wall: no number punishes at 15 and gives nothing at 16. Every point is felt, and day one is not day 999.
@@ -34,7 +35,7 @@ How it works today, with files and functions: `docs/reference/how-it-works/coach
 | Game Management | the advice on your screen is right in one more of 20 hard decisions | 8, 13 and 19 of 20 |
 | Discipline | half a flag less every game | 8½, 6 and 3 flags |
 
-The first five build your team, the last five win you games. They grow by doing. Every coach can grow all ten, but a week is too short to grow them all at once. Your archetype only sets where you start.
+The first five build your team, the last five win you games. They grow by doing. You can grow all ten, but a week is too short to grow them all at once. Your archetype only sets where you start.
 
 ## The Headhunter
 
@@ -54,14 +55,14 @@ Modelled on Shane Beamer. He starts high in Evaluation, Relationships and Negoti
 
 ## Decided while building (proposed, not confirmed)
 
-- A size a man can see (points off, weeks, percent) counts from an ordinary 10. A size that would move a whole league (growth, flags, fits, plays known, answers) is read against the coaches who hold that job at that level today, so no level's games drift because its coaches are better.
-- The first read of a full world put nearly every NFL head coach at 16 or more, so a 16 meant nothing. The ten now sit lower: the usual NFL and top college head coach is near 12, the usual high school coach near 5 or 6. The world's older formulas still get the number they were sized on.
+- A size a man can see (points off, weeks, percent) counts from an ordinary 10. A size that would move a whole league (growth, flags, fits, plays known, answers) is read against a fixed mark for your level, taken once from the ratings of the men who hold that job.
+- The first read of a full world put nearly every NFL head coach at 16 or more, so a 16 meant nothing. The ten sit lower: your mark is near 12 in the NFL, 11½ in the FBS, 9 below it and 6 at a high school. The world's older formulas still get the number they were sized on.
 - Your two old play-calling numbers became one: how well you call plays is your Scheme.
-- You learn by what you do, never by your age. Every other coach grows by his job each year.
+- You learn by what you do, never by your age. Every other coach's ratings grow by his job each year.
 - The eleven roads stay as who you were before: reputation, name, contacts, ties and the room you came up in. They set no attribute any more.
 - You can also start without an archetype: an ordinary 10 in all ten, no abilities.
 - An existing career keeps its coach: his old ratings become the ten on the first load, and he may pick the archetype once, on Coach development.
-- Other coaches have no archetypes yet. As an assistant your abilities reach the men of your side or room. At a high school they wait until you coach in college or the NFL, and the screen says so.
+- Other coaches have no attributes of this kind and no archetypes. What a coach you might hire shows is your staff's read of his ratings, as before. As an assistant your abilities reach the men of your side or room. At a high school they wait until you coach in college or the NFL, and the screen says so.
 
 ## Another archetype later
 

@@ -662,7 +662,7 @@ fn a_weak_eye_stays_wide_after_a_season_of_tape() {
     let truth = w.people[sc::place(&w, id).unwrap()].player.attributes.get(a);
     let read = |w: &mut World, eye: f64| {
         let you = readers::you(w).unwrap();
-        w.coaches[you].ability.evaluation = eye;
+        w.coaches[you].ten_mut().unwrap().evaluation = eye;
         let eye = crate::world::ten::sizes::reads_as(eye);
         let sharp = sc::file::sharp(eye);
         w.scouting.film.catches.retain(|c| c.id != id);

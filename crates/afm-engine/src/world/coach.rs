@@ -1,7 +1,6 @@
 //! Coaches (topic 3): a hidden ability split into parts, a public reputation
 //! that lags behind it, a personality, a career arc and a coaching tree.
 
-use super::ten::{ATTRS, Attr};
 use crate::same::Same;
 use std::collections::HashMap;
 
@@ -74,7 +73,77 @@ impl Group {
     }
 }
 
+/// Hidden ratings, every part 1-20 (topic 3): what every other coach in the
+/// world has, and how the world's formulas read you beside them
+/// (`Coach::measured`).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Ratings {
+    pub teaching: [f64; GROUP_COUNT],
+    pub scheme: f64,
+    pub game_management: f64,
+    pub motivation: f64,
+    pub discipline: f64,
+    pub recruiting: f64,
+    pub relationships: f64,
+}
+
+impl Ratings {
+    /// How well he teaches over all eight rooms.
+    pub fn taught(&self) -> f64 {
+        self.teaching.iter().sum::<f64>() / GROUP_COUNT as f64
+    }
+
+    /// Overall coaching strength as a head coach would show it on Saturdays.
+    pub fn head_coach_value(&self) -> f64 {
+        0.3 * self.taught()
+            + 0.2 * self.scheme
+            + 0.15 * self.game_management
+            + 0.15 * self.motivation
+            + 0.1 * self.discipline
+            + 0.1 * self.relationships
+    }
+
+    /// Your ten as the world's formulas read a coach who has them room by
+    /// room: your Player Development with what you came up in, Leadership as
+    /// motivation, and what brings players in (`Ability::recruiting`).
+    fn of(ten: &Ability, came_up: Group) -> Ratings {
+        let m = ten.measured();
+        Ratings {
+            teaching: std::array::from_fn(|g| {
+                (m.development + super::ten::sizes::familiar(came_up, Group::ALL[g])).max(1.0)
+            }),
+            scheme: m.scheme,
+            game_management: m.game_management,
+            motivation: m.leadership,
+            discipline: m.discipline,
+            recruiting: m.recruiting(),
+            relationships: m.relationships,
+        }
+    }
+}
+
 pub use super::ten::Ability;
+
+/// How good a coach is. Only you have the ten attributes (`world::ten`);
+/// every other coach has the ratings coaches always had.
+///
+/// A file holds either as its own numbers, by name (`coach_form`).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
+#[serde(untagged)]
+pub(crate) enum Skill {
+    His(Ratings),
+    Yours(Ability),
+}
+
+impl Skill {
+    /// Another coach's ratings, to change them; None for yours.
+    pub(crate) fn his(&mut self) -> Option<&mut Ratings> {
+        match self {
+            Skill::His(r) => Some(r),
+            Skill::Yours(_) => None,
+        }
+    }
+}
 
 /// What only your own coach settles for himself: the plays you call.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -347,7 +416,7 @@ pub struct Coach {
     /// Hidden. The game shows reputation, never this. Kept after he
     /// retires: his bonds with his old players and his voice in the
     /// stories read it, with his personality.
-    pub(crate) ability: Ability,
+    pub(crate) skill: Skill,
     /// The circle he knows in football, 1-20: coaches, scouts and programs
     /// who take his call and see his players (1.5). It comes with years in
     /// the game, like a reputation; it is no attribute. Hidden.
@@ -593,21 +662,19 @@ pub fn generate_coach_as(
     let (mean, sd) = level_ability(tier);
     let core = rng.normal(mean, sd);
     let part = |rng: &mut Rng, spread: f64| clamp(core + rng.normal(0.0, spread), 1.0, 20.0);
-    // How he takes to each room: it says which one he came up in, and how
-    // good a teacher he is overall.
-    let mut taught = [0.0; GROUP_COUNT];
+    let mut teaching = [0.0; GROUP_COUNT];
     // Most coaches came up on one side of the ball and teach it better.
     let offense = rng.chance(0.5);
     for g in Group::ALL {
         let side = if g.offense() == offense { 1.0 } else { -1.0 };
-        taught[g as usize] = rng.normal(0.0, 1.0) + 0.45 * side;
+        teaching[g as usize] = clamp(part(rng, 2.2) + side, 1.0, 20.0);
     }
     // He came up coaching his best group on his own side.
     let came_up = Group::ALL
         .iter()
         .copied()
         .filter(|g| g.offense() == offense && *g != Group::Specialists)
-        .max_by(|a, b| taught[*a as usize].same_cmp(&taught[*b as usize]))
+        .max_by(|a, b| teaching[*a as usize].same_cmp(&teaching[*b as usize]))
         .unwrap_or(Group::ALL[0]);
     let drawn = rng.chance(match tier {
         // About 130 of some 14,000 high school head coaches played in the
@@ -617,48 +684,34 @@ pub fn generate_coach_as(
         _ => 0.12,
     });
     let ex_pro = pro.unwrap_or(drawn);
-    // The eight rooms' own swings, as one swing of his own.
-    let teacher = taught.iter().sum::<f64>() / (GROUP_COUNT as f64).sqrt();
-    let near =
-        |of: f64, key: u64| clamp(0.5 * of + 0.5 * core + 1.5 * super::season::key_normal(key, id as u64), 1.0, 20.0);
-    let scheme = part(rng, 2.0);
-    let game_management = part(rng, 2.0);
-    let leadership = part(rng, 2.5);
-    let discipline = part(rng, 2.5);
-    let people = part(rng, 3.0);
+    let mut ability = Ratings {
+        teaching,
+        scheme: part(rng, 2.0),
+        game_management: part(rng, 2.0),
+        motivation: part(rng, 2.5),
+        discipline: part(rng, 2.5),
+        recruiting: part(rng, 3.0),
+        // Drawn between the two, below.
+        relationships: 0.0,
+    };
     let mut contacts = clamp(core - 1.0 + rng.normal(0.0, 3.0), 1.0, 20.0);
-    let relationships = clamp(0.5 * (part(rng, 2.5) + people), 1.0, 20.0);
-    let drawn_ten = [
-        // His eye is mostly his own, at any level.
-        10.0 + 0.6 * (core - 10.0) + 2.9 * super::season::key_normal(0xE7A1, id as u64),
-        relationships,
-        near(people, 0x4E60),
-        core + 1.8 * teacher,
-        leadership,
-        scheme,
-        near(scheme, 0x97EB),
-        near(game_management, 0xAD15),
-        game_management,
-        discipline,
-    ];
-    // Drawn on the scale the levels were sized on.
-    let on_ten = |a: Attr, m: f64| clamp(super::ten::sizes::from_measured(a, m), 1.0, 20.0);
-    let mut ability = Ability::from(std::array::from_fn(|k| on_ten(Attr::ALL[k], drawn_ten[k])));
+    ability.relationships = part(rng, 2.5);
     if ex_pro {
         // A former pro knows people and the game, but teaching is its own skill.
         contacts = clamp(contacts + rng.range(3.0, 6.0), 1.0, 20.0);
-        ability.development = clamp(ability.development - rng.range(0.0, 1.5), 1.0, 20.0);
+        for t in ability.teaching.iter_mut() {
+            *t = clamp(*t - rng.range(0.0, 1.5), 1.0, 20.0);
+        }
     }
     let personality = CoachPersonality {
         ambition: clamp(rng.normal(10.0, 3.5) + if ex_pro { 2.0 } else { 0.0 }, 1.0, 20.0),
         loyalty: clamp(rng.normal(10.0, 3.5), 1.0, 20.0),
         temper: clamp(rng.normal(10.0, 3.5), 1.0, 20.0),
     };
-    let top = core + rng.normal(2.0, 2.0) - (age as f64 - 30.0).max(0.0) * 0.05;
-    let learning_ceiling = on_ten(Attr::Development, top);
+    let learning_ceiling = clamp(core + rng.normal(2.0, 2.0) - (age as f64 - 30.0).max(0.0) * 0.05, 1.0, 20.0);
     // Reputation starts near what he looks like on paper, with plenty of
     // error, as the trade sees work at his level (`Seen`).
-    let local = ability.measured().head_coach_value() + rng.normal(0.0, 2.0) + if ex_pro { 1.0 } else { 0.0 };
+    let local = ability.head_coach_value() + rng.normal(0.0, 2.0) + if ex_pro { 1.0 } else { 0.0 };
     let reputation = clamp(seen_at(tier).up(local), 1.0, 20.0);
     // Sharpness fades from the late 50s, earlier for some and later for
     // others, at his own pace (11.14; proposed, not confirmed: onset about
@@ -689,7 +742,7 @@ pub fn generate_coach_as(
         fame: 0.0,
         junior: None,
         contacts,
-        ability,
+        skill: Skill::His(ability),
         personality,
         work: Some(Box::new(Work {
             learning_ceiling,
@@ -748,17 +801,72 @@ impl Coach {
         }
     }
 
-    /// Development quality he gives one position group, on the scale the
-    /// growth sums read (`measured`), as a head coach who also teaches it
-    /// himself (high school) or with coordinators.
+    /// Development quality he gives one position group, 1-20, as a head coach
+    /// who also teaches it himself (high school) or with coordinators.
     pub(crate) fn teaching(&self, g: Group) -> f64 {
-        (self.measured().development + super::ten::sizes::familiar(self.came_up, g)).max(1.0)
+        self.measured().teaching[g as usize]
     }
 
-    /// His ten as the world's formulas read a coach (`ten::sizes::measured`).
-    /// The numbers themselves, 1-20, are the field `ability`.
-    pub(crate) fn measured(&self) -> Ability {
-        self.ability.measured()
+    /// His ratings as the world's formulas read a coach. Yours come from
+    /// your ten (`Ratings::of`), which the screens show as they are.
+    pub(crate) fn measured(&self) -> Ratings {
+        match &self.skill {
+            Skill::His(r) => *r,
+            Skill::Yours(ten) => Ratings::of(ten, self.came_up),
+        }
+    }
+
+    /// Your ten attributes; no other coach has them.
+    pub(crate) fn ten(&self) -> Option<&Ability> {
+        match &self.skill {
+            Skill::Yours(ten) => Some(ten),
+            Skill::His(_) => None,
+        }
+    }
+
+    pub(crate) fn ten_mut(&mut self) -> Option<&mut Ability> {
+        match &mut self.skill {
+            Skill::Yours(ten) => Some(ten),
+            Skill::His(_) => None,
+        }
+    }
+
+    /// Another coach's ratings, to change them; None for yours.
+    pub(crate) fn ratings_mut(&mut self) -> Option<&mut Ratings> {
+        self.skill.his()
+    }
+
+    /// Another coach teaches this room this well.
+    pub(crate) fn set_teaching(&mut self, g: Group, v: f64) {
+        if let Some(r) = self.ratings_mut() {
+            r.teaching[g as usize] = v;
+        }
+    }
+
+    /// How fast he wins a recruit over on his own: his recruiting; yours is
+    /// your Relationships.
+    pub(crate) fn wins_over(&self) -> f64 {
+        match &self.skill {
+            Skill::His(r) => r.recruiting,
+            Skill::Yours(_) => self.measured().relationships,
+        }
+    }
+
+    /// His eye for what a recruit weighs and wants to hear: his recruiting;
+    /// yours is your Evaluation.
+    pub(crate) fn recruit_eye(&self) -> f64 {
+        match &self.skill {
+            Skill::His(r) => r.recruiting,
+            Skill::Yours(_) => self.evaluation(),
+        }
+    }
+
+    /// Overall coaching strength as a head coach would show it on Saturdays.
+    pub fn head_coach_value(&self) -> f64 {
+        match &self.skill {
+            Skill::His(r) => r.head_coach_value(),
+            Skill::Yours(ten) => ten.measured().head_coach_value(),
+        }
     }
 
     /// Whether he is the user's own coach.
@@ -775,16 +883,13 @@ impl Coach {
         clamp(10.0 + 3.5 * super::season::key_normal(k ^ 0xADA7, self.id as u64), 1.0, 20.0)
     }
 
-    /// Sets his Player Development so that he teaches a room this well.
-    pub(crate) fn set_teaching(&mut self, g: Group, v: f64) {
-        let m = v - super::ten::sizes::familiar(self.came_up, g);
-        self.ability.set(Attr::Development, super::ten::sizes::from_measured(Attr::Development, m));
-    }
-
-    /// How well he calls plays: his Scheme as the formulas read it
-    /// (`measured`).
+    /// His play calling, 1-20: your own coach's Scheme, an AI coach's from
+    /// his scheme and game management (`world/season.rs`, `coach_caller`).
     pub fn calling(&self) -> f64 {
-        self.measured().calling()
+        match &self.skill {
+            Skill::Yours(ten) => ten.measured().calling(),
+            Skill::His(r) => 0.6 * r.scheme + 0.4 * r.game_management,
+        }
     }
 
     /// The junior post he holds now (C36).
@@ -804,10 +909,17 @@ impl Coach {
         self.systems.know
     }
 
-    /// His eye for players and coaches (section 7, topic 14): Evaluation as
-    /// the formulas read it (`measured`).
+    /// His eye for players (section 7, topic 14): how well he judges a
+    /// recruit, 1-20 (hidden). Keyed by the coach, so no draw moves; it
+    /// leans on his recruiting and his teaching (proposed, not confirmed).
     pub fn evaluation(&self) -> f64 {
-        self.measured().evaluation
+        let a = match &self.skill {
+            Skill::Yours(ten) => return ten.measured().evaluation,
+            Skill::His(r) => r,
+        };
+        let teach = a.taught();
+        let own = super::season::key_normal(0xE7A1, self.id as u64);
+        crate::rng::clamp(10.0 + 0.3 * (a.recruiting - 10.0) + 0.3 * (teach - 10.0) + 3.0 * own, 1.0, 20.0)
     }
 
     /// His coaching style (tendencies, "Your coaching style"). An AI coach's
@@ -827,7 +939,7 @@ impl Coach {
             // Read against the head coaches at his level (trial 8 finding
             // 4: top jobs go to disciplined coaches, so nearly every FBS and
             // NFL staff gave little freedom, about 6).
-            freedom: clamp(21.0 - self.ability.discipline + self.freedom_norm + 1.5 * n(0xF4EE), 1.0, 20.0),
+            freedom: clamp(21.0 - self.measured().discipline + self.freedom_norm + 1.5 * n(0xF4EE), 1.0, 20.0),
             physical: clamp(10.5 + 0.4 * (self.personality.temper - 10.0) + 2.5 * n(0x9A11), 1.0, 20.0),
             ball_hunting: clamp(10.5 + 3.0 * n(0xBA11), 1.0, 20.0),
             mould: clamp(10.5 - 0.25 * (self.measured().relationships - 10.0) + 2.5 * n(0x40D1), 1.0, 20.0),
@@ -852,59 +964,70 @@ impl Coach {
         crate::calendar::born::age_or(self.born, d, self.age)
     }
 
-    /// How fast each of the ten grows in his job (C59, C61), in
-    /// `Attr::ALL`'s order. Work you do is work you learn: Player
-    /// Development grows at full pace for the men with a room or a side, two
-    /// thirds for a head coach; Scheme, Preparation and Adjustments at full
-    /// pace for coordinators and head coaches (an analyst's first two as
-    /// well), half for the rest; Game Management for head coaches first;
-    /// Evaluation and Relationships at full pace on a college staff, which
-    /// recruits, two thirds elsewhere; Negotiation for the man who makes the
-    /// deals. Out of work, a third (proposed, not confirmed).
-    pub(crate) fn pace(&self) -> [f64; ATTRS] {
+    /// How fast each ability part grows in his job (C59, C61), in the
+    /// order they grow (`age_one_year`): teaching by group, then scheme, game
+    /// management, motivation, discipline, recruiting, network,
+    /// relationships. A position coach learns his own group at full pace
+    /// and the others at a third; a coordinator every group on his side,
+    /// the group he coaches himself half again faster (C60), the other side
+    /// a third; a head coach two thirds everywhere. Adaptability (C38)
+    /// speeds a group he didn't come up in: ×0.6 at 1 to ×1.4 at 20.
+    /// Scheme and game management grow at full pace for coordinators and
+    /// head coaches (an analyst's scheme too), half for the rest; recruiting
+    /// at full pace for anyone with a recruiting area (a college staff), a
+    /// third elsewhere. Out of work, a third (proposed, not confirmed: the
+    /// out-of-work, junior and recruiting paces).
+    pub(crate) fn pace(&self) -> [f64; GROUP_COUNT + 7] {
+        let mut p = [1.0; GROUP_COUNT + 7];
+        let third = 1.0 / 3.0;
         let job = self
             .job
-            .map(|j| (j.employer, j.role, None))
-            .or_else(|| self.junior_now().map(|j| (j.employer, Role::PositionCoach(j.group), Some(j.post))));
-        let third = 1.0 / 3.0;
-        let Some((employer, role, post)) = job else { return [third; ATTRS] };
-        let two = 2.0 / 3.0;
-        let head = role == Role::HeadCoach;
-        let big = !matches!(role, Role::PositionCoach(_));
-        let analyst = matches!(post, Some(Post::Analyst | Post::QualityControl));
-        let college = matches!(employer, Employer::College(_));
-        let people = if college { 1.0 } else { two };
-        let half = |full: bool| if full { 1.0 } else { 0.5 };
-        [
-            people,
-            people,
-            if head {
-                1.0
-            } else if college {
-                two
-            } else {
-                third
-            },
-            if head { two } else { 1.0 },
-            if head { 1.0 } else { two },
-            half(big || analyst),
-            half(big || analyst),
-            half(big),
-            if head { 1.0 } else { half(big) * two },
-            if head { 1.0 } else { two },
-        ]
+            .map(|j| (j.employer, Some(j.role), None))
+            .or_else(|| self.junior_now().map(|j| (j.employer, Some(Role::PositionCoach(j.group)), Some(j.post))));
+        let adapt = 0.6 + 0.8 * (self.adaptability() - 1.0) / 19.0;
+        let up = self.came_up;
+        for g in Group::ALL {
+            let base = match job.and_then(|x| x.1) {
+                None => third,
+                Some(Role::HeadCoach) => 2.0 / 3.0,
+                Some(Role::PositionCoach(own)) => {
+                    if g == own {
+                        1.0
+                    } else {
+                        third
+                    }
+                }
+                Some(r @ (Role::OffensiveCoordinator | Role::DefensiveCoordinator)) => {
+                    let off = r == Role::OffensiveCoordinator;
+                    if g == up && g.offense() == off {
+                        1.5
+                    } else if g.offense() == off && g != Group::Specialists {
+                        1.0
+                    } else {
+                        third
+                    }
+                }
+            };
+            p[g as usize] = base * if g == up { 1.0 } else { adapt };
+        }
+        let big = matches!(
+            job.and_then(|x| x.1),
+            Some(Role::HeadCoach | Role::OffensiveCoordinator | Role::DefensiveCoordinator)
+        );
+        let analyst = matches!(job.and_then(|x| x.2), Some(Post::Analyst | Post::QualityControl));
+        let n = GROUP_COUNT;
+        p[n] = if big || analyst { 1.0 } else { 0.5 };
+        p[n + 1] = if big { 1.0 } else { 0.5 };
+        p[n + 4] = if matches!(job.map(|x| x.0), Some(Employer::College(_))) { 1.0 } else { third };
+        p
     }
 
     /// `mentor`: the head coach he works under, with his contacts.
-    pub fn age_one_year(&mut self, mentor: Option<(&Ability, f64)>, rng: &mut Rng) {
+    pub fn age_one_year(&mut self, mentor: Option<(&Ratings, f64)>, rng: &mut Rng) {
         self.age += 1;
         let age = self.age as f64;
         // Learning stops in the late 50s; what comes after is decline, below.
-        // You learn by what you do in the season (`ten::growth`), not here.
-        let yours = self.is_yours();
-        let learn = if yours {
-            0.0
-        } else if age < 35.0 {
+        let learn = if age < 35.0 {
             0.45
         } else if age < 48.0 {
             0.2
@@ -915,52 +1038,77 @@ impl Coach {
         };
         let ceiling = self.learning_ceiling;
         let pace = self.pace();
-        for a in Attr::ALL {
-            let v = self.ability.get(a);
-            let room = (ceiling - v).max(0.0);
-            let luck = rng.normal(0.0, 0.15);
-            if !yours {
-                self.ability.set(a, v + pace[a as usize] * learn * (room / 6.0).min(1.0) + luck);
+        // What he does is what he learns; you learn week by week from what
+        // you do (`ten::growth`).
+        if let Skill::His(a) = &mut self.skill {
+            let mut learns = |k: usize, v: &mut f64| {
+                let room = (ceiling - *v).max(0.0);
+                *v = clamp(*v + pace[k] * learn * (room / 6.0).min(1.0) + rng.normal(0.0, 0.15), 1.0, 20.0);
+            };
+            for (k, v) in a.teaching.iter_mut().enumerate() {
+                learns(k, v);
             }
+            let n = GROUP_COUNT;
+            learns(n, &mut a.scheme);
+            learns(n + 1, &mut a.game_management);
+            learns(n + 2, &mut a.motivation);
+            learns(n + 3, &mut a.discipline);
+            learns(n + 4, &mut a.recruiting);
+            learns(n + 5, &mut self.contacts);
+            learns(n + 6, &mut a.relationships);
         }
         // Age takes the edge off every coach, at his ceiling or not (11.14):
         // the energy for the road and for teenagers goes first, then the
         // sideline sharpness; what he knows about teaching holds longest, and
-        // his contacts stay. It speeds up a little each year (proposed, not
-        // confirmed: the weights below; +15% a year).
+        // his network stays. It speeds up a little each year (proposed, not
+        // confirmed: weights 1.2 recruiting, 1.0 motivation, 0.8 game
+        // management, 0.6 relationships, 0.5 discipline, 0.4 teaching; +15% a year).
         let past = age - self.decline_from;
         if past > 0.0 {
             let d = self.decline_rate * (1.0 + 0.15 * past);
-            for (a, k) in [
-                (Attr::Relationships, 0.9),
-                (Attr::Leadership, 1.0),
-                (Attr::GameManagement, 0.8),
-                (Attr::Adjustments, 0.8),
-                (Attr::Evaluation, 0.4),
-                (Attr::Negotiation, 0.4),
-                (Attr::Preparation, 0.4),
-                (Attr::Discipline, 0.5),
-                (Attr::Development, 0.4),
-            ] {
-                self.ability.set(a, self.ability.get(a) - k * d);
+            match &mut self.skill {
+                Skill::His(a) => {
+                    for (v, k) in [
+                        (&mut a.recruiting, 1.2),
+                        (&mut a.motivation, 1.0),
+                        (&mut a.game_management, 0.8),
+                        (&mut a.relationships, 0.6),
+                        (&mut a.discipline, 0.5),
+                    ] {
+                        *v = clamp(*v - k * d, 1.0, 20.0);
+                    }
+                    for t in a.teaching.iter_mut() {
+                        *t = clamp(*t - 0.4 * d, 1.0, 20.0);
+                    }
+                }
+                Skill::Yours(ten) => ten.ages(d),
             }
         }
         if age >= 58.0 {
             // Schemes move on; an old coach who doesn't adapt falls behind.
-            self.ability.set(Attr::Scheme, self.ability.scheme - rng.range(0.1, 0.5));
+            let lost = rng.range(0.1, 0.5);
+            match &mut self.skill {
+                Skill::His(a) => a.scheme = clamp(a.scheme - lost, 1.0, 20.0),
+                Skill::Yours(ten) => ten.set(super::ten::Attr::Scheme, ten.scheme - lost),
+            }
         }
         if let Some((m, contacts)) = mentor {
-            // Picks up part of his head coach's skills and contacts:
-            // noteworthy, not a driver.
-            for a in [Attr::Development, Attr::Scheme, Attr::Preparation] {
-                let gap = m.get(a) - self.ability.get(a);
-                if gap > 0.0 {
-                    self.ability.set(a, self.ability.get(a) + 0.06 * gap);
+            // Picks up part of his head coach's skills and network: noteworthy, not a driver.
+            if let Skill::His(a) = &mut self.skill {
+                for (mine, theirs) in a.teaching.iter_mut().zip(m.teaching) {
+                    if theirs > *mine {
+                        *mine += 0.06 * (theirs - *mine);
+                    }
+                }
+                if m.scheme > a.scheme {
+                    a.scheme += 0.06 * (m.scheme - a.scheme);
                 }
             }
-            self.contacts += 0.06 * (contacts - self.contacts).max(0.0);
+            if contacts > self.contacts {
+                self.contacts += 0.06 * (contacts - self.contacts);
+            }
         }
-        // Each season in a job widens the circle he knows a little.
+        // Each season in a job widens his network a little.
         if self.job.is_some() {
             self.contacts = clamp(self.contacts + 0.08, 1.0, 20.0);
         }
@@ -1003,7 +1151,7 @@ impl Coach {
         }
         let speed = if head { 1.0 } else { 0.5 };
         // What the results say he is.
-        let shown = seen.up(self.measured().head_coach_value() + 12.0 * vs_expectation);
+        let shown = seen.up(self.head_coach_value() + 12.0 * vs_expectation);
         self.reputation += speed * 0.3 * (shown - self.reputation);
         self.reputation -= speed * 0.6 * locker_room * seen.shows;
         self.reputation = clamp(self.reputation, 1.0, 20.0);
@@ -1030,7 +1178,7 @@ impl Coach {
         if self.recent.len() > 6 {
             self.recent.remove(0);
         }
-        let shown = seen.up(self.measured().head_coach_value() + 12.0 * vs_expectation);
+        let shown = seen.up(self.head_coach_value() + 12.0 * vs_expectation);
         self.reputation = clamp(self.reputation + 0.5 * 0.3 * (shown - self.reputation), 1.0, 20.0);
     }
 
@@ -1202,11 +1350,12 @@ pub fn hiring_needs(prestige: f64, is_high_school: bool) -> HiringNeeds {
 /// `buzz`: his standing and form as the search's level sees them
 /// (`Coach::hiring_buzz_seen`).
 pub fn candidate_score(c: &Coach, buzz: f64, needs: HiringNeeds, rng: &mut Rng) -> f64 {
-    let a = &c.ability;
+    let a = c.measured();
+    let teach = a.taught();
     let read = |v: f64, rng: &mut Rng| v + rng.normal(0.0, 2.5);
     buzz + needs.network * (read(c.contacts, rng) - 10.0) * 1.2
-        + needs.teaching * (read(a.development, rng) - 10.0) * 0.6
-        + needs.recruiting * (read(a.recruiting(), rng) - 10.0) * 0.6
+        + needs.teaching * (read(teach, rng) - 10.0) * 0.6
+        + needs.recruiting * (read(a.recruiting, rng) - 10.0) * 0.6
         + if c.ex_pro { 2.0 * needs.network } else { 0.0 }
         + rng.normal(0.0, 1.0)
 }
@@ -1230,7 +1379,7 @@ pub fn set_freedom_norms(w: &mut super::World) {
             && j.role == Role::HeadCoach
             && !c.retired
         {
-            sum[idx(l)] += c.ability.discipline;
+            sum[idx(l)] += c.measured().discipline;
             n[idx(l)] += 1.0;
         }
     }

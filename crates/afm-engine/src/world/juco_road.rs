@@ -119,7 +119,7 @@ pub(crate) const STANDING: f64 = 0.6;
 pub(crate) fn own_staff(w: &World, p: &Person, prog: &Program) -> f64 {
     let hc = prog.head_coach.map_or(9.0, |c| fortunes::head_skill(w, c));
     let room = prog.position_coaches[Group::of(p.player.position) as usize];
-    let pc = room.map_or(9.0, |c| w.coaches[c].measured().relationships);
+    let pc = room.map_or(9.0, |c| w.coaches[c].measured().recruiting);
     fortunes::HC_BOND * fortunes::bond_rate(hc) + fortunes::PC_BOND * fortunes::bond_rate(pc)
 }
 

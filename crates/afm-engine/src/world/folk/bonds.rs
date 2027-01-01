@@ -585,11 +585,21 @@ fn phase(w: &World, stage: Stage, d: Date) -> f32 {
 
 // --- How it grows ---------------------------------------------------------------------
 
-/// The coach's way with people: how fast trust in him grows
-/// (`ten::sizes::trust_speed`), a fifth
-/// quicker than the talks' own pace, as it was measured (`bond_check`).
+/// The coach's way with people (his hidden relationships rating): 0.6 at
+/// 1, 1.0 at 10, 1.4 at 20.
 pub fn rel_factor(r: f64) -> f32 {
-    1.2 * crate::world::ten::sizes::trust_speed(r) as f32
+    let r = r.clamp(1.0, 20.0) as f32;
+    if r <= 10.0 { 0.6 + 0.4 * (r - 1.0) / 9.0 } else { 1.0 + 0.04 * (r - 10.0) }
+}
+
+/// The same for the man himself. Yours is how fast trust in you grows by
+/// your Relationships (`ten::sizes::trust_speed`), a fifth quicker than the
+/// talks' own pace, as it was measured (`bond_check`).
+fn way(co: &crate::world::coach::Coach) -> f32 {
+    match co.ten() {
+        Some(t) => 1.2 * crate::world::ten::sizes::trust_speed(t.relationships) as f32,
+        None => rel_factor(co.measured().relationships),
+    }
 }
 
 /// His need for a father figure, 0.9-1.5 (question 2), and whether his own
@@ -719,7 +729,7 @@ pub fn fit(w: &World, i: usize, c: usize) -> f32 {
     if t.get(Trait::Professionalism) <= 6.0 && a.discipline >= 14.0 {
         f -= 0.05;
     }
-    if p.player.personality.competitiveness >= 14.0 && a.leadership >= 14.0 {
+    if p.player.personality.competitiveness >= 14.0 && a.motivation >= 14.0 {
         f += 0.04;
     }
     // What they share.
@@ -886,8 +896,7 @@ pub(crate) fn week(w: &mut World, d: Date) {
                             let target = (0.5 + 0.15 * (r - 10.0) / 10.0 + fair + together).clamp(0.2, 0.85);
                             b.trust += 0.02 * contact.min(1.5) * (target - b.trust);
                         }
-                        let rel =
-                            rel_factor(co.ability.relationships) * if Some(c) == me { you_effort(world) } else { 1.0 };
+                        let rel = way(co) * if Some(c) == me { you_effort(world) } else { 1.0 };
                         let gain = GAIN * contact * b.fit * need * rel * open * speed * (1.0 - b.close);
                         let top = if b.hard() { 1.0 } else { TIME_TOP };
                         if b.close < top {

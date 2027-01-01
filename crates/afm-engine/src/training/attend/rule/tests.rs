@@ -57,10 +57,9 @@ fn read(w: &World, who: &[usize]) -> (f64, f64) {
     (f64::from(n) / men, who.iter().map(|&i| strong(i)).sum::<f64>() / men)
 }
 
-/// A head coach whose discipline the rules read as `x`.
+/// A head coach of another team with a discipline of `x`.
 fn strict_as(w: &mut World, c: usize, x: f64) {
-    use crate::world::ten::{Attr, sizes::from_measured};
-    w.coaches[c].ability.discipline = from_measured(Attr::Discipline, x);
+    w.coaches[c].ratings_mut().unwrap().discipline = x;
 }
 
 /// The same men on the same luck under four rules on your team, and under

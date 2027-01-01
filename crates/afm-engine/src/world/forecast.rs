@@ -178,11 +178,15 @@ fn coaching_now(w: &World, i: usize, kept: Option<&SeasonContext>) -> (Level, f6
 fn head_now(w: &World) -> Option<f64> {
     use super::coach::CoachTier;
     Some(match super::folk::Team::seat(w)? {
-        super::folk::Team::College(c) => {
-            w.usual.develops(&w.coaches, w.programs[c].head_coach, super::staff::tier_of(w.programs[c].division))
+        super::folk::Team::College(c) => super::ten::usual::develops(
+            &w.coaches,
+            w.programs[c].head_coach,
+            super::staff::tier_of(w.programs[c].division),
+        ),
+        super::folk::Team::High(h) => {
+            super::ten::usual::develops(&w.coaches, w.high_schools[h].coach, CoachTier::HighSchool)
         }
-        super::folk::Team::High(h) => w.usual.develops(&w.coaches, w.high_schools[h].coach, CoachTier::HighSchool),
-        super::folk::Team::Nfl(t) => w.usual.develops(&w.coaches, w.nfl.get(t)?.head_coach, CoachTier::Nfl),
+        super::folk::Team::Nfl(t) => super::ten::usual::develops(&w.coaches, w.nfl.get(t)?.head_coach, CoachTier::Nfl),
         _ => return None,
     })
 }

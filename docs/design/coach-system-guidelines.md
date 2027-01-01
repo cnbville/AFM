@@ -4,13 +4,13 @@ Cain is designing the coach system himself ("recruiting re-design", thread "Desi
 
 **Rule: never build on or refer to the old coach rating system.** Cain rejected it. Everything listed under "Replaced" below is history, not a base.
 
-## Status (as of 2026-12-30)
+## Status (as of 2027-01-01)
 
-- **Only for him.** Cain, 2027-01-01: "my new coach system was only meant for me, the user player. Never for the coaches in the game". Built for every coach on 2026-12-30 by mistake; to be taken off every other coach.
-- **Built:** the ten attributes every coach has and the first archetype, the Headhunter, with his two abilities (`docs/design/headhunter.md`; how it works in `docs/reference/how-it-works/coach-attributes.md`). Cain, 2026-12-30: "I like the idea and i'm fine with implementing it now and removing the old [...] i'll eventually finetune it or change it."
+- **Only for him.** Cain, 2027-01-01: "my new coach system was only meant for me, the user player. Never for the coaches in the game". No other coach has the ten, the archetype or its abilities.
+- **Built:** the ten attributes of your own coach and the first archetype, the Headhunter, with his two abilities (`docs/design/headhunter.md`; how it works in `docs/reference/how-it-works/coach-attributes.md`). Cain, 2026-12-30: "I like the idea and i'm fine with implementing it now and removing the old [...] i'll eventually finetune it or change it."
 - **Every size sits in one file**, `crates/afm-engine/src/world/ten/sizes.rs`, for him to tune. All of them are proposed, not confirmed.
 - **Still to come:** the five other archetypes (Heartbeat, Architect, Icon, Film Rat, Taskmaster). They are agreed as archetypes, their abilities are not.
-- **Replaced and removed from the game:** the coach ratings before it (seventeen for every coach, four more for yours), the roads' locked ratings and points, the lesson points, `coach_check` and the plan built on them (`docs/design/coach-ratings-earned.md`, kept for history).
+- **Replaced and removed from the game:** your own coach's ratings before it (seventeen and four more; every other coach keeps his), the roads' locked ratings and points, the lesson points, `coach_check` and the plan built on them (`docs/design/coach-ratings-earned.md`, kept for history).
 
 ## Cain's guidelines, word for word
 

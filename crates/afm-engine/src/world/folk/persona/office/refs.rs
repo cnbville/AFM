@@ -18,7 +18,7 @@ use super::super::ear::{Act, Reading, Turn};
 use super::super::knows::{Answer, Known, Source, Topic};
 use crate::same::Same;
 use crate::world::World;
-use crate::world::coach::Employer;
+use crate::world::coach::{Employer, GROUP_COUNT};
 use crate::world::folk::cast::{self, CastRef, Role as CastRole};
 use crate::world::folk::coach_look::{self, AMBITION, Asked};
 use crate::world::folk::network::{self, Other, Whom};
@@ -26,7 +26,6 @@ use crate::world::folk::scene::{self, Kind, Scene, Who};
 use crate::world::folk::voice::{self, Facts, Pen, Speaker};
 use crate::world::folk::{self as folk, Team};
 use crate::world::pronoun::Pro;
-use crate::world::ten::Attr;
 
 /// A reference as a person: C43's source as the talk holds him.
 pub fn them(w: &World, src: coach_look::Source) -> Them {
@@ -82,22 +81,17 @@ pub fn start(w: &mut World, c: usize, src: &str) -> Result<u32, String> {
 }
 
 /// The facets a question reads (`coach_look::FACETS`'s indexes; ambition
-/// is `AMBITION`): his football (scheme, game management, preparation, how
-/// his players grow), the man (relationships, discipline, leadership), his
-/// recruiting (his eye, relationships, what he signs men for), his work
-/// (leadership, preparation), whether he'll stay (ambition).
-pub fn facets(topic: Topic) -> Vec<usize> {
-    let of = |l: &[Attr]| l.iter().map(|&a| a as usize).collect();
+/// is `AMBITION`): his football (scheme, calling, game management, his own
+/// group's teaching), the man (relationships, discipline, motivation), his
+/// recruiting (recruiting, network), his work (motivation, adaptability),
+/// whether he'll stay (ambition).
+pub fn facets(w: &World, c: usize, topic: Topic) -> Vec<usize> {
     match topic {
-        Topic::Football | Topic::Opponent => {
-            of(&[Attr::Scheme, Attr::GameManagement, Attr::Preparation, Attr::Development])
-        }
-        Topic::Scheme => of(&[Attr::Scheme]),
-        Topic::Character | Topic::HisWord => of(&[Attr::Relationships, Attr::Discipline, Attr::Leadership]),
-        Topic::Pitches | Topic::Nil | Topic::Recruiting => {
-            of(&[Attr::Evaluation, Attr::Relationships, Attr::Negotiation])
-        }
-        Topic::Effort => of(&[Attr::Leadership, Attr::Preparation]),
+        Topic::Football | Topic::Opponent => vec![8, 10, 9, w.coaches[c].came_up as usize],
+        Topic::Scheme => vec![8],
+        Topic::Character | Topic::HisWord => vec![13, 12, 11],
+        Topic::Pitches | Topic::Nil | Topic::Recruiting => vec![14, 15],
+        Topic::Effort => vec![11, 16],
         Topic::Jobs | Topic::Job | Topic::Wants | Topic::Market => vec![AMBITION],
         _ => Vec::new(),
     }
@@ -105,18 +99,18 @@ pub fn facets(topic: Topic) -> Vec<usize> {
 
 /// A facet in words, for his answer.
 fn facet_words(f: usize) -> &'static str {
-    match Attr::ALL.get(f) {
-        Some(Attr::Evaluation) => "judging players",
-        Some(Attr::Relationships) => "how he is with players",
-        Some(Attr::Negotiation) => "getting a deal done",
-        Some(Attr::Development) => "making his players better",
-        Some(Attr::Leadership) => "getting players to play hard for him",
-        Some(Attr::Scheme) => "his scheme",
-        Some(Attr::Preparation) => "getting a team ready for the next opponent",
-        Some(Attr::Adjustments) => "changing with the game",
-        Some(Attr::GameManagement) => "running a game",
-        Some(Attr::Discipline) => "discipline",
-        None => "what he wants next",
+    match f {
+        x if x < GROUP_COUNT => "teaching his position group",
+        8 => "his scheme",
+        9 => "running a game",
+        10 => "calling plays",
+        11 => "getting players to play hard for him",
+        12 => "discipline",
+        13 => "how he is with players",
+        14 => "recruiting",
+        15 => "who he knows",
+        16 => "changing with the game",
+        _ => "what he wants next",
     }
 }
 
@@ -249,7 +243,7 @@ pub fn knows(w: &World, him: Them, topic: Topic, about: Option<Them>) -> Vec<Kno
             });
         }
         _ => {
-            for f in facets(topic) {
+            for f in facets(w, c, topic) {
                 let Some(r) = read(w, him, c, f) else { continue };
                 words.push(if f == AMBITION {
                     match r {
@@ -325,46 +319,64 @@ fn level_at(w: &World, c: usize) -> (f64, f64) {
 }
 
 /// The sides of the man a reference has seen (`coach_look::FACETS`'s
-/// indexes). A coach who worked beside him: how his players grow, his
-/// scheme and how he prepares, his game when he runs a side, his
-/// leadership, his discipline, how he is with players and, at a college,
-/// his eye and his deals. An athletic director: the man around the
-/// building, his leadership, discipline, players and eye.
+/// indexes). A coach who worked beside him: his room (the group he came
+/// up in and the one he coaches now), his scheme, his calls and his game
+/// when he runs a side, his drive, his discipline, how he is with players,
+/// how he changes with the game and, at a college, his recruiting. An
+/// athletic director: the man around the building, his drive, discipline,
+/// players, recruiting and who he knows.
 fn seen(w: &World, him: Them, c: usize) -> Vec<usize> {
     use crate::world::coach::Role as Job;
     if matches!(him, Them::Cast(..)) {
-        return [Attr::Leadership, Attr::Discipline, Attr::Relationships, Attr::Evaluation].map(|a| a as usize).into();
+        return vec![11, 12, 13, 14, 15];
     }
     let co = &w.coaches[c];
-    let mut v = vec![Attr::Development, Attr::Scheme, Attr::Preparation];
+    let mut v = vec![co.came_up as usize];
+    let room = co
+        .job
+        .and_then(|j| match j.role {
+            Job::PositionCoach(g) => Some(g),
+            _ => None,
+        })
+        .or(co.junior_now().map(|j| j.group));
+    if let Some(g) = room.filter(|g| *g != co.came_up) {
+        v.push(g as usize);
+    }
+    v.push(8);
     let role = co.job.map(|j| j.role).or(co.history.last().map(|s| s.role));
     if matches!(role, Some(Job::HeadCoach | Job::OffensiveCoordinator | Job::DefensiveCoordinator)) {
-        v.extend([Attr::GameManagement, Attr::Adjustments]);
+        v.extend([10, 9]);
     }
-    v.extend([Attr::Leadership, Attr::Discipline, Attr::Relationships]);
+    v.extend([11, 12, 13, 16]);
     let at =
         co.job.map(|j| j.employer).or(co.junior_now().map(|j| j.employer)).or(co.history.last().map(|s| s.employer));
     if matches!(at, Some(Employer::College(_))) {
-        v.extend([Attr::Evaluation, Attr::Negotiation]);
+        v.push(14);
     }
-    v.into_iter().map(|a| a as usize).collect()
+    v
 }
 
 /// A side of the man as a reference names it: "He's really good at
 /// {what}."
 fn what(f: usize) -> &'static str {
-    match Attr::ALL.get(f) {
-        Some(Attr::Evaluation) => "judging players",
-        Some(Attr::Relationships) => "connecting with players",
-        Some(Attr::Negotiation) => "getting deals done",
-        Some(Attr::Development) => "making players better",
-        Some(Attr::Leadership) => "getting players to play hard",
-        Some(Attr::Scheme) => "putting a scheme together",
-        Some(Attr::Preparation) => "preparing a team for the next game",
-        Some(Attr::Adjustments) => "adjusting when things change",
-        Some(Attr::GameManagement) => "managing a game",
-        Some(Attr::Discipline) => "keeping a room in line",
-        None => "knowing what he wants",
+    match f {
+        0 => "coaching quarterbacks",
+        1 => "coaching running backs",
+        2 => "coaching receivers",
+        3 => "coaching the offensive line",
+        4 => "coaching the defensive line",
+        5 => "coaching linebackers",
+        6 => "coaching the secondary",
+        7 => "coaching the kicking game",
+        8 => "putting a scheme together",
+        9 => "managing a game",
+        10 => "calling plays",
+        11 => "getting players to play hard",
+        12 => "keeping a room in line",
+        13 => "connecting with players",
+        14 => "recruiting",
+        15 => "working the phones",
+        _ => "adjusting when things change",
     }
 }
 
@@ -470,7 +482,7 @@ pub fn after(w: &mut World, id: u32, him: Them, reading: &Reading, t: &Turn) -> 
             _ => 0,
         };
         let today = w.today;
-        let fs: Vec<usize> = facets(topic).into_iter().take(take).collect();
+        let fs: Vec<usize> = facets(w, c, topic).into_iter().take(take).collect();
         for &f in &fs {
             let words = told.released.first().cloned().unwrap_or_default();
             coach_look::look_mut(w, c).asked.push(Asked {
@@ -480,8 +492,8 @@ pub fn after(w: &mut World, id: u32, him: Them, reading: &Reading, t: &Turn) -> 
                 lean,
                 words,
                 facet: Some(f as u8),
-                old_facet: None,
                 src: src.clone(),
+                ten_facet: None,
             });
         }
         if !fs.is_empty() {

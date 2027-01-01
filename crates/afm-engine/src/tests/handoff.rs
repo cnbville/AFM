@@ -36,7 +36,7 @@ fn room(rel: f64) -> (World, usize, usize) {
     job.role = Role::PositionCoach(group);
     w.coaches[now].job = Some(job);
     w.programs[p].position_coaches[group as usize] = Some(now);
-    w.coaches[now].ability.relationships = rel;
+    w.coaches[now].ratings_mut().unwrap().relationships = rel;
     (w, i, now)
 }
 

@@ -501,7 +501,8 @@ fn lean(w: &World, team: Team, coach: Option<usize>, i: usize, strong: bool, thi
     let k = &w.coaches[c];
     let pers = &k.personality;
     let unit = |x: f64| ((x - 10.0) / 10.0).clamp(-1.0, 1.0);
-    let teach = k.teaching(crate::world::coach::Group::of(p.player.position));
+    let group = crate::world::coach::Group::of(p.player.position) as usize;
+    let teach = k.measured().teaching.get(group).copied().unwrap_or(10.0);
     let bond = bonds::bond(w, id, c);
     let close = bond.map_or(0.0, |b| b.close as f64);
     let own = bond.is_some_and(|b| b.met == bonds::Met::Recruited);

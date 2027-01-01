@@ -348,7 +348,7 @@ fn a_coach_warns_you_off_a_man_only_at_trusted() {
         let i = w.person_at(ids(&w, c)[0]).unwrap();
         let g = Group::of(w.people[i].player.position);
         let coach = w.programs[c].position_coaches[g as usize].unwrap();
-        (w.coaches[coach].ability.relationships, w.coaches[coach].ability.evaluation) = (20.0, 20.0);
+        w.coaches[coach].ratings_mut().unwrap().recruiting = 20.0;
         w.people[i].player.personality.work_ethic = 2.0;
         w.people[i].player.personality.coachability = 2.0;
         let id = w.people[i].player.id;

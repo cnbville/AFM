@@ -329,7 +329,7 @@ pub fn write_raw(w: &World, dir: &str, seed: u32, years: u32) -> String {
         .iter()
         .filter(|c| c.job.is_some_and(|j| above_hs(j.employer)) || c.history.iter().any(|s| above_hs(s.employer)))
     {
-        let a = debug::coach_ability(c);
+        let a = debug::coach_ratings(c);
         let st = c.style();
         let style = json!({"risk": r1(st.risk), "freedom": r1(st.freedom), "physical": r1(st.physical),
             "ball_hunting": r1(st.ball_hunting), "mould": r1(st.mould), "set": c.style_set.is_some()});
@@ -346,11 +346,9 @@ pub fn write_raw(w: &World, dir: &str, seed: u32, years: u32) -> String {
             "ambition": r1(c.personality.ambition), "loyalty": r1(c.personality.loyalty), "temper": r1(c.personality.temper),
             "mentor": c.mentor, "ex_pro": c.ex_pro, "retired": c.retired, "career_titles": c.career_titles,
             "came_up": c.came_up.name(), "prove_it": c.prove_it,
-            "hidden": {"hc_value": r2(a.head_coach_value()), "teaching": Group::ALL.map(|g| r1(debug::coach_teaching(c, g))),
-                "evaluation": r1(a.evaluation), "relationships": r1(a.relationships), "negotiation": r1(a.negotiation),
-                "development": r1(a.development), "leadership": r1(a.leadership), "scheme": r1(a.scheme),
-                "preparation": r1(a.preparation), "adjustments": r1(a.adjustments), "game_mgmt": r1(a.game_management),
-                "discipline": r1(a.discipline), "recruiting": r1(a.recruiting()), "contacts": r1(debug::coach_contacts(c))},
+            "hidden": {"hc_value": r2(a.head_coach_value()), "teaching": a.teaching.iter().map(|t| r1(*t)).collect::<Vec<_>>(),
+                "scheme": r1(a.scheme), "game_mgmt": r1(a.game_management), "motivation": r1(a.motivation),
+                "discipline": r1(a.discipline), "recruiting": r1(a.recruiting), "network": r1(debug::coach_contacts(c)), "relationships": r1(a.relationships)},
             "units": Group::ALL.iter().map(|&g| { let u = c.units[g as usize]; json!([g.name(), r2(u.growth_read()), r1(u.seasons), r1(u.moved_up)]) }).collect::<Vec<_>>(),
             "career": career,
             "style": style,

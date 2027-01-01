@@ -113,7 +113,7 @@ fn person_name(w: &World, id: u32) -> String {
 }
 
 /// What the college duties' men are read at: each position coach's
-/// Relationships by your read, and your own.
+/// Recruiting by your read, and your own.
 fn recruiting_reads(w: &World) -> Vec<Rated> {
     let Some(team) = Team::seat(w) else { return Vec::new() };
     let mut v = Vec::new();
@@ -121,9 +121,9 @@ fn recruiting_reads(w: &World) -> Vec<Rated> {
         if !matches!(role, crate::world::coach::Role::PositionCoach(_)) {
             continue;
         }
-        if let Some((lo, hi)) = staff_read::coach_read(w, c, "relationships") {
+        if let Some((lo, hi)) = staff_read::coach_read(w, c, "recruiting") {
             v.push(Rated {
-                name: format!("{} {} · Relationships", role.name(), last(&w.coaches[c].name)),
+                name: format!("{} {} · Recruiting", role.name(), last(&w.coaches[c].name)),
                 lo,
                 hi,
                 yours: false,

@@ -143,15 +143,29 @@ fn the_two_scales_agree() {
     }
 }
 
-/// The world's coaches have all ten, at their level, and age in them.
+/// Another coach has ratings, never the ten, and ages in them as coaches
+/// always did.
 #[test]
-fn every_coach_has_the_ten() {
+fn another_coach_has_ratings() {
     let mut rng = Rng::new(5);
     let white = crate::world::ethnicity::Ethnicity::White;
     let mut c = generate_coach(0, "A".into(), white, CoachTier::Fbs, 45, &mut rng);
-    assert!(c.measured().parts().iter().all(|v| (1.0..=20.0).contains(v)));
+    assert!(c.ten().is_none());
+    let r = c.measured();
+    assert!(r.teaching.iter().chain([&r.scheme, &r.recruiting]).all(|v| (1.0..=20.0).contains(v)));
     c.age = 66;
-    let was = c.measured().get(Attr::Leadership);
     (0..6).for_each(|_| c.age_one_year(None, &mut rng));
-    assert!(c.measured().get(Attr::Leadership) < was);
+    assert!(c.ten().is_none() && c.measured().motivation < r.motivation);
+}
+
+/// What your ten are read against stands still: your level's usual head
+/// coach, higher the higher the level.
+#[test]
+fn your_marks_rise_with_the_level() {
+    let tiers = [CoachTier::HighSchool, CoachTier::SmallCollege, CoachTier::Fcs, CoachTier::Fbs, CoachTier::Nfl];
+    for a in Attr::ALL {
+        let v = tiers.map(|t| crate::world::ten::usual::head(t, a));
+        assert!(v.iter().all(|x| (1.0..=20.0).contains(x)), "{a:?}: {v:?}");
+        assert!(v[0] < v[3] && v[3] <= v[4] + 0.5, "{a:?}: {v:?}");
+    }
 }

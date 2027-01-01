@@ -782,7 +782,7 @@ fn pools(w: &World) {
         let k = by.entry(kind).or_default();
         k.0 += 1.0;
         k.1 += co.reputation;
-        k.2 += afm_engine::debug::coach_teaching(co, g);
+        k.2 += afm_engine::debug::coach_ratings(co).teaching[g as usize];
         k.3 += co.age as f64;
         k.4 += f64::from(u8::from(co.ethnicity == Ethnicity::Black));
     }

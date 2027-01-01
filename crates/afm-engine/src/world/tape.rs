@@ -593,7 +593,7 @@ impl World {
     }
 
     /// Your staff's film study (1-20), as the world builds it for your
-    /// games: your staff's Preparation and what the budget buys. Hidden; it
+    /// games: its eye, or your Preparation, and what the budget buys. Hidden; it
     /// sizes how often your staff's tags are wrong in the opponent report.
     pub fn seat_film_study(&self) -> f64 {
         let Some((level, t)) = self.seat_team() else { return 10.0 };
@@ -602,18 +602,24 @@ impl World {
                 let p = &self.programs[t];
                 let tier = super::staff::tier_of(p.division);
                 let rooms = super::capital::rooms::film(p) * super::departments::film_budget(self, t);
-                Bench { head: p.head_coach, oc: p.oc, dc: p.dc, tier }.film(self, 7.0 * rooms)
+                Bench { head: p.head_coach, oc: p.oc, dc: p.dc, tier }.film(self, 7.0 * rooms, 0.0)
             }
             // The film rooms around the typical ones (Capital lane C6).
             Level::Nfl => {
                 let tm = &self.nfl[t];
-                Bench { head: tm.head_coach, oc: tm.oc, dc: tm.dc, tier: super::coach::CoachTier::Nfl }
-                    .film(self, 6.3 + super::capital::nfl::film_lift(&self.capital, t))
+                Bench { head: tm.head_coach, oc: tm.oc, dc: tm.dc, tier: super::coach::CoachTier::Nfl }.film(
+                    self,
+                    6.3,
+                    super::capital::nfl::film_lift(&self.capital, t),
+                )
             }
             _ => {
                 let s = &self.high_schools[t];
-                Bench { head: s.coach, oc: s.oc, dc: s.dc, tier: super::coach::CoachTier::HighSchool }
-                    .film(self, 7.0 * s.resources + super::capital::hs::film_lift(self, t))
+                Bench { head: s.coach, oc: s.oc, dc: s.dc, tier: super::coach::CoachTier::HighSchool }.film(
+                    self,
+                    7.0 * s.resources,
+                    super::capital::hs::film_lift(self, t),
+                )
             }
         }
     }

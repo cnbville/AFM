@@ -322,11 +322,11 @@ fn coach(w: &World, c: usize, him: Them) -> Makeup {
         honesty: c20(drawn(w, him, 1) + 0.2 * (pe.loyalty - 10.0)),
         patience: c20(10.0 - 0.4 * (pe.temper - 10.0) + 0.2 * (a.relationships - 10.0)),
         warmth: a.relationships,
-        leadership: a.leadership,
+        leadership: a.motivation,
         greed: c20(drawn(w, him, 5) + 0.25 * (pe.ambition - 10.0)),
         ambition: pe.ambition,
         iq: c20(0.6 * a.scheme + 0.4 * a.game_management),
-        judgement: a.evaluation,
+        judgement: c20(0.5 * a.recruiting + 0.5 * a.relationships),
     }
 }
 

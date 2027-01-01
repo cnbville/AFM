@@ -362,7 +362,7 @@ fn source(w: &World, k: usize, nfl: bool, team: Team) -> Option<From> {
         None => {
             let c = x.coach;
             let co = w.coaches.get(c)?;
-            let eye = co.measured().evaluation;
+            let eye = co.recruit_eye();
             // A coach's straightness is his own (keyed, hidden).
             let straight = 6.0 + 12.0 * super::roll(w, 0x57A1, c as u64);
             let src = match (super::facts::team_of_coach(w, c)?, nfl) {

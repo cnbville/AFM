@@ -825,7 +825,7 @@ fn eye(w: &World, t: usize, who: u8, group: usize) -> Eye {
             };
             let (key, teach, rel) = c.map_or(((t as u64) << 20 ^ who as u64, 10.0, 10.0), |c| {
                 let a = w.coaches[c].measured();
-                (w.coaches[c].id as u64 ^ 0xC0AC_0000, a.evaluation, a.relationships)
+                (w.coaches[c].id as u64 ^ 0xC0AC_0000, a.teaching[group], a.relationships)
             });
             Eye {
                 key,
@@ -1022,7 +1022,7 @@ fn other_eye(w: &World, fr: usize, who: u8, group: usize) -> Eye {
             };
             let (key, teach, rel) = c.map_or(((fr as u64) << 24 ^ 0x07E0 ^ who as u64, 10.0, 10.0), |c| {
                 let a = w.coaches[c].measured();
-                (w.coaches[c].id as u64 ^ 0xC0AC_0000, a.evaluation, a.relationships)
+                (w.coaches[c].id as u64 ^ 0xC0AC_0000, a.teaching[group], a.relationships)
             });
             Eye {
                 key,

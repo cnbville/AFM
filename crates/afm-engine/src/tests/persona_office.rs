@@ -107,12 +107,12 @@ fn a_reference_call_puts_his_read_on_the_coachs_page_and_you_owe_him() {
     }
     let had = coach_look::look_mut(&mut w, c).asked.len();
     let out = refs::after(&mut w, id, him, &reading, &t);
-    let n = refs::facets(Topic::Football).len();
+    let n = refs::facets(&w, c, Topic::Football).len();
     let asked = &coach_look::look_mut(&mut w, c).asked;
     assert_eq!(asked.len() - had, n);
     assert!(asked.iter().skip(had).all(|a| a.facet.is_some()));
     assert_eq!(out.len(), 1);
-    for f in refs::facets(Topic::Football) {
+    for f in refs::facets(&w, c, Topic::Football) {
         let r = refs::read(&w, him, c, f).unwrap();
         assert!((1.0..=20.0).contains(&r));
     }
@@ -431,7 +431,7 @@ fn grind(rel: f64, n: usize) -> Vec<f32> {
     let (mut w, team, id) = hurt();
     let you = w.career.as_ref().unwrap().coach;
     // `rel` on the scale the talks read.
-    w.coaches[you].ability.relationships =
+    w.coaches[you].ten_mut().unwrap().relationships =
         crate::world::ten::sizes::from_measured(crate::world::ten::Attr::Relationships, rel);
     let doc = trainer(&w, team);
     let sid = sit::start(&mut w, doc, None).unwrap();

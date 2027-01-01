@@ -43,7 +43,7 @@ pub(super) fn room(n: usize, strict: bool) -> (World, usize, Vec<usize>) {
         q.mood = 0.0;
     }
     w.programs[p].roster = v.clone();
-    w.coaches[you].ability.discipline = if strict { 18.0 } else { 8.0 };
+    w.coaches[you].ten_mut().unwrap().discipline = if strict { 18.0 } else { 8.0 };
     (w, p, v)
 }
 

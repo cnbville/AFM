@@ -76,9 +76,14 @@ pub fn alumnus_visibility(a: &crate::world::Alumnus) -> f64 {
     a.visibility
 }
 
-/// A coach's hidden ability.
-pub fn coach_ability(c: &crate::world::coach::Coach) -> crate::world::coach::Ability {
-    c.ability
+/// A coach's hidden ratings, on the scale of every coach in the game.
+pub fn coach_ratings(c: &crate::world::coach::Coach) -> crate::world::coach::Ratings {
+    c.measured()
+}
+
+/// Your own ten attributes; none for any other coach.
+pub fn coach_ten(c: &crate::world::coach::Coach) -> Option<crate::world::coach::Ability> {
+    c.ten().copied()
 }
 
 /// How well he teaches a position group, 1-20.
@@ -91,9 +96,12 @@ pub fn coach_contacts(c: &crate::world::coach::Coach) -> f64 {
     c.contacts
 }
 
-/// Changes a coach's ten attributes (trial tooling: one attribute an arm).
-pub fn set_coach(w: &mut World, c: usize, f: impl FnOnce(&mut crate::world::coach::Ability)) {
-    f(&mut w.coaches[c].ability);
+/// Changes your ten attributes (trial tooling: one attribute an arm). Does
+/// nothing to another coach, who has none.
+pub fn set_ten(w: &mut World, c: usize, f: impl FnOnce(&mut crate::world::coach::Ability)) {
+    if let Some(t) = w.coaches[c].ten_mut() {
+        f(t);
+    }
 }
 
 /// The level a job is at.
@@ -103,8 +111,8 @@ pub fn job_tier(w: &World, j: &crate::world::coach::Job) -> crate::world::coach:
 
 /// What a level's head coaches usually are in one of the ten
 /// (`ten::usual`).
-pub fn usual_head(w: &World, t: crate::world::coach::CoachTier, a: crate::world::ten::Attr) -> f64 {
-    w.usual.head(t, a)
+pub fn usual_head(t: crate::world::coach::CoachTier, a: crate::world::ten::Attr) -> f64 {
+    crate::world::ten::usual::head(t, a)
 }
 
 /// A coach's hidden sportsmanship (dynasty item 3), 1-20.

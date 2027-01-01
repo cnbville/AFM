@@ -439,7 +439,7 @@ fn after_three_talks_your_file_beats_the_free_guess_and_reading_people_helps() {
         // drew (2 under on one draw, 3 over on the next 120).
         let (mut w, mine, kids) = recruits(240);
         let me = w.career.as_ref().unwrap().coach;
-        w.coaches[me].ability.relationships = reading;
+        w.coaches[me].ten_mut().unwrap().relationships = reading;
         // Your area recruiter's call to his coaches: the free guess.
         let today = w.today;
         for &i in &kids {

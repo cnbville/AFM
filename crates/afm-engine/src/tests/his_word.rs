@@ -110,12 +110,12 @@ fn a_deal_that_asks_back_is_weighed_as_one() {
 fn his_push_brings_more_of_his_kids() {
     let (mut plain, seat) = seat_with_kids();
     let (_, m, ids) = their_man(&mut plain, seat);
-    plain.coaches[m].ability = crate::world::ten::Ability::all(20.0);
+    plain.coaches[m].ratings_mut().unwrap().recruiting = 20.0;
     hire(&mut plain, m, seat);
     let without = came(&plain, &ids, seat);
     let (mut w, _) = seat_with_kids();
     assert_eq!(their_man(&mut w, seat).1, m, "the same world");
-    w.coaches[m].ability = crate::world::ten::Ability::all(20.0);
+    w.coaches[m].ratings_mut().unwrap().recruiting = 20.0;
     // His word as the deal's condition (no early start), then the hire.
     his_word::give(&mut w, m, &Request::Bring(None), true);
     hire(&mut w, m, seat);

@@ -591,7 +591,7 @@ fn since_words(w: &World, m: &Member) -> String {
 
 /// What a member runs for you, for the jobs and hand-offs list.
 fn runs(w: &World, m: &Member) -> String {
-    let calls = m.facets.iter().find(|f| f.key == "adjustments");
+    let calls = m.facets.iter().find(|f| f.key == "calling");
     match m.job {
         Job::Coach(Role::HeadCoach) => "Runs the program and the game".into(),
         Job::Coach(Role::OffensiveCoordinator | Role::DefensiveCoordinator) => {
@@ -676,11 +676,12 @@ fn evidence(w: &World, m: &Member) -> Vec<Value> {
     let mut v = Vec::new();
     let label = |k: &str| -> &'static str {
         match k {
-            "scheme" | "preparation" | "adjustments" | "game_management" => "On game day",
-            "leadership" | "relationships" => "His players",
+            "calling" => "Play calls",
+            "scheme" => "On Saturdays",
+            "motivation" | "relationships" => "His players",
             "discipline" | "life" => "Conduct",
-            "evaluation" => "Players he judged",
-            "negotiation" => "Signings",
+            "recruiting" => "Recruiting",
+            "network" => "Network",
             "str" | "spd" | "nut" => "Training",
             "inj" | "rehab" | "rtp" | "diag" => "Injuries",
             "acad" => "Grades",

@@ -147,7 +147,7 @@ fn a_staff_interview_can_be_typed_on_the_fake() {
     // in words, and no number but those in its card.
     let asked = f.asked();
     let wr = asked.iter().find(|r| r.label == WRITER).unwrap();
-    assert!(wr.user.contains("Scheme: ") && wr.user.contains("Player Development: "), "{}", wr.user);
+    assert!(wr.user.contains("Scheme: ") && wr.user.contains("Teaching, quarterbacks: "), "{}", wr.user);
     let rd = asked.iter().find(|r| r.label == READER).unwrap();
     assert!(rd.schema.is_some() && rd.user.contains("- o1: Ask about his scheme"), "{}", rd.user);
     // The scene saved what was shown.
@@ -356,7 +356,7 @@ fn the_staff_reads_match_the_interview() {
         f.push(WRITER, Err(Failure::Timeout));
         assert_eq!(say(&mut g, id, "Tell me.")["state"], "done");
         let wr = f.asked().into_iter().rev().find(|r| r.label == WRITER).unwrap();
-        for fc in afm_engine::world::folk::staffing::interview_facets(code) {
+        for fc in super::hiring::facets(code, Role::PositionCoach(Group::QB)) {
             let words = super::hiring::read_words(w(&g), c, fc);
             assert!(wr.user.contains(&words), "{code}: {words}");
         }

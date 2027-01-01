@@ -155,14 +155,15 @@ pub(crate) fn week(w: &mut World, d: Date) {
     let year = w.year;
     let Some(c) = w.career.as_mut() else { return };
     let Some(co) = w.coaches.get_mut(c.coach) else { return };
+    let working = if co.job.is_some() { 1.0 } else { sizes::OUT_OF_WORK };
+    let Some(ten) = co.ten_mut() else { return };
     let l = &mut c.you.path.learning;
     if l.season.is_none_or(|s| s.0 != year) {
-        l.season = Some((year, co.ability));
+        l.season = Some((year, *ten));
     }
-    let working = if co.job.is_some() { 1.0 } else { sizes::OUT_OF_WORK };
-    let gains = split(l.reps, &co.ability).map(|g| g * working);
+    let gains = split(l.reps, ten).map(|g| g * working);
     for (a, g) in Attr::ALL.into_iter().zip(gains) {
-        co.ability.set(a, co.ability.get(a) + g);
+        ten.set(a, ten.get(a) + g);
     }
     let mut did = std::mem::take(&mut l.did);
     did.sort_by(|a, b| b.2.cmp(&a.2).then(a.0.cmp(&b.0)).then_with(|| a.1.cmp(&b.1)));

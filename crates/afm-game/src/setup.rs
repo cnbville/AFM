@@ -475,7 +475,7 @@ pub fn options(w: &World) -> Value {
             "key": b.key, "name": b.name, "reputation": b.reputation, "ex_pro": b.ex_pro,
             "name_rep": b.name_rep, "standing": b.standing, "picks": b.picks, "group": b.group,
         })).collect::<Vec<_>>(),
-        // The ten attributes every coach has, and the archetypes you can
+        // Your ten attributes, and the archetypes you can
         // start as (`world::ten`).
         "attributes": crate::lane_coach::attributes(),
         "archetypes": crate::lane_coach::archetypes(),

@@ -50,8 +50,6 @@ use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::background::{Bloodline, Decider, FamilyStructure};
 use crate::world::front_office::portal;
-use crate::world::staff_read::ends;
-use crate::world::ten::Attr;
 use crate::world::{Stage, World};
 
 /// After his first question, how often an exchange opens on another
@@ -506,7 +504,7 @@ fn shown(w: &World, t: &Talk, g: Group, truth: Took) -> Took {
 fn catches(w: &World, coach: Option<usize>, salt: u64) -> bool {
     let r = match coach {
         Some(c) => w.coaches[c].measured().relationships,
-        None => w.your_measured().map_or(10.0, |a| a.relationships),
+        None => w.your_ability().map_or(10.0, |a| a.relationships),
     };
     let p = CATCH.0 + (CATCH.1 - CATCH.0) * ((r - 1.0) / 19.0).clamp(0.0, 1.0);
     super::roll(w, 0xCA7C ^ salt, w.today.0 as u64) < p
@@ -2296,9 +2294,9 @@ pub(crate) struct HandPitch {
     pub caller: Option<usize>,
     /// The man is you: your own coach record makes the case.
     pub mine: bool,
-    /// Your read of his Evaluation and Relationships; None when nobody on
+    /// Your read of his Recruiting and Relationships; None when nobody on
     /// your staff would make the case.
-    pub eval: Option<(u8, u8)>,
+    pub rec: Option<(u8, u8)>,
     pub rel: Option<(u8, u8)>,
     /// The pull your best talk would make, and the handed talk's at the low
     /// and high end of your read, in the case's appeal points.
@@ -2351,12 +2349,12 @@ pub(crate) fn hand_pitch(w: &World, s: &Scene) -> Option<HandPitch> {
     let read = |key: &str| {
         let c = caller?;
         if is_you {
-            let a = w.coaches[c].ability;
-            return Some(own(if key == "evaluation" { a.evaluation } else { a.relationships }));
+            let a = w.coaches[c].measured();
+            return Some(own(if key == "recruiting" { w.coaches[c].recruit_eye() } else { a.relationships }));
         }
         crate::world::staff_read::coach_read(w, c, key)
     };
-    let (eval, rel) = (read("evaluation"), read("relationships"));
+    let (rec, rel) = (read("recruiting"), read("relationships"));
     let care = file_cares(w, &t);
     let back = backing(w, &t);
     let points = t.limit() as usize;
@@ -2371,30 +2369,31 @@ pub(crate) fn hand_pitch(w: &World, s: &Scene) -> Option<HandPitch> {
         my_care[k] = care[k];
         my_back[k] = my_back[k].max(p.tier().unwrap_or(Tier::Fair).value() as f64);
     }
-    let skill = case::skill_of(you.relationships);
+    let skill = case::your_skill(you.relationships);
     let mine = case::one_step_rated(&my_care, my_back, skill, 0.0, t.j, points, scale, 0, w.today);
     // The handed talk, over a fixed set of draws of his man's read of the
     // listener, at each end of your read of his ratings.
-    let pull = |e: f64, p: f64| -> f32 {
+    let pull = |r: f64, p: f64| -> f32 {
         const DRAWS: u64 = 48;
-        let (skill, sd) = (case::skill_of(p), case::noise_of(e));
+        let skill = if is_you { case::your_skill(p) } else { case::skill_of(r, p) };
+        let sd = case::noise_of(r);
         (0..DRAWS)
             .map(|k| case::one_step_rated(&care, back, skill, sd, t.j, points, scale, 0xBA5E ^ k << 8, w.today).total())
             .sum::<f32>()
             / DRAWS as f32
     };
-    let (el, eh) = ends(Attr::Evaluation, eval).unwrap_or((10.0, 10.0));
-    let (pl, ph) = ends(Attr::Relationships, rel).unwrap_or((10.0, 10.0));
+    let (rl, rh) = rec.map_or((10.0, 10.0), |r| (r.0 as f64, r.1 as f64));
+    let (pl, ph) = rel.map_or((10.0, 10.0), |r| (r.0 as f64, r.1 as f64));
     let mut file = super::pulls::file(w, t.i);
     file.retain(|r| r.rows > 0 && r.score > 0.0);
     let top = file.iter().take(2).map(|r| (r.group, Tier::of(back[r.group as usize] as f32))).collect();
     Some(HandPitch {
         caller,
         mine: is_you,
-        eval,
+        rec,
         rel,
         yours: mine.total(),
-        hand: [pull(el, pl), pull(eh, ph)],
+        hand: [pull(rl, pl), pull(rh, ph)],
         top,
         catch: [catch_rate(pl), catch_rate(ph)],
         yours_catch: catch_rate(you.relationships),
