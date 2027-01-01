@@ -186,9 +186,12 @@ fn grow(men: u32, by: f64) {
 /// What the other coaches are by level and job, on the scale of every coach
 /// in the game (none of them has the ten), and beside it the fixed marks
 /// your ten are read against (`ten::usual`), which come from these averages.
+/// One of another coach's ratings, by name.
+type Part = (&'static str, fn(&Ratings) -> f64);
+
 fn world(w: &World) {
     println!("Every other coach by level on {}: average (spread)", date_text(w.today));
-    let parts: [(&str, fn(&Ratings) -> f64); 7] = [
+    let parts: [Part; 7] = [
         ("teaching", |r| r.taught()),
         ("scheme", |r| r.scheme),
         ("game management", |r| r.game_management),
@@ -216,6 +219,18 @@ fn world(w: &World) {
                 continue;
             }
             println!("\n{tier:?} {who} ({})", men.len());
+            // `ten/usual.rs` holds these, rounded: each man's ratings turned
+            // into the ten as your own older file's are, then averaged.
+            let mark = |a: Attr, get: fn(&Ratings) -> f64| {
+                mean(&men.iter().map(|r| sizes::from_file(a, get(r))).collect::<Vec<f64>>())
+            };
+            println!(
+                "  on your scale: teaching {:.2}, scheme {:.2}, game management {:.2}, discipline {:.2}",
+                mark(Attr::Development, |r| r.taught()),
+                mark(Attr::Scheme, |r| r.scheme),
+                mark(Attr::GameManagement, |r| r.game_management),
+                mark(Attr::Discipline, |r| r.discipline)
+            );
             for (name, get) in parts {
                 let v: Vec<f64> = men.iter().map(get).collect();
                 println!("  {name:<20} {:>6.2} ({:.1})", mean(&v), sd(&v));

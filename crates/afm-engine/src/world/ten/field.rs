@@ -44,7 +44,7 @@ impl Bench {
     fn part(&self, w: &World, c: usize, a: Attr) -> f64 {
         let r = w.coaches[c].measured();
         let v = if a == Attr::Preparation { r.scheme } else { r.game_management };
-        sizes::from_measured(a, v) - usual::caller(self.tier, a)
+        sizes::from_file(a, v) - usual::caller(self.tier, a)
     }
 
     /// One of yours over your level's usual head coach, with a part of what
@@ -76,7 +76,7 @@ impl Bench {
     pub(crate) fn advice(&self, w: &World) -> f64 {
         sizes::advice_right(match (self.yours(w), self.head) {
             (Some(you), _) => you.game_management,
-            (None, Some(c)) => sizes::from_measured(Attr::GameManagement, w.coaches[c].measured().game_management),
+            (None, Some(c)) => sizes::from_file(Attr::GameManagement, w.coaches[c].measured().game_management),
             (None, None) => 5.0,
         })
     }

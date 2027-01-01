@@ -23,7 +23,7 @@ The design with Cain's rules is `docs/design/headhunter.md`. The code is `crates
 
 ## What each one does
 
-A size you can see counts from an ordinary 10. A size that moves with the level (how much players grow, how many flags are drawn, how soon a staff has its answers) is read against a fixed mark: your level's usual head coach and usual coordinator, put on your scale once from the ratings of the men who hold those jobs (`ten/usual.rs`, `HEADS`, `CALLERS`). Nothing any other coach does moves your mark, and one more point is worth the same everywhere. The marks for a head coach's Player Development: high school @HS@, a small college @SM@, FCS @FCS@, FBS @FBS@, NFL @NFL@.
+A size you can see counts from an ordinary 10. A size that moves with the level (how much players grow, how many flags are drawn, how soon a staff has its answers) is read against a fixed mark: your level's usual head coach and usual coordinator, put on your scale once from the ratings of the men who hold those jobs (`ten/usual.rs`, `HEADS`, `CALLERS`). Nothing any other coach does moves your mark, and one more point is worth the same everywhere. The marks for a head coach's Player Development: high school 6.2, a small college 9.3, FCS 9.0, FBS 11.3, NFL 12.2.
 
 What your ten do happens on your team only. Every other team plays, grows and recruits by its coaches' own ratings, as it did before the ten.
 
@@ -91,7 +91,17 @@ A pro past 25 learns little from anybody, so the attribute is felt on an NFL clu
 
 **A first season at South Carolina, staff running it** (8 July 2025 to early January 2026, one career each, same world): the Headhunter had 40 three-stars, 10 four-stars and a five-star committed or signed on 4 January, a coach with no archetype 34 three-stars and 4 four-stars. First Call brought 42 of them and Not Signed Yet won 14 who had said yes to another school first, so both abilities earn their first upgrade at the first signing day.
 
-@STAND@
+**The marks yours are read against** (`ten_check world` on the same world, 8 July 2025; the other coaches' ratings put on your scale):
+
+| Level | Player Development | Scheme, Preparation | Game Management, Adjustments | Discipline |
+|---|---|---|---|---|
+| High school | 6.2 | 5.9 | 5.7 | 6.0 |
+| Small college | 9.3 | 9.3 | 8.7 | 9.2 |
+| FCS | 9.0 | 8.9 | 8.4 | 9.0 |
+| FBS | 11.3 | 11.7 | 11.3 | 11.8 |
+| NFL | 12.2 | 12.3 | 11.8 | 12.8 |
+
+**The others play as before.** One small world (seed 953) built on the game from just before the ten and on this one: after each of five seasons every other coach's ratings, every player, game and contract were the same to the last digit (2027-01-01).
 
 ## Where the knobs are
 
