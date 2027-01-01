@@ -69,6 +69,7 @@ use afm_engine::training::hours::{self, Cause, Own};
 use afm_engine::training::jobs;
 use afm_engine::world::data::Division;
 use afm_engine::world::pro::{ProCareer, Status};
+use afm_engine::world::records::{Stat, from_line};
 use afm_engine::world::sandbox::Switch;
 use afm_engine::world::{Person, Stage, World, early_entry};
 use afm_game::Game;
@@ -276,6 +277,117 @@ fn pros(w: &World, f: &mut impl Write) {
             lasting::years(q),
         )
         .unwrap();
+    }
+    f.flush().unwrap();
+}
+
+/// The numbers of a season `lines.csv` keeps, in `Stat` order.
+const KEPT: [Stat; 45] = [
+    Stat::SnapsOff,
+    Stat::SnapsDef,
+    Stat::SnapsSt,
+    Stat::Att,
+    Stat::Cmp,
+    Stat::PassYds,
+    Stat::PassTd,
+    Stat::Int,
+    Stat::Sacked,
+    Stat::Dropbacks,
+    Stat::PassEpa,
+    Stat::XCmp,
+    Stat::Rush,
+    Stat::RushYds,
+    Stat::RushTd,
+    Stat::Yaco,
+    Stat::ForcedMissed,
+    Stat::FumblesLost,
+    Stat::Targets,
+    Stat::Rec,
+    Stat::RecYds,
+    Stat::RecTd,
+    Stat::Drops,
+    Stat::Yac,
+    Stat::Routes,
+    Stat::PbSnaps,
+    Stat::PressuresAllowed,
+    Stat::SacksAllowed,
+    Stat::RushSnaps,
+    Stat::Sacks,
+    Stat::Pressures,
+    Stat::Tackles,
+    Stat::Tfl,
+    Stat::Missed,
+    Stat::CovSnaps,
+    Stat::TgtAllowed,
+    Stat::YdsAllowed,
+    Stat::Ints,
+    Stat::Pbus,
+    Stat::FgAtt,
+    Stat::FgMade,
+    Stat::FgAtt50,
+    Stat::Fg50Made,
+    Stat::Punts,
+    Stat::PuntNet,
+];
+
+/// Every FBS and FCS man's and every pro's numbers of the season just
+/// played, on February 1: his year out of high school or in the league, and
+/// `KEPT`. For `tools/gen2/specs.py`.
+fn season_lines(w: &World, f: &mut impl Write) {
+    let year = w.today.year() - 1;
+    let mut row =
+        |level: &str, p: &Person, club: usize, yr: i32, pos: Position, games: u32, of: &dyn Fn(Stat) -> f64| {
+            write!(f, "{year},{},{level},{club},{yr},{},{pos},{},{games}", p.player.id, p.player.age, p.stars).unwrap();
+            for k in KEPT {
+                let v = of(k);
+                if v == 0.0 { write!(f, ",").unwrap() } else { write!(f, ",{:.4}", v).unwrap() }
+            }
+            writeln!(f).unwrap();
+        };
+    for r in w.stats.year(year) {
+        if !matches!(r.division, Division::FBS | Division::FCS) {
+            continue;
+        }
+        let Ok(i) = w.people.binary_search_by_key(&r.id, |p| p.player.id) else { continue };
+        let p = &w.people[i];
+        row(r.division.name(), p, r.program as usize, year - p.class_of + 1, r.pos, u32::from(r.games), &|k| r.get(k));
+    }
+    for p in &w.people {
+        let Some(c) = p.pro.as_deref() else { continue };
+        for s in c.seasons.iter().filter(|s| s.year == year && s.games > 0) {
+            let v = from_line(&s.stats);
+            let of = |k: Stat| match k {
+                Stat::SnapsOff => f64::from(s.snaps[0]),
+                Stat::SnapsDef => f64::from(s.snaps[1]),
+                Stat::SnapsSt => f64::from(s.snaps[2]),
+                k => f64::from(v[k as usize]),
+            };
+            row("NFL", p, s.team.unwrap_or(999), year - entry(w, c) + 1, p.player.position, s.games, &of);
+        }
+    }
+    f.flush().unwrap();
+}
+
+/// Every rating of every pro on a club, every FBS and FCS man, and of the
+/// high school boys with four stars or more and one in a hundred of the
+/// rest, on September 1. For `tools/gen2/specs.py`.
+fn ratings(w: &World, f: &mut impl Write) {
+    for p in &w.people {
+        let Some(level) = level(w, p).filter(|&l| l != "Small") else { continue };
+        let q = &p.player;
+        if level == "HS" && p.stars < 4 && q.id % 100 != 0 {
+            continue;
+        }
+        let yr = match (level, p.pro.as_deref()) {
+            ("NFL", Some(c)) => w.today.year() - entry(w, c) + 1,
+            _ => w.today.year() - p.class_of + 1,
+        };
+        write!(f, "{},{},{level},{yr},{},{},{},{:.2}", w.today.year(), q.id, q.age, q.position, p.stars, q.overall())
+            .unwrap();
+        for a in Attr::ALL {
+            write!(f, ",{:.1}", q.attributes.get(a)).unwrap();
+        }
+        writeln!(f).unwrap();
     }
     f.flush().unwrap();
 }
@@ -747,6 +859,20 @@ fn main() {
     if let Some(f) = &mut choices {
         writeln!(f, "{}", early_entry::COLUMNS).unwrap();
     }
+    let mut numbers = pros_to
+        .as_ref()
+        .map(|dir| std::io::BufWriter::new(std::fs::File::create(dir.join("lines.csv")).expect("the season lines")));
+    if let Some(f) = &mut numbers {
+        let keys: Vec<&str> = KEPT.iter().map(|k| k.key()).collect();
+        writeln!(f, "year,id,level,club,yr,age,pos,stars,games,{}", keys.join(",")).unwrap();
+    }
+    let mut rated = pros_to
+        .as_ref()
+        .map(|dir| std::io::BufWriter::new(std::fs::File::create(dir.join("ratings.csv")).expect("the ratings")));
+    if let Some(f) = &mut rated {
+        let keys: Vec<&str> = Attr::ALL.iter().map(|k| k.key()).collect();
+        writeln!(f, "year,id,level,yr,age,pos,stars,overall,{}", keys.join(",")).unwrap();
+    }
     let mut classes = 0;
     let keep = out(6).map(std::path::PathBuf::from);
     if let Some(dir) = &keep {
@@ -816,6 +942,16 @@ fn main() {
                     writeln!(f, "{row}").unwrap();
                 }
                 f.flush().unwrap();
+            }
+            if (w.today.month(), w.today.day()) == (2, 1)
+                && let Some(f) = &mut numbers
+            {
+                season_lines(w, f);
+            }
+            if (w.today.month(), w.today.day()) == (9, 1)
+                && let Some(f) = &mut rated
+            {
+                ratings(w, f);
             }
             if matches!((w.today.month(), w.today.day()), (5, 1) | (7, 15) | (9, 1))
                 && let Some(f) = &mut signed

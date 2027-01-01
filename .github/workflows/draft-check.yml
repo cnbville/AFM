@@ -66,6 +66,10 @@ name: Draft check (world)
 # - careers: every read of finished growth runs at once: how careers run
 #   (tools/gen2/careers.py), whether the draft's order holds and who starts
 #   (tools/gen2/order.py), playing time, the undrafted and late risers.
+# - `specs` reads finished growth runs skill by skill and line by line: every
+#   position's skills against the first January, season lines beside real
+#   ones and what becomes of the pros who sit (tools/gen2/specs.py,
+#   tools/gen2/waiters.py).
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
 run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }}"
@@ -78,7 +82,7 @@ on:
       check:
         description: "What to read"
         type: choice
-        options: [demand, production, growth, risers, undrafted, playing, careers, ageing, entry, quarterbacks, signing, young, misses, juniors, fit, history, keep]
+        options: [demand, production, growth, risers, undrafted, playing, careers, ageing, entry, quarterbacks, signing, young, misses, specs, juniors, fit, history, keep]
         default: demand
       drafts:
         description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth, ageing)"
@@ -108,7 +112,7 @@ jobs:
   # go to the job's log and summary in about two minutes. `playing` reads who
   # plays in the NFL by age and draft slot (tools/gen2/playing_time.py).
   risers:
-    if: contains(fromJSON('["risers", "undrafted", "playing", "careers", "young", "misses", "juniors", "fit"]'), inputs.check)
+    if: contains(fromJSON('["risers", "undrafted", "playing", "careers", "young", "misses", "juniors", "fit", "specs"]'), inputs.check)
     runs-on: ubuntu-latest
     permissions: { contents: read, actions: read }
     steps:
@@ -148,6 +152,12 @@ jobs:
             wait
             $py/risers.py "${men[@]}" > "$out/5" 2>&1 || true
             cat "$out"/* | tee risers.txt
+          elif [ "$CHECK" = specs ]; then
+            py="$RUNNER_TEMP/py/bin/python -I tools/gen2"
+            $py/waiters.py $SEASONS "${whole[@]}" > waiters.txt 2>&1 &
+            $py/specs.py $SEASONS "${whole[@]}" > risers.txt 2>&1 || true
+            wait
+            cat waiters.txt >> risers.txt; cat risers.txt
           elif [ "$CHECK" = young ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/order.py $SEASONS $SEASONS "${pros[@]}" | tee risers.txt
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/young.py $SEASONS "${arms[@]}" | tee -a risers.txt
@@ -165,7 +175,7 @@ jobs:
           fi
           { echo '```'; cat risers.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
   run:
-    if: ${{ !contains(fromJSON('["risers", "undrafted", "playing", "careers", "young", "misses", "juniors", "fit"]'), inputs.check) }}
+    if: ${{ !contains(fromJSON('["risers", "undrafted", "playing", "careers", "young", "misses", "juniors", "fit", "specs"]'), inputs.check) }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:

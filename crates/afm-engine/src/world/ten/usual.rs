@@ -11,8 +11,13 @@ use crate::world::coach::{Coach, CoachTier};
 /// The usual head coach by level, high school to the NFL (`CoachTier`'s
 /// order): Player Development (his teaching over the eight rooms), Scheme,
 /// Game Management, Discipline. Read on 8 July 2025 of the seed 661 world.
-const HEADS: [[f64; 4]; 5] =
-    [[6.2, 5.9, 5.7, 6.0], [9.3, 9.3, 8.7, 9.2], [9.0, 8.9, 8.4, 9.0], [11.3, 11.7, 11.3, 11.8], [12.2, 12.3, 11.8, 12.8]];
+const HEADS: [[f64; 4]; 5] = [
+    [6.2, 5.9, 5.7, 6.0],
+    [9.3, 9.3, 8.7, 9.2],
+    [9.0, 8.9, 8.4, 9.0],
+    [11.3, 11.7, 11.3, 11.8],
+    [12.2, 12.3, 11.8, 12.8],
+];
 /// The usual coordinator, from the same world: Scheme and Game Management.
 const CALLERS: [[f64; 2]; 5] = [[5.2, 4.7], [9.1, 8.2], [10.3, 9.9], [12.0, 11.4], [11.0, 10.3]];
 
