@@ -802,6 +802,19 @@ Cain, 2026-12-30, 20:53 UTC: "I like the idea and i'm fine with implementing it 
 5. The other five archetypes come later, one at a time.
 6. Cain, 2027-01-01: "my new coach system was only meant for me, the user player. Never for the coaches in the game". The first build (PR #1760) had given the ten to every coach; the correction of 2027-01-01 gives the others back the ratings they had. What a coach you might hire shows (your staff's read of how well he teaches each room, recruits and runs a scheme) is proposed, not confirmed.
 
+## 67. A staff that carries the load (thread "Make delegating to coaches worth it", 2026-12-26 and 2027-01-01)
+
+The spec is `docs/design/delegation.md`. Cain, 2026-12-26: no daily limit on his own talks, since near the portal it "could cause a player to leave"; yes to a grace month; "maybe we have been underestimating just how much delegation a head coach does", in scouting too; yes to a Calm or Full switch. Cain, 2027-01-01, on the eight questions:
+
+1. The men who may leave come on one page: "agreed".
+2. A coach you send never says yes on his own: "a quick text message pops up un screen, with the conditions and a button for me to say yes or no."
+3. Your Negotiation and the sent coach's multiply: "Yes". His is an ordinary coach rating. The ten attributes stay Cain's alone (section 66, item 6).
+4. Your talk weighs less when repeated, more when rare: "Yes".
+5. A man you never stop for loses nothing when his position coach looks after him: "agreed".
+6. Finding out rival offers: "Own errand but a few hours instead".
+7. A cap on errands a coach: "perphaps later for now no limit."
+8. The calm first month first: "Yes" (built 2026-12-31).
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
@@ -844,6 +857,7 @@ Cain, 2026-12-30, 20:53 UTC: "I like the idea and i'm fine with implementing it 
 | Sections 40, 45 and 48: the parts that size a line, set his stance or steer him (2026-12-06 to 2026-12-11) | Section 54: what they read stays as his picture; those parts go for each kind as its lane is built | 2026-12-17 |
 | Playtest bug 15, item 9: a good Power 4 starter has no reason of his own to leave (2026-11-13) | Section 57: he goes for real money or a bigger stage when his makeup inclines him so; being good alone still gives no push | 2026-12-22 |
 | Decided, not yet built: 13 positions, 25 attributes in code | About 20 positions and 35-40 attributes (decided 2026-10-10) | open |
+| A man you always walk past loses a little trust (coach's day, 2026-12-06) | Section 67, item 5: not when his position coach looks after him | 2027-01-01 |
 
 [T00]: transcripts/00-project-chat.md
 [T01]: transcripts/01-map-afm-repo-toward-the-football-sim-goal.md

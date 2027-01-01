@@ -1,6 +1,6 @@
 # The calm first month
 
-Step 1 of the delegation proposal (2026-12-26, thread "Make delegating to coaches worth it"), built 2026-12-31. Cain decided on 2026-12-26: a grace month, a Calm or Full switch with Calm as the default, no daily limit on talks, and a player who may leave always gets through. The coordinator chose to build this step as Cain's proxy on 2026-12-31. Every size and pick below is **proposed, not confirmed**. The other steps (owners all year, orders to the staff, a coach you send, negotiating, scouting) aren't part of it.
+Step 1 of the delegation proposal (2026-12-26, thread "Make delegating to coaches worth it"), built 2026-12-31. Cain decided on 2026-12-26: a grace month, a Calm or Full switch with Calm as the default, no daily limit on talks, and a player who may leave always gets through. The coordinator chose to build this step as Cain's proxy on 2026-12-31. On 2027-01-01 Cain agreed to building this step first, to the one page for men who may leave, and to no trust lost for an ordinary week without you. Every other pick and every size below is **proposed, not confirmed**. The other steps (owners all year, orders to the staff, a coach you send, negotiating, scouting) aren't part of it; they are in `docs/design/delegation.md`.
 
 ## The problem
 

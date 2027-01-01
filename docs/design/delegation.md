@@ -1,0 +1,130 @@
+# A staff that carries the load
+
+Designed with Cain 2026-12-26 (thread "Make delegating to coaches worth it"), his eight answers 2027-01-01. The full text with the counted numbers, real-life sources and four worked examples: https://claude.ai/artifact/85wSqV9Xmbq53NYNvVaQCw. Step 1 is built (`docs/design/calm-month.md`). Steps 2 to 8 aren't. Every size here is **proposed, not confirmed**.
+
+## His words
+
+2026-12-26: "maybe we have been underestimating just how much delegation a head coach does". The head coach is "like this dessert that you work up to". "If I want to have the player signed today, only I can do that." "You can offer the player, but this is my limit. Check how much he wants. And depending on how good my coach is, he can even give me a solid discount on a player if the other aspects are going well as well."
+
+2027-01-01, on the eight questions:
+
+1. The men who may leave come on one page: "agreed". Built in step 1.
+2. May a coach say yes under your limit? "Make it so a quick text message pops up un screen, with the conditions and a button for me to say yes or no."
+3. Your Negotiation and his multiply: "Yes".
+4. A talk with you weighs less when you repeat it: "Yes".
+5. A man you never stop for loses nothing when his position coach looks after him: "agreed".
+6. Finding out rival offers: "Own errand but a few hours instead" (the proposal said two or three days).
+7. About five errands a coach at once: "perphaps later for now no limit."
+8. The calm first month first: "Yes". Built 2026-12-31.
+
+Decided earlier (2026-12-26): no daily limit on your own talks; a man who may leave always reaches you; the filter runs all year; Calm or Full, Calm the default.
+
+## Today, and why handing off feels bad
+
+- A handed-on player talk gives half the trust and 0.02 x (Relationships - 9) / 5 mood (`folk/talks.rs`, `hand_step`). A good position coach's talk is worth about a fifth of yours. The player's bond with him is never read.
+- Many meetings cost a fixed amount whoever goes (`folk/handoff.rs`, `fixed`).
+- A player who asked for you reads a hand-off as being ignored (`persona/coming.rs`).
+- Your staff can't talk money (`FrontOffice::owner`).
+- Your own look at a player says 1.5 times what a coach's does (`world/scouting/readers.rs`).
+
+These were read on main of 2026-12-26. Read them again before building.
+
+## Whose talk it is, all year (step 3)
+
+| Talk | Owner | Climbs to you when |
+|---|---|---|
+| Playing time, effort, mood, a bad week | His position coach | He may leave, or you promised him something yourself |
+| Role, scheme, a new position | The coordinator | He is a starter and says no |
+| Grades, weight, injuries | Academic support, strength, trainer | He would miss games |
+| Money for one of your players (his agent or family asks, never him) | The general manager or the director of player personnel | It goes past the limit you set |
+| Parents about playing time | The position coach | The son may leave over it |
+| First contact and weekly calls with recruits | The position coach or area coach | He is close to deciding and the race is tight |
+| A family with news or a question | The coach who recruits the son | A decision within about three weeks, or your own commit wavers |
+| Portal players, first call | Personnel director, then the position coach | He is ready to be closed |
+| Small donors, beat reporters, tours | The office staff | A big donor, or a story about you |
+
+Always yours: a man who may leave, a death or serious illness in a player's family, an arrest or a man you may have to send home, your boss, coordinators and captains, the first team meeting, hiring and firing.
+
+A coach who reads people well warns you in October that a backup is drifting. A weak one says he's fine until the man asks to see you.
+
+To trace first: at Arkansas 40 recruits' families still rang the head coach in the first two weeks of July, though calls about kids up to three stars should go to the recruiter.
+
+## What a talk is worth (step 2)
+
+A coach's talk beside a normal talk with you, by his Relationships and his bond with the player:
+
+| Relationships | Good bond | They barely know each other |
+|---|---|---|
+| 17 | as much as yours | two thirds |
+| 13 | three quarters | half |
+| 9 | a third | next to nothing |
+| 5 | nothing | it hurts a little |
+
+- Your own talk: the first in two months does about twice what it does today, the second in a month as today, the third about half. Nobody loses trust because you talk a lot.
+- No trust is lost for an ordinary week without you, when his position coach looks after him. This replaces the coach's day rule that a man you always walk past loses a little trust.
+- "I wanted to hear it from you" stays where a real player would say it: he asked to leave, he lost someone, you take his place away for good, or you gave him your own word.
+- The fixed hand-off costs go. What a hand-off does depends on the man you send.
+- Check: the number of men who really transfer stays where it is.
+
+## Sending a coach with orders (step 5)
+
+For recruits, transfers, your own players and their families. The order: who goes (the game lines up who fits, with why), what for, the limit, what he may promise (nothing ticked means nothing promised), and what to do when it isn't enough (text you the counter, or walk away). The usual choices are filled in.
+
+**The text message.** Nothing is agreed without you.
+
+- When he has a deal, a short message pops up on your screen with every condition: "Tyrell says yes. $170K a year and an official visit. OK?" Two buttons, Yes and No.
+- When the man wants more than your limit, the same message comes with his number. Your Yes raises the limit for him alone.
+- After a No the coach goes back in once or comes home.
+- A promise he wants that you didn't tick is in the message too, so your Yes makes it yours and it goes on your promises list.
+- Going back in once, the limit raised for him alone and the clock waiting for your answer are Claude's picks.
+
+A phone call is back the same day. A visit takes a day or two, on days the recruiting calendar allows.
+
+**No limit on errands for now.** A coach carries as many as you give him, and his own room doesn't see less of him for it. Cain may look at it again later.
+
+**How it goes wrong.** He pays close to your limit when less would do. He misreads the man. He oversells: the man says "Coach Davis told me", and you back it or correct it. He pushes too hard and the man stops picking up.
+
+The bond belongs to the coach who built it. His recruits and players already think about following him when he leaves.
+
+**Only you:** push for a signature today, go past the limit, promise a starting job or a number of snaps, the head coach's visit, the last word with a man who is leaving.
+
+## Negotiation, yours times his (step 4)
+
+- A man has an asking price and a lowest number he would say yes to today (`docs/design/negotiation-arguments.md`). Negotiation decides how much of that gap you win back. It never goes under the lowest number. His bond, his spot, home and your record with players like him move that number.
+- Yours is the plan, his is the room, and they multiply. Share of the gap won = (0.5 + 0.025 x yours) x his / 20 against an average agent; a good agent wins part of it back.
+- Example, ask $230K, lowest $185K: 17 and 18 pay $193K, 17 and 13 $203K, 8 and 13 $210K, 17 and 6 $218K, 8 and 6 $221K.
+- **The ten attributes stay his alone** (Cain, 2027-01-01: "Never for the coaches in the game"). Yours is the built Negotiation of the ten. A coach's is an ordinary rating beside the ones every coach already has, never one of the ten.
+- Your built 2% a point (`ten/sizes.rs`, `price`) holds when you negotiate yourself. On an errand the product replaces it. The two never add up.
+- Other programs: their assistant's rating and their head coach's ordinary one, same formula.
+- Check on a full world: the money paid across college football stays realistic.
+
+## Finding out what others offered (step 6)
+
+- Its own errand. It takes **a few hours**: sent in the morning, back by the afternoon.
+- He asks the high school coach, the trainer, the family and coaches he knows at the other schools. Who he knows decides who picks up. Negotiation decides whether he believes what he hears.
+- He brings a range and how sure he is. A weak negotiator can be fooled by an agent's made-up offer.
+- It can leak: the others hear you are serious.
+- A player at another school is off limits until he is in the portal (tampering).
+
+## Scouting: you look last (step 7)
+
+Your staff looks at everyone first and cuts the list. You get a handful a week marked as worth your eyes, with the question they disagree on. Your look after two good reports is what settles it. Alone, on a man nobody studied, it is one opinion. You can still watch anyone.
+
+## Same rules for everyone
+
+Other programs send coaches, overpay on bluffs and lose recruiters with their kids. As a coordinator or position coach you are the one sent, with your head coach's limit.
+
+## Steps
+
+Each is its own fresh thread.
+
+| Step | What | State |
+|---|---|---|
+| 1 | The calm first month | Built 2026-12-31, PR #1775 |
+| 2 | A coach's talk counts; your own weighs by how rare it is; no fixed hand-off costs | Not started |
+| 3 | Owners all year, early warnings | Not started |
+| 4 | Negotiation for every coach, yours times his | Not started |
+| 5 | Send someone: orders, the text message with Yes and No, what goes wrong | Not started, after 4 |
+| 6 | Finding out what others offered | Not started, after 5 |
+| 7 | Scouting: you look last | Not started |
+| 8 | The NFL, high school, and being the coach who is sent | Not started, after 5 |
