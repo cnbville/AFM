@@ -69,7 +69,7 @@ fn a_world_stopped_between_seasons_carries_on_as_one_that_never_stopped() {
 #[test]
 fn an_open_past_stopped_between_seasons_carries_on_the_same() {
     let w =
-        stops_and_carries_on(WorldOptions { scale: 0.004, history_years: 1, open_history: true, ..Default::default() });
+        stops_and_carries_on(WorldOptions { scale: 0.004, history_years: 2, open_history: true, ..Default::default() });
     assert!(w.open_development() && w.usual_drive().is_some() && w.open_rooms().is_some());
     assert!(w.people.iter().filter(|p| p.stage == crate::world::Stage::College).all(|p| p.player.learning.is_some()));
 }
