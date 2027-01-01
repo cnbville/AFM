@@ -66,9 +66,13 @@ name: Draft check (world)
 # - careers: every read of finished growth runs at once: how careers run
 #   (tools/gen2/careers.py), whether the draft's order holds and who starts
 #   (tools/gen2/order.py), playing time, the undrafted and late risers.
+# - `specs` reads finished growth runs skill by skill and line by line: every
+#   position's skills against the first January, season lines beside real
+#   ones and what becomes of the pros who sit (tools/gen2/specs.py,
+#   tools/gen2/waiters.py).
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
-run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }} ${{ inputs.tune }}"
+run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }}"
 on:
   workflow_dispatch:
     inputs:
@@ -96,9 +100,6 @@ on:
       luck:
         description: "Other luck on the same world (growth): any number"
         default: "99"
-      tune:
-        description: "Trial sizes, NAME=VALUE ... (trial branch only)"
-        default: ""
       runs:
         description: "Finished growth runs to read, named (risers, undrafted, playing): a=123 b=456:open"
         default: ""
@@ -217,7 +218,6 @@ jobs:
           GAMES: ${{ inputs.games }}
           SEASONS: ${{ inputs.seasons }}
           AFM_LUCK: ${{ inputs.luck }}
-          AFM_TUNE: ${{ inputs.tune }}
         run: |
           if [ "$CHECK" = history ]; then
             target/release/entry_check 0.2 14 "$SEASONS" 2>&1 | tee draft-check.txt

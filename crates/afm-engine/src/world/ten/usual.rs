@@ -17,9 +17,6 @@ const TIERS: usize = 5;
 pub struct Usual {
     heads: Vec<[f32; ATTRS]>,
     callers: Vec<[f32; ATTRS]>,
-    /// What a level's head coaches make of a year's learning on average.
-    #[serde(default)]
-    lessons: Vec<f32>,
 }
 
 /// Who a level's men are until a world has been counted: its norm in the
@@ -40,18 +37,7 @@ impl Usual {
     /// A head coach's Player Development over his level's usual one, in
     /// points; a team with nobody in charge counts one point under.
     pub(crate) fn develops(&self, coaches: &[Coach], head: Option<usize>, tier: CoachTier) -> f64 {
-        let mut points = head.map_or(-1.0, |c| coaches[c].ability.development - self.head(tier, Attr::Development));
-        // Trial only (`HSG=0.5`): half as much a point at a high school.
-        if tier == CoachTier::HighSchool {
-            points *= crate::tune::get("HSG", 1.0);
-        }
-        // Trial only (`NORM=1`): a level's average man learns what he would
-        // under the usual coach, however far apart its coaches are.
-        let mean = self.lessons.get(tier as usize).map_or(1.0, |&x| x as f64);
-        if crate::tune::get("NORM", 0.0) == 0.0 || mean <= 0.0 {
-            return points;
-        }
-        sizes::points_for(sizes::growth(points) / mean)
+        head.map_or(-1.0, |c| coaches[c].ability.development - self.head(tier, Attr::Development))
     }
 }
 
@@ -89,33 +75,7 @@ pub(crate) fn count(w: &mut World) {
             })
             .collect()
     };
-    let mut usual = Usual { heads: mean(0), callers: mean(1), lessons: Vec::new() };
-    let mut made = [[0.0f64; 4]; TIERS];
-    for c in &w.coaches {
-        let Some(j) = c.job.filter(|j| !c.is_yours() && j.role == Role::HeadCoach) else { continue };
-        let t = crate::world::staff::employer_tier(w, j.employer);
-        let part = if t == CoachTier::HighSchool { crate::tune::get("HSG", 1.0) } else { 1.0 };
-        let points = part * (c.ability.development - usual.head(t, Attr::Development));
-        let x = &mut made[t as usize];
-        x[0] += 1.0;
-        x[1] += sizes::growth(points);
-        x[2] += points * points;
-        x[3] = x[3].max(points);
-    }
-    usual.lessons = made.iter().map(|x| if x[0] < 8.0 { 1.0 } else { (x[1] / x[0]) as f32 }).collect();
-    if w.today.parts().1 == 1 {
-        for t in tiers {
-            let x = made[t as usize];
-            println!(
-                "head coaches {} {t:?}: Player Development {:.1}, spread {:.2}, best {:.1} over, a year's learning x{:.3}",
-                w.today,
-                usual.head(t, Attr::Development),
-                (x[2] / x[0].max(1.0)).sqrt(),
-                x[3],
-                x[1] / x[0].max(1.0)
-            );
-        }
-    }
+    let usual = Usual { heads: mean(0), callers: mean(1) };
     w.usual = usual;
 }
 

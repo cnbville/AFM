@@ -17,24 +17,24 @@ Found on main of 31 December (856adfb), in the game as it is. After 12 seasons:
 | FBS, the best in 100 | 73 | 73 | 82 | 74 | 74 |
 | High school | 27.7 | 27.6 | 27.6 | 27.3 | 27.6 |
 
-(The averages of the last four Januaries. The standard career: two worlds, the last January.) The NFL was still climbing at the end. Passers were sacked 7.5 times in 100 dropbacks (real 6.5).
+(The averages of the last four Januaries. The standard career: two worlds.) The NFL was still climbing at the end, 81.1 on the last January. Passers were sacked 7.5 times in 100 dropbacks (real 6.5).
 
 - **Cause.** The ten coach attributes (PR 1760) let the head coach's Player Development multiply all learning by 20 in 100 a point over the level's usual coach (`world/ten/sizes.rs`, `GROWS`). It stacks on what the staff already does. Decision D14 (24 December, "agreed") has the best staffs teach about 20 in 100 more and the worst 20 less. Four or five points over the usual coach now doubles a man's learning.
 - **Why it climbs when the average coach is worth nothing extra.** High schoolers' average stays, but the men of good coaches run away from the others: the best high schooler in 100 gains 2 points. Colleges recruit those men, good college coaches push them on, and the NFL drafts from the top of that. Each level picks the winners of the one below.
 - **Standard careers don't climb**: a man's own ceiling stops him there.
-- **What doesn't help.** Evening out each level's average lesson: NFL still 79.8, FBS 58.5. The same with half the effect at high schools: 78.6 and 56.4.
-
+- **What doesn't help.** Evening out each level's average lesson: NFL still 78.8, FBS 58.6. The same with half the effect at high schools: 77.7 and 56.4.
 - **A smaller size.** Two sizes, two worlds each (seeds 421 and 651, each level's average lesson evened out), averages of the last four Januaries:
 
 | A point of Player Development over the usual coach | NFL | FBS | FCS | NFL's last January | One starter, 18 to 20, under a coach of 16 instead of 10 |
 | --- | --- | --- | --- | --- | --- |
-| 20 in 100 (today) | 80.0 | 59.5 | | still climbing | 7.4 points better after two years |
+| 20 in 100 (today) | 80.0 | 59.5 | 53.6 | 81.1, still climbing | 7.4 points better after two years |
 | 8 in 100 | 75.9 | 55.7 | 49.9 | 76.5, still climbing | 3.1 |
 | **4 in 100** | **74.6** | **54.9** | **49.1** | **75.1** | **1.5** |
 | nothing | 74.1 | 54.3 | 48.6 | 74.7 | 0 |
-| A standard career (20 in 100) | 74.8 | 55.3 | | 74.8 | 4.3 |
+| A standard career (20 in 100) | 74.8 | 55.3 | 50.1 | 74.8 | 4.3 |
 
 - **My pick: 4 in 100, Open development careers only.** It holds every level, and five points over the usual coach then teach 20 in 100 more, which is D14's own number. 8 in 100 still lifts the NFL by half a point a year at the end.
+- **Not proven yet: a long past.** In every open career the NFL first dips (to about 72.5 in 2031) and then comes back, also with the coach's teaching off. At 4 in 100 it still gained 0.3 to 0.4 a year at the end, while colleges had been level for years. It should settle once every pro came up through level colleges, but 12 seasons can't show that. Before a world gets 30 years of Gen 2 past, a small one should be built and read.
 - **What it costs.** Your own Player Development does less. The Headhunter's table (`docs/design/headhunter.md`) promises a starter one point better after two years for each point; at 4 in 100 it is a quarter of a point (`ten_check grow`: college starters 0.24 a point, high school 0.26, young pros 0.07; today 0.95, 1.04 and 0.26).
 - Every world named in section 2 was played with the coach's teaching off, so the build should read its levels once with both in.
 

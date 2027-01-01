@@ -131,21 +131,8 @@ pub const GROWS: f64 = 0.2;
 /// level's usual one (fewer than none for a worse one, who holds his players
 /// back by a share a point: every point counts and nobody goes backward).
 pub fn growth(points: f64) -> f64 {
-    let by = crate::tune::get("GROWS", GROWS) * points;
+    let by = tried("GROWS", GROWS) * points;
     if by > 0.0 { (1.0 + by).min(3.5) } else { by.same_exp() }
-}
-
-/// The points that make a year's learning `times` what it is under the usual
-/// coach: `growth` read backward.
-pub fn points_for(times: f64) -> f64 {
-    let size = crate::tune::get("GROWS", GROWS);
-    if size <= 0.0 {
-        0.0
-    } else if times > 1.0 {
-        (times - 1.0) / size
-    } else {
-        times.max(1e-6).same_ln() / size
-    }
 }
 
 /// What a young college starter gains in two years under the usual FBS head

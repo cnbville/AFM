@@ -362,7 +362,7 @@ fn season_lines(w: &World, f: &mut impl Write) {
                 Stat::SnapsSt => f64::from(s.snaps[2]),
                 k => f64::from(v[k as usize]),
             };
-            row("NFL", p, s.team.map_or(999, |t| t as usize), year - entry(w, c) + 1, p.player.position, s.games, &of);
+            row("NFL", p, s.team.unwrap_or(999), year - entry(w, c) + 1, p.player.position, s.games, &of);
         }
     }
     f.flush().unwrap();
