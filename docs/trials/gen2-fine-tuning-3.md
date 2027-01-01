@@ -24,7 +24,19 @@ Found on main of 31 December (856adfb), in the game as it is. After 12 seasons:
 - **Standard careers don't climb**: a man's own ceiling stops him there.
 - **What doesn't help.** Evening out each level's average lesson: NFL still 79.8, FBS 58.5. The same with half the effect at high schools: 78.6 and 56.4.
 
-@@COACH@@
+- **A smaller size.** Two sizes, two worlds each (seeds 421 and 651, each level's average lesson evened out), averages of the last four Januaries:
+
+| A point of Player Development over the usual coach | NFL | FBS | FCS | NFL's last January | One starter, 18 to 20, under a coach of 16 instead of 10 |
+| --- | --- | --- | --- | --- | --- |
+| 20 in 100 (today) | 80.0 | 59.5 | | still climbing | 7.4 points better after two years |
+| 8 in 100 | 75.9 | 55.7 | 49.9 | 76.5, still climbing | 3.1 |
+| **4 in 100** | **74.6** | **54.9** | **49.1** | **75.1** | **1.5** |
+| nothing | 74.1 | 54.3 | 48.6 | 74.7 | 0 |
+| A standard career (20 in 100) | 74.8 | 55.3 | | 74.8 | 4.3 |
+
+- **My pick: 4 in 100, Open development careers only.** It holds every level, and five points over the usual coach then teach 20 in 100 more, which is D14's own number. 8 in 100 still lifts the NFL by half a point a year at the end.
+- **What it costs.** Your own Player Development does less. The Headhunter's table (`docs/design/headhunter.md`) promises a starter one point better after two years for each point; at 4 in 100 it is a quarter of a point (`ten_check grow`: college starters 0.24 a point, high school 0.26, young pros 0.07; today 0.95, 1.04 and 0.26).
+- Every world named in section 2 was played with the coach's teaching off, so the build should read its levels once with both in.
 
 ## 2. Skills drift away from the job
 
