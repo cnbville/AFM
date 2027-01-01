@@ -260,8 +260,13 @@ fn raced_beside(
 ) -> (usize, usize, Deadline) {
     let v = schools(w, mine);
     let by = w.today.add(8);
-    for (n, i) in open(w).into_iter().enumerate() {
-        let (a, b) = (v[n % 20], v[n % 20 + 1]);
+    let men = open(w);
+    // Every man with every pair of neighbours among the biggest names: one
+    // pair a man left too few to find a rare man among, so a change
+    // elsewhere in the world could leave none.
+    let tries = (0..20).flat_map(|k| men.iter().enumerate().map(move |(n, &i)| ((n + k) % 20, i)));
+    for (n, i) in tries {
+        let (a, b) = (v[n], v[n + 1]);
         let p = &mut w.people[i];
         p.cal.offers = [&[a, b], beside].concat();
         p.cal.early_offers.clear();

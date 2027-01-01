@@ -8,6 +8,50 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1533 (1 Jan, shipped): worlds that grew up on Open development (PR #1806)
+**TLDR:** You can now start a career in a world where everybody, stars and veterans included, grew up on Open development. Look for the OPEN DEVELOPMENT tag when you choose your world.
+- In these worlds, decades of players became what they did on the field, long before your first day. (PR #1806)
+- Every career you start from one plays by the same rule. (PR #1806)
+- The first ones will appear in the World step once they are built. (PR #1806)
+- Look at: New career, World. (PR #1806)
+
+## 0.2.1532 (1 Jan, shipped): screens gain like real ones again: the man with the ball waits for his blockers (PR #1807)
+**TLDR:** Screens are honest again: your back follows his blockers instead of sprinting past the play, so a screen is a good call at the right moment and not free yards.
+- The man with the ball on a screen picks his way behind his blockers at a real pace. (PR #1807)
+- Fewer screens go for 20 yards or more in college. (PR #1807)
+- The play log says when a celebration penalty moves the kickoff. (PR #1807)
+- Coaches on every team know what a screen is really worth now and call it accordingly. (PR #1807)
+- Look at: any screen in the 2D view of your next game. (PR #1807)
+
+## 0.2.1531 (31 Dec, shipped): real speed in the open field, real screens (PR #1768)
+**TLDR:** Long runs, kick returns and screens now play like real ones: nobody runs a track sprint in full pads, so angles, blocks and pursuit decide the big play.
+- Ball carriers and the men chasing them reach real NFL game speeds. A runner with a defender on him slows and fights for yards, and with open grass he still pulls away. (PR #1768)
+- Defenders who read the play well close faster, so smart linebackers and safeties matter more in the open field. (PR #1768)
+- On a screen the ball hangs, the rush turns around and chases, and your back follows his blockers. It is a good call at the right moment, no longer free yards. (PR #1768)
+- Jet sweeps and tosses take as long to get outside as real ones, and a fast receiver is worth more on a jet. (PR #1768)
+- A pick or a fumble can go the whole 100 yards again: plays used to be whistled dead before a man could get there. (PR #1768)
+- Coaches on every team know what each call is really worth and call it that way. (PR #1768)
+- Value tables measured again: FBS, FCS, NFL, HS on engine 20fd81b [skip ci]
+- Look at: a long run, a kick return or a screen in the 2D view. (PR #1768)
+
+## 0.2.1530 (31 Dec, shipped): open careers: clubs keep their veteran starters (PR #1791), keep your plan until a suspension starts (PR #1805), gen 2: clubs stop drifting to three safeties, and undrafted rookies earn every place (PR #1797)
+**TLDR:** 3 changes ship together. In Open development careers, NFL teams hold on to good veterans the way real teams do. A suspension now starts on the day of the first game you miss, so the week before it is still yours. Plus 1 more below.
+- Open careers: clubs keep their veteran starters (PR #1791): In Open development careers, NFL teams hold on to good veterans the way real teams do.
+- Teams offer good players past 30 a fair new contract instead of letting them walk. (PR #1791)
+- Far fewer starters of 30 and older leave for another team. (PR #1791)
+- Free agents ask for what teams would really pay, so more of them sign in the spring. (PR #1791)
+- Standard careers play as before. (PR #1791)
+- Keep your plan until a suspension starts (PR #1805): A suspension now starts on the day of the first game you miss, so the week before it is still yours.
+- Your depth chart and game plan stay in your hands until the ban begins, and come back when it ends. (PR #1805)
+- No interim head coach card for a suspension. (PR #1805)
+- A conference suspension takes only the game days. (PR #1805)
+- Gen 2: clubs stop drifting to three safeties, and undrafted rookies earn every place (PR #1797): In Open development careers, NFL clubs pick the men behind their starters like real ones do.
+- An undrafted rookie has to prove himself before he gets the nickel job or a place in the tackle rotation. (PR #1797)
+- Corners keep the third corner's job, so clubs no longer drift to three safeties over the years. (PR #1797)
+- A better safety still wins the job when he really is better than the usual third safety. (PR #1797)
+- Undrafted men can still become starters and Pro Bowlers. (PR #1797)
+- Look at: your own veterans with expiring contracts in February. (PR #1791) the week before a suspended game. (PR #1805) your club's nickel back and its third safety a few seasons into an Open development career. (PR #1797)
+
 ## 0.2.1527 (31 Dec, shipped): block roster moves while you're suspended (PR #1803)
 **TLDR:** A suspension now keeps you off roster moves, and your staff looks after what can't wait until you're back.
 - Offers, cuts, releases, NIL and trades tell you why they're off and when you can again. (PR #1803)

@@ -40,16 +40,16 @@ function worldName(x) {
   return plainName(m.start_year, w ? w.history_years : m.history_years, w && w.names === "fictional");
 }
 // A world on the worlds page is known by the file name its release carries
-// (`world-2026-seed321[-Ny][-fictional][-jan2026]`, jobs.rs `built_name`) and
+// (`world-2026-seed321[-Ny][-fictional][-open][-jan2026]`, jobs.rs `built_name`) and
 // the title ("Seed 321, 30 years of history (game 094635f)").
 function onlineInfo(o) {
-  const n = /^world-(\d{4})-seed(\d+)(?:-(\d+)y)?(-fictional)?(?:-jan\d{4})?/.exec((o && o.name) || "");
+  const n = /^world-(\d{4})-seed(\d+)(?:-(\d+)y)?(-fictional)?(-open)?(?:-jan\d{4})?/.exec((o && o.name) || "");
   const t = String((o && o.title) || "");
   if (!n) return { name: t || (o && o.name) || "A world", years: 0, jan: false };
   const yt = /(\d+) years? of history/.exec(t);
   const years = n[3] ? +n[3] : yt ? +yt[1] : 30;
   const g = /\(game ([0-9a-f]+)\)/.exec(t);
-  return { name: plainName(+n[1], years, !!n[4]), start: +n[1], seed: n[2], years, game: g ? g[1] : "", jan: /-jan\d{4}/.test(o.name), summer: SUMMER_NAME.test(o.name) };
+  return { name: plainName(+n[1], years, !!n[4]), start: +n[1], seed: n[2], years, game: g ? g[1] : "", jan: /-jan\d{4}/.test(o.name), summer: SUMMER_NAME.test(o.name), open: !!n[5] };
 }
 // A whole world's history starts in 1996: 30 years before a 2026 world's
 // first season, 29 before a summer 2025 world's (summer start lane SS1). A
@@ -78,10 +78,17 @@ const newestFirst = (list) => {
   const stamp = (x) => String((x.meta && x.meta.written) || "").replace(" UTC", "");
   return list.slice().sort((a, b) => stamp(b).localeCompare(stamp(a)));
 };
+// A world whose past was played on Open development: every career from it is
+// an open one (`world/open_past.rs`).
+const isOpenWorld = (x) => !!(x && x.meta && x.meta.open_development);
+const OPEN_TAG = ' <span class="pg-tag pro">OPEN DEVELOPMENT</span>';
 const realNames = (x) => !(x.card && x.card.world && x.card.world.names === "fictional");
-// The newest full world in the library of these start kinds, real names first.
-function libraryWorld(worlds, kinds) {
-  const list = newestFirst(worlds.filter((x) => isFull(x) && kinds.includes(startKind(x))));
+// The newest full world in the library of these start kinds, real names first;
+// one with an open past only where one is asked for, or there is no other.
+function libraryWorld(worlds, kinds, open = false) {
+  const all = newestFirst(worlds.filter((x) => isFull(x) && kinds.includes(startKind(x))));
+  const same = all.filter((x) => isOpenWorld(x) === open);
+  const list = same.length ? same : all;
   return list.find(realNames) || list[0] || null;
 }
 // The world to take: the summer start first (it is the default), from the
@@ -89,7 +96,9 @@ function libraryWorld(worlds, kinds) {
 // 1 January start, in the library, else on the worlds page. A world in the
 // library is one that opens in this game (its header reads).
 function recommended(worlds, online) {
-  const up = (online || []).filter((o) => isFullOnline(onlineInfo(o)));
+  // Open development is a choice, so the worlds page's mark goes to a world
+  // that leaves it open.
+  const up = (online || []).filter((o) => isFullOnline(onlineInfo(o)) && !onlineInfo(o).open);
   const summer = libraryWorld(worlds, ["summer"]);
   if (summer) return { path: summer.path };
   const upSummer = up.find((o) => onlineInfo(o).summer);
@@ -397,7 +406,7 @@ async function stepWorld(st) {
     const w = x.card && x.card.world, m = x.meta || {};
     const jan = isJan1World(x);
     const base = jan ? worlds.find((o) => x.name === `${o.name}-jan${(worldYear(o) || 0) + 1}`) : null;
-    const tag = (rec && rec.path === x.path ? recTag : "") + (isSummerWorld(x) ? ` <span class="pg-tag">SUMMER ${worldYear(x) || ""}</span>` : jan ? ` <span class="pg-tag">${base ? "PLAYED ON" : "1 JAN"}</span>` : "");
+    const tag = (rec && rec.path === x.path ? recTag : "") + (isSummerWorld(x) ? ` <span class="pg-tag">SUMMER ${worldYear(x) || ""}</span>` : jan ? ` <span class="pg-tag">${base ? "PLAYED ON" : "1 JAN"}</span>` : "") + (isOpenWorld(x) ? OPEN_TAG : "");
     const detail = [w ? `Stands on ${w.starts}` : m.world_date ? `Stands on ${dateText(m.world_date)}` : "", m.seed != null ? `seed ${m.seed}` : "", m.commit ? `game ${String(m.commit).slice(0, 7)}` : "", size(x.mb), m.written ? `built ${builtText(m.written)}` : ""].filter(Boolean).join(" · ");
     return `<tr data-pg="pick-world" data-path="${esc(x.path)}" class="${x.path === st.world ? "on" : ""}">
       <td><b>${esc(worldName(x))}</b>${tag}<span class="pg-sub">${esc(detail)}</span></td><td><span class="pg-nb">${esc(w ? `${w.first}-${w.last}` : m.history_years ? yrs(m.history_years) : "")}</span></td>
@@ -409,7 +418,7 @@ async function stepWorld(st) {
     const i = onlineInfo(o);
     const what = o.newer ? "A newer build of a world in your library, made by the current game: downloading it replaces yours (your saves keep their own copy)." : "Ready-built on the worlds page: download it into your library.";
     const detail = [i.start ? `seed ${i.seed}` : "", i.game ? `game ${i.game}` : "", size(o.mb), o.date ? `built ${builtText(o.date)}` : ""].filter(Boolean).join(" · ");
-    const tag = (rec && rec.tag === o.tag ? recTag : "") + ` <span class="pg-tag">${o.newer ? "NEWER BUILD" : "ONLINE"}</span>` + (i.summer ? ` <span class="pg-tag">SUMMER ${i.start}</span>` : i.jan ? ' <span class="pg-tag">1 JAN</span>' : "");
+    const tag = (rec && rec.tag === o.tag ? recTag : "") + ` <span class="pg-tag">${o.newer ? "NEWER BUILD" : "ONLINE"}</span>` + (i.summer ? ` <span class="pg-tag">SUMMER ${i.start}</span>` : i.jan ? ' <span class="pg-tag">1 JAN</span>' : "") + (i.open ? OPEN_TAG : "");
     const seasons = i.start && i.years ? `${i.start - i.years}-${i.start - 1}` : "";
     rows.push(`<tr><td><b>${esc(i.name)}</b>${tag}<span class="pg-sub">${esc(detail)}</span></td><td><span class="pg-nb">${esc(seasons)}</span></td><td colspan="2" class="pg-dim">${what}</td><td class="num"><button class="pg-btn s" data-pg="download" data-tag="${esc(o.tag)}">${o.newer ? "Update" : "Download"}</button></td></tr>`);
   }
@@ -432,9 +441,10 @@ async function stepWorld(st) {
   const twin = kind === "feb9" ? jan1Twin(worlds, sel) : null;
   const yr = worldYear(sel);
   const selDay = wc ? wc.starts : sel && sel.meta ? dateText(sel.meta.world_date) : "";
-  const summerLib = kind === "summer" ? sel : libraryWorld(worlds, ["summer"]);
+  const open = isOpenWorld(sel);
+  const summerLib = kind === "summer" ? sel : libraryWorld(worlds, ["summer"], open);
   const summerUp = summerLib ? null : online.find((o) => onlineInfo(o).summer && isFullOnline(onlineInfo(o)));
-  const janLib = kind === "jan1" || kind === "feb9" ? sel : libraryWorld(worlds, ["jan1", "feb9"]);
+  const janLib = kind === "jan1" || kind === "feb9" ? sel : libraryWorld(worlds, ["jan1", "feb9"], open);
   const janLibJan = !!janLib && startKind(janLib) === "jan1";
   const janYear = janLib ? (janLibJan ? worldYear(janLib) : (worldYear(janLib) || 2026) + 1) : 2026;
   const janDay = !janLib ? "1 January" : janLibJan ? (janLib === sel && wc ? wc.starts : jan1Text(janYear)) : jan1Text(janYear);
@@ -488,7 +498,9 @@ async function stepWorld(st) {
       <div class="pg-panel"><div class="pg-ph"><span>Your new career</span></div>
         <div class="pg-kv"><span>World</span><span>${esc(st.world === "test" ? "Test world" : sel ? `${worldTitle(sel)} · seed ${sel.meta ? sel.meta.seed : ""}` : "-")}</span><span>Names</span><span>${names === "real" ? "Real names" : "Fictional names"}</span>
         ${start ? `<span>You start</span><span>${esc(startsOn)}</span><span>Your first season</span><span>${esc(firstSeason || "")}</span>` : ""}
+        ${open ? "<span>Player development</span><span>Open development</span>" : ""}
         <span>You</span><span class="pg-dim">step 2</span><span>Background</span><span class="pg-dim">step 3</span><span>Job</span><span class="pg-dim">step 6</span></div>
+        ${open ? '<p class="pg-note">This world\'s past was played on Open development: its players grew up without hidden ceilings, and every career from it plays by the same rule.</p>' : ""}
         ${start === "jan1" ? '<p class="pg-note">A college team still in the playoff on 1 January plays its last games under an interim head coach. You run everything else from day one.</p>' : ""}
         ${start === "summer" && yr ? `<p class="pg-note">Your first winter is 1 January ${yr + 1}, with the ${yr} season behind you. An NFL job, or one in the other pro leagues, starts that day: pick it on the Job step and this world plays on to it first.</p>` : ""}</div>
     </aside></div>`;
@@ -934,6 +946,8 @@ const MANNERS = [
 function stepStyle(st) {
   const p = st.style;
   const calls = callsOf(st);
+  // A world with an open past has made the choice already.
+  const openWorld = !!PG.opts.open_world, open = openWorld || !!st.openDevelopment;
   const mannerOn = MANNERS.find((m) => m[0] === (st.manner || "")) || MANNERS[0];
   const mannerSet = `<div class="pg-set"><div><h3>How you talk</h3><div class="poles">The reputation you come in with. Your staff and the first families expect it; within a season what you actually say takes over.</div></div>
     <div class="pg-scale nine" role="group" aria-label="How you talk">${MANNERS.map(([k, t]) => `<button class="${(st.manner || "") === k ? "on" : ""}" data-pg="manner" data-k="${k}">${esc(t)}</button>`).join("")}</div>
@@ -950,8 +964,8 @@ function stepStyle(st) {
         <span style="font-size:16px;font-weight:700">${esc(pressLabel(p))}</span><span class="pg-note">The media's name for you comes from what you do, not from these settings. This is where your choices point.</span></div></div>
       <div class="pg-panel"><div class="pg-ph"><span>Player development</span></div>
         <div class="pg-pad"><div class="pg-clean"><div><b>Open development</b>
-          <small>Skills have no hidden ceiling, and a player becomes what he does: the plays he runs in games and practice decide which skills grow. Good coaches, the hours he puts in on his own and a focus take them further, and what nobody works on fades. Scouts judge him by what he shows. His body keeps its limits, and every team plays by the same rules.${st.openDevelopment ? " This choice lasts for the career. Older versions of AFM cannot open its saves." : ""}</small></div>
-          ${stToggle(`data-pg="development" data-k="${st.openDevelopment ? 0 : 1}" aria-label="Open development"`, !!st.openDevelopment, "")}</div></div></div>
+          <small>Skills have no hidden ceiling, and a player becomes what he does: the plays he runs in games and practice decide which skills grow. Good coaches, the hours he puts in on his own and a focus take them further, and what nobody works on fades. Scouts judge him by what he shows. His body keeps its limits, and every team plays by the same rules.${openWorld ? " This world's past was played this way, so every career from it is too." : open ? " This choice lasts for the career." : ""}${open ? " Older versions of AFM cannot open its saves." : ""}</small></div>
+          ${stToggle(`data-pg="development" data-k="${open ? 0 : 1}" aria-label="Open development"${openWorld ? " disabled" : ""}`, open, "")}</div></div></div>
       <div class="pg-panel"><div class="pg-ph"><span>Your first month</span></div>
         <div class="pg-pad"><div class="pg-clean pg-month"><div><b>${st.pace === "full" ? "Full" : "Calm"}</b>
           <small>${CM_WORDS[st.pace === "full" ? "full" : "calm"]} It counts in a college head coaching job, and you can change it in Settings any day.</small></div>
@@ -1401,7 +1415,7 @@ function startArgs(st) {
     name: fullName(st), she: st.pro === "she", age: ageOn(st.born, o.today_iso) || 42, home_state: st.state, ethnicity: st.eth, background: st.bg,
     position: rdPick(st, o.backgrounds.find((b) => b.key === st.bg) || o.backgrounds[0]),
     archetype: arOf(st) ? arOf(st).key : "none", style, job: st.job, calls: callsOf(st), coach: coachRecord(st),
-    open_development: !!st.openDevelopment, pace: st.pace === "full" ? "full" : "calm",
+    open_development: !!(o.open_world || st.openDevelopment), pace: st.pace === "full" ? "full" : "calm",
     profile: {
       born: st.born, hometown: st.hometown, high_school: st.high_school, alma_mater: st.alma_mater, college_years: st.college_years, degree: st.degree,
       status: st.status, spouse: st.status === "Married" ? st.spouse : "", spouse_she: st.status === "Married" ? spouseShe(st) === "she" : null, roots: st.roots, raised: st.raised || "",

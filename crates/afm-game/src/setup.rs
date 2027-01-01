@@ -468,6 +468,9 @@ pub fn options(w: &World) -> Value {
         "year": w.today.year(),
         // A summer world: the morning a pro job starts, once it has played on.
         "pro_start": pro_start(w).map(afm_engine::calendar::iso),
+        // The world's own past was played on Open development, and every
+        // career from it is.
+        "open_world": w.options.open_history,
         "backgrounds": BACKGROUNDS.iter().map(|b| json!({
             "key": b.key, "name": b.name, "reputation": b.reputation, "ex_pro": b.ex_pro,
             "name_rep": b.name_rep, "standing": b.standing, "picks": b.picks, "group": b.group,
@@ -904,6 +907,11 @@ fn profile(args: &Value) -> Profile {
 /// Check before taking the job so an unsupported choice leaves the world fresh.
 pub(crate) fn development_choice(w: &World, args: &Value) -> Result<bool, String> {
     match args.get("open_development") {
+        // Its players grew up without ceilings: every career from it is open.
+        None if w.options.open_history => Ok(true),
+        Some(Value::Bool(false)) if w.options.open_history => {
+            Err("This world's past was played on Open development, so every career from it is too. Choose another world for a standard career.".into())
+        }
         None | Some(Value::Bool(false)) => Ok(false),
         Some(Value::Bool(true)) if w.options.yearly_growth => {
             Err("Open development needs a world with weekly practice. Choose another world or turn it off.".into())

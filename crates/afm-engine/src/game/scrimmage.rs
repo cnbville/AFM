@@ -826,14 +826,14 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         slot_of.push(None);
     }
     let off_n = agents.len();
-    // The motion man is moving at the snap (topic 3): a jet man flat out
+    // The motion man is moving at the snap (topic 3): a jet man running
     // across the formation, an orbit man looping back the other way.
     let motion_man = f.motion_man().and_then(|r| role_of.iter().position(|x| *x == Some(r)));
     if let Some(m) = motion_man {
         let sgn = if f.strength > 0.0 { 1.0 } else { -1.0 };
         let vm = agents[m].vmax;
         agents[m].vel = match f.motion {
-            Motion::Jet => v2(0.0, -sgn * 0.85 * vm),
+            Motion::Jet => v2(0.0, -sgn * jet_pace(vm, 0.0)),
             Motion::Orbit => v2(0.0, sgn * 0.6 * vm),
             Motion::Across => v2(0.0, -sgn * 0.35 * vm),
             // The option's slotback runs at the play from his side.
@@ -900,6 +900,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         fight: Vec::new(),
         fight_since: 0.0,
         screen: None,
+        convoy: None,
         screen_from: 0.0,
         hold_edge: None,
         hold_slip: [0.0; super::sim::MAX_AGENTS],
@@ -908,6 +909,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         designed_run: false,
         lane: None,
         lane_at: f64::INFINITY,
+        toss: None,
         clock_run: s.clock_run,
         bites: Vec::new(),
         sooner: [0.0; super::sim::MAX_AGENTS],
@@ -1486,6 +1488,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 ftn: None,
                 first: None,
             });
+            if c.depth == PassDepth::Screen {
+                sim.convoy = pass.as_ref().and_then(|ps| ps.reads.first().copied());
+            }
             if c.drop == Drop::Screen {
                 sim.screen = pass.as_ref().and_then(|ps| ps.reads.first().copied());
                 sim.screen_from = if c.reads == [ORole::Z] { TUNNEL_FROM } else { SCREEN_FROM }
@@ -1655,22 +1660,19 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 (RunConcept::TripleOption, _) => v2(los - 4.0, by + 1.3 * dir),
                 (RunConcept::Midline, _) => v2(los - 4.0, by + 0.6 * dir),
                 (RunConcept::RocketToss, _) => v2(los - 5.0, by + 2.0 * dir),
-                // A toss is caught on the way outside, 5.9 yards deep and
-                // 4.9 wide (`run_tracking.json`).
-                (RunConcept::Toss, Backfield::Shotgun) => v2(los - 5.4, by + TOSS_WIDE * dir),
-                (RunConcept::Toss, _) => v2(los - 6.0, by + TOSS_WIDE * dir),
+                (RunConcept::Toss, _) => v2(los - TOSS_BACK, by + TOSS_OUT * dir),
                 (_, Backfield::UnderCenter) => v2(los - 4.0, by + 0.6 * dir),
                 (_, Backfield::Pistol) => v2(los - 4.6, by + 0.5 * dir),
                 (_, Backfield::Shotgun) => v2(los - 5.2, by + 0.4 * dir),
             };
             // When the ball is handed off. (Each was 0.4 s sooner: with the
             // press it put backs on the line 0.7 s before the real Next Gen
-            // time; the toss is still pitched at once. Proposed, not
+            // time; the toss, `TOSS_TIME`. Proposed, not
             // confirmed.)
             let mesh_t = match rc {
                 RunConcept::Sneak => 0.0,
                 RunConcept::Draw => 1.5,
-                RunConcept::Toss => TOSS_CAUGHT,
+                RunConcept::Toss => TOSS_TIME,
                 RunConcept::RocketToss => 0.4,
                 // The fullback in the flexbone lines up right behind the
                 // quarterback and hits it at once.
@@ -1723,6 +1725,10 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     }
                 }
                 sim.agents[i].job = match r {
+                    ORole::QB if rc == RunConcept::Toss => {
+                        let q = sim.agents[qb].pos;
+                        Job::Fake { to: v2(q.x - 0.5, q.y + 0.8 * dir) }
+                    }
                     ORole::QB => Job::Fake { to: mesh },
                     ORole::RB => Job::Handoff { aim: aim_pt, mesh, at: mesh_t },
                     ORole::FB => Job::RunBlock { target: None, pull: false },
@@ -1795,6 +1801,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                         && pass_concept(k).depth == PassDepth::Screen
                     {
                         sim.tagged = Some(tgt);
+                        sim.convoy = Some(tgt);
                     }
                 }
             }
@@ -1804,6 +1811,12 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             }
             res.in_man = in_man(&sim, off_n);
             note_manned(&mut sim, off_n);
+            if rc == RunConcept::Toss
+                && let Some(rb) = find(ORole::RB)
+            {
+                sim.press = TOSS_PACE * sim.agents[rb].vmax;
+                sim.toss = Some(rb);
+            }
             // The jet sweep: the motion man takes it on the run at the
             // quarterback; the back fakes the other way.
             if rc == RunConcept::JetSweep
@@ -1811,13 +1824,11 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             {
                 // The mesh sits on his path in front of the quarterback, who
                 // steps to meet him: where his run takes him by the time the
-                // snap is there (`JET_GUN`, `JET_UNDER`).
+                // ball is there (`JET_TIME`).
                 let (q, jp) = (sim.agents[qb].pos, sim.agents[m].pos);
-                let under = f.backfield == Backfield::UnderCenter;
-                let at = if under { JET_UNDER } else { JET_GUN };
-                let mesh = v2(jp.x - if under { 0.6 } else { 0.0 }, jp.y + sim.agents[m].vel.y * at);
-                sim.agents[m].job = Job::Handoff { aim: aim_pt, mesh, at };
-                sim.agents[qb].job = Job::Fake { to: v2(if under { mesh.x + 0.5 } else { q.x + 0.4 }, q.y) };
+                sim.agents[m].job = Job::Handoff { aim: aim_pt, mesh: v2(jp.x + 0.2, q.y), at: JET_TIME };
+                sim.press = JET_PACE * sim.agents[m].vmax;
+                sim.agents[qb].job = Job::Fake { to: v2(jp.x + 0.7, q.y) };
                 if let Some(rb) = find(ORole::RB) {
                     sim.agents[rb].job = Job::RunBlock { target: None, pull: false };
                 }
@@ -1931,7 +1942,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
     let mut resumed = false;
 
     // ------------------------------------------------------------- the play
-    let max_t = 14.0;
+    let max_t = super::sim::LONGEST_PLAY;
     // The trails come from the last snap on this thread (`TRAILS`) and are
     // emptied here, so every snap starts with none, as before.
     let mut trail = TRAILS.take();
@@ -2212,23 +2223,37 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     // He times his path through the mesh and keeps moving.
                     let me = sim.agents[i].pos;
                     let d = me.dist(mesh);
-                    // A jet man arrives at full speed; a back times the mesh.
+                    // The jet man and the tail man arrive running; a back times
+                    // the mesh.
                     let jet_man = Some(i) == motion_man && matches!(f.motion, Motion::Jet | Motion::Tail);
                     let cap = if jet_man { 1.0 } else { 0.7 };
                     if t < at && d > 0.3 {
-                        let speed = (d / (at - t).max(DT)).min(sim.agents[i].vmax * cap);
-                        let jet = if sim.press > 0.0 { sim.press.min(sim.agents[i].vmax) } else { sim.agents[i].vmax };
-                        sim.steer(i, (mesh - me).norm().scale(if jet_man { jet } else { speed }));
+                        let vm = sim.agents[i].vmax;
+                        let speed = if jet_man && f.motion == Motion::Jet {
+                            jet_pace(vm, t / at)
+                        } else if jet_man {
+                            vm
+                        } else if s.call.kind == PlayKind::Run(RunConcept::Toss) {
+                            (TOSS_CATCH * t / at).min(vm * 0.7).max((d / (at - t).max(DT)).min(3.0))
+                        } else {
+                            (d / (at - t).max(DT)).min(vm * cap)
+                        };
+                        sim.steer(i, (mesh - me).norm().scale(speed));
                     } else {
                         // Slow through the mesh (individual practice): his
                         // press to the line starts the flaw slower.
                         let slow = if jet_man { 0.0 } else { 0.012 * sim.craft_at(i, crate::craft::Craft::SlowMesh) };
                         sim.steer(
                             i,
-                            (hole - me).norm().scale(sim.agents[i].vmax * if jet_man { 1.0 } else { 0.55 + slow }),
+                            (hole - me).norm().scale(if jet_man && f.motion == Motion::Jet {
+                                jet_pace(sim.agents[i].vmax, 1.0)
+                            } else {
+                                sim.agents[i].vmax * if jet_man { 1.0 } else { 0.55 + slow }
+                            }),
                         );
                     }
-                    if (t >= at || jet_man && t > 0.1 && f.motion == Motion::Tail) && d < 1.3 && !handoff_done {
+                    let near = if jet_man && f.motion == Motion::Jet { 0.7 } else { 1.3 };
+                    if (t >= at || jet_man && t > 0.1) && d < near && !handoff_done {
                         handoff_done = true;
                         // The RPO read at the mesh: the quarterback pulls it
                         // and throws when the defender in conflict plays the
@@ -2971,6 +2996,19 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 sim.steer(qb, to.norm().scale(vm));
             } else if s.hurry && sim.agents[c].side == 0 {
                 hurry_run(&mut sim, c);
+            } else if a.is_some() && s.call.kind == PlayKind::Run(RunConcept::JetSweep) {
+                let (me, dir) = (sim.agents[c].pos, s.call.dir);
+                let edge = |out: f64| clamp(by + out * dir, 3.0, super::geom::width() - 3.0);
+                let free =
+                    |d: &super::sim::Agent| d.side == 1 && d.up(t) && d.engaged.is_none() && d.pos.dist(me) < JET_FREE;
+                if (me.y - by) * dir < JET_TURN && !sim.agents.iter().any(free) {
+                    let to = v2(los - JET_DEEP, edge(JET_TURN + 3.0)) - me;
+                    let pace = sim.press;
+                    sim.steer(c, to.norm().scale(pace));
+                } else {
+                    sim.press = JET_UP * sim.agents[c].vmax;
+                    sim.run_carrier(c, Some(v2(los + 1.0, edge(JET_TURN + 5.0))));
+                }
             } else {
                 sim.run_carrier(c, a);
             }
@@ -3590,7 +3628,7 @@ const FORCE_WIDE: f64 = 4.0;
 /// safeties ended 49% of NFL backs' runs of 5-9 yards (real 23.3%) and 74%
 /// of 10-19 (46.8%), and 11% of the runs that reached 10 went on to 20 (real
 /// 21.8%, nflverse 2024). Sizes measured with `sim.rs`'s `SHUFFLE`,
-/// `SQUARE_UP` and `CARRY_PACE` on the NFL test league (proposed, not
+/// `SQUARE_UP` and the carrier's pace on the NFL test league (proposed, not
 /// confirmed). The alley was still 9.75 yards deep and came at 0.85 of his
 /// speed once the back was 4.75 past the line, so too many runs reached 8 to
 /// 12 yards and died there on a man waiting for them (college long runs,
@@ -5714,8 +5752,20 @@ const PA_TIME: f64 = 0.45;
 const SCREEN_FAKE_WAIT: f64 = 0.6;
 /// Seconds after the snap that the line lets the rush go and leaks out in
 /// front of a back or a tight end, and of a receiver on a tunnel screen. A
-/// play fake puts both later by its own time.
-const SCREEN_FROM: f64 = 1.2;
+/// play fake puts both later by its own time. (1.2 until 2026-12-31: three
+/// linemen were out in front as the ball left, where one or two real ones
+/// are by the catch; `data/real-world/screen_timing.json`.)
+const SCREEN_FROM: f64 = 1.6;
+/// How much longer a screen is in the air than another throw of its length,
+/// in seconds, to a man the line lets the rush go for and to a receiver
+/// behind his blockers: a soft ball over the rush, 0.9 seconds on its 11
+/// yards and 1.0 on its 15 (`screen_timing.json`).
+const SCREEN_LOFT: (f64, f64) = (0.15, 0.25);
+/// Yards past the line that a man in coverage keeps while the man he covers
+/// is still behind it. He ran through the line at a back who had only just
+/// slipped out, and was on 45 of 100 screens against man before they gained
+/// a yard (real 24).
+const MAN_HOLD: f64 = 1.0;
 const TUNNEL_FROM: f64 = 0.85;
 /// Seconds to the top of the drop on a tunnel screen and on a bubble.
 const TUNNEL_SET: f64 = 1.05;
@@ -5735,16 +5785,18 @@ const SCREEN_PACE: f64 = 0.6;
 /// who block for it.
 const SCREEN_CATCH: f64 = 1.3;
 /// Yards from the receiver within which a man in coverage reads him and not
-/// the back's fake.
-const SCREEN_NEAR: f64 = 5.0;
+/// the back's fake: the man over the next receiver sees it too (5 until
+/// 2026-12-31: the nearest zone defender was 8 yards from a bubble caught
+/// off a fake, real 3.5).
+const SCREEN_NEAR: f64 = 8.0;
 /// The chance a tick that a defender within 13 yards reads the screen, by
 /// the square of his Play Recognition against his level's typical starter's
 /// (it was read against 70 at every level, so a high school linebacker read
-/// a high school screen a third as often as a pro read a pro's); how much
-/// oftener the man covering him does, and everyone when it is a bubble
-/// tagged on a run, which the receiver shows at the snap.
+/// a high school screen a third as often as a pro read a pro's); and how
+/// much oftener when it is a bubble tagged on a run, which the receiver
+/// shows at the snap. (Until 2026-12-31 the man covering him read it four
+/// times as often.)
 const SCREEN_READ: f64 = 0.16;
-const SCREEN_ON_HIM: f64 = 4.0;
 const TAG_READ: f64 = 1.7;
 
 const PA_MESH_UC: f64 = 0.8;
@@ -7198,6 +7250,46 @@ fn late_on_slide(sim: &mut Sim, c: usize) {
         sim.injury_check(d, force, super::sim::TACKLER_SHARE, Cause::Tackling);
     }
 }
+
+/// The jet sweep at a real one's speed (`data/real-world/wide_runs.json`:
+/// 98 of them, NFL 2022): he is on his way across at `JET_SNAP` yards a
+/// second, takes the ball at `JET_TIME` seconds at `JET_HAND` yards a second,
+/// runs on at `JET_PACE` of his top speed (real 7.9) and `JET_DEEP` yards
+/// behind the line until he is `JET_TURN` yards outside the ball or a free
+/// defender is within `JET_FREE`, and turns up at `JET_UP`. He had it at 0.25
+/// seconds at a full sprint and crossed the line at 1.7 seconds (real 3.1).
+/// The play's timing with the snap sets his pace to the ball, not his speed
+/// (`jet_pace`, up to 0.75 of his top speed): at a share of his top speed a
+/// faster man was at the quarterback too soon, before his blocks, and 10
+/// points of Speed cost a jet 0.04 yards (now they gain it 0.11).
+/// (Proposed, not confirmed; the open-field speed lane, 2026-12-31.)
+const JET_SNAP: f64 = 5.8;
+const JET_HAND: f64 = 7.3;
+const JET_TIME: f64 = 0.8;
+const JET_PACE: f64 = 0.77;
+const JET_DEEP: f64 = 3.6;
+const JET_TURN: f64 = 10.0;
+const JET_FREE: f64 = 3.0;
+const JET_UP: f64 = 0.9;
+
+/// The jet man's pace on his way to the ball, `done` of the way there
+/// (`JET_SNAP`, `JET_HAND`).
+fn jet_pace(vmax: f64, done: f64) -> f64 {
+    (JET_SNAP + (JET_HAND - JET_SNAP) * done).min(vmax * 0.75)
+}
+
+/// The toss at a real one's speed (291 of them): the back runs out and
+/// catches it at `TOSS_TIME` seconds, `TOSS_BACK` yards behind the line and
+/// `TOSS_OUT` outside the ball, at `TOSS_CATCH` yards a second (never over
+/// 0.7 of his top speed), then runs for the edge at `TOSS_PACE` of his top
+/// speed until the line (real 6.6 yards a second). A fast back gets there
+/// sooner. He took it behind the center at 0.6 seconds and was over the line
+/// at 1.9 (real 3.4). (Proposed, not confirmed; the same lane.)
+const TOSS_TIME: f64 = 1.5;
+const TOSS_BACK: f64 = 6.5;
+const TOSS_OUT: f64 = 4.2;
+const TOSS_CATCH: f64 = 5.9;
+const TOSS_PACE: f64 = 0.72;
 
 /// The zone read's read key (realism audit item 3, college quarterback runs,
 /// 2026-11-27): how often he crashes on the back with a typical runner at
@@ -10278,9 +10370,14 @@ fn window_by(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64, Option<usize>) {
     // The look-ahead's spots go in this thread's buffer from the last call
     // (`PREDICT_SPOTS`), emptied first: only its room is reused.
     let mut ahead = Predict::new(sim, r, q, PREDICT_SPOTS.take());
+    let loft = match (sim.screen == Some(r), sim.convoy == Some(r)) {
+        (true, _) => SCREEN_LOFT.0,
+        (_, true) => SCREEN_LOFT.1,
+        _ => 0.0,
+    };
     for _ in 0..3 {
         let dist = q.dist(p);
-        flight = ball_flight(power, dist);
+        flight = ball_flight(power, dist) + loft;
         p = ahead.at(flight);
     }
     PREDICT_SPOTS.set(ahead.spots);
@@ -12062,6 +12159,9 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
         && pass.as_ref().is_some_and(|p| p.thrown.is_none() && !p.scramble);
     let (carrier, pass_play, knows) =
         if fooled { (sim.fake, false, true) } else { (carrier, pass.is_some(), t >= sim.agents[i].read_at) };
+    // On a toss he goes with the back from his first step out, not with the
+    // quarterback who still has the ball.
+    let carrier = if knows && !pass_play && carrier == Some(qb) { sim.toss.or(carrier) } else { carrier };
     if let Some(spot) = bitten(sim, i) {
         let (me, vm) = (sim.agents[i].pos, sim.agents[i].vmax);
         sim.steer(i, (spot - me).norm().scale(vm));
@@ -12095,6 +12195,16 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
     // A bubble tagged on a run is read the same way, by everyone but the man
     // the passer reads.
     let shown = sim.screen.or(if sim.rpo_key == Some(i) { None } else { sim.tagged });
+    // Once he has read it he keeps coming while the ball is in the air: a
+    // rusher who had turned for the back went on to the passer again as the
+    // ball left, and was no part of the play.
+    if let Some(r) = shown
+        && in_air
+        && sim.agents[i].smell
+    {
+        sim.pursue(i, r);
+        return;
+    }
     if let (Some(r), Some(c)) = (shown, carrier)
         && c == qb
         && t > sim.screen_from + 0.35
@@ -12106,13 +12216,11 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
         // a pro's.
         let typ = super::synthetic::typical_starter(sim.level, sim.player(i).position, Attr::PlayRecognition);
         let pr = sim.agents[i].a(Attr::PlayRecognition);
-        // The man on him has his eyes on him.
-        let eyes = if matches!(job, Job::Man { target, .. } if target == r) { SCREEN_ON_HIM } else { 1.0 };
         if !sim.agents[i].smell
             && near
-            && sim.rng.chance(
-                SCREEN_READ * (if sim.tagged.is_some() { TAG_READ } else { 1.0 }) * eyes * (pr / typ).same_powi(2),
-            )
+            && sim
+                .rng
+                .chance(SCREEN_READ * (if sim.tagged.is_some() { TAG_READ } else { 1.0 }) * (pr / typ).same_powi(2))
         {
             sim.agents[i].smell = true;
         }
@@ -12445,7 +12553,7 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     }
                 } else if sim.agents[i].label == "LB"
                     && (s.los - cp.x) * sim.goal > 0.0
-                    && me.dist(cp) > 1.8 + 1.5 * sim.lean(i, Tend::Downhill)
+                    && me.dist(cp) > LB_COMES + 1.5 * sim.lean(i, Tend::Downhill)
                 {
                     // A linebacker fills his gap: downhill to the line on the
                     // runner's side, where the blocks meet him, and he takes
@@ -12454,7 +12562,7 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     // nearly on him, from farther if he flies downhill (he
                     // went from four yards, and with backs at the real pace
                     // linebackers made 9.6 tackles for loss a season, real
-                    // 5.3; proposed, not confirmed). His keys give him his
+                    // 5.3; `LB_COMES`). His keys give him his
                     // own gap (`key_gaps`): he fills it at the line, or
                     // waits behind it for the cutback, until he sees the
                     // back leave it (`Sim::lane_at`, `Sim::read_lag`), and
@@ -12559,18 +12667,6 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
         _ => {}
     }
 }
-
-/// When a toss is caught, in seconds after the snap, and how wide of the
-/// ball: on 166 tracked NFL tosses 1.6 s and 4.9 yards. Caught at 0.45 s and
-/// half a yard wide, the back was round the end before the defense had run
-/// anywhere (first downs, 2026-12-31). Proposed, not confirmed.
-const TOSS_CAUGHT: f64 = 1.5;
-const TOSS_WIDE: f64 = 4.8;
-/// When the jet man takes it, in seconds after the snap, from the gun and
-/// from under center: tracked NFL ones have it by 0.98 s. Proposed, not
-/// confirmed.
-const JET_GUN: f64 = 0.75;
-const JET_UNDER: f64 = 0.35;
 
 /// How far past the line a linebacker fills to on a run, and how far past
 /// it he holds once he is nearly on the runner (yards, by his fit:
@@ -12710,7 +12806,15 @@ const MISFIT_GAP: f64 = 2.5;
 /// option. The fill was 1.0 until first downs (2026-12-31): with the line no
 /// longer driven back a linebacker a yard past it stood among the linemen
 /// and was run past; real ones are 2.2 yards past it two seconds into a run.
-const LB_FILL: f64 = 1.5;
+/// 1.5 still met the runner within a yard of the line on 21% of the runs he
+/// was tackled on and 1 to 3 yards past it on 18%; at 2.5 18% and 20% (real
+/// 17% and 26%, `run_tracking.json`).
+const LB_FILL: f64 = 2.5;
+/// How near the runner is, in yards, when a linebacker leaves his fill for
+/// him. 1.8 while he filled to a yard past the line; from 2.5 yards he came
+/// too late, so linebackers ended 24% of the backs' runs and the line 47%
+/// (real 28% and 41%). 28% now. Proposed, not confirmed.
+const LB_COMES: f64 = 3.0;
 const LB_HOLD: f64 = 0.5;
 const LB_CUTBACK: f64 = 2.6;
 const LB_FLOW: f64 = 2.0;
@@ -13072,6 +13176,14 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
             // man, so he gives up the cushion and plays from underneath
             // (lane EG6).
             let spot = v2(est.x + cush * open - if deep { 0.3 } else { 0.0 } - END_LINE_UNDER * shut, est.y + inside);
+            // A man still behind the line isn't running at anybody: he stays
+            // over him on his own side of it until the ball is thrown there
+            // or he reads the screen (`MAN_HOLD`).
+            let spot = if (est.x - s.los) * sim.goal < 0.0 && !matches!(sim.ball, Ball::Held(h) if h == target) {
+                v2(spot.x.max(s.los + MAN_HOLD), spot.y)
+            } else {
+                spot
+            };
             // His man jogs: he has his eyes on the passer and cheats toward
             // the man the passer looks at.
             let spot = match pass.as_ref().and_then(|p| p.eyes()) {
@@ -14001,6 +14113,7 @@ fn catch_point(
             // point off his hands (scheme-fit item 6), the timing at the top
             // and late hands with it.
             let late = sim.craft_at(r, crate::craft::Craft::LateHands);
+            sim.notes.contested = true;
             let fight_edge = contest_edge(sim, r) + hp_r + late;
             // With the receiver off him nobody keeps him from the ball.
             let fight = if broke { 0.0 } else { fought_for(sim, d, r) };
@@ -14100,6 +14213,7 @@ fn catch_point(
         // fight per ten inches of reach, on a ball up high.
         // Late hands (individual practice) win the contested catch.
         let late = sim.craft_at(r, crate::craft::Craft::LateHands);
+        sim.notes.contested = true;
         let fight = 0.5 * (ra.a(Attr::ContestedCatch) + hp_r_all + late)
             + 0.25 * ra.a(Attr::Strength)
             + 0.25 * ra.a(Attr::Jumping)

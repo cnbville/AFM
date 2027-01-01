@@ -17,6 +17,47 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1533", date: "1 Jan", title: "Worlds that grew up on Open development",
+    notes: [
+      "You can now start a career in a world where everybody, stars and veterans included, grew up on Open development. Look for the OPEN DEVELOPMENT tag when you choose your world.",
+      "In these worlds, decades of players became what they did on the field, long before your first day.",
+      "Every career you start from one plays by the same rule.",
+      "The first ones will appear in the World step once they are built.",
+    ],
+  },
+  {
+    v: "0.2.1532", date: "1 Jan", title: "Screens gain like real ones again: the man with the ball waits for his blockers",
+    notes: [
+      "Screens are honest again: your back follows his blockers instead of sprinting past the play, so a screen is a good call at the right moment and not free yards.",
+      "The man with the ball on a screen picks his way behind his blockers at a real pace.",
+      "Fewer screens go for 20 yards or more in college.",
+      "The play log says when a celebration penalty moves the kickoff.",
+      "Coaches on every team know what a screen is really worth now and call it accordingly.",
+    ],
+  },
+  {
+    v: "0.2.1531", date: "31 Dec", title: "Real speed in the open field, real screens",
+    notes: [
+      "Long runs, kick returns and screens now play like real ones: nobody runs a track sprint in full pads, so angles, blocks and pursuit decide the big play.",
+      "Ball carriers and the men chasing them reach real NFL game speeds. A runner with a defender on him slows and fights for yards, and with open grass he still pulls away.",
+      "Defenders who read the play well close faster, so smart linebackers and safeties matter more in the open field.",
+      "On a screen the ball hangs, the rush turns around and chases, and your back follows his blockers. It is a good call at the right moment, no longer free yards.",
+      "Jet sweeps and tosses take as long to get outside as real ones, and a fast receiver is worth more on a jet.",
+      "A pick or a fumble can go the whole 100 yards again: plays used to be whistled dead before a man could get there.",
+    ],
+  },
+  {
+    v: "0.2.1530", date: "31 Dec", title: "Gen 2: clubs stop drifting to three safeties, and undrafted rookies earn every place and 2 more",
+    notes: [
+      "In Open development careers, NFL teams hold on to good veterans the way real teams do.",
+      "Teams offer good players past 30 a fair new contract instead of letting them walk.",
+      "Far fewer starters of 30 and older leave for another team.",
+      "Free agents ask for what teams would really pay, so more of them sign in the spring.",
+      "Standard careers play as before.",
+      "A suspension now starts on the day of the first game you miss, so the week before it is still yours.",
+    ],
+  },
+  {
     v: "0.2.1527", date: "31 Dec", title: "Block roster moves while you're suspended",
     notes: [
       "A suspension now keeps you off roster moves, and your staff looks after what can't wait until you're back.",

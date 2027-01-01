@@ -128,6 +128,7 @@ fn what_a_club_holds_its_men_for_decides_who_plays() {
     let side = games::game_side(&w, t).unwrap();
     if let Some(p) = side.team.players.iter().find(|p| p.id == id) {
         assert!((p.impression - pro::held_for(&w, t, him)).abs() < 1e-9);
+        assert_eq!(p.held, pro::held_for(&w, t, him), "every place he is given on the field reads it");
     }
     // A season's snaps later he has the job.
     season(&mut w, him, 0, 900);
@@ -244,4 +245,5 @@ fn a_standard_career_reads_the_job_and_the_years_not_the_draft() {
     let p = side.team.players.iter().find(|p| p.id == id).expect("he dresses");
     let trained = crate::training::impression(&w.people[him].player.train);
     assert!((p.impression - trained - pro::held_for(&w, t, him)).abs() < 1e-9);
+    assert_eq!(p.held, 0.0, "the places behind the starters go by the ratings here");
 }

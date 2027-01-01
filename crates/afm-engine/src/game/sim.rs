@@ -286,6 +286,10 @@ pub(crate) fn blitzer(label: &str) -> bool {
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Agent {
+    /// How hard he pushes off to pick up speed, a share of his sprint's
+    /// (`Sim::open_field`).
+    #[serde(default)]
+    pub push: f64,
     /// 0: the team snapping or kicking, 1: the other team.
     pub side: usize,
     /// Index into that team's players.
@@ -499,6 +503,7 @@ impl Agent {
         // agility points' worth of cut (0.004 a point above 60).
         let cut = gp.cut() + 0.02 * gp.links.share(&[Link::Sudden]);
         Agent {
+            push: 1.0,
             side,
             p,
             id: gp.id,
@@ -608,6 +613,7 @@ impl Agent {
             face: self.face,
             vel_memo: self.vel_memo,
             vmax: self.vmax,
+            push: self.push,
             accel: self.accel,
             tau: self.tau,
             cut: self.cut,
@@ -688,17 +694,18 @@ impl Agent {
         let v = a.vel;
         let speed = a.vel_len();
         let mut want = want;
+        let most = a.vmax * IN_PADS;
         // `want.len()` is the root of this sum. Well under his top speed
         // squared (vmax * vmax is rounded up half an ulp at most, and
         // 0.999_999 takes far more back off) the root is under his top speed
         // too, so the cap below can't act and the root isn't needed (world
         // speed lane).
         let wq = want.x * want.x + want.y * want.y;
-        let slow = a.vmax > 1.0 && wq < a.vmax * a.vmax * 0.999_999;
+        let slow = most > 1.0 && wq < most * most * 0.999_999;
         if !slow {
             let wl = wq.sqrt();
-            if wl > a.vmax {
-                want = want.scale(a.vmax / wl);
+            if wl > most {
+                want = want.scale(most / wl);
             }
         }
         let dv = want - v;
@@ -706,7 +713,7 @@ impl Agent {
         let par = dv.dot(dir);
         let perp = dv - dir.scale(par);
         // Speeding up: the sprint curve (fast early, easing to top speed).
-        let up = ((top - speed).max(0.0) / a.tau).max(a.accel * 0.2) * DT;
+        let up = ((top - speed).max(0.0) / a.tau).max(a.accel * 0.2) * DT * a.push;
         let down = a.brake() * DT;
         let par_c = par.clamp(-down, up);
         let pl = perp.len();
@@ -724,8 +731,8 @@ impl Agent {
         let perp_c = if pl > side { perp.scale(side / pl) } else { perp };
         a.vel = v + dir.scale(par_c) + perp_c;
         let s = a.vel.len();
-        if s > a.vmax {
-            a.vel = a.vel.scale(a.vmax / s);
+        if s > most {
+            a.vel = a.vel.scale(most / s);
         } else {
             // His speed as worked out, for the next look at it.
             a.vel_memo = (a.vel, s);
@@ -739,7 +746,7 @@ impl Agent {
         // braking and turns cutting, by how fast he is going, with the
         // push-off at a third (a plant, a cut, a stop).
         let from = SPRINT_FROM;
-        let fast = (s / a.vmax - from) / (1.0 - from);
+        let fast = (s / most - from) / (1.0 - from);
         if fast > 0.0 {
             a.sprint += DT * fast.min(1.0);
         }
@@ -1286,7 +1293,8 @@ pub const PASSER_SHARE: f64 = 0.45;
 /// An arm tackle the runner breaks: its force against a full hit's.
 pub const ARM_FORCE: f64 = 0.6;
 /// The injuries with nobody touching him (engine gaps item 2): the chance
-/// a second at full speed (from `SPRINT_FROM` of his top speed), and a
+/// a second at full speed (from `SPRINT_FROM` of the most he runs in pads,
+/// `IN_PADS`), and a
 /// yard a second of speed braked or turned at full speed (`Agent::plant`;
 /// a push-off counts `PUSH_OFF` of its gain), for a man of `NC_MOMENTUM`
 /// at his top speed. Sized so they come to about a quarter of game
@@ -1620,6 +1628,10 @@ pub struct Notes {
     /// (`scrimmage::after_reaching`): the tape shows his body control from it.
     #[serde(skip)]
     pub reached: bool,
+    /// The receiver fought a defender for the ball at the catch
+    /// (`scrimmage`, the catch): the tape shows his contested catch from it.
+    #[serde(skip)]
+    pub contested: bool,
     /// The passer felt a rusher near enough to move for
     /// (`scrimmage::pocket_move`): the tape shows his pocket presence from it.
     #[serde(skip)]
@@ -2046,6 +2058,9 @@ pub struct Sim<'a> {
     /// Who tackled in the current fight.
     pub fight: Vec<usize>,
     pub fight_since: f64,
+    /// The man a screen of any kind goes to, who runs behind the men who
+    /// block for him (`convoy_pace`).
+    pub convoy: Option<usize>,
     /// The back on a screen: linemen who leak out block for him before the catch.
     pub screen: Option<usize>,
     /// When the line lets the rush go on it, seconds after the snap.
@@ -2111,6 +2126,10 @@ pub struct Sim<'a> {
     /// A play fake this snap (scheme-fit item 3): the back carrying out the
     /// fake, the runner for every defender still fooled by it.
     pub fake: Option<usize>,
+    /// The back on a toss: he is the runner a defender who has read the run
+    /// goes to from his first step, though he has no ball until he catches
+    /// the pitch.
+    pub toss: Option<usize>,
     /// On a zone read or a triple option (realism audit item 3, 2026-11-27):
     /// the read key, the backside man on the line the blocking leaves alone
     /// for the quarterback to read (`scrimmage::read_key`); whether his plan
@@ -2197,10 +2216,12 @@ const JOINED: f64 = 0.1 - 1e-9;
 /// `WRAP_TIME` seconds, to `WRAP_GRIP` times what it was. It was whole from
 /// the first instant, so a runner was down 0.17 s after he was first hit
 /// where real backs stay up 1.6 to 1.8 s, churn, and gain 2.2 yards more
-/// (0.5 at the tenth percentile; ours 0.0; `run_tracking.json`). Proposed,
-/// not confirmed.
-const WRAP_TIME: f64 = 0.8;
-const WRAP_GRIP: f64 = 1.6;
+/// (0.5 at the tenth percentile; ours 0.0; `run_tracking.json`). At 0.8 s
+/// to 1.6 most tackles took the same time, so four runs in ten that were hit
+/// at the line gained 2 yards; a grip that is on sooner and stays looser
+/// spreads them as real ones spread. Proposed, not confirmed.
+const WRAP_TIME: f64 = 0.3;
+const WRAP_GRIP: f64 = 1.2;
 /// The chance a tick that one man alone loses his grip, for two men even in
 /// it (0.026 before the longer tackle, which gives it more ticks; it keeps
 /// broken tackles where they were). Proposed, not confirmed.
@@ -2209,10 +2230,10 @@ const BREAK_GRIP: f64 = 0.0104;
 /// while a tackle lasted two ticks). Proposed, not confirmed.
 const PILE_TAKES: f64 = 0.2;
 /// A tackled runner falls this many seconds of the pile's way, and the ball
-/// lands up to this many yards ahead of his hips (0.3 and 1.05 while he had
-/// to gain most of his yards after contact in the fall; he makes them on
-/// his feet now). Proposed, not confirmed.
-const FALL_TIME: f64 = 0.2;
+/// lands up to this many yards ahead of his hips (1.05 while he had to gain
+/// most of his yards after contact in the fall; he makes them on his feet
+/// now). Proposed, not confirmed.
+const FALL_TIME: f64 = 0.3;
 const FALL_REACH: f64 = 0.7;
 
 /// A lineman's feet in the pass set (lineman footwork lane, 2026-12-06):
@@ -2314,12 +2335,13 @@ const SHED_RUNNER: f64 = 1.0;
 /// (`scrimmage.rs`, `FIT_BACK`). Sized with the backs' fits so runs gain
 /// what they did: at 3.0 world seed 659's NFL clubs gain 4.44 a carry on
 /// their backs' designed runs with linemen and edges making 36.9% of the
-/// first tackles, at 4.0 4.35 and 37.5% (real 4.36 and 41.1%). Proposed,
-/// not confirmed. 2.5 since first downs (2026-12-31): with the line holding
-/// even (`RUN_EVEN`) twice as many of them are still at the line when the
-/// runner comes, and at 3.0 the best interior men had three times the
-/// tackles for loss they had before.
-const SHED_LINE: f64 = 2.5;
+/// first tackles, at 4.0 4.35 and 37.5% (real 4.36 and 41.1%). 1.6 since
+/// runners pick up speed as real ones do (`PUSH_CARRY`): a slower runner is
+/// beside each blocked man for longer, and with the line holding even
+/// (`RUN_EVEN`, first downs) twice as many of them are still at the line
+/// when he comes. 1.5 with linebackers who come at him (`LB_COMES`): the
+/// line had been ending their runs. Proposed, not confirmed.
+const SHED_LINE: f64 = 1.5;
 /// Where a run block starts, w (minor bug 253; -0.4 before): the blocker
 /// further ahead, so a lineman who makes the stop does it 2.3 yards on
 /// (real 2.5; 2.0 before). On the NFL test rosters with the force fit
@@ -2461,7 +2483,7 @@ const SPACE_BLOCK_GAP: f64 = 3.0;
 /// went on to 20 11% of the time (real 21.8%, nflverse 2024). Alone, at 55%
 /// of his top speed, yards after the catch rose half a yard (real stays):
 /// sized with the deep backs' fits (`scrimmage.rs`, `deep_fit`),
-/// `SQUARE_UP` and `CARRY_PACE` so runs and the catch land together
+/// `SQUARE_UP` and the carrier's pace so runs and the catch land together
 /// (proposed, not confirmed).
 const SHUFFLE: f64 = 0.65;
 const SHUFFLE_FEET: f64 = 0.01;
@@ -2515,13 +2537,81 @@ const REACT_MAX: f64 = 0.5;
 /// one more to read between two.
 const WAYS: usize = 7;
 
-/// The ball carrier's pace, a share of his top speed: one arm on the ball
-/// costs a sprinter 1-2% (Barr et al. 2015, international rugby players
-/// over 40 m). It was 0.95, so linebackers, who run about 2.5% under the
-/// typical back without a ball, ran backs down from behind: they ended
-/// 16.5% of NFL backs' 20+ runs, 12.2% with lane SF9b's open field and
-/// this pace (real 7.2%, nflverse 2024; proposed, not confirmed).
-const CARRY_PACE: f64 = 0.985;
+/// The seconds after which a play that still goes on is blown dead: longer
+/// than any real one, so only one that hangs meets it. It was 14 from the snap
+/// and 12 from a kick's catch, sized on men at a sprint: an interception in the
+/// end zone, 3.5 seconds in, was whistled down before it could go the length
+/// of the field (NFL picks thrown from the 10 or closer went back for a
+/// touchdown 1.3% of the time, real 9%, nflverse 2021-25).
+pub(super) const LONGEST_PLAY: f64 = 20.0;
+
+/// The most of his forty's top speed a man reaches in a game: in pads, on
+/// grass, with the ball under his arm or a man to watch. Men drafted 2023 to
+/// 2025 reach 0.92 of their own tracked forty's top speed on their fastest
+/// play of all (backs, corners and receivers alike), and 0.88 on the middle
+/// of their five fastest; the game's forty tops out 3.5% under the tracked
+/// one, so 0.94 of it. Runners used to reach 0.985 and everybody else all of
+/// it: NFL runs of 40 yards and more topped out at 10.3 yards a second (real
+/// 9.8). `data/real-world/carry_speed.json`; the open-field speed lane,
+/// 2026-12-30, with every `PUSH_*`; proposed, not confirmed.
+pub(super) const IN_PADS: f64 = 0.94;
+
+/// How hard men push off to pick up speed once a man has the ball in the
+/// open field, a share of their sprint's (`Sim::open_field`). Everybody
+/// picked it up as off a forty's start: in half a second a runner with
+/// nobody within 8 yards gained 1.7 at 5 to 6 yards a second (real 0.4), one
+/// with a man on him 0.4 (real 1.0 lost), a man chasing him 1.6 to 1.9 (real
+/// none). Real runners set up blocks, cut and look, and the men after them
+/// come under control. The runner's: with a defender within `PUSH_NEAR`
+/// yards, and with none within `PUSH_ROOM`. With 0.65 there an NFL receiver
+/// caught with 7 yards of room gained 8.0 after it (real 10.0); once screens
+/// stopped giving yards away NFL teams were 1.3 points a game short for it. A
+/// run of 40 yards still tops out at 9.9 yards a second (real 9.8).
+const PUSH_CARRY: (f64, f64) = (0.3, 0.8);
+/// The man a screen was thrown to, with nobody near him: he waits for his
+/// blockers and picks his way, so he picks up speed slower than a receiver
+/// caught alone, whom `PUSH_CARRY` is sized on. At 0.8 an NFL back ran 6.4
+/// yards a second one second after the catch (real 4.8) and 7.1 after two
+/// (4.9), a receiver 6.3 and 7.6 (4.8 and 4.3;
+/// `data/real-world/screen_timing.json`), and an FBS tight end's screen off a
+/// play fake went for 20 or more too often. At 0.6 one still gained 8.2 yards
+/// over eight leagues, 8.0 now. Slower the speeds come nearer still, but at
+/// 0.35 NFL backs gain a yard too little. 2026-12-31; proposed, not confirmed.
+const PUSH_SCREEN: f64 = 0.5;
+const PUSH_NEAR: f64 = 2.0;
+const PUSH_ROOM: f64 = 8.0;
+/// A kick returner's: the wall opens his lane, so he hits it harder.
+const PUSH_RETURN: f64 = 0.8;
+/// A blocker's on his way to a man.
+const PUSH_BLOCK: f64 = 0.8;
+/// A defender's behind the runner. The real middle man there gains nothing,
+/// but he has mostly given up; the ones who still can catch him decide runs
+/// of 40 yards.
+const PUSH_CHASE: f64 = 0.5;
+/// A defender's in front of him, at a 60 in his read (half Play Recognition,
+/// half Pursuit, as `REACT` reads it), and a point of it: he goes to the ball
+/// once he knows where it goes. The NFL's starter reads about 81, an FBS one
+/// 60, a high schooler 36.
+const PUSH_MEET: f64 = 0.45;
+const PUSH_MEET_READ: f64 = 0.003;
+/// How much of that push a defender in front of him keeps by how far off he
+/// is: he comes under control near the runner and hard from far off. A real
+/// one at 5 to 6 yards a second loses 0.6 to 0.9 in half a second 3 to 5 yards
+/// off and 0.1 to 0.2 at 12 to 20. One push at every distance let every screen
+/// gain half a yard more, since nobody came up on it. Between `PUSH_UNDER_AT`
+/// yards; never more than a whole sprint's.
+const PUSH_UNDER: (f64, f64) = (0.55, 2.0);
+const PUSH_UNDER_AT: (f64, f64) = (4.0, 14.0);
+/// A kick's cover men: in front of the returner, running down their lanes,
+/// and behind him.
+const PUSH_COVER: (f64, f64) = (0.85, 0.6);
+/// The tackler's miss before anything about the two men and the angle, on
+/// the logit, on a scrimmage down and on a kick. Proposed, not confirmed.
+const MISS: (f64, f64) = (-3.0, -2.9);
+/// Both men's momentum to the hit's force: 0.5 before runners and tacklers
+/// came at real speeds, a little more now, so the typical hit weighs what
+/// `hit_scale`, `FUMBLE_FORCE` and the injuries were sized on.
+const HIT_FORCE: f64 = 0.53;
 
 /// How fast a man runs at a runner who is still behind him, a share of his
 /// top speed: he can be cut back on, so he comes under control. He came flat
@@ -2703,6 +2793,20 @@ const LB_SLIP: f64 = 0.25;
 /// nothing or less (real 22%; `data/real-world/screens.json`). Proposed, not
 /// confirmed.
 const CONVOY_SLIP: f64 = 0.35;
+/// Running behind the convoy of a screen (`convoy_pace`; 2026-12-31,
+/// proposed, not confirmed): the yards to a free man at which he stops
+/// waiting and goes; how near his man a blocker has to be to be worth
+/// waiting for; how fast the runner closes a gap to the blocker, in yards a
+/// second a yard past the first 1.5; and the slowest he goes.
+const CONVOY_GO: f64 = 5.0;
+const CONVOY_WORK: f64 = 3.0;
+const CONVOY_CLOSE: f64 = 4.0;
+const CONVOY_LEAST: f64 = 2.5;
+/// Yards to the side of a blocked rusher that a thrown or caught ball has to
+/// be for him to work off the block and go to it, as he does for one that
+/// went past him (proposed, not confirmed). A screen goes past nobody, so
+/// he stayed on his block to the whistle.
+const BALL_BESIDE: f64 = 2.0;
 /// A block in space lands by the man's path (the block in space lane,
 /// 2026-12-11, `lands_block`): the yards his path passes from the blocker,
 /// after the blocker's shuffle, from a set block's whiff to an open one's
@@ -2794,7 +2898,7 @@ const FRESH_CATCH_FUMBLE: f64 = 2.6;
 /// miss is this many points short. Proposed, not confirmed.
 const FRESH_CATCH_MOVE: f64 = 20.0;
 /// How far a defender reaches for a man who caught the ball less than
-/// `FRESH_CATCH` ago: (arm's length, seconds of his closing speed he covers
+/// `CATCH_LOOSE` ago: (arm's length, seconds of his closing speed he covers
 /// as he reaches), in yards. He was covering or playing the ball, with no
 /// runner lined up to lunge or dive at, so he has to get to him: real
 /// tacklers first touch a receiver at 0.85 yards, nine in ten inside 1.35
@@ -2803,23 +2907,23 @@ const FRESH_CATCH_MOVE: f64 = 20.0;
 /// held 2.5 times as fast that soon (`FRESH_CATCH_DOWN`, gone): with his man
 /// 1.25 to 1.75 yards away a receiver was down at once, real a second later
 /// (`catch_check`; a real catch that was no screen gained 4.5 yards after
-/// it, the engine's 3.7). Proposed, not confirmed.
-const CATCH_GRAB: (f64, f64) = (1.1, 0.25);
+/// it, the engine's 3.7). (1.1, 0.25) before men picked up speed as real ones
+/// do (`Sim::open_field`): the receiver gets away from him more slowly now,
+/// so the same reach caught him too often. Proposed, not confirmed.
+const CATCH_GRAB: (f64, f64) = (1.0, 0.12);
+/// How long after a catch that holds, in seconds: `FRESH_CATCH` until the
+/// receiver, too, took longer to be a runner at speed (an NFL catch that was
+/// no screen gained 4.2 yards after it, real 4.5). Proposed, not confirmed.
+const CATCH_LOOSE: f64 = 0.7;
 
-/// A man who has just caught the ball tucks it, turns and finds his feet
-/// before he runs (the completions lane, 2026-12-29): his push is `TUCK_PUSH`
-/// of a runner's as he has it and all of it `TUCK_TIME` seconds later. Real
-/// receivers run at 4.5 to 5 yards a second for the whole first second after a
-/// catch, however open they are (`data/real-world/ball_flight.json`); here they
-/// were at 7 by the end of it. Proposed, not confirmed.
-const TUCK_TIME: f64 = 1.0;
-const TUCK_PUSH: f64 = 0.4;
 /// Taken down in the first `UPFIELD_TIME` seconds after a catch he isn't
 /// going forward yet, so he doesn't fall forward: from nothing as he catches it
 /// to a runner's whole fall. A receiver hit at the catch fell on for 2 to 4
 /// yards: with a man within 0.75 yards he gained 3.1 after the catch, real
-/// 1.5. Proposed, not confirmed.
-const UPFIELD_TIME: f64 = 0.6;
+/// 1.5. 0.6 while the men on him came at a sprint: with real speeds he lost
+/// too much of it (4.2 yards after a catch that was no screen, real 4.5).
+/// Proposed, not confirmed.
+const UPFIELD_TIME: f64 = 0.2;
 
 /// The loose ball (engine gaps item 4), fitted on the NFL's real fumbles
 /// (nflverse 2021-25: the defense recovers 45%, advances 28% of its
@@ -3341,6 +3445,7 @@ impl<'a> Sim<'a> {
     /// behind (a beaten man's recovery and pursuit). Everywhere else he
     /// runs at his own top speed.
     pub fn link_speeds(&mut self) {
+        self.open_field();
         let carrier = self.carrier();
         let goal = self.goal;
         let los = self.los;
@@ -3369,6 +3474,61 @@ impl<'a> Sim<'a> {
             };
             let vm = a.vmax0 * if on { 1.0 + a.burner } else { 1.0 };
             self.agents[i].vmax = vm;
+        }
+    }
+
+    /// Once a man has the ball in the open field nobody runs a forty: how
+    /// hard each man pushes off to pick up speed, a share of his sprint's
+    /// (`PUSH_*`). Behind the line, in a block and with nobody running with
+    /// the ball everybody pushes off whole. The man with the ball holds back
+    /// for the nearest man who can get to him: one who is being blocked
+    /// can't (counting him, a runner behind a line that holds its ground
+    /// never picked up speed through it, and a carry gained 4.3 yards).
+    fn open_field(&mut self) {
+        let kick = self.agents.first().is_some_and(|a| a.label == "KR");
+        let runner = self.carrier().filter(|&c| {
+            let a = &self.agents[c];
+            !matches!(a.job, Job::Passer)
+                && (kick || self.caught > 0.0 || a.side == 1 || (a.pos.x - self.los) * self.goal > 0.0)
+        });
+        let Some(c) = runner else {
+            self.agents.iter_mut().for_each(|a| a.push = 1.0);
+            return;
+        };
+        let (at, side) = (self.agents[c].pos, self.agents[c].side);
+        let goal = if side == 0 { self.goal } else { -self.goal };
+        let near = self
+            .agents
+            .iter()
+            .filter(|a| a.side != side && a.engaged.is_none() && a.up(self.t))
+            .map(|a| a.pos.dist(at))
+            .fold(f64::INFINITY, f64::min);
+        let room = clamp((near - PUSH_NEAR) / (PUSH_ROOM - PUSH_NEAR), 0.0, 1.0);
+        let screen = self.convoy == Some(c) && self.caught > 0.0;
+        let (close, free) = match (kick, screen) {
+            (true, _) => (PUSH_RETURN, PUSH_RETURN),
+            (_, true) => (PUSH_CARRY.0, PUSH_SCREEN),
+            _ => PUSH_CARRY,
+        };
+        for i in 0..self.agents.len() {
+            let a = &self.agents[i];
+            let push = if i == c {
+                close + (free - close) * room
+            } else if a.engaged.is_some() {
+                1.0
+            } else if a.side == side {
+                PUSH_BLOCK
+            } else if (a.pos.x - at.x) * goal <= 0.0 {
+                if kick { PUSH_COVER.1 } else { PUSH_CHASE }
+            } else if kick {
+                PUSH_COVER.0
+            } else {
+                let read = 0.5 * a.eye() + 0.5 * a.a(Attr::Pursuit);
+                let far = clamp((a.pos.dist(at) - PUSH_UNDER_AT.0) / (PUSH_UNDER_AT.1 - PUSH_UNDER_AT.0), 0.0, 1.0);
+                let hard = PUSH_UNDER.0 + (PUSH_UNDER.1 - PUSH_UNDER.0) * far;
+                (clamp(PUSH_MEET + PUSH_MEET_READ * (read - 60.0), 0.2, 0.7) * hard).min(1.0)
+            };
+            self.agents[i].push = push;
         }
     }
 
@@ -4498,11 +4658,12 @@ impl<'a> Sim<'a> {
             // 2023-24) and holding was still called after the throw.
             let past = match (e.pass, &self.ball) {
                 (true, _) if qb.is_some() => None,
-                (true, Ball::Air { to, .. }) => Some(to.x),
-                _ => carrier.map(|c| self.agents[c].pos.x),
+                (true, Ball::Air { to, .. }) => Some(*to),
+                _ => carrier.map(|c| self.agents[c].pos),
             };
-            if let Some(x) = past
-                && (x - self.agents[d].pos.x) * self.goal > 1.5
+            if let Some(at) = past
+                && ((at.x - self.agents[d].pos.x) * self.goal > 1.5
+                    || e.pass && (at.y - self.agents[d].pos.y).abs() > BALL_BESIDE)
                 && {
                     let motor = self.motor(d);
                     self.rng.chance(
@@ -5252,23 +5413,52 @@ impl<'a> Sim<'a> {
             }
         }
         let dir = best.1.map_or(v2(goal, 0.0), dir_of);
-        // With the ball in one arm he runs a little under his top speed
-        // (`CARRY_PACE`).
-        let pace =
-            if pressing { speed.min(self.agents[c].vmax * CARRY_PACE) } else { self.agents[c].vmax * CARRY_PACE };
-        let going = self.since_catch(TUCK_TIME);
-        if going < 1.0 {
-            let a = &mut self.agents[c];
-            let v = a.vel.len();
-            let push = TUCK_PUSH + (1.0 - TUCK_PUSH) * going;
-            a.steer_at(dir.scale(pace), v + (a.vmax - v).max(0.0) * push);
-        } else {
-            self.steer(c, dir.scale(pace));
-        }
+        let top = self.agents[c].vmax * IN_PADS;
+        let top = if self.convoy == Some(c) && self.caught > 0.0 { self.convoy_pace(c, dir, top) } else { top };
+        self.steer(c, dir.scale(if pressing { speed.min(top) } else { top }));
         let x = self.agents[c].pos.x;
         if (x - self.progress) * goal > 0.0 {
             self.progress = x;
         }
+    }
+
+    /// The pace the man a screen went to runs at along `dir`: behind a
+    /// blocker who has a free man to block he waits for the block and runs
+    /// off it, until somebody free is on him (`CONVOY_*`). He ran at his top
+    /// speed whoever was in front of him, past his own blockers: 7 yards a
+    /// second two seconds after the catch, real 5 to 6
+    /// (`data/real-world/screen_timing.json`).
+    fn convoy_pace(&self, c: usize, dir: V2, top: f64) -> f64 {
+        let me = &self.agents[c];
+        let free = |d: &Agent| d.side != me.side && d.engaged.is_none() && d.up(self.t);
+        if self.agents.iter().any(|d| free(d) && d.pos.dist(me.pos) < CONVOY_GO) {
+            return top;
+        }
+        let mut pace = top;
+        for b in self.agents.iter() {
+            if b.side != me.side || b.id == me.id || b.engaged.is_some() || !b.up(self.t) {
+                continue;
+            }
+            if !matches!(b.job, Job::Escort | Job::RunBlock { .. }) {
+                continue;
+            }
+            let rel = b.pos - me.pos;
+            let ahead = rel.dot(dir);
+            if !(-1.5..7.0).contains(&ahead) || (rel - dir.scale(ahead)).len() > 5.0 {
+                continue;
+            }
+            // Somebody there for him to block.
+            let work = self.agents.iter().any(|d| {
+                free(d) && {
+                    let to = d.pos - b.pos;
+                    to.len() < CONVOY_WORK && to.dot(dir) > -1.0 && b.pos.dist(d.pos) < me.pos.dist(d.pos)
+                }
+            });
+            if work {
+                pace = pace.min((b.vel.dot(dir).max(0.0) + CONVOY_CLOSE * (ahead - 1.5)).max(CONVOY_LEAST));
+            }
+        }
+        pace
     }
 
     /// Keeps the way the man with the ball is running, a tick at a time. A
@@ -5387,7 +5577,12 @@ impl<'a> Sim<'a> {
         // a cut leaves him on the old angle until he has seen it (`REACT`).
         let cv = self.sees_way(i, c);
         let rel = cp - a.pos;
-        let s = a.vmax.max(1.0);
+        // The pace he runs it at over the next second from the speed he has:
+        // he used to be read at his top speed from a stand, so he aimed too
+        // short of where the runner would be.
+        let top = a.vmax * if (a.pos.x - cp.x) * self.goal > 0.0 { PURSUE_PACE } else { IN_PADS };
+        let v = a.vel.len().min(top);
+        let s = (v + (top - v) * (1.0 - (-a.push / a.tau).same_exp())).max(1.0);
         let (qa, qb, qc) = (cv.dot(cv) - s * s, 2.0 * rel.dot(cv), rel.dot(rel));
         let disc = qb * qb - 4.0 * qa * qc;
         let meet = if qa.abs() > 1e-6 && disc >= 0.0 {
@@ -5461,7 +5656,7 @@ impl<'a> Sim<'a> {
         // In space (past the line, no bodies around) a free man can dive.
         let in_space = (c_pos.x - self.los) * self.goal > 3.0;
         // He has only just caught it: nobody has him lined up yet.
-        let fresh = t - self.caught < FRESH_CATCH;
+        let fresh = t - self.caught < CATCH_LOOSE;
         // Arm's length standing; a free man can lunge or dive a bit farther
         // at a worse chance (see first_hit).
         let mut new_tacklers = Vec::new();
@@ -5682,7 +5877,8 @@ impl<'a> Sim<'a> {
         // ball misses more often, a sure tackler less. Scaled straight on
         // the miss chance, so the league average stays where it was.
         let style = (1.0 + 0.7 * self.lean(i, Tend::BigHit) + 0.25 * self.lean(i, Tend::Strip)).max(0.2);
-        let logit = -3.0 + (evade - tackle) / 50.0 + angle + fast + space + arm + dive;
+        let miss = if self.agents[0].label == "KR" { MISS.1 } else { MISS.0 };
+        let logit = miss + (evade - tackle) / 50.0 + angle + fast + space + arm + dive;
         let p_miss = (style / (1.0 + (-logit).same_exp())).min(0.95);
         if TRACE.load(std::sync::atomic::Ordering::Relaxed) {
             println!(
@@ -5822,7 +6018,7 @@ impl<'a> Sim<'a> {
     pub fn hit_force(&self, i: usize, c: usize, share: f64) -> f64 {
         let (r, d) = (&self.agents[c], &self.agents[i]);
         (r.mass * r.vel.len() + d.mass * d.vel.len())
-            * 0.5
+            * HIT_FORCE
             * (1.0 + 0.2 * share * self.lean(i, Tend::BigHit))
             * (1.0 + FIRE_HIT * d.power)
     }

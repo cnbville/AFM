@@ -552,8 +552,8 @@ pub struct SeatTraining {
     /// player's concussions (`world::career_end`).
     #[serde(default)]
     pub ends: crate::world::career_end::CareerEnds,
-    /// The day `healing` last let go of parts long since sound. Working
-    /// memory only, never saved.
+    /// The week `healing` last let go of parts long since sound, by its first
+    /// day. Working memory only, never saved.
     #[serde(skip)]
     pub healing_swept: Date,
     pub notes: Vec<Note>,
@@ -1041,10 +1041,13 @@ impl SeatTraining {
         if back >= e.back {
             *e = now;
         }
-        // Parts long since sound are let go, once a week at most.
-        if on.days_to(self.healing_swept) <= -7 {
-            self.healing.retain(|_, h| h.back.add(HEALING_KEEP) > on);
-            self.healing_swept = on;
+        // Parts long since sound are let go once a week, at its first injury,
+        // as the week began: a world read from its file sweeps this week
+        // again and finds what the one that never stopped has.
+        let week = Date(on.0 - on.0.rem_euclid(7));
+        if week > self.healing_swept {
+            self.healing.retain(|_, h| h.back.add(HEALING_KEEP) > week);
+            self.healing_swept = week;
         }
     }
 

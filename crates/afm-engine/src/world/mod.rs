@@ -105,6 +105,7 @@ pub mod news;
 pub(crate) mod nfl_year;
 pub mod nil_bid;
 pub mod norms;
+pub mod open_past;
 pub mod option_staff;
 pub mod prizes;
 pub mod room_read;
@@ -261,6 +262,11 @@ pub struct WorldOptions {
     /// in Open development careers (`grade::start`), off everywhere else.
     #[serde(default)]
     pub observed_draft: bool,
+    /// The world's past is played on Open development from its first boy
+    /// on, and so is every career from it (`open_past`). Off in every world
+    /// built before 2026-12-31.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub open_history: bool,
 }
 
 impl WorldOptions {
@@ -288,6 +294,7 @@ impl Default for WorldOptions {
             results: crate::results::Mode::default(),
             favors: false,
             observed_draft: false,
+            open_history: false,
         }
     }
 }
@@ -1168,6 +1175,10 @@ pub struct World {
     /// Empty, and not in the file, unless the observed draft is on.
     #[serde(default, skip_serializing_if = "grade::Store::is_empty")]
     pub(crate) draft_film: grade::Store,
+    /// What the open weeks of a world with an open past keep before a career
+    /// (`open_past`). Empty, and not in the file, everywhere else.
+    #[serde(default, skip_serializing_if = "open_past::OpenPast::is_empty")]
+    pub(crate) open_past: open_past::OpenPast,
     /// The version of the recruiting footprints, the states' talent and
     /// their share of the boys ([`MIX_REV`]): an older file brings them up to
     /// date when it loads.
@@ -1947,6 +1958,7 @@ impl World {
         {
             eprintln!("tallies: kept in memory ({e})");
         }
+        open_past::begin(&mut w);
         // Older high school classes already in school when the clock starts.
         for age in [17, 16, 15] {
             w.add_class_aged(age);
@@ -2177,6 +2189,7 @@ impl World {
             marks: Default::default(),
             tallies: tally::Tallies::new(),
             draft_film: Default::default(),
+            open_past: Default::default(),
             mix_rev: MIX_REV,
             frame_rev: FRAME_REV,
             train_rev: TRAIN_REV,
@@ -2683,6 +2696,9 @@ impl World {
     /// and a skill project of the years before ends, so it takes none of his
     /// coaches' time.
     pub fn start_open_development(&mut self) {
+        if open_past::hand_over(self) {
+            return;
+        }
         let (usual, fire) = (crate::training::hours::usual(self), crate::training::hours::usual_fire(self));
         let rooms = crate::training::hours::spots(self, usual).1;
         let Some(career) = &mut self.career else { return };
