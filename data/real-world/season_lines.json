@@ -1,0 +1,1239 @@
+{
+ "source": "nflverse stats_player 2006-2025, rosters, players, Wikipedia's Pro Bowl pages; ESPN college boxes and cfbfastR rosters 2014-2025; written by scripts/season_lines.py",
+ "NFL, 2013 to 2025": {
+  "share by year, Att": {
+   "1": 9.7,
+   "2": 11.9,
+   "3": 8.8,
+   "4": 8.3,
+   "5": 7.6,
+   "6": 7.7,
+   "7": 6.9,
+   "8": 5.2,
+   "9": 4.4,
+   "10": 5.2,
+   "11": 24.2
+  },
+  "share by year, Rush": {
+   "1": 15.2,
+   "2": 16.3,
+   "3": 14.8,
+   "4": 12.7,
+   "5": 10.5,
+   "6": 9.3,
+   "7": 7.0,
+   "8": 4.9,
+   "9": 3.4,
+   "10": 1.9,
+   "11": 4.1
+  },
+  "share by year, RecYds": {
+   "1": 11.8,
+   "2": 14.9,
+   "3": 14.4,
+   "4": 12.9,
+   "5": 11.3,
+   "6": 9.6,
+   "7": 7.5,
+   "8": 5.8,
+   "9": 4.2,
+   "10": 2.7,
+   "11": 5.0
+  },
+  "share by year, Tackles": {
+   "1": 11.2,
+   "2": 14.0,
+   "3": 13.7,
+   "4": 13.1,
+   "5": 11.8,
+   "6": 10.1,
+   "7": 8.3,
+   "8": 6.3,
+   "9": 4.2,
+   "10": 2.8,
+   "11": 4.5
+  },
+  "share by year, Sacks": {
+   "1": 8.5,
+   "2": 11.7,
+   "3": 13.0,
+   "4": 13.0,
+   "5": 12.1,
+   "6": 10.1,
+   "7": 8.7,
+   "8": 7.5,
+   "9": 5.1,
+   "10": 3.8,
+   "11": 6.5
+  },
+  "share by year, Ints": {
+   "1": 9.9,
+   "2": 13.9,
+   "3": 13.5,
+   "4": 13.6,
+   "5": 12.0,
+   "6": 10.7,
+   "7": 8.6,
+   "8": 6.1,
+   "9": 4.7,
+   "10": 2.6,
+   "11": 4.4
+  },
+  "share by year, FgAtt": {
+   "1": 11.0,
+   "2": 10.1,
+   "3": 9.2,
+   "4": 7.9,
+   "5": 7.2,
+   "6": 6.5,
+   "7": 7.2,
+   "8": 6.2,
+   "9": 6.7,
+   "10": 5.4,
+   "11": 22.7
+  },
+  "share by year, Punts": {
+   "1": 13.1,
+   "2": 12.6,
+   "3": 11.1,
+   "4": 9.1,
+   "5": 8.4,
+   "6": 8.3,
+   "7": 6.8,
+   "8": 5.9,
+   "9": 4.7,
+   "10": 4.0,
+   "11": 16.0
+  },
+  "share by age, K": {
+   "22-": 2.8,
+   "23-25": 22.2,
+   "26-29": 31.7,
+   "30-34": 28.0,
+   "35-39": 10.7,
+   "40+": 4.6
+  },
+  "share by age, P": {
+   "22-": 1.8,
+   "23-25": 28.4,
+   "26-29": 37.2,
+   "30-34": 22.0,
+   "35-39": 9.6,
+   "40+": 1.1
+  },
+  "yards a throw": {
+   "men a season": 35.2,
+   "mean": 7.2,
+   "spread": 0.72,
+   "the same next year": 0.31,
+   "year 1 to 2": 0.36,
+   "year 2 to 3": -0.11,
+   "year 3 to 4": -0.23,
+   "year 4 to 5": 0.17,
+   "year 5 to 6": -0.08,
+   "year 6 to 7": 0.13
+  },
+  "completions in 100": {
+   "men a season": 35.2,
+   "mean": 63.89,
+   "spread": 3.73,
+   "the same next year": 0.44,
+   "year 1 to 2": 1.53,
+   "year 2 to 3": 1.19,
+   "year 3 to 4": -0.4,
+   "year 4 to 5": 0.35,
+   "year 5 to 6": 0.75,
+   "year 6 to 7": 0.92
+  },
+  "touchdowns in 100 throws": {
+   "men a season": 35.2,
+   "mean": 4.51,
+   "spread": 1.37,
+   "the same next year": 0.27,
+   "year 1 to 2": 0.67,
+   "year 2 to 3": -0.68,
+   "year 3 to 4": -0.26,
+   "year 4 to 5": 0.05,
+   "year 5 to 6": 0.3,
+   "year 6 to 7": 0.73
+  },
+  "picks in 100 throws": {
+   "men a season": 35.2,
+   "mean": 2.32,
+   "spread": 0.88,
+   "the same next year": 0.16,
+   "year 1 to 2": -0.05,
+   "year 2 to 3": -0.05,
+   "year 3 to 4": 0.2,
+   "year 4 to 5": -0.07,
+   "year 5 to 6": -0.09,
+   "year 6 to 7": 0.03
+  },
+  "sacks in 100 dropbacks": {
+   "men a season": 35.8,
+   "mean": 6.52,
+   "spread": 2.16,
+   "the same next year": 0.47,
+   "year 1 to 2": -0.76,
+   "year 2 to 3": -0.33,
+   "year 3 to 4": -0.0,
+   "year 4 to 5": 0.75,
+   "year 5 to 6": -0.06,
+   "year 6 to 7": -0.31
+  },
+  "EPA a dropback": {
+   "men a season": 35.8,
+   "mean": 0.04,
+   "spread": 0.11,
+   "the same next year": 0.36,
+   "year 1 to 2": 0.05,
+   "year 2 to 3": -0.02,
+   "year 3 to 4": -0.01,
+   "year 4 to 5": -0.01,
+   "year 5 to 6": 0.02,
+   "year 6 to 7": 0.02
+  },
+  "yards a carry": {
+   "men a season": 53.4,
+   "mean": 4.26,
+   "spread": 0.63,
+   "the same next year": 0.22,
+   "year 1 to 2": -0.36,
+   "year 2 to 3": -0.06,
+   "year 3 to 4": -0.06,
+   "year 4 to 5": -0.37,
+   "year 5 to 6": -0.1,
+   "year 6 to 7": -0.07
+  },
+  "yards a catch, WR": {
+   "men a season": 86.3,
+   "mean": 12.91,
+   "spread": 2.32,
+   "the same next year": 0.45,
+   "year 1 to 2": -0.21,
+   "year 2 to 3": 0.03,
+   "year 3 to 4": -0.55,
+   "year 4 to 5": 0.04,
+   "year 5 to 6": -0.46,
+   "year 6 to 7": -0.12
+  },
+  "yards a target, WR": {
+   "men a season": 85.1,
+   "mean": 8.01,
+   "spread": 1.44,
+   "the same next year": 0.24,
+   "year 1 to 2": -0.03,
+   "year 2 to 3": -0.09,
+   "year 3 to 4": -0.06,
+   "year 4 to 5": -0.07,
+   "year 5 to 6": -0.42,
+   "year 6 to 7": -0.13
+  },
+  "yards a game, WR": {
+   "men a season": 133.3,
+   "mean": 37.71,
+   "spread": 24.39,
+   "the same next year": 0.76,
+   "year 1 to 2": 7.29,
+   "year 2 to 3": 1.92,
+   "year 3 to 4": 1.62,
+   "year 4 to 5": 1.59,
+   "year 5 to 6": -3.55,
+   "year 6 to 7": -3.75
+  },
+  "yards a game, TE": {
+   "men a season": 63.8,
+   "mean": 26.37,
+   "spread": 17.13,
+   "the same next year": 0.74,
+   "year 1 to 2": 6.69,
+   "year 2 to 3": 2.86,
+   "year 3 to 4": 0.75,
+   "year 4 to 5": -2.5,
+   "year 5 to 6": 0.25,
+   "year 6 to 7": -0.07
+  },
+  "yards a game, RB": {
+   "men a season": 91.2,
+   "mean": 33.13,
+   "spread": 26.19,
+   "the same next year": 0.77,
+   "year 1 to 2": 2.95,
+   "year 2 to 3": -2.03,
+   "year 3 to 4": -2.13,
+   "year 4 to 5": -2.57,
+   "year 5 to 6": -1.51,
+   "year 6 to 7": -6.27
+  },
+  "sacks a game, line": {
+   "men a season": 160.2,
+   "mean": 0.26,
+   "spread": 0.21,
+   "the same next year": 0.54,
+   "year 1 to 2": 0.05,
+   "year 2 to 3": 0.02,
+   "year 3 to 4": 0.01,
+   "year 4 to 5": 0.02,
+   "year 5 to 6": -0.01,
+   "year 6 to 7": -0.01
+  },
+  "tackles a game, LB": {
+   "men a season": 155.7,
+   "mean": 4.55,
+   "spread": 2.36,
+   "the same next year": 0.73,
+   "year 1 to 2": 0.95,
+   "year 2 to 3": 0.11,
+   "year 3 to 4": 0.17,
+   "year 4 to 5": 0.47,
+   "year 5 to 6": 0.01,
+   "year 6 to 7": -0.24
+  },
+  "tackles a game, DB": {
+   "men a season": 159.7,
+   "mean": 4.48,
+   "spread": 1.16,
+   "the same next year": 0.54,
+   "year 1 to 2": 0.22,
+   "year 2 to 3": 0.15,
+   "year 3 to 4": 0.09,
+   "year 4 to 5": -0.16,
+   "year 5 to 6": -0.0,
+   "year 6 to 7": -0.07
+  },
+  "picks a game, DB": {
+   "men a season": 139.7,
+   "mean": 0.15,
+   "spread": 0.09,
+   "the same next year": 0.2,
+   "year 1 to 2": 0.0,
+   "year 2 to 3": 0.0,
+   "year 3 to 4": -0.02,
+   "year 4 to 5": 0.0,
+   "year 5 to 6": -0.0,
+   "year 6 to 7": -0.02
+  },
+  "field goals in 100": {
+   "men a season": 32.2,
+   "mean": 84.71,
+   "spread": 7.23,
+   "the same next year": -0.02,
+   "year 1 to 2": -0.38,
+   "year 2 to 3": 0.25,
+   "year 3 to 4": -0.88,
+   "year 4 to 5": 0.38,
+   "year 5 to 6": 1.69,
+   "year 6 to 7": -2.78
+  },
+  "leaders, PassYds": {
+   "the best": 4996.9,
+   "the tenth": 4007.5,
+   "back in the ten, in 100": 54.2,
+   "mean year": 8.8
+  },
+  "leaders, RushYds": {
+   "the best": 1649.6,
+   "the tenth": 1048.0,
+   "back in the ten, in 100": 34.2,
+   "mean year": 4.4
+  },
+  "leaders, RecYds": {
+   "the best": 1706.8,
+   "the tenth": 1202.1,
+   "back in the ten, in 100": 30.8,
+   "mean year": 4.9
+  },
+  "leaders, Sacks": {
+   "the best": 19.0,
+   "the tenth": 11.7,
+   "back in the ten, in 100": 27.5,
+   "mean year": 5.8
+  },
+  "leaders, Ints": {
+   "the best": 7.9,
+   "the tenth": 4.5,
+   "back in the ten, in 100": 15.8,
+   "mean year": 5.8
+  }
+ },
+ "NFL, 2006 to 2015": {
+  "share by year, Att": {
+   "1": 8.5,
+   "2": 9.8,
+   "3": 8.8,
+   "4": 10.1,
+   "5": 8.3,
+   "6": 8.3,
+   "7": 7.1,
+   "8": 6.2,
+   "9": 6.3,
+   "10": 6.6,
+   "11": 20.2
+  },
+  "share by year, Rush": {
+   "1": 13.5,
+   "2": 14.9,
+   "3": 13.5,
+   "4": 12.7,
+   "5": 11.0,
+   "6": 10.3,
+   "7": 7.8,
+   "8": 5.6,
+   "9": 3.9,
+   "10": 3.1,
+   "11": 3.7
+  },
+  "share by year, RecYds": {
+   "1": 10.1,
+   "2": 14.4,
+   "3": 13.7,
+   "4": 12.6,
+   "5": 11.0,
+   "6": 9.6,
+   "7": 7.6,
+   "8": 6.0,
+   "9": 4.4,
+   "10": 3.5,
+   "11": 7.2
+  },
+  "share by year, Tackles": {
+   "1": 10.3,
+   "2": 13.6,
+   "3": 13.4,
+   "4": 12.7,
+   "5": 10.9,
+   "6": 9.7,
+   "7": 8.1,
+   "8": 6.3,
+   "9": 5.0,
+   "10": 3.5,
+   "11": 6.4
+  },
+  "share by year, Sacks": {
+   "1": 8.8,
+   "2": 11.6,
+   "3": 12.2,
+   "4": 12.1,
+   "5": 11.2,
+   "6": 10.0,
+   "7": 8.3,
+   "8": 7.5,
+   "9": 6.0,
+   "10": 4.6,
+   "11": 7.7
+  },
+  "share by year, Ints": {
+   "1": 9.5,
+   "2": 13.7,
+   "3": 12.0,
+   "4": 13.3,
+   "5": 11.8,
+   "6": 10.1,
+   "7": 8.3,
+   "8": 6.0,
+   "9": 5.6,
+   "10": 3.1,
+   "11": 6.6
+  },
+  "share by year, FgAtt": {
+   "1": 7.0,
+   "2": 8.5,
+   "3": 8.5,
+   "4": 6.7,
+   "5": 5.5,
+   "6": 6.6,
+   "7": 7.9,
+   "8": 7.3,
+   "9": 7.3,
+   "10": 5.5,
+   "11": 29.1
+  },
+  "share by year, Punts": {
+   "1": 11.6,
+   "2": 10.8,
+   "3": 11.7,
+   "4": 9.8,
+   "5": 8.4,
+   "6": 8.2,
+   "7": 7.5,
+   "8": 7.1,
+   "9": 5.0,
+   "10": 5.4,
+   "11": 14.5
+  },
+  "share by age, K": {
+   "22-": 0.7,
+   "23-25": 21.1,
+   "26-29": 24.4,
+   "30-34": 29.9,
+   "35-39": 17.7,
+   "40+": 6.2
+  },
+  "share by age, P": {
+   "22-": 1.8,
+   "23-25": 25.7,
+   "26-29": 32.5,
+   "30-34": 27.3,
+   "35-39": 10.3,
+   "40+": 2.4
+  },
+  "yards a throw": {
+   "men a season": 34.9,
+   "mean": 7.08,
+   "spread": 0.75,
+   "the same next year": 0.41,
+   "year 1 to 2": 0.22,
+   "year 2 to 3": -0.21,
+   "year 3 to 4": -0.33,
+   "year 4 to 5": 0.26,
+   "year 5 to 6": 0.18,
+   "year 6 to 7": -0.25
+  },
+  "completions in 100": {
+   "men a season": 34.9,
+   "mean": 61.16,
+   "spread": 4.26,
+   "the same next year": 0.54,
+   "year 1 to 2": 1.43,
+   "year 2 to 3": 0.87,
+   "year 3 to 4": -1.58,
+   "year 4 to 5": 0.17,
+   "year 5 to 6": 0.55,
+   "year 6 to 7": 0.88
+  },
+  "touchdowns in 100 throws": {
+   "men a season": 34.9,
+   "mean": 4.26,
+   "spread": 1.33,
+   "the same next year": 0.31,
+   "year 1 to 2": 0.61,
+   "year 2 to 3": -0.54,
+   "year 3 to 4": -0.36,
+   "year 4 to 5": 0.21,
+   "year 5 to 6": -0.21,
+   "year 6 to 7": -0.12
+  },
+  "picks in 100 throws": {
+   "men a season": 34.9,
+   "mean": 2.78,
+   "spread": 0.96,
+   "the same next year": 0.06,
+   "year 1 to 2": -0.61,
+   "year 2 to 3": 0.55,
+   "year 3 to 4": 0.01,
+   "year 4 to 5": -0.07,
+   "year 5 to 6": -0.54,
+   "year 6 to 7": 0.29
+  },
+  "sacks in 100 dropbacks": {
+   "men a season": 36.0,
+   "mean": 6.32,
+   "spread": 2.21,
+   "the same next year": 0.5,
+   "year 1 to 2": 0.09,
+   "year 2 to 3": 0.25,
+   "year 3 to 4": 0.56,
+   "year 4 to 5": 0.65,
+   "year 5 to 6": -0.01,
+   "year 6 to 7": 0.05
+  },
+  "EPA a dropback": {
+   "men a season": 36.0,
+   "mean": 0.04,
+   "spread": 0.12,
+   "the same next year": 0.47,
+   "year 1 to 2": 0.05,
+   "year 2 to 3": -0.06,
+   "year 3 to 4": -0.05,
+   "year 4 to 5": 0.01,
+   "year 5 to 6": 0.03,
+   "year 6 to 7": -0.02
+  },
+  "yards a carry": {
+   "men a season": 53.5,
+   "mean": 4.22,
+   "spread": 0.66,
+   "the same next year": 0.21,
+   "year 1 to 2": -0.18,
+   "year 2 to 3": -0.04,
+   "year 3 to 4": -0.3,
+   "year 4 to 5": -0.01,
+   "year 5 to 6": -0.12,
+   "year 6 to 7": -0.38
+  },
+  "yards a catch, WR": {
+   "men a season": 83.2,
+   "mean": 13.41,
+   "spread": 2.45,
+   "the same next year": 0.45,
+   "year 1 to 2": 0.05,
+   "year 2 to 3": -0.19,
+   "year 3 to 4": -0.04,
+   "year 4 to 5": -0.22,
+   "year 5 to 6": -0.67,
+   "year 6 to 7": -0.41
+  },
+  "yards a target, WR": {
+   "men a season": 60.8,
+   "mean": 7.82,
+   "spread": 1.51,
+   "the same next year": 0.29,
+   "year 1 to 2": 0.39,
+   "year 2 to 3": 0.01,
+   "year 3 to 4": -0.28,
+   "year 4 to 5": -0.1,
+   "year 5 to 6": -0.34,
+   "year 6 to 7": -0.42
+  },
+  "yards a game, WR": {
+   "men a season": 125.7,
+   "mean": 39.08,
+   "spread": 24.7,
+   "the same next year": 0.72,
+   "year 1 to 2": 9.23,
+   "year 2 to 3": 2.88,
+   "year 3 to 4": 1.16,
+   "year 4 to 5": -0.91,
+   "year 5 to 6": 0.15,
+   "year 6 to 7": -5.72
+  },
+  "yards a game, TE": {
+   "men a season": 56.8,
+   "mean": 27.65,
+   "spread": 17.47,
+   "the same next year": 0.68,
+   "year 1 to 2": 10.19,
+   "year 2 to 3": 2.78,
+   "year 3 to 4": -0.9,
+   "year 4 to 5": -0.55,
+   "year 5 to 6": -2.71,
+   "year 6 to 7": 0.53
+  },
+  "yards a game, RB": {
+   "men a season": 97.6,
+   "mean": 32.66,
+   "spread": 28.7,
+   "the same next year": 0.77,
+   "year 1 to 2": 4.0,
+   "year 2 to 3": 0.91,
+   "year 3 to 4": 0.8,
+   "year 4 to 5": -0.1,
+   "year 5 to 6": -4.57,
+   "year 6 to 7": -8.49
+  },
+  "sacks a game, line": {
+   "men a season": 159.3,
+   "mean": 0.26,
+   "spread": 0.22,
+   "the same next year": 0.56,
+   "year 1 to 2": 0.05,
+   "year 2 to 3": 0.01,
+   "year 3 to 4": 0.02,
+   "year 4 to 5": 0.0,
+   "year 5 to 6": 0.0,
+   "year 6 to 7": -0.02
+  },
+  "tackles a game, LB": {
+   "men a season": 156.9,
+   "mean": 4.56,
+   "spread": 2.2,
+   "the same next year": 0.72,
+   "year 1 to 2": 0.87,
+   "year 2 to 3": 0.25,
+   "year 3 to 4": 0.11,
+   "year 4 to 5": 0.09,
+   "year 5 to 6": 0.03,
+   "year 6 to 7": -0.12
+  },
+  "tackles a game, DB": {
+   "men a season": 160.1,
+   "mean": 4.35,
+   "spread": 1.17,
+   "the same next year": 0.52,
+   "year 1 to 2": 0.27,
+   "year 2 to 3": 0.06,
+   "year 3 to 4": 0.03,
+   "year 4 to 5": 0.02,
+   "year 5 to 6": -0.01,
+   "year 6 to 7": -0.08
+  },
+  "picks a game, DB": {
+   "men a season": 146.6,
+   "mean": 0.17,
+   "spread": 0.1,
+   "the same next year": 0.17,
+   "year 1 to 2": 0.0,
+   "year 2 to 3": -0.0,
+   "year 3 to 4": 0.0,
+   "year 4 to 5": -0.0,
+   "year 5 to 6": -0.01,
+   "year 6 to 7": 0.01
+  },
+  "field goals in 100": {
+   "men a season": 31.4,
+   "mean": 83.87,
+   "spread": 6.72,
+   "the same next year": 0.09,
+   "year 1 to 2": null,
+   "year 2 to 3": -2.68,
+   "year 3 to 4": 1.3,
+   "year 4 to 5": null,
+   "year 5 to 6": 1.75,
+   "year 6 to 7": 0.51
+  },
+  "leaders, PassYds": {
+   "the best": 4973.1,
+   "the tenth": 3839.9,
+   "back in the ten, in 100": 56.7,
+   "mean year": 8.2
+  },
+  "leaders, RushYds": {
+   "the best": 1730.6,
+   "the tenth": 1121.3,
+   "back in the ten, in 100": 38.9,
+   "mean year": 5.0
+  },
+  "leaders, RecYds": {
+   "the best": 1633.7,
+   "the tenth": 1217.9,
+   "back in the ten, in 100": 34.4,
+   "mean year": 5.8
+  },
+  "leaders, Sacks": {
+   "the best": 18.6,
+   "the tenth": 11.4,
+   "back in the ten, in 100": 21.1,
+   "mean year": 5.4
+  },
+  "leaders, Ints": {
+   "the best": 8.5,
+   "the tenth": 5.0,
+   "back in the ten, in 100": 11.1,
+   "mean year": 5.8
+  }
+ },
+ "FBS, 2015 to 2019": {
+  "share by year, Att": {
+   "1": 11.2,
+   "2": 21.3,
+   "3": 24.9,
+   "4": 23.5,
+   "5": 15.0,
+   "6": 4.0
+  },
+  "share by year, Rush": {
+   "1": 14.8,
+   "2": 25.3,
+   "3": 26.8,
+   "4": 21.6,
+   "5": 9.6,
+   "6": 1.9
+  },
+  "share by year, RecYds": {
+   "1": 11.3,
+   "2": 23.2,
+   "3": 27.7,
+   "4": 25.0,
+   "5": 11.0,
+   "6": 1.8
+  },
+  "share by year, Ints": {
+   "1": 11.1,
+   "2": 24.7,
+   "3": 27.6,
+   "4": 26.4,
+   "5": 9.0,
+   "6": 1.1
+  },
+  "share by year, FgAtt": {
+   "1": 14.9,
+   "2": 22.9,
+   "3": 26.2,
+   "4": 24.4,
+   "5": 10.0,
+   "6": 1.6
+  },
+  "share by year, Punts": {
+   "1": 17.9,
+   "2": 22.8,
+   "3": 25.0,
+   "4": 24.4,
+   "5": 9.2,
+   "6": 0.7
+  },
+  "share by age, K": {
+   "22-": 98.3,
+   "23-25": 1.7,
+   "26-29": 0.0,
+   "30-34": 0.0,
+   "35-39": 0.0,
+   "40+": 0.0
+  },
+  "share by age, P": {
+   "22-": 99.4,
+   "23-25": 0.6,
+   "26-29": 0.0,
+   "30-34": 0.0,
+   "35-39": 0.0,
+   "40+": 0.0
+  },
+  "yards a throw": {
+   "men a season": 131.8,
+   "mean": 7.42,
+   "spread": 1.14,
+   "the same next year": 0.49,
+   "year 1 to 2": 0.32,
+   "year 2 to 3": 0.09,
+   "year 3 to 4": 0.02,
+   "year 4 to 5": 0.01
+  },
+  "completions in 100": {
+   "men a season": 131.8,
+   "mean": 59.96,
+   "spread": 5.21,
+   "the same next year": 0.4,
+   "year 1 to 2": 0.57,
+   "year 2 to 3": 0.51,
+   "year 3 to 4": 0.78,
+   "year 4 to 5": 0.33
+  },
+  "touchdowns in 100 throws": {
+   "men a season": 131.8,
+   "mean": 5.33,
+   "spread": 1.91,
+   "the same next year": 0.38,
+   "year 1 to 2": 0.59,
+   "year 2 to 3": 0.07,
+   "year 3 to 4": 0.03,
+   "year 4 to 5": -0.24
+  },
+  "picks in 100 throws": {
+   "men a season": 131.8,
+   "mean": 2.62,
+   "spread": 1.06,
+   "the same next year": 0.16,
+   "year 1 to 2": 0.09,
+   "year 2 to 3": -0.1,
+   "year 3 to 4": -0.09,
+   "year 4 to 5": -0.38
+  },
+  "yards a carry": {
+   "men a season": 205.6,
+   "mean": 5.21,
+   "spread": 0.99,
+   "the same next year": 0.36,
+   "year 1 to 2": -0.37,
+   "year 2 to 3": -0.26,
+   "year 3 to 4": -0.27,
+   "year 4 to 5": -0.04
+  },
+  "yards a catch, WR": {
+   "men a season": 345.2,
+   "mean": 13.59,
+   "spread": 3.07,
+   "the same next year": 0.51,
+   "year 1 to 2": 0.27,
+   "year 2 to 3": -0.06,
+   "year 3 to 4": -0.13,
+   "year 4 to 5": -0.46
+  },
+  "yards a game, WR": {
+   "men a season": 399.6,
+   "mean": 49.12,
+   "spread": 21.37,
+   "the same next year": 0.51,
+   "year 1 to 2": 12.53,
+   "year 2 to 3": 8.62,
+   "year 3 to 4": 6.07,
+   "year 4 to 5": 3.68
+  },
+  "yards a game, TE": {
+   "men a season": 85.8,
+   "mean": 30.42,
+   "spread": 14.27,
+   "the same next year": 0.58,
+   "year 1 to 2": 9.06,
+   "year 2 to 3": 7.31,
+   "year 3 to 4": 5.29,
+   "year 4 to 5": -2.2
+  },
+  "yards a game, RB": {
+   "men a season": 328.2,
+   "mean": 49.13,
+   "spread": 31.42,
+   "the same next year": 0.6,
+   "year 1 to 2": 13.92,
+   "year 2 to 3": 6.85,
+   "year 3 to 4": 2.9,
+   "year 4 to 5": 5.05
+  },
+  "sacks a game, line": {
+   "men a season": 3.4,
+   "mean": 0.0,
+   "spread": 0.0,
+   "the same next year": null,
+   "year 1 to 2": null,
+   "year 2 to 3": null,
+   "year 3 to 4": null,
+   "year 4 to 5": null
+  },
+  "tackles a game, LB": {
+   "men a season": 8.8,
+   "mean": 0.0,
+   "spread": 0.0,
+   "the same next year": null,
+   "year 1 to 2": null,
+   "year 2 to 3": null,
+   "year 3 to 4": null,
+   "year 4 to 5": null
+  },
+  "tackles a game, DB": {
+   "men a season": 34.2,
+   "mean": 0.0,
+   "spread": 0.0,
+   "the same next year": null,
+   "year 1 to 2": null,
+   "year 2 to 3": null,
+   "year 3 to 4": null,
+   "year 4 to 5": null
+  },
+  "picks a game, DB": {
+   "men a season": 34.2,
+   "mean": 0.14,
+   "spread": 0.18,
+   "the same next year": null,
+   "year 1 to 2": null,
+   "year 2 to 3": null,
+   "year 3 to 4": null,
+   "year 4 to 5": null
+  },
+  "field goals in 100": {
+   "men a season": 107.6,
+   "mean": 75.26,
+   "spread": 10.13,
+   "the same next year": 0.06,
+   "year 1 to 2": 5.89,
+   "year 2 to 3": -2.9,
+   "year 3 to 4": -1.81,
+   "year 4 to 5": 0.07
+  },
+  "leaders, PassYds": {
+   "the best": 5102.6,
+   "the tenth": 3840.6,
+   "back in the ten, in 100": 20.0,
+   "mean year": 3.7
+  },
+  "leaders, RushYds": {
+   "the best": 2177.6,
+   "the tenth": 1503.2,
+   "back in the ten, in 100": 20.0,
+   "mean year": 2.9
+  },
+  "leaders, RecYds": {
+   "the best": 1683.6,
+   "the tenth": 1313.6,
+   "back in the ten, in 100": 15.0,
+   "mean year": 3.3
+  },
+  "leaders, Ints": {
+   "the best": 8.2,
+   "the tenth": 5.6,
+   "back in the ten, in 100": 2.5,
+   "mean year": 3.2
+  }
+ },
+ "FBS, 2023 to 2025": {
+  "share by year, Att": {
+   "1": 7.2,
+   "2": 16.8,
+   "3": 24.9,
+   "4": 21.6,
+   "5": 14.9,
+   "6": 14.5
+  },
+  "share by year, Rush": {
+   "1": 10.7,
+   "2": 21.1,
+   "3": 24.4,
+   "4": 21.4,
+   "5": 14.1,
+   "6": 8.4
+  },
+  "share by year, RecYds": {
+   "1": 8.0,
+   "2": 18.2,
+   "3": 24.3,
+   "4": 25.0,
+   "5": 17.1,
+   "6": 7.5
+  },
+  "share by year, Tackles": {
+   "1": 8.0,
+   "2": 17.1,
+   "3": 25.6,
+   "4": 25.3,
+   "5": 14.5,
+   "6": 9.4
+  },
+  "share by year, Sacks": {
+   "1": 7.1,
+   "2": 15.1,
+   "3": 25.3,
+   "4": 26.8,
+   "5": 16.2,
+   "6": 9.4
+  },
+  "share by year, Ints": {
+   "1": 7.7,
+   "2": 19.5,
+   "3": 25.2,
+   "4": 21.7,
+   "5": 17.4,
+   "6": 8.5
+  },
+  "share by year, FgAtt": {
+   "1": 7.3,
+   "2": 22.5,
+   "3": 24.5,
+   "4": 23.5,
+   "5": 15.7,
+   "6": 6.5
+  },
+  "share by year, Punts": {
+   "1": 14.0,
+   "2": 20.4,
+   "3": 21.7,
+   "4": 23.7,
+   "5": 13.5,
+   "6": 6.7
+  },
+  "share by age, K": {
+   "22-": 93.5,
+   "23-25": 6.5,
+   "26-29": 0.0,
+   "30-34": 0.0,
+   "35-39": 0.0,
+   "40+": 0.0
+  },
+  "share by age, P": {
+   "22-": 93.5,
+   "23-25": 6.2,
+   "26-29": 0.3,
+   "30-34": 0.0,
+   "35-39": 0.0,
+   "40+": 0.0
+  },
+  "yards a throw": {
+   "men a season": 137.0,
+   "mean": 7.45,
+   "spread": 1.01,
+   "the same next year": 0.25,
+   "year 1 to 2": null,
+   "year 2 to 3": 0.06,
+   "year 3 to 4": 0.19,
+   "year 4 to 5": 0.13
+  },
+  "completions in 100": {
+   "men a season": 137.0,
+   "mean": 62.2,
+   "spread": 4.96,
+   "the same next year": 0.42,
+   "year 1 to 2": null,
+   "year 2 to 3": 1.2,
+   "year 3 to 4": 0.23,
+   "year 4 to 5": 2.31
+  },
+  "touchdowns in 100 throws": {
+   "men a season": 137.0,
+   "mean": 5.24,
+   "spread": 1.67,
+   "the same next year": 0.06,
+   "year 1 to 2": null,
+   "year 2 to 3": 0.15,
+   "year 3 to 4": -0.18,
+   "year 4 to 5": -0.01
+  },
+  "picks in 100 throws": {
+   "men a season": 137.0,
+   "mean": 2.51,
+   "spread": 0.95,
+   "the same next year": 0.21,
+   "year 1 to 2": null,
+   "year 2 to 3": -0.15,
+   "year 3 to 4": 0.1,
+   "year 4 to 5": 0.13
+  },
+  "yards a carry": {
+   "men a season": 208.0,
+   "mean": 5.15,
+   "spread": 0.88,
+   "the same next year": 0.26,
+   "year 1 to 2": -0.07,
+   "year 2 to 3": -0.12,
+   "year 3 to 4": 0.24,
+   "year 4 to 5": 0.06
+  },
+  "yards a catch, WR": {
+   "men a season": 349.3,
+   "mean": 13.43,
+   "spread": 2.92,
+   "the same next year": 0.3,
+   "year 1 to 2": -0.09,
+   "year 2 to 3": 0.48,
+   "year 3 to 4": -0.61,
+   "year 4 to 5": 0.16
+  },
+  "yards a game, WR": {
+   "men a season": 400.0,
+   "mean": 47.7,
+   "spread": 19.2,
+   "the same next year": 0.34,
+   "year 1 to 2": 10.12,
+   "year 2 to 3": 8.6,
+   "year 3 to 4": 5.88,
+   "year 4 to 5": -0.6
+  },
+  "yards a game, TE": {
+   "men a season": 132.0,
+   "mean": 27.76,
+   "spread": 14.32,
+   "the same next year": 0.55,
+   "year 1 to 2": null,
+   "year 2 to 3": 7.9,
+   "year 3 to 4": 1.62,
+   "year 4 to 5": 1.52
+  },
+  "yards a game, RB": {
+   "men a season": 346.7,
+   "mean": 44.68,
+   "spread": 27.95,
+   "the same next year": 0.54,
+   "year 1 to 2": 15.18,
+   "year 2 to 3": 11.1,
+   "year 3 to 4": 8.4,
+   "year 4 to 5": 4.16
+  },
+  "sacks a game, line": {
+   "men a season": 274.3,
+   "mean": 0.32,
+   "spread": 0.17,
+   "the same next year": 0.11,
+   "year 1 to 2": null,
+   "year 2 to 3": -0.01,
+   "year 3 to 4": 0.03,
+   "year 4 to 5": 0.06
+  },
+  "tackles a game, LB": {
+   "men a season": 296.3,
+   "mean": 5.02,
+   "spread": 1.73,
+   "the same next year": 0.3,
+   "year 1 to 2": null,
+   "year 2 to 3": 0.78,
+   "year 3 to 4": 0.35,
+   "year 4 to 5": 0.77
+  },
+  "tackles a game, DB": {
+   "men a season": 327.0,
+   "mean": 4.08,
+   "spread": 1.08,
+   "the same next year": 0.37,
+   "year 1 to 2": 0.41,
+   "year 2 to 3": 0.14,
+   "year 3 to 4": 0.29,
+   "year 4 to 5": -0.01
+  },
+  "picks a game, DB": {
+   "men a season": 413.3,
+   "mean": 0.16,
+   "spread": 0.1,
+   "the same next year": 0.19,
+   "year 1 to 2": 0.02,
+   "year 2 to 3": 0.02,
+   "year 3 to 4": -0.01,
+   "year 4 to 5": 0.05
+  },
+  "field goals in 100": {
+   "men a season": 119.7,
+   "mean": 77.26,
+   "spread": 9.64,
+   "the same next year": 0.06,
+   "year 1 to 2": null,
+   "year 2 to 3": -0.42,
+   "year 3 to 4": -1.29,
+   "year 4 to 5": -4.51
+  },
+  "leaders, PassYds": {
+   "the best": 4687.0,
+   "the tenth": 3635.3,
+   "back in the ten, in 100": 10.0,
+   "mean year": 3.9
+  },
+  "leaders, RushYds": {
+   "the best": 1997.3,
+   "the tenth": 1361.7,
+   "back in the ten, in 100": 20.0,
+   "mean year": 3.4
+  },
+  "leaders, RecYds": {
+   "the best": 1495.3,
+   "the tenth": 1159.3,
+   "back in the ten, in 100": 10.0,
+   "mean year": 3.4
+  },
+  "leaders, Sacks": {
+   "the best": 10.5,
+   "the tenth": 7.2,
+   "back in the ten, in 100": 0.0,
+   "mean year": 4.1
+  },
+  "leaders, Ints": {
+   "the best": 7.3,
+   "the tenth": 5.0,
+   "back in the ten, in 100": 5.0,
+   "mean year": 4.0
+  }
+ },
+ "Pro Bowls, 2010 to 2025": {
+  "Pro Bowlers a year": 115.7,
+  "first-team All-Pros a year": 27.5,
+  "first-team All-Pros, again the next year": 24.0,
+  "first-team All-Pros, a Pro Bowl the next year": 60.4,
+  "by age": {
+   "22-": 4.8,
+   "23-24": 14.3,
+   "25-26": 21.3,
+   "27-28": 21.6,
+   "29-30": 18.0,
+   "31+": 20.0
+  },
+  "mean age by position": {
+   "DB": 26.9,
+   "DL": 27.6,
+   "LB": 27.7,
+   "OL": 28.2,
+   "QB": 29.4,
+   "RB": 26.4,
+   "TE": 28.0,
+   "WR": 26.6
+  },
+  "back the next year": 47.1,
+  "first one in year": {
+   "1": 14.0,
+   "2": 22.8,
+   "3": 16.2,
+   "4": 14.9,
+   "5": 14.3,
+   "6": 9.1,
+   "7": 6.1,
+   "8": 2.6
+  },
+  "men a class with so many in eight years": {
+   "1": 36.8,
+   "2": 21.1,
+   "3": 13.2,
+   "5": 4.5,
+   "7": 1.1
+  }
+ }
+}

@@ -8,7 +8,8 @@ How it works today, with files and functions: `docs/reference/how-it-works/coach
 
 ## His rules
 
-- Every coach has the same ten attributes, 1 to 20, "with a direct causation". 5 is weak, 10 ordinary, 16 overpowered and a few years away.
+- Cain, 2027-01-01: "my new coach system was only meant for me, the user player. Never for the coaches in the game". **It was built for every coach; that was wrong, and taking it off every other coach is not built yet.**
+- Ten attributes, 1 to 20, "with a direct causation". 5 is weak, 10 ordinary, 16 overpowered and a few years away.
 - One attribute changes one direct thing. "Don't get too cute."
 - They work in the NFL and in college.
 - A number is no wall: no number punishes at 15 and gives nothing at 16. Every point is felt, and day one is not day 999.
