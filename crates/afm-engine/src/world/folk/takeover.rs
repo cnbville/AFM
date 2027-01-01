@@ -1180,12 +1180,10 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         }
         Kind::Booster => {
             if let Some(c) = booster_of(w, s, team) {
-                if super::calm::waits(w) {
-                    s.outcome.push(format!("{who} had the first meeting with {}.", c.name));
-                } else {
-                    w.folk.mine.nudge(c.key(), -0.08);
-                    s.outcome.push(format!("{} took the meeting with {who} instead of you, and noticed.", c.name));
-                }
+                // What it does is the man's you sent (`talk_worth`).
+                let x = staff_share(w, team, s.kind);
+                w.folk.mine.nudge(c.key(), x * super::talk_worth::BOOSTER_TRUST);
+                s.outcome.push(format!("{who} had the meeting with {}{}.", c.name, super::talk_worth::landed_words(x)));
             }
         }
         Kind::Holdover => {
@@ -1212,17 +1210,19 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
                     position_coach_word(w, i);
                 }
             }
-            s.outcome.push(format!("Your position coaches talked to the {n} flight risks. They did what they could; a word from you carries more."));
+            s.outcome.push(format!("Your position coaches talked to the {n} flight risks. What it did is how good each of them is with his own man."));
         }
         Kind::Recruiting => {
             recruiting_calls(w, team, false);
             s.outcome.push(format!("{who} made the calls. The commits heard from the staff, not from you."));
         }
         Kind::Parents => {
-            s.outcome.push(format!("{who} ran the parents' meeting. Parents wanted to see you; some said so."));
+            let x = staff_share(w, team, s.kind);
+            s.outcome.push(format!("{who} ran the parents' meeting{}.", super::talk_worth::landed_words(x)));
+            let d = x * super::talk_worth::WORD_TRUST;
             for &i in &team.roster(w) {
                 if w.people[i].family.parent_style == crate::world::background::ParentStyle::LoudAtGames {
-                    w.people[i].trust = (w.people[i].trust - 0.02).max(0.0);
+                    w.people[i].trust = (w.people[i].trust + d).clamp(0.0, 1.0);
                 }
             }
         }
@@ -1282,17 +1282,34 @@ pub(crate) fn settle(w: &mut World, s: &mut Scene) {
     }
 }
 
-/// Who on your staff takes a meeting you hand off.
-pub(crate) fn staff_hand(w: &World, team: Team, kind: Kind) -> String {
+/// Who in the building takes a meeting you hand off.
+fn staff_man(w: &World, team: Team, kind: Kind) -> Option<cast::Cast> {
     let get = |r: Role| cast::has(w, team, r).then(|| cast::get(w, CastRef::new(team, r, 0)));
-    let c = match (team, kind) {
+    match (team, kind) {
         (Team::College(_), Kind::Booster | Kind::Media | Kind::Tour) => get(Role::ChiefOfStaff).or(get(Role::Ops)),
         (Team::College(_), Kind::Recruiting | Kind::SigneeRelease) => get(Role::Personnel).or(get(Role::Ops)),
         (Team::Nfl(_), _) => get(Role::ChiefOfStaff).or(get(Role::Gm)),
         (Team::High(_), _) => get(Role::SchoolAd),
         _ => get(Role::Ops),
+    }
+}
+
+/// What his meeting is worth beside an ordinary one of yours, by how he is
+/// with people (`talk_worth`); an assistant coach's by his Relationships.
+/// Nobody holds your absence against you in a calm first month.
+pub(crate) fn staff_share(w: &World, team: Team, kind: Kind) -> f32 {
+    let x = match staff_man(w, team, kind) {
+        Some(c) => super::talk_worth::by_person(&c),
+        None => facts::assistants(w, team).first().map_or(0.0, |&(a, _)| {
+            super::talk_worth::by_rating(w.coaches[a].measured().relationships, super::talk_worth::CLOSE_BARELY)
+        }),
     };
-    match c {
+    if super::calm::waits(w) { x.max(0.0) } else { x }
+}
+
+/// Who on your staff takes a meeting you hand off, by name and title.
+pub(crate) fn staff_hand(w: &World, team: Team, kind: Kind) -> String {
+    match staff_man(w, team, kind) {
         Some(c) => format!("{} ({})", c.name, crate::text::lower(&c.title)),
         None => match facts::assistants(w, team).first() {
             Some(&(a, r)) => format!("{} ({})", w.coaches[a].name, r.name()),
@@ -3203,28 +3220,33 @@ fn flight_answer(w: &mut World, s: &mut Scene, team: Team, code: u32) {
     s.end();
 }
 
-/// A position coach's word with a player: a small push to stay, by his
-/// relationships rating. He is the man at the seat today, or the man
-/// covering it (`talks::position_coach_now`); 10 with nobody there. Before
-/// minor bug 377's follow-up it was last season's coach from his
-/// `college_staff`, who may have left with the old staff.
+/// His position coach's word with a player who may leave: the man over his
+/// room today (`talk_worth::coach_of`) asks him to stay.
 pub(crate) fn position_coach_word(w: &mut World, i: usize) {
-    let pc = super::talks::position_coach_now(w, i);
-    let rel = pc.map_or(10.0, |c| w.coaches[c].measured().relationships);
-    let why = match super::talks::covering(w, pc) {
+    let c = super::talk_worth::coach_of(w, i);
+    let x = super::talk_worth::share(w, i, c);
+    coach_asks_to_stay(w, i, c, x);
+    let d = x * super::talk_worth::WORD_TRUST;
+    w.people[i].trust = (w.people[i].trust + d).clamp(0.0, 1.0);
+}
+
+/// The ask itself: his lean to leave eases by what the coach's talk is worth
+/// to him (`x`, `talk_worth::share`). An ask he doesn't warm to makes it
+/// grow.
+pub(crate) fn coach_asks_to_stay(w: &mut World, i: usize, c: Option<usize>, x: f32) {
+    let why = match super::talks::covering(w, c) {
         Some(crate::world::coach::Role::OffensiveCoordinator) => "his offensive coordinator asked him to stay",
         Some(crate::world::coach::Role::DefensiveCoordinator) => "his defensive coordinator asked him to stay",
         Some(_) => "his head coach asked him to stay",
         None => "his position coach asked him to stay",
     };
-    let f = (1.0 - 0.02 * (rel - 8.0)).clamp(0.85, 1.05);
+    let f = super::talk_worth::lean_kept(x);
     let today = w.today;
     let p = &mut w.people[i];
     if p.stage == Stage::College && p.cal.lean > 0.0 {
         p.cal.lean *= f;
         p.cal.lean_events.push((today, why, f));
     }
-    p.trust = (p.trust + 0.01).min(1.0);
 }
 
 // ---------------------------------------------------------------------------

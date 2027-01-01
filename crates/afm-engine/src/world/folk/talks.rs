@@ -21,7 +21,7 @@ use super::takeover::{Message, Tone};
 pub use super::talk_points::Topic;
 use super::talk_points::{self as tp, Answer, Rest, Stance};
 use super::voice::{Facts, Speaker};
-use super::{Team, player_link};
+use super::{Team, player_link, talk_worth};
 use crate::calendar::date_text;
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::player::{PlayingTime, Trait};
@@ -1718,7 +1718,7 @@ impl Reason {
             (Reason::ArrestAnger, _) => "angry about his arrest",
             (Reason::CoachLeft, _) => "a coach he was close to is gone",
             (Reason::StaffWord, true) => "a word from his coach",
-            (Reason::StaffWord, false) => "wanted to hear it from you, not his coach",
+            (Reason::StaffWord, false) => "a talk with his coach that put him off",
             (Reason::Table, _) => "a seat at the table for Thanksgiving",
             (Reason::FirstMeeting, true) => "your first team meeting",
             (Reason::FirstMeeting, false) => "didn't buy your first team meeting",
@@ -3326,6 +3326,9 @@ pub(crate) fn expect_parts(w: &World, s: &Scene, code: u32) -> Option<Expected> 
             (Some(m), dt, dm)
         }
     };
+    // As it lands: your own way with people, then how rare the talk is.
+    let dt = crate::world::ten::trust_won(w, dt);
+    let (dt, dm) = (talk_worth::said(w, id, dt), talk_worth::said(w, id, dm));
     let (q, adviser) = staff_eye(w, i);
     // Their error: steady for this move in this talk, bigger for a weak staff.
     let err = super::roll_n(w, 0xE7EC ^ s.id as u64 ^ (code as u64) << 16, id as u64) as f32 * 0.09 * (1.0 - q);
@@ -3908,6 +3911,9 @@ fn one_on_one_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
         super::persona::manner::Manner::of_talk(t),
     );
     let dt = crate::world::ten::trust_won(w, dt);
+    let heard = dt + dm;
+    // What it is worth to him by how rare a talk with you is.
+    let (dt, dm) = (talk_worth::said(w, id, dt), talk_worth::said(w, id, dm));
     s.f[0] += dt;
     s.f[1] += dm;
     let p = &mut w.people[i];
@@ -3919,9 +3925,9 @@ fn one_on_one_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
         f = tp::point_facts(&f, p, stance);
     }
     tp::conduct(&sheet, point.as_ref(), stance, &mut f);
-    let outcome = if dt + dm > tp::LANDED {
+    let outcome = if heard > tp::LANDED {
         "good"
-    } else if dt + dm < -0.03 {
+    } else if heard < -0.03 {
         "bad"
     } else {
         "flat"
@@ -4067,7 +4073,7 @@ fn one_on_one_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     }
     // What you said on a point, kept for the talk's end (`Talked`).
     if let Some(p) = &point {
-        made(s, p.kind, m.key(), dt + dm);
+        made(s, p.kind, m.key(), heard);
     }
     // What the move does beyond the talk.
     match (m, topic) {
@@ -5044,6 +5050,8 @@ fn answer_question(w: &mut World, s: &mut Scene, i: usize, a: Answer, picked: &P
     }
     let (dt, dm) = answer_landing(w, i, a, subject, rest, s.id as u64 ^ (s.step as u64) << 8);
     let dt = crate::world::ten::trust_won(w, dt);
+    let landed = dt + dm;
+    let (dt, dm) = (talk_worth::said(w, id, dt), talk_worth::said(w, id, dm));
     s.f[0] += dt;
     s.f[1] += dm;
     let p = &mut w.people[i];
@@ -5052,9 +5060,9 @@ fn answer_question(w: &mut World, s: &mut Scene, i: usize, a: Answer, picked: &P
     let point = if job || word.is_some() { None } else { topic.point().and_then(|k| sheet.get(k)).cloned() };
     let key = if job { PointKind::YourJob } else { topic.point().unwrap_or(PointKind::YourJob) };
     let hear_key = word.map_or_else(|| key.key().to_string(), |x| x.key().to_string());
-    let outcome = if dt + dm > tp::LANDED {
+    let outcome = if landed > tp::LANDED {
         "good"
-    } else if dt + dm < -0.03 {
+    } else if landed < -0.03 {
         "bad"
     } else {
         "flat"
@@ -5137,7 +5145,7 @@ fn answer_question(w: &mut World, s: &mut Scene, i: usize, a: Answer, picked: &P
         l.went = Some(went_words(w, dt, dm));
     }
     if word.is_none() {
-        made(s, key, a.key(), dt + dm);
+        made(s, key, a.key(), landed);
     }
     if caught {
         s.outcome.push(format!("{name} knows that isn't so."));
@@ -5962,18 +5970,20 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
                 mood_event(w, id, Reason::Talk, s.f[1]);
             }
             let mut by = "his position coach";
+            let mut landed = "";
             let mut aim = None;
             if let Some(i) = super::person(w, id) {
                 // The man at his position coach's seat today has it, or the
                 // man covering an empty seat.
-                by = cover_words(covering(w, position_coach_now(w, i))).1;
-                super::bonds::staff_talk(w, id, position_coach_now(w, i));
-                let rel = position_coach_rel(w, i);
-                // In your first month a man who gets his position coach
-                // first doesn't hold it against you (`calm`).
-                let d = if super::calm::waits(w) { hand_step(rel).max(0.0) } else { hand_step(rel) };
-                w.people[i].trust = (w.people[i].trust + d * 0.5).clamp(0.0, 1.0);
-                mood_event(w, id, Reason::StaffWord, d);
+                let c = talk_worth::coach_of(w, i);
+                by = cover_words(covering(w, c)).1;
+                // What it is worth is the coach's: how good he is with
+                // people and how close the two are (`talk_worth`).
+                let x = talk_worth::share(w, i, c);
+                super::bonds::staff_talk(w, id, c, spoke);
+                w.people[i].trust = (w.people[i].trust + handed_trust(w, s, x)).clamp(0.0, 1.0);
+                mood_event(w, id, Reason::StaffWord, x * talk_worth::TALK_MOOD);
+                landed = talk_worth::landed_words(x);
                 // He came to say he's leaving: the coach does what you
                 // wanted from it (sanity check J12). Only keeping him asks
                 // him to stay; letting him go and finding out leave his
@@ -5981,7 +5991,7 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
                 if asked_to_leave(w, id) {
                     let a = s.aim.unwrap_or_default();
                     if a == Aim::Keep {
-                        super::takeover::position_coach_word(w, i);
+                        super::takeover::coach_asks_to_stay(w, i, c, x);
                     }
                     aim = Some((a, i));
                 }
@@ -5991,11 +6001,7 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
             s.outcome.push(if spoke {
                 format!("{by} finished the talk for you.")
             } else {
-                if super::calm::waits(w) {
-                    format!("{by} talked to him.")
-                } else {
-                    format!("{by} talked to him instead. It's not the same as hearing it from you.")
-                }
+                format!("{by} talked to him{landed}.")
             });
             match aim {
                 Some((Aim::Keep, _)) => s.outcome.push(format!("{by} asked him to stay.")),
@@ -6011,15 +6017,16 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         }
         Kind::TeamMeeting | Kind::Parents | Kind::Holdover => super::takeover::hand(w, s),
         Kind::ParentCall => {
-            s.handed = Some("your staff".into());
-            s.outcome.push(if super::calm::waits(w) {
-                "Your staff returned the call.".into()
-            } else {
-                "Your staff returned the call. The parent wanted you.".into()
-            });
-            if let Some(i) = super::person(w, s.a as u32) {
-                let cost = super::calm::waiting_cost(w, 0.01);
-                w.people[i].trust = (w.people[i].trust - cost).max(0.0);
+            // The man over his room calls them back: what it does for the
+            // son's trust is the coach's (`talk_worth`).
+            let i = super::person(w, s.a as u32);
+            let c = i.and_then(|i| talk_worth::coach_of(w, i));
+            let by = c.map_or("your staff", |_| cover_words(covering(w, c)).1);
+            s.handed = Some(by.into());
+            s.outcome.push(format!("{} returned the call.", upper_first(by)));
+            if let Some(i) = i {
+                let d = talk_worth::share(w, i, c) * talk_worth::WORD_TRUST;
+                w.people[i].trust = (w.people[i].trust + d).clamp(0.0, 1.0);
             }
         }
         _ => {
@@ -6031,6 +6038,15 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
     }
 }
 
+/// What a coach's talk worth `x` does for the player's trust in you: none
+/// of it where he wanted to hear it from you (`talk_worth::wants_you`, or he
+/// asked to leave).
+fn handed_trust(w: &World, s: &Scene, x: f32) -> f32 {
+    let d = x * talk_worth::TALK_TRUST;
+    let yours = super::persona::coming::holds_ask(w, s.id) || asked_to_leave(w, s.a as u32);
+    if yours { d.min(0.0) } else { d }
+}
+
 /// What handing a one-on-one to his position coach would do (hand-off
 /// projections): the move of his trust and his mood at both ends of your
 /// read of the man's Relationships, by the same size `hand` uses.
@@ -6039,8 +6055,11 @@ pub(crate) struct HandOne {
     /// "his position coach", or the coordinator or head coach covering.
     pub by: &'static str,
     /// Your read of his Relationships (low, high); None with nobody on
-    /// your staff to read (a pro club's room coaches, an empty seat).
+    /// your staff to read (an empty seat).
     pub rel: Option<(u8, u8)>,
+    /// What his talk is worth beside an ordinary one of yours, at your
+    /// read's low and high end (`talk_worth::share_at`).
+    pub share: [f32; 2],
     /// His trust moving, at your read's low and high end.
     pub trust: [f32; 2],
     /// His mood moving, at the low and high end.
@@ -6049,30 +6068,28 @@ pub(crate) struct HandOne {
     pub asked: bool,
 }
 
-/// The size `hand` moves a talk's mood by for a Relationships rating (and
-/// half of it for trust): 0.004 a point over 9.
-pub(crate) fn hand_step(rel: f64) -> f32 {
-    0.02 * (rel - 9.0) as f32 / 5.0
-}
-
 pub(crate) fn hand_one(w: &World, s: &Scene) -> Option<HandOne> {
     if s.kind != Kind::OneOnOne || s.done {
         return None;
     }
     let id = s.a as u32;
     let i = super::person(w, id)?;
-    let adviser = position_coach_now(w, i);
+    let adviser = talk_worth::coach_of(w, i);
     let by = cover_words(covering(w, adviser)).1;
     let rel = adviser.and_then(|c| crate::world::staff_read::coach_read(w, c, "relationships"));
-    let (lo, hi) = rel.map_or((9.0, 9.0), |r| (r.0 as f64, r.1 as f64));
-    let floor = if super::calm::waits(w) { 0.0 } else { f32::MIN };
-    let (a, b) = (hand_step(lo).max(floor), hand_step(hi).max(floor));
+    let share = match (adviser, rel) {
+        (Some(c), Some(r)) => [r.0, r.1].map(|x| talk_worth::share_at(w, i, c, x as f64)),
+        // His job never shows it: the level's usual man.
+        (Some(c), None) => [talk_worth::share_at(w, i, c, 9.0), talk_worth::share_at(w, i, c, 13.0)],
+        (None, _) => [0.0; 2],
+    };
     Some(HandOne {
         adviser,
         by,
         rel,
-        trust: [a * 0.5, b * 0.5],
-        mood: [a, b],
+        share,
+        trust: share.map(|x| handed_trust(w, s, x)),
+        mood: share.map(|x| x * talk_worth::TALK_MOOD),
         spoke: s.lines.iter().any(|l| l.by == 1),
         asked: asked_to_leave(w, id),
     })

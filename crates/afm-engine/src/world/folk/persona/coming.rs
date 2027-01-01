@@ -34,8 +34,10 @@ use crate::same::Same;
 use crate::world::World;
 use crate::world::folk::Team;
 use crate::world::folk::claims::{self, Kind as Pk};
+use crate::world::folk::leave_it::{self, Leave};
 use crate::world::folk::reach;
 use crate::world::folk::scene::{self, Kind, Scene, Who};
+use crate::world::folk::talk_worth;
 use crate::world::folk::talks::{self, Subject, Topic};
 use crate::world::pro::asks;
 
@@ -330,7 +332,9 @@ pub const AGAIN_LEFT: i32 = 7;
 pub const HEARD_DAYS: i32 = 3;
 
 /// Days an ask that isn't urgent waits in your inbox, with no talk with
-/// him, before he takes it as being left waiting (proposed, not confirmed).
+/// him, before his position coach sits down with him, or, with nobody who
+/// looks after him or an ask only you can answer, he takes it as being left
+/// waiting (proposed, not confirmed).
 pub const WAIT_DAYS: i32 = 7;
 
 /// One ask in the book (`Memory::asked`).
@@ -573,6 +577,7 @@ pub(crate) fn day(w: &mut World) {
         None => true,
     });
     let mut left = Vec::new();
+    let mut his = Vec::new();
     // A week of waiting counts from the end of a calm first month.
     let from = crate::world::folk::calm::counts_from(w);
     for b in book.iter_mut() {
@@ -587,8 +592,16 @@ pub(crate) fn day(w: &mut World) {
                 }
                 continue;
             }
+            let a = b.approach();
+            // His position coach looks after him, and it is something he can
+            // answer: he sits down with him (delegation step 2).
+            if let Some(how) = coach_has_it(w, &a) {
+                b.done = Some((today, true));
+                his.push((a.about, how));
+                continue;
+            }
             b.done = Some((today, false));
-            left.push(b.approach());
+            left.push(a);
         }
     }
     // Asks new today, and ones that turned urgent with no meeting yet.
@@ -625,6 +638,9 @@ pub(crate) fn day(w: &mut World) {
     for a in &left {
         ignored(w, a);
     }
+    for (id, how) in his {
+        leave_it::carry(w, &[id], how);
+    }
     // In your calm first month your staff answers what can wait (`calm`).
     for a in &theirs {
         if open_with(w, a).is_some() {
@@ -652,6 +668,25 @@ pub(crate) fn day(w: &mut World) {
             }
         }
     }
+}
+
+/// Whether his position coach takes the ask once it waited a week, so the
+/// wait costs you nothing.
+pub fn his_coach_takes(w: &World, a: &Approach) -> bool {
+    coach_has_it(w, a).is_some()
+}
+
+/// How his position coach takes an ask of your own man (or his family) that
+/// waited a week: None when it is yours to answer (`talk_worth::wants_you`)
+/// or nobody on your staff looks after him.
+fn coach_has_it(w: &World, a: &Approach) -> Option<Leave> {
+    let how = match a.why {
+        Come::ParentTime => Leave::Family,
+        Come::Snaps | Come::Bowl => Leave::Asked,
+        _ => return None,
+    };
+    let i = crate::world::folk::person(w, a.about)?;
+    (!talk_worth::wants_you(w, a) && talk_worth::looked_after(w, i)).then_some(how)
 }
 
 /// The open meeting that holds an ask, for the Inbox's card.
@@ -684,7 +719,8 @@ pub enum Wait {
     /// (`day`), if a talk can hold it.
     Pending,
     /// It waits on you with no meeting: an answer from this list, a call
-    /// back, or a week before he takes it as being left waiting.
+    /// back, or a week before his coach takes it or he takes it as being
+    /// left waiting.
     Waits,
     /// You've had your word with him on it since he asked; what he came
     /// about still stands (he hasn't decided). Off the list until he asks
@@ -817,14 +853,23 @@ pub(crate) fn trade_answered(w: &mut World, id: u32, words: &str) {
     }
 }
 
-/// Whether a meeting holds someone's ask of you (the cost line of the
-/// open-decisions list).
+/// Whether a meeting holds an ask only you can answer: handed on, it costs
+/// his trust (the cost line of the open-decisions list and the hand-off
+/// sheet).
 pub fn holds_ask(w: &World, scene: u32) -> bool {
-    scene != 0 && w.folk.live.persona.asked.iter().any(|b| b.scene == scene && b.done.is_none())
+    scene != 0
+        && w.folk
+            .live
+            .persona
+            .asked
+            .iter()
+            .any(|b| b.scene == scene && b.done.is_none() && talk_worth::wants_you(w, &b.approach()))
 }
 
 /// A meeting that held someone's ask was handed to your staff, by you or
-/// by the night's sweep: he asked for you, so he takes it as being left
+/// by the night's sweep. Something his coach can answer, his coach has
+/// answered: what it was worth is the coach's (`talks::hand`). Something
+/// only you can answer (`talk_worth::wants_you`), he takes as being left
 /// waiting (`ignored`), once.
 pub(crate) fn handed(w: &mut World, s: &mut Scene) {
     let today = w.today;
@@ -835,9 +880,15 @@ pub(crate) fn handed(w: &mut World, s: &mut Scene) {
     // answer; anyone else was left waiting.
     b.done = Some((today, s.with_staff));
     let a = b.approach();
+    if !talk_worth::wants_you(w, &a) {
+        if let Some(b) = w.folk.live.persona.asked.iter_mut().find(|b| b.scene == s.id) {
+            b.done = Some((today, true));
+        }
+        return;
+    }
     ignored(w, &a);
     if crate::world::folk::calm::waits(w) {
         return;
     }
-    s.outcome.push("He asked for you, not your staff. He'll remember it.".into());
+    s.outcome.push("He wanted to hear it from you. He'll remember it.".into());
 }

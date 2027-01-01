@@ -6,26 +6,19 @@
 //! calls him on draft day, or checks on him with the head trainer after the
 //! trainers' memo.
 //!
-//! The word lands by the coach, not by you: the handed one-on-one's size
-//! for his Relationships (`talks::hand_step`), more with a man close to him,
-//! less with a man closer to you who wanted to hear it from the head coach
-//! (`bonds`). It counts as a week of contact for their bond, as a handed
-//! talk does, and each one is written to your staff's morning report
-//! (`front_office::report`, J10). The two bond sizes are proposed, not
-//! confirmed.
+//! The word lands by the coach: what a talk of his is worth to this man, by
+//! his Relationships and how close the two are (`talk_worth`). It counts as
+//! a week of contact for their bond, as a handed talk does, and each one is
+//! written to your staff's morning report (`front_office::report`, J10).
+//!
+//! The same when one of your men asked to see you about something his coach
+//! can answer and waited a week: his coach sits down with him
+//! (`persona::coming::day`).
 
-use super::{Team, bonds, talks};
+use super::{Team, bonds, talk_worth, talks};
 use crate::world::World;
 use crate::world::coach::Group;
 use crate::world::front_office::report::{self, Door};
-
-/// How much his closeness to the coach adds: a man as close as can be
-/// (1.0) hears it 0.04 of mood better (proposed, not confirmed).
-pub const CLOSE_LIFT: f32 = 0.04;
-
-/// How much his closeness to you takes off: he wanted it from you
-/// (proposed, not confirmed).
-pub const WANTED_YOU: f32 = 0.03;
 
 /// Which letter you left it to the staff from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,15 +30,22 @@ pub enum Leave {
     /// The trainers' memo after a game: his coach checks on him with the
     /// head trainer.
     Injury,
+    /// He asked to see you, about something his coach can answer, and a
+    /// week went by: his coach sits down with him.
+    Asked,
+    /// His family waited a week for your call: his coach calls them.
+    Family,
 }
 
 impl Leave {
-    /// The letter, for the reason's sentence.
-    fn letter(self) -> &'static str {
+    /// Why it was his coach, for the reason's sentence.
+    fn why(self) -> &'static str {
         match self {
-            Leave::SitDown => "the morale memo",
-            Leave::DraftCall => "the draft-day memo",
-            Leave::Injury => "the trainers' memo",
+            Leave::SitDown => "you left it to him from the morale memo",
+            Leave::DraftCall => "you left it to him from the draft-day memo",
+            Leave::Injury => "you left it to him from the trainers' memo",
+            Leave::Asked => "he had waited a week to see you",
+            Leave::Family => "they had waited a week for a call back",
         }
     }
 
@@ -55,6 +55,8 @@ impl Leave {
             Leave::SitDown => format!("sat down with {name} about his mood"),
             Leave::DraftCall => format!("called {name} on being drafted"),
             Leave::Injury => format!("checked on {name} with the head trainer"),
+            Leave::Asked => format!("sat down with {name}"),
+            Leave::Family => format!("called {name}'s family back"),
         }
     }
 }
@@ -101,15 +103,6 @@ pub fn room_coach(w: &World, i: usize) -> Option<usize> {
     }
 }
 
-/// How far coach `c`'s word moves person `i`'s mood: the handed talk's
-/// step for his Relationships, plus his closeness to the coach, less his
-/// closeness to you.
-pub fn size(w: &World, i: usize, c: usize) -> f32 {
-    let id = w.people[i].player.id;
-    let rel = w.coaches[c].measured().relationships;
-    talks::hand_step(rel) + CLOSE_LIFT * bonds::close(w, id, Some(c)) - WANTED_YOU * bonds::close(w, id, you(w))
-}
-
 /// His closeness to the coach, in words.
 fn close_words(close: f32) -> &'static str {
     match close {
@@ -149,31 +142,33 @@ pub fn carry(w: &mut World, ids: &[u32], how: Leave) -> Vec<Done> {
                 w,
                 i,
                 format!("Nobody {}", how.did(&name)),
-                format!("you left it to the staff from {}, and nobody on your staff is over his room", how.letter()),
+                format!("{}, and nobody on your staff is over his room", how.why().replace("to him", "to the staff")),
                 door,
             );
             out.push(Done { id, coach: None, mood: 0.0 });
             continue;
         };
-        let d = size(w, i, c);
-        let step = talks::hand_step(w.coaches[c].measured().relationships);
+        let x = talk_worth::share(w, i, Some(c));
+        // A call to his family is a quick word; a sit-down is a talk.
+        let (trust, d) = match how {
+            Leave::Family => (x * talk_worth::WORD_TRUST, 0.0),
+            _ => (x * talk_worth::TALK_TRUST, x * talk_worth::TALK_MOOD),
+        };
         talks::mood_event(w, id, talks::Reason::StaffWord, d);
-        // His trust in you moves by half the coach's step, as a handed
-        // talk's does; only when it is you he trusts.
+        // His trust in you moves too, as a handed talk's does; only when it
+        // is you he trusts.
         if me.is_some_and(|m| w.people[i].trust_in == m as u32) {
             let p = &mut w.people[i];
-            p.trust = (p.trust + step * 0.5).clamp(0.0, 1.0);
+            p.trust = (p.trust + trust).clamp(0.0, 1.0);
         }
-        bonds::staff_talk(w, id, Some(c));
+        bonds::staff_talk(w, id, Some(c), false);
         let close = bonds::close(w, id, Some(c));
-        let yours = bonds::close(w, id, me);
         let coach = &w.coaches[c];
         let title = coach.job.map_or("coach", |j| j.role.name());
-        let mut why = format!("you left it to him from {}; {}", how.letter(), close_words(close));
-        if yours >= 0.15 && yours > close {
-            why.push_str(", and he is closer to you and wanted to hear it from you");
-        }
-        why.push_str(&format!("; {}", moved_words(d)));
+        let why = match how {
+            Leave::Family => how.why().to_string(),
+            _ => format!("{}; {}; {}", how.why(), close_words(close), moved_words(d)),
+        };
         let what = format!("{} ({title}) {}", coach.name, how.did(&name));
         report::players(w, i, what, why, door);
         out.push(Done { id, coach: Some(c), mood: d });

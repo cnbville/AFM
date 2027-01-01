@@ -111,7 +111,8 @@ fn ignoring_his_question_back_costs_a_little() {
     say(&mut g, id, "Anyway, film at three.");
     let after = trust(&g, him);
     let w = g.world.as_ref().unwrap();
-    let full = afm_engine::world::folk::persona::talk::hits::dodged(w, Them::Player(him)).trust;
+    let full = afm_engine::world::folk::persona::talk::hits::dodged(w, Them::Player(him)).trust
+        * afm_engine::world::folk::talk_worth::yours(w, him);
     assert!(after < before, "{before} -> {after}");
     assert!(before - after <= -full * store::BACK_DODGED + 0.002, "half a dodge: {before} -> {after}, full {full}");
     assert!(last_voice(&f).contains("didn't answer what you asked"), "{}", last_voice(&f));

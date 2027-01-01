@@ -250,7 +250,7 @@ pub fn asking_hand(w: &World, _a: &Value) -> Option<Said> {
     said(
         format!("Hand {n} small ask{s} to your position coaches?"),
         format!("Your position coaches take them for you: {who}."),
-        "Each asked for you, not your staff, so each takes it as being left waiting: a little of his trust, and a player's mood.",
+        "What it does for each is his coach's: how good he is with people and how close the two are. A man who wants to hear it from you takes it as being left waiting: a little of his trust and his mood.",
         FINAL,
         "Hand them on",
     )

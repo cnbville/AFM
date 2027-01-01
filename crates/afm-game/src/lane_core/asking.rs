@@ -352,6 +352,15 @@ fn wait_words(w: &World, x: &Ask) -> (&'static str, String, bool) {
             Wait::Pending => {
                 ("Today", "No meeting set yet: your office puts it on your calendar at its next hour.".into(), false)
             }
+            _ if coming::his_coach_takes(w, a) => (
+                "Waiting",
+                if a.why == Come::ParentTime {
+                    "Continue doesn't hold for it. A week with no call, his position coach calls them back.".into()
+                } else {
+                    "Continue doesn't hold for it. A week with no talk, his position coach sits down with him.".into()
+                },
+                false,
+            ),
             _ if subject(a).is_some() => (
                 "Waiting",
                 "Continue doesn't hold for it. A week with no talk, he takes it as being left waiting.".into(),
@@ -452,7 +461,7 @@ pub fn page(w: &World, args: &Value) -> Value {
     let hand = (!small.is_empty()).then(|| {
         json!({
             "text": format!("Hand the {} small one{} to your position coaches", small.len(), if small.len() == 1 { "" } else { "s" }),
-            "note": "Backups off your two-deep, and families of recruits of three stars or fewer who aren't yours, whose calls can wait. Each asked for you, so each takes it as being left waiting.",
+            "note": "Backups off your two-deep, and families of recruits of three stars or fewer who aren't yours, whose calls can wait. What the talk does for each is his coach's: how good he is with people and how close the two are. A man who wants to hear it from you takes it as being left waiting.",
             "cmd": "talk_asking_hand", "args": {},
         })
     });
@@ -565,8 +574,9 @@ fn card(w: &World, x: &Ask, r: &Read) -> Value {
 
 /// `talk_asking_hand`: hands every small ask's meeting to your staff at
 /// once (his position coach for your own man, his recruiter for a family's
-/// call), as each meeting's own hand-off does. Each was asking for you, so
-/// each takes it as being left waiting (`coming::handed`).
+/// call), as each meeting's own hand-off does: what it does for him is his
+/// coach's (`talk_worth`), and only a man who wanted to hear it from you
+/// takes it as being left waiting (`coming::handed`).
 pub fn hand_small(w: &mut World) -> Result<Value, String> {
     let list = small_meetings(w);
     if list.is_empty() {

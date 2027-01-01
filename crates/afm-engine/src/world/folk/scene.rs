@@ -1109,7 +1109,7 @@ pub fn hand_with(w: &mut World, id: u32, aim: Option<super::aim::Aim>) -> Result
         return Err("That meeting is over.".into());
     }
     hand_away(w, &mut s, aim);
-    // He asked for you: handed on, he was left waiting.
+    // What only you could answer, handed on: he was left waiting.
     super::persona::coming::handed(w, &mut s);
     s.done = true;
     s.picks.clear();

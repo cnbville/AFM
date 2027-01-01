@@ -23,7 +23,7 @@ use crate::world::folk::persona::stores;
 use crate::world::folk::persona::telling;
 use crate::world::folk::persona::wants::{Boil, Heat, Kind, Patience, WantKind, Wanting};
 use crate::world::folk::rules::RuleKind;
-use crate::world::folk::{talks, ties};
+use crate::world::folk::{leave_it, talks, ties};
 use crate::world::{Stage, World};
 
 /// Your college program with `n` sophomores on it, who trust you.
@@ -415,14 +415,18 @@ fn an_urgent_ask_holds_continue_and_leaving_him_waiting_costs_trust() {
     assert!(b.urgent && b.scene != 0, "an urgent ask is a meeting");
     let s = w.folk.scenes.iter().find(|s| s.id == b.scene).unwrap().clone();
     assert!(s.stops && s.kind == scene::Kind::OneOnOne && !s.done, "it waits for you: Continue holds for it");
-    assert!(handoff::costs(&w, &s).iter().any(|c| c.contains("asked for you")), "its row says what handing it costs");
+    assert!(
+        handoff::costs(&w, &s).iter().any(|c| c.contains("wants to hear it from you")),
+        "its row says what handing it costs"
+    );
     // The next morning he hasn't asked twice.
     coming::day(&mut w);
     assert_eq!(w.folk.scenes.iter().filter(|s| s.a == pid as u64 && !s.done).count(), 1);
     // Talking to him from his page is the same meeting.
     assert_eq!(talks::start_talk_on(&mut w, pid, talks::Topic::Subject(talks::Subject::Life)), Ok(b.scene));
-    // Handed to your staff, he was left waiting: once, and it costs more
-    // than his position coach's talk can give back.
+    // Handed to your staff, he was left waiting, once: a death at home is
+    // something he wanted to talk to you about, and no coach's talk gives
+    // that back.
     let trust = w.people[i].trust;
     scene::hand(&mut w, b.scene).unwrap();
     assert!(stores::treated(&w, Them::Player(pid), 1).contains(&Treated::Ignored));
@@ -447,8 +451,9 @@ fn an_urgent_ask_holds_continue_and_leaving_him_waiting_costs_trust() {
 }
 
 /// A family about his playing time is answered from the list by your call
-/// back (`coming::call_family`); left a week with no call, they take it as
-/// being left waiting, as a man's own ask about his snaps does.
+/// back (`coming::call_family`); left a week with no call, his position
+/// coach calls them when he looks after him (delegation step 2), and only
+/// with nobody to do that do they take it as being left waiting.
 #[test]
 fn a_familys_playing_time_ask_is_answered_by_your_call_and_costs_when_left() {
     use crate::world::folk::persona::coming::{self, Come};
@@ -461,11 +466,32 @@ fn a_familys_playing_time_ask_is_answered_by_your_call_and_costs_when_left() {
     let ask = |w: &World, pid: u32| {
         w.folk.live.persona.asked.iter().find(|b| b.about == pid && b.why == Come::ParentTime).cloned()
     };
-    // Left a week: once, and it costs the family's trust in you.
+    // Left a week with a coach who looks after him: the coach calls, and it
+    // costs you nothing.
     let (mut w, _, v) = room(1);
     let (i, pid) = (v[0], id(&w, v[0]));
     set(&mut w, i);
     let fam = Them::Kin(pid, 0);
+    let his = leave_it::room_coach(&w, i).expect("a coach over his room");
+    w.coaches[his].ratings_mut().unwrap().relationships = 15.0;
+    coming::day(&mut w);
+    let trust = makeup::trust(&w, fam);
+    w.folk.live.persona.asked.iter_mut().find(|b| b.about == pid).unwrap().since = w.today.add(-coming::WAIT_DAYS);
+    coming::day(&mut w);
+    assert!(makeup::trust(&w, fam) >= trust, "{trust} -> {}", makeup::trust(&w, fam));
+    assert!(!stores::treated(&w, fam, 1).contains(&Treated::Ignored));
+    assert!(
+        w.front_office.report.on(w.today).any(|a| a.what.contains("family back")),
+        "the morning report says who called"
+    );
+    // With a coach he gets nothing from: once, and it costs the family's
+    // trust in you.
+    let (mut w, _, v) = room(1);
+    let (i, pid) = (v[0], id(&w, v[0]));
+    set(&mut w, i);
+    let fam = Them::Kin(pid, 0);
+    let his = leave_it::room_coach(&w, i).unwrap();
+    w.coaches[his].ratings_mut().unwrap().relationships = 4.0;
     coming::day(&mut w);
     let b = ask(&w, pid).expect("his family's ask is in the book");
     assert!(!b.urgent && b.scene == 0, "it waits in the list: {b:?}");

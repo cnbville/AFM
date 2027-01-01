@@ -82,9 +82,10 @@ fn a_one_on_one_shows_both_sides_through_your_read_of_the_man() {
 
 /// Projection against what the hand does, over every rating. The
 /// projection gives your read's range as words ("should land to barely
-/// moves him" when your read of his rating spans two), so the check is the
-/// handed word being one of the words shown; the exact one-word matches are
-/// printed beside it.
+/// moves him" when your read of his rating spans two; the ends are named,
+/// so a wide read has words between them), so the check is the handed word
+/// being one of the words shown or between them; the exact one-word matches
+/// are printed beside it.
 #[test]
 fn the_handed_word_is_inside_the_projected_words_nine_times_in_ten() {
     let (mut ok, mut inside, mut n) = (0, 0, 0);
@@ -103,7 +104,11 @@ fn the_handed_word_is_inside_the_projected_words_nine_times_in_ten() {
             if said == word {
                 ok += 1;
             }
-            if said.contains(&word) {
+            // Worst to best, as `word_of` speaks.
+            let words = [-1.0, -0.05, 0.0, 0.1, 1.0].map(|x| word_of(x).to_lowercase());
+            let shown: Vec<usize> = (0..words.len()).filter(|&k| said.contains(&words[k])).collect();
+            let at = words.iter().position(|x| *x == word).unwrap();
+            if shown.first().is_some_and(|&a| a <= at) && shown.last().is_some_and(|&b| at <= b) {
                 inside += 1;
             }
         }

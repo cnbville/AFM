@@ -1953,6 +1953,15 @@ impl Resolving for Conversation<'_> {
                 continue;
             };
             let Some(i) = folk::person(w, pid) else { continue };
+            // Alone with your own man, what you say weighs by how rare a
+            // talk with you is (`talk_worth`).
+            let alone = s.kind == folk::scene::Kind::OneOnOne && h.hit.on == him;
+            let landed = won + h.mood;
+            let (won, mood) = if alone && super::makeup::coached_by_you(w, i) {
+                (folk::talk_worth::said(w, pid, won), folk::talk_worth::said(w, pid, h.mood))
+            } else {
+                (won, h.mood)
+            };
             if super::makeup::coached_by_you(w, i) {
                 let p = &mut w.people[i];
                 p.trust = (p.trust + won).clamp(0.0, 1.0);
@@ -1966,13 +1975,13 @@ impl Resolving for Conversation<'_> {
             if h.hit.on == him && !matches!(room.channel, super::room::Channel::Group(_)) {
                 if let Some(sc) = w.folk.scenes.iter_mut().find(|x| x.id == id) {
                     sc.f[0] += won;
-                    sc.f[1] += h.mood;
+                    sc.f[1] += mood;
                     if let Item::Point(key) = &h.hit.item {
-                        sc.made.push((key.clone(), format!("typed {:?}", h.hit.how).to_lowercase(), won + h.mood));
+                        sc.made.push((key.clone(), format!("typed {:?}", h.hit.how).to_lowercase(), landed));
                     }
                 }
             } else {
-                talks::room_mood(w, pid, room_reason(&s, &room), h.mood);
+                talks::room_mood(w, pid, room_reason(&s, &room), mood);
             }
         }
         // Open promises this line went back on (talk replies item 6): broken

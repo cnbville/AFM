@@ -426,6 +426,19 @@ pub struct Bonds {
     /// His last talk with you where something personal landed (personal
     /// talk, item 8): it counts once a week.
     pub personal: BTreeMap<u32, Date>,
+    /// The days he sat down with you, or with a coach you sent, over the
+    /// last two months: a talk weighs by how rare it is (`talk_worth`).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub sat: BTreeMap<u32, Vec<Sat>>,
+}
+
+/// One sit-down he had (`Bonds::sat`): with whom, when, and whether it was
+/// only a check-in, which counts half.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Sat {
+    pub coach: u32,
+    pub on: Date,
+    pub half: bool,
 }
 
 impl Bonds {
@@ -438,6 +451,15 @@ impl Bonds {
             && self.passed.is_empty()
             && self.talked.is_empty()
             && self.personal.is_empty()
+            && self.sat.is_empty()
+    }
+
+    /// Keeps a sit-down with `coach` today, and lets go of the ones too old
+    /// to count.
+    fn note_sat(&mut self, id: u32, coach: usize, today: Date, half: bool) {
+        let v = self.sat.entry(id).or_default();
+        v.retain(|s| s.on.days_to(today) < super::talk_worth::GONE_DAYS);
+        v.push(Sat { coach: coach as u32, on: today, half });
     }
 
     pub fn get(&self, id: u32, coach: usize) -> Option<&Bond> {
@@ -1001,6 +1023,7 @@ pub(crate) fn sat_down(w: &mut World, id: u32) {
     let Some(me) = you(w) else { return };
     let today = w.today;
     w.folk.bonds.talked.insert(id, today);
+    w.folk.bonds.note_sat(id, me, today, false);
     if let Some(b) = w.folk.bonds.get_mut(id, me) {
         b.owe_week();
     }
@@ -1026,6 +1049,7 @@ pub(crate) fn checked_in(w: &mut World, id: u32, counts: bool) {
     let Some(me) = you(w) else { return };
     let today = w.today;
     w.folk.bonds.talked.insert(id, today);
+    w.folk.bonds.note_sat(id, me, today, true);
     if counts && let Some(b) = w.folk.bonds.get_mut(id, me) {
         b.owe_half();
     }
@@ -1049,11 +1073,16 @@ pub(crate) fn personal(w: &mut World, id: u32) {
 }
 
 /// His position coach had the talk you handed over (`talks::hand`): a week
-/// of contact with him.
-pub(crate) fn staff_talk(w: &mut World, id: u32, c: Option<usize>) {
-    if let Some(c) = c
-        && let Some(b) = w.folk.bonds.get_mut(id, c)
-    {
+/// of contact with him. Yours counts as a sit-down too when you had `spoke`
+/// before you handed it over.
+pub(crate) fn staff_talk(w: &mut World, id: u32, c: Option<usize>, spoke: bool) {
+    let today = w.today;
+    if let Some(me) = you(w).filter(|_| spoke) {
+        w.folk.bonds.note_sat(id, me, today, false);
+    }
+    let Some(c) = c else { return };
+    w.folk.bonds.note_sat(id, c, today, false);
+    if let Some(b) = w.folk.bonds.get_mut(id, c) {
         b.owe_week();
     }
 }
@@ -1501,6 +1530,10 @@ pub(crate) fn year(w: &mut World) {
     w.folk.bonds.lost.retain(|_, x| x.0.days_to(today) < 365);
     w.folk.bonds.burned.retain(|_, d| d.days_to(today) < 365);
     w.folk.bonds.talked.retain(|_, d| d.days_to(today) < 60);
+    w.folk.bonds.sat.retain(|_, v| {
+        v.retain(|s| s.on.days_to(today) < super::talk_worth::GONE_DAYS);
+        !v.is_empty()
+    });
     w.folk.bonds.waiting.retain(|x| x.on.days_to(today) <= 21);
     let refits: Vec<(u32, Vec<f32>)> = {
         use rayon::prelude::*;

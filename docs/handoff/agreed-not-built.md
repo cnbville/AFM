@@ -248,14 +248,13 @@ Agreed 2026-12-24 (decisions section 64, `docs/design/coordinator-desk.md`). One
 | DK4 | The spring's rights: install pitch, battles, who to keep, a name for an open job | Not started | DK3 |
 | DK5 | The desk's screen for college and NFL coordinators and college position coaches | Not started | DK4 |
 
-## 12a6. A staff that carries the load (delegation, steps 2-8)
+## 12a6. A staff that carries the load (delegation, steps 3-8)
 
-`docs/design/delegation.md`. Agreed 2027-01-01. Step 1 (the calm first month) built 2026-12-31.
+`docs/design/delegation.md`. Agreed 2027-01-01. Step 1 (the calm first month) built 2026-12-31, step 2 (what a talk is worth) 2027-01-01.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| 2 | A coach's talk counts by his skill and bond; your own weighs by how rare it is; no fixed hand-off costs | Not started | Nothing |
-| 3 | Every talk has its owner all year; good coaches warn you early | Not started | 2 |
+| 3 | Every talk has its owner all year; good coaches warn you early | Not started | Nothing |
 | 4 | Negotiation for every coach, yours times his | Not started | Nothing |
 | 5 | Send a coach with a limit; a text message with the conditions, Yes and No | Not started | 4 |
 | 6 | Finding out what others offered, a few hours | Not started | 5 |
