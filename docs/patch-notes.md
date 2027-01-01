@@ -8,6 +8,9 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1534 (1 Jan, shipped): gen 2 round three: every skill read beside real, and why careers climb (research) (PR #1808)
+**TLDR:** Gen 2 round three: every skill read beside real, and why careers climb (research)
+
 ## 0.2.1533 (1 Jan, shipped): worlds that grew up on Open development (PR #1806)
 **TLDR:** You can now start a career in a world where everybody, stars and veterans included, grew up on Open development. Look for the OPEN DEVELOPMENT tag when you choose your world.
 - In these worlds, decades of players became what they did on the field, long before your first day. (PR #1806)
