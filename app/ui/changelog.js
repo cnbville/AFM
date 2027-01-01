@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1533", date: "1 Jan", title: "Worlds that grew up on Open development",
+    notes: [
+      "You can now start a career in a world where everybody, stars and veterans included, grew up on Open development. Look for the OPEN DEVELOPMENT tag when you choose your world.",
+      "In these worlds, decades of players became what they did on the field, long before your first day.",
+      "Every career you start from one plays by the same rule.",
+      "The first ones will appear in the World step once they are built.",
+    ],
+  },
+  {
     v: "0.2.1532", date: "1 Jan", title: "Screens gain like real ones again: the man with the ball waits for his blockers",
     notes: [
       "Screens are honest again: your back follows his blockers instead of sprinting past the play, so a screen is a good call at the right moment and not free yards.",

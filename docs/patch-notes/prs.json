@@ -10229,6 +10229,19 @@
   "title": "Keep your plan until a suspension starts",
   "tldr": "A suspension now starts on the day of the first game you miss, so the week before it is still yours."
  },
+ "1806": {
+  "auto": false,
+  "bullets": [
+   "In these worlds, decades of players became what they did on the field, long before your first day.",
+   "Every career you start from one plays by the same rule.",
+   "The first ones will appear in the World step once they are built."
+  ],
+  "h": "e329f0867d49",
+  "look": "New career, World.",
+  "players": true,
+  "title": "Worlds that grew up on Open development",
+  "tldr": "You can now start a career in a world where everybody, stars and veterans included, grew up on Open development. Look for the OPEN DEVELOPMENT tag when you choose your world."
+ },
  "1807": {
   "auto": false,
   "bullets": [

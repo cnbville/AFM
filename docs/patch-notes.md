@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1533 (1 Jan, shipped): worlds that grew up on Open development (PR #1806)
+**TLDR:** You can now start a career in a world where everybody, stars and veterans included, grew up on Open development. Look for the OPEN DEVELOPMENT tag when you choose your world.
+- In these worlds, decades of players became what they did on the field, long before your first day. (PR #1806)
+- Every career you start from one plays by the same rule. (PR #1806)
+- The first ones will appear in the World step once they are built. (PR #1806)
+- Look at: New career, World. (PR #1806)
+
 ## 0.2.1532 (1 Jan, shipped): screens gain like real ones again: the man with the ball waits for his blockers (PR #1807)
 **TLDR:** Screens are honest again: your back follows his blockers instead of sprinting past the play, so a screen is a good call at the right moment and not free yards.
 - The man with the ball on a screen picks his way behind his blockers at a real pace. (PR #1807)
