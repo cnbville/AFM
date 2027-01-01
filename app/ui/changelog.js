@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1536", date: "1 Jan", title: "A coach's talk counts by who he is, yours by how rare it is",
+    notes: [
+      "Sending a position coach to talk to a player is finally worth it: a coach who is good with people and close to the man does as much as you would. Your own talks count double when they are rare.",
+      "What a talk does depends on who has it: how good he is with people and how close the two are. A weak coach the player barely knows can make it worse.",
+      "Your first talk with a man in two months counts about double, a third in a month about half. The talk page tells you.",
+      "No more fixed cost for handing a talk over. He only minds when it is yours to say: he wants to leave, something happened at home, his contract, or you took his place.",
+      "If a player asks to see you about something his coach can answer and you can't make it in a week, his coach sits down with him and you lose nothing.",
+      "You no longer lose trust with men you never stop for, as long as their position coach looks after them.",
+    ],
+  },
+  {
     v: "0.2.1535", date: "1 Jan", title: "Your ten attributes are yours alone",
     notes: [
       "The ten coach attributes now belong to you and nobody else. Rivals, coordinators and the men you hire coach with their own classic ratings again, and players across the league stop getting better every year.",

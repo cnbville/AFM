@@ -10280,6 +10280,30 @@
   "title": "Your ten attributes are yours alone",
   "tldr": "The ten coach attributes now belong to you and nobody else. Rivals, coordinators and the men you hire coach with their own classic ratings again, and players across the league stop getting better every year."
  },
+ "1811": {
+  "auto": true,
+  "bullets": [],
+  "h": "0c8527225abe",
+  "look": "",
+  "players": true,
+  "title": "Delegation: the agreed spec and Cain's eight answers",
+  "tldr": "The agreed spec for delegation (docs/design/delegation.md): Cain's eight answers of 1 January 2027, what each step builds and what it must check."
+ },
+ "1812": {
+  "auto": false,
+  "bullets": [
+   "What a talk does depends on who has it: how good he is with people and how close the two are. A weak coach the player barely knows can make it worse.",
+   "Your first talk with a man in two months counts about double, a third in a month about half. The talk page tells you.",
+   "No more fixed cost for handing a talk over. He only minds when it is yours to say: he wants to leave, something happened at home, his contract, or you took his place.",
+   "If a player asks to see you about something his coach can answer and you can't make it in a week, his coach sits down with him and you lose nothing.",
+   "You no longer lose trust with men you never stop for, as long as their position coach looks after them."
+  ],
+  "h": "17db3144acf3",
+  "look": "a hand-off sheet for a one-on-one, with a strong and a weak position coach.",
+  "players": true,
+  "title": "A coach's talk counts by who he is, yours by how rare it is",
+  "tldr": "Sending a position coach to talk to a player is finally worth it: a coach who is good with people and close to the man does as much as you would. Your own talks count double when they are rare."
+ },
  "318": {
   "auto": true,
   "bullets": [],
