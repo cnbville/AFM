@@ -1,0 +1,94 @@
+# Gen 2 fine-tuning, round three: every skill, every position, and why today's careers climb
+
+2026-12-30 to 2027-01-01, for Cain ("I want more finetuning, broaders specs"). Open development careers only. **Every size here is proposed, not confirmed, and none is built.** Round one: [gen2-fine-tuning.md](gen2-fine-tuning.md), round two: [gen2-fine-tuning-2.md](gen2-fine-tuning-2.md).
+
+Rounds one and two looked at levels and at who plays. This one reads each skill of each position, from high school to retirement, and each man's season lines beside real ones.
+
+How it's read: four full-size worlds (seeds 421, 431, 451, 651), 12 seasons each from 1 January 2026, college and NFL games on the engine (the Draft check workflow, `check` on `growth`, then `specs`, `careers` and `misses`), seasons 2031 to 2037. About 60 such worlds were played for it. Real: nflverse, ESPN's college boxes and cfbfastR's rosters (`data/real-world/season_lines.json`, `waiters.json`).
+
+## 1. Everybody gets too good: the head coach's Player Development
+
+Found on main of 31 December (856adfb), in the game as it is. After 12 seasons:
+
+| Average overall | First January | Main, 29 December | Main, 31 December | ... with his teaching off | Standard career, 31 December |
+| --- | --- | --- | --- | --- | --- |
+| NFL | 75.0 | 74.9 | 80.0 | 74.0 | 74.8 |
+| FBS | 52.6 | 54.9 | 59.5 | 54.3 | 55.3 |
+| FBS, the best in 100 | 73 | 73 | 82 | 74 | 74 |
+| High school | 27.7 | 27.6 | 27.6 | 27.3 | 27.6 |
+
+(The averages of the last four Januaries. The standard career: two worlds, the last January.) The NFL was still climbing at the end. Passers were sacked 7.5 times in 100 dropbacks (real 6.5).
+
+- **Cause.** The ten coach attributes (PR 1760) let the head coach's Player Development multiply all learning by 20 in 100 a point over the level's usual coach (`world/ten/sizes.rs`, `GROWS`). It stacks on what the staff already does. Decision D14 (24 December, "agreed") has the best staffs teach about 20 in 100 more and the worst 20 less. Four or five points over the usual coach now doubles a man's learning.
+- **Why it climbs when the average coach is worth nothing extra.** High schoolers' average stays, but the men of good coaches run away from the others: the best high schooler in 100 gains 2 points. Colleges recruit those men, good college coaches push them on, and the NFL drafts from the top of that. Each level picks the winners of the one below.
+- **Standard careers don't climb**: a man's own ceiling stops him there.
+- **What doesn't help.** Evening out each level's average lesson: NFL still 79.8, FBS 58.5. The same with half the effect at high schools: 78.6 and 56.4.
+
+@@COACH@@
+
+## 2. Skills drift away from the job
+
+With the coach's teaching off, levels hold, but the skills inside a player don't. Everyday work teaches every skill a job uses at one rate, and each skill's equilibrium sits somewhere else. Twelve seasons on, the average NFL man of a position:
+
+| Skill | First January to last | With the fix |
+| --- | --- | --- |
+| Quarterbacks' Leg Drive | +13.6 (to 72) | +0.7 |
+| Quarterbacks' Ball Carrier Vision | +11.3 | -0.8 |
+| Receivers' Leg Drive | +17.8 | +6.9 |
+| Tight ends' Elusiveness | +15.7 | +5.1 |
+| Running backs' Pass Blocking | -14.4 (to 54) | -5.3 |
+| Running backs' Route Running | -7.5 | -1.6 |
+| Corners' Disguise | -8.1 | -3.5 |
+| Safeties' Ball Tracking | +9.6 | +4.0 |
+
+Three changes were played together on the clean version (the coach's teaching off in both columns):
+
+1. **Each skill its own rate.** A table, by position, of how much a year of everyday work teaches of each skill. His own plays still decide which skills grow (D17): the table only sets where the usual man of the position settles.
+2. **A pro's snaps read beside his own job.** Today a full season is the same number of snaps for everybody. Real starting backs play about 64 of 100 snaps, tackles on defense 68, edge rushers 70, safeties 98. So a starting back counts as a part-time player and learns less.
+3. **A small shift a position.** Corners and backs learn a little more in a year, safeties and tight ends a little less, so each position's NFL starters stay where the league began.
+
+| | Real | Without | With the three |
+| --- | --- | --- | --- |
+| NFL skills' distance from a standard career, within a position, points | | 3.4 | 1.1 |
+| ... FBS | | 2.2 | 0.7 |
+| NFL skills that moved 8 points or more in 12 seasons, of 128 | | 12 | 0 |
+| NFL starters' distance from the first January by position, points | | 1.8 | 1.5 |
+| NFL average overall | | 74.0 | 74.0 |
+| Sacks in 100 dropbacks, NFL | 6.5 | 6.7 | 6.8 |
+| Yards a throw, NFL / FBS | 7.2 / 7.4 | 6.7 / 6.8 | 6.8 / 6.9 |
+| Yards a carry, NFL / FBS | 4.3 / 5.2 | 4.1 / 5.1 | 4.15 / 5.3 |
+| Interceptions in 100 throws, NFL / FBS | 2.3 / 2.5 | 2.6 / 2.95 | 2.5 / 2.8 |
+| Corners who start and are with the same club a year later, in 100 | 69 | 63 | 66 |
+| ... running backs | 78 | 65 | 70 |
+| First-rounders who never start in five years, in 100 | 7.3 | 12.7 | 11.3 |
+| First-rounders who start three years or more | 66 | 62 | 64 |
+| Undrafted among the starters | 13.3 | 16.5 | 16.1 |
+
+(The last three rows are counted as `tools/gen2/careers.py` counts them; `misses.py`, which reads the first-rounders another way, says 10.5.)
+
+- **What each does.** Played on the main of 29 December, the table alone took the NFL's skill distance from 3.5 to 1.65 points, and the snaps rule on top lifted backs by 0.8 to 1 overall.
+- **What is left.** NFL corners still end 2.5 points under the first January, backs 2.4, edge rushers 2.8 (a standard career's: 1.1 under, level, 2.8 under). The first set of shifts raised the edge rushers and tackles too; the pass rush then got 7.7 sacks in 100 dropbacks, so those were taken back. The build should size the shifts once more on the main it starts from.
+- **The build must watch** star ratings by position: what the services forecast reads the same yearly rate (`outlook.rs`), and the shifts move who gets four and five stars (linebackers and safeties fewer, corners more).
+
+## 3. Fine as they are
+
+- **Pros who sit** become starters as often as real ones: of men who sat as rookies 20 in 100 start within two years (real 20, standard careers 27).
+- **Throwing, carrying and catching by year in the league**, and how much of a season a man repeats the next year, sit near real for most lines.
+
+## 4. Seen on the way
+
+- **Five-star recruits are drafted too rarely**: 38 to 39 in 100, real 62 (a standard career 51). The older men in front of them are too good, so fewer play as freshmen (48 in 100 with 100 snaps, standard 54), and a freshman who sits learns less. PR 1795 works on that cause and moved the men of round one, but not this number.
+- **Linebackers, safeties and quarterbacks grow too alike.** How far a man's skills sit from his own average, among the best 64: linebackers 7.8 points in a standard career, 4.0 to 4.4 here; safeties 7.5 and 4.6 to 5.0; quarterbacks 7.7 and 4.8 to 5.5. Corners, backs, edge rushers and tackles hold. Men with the same use end up as the same player.
+- **Long snappers** in college end 6 points under the first January, in the NFL 4 to 5 over.
+- **Kickers** make 90 in 100 field goals in the NFL (real 85, standard 87).
+- **Standard careers' safeties** who start end 3.9 points lower after 12 seasons, edge rushers 2.8.
+- **The engine, both kinds of career.** Tight ends catch for half of what real ones do (NFL 15 yards a game, real 26; FBS 13, real 28 to 30). The best pass rusher has 25 sacks (real 19) and the best interceptor 11 to 13 (real 8). Only 3 in 10 of the ten best passers are back there the next year (real 54 in 100).
+
+## Dead ends
+
+- Lifting edge rushers and tackles on defense by the yearly rate: see above.
+- Evening out the coaches' average lesson: see section 1.
+
+## For the build
+
+The whole trial patch is in the project folder at `afm/gen2/finetune/round3/trial-on-main.patch` (switches `SKILL=1`, `SNAPS=1`, `GROWS`, `NORM`; `tune.rs` must never reach main), the tables of all runs beside it.

@@ -736,6 +736,19 @@ Checks that differ from the code (results-changing, so not changed here): Christ
 - Made by `scripts/playing_time.py` (its head names the downloads) on 2026-12-27: nflverse's players, draft picks, weekly rosters and snap counts, 2013-2025. Snaps on offense and defense and places on a roster by position and age, snaps by year in the league, a drafted man's share of his side's snaps in his first four years by pick, and how old the drafted are. Age is the season less the year he was born.
 - Read by `tools/gen2/playing_time.py` beside a world's pros (the Draft check workflow, `check` on `playing`).
 
+### season_lines.json (players' seasons, NFL and FBS)
+
+- Made by `scripts/season_lines.py` (its head names the downloads) on 2026-12-30: nflverse's player stats, rosters and players, regular seasons 2006-2025 (shown as 2013-2025 and 2006-2015); ESPN's college boxes and cfbfastR's rosters, FBS 2014-2025 (shown as 2015-2019 and 2023-2025); Pro Bowlers and All-Pros from Wikipedia's Pro Bowl pages, 2010-2025 (CC BY-SA). Who throws, carries, catches, tackles, sacks and intercepts by year in the league, a man's line a season with its spread, how much of it he repeats the next year, how it moves from year to year, and the ten best of each season.
+- What it shows: the season's ten best passers are back in it 54 times in 100 the next year, the ten best in sacks 28, in interceptions 16. Passers are sacked on 6.5 of 100 dropbacks. 60 of 100 first-team All-Pros make the Pro Bowl the next year.
+- Read by `tools/gen2/specs.py` beside a world's players (the Draft check workflow, `check` on `specs`).
+- Gaps: a college man's year is counted from the first college roster he is on. College boxes hold no sacks taken and no targets, and tackles and sacks only in 2024 and 2025. The free 2020 season blurs college years, so 2020 to 2022 are left out.
+
+### waiters.json (men who sit, and when they start)
+
+- Made by `tools/gen2/waiters.py real` on 2026-12-30 from the same nflverse files as `filled_spots.json`: snap counts, draft picks and players, 2013-2025. A man starts with half his side's snaps over a season. How many who never started, and sat in year one, two, three or four, start within the next year or two, by round and position, and in which year men start for the first time.
+- What it shows: 20 of 100 who sat as rookies start within two years, 55 of 100 first-rounders who sat in any of their first four.
+- Read by the same script beside a world's pros (`check` on `specs`).
+
 ### filled_spots.json and starters_by_age.json (who keeps a starting place)
 
 - Made by `tools/gen2/filled.py real` and `tools/gen2/holds.py real` on 2026-12-29/30 from the nflverse files `scripts/career_order.py` names: snap counts, players and draft picks, 2013-2025. A man starts with half his side's snaps over a season. The first: starters back with the same club or starting there again, by position, age and year in the league, starters by age, and whether clubs draft where last season's starter is still there. The second: starting again the next season by position and age, and each position's snaps by age, guards and centers apart. Age is the season less the year he was born.
