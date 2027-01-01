@@ -208,6 +208,8 @@ fn no_line_moves_him_past_the_best_chip() {
     assert!(hits.len() >= 4, "{c:?}");
     let i = afm_engine::world::folk::person(w, him).unwrap();
     let ((_, hi_t), _) = hits::chip_range(w, i, Topic::of(s.b), s.id as u64);
+    // A chip's own move weighs by how rare the talk is too.
+    let hi_t = hi_t * afm_engine::world::folk::talk_worth::yours(w, him);
     f.push(EAR, Ok(ear(vec![], hits, false)));
     f.push(VOICE, Ok(voice("Appreciate that, Coach.", "")));
     let before = trust(&g, him);

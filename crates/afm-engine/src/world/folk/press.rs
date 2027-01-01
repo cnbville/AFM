@@ -1065,9 +1065,11 @@ pub(crate) fn postgame(s: &Scene) -> bool {
 /// What a statement in your place costs you with each reporter: he came for
 /// your answers, and a good spokesman saves most of it (`talk_worth`).
 pub(crate) fn statement_cost(w: &World, team: Team) -> f32 {
-    let x = cast::has(w, team, Role::Comms)
-        .then(|| super::talk_worth::by_person(&cast::get(w, cast::CastRef::new(team, Role::Comms, 0))))
-        .unwrap_or(0.0);
+    let x = if cast::has(w, team, Role::Comms) {
+        super::talk_worth::by_person(&cast::get(w, cast::CastRef::new(team, Role::Comms, 0)))
+    } else {
+        0.0
+    };
     super::calm::waiting_cost(w, super::talk_worth::NO_ANSWERS * (1.0 - x))
 }
 

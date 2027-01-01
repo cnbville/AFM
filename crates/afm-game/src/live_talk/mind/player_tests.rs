@@ -688,9 +688,12 @@ fn trust_moves_once_at_the_talks_end_to_where_he_says_he_stands() {
     push(&f, &record("I can do that.", Value::Null, Value::Null, ("higher", "clearly")));
     say(&mut g, id, "Get your weight up and win the special teams job first.");
     assert_eq!(trust(&g, him), 0.55, "nothing line by line");
+    // His first talk with you, so it weighs double.
+    let weighs = afm_engine::world::folk::talk_worth::yours(g.world.as_ref().unwrap(), him);
+    assert_eq!(weighs, 2.0);
     ok(&mut g, "talk_wrap", json!({ "id": id }));
     let after = trust(&g, him);
-    assert!(after > 0.55 && after < 0.55 + 0.06, "one move, clearly up: {after}");
+    assert!(after > 0.55 && after < 0.55 + 0.06 * weighs, "one move, clearly up: {after}");
     let w = g.world.as_ref().unwrap();
     assert!(w.folk.scenes.iter().find(|s| s.id == id).unwrap().done);
 }

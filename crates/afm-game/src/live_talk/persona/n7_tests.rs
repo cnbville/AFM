@@ -149,12 +149,13 @@ fn all_item_tags(g: &crate::Game, id: u32) -> Vec<String> {
     c.items.iter().map(|i| i.tag.clone()).collect()
 }
 
-/// The best a chip could do to him on this talk's topic, today.
+/// The best a chip could do to him on this talk's topic, today, by what
+/// the talk weighs.
 fn best_now(g: &crate::Game, him: u32, id: u32) -> f32 {
     let w = g.world.as_ref().unwrap();
     let s = scene_of(g, id);
     let i = afm_engine::world::folk::person(w, him).unwrap();
-    hits::chip_range(w, i, Topic::of(s.b), s.id as u64).0.1
+    hits::chip_range(w, i, Topic::of(s.b), s.id as u64).0.1 * afm_engine::world::folk::talk_worth::yours(w, him)
 }
 
 #[test]
