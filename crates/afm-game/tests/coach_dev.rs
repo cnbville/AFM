@@ -32,6 +32,7 @@ fn value(page: &Value, key: &str) -> f64 {
 fn coach_development_at_every_seat() {
     let mut g = Game::new(std::env::temp_dir().join(format!("afm-coach-dev-{}", std::process::id())));
     common::build_world(&mut g, json!({ "seed": 7, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
+    let fresh = ok(&mut g, "save", json!({ "name": "fresh world" }))["saved"].as_str().unwrap().to_string();
 
     // The setup page has the ten and every archetype in words.
     let setup = ok(&mut g, "setup", json!({}));
@@ -64,6 +65,7 @@ fn coach_development_at_every_seat() {
     assert!(value(&page, "discipline") > before && page["last_week"].is_object());
 
     // The NFL, without an archetype: ordinary in all ten, and the pick.
+    ok(&mut g, "load", json!({ "path": fresh }));
     start(&mut g, "nfl", "none");
     let page = ok(&mut g, "coach_dev", json!({}));
     assert!(page["archetype"].is_null() && page["choices"].as_array().is_some_and(|c| !c.is_empty()));
@@ -74,6 +76,7 @@ fn coach_development_at_every_seat() {
     assert!((value(&page, "evaluation") - 10.0).abs() < 1e-9, "your ten stay where they are");
 
     // A high school signs nobody: the abilities wait, and the page says so.
+    ok(&mut g, "load", json!({ "path": fresh }));
     start(&mut g, "hs", "headhunter");
     let page = ok(&mut g, "coach_dev", json!({}));
     assert!(page["archetype"]["waits"].is_string());

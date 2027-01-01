@@ -53,19 +53,12 @@ fn the_autosave_is_the_world_at_the_tick_and_never_in_the_way() {
     let _ = std::fs::remove_dir_all(&dir);
     let mut g = Game::new(dir.clone());
     common::build_world(&mut g, json!({ "seed": 7, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
-    let setup = ok(&mut g, "setup", json!({}));
-    let ratings: Vec<f64> = setup["backgrounds"].as_array().unwrap()[0]["ratings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|x| x.as_f64().unwrap())
-        .collect();
     let job = ok(&mut g, "jobs", json!({ "level": "college" }))["jobs"][0]["ref"].clone();
     ok(
         &mut g,
         "start_career",
         json!({ "name": "Test Coach", "age": 41, "background": "college_assistant", "job": job, "seed": 99,
-                "ratings": ratings, "home_state": "TX", "calls": "defense" }),
+                "archetype": "none", "home_state": "TX", "calls": "defense" }),
     );
     let auto = dir.join("saves").join("Autosave - Test Coach.afmsave");
 
@@ -150,19 +143,12 @@ fn manual_saves_never_write_the_autosave() {
     let world = dir.join("saves").join("world.afmsave");
     ok(&mut g, "save", json!({ "name": "world" }));
     let start = |g: &mut Game| {
-        let setup = ok(g, "setup", json!({}));
-        let ratings: Vec<f64> = setup["backgrounds"].as_array().unwrap()[0]["ratings"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|x| x.as_f64().unwrap())
-            .collect();
         let job = ok(g, "jobs", json!({ "level": "college" }))["jobs"][0]["ref"].clone();
         ok(
             g,
             "start_career",
             json!({ "name": "Test Coach", "age": 41, "background": "college_assistant", "job": job, "seed": 99,
-                    "ratings": ratings, "home_state": "TX", "calls": "defense" }),
+                    "archetype": "none", "home_state": "TX", "calls": "defense" }),
         );
     };
     start(&mut g);

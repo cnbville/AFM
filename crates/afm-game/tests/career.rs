@@ -36,21 +36,12 @@ fn a_college_career_plays_through_its_first_games() {
     let fresh = ok(&mut g, "save", json!({ "name": "fresh world" }))["saved"].as_str().unwrap().to_string();
     let setup = ok(&mut g, "setup", json!({}));
     assert!(setup["backgrounds"].as_array().unwrap().len() >= 10);
-    assert_eq!(setup["ratings"].as_array().unwrap().len(), 19);
-    // The roads' totals, locked strengths and pool together (coaching C6).
-    let totals: Vec<f64> =
-        setup["backgrounds"].as_array().unwrap().iter().map(|b| b["pool"].as_f64().unwrap()).collect();
-    assert_eq!(totals, [245.0, 258.0, 271.0, 255.0, 234.0, 239.0, 261.0, 274.0, 276.0, 227.0, 230.0]);
-    assert!(setup["marks"]["college"]["groups"].as_array().is_some_and(|g| g.len() == 8), "{}", setup["marks"]);
+    // Your ten attributes, and the archetypes you can start as.
+    assert_eq!(setup["attributes"].as_array().unwrap().len(), 10);
+    assert!(!setup["archetypes"].as_array().unwrap().is_empty(), "{}", setup["archetypes"]);
     // The new-career pages' data: towns, coaches on your road, the job file.
     assert!(!ok(&mut g, "towns", json!({ "state": "TX" }))["towns"].as_array().unwrap().is_empty());
-    let bg = setup["backgrounds"].as_array().unwrap().iter().find(|b| b["key"] == "college_assistant").unwrap();
-    // Two points moved from negotiating (the last rating) to play calling.
-    let mut ratings: Vec<f64> = bg["ratings"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
-    let pc = setup["ratings"].as_array().unwrap().iter().position(|r| r["key"] == "play_calling").unwrap();
-    ratings[pc] += 2.0;
-    ratings[18] -= 2.0;
-    let like = ok(&mut g, "similar", json!({ "background": "college_assistant", "ratings": ratings }));
+    let like = ok(&mut g, "similar", json!({ "background": "college_assistant" }));
     assert!(!like["coaches"].as_array().unwrap().is_empty(), "{like}");
     let jobs = ok(&mut g, "jobs", json!({ "level": "college" }));
     let file = &jobs["jobs"][0];
@@ -63,16 +54,16 @@ fn a_college_career_plays_through_its_first_games() {
         "start_career",
         json!({
             "name": "Test Coach", "age": 41, "background": "college_assistant", "job": job, "seed": 99,
-            "ratings": ratings, "home_state": "TX", "calls": "defense",
+            "archetype": "headhunter", "home_state": "TX", "calls": "defense",
             "profile": { "born": "1985-03-14", "hometown": "Austin", "alma_mater": "Texas Tech", "children": [{ "name": "Jake", "born": 2012 }] },
         }),
     );
     let home = ok(&mut g, "home", json!({}));
     assert!(home["team"]["name"].is_string(), "{home}");
     let you = ok(&mut g, "you", json!({}));
-    assert_eq!(you["extra"]["play_calling"].as_f64(), Some(ratings[pc]), "{you}");
-    assert_eq!(you["extra"]["negotiating"].as_f64(), Some(ratings[18]), "{you}");
-    assert_eq!(you["extra"]["calls"], "The defense", "{you}");
+    assert_eq!(you["ten"].as_array().map(Vec::len), Some(10), "{you}");
+    assert_eq!(you["archetype"], "Headhunter", "{you}");
+    assert_eq!(you["calls"], "The defense", "{you}");
     assert_eq!(you["profile"]["hometown"], "Austin");
     assert_eq!(you["profile"]["children"][0][0], "Jake");
     // The save's card: the world's story and your team, without loading it.
