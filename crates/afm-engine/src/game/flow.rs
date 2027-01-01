@@ -10757,6 +10757,7 @@ impl<'a> Game<'a> {
         // foul marked from that spot; any level flags an excessive
         // celebration after the score, 15 yards on the kickoff (the NFL
         // loosened its rule in 2017).
+        let mut celebration = "";
         if scored_td && !turnover {
             let scorer = r.carrier.or(if r.complete { r.target } else { None });
             if let Some((ego, id)) = scorer
@@ -10775,7 +10776,7 @@ impl<'a> Game<'a> {
                     new_x = foul_at - 15.0;
                     auto_first = true;
                     r.penalties.push((FoulKind::UnsportsmanlikeConduct, o, id, -15.0, true));
-                    r.why = format!("{} Taunting before the goal line: the touchdown comes off the board.", r.why);
+                    celebration = " Taunting before the goal line: the touchdown comes off the board.";
                 } else {
                     let base = match self.rules().level {
                         Level::NFL if year < 2017 => 0.012,
@@ -10785,6 +10786,9 @@ impl<'a> Game<'a> {
                     };
                     if u(3) < base * showman {
                         self.kick_back += 15.0;
+                        if !self.ot {
+                            celebration = " The celebration is marked off on the kickoff.";
+                        }
                         r.penalties.push((FoulKind::UnsportsmanlikeConduct, o, id, 15.0, true));
                     }
                 }
@@ -10829,6 +10833,7 @@ impl<'a> Game<'a> {
         }
         // Why (topic 1): the chain that decided it.
         r.why = self.why(&r, &res, label, &call, &dcall, accepted_pen || r.penalties.iter().any(|p| p.4));
+        r.why.push_str(celebration);
         if offsetting {
             let what = if self.trying { "try" } else { "down" };
             r.why.push_str(&format!(" Offsetting fouls: the {what} is played again."));

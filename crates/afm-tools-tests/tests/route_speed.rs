@@ -30,7 +30,8 @@ fn receivers_get_deep_as_real_ones_do() {
 /// three times the speed a real one does.
 #[test]
 fn men_run_in_the_open_field_as_real_ones_do() {
-    let r = read(Level::NFL, 60, 11);
+    // 60 games have 125 moments with nobody near him, and swing by 0.25.
+    let r = read(Level::NFL, 400, 11);
     let top = |name: &str| r.tops.iter().find(|t| t.0 == name).unwrap_or_else(|| panic!("no {name}")).1;
     let long = top("runner, 20 to 39 yards");
     assert!(long.2 > 20 && (8.4..9.6).contains(&long.0) && long.1 < 10.4, "runs of 20 to 39 yards: {long:?}");
