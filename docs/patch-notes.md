@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1535 (1 Jan, shipped): your ten attributes are yours alone (PR #1809)
+**TLDR:** The ten coach attributes now belong to you and nobody else. Rivals, coordinators and the men you hire coach with their own classic ratings again, and players across the league stop getting better every year.
+- Every other coach is back on his own ratings: how he teaches each position, his scheme, his game management, how he recruits. (PR #1809)
+- When you hire, your staff tells you how well a man teaches each room, recruits and runs a scheme. (PR #1809)
+- Your ten, your growth and the Headhunter's abilities keep their full strength. (PR #1809)
+- Careers on Open development hold their level over the years, so a 75 in the NFL stays a 75. (PR #1809)
+- A save from the last few days sorts itself out when you load it. (PR #1809)
+- Look at: the Staff screen and any coach's page, then Coach development for your own ten. (PR #1809)
+
 ## 0.2.1534 (1 Jan, shipped): gen 2 round three: every skill read beside real, and why careers climb (research) (PR #1808)
 **TLDR:** Gen 2 round three: every skill read beside real, and why careers climb (research)
 

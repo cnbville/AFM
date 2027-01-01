@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1535", date: "1 Jan", title: "Your ten attributes are yours alone",
+    notes: [
+      "The ten coach attributes now belong to you and nobody else. Rivals, coordinators and the men you hire coach with their own classic ratings again, and players across the league stop getting better every year.",
+      "Every other coach is back on his own ratings: how he teaches each position, his scheme, his game management, how he recruits.",
+      "When you hire, your staff tells you how well a man teaches each room, recruits and runs a scheme.",
+      "Your ten, your growth and the Headhunter's abilities keep their full strength.",
+      "Careers on Open development hold their level over the years, so a 75 in the NFL stays a 75.",
+      "A save from the last few days sorts itself out when you load it.",
+    ],
+  },
+  {
     v: "0.2.1533", date: "1 Jan", title: "Worlds that grew up on Open development",
     notes: [
       "You can now start a career in a world where everybody, stars and veterans included, grew up on Open development. Look for the OPEN DEVELOPMENT tag when you choose your world.",
