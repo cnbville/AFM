@@ -62,7 +62,7 @@ Modelled on Shane Beamer. He starts high in Evaluation, Relationships and Negoti
 - The eleven roads stay as who you were before: reputation, name, contacts, ties and the room you came up in. They set no attribute any more.
 - You can also start without an archetype: an ordinary 10 in all ten, no abilities.
 - An existing career keeps its coach: his old ratings become the ten on the first load, and he may pick the archetype once, on Coach development.
-- Other coaches have no attributes of this kind and no archetypes. What a coach you might hire shows is your staff's read of his ratings, as before. As an assistant your abilities reach the men of your side or room. At a high school they wait until you coach in college or the NFL, and the screen says so.
+- Other coaches have no attributes of this kind and no archetypes. What a coach you might hire shows is your staff's read of his ratings, as before (Cain, 2027-01-01, confirmed). As an assistant your abilities reach the men of your side or room. At a high school they wait until you coach in college or the NFL, and the screen says so.
 
 ## Another archetype later
 

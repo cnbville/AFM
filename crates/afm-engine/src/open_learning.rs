@@ -74,6 +74,28 @@ pub(crate) fn everyday_year(pos: Position) -> f64 {
     EVERYDAY_YEAR + SPOT_YEAR[pos.index()]
 }
 
+/// The part of his team's snaps the man who plays the most at each NFL spot
+/// takes in a game, by `Position::index` (nflverse, 2016-2025:
+/// `data/real-world/full_time_snaps.json`). Backs share the ball and the
+/// front four takes turns; blockers and the men behind them never leave.
+/// The kicking spots take none of these snaps.
+const FULL_TIME: [f64; POSITION_COUNT] =
+    [0.97, 0.64, 0.88, 0.75, 0.99, 1.0, 0.70, 0.68, 0.96, 0.98, 0.98, USUAL_JOB, USUAL_JOB, USUAL_JOB];
+/// The usual spot's: with it the league learns from its games what it did
+/// when one season's snaps stood for everybody.
+const USUAL_JOB: f64 = 0.86;
+
+/// How much more or less a snap counts toward a full season at his own spot
+/// than at the usual one. A starting back who plays every week takes 64 of
+/// 100 snaps and that is his whole job, yet one number for everybody
+/// (`results::season_snaps`) read it as two thirds of one, so he learned
+/// from his games like a part-time player (Cain 2027-01-01: "Yes"). Pros
+/// only: no count of real college or high school snaps by spot is public, so
+/// those levels keep one number.
+pub fn own_job(pos: Position, level: Level) -> f64 {
+    if level == Level::NFL { USUAL_JOB / FULL_TIME[pos.index()] } else { 1.0 }
+}
+
 /// What a skill loses in a year when nobody works on it. The last points
 /// took the most work, so they are the slowest to go.
 pub const FADE_YEAR: f64 = 2.5;

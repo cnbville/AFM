@@ -394,7 +394,9 @@ fn hitting(w: &World, i: usize) -> Told {
     let most = rate(&mut jobs::jobs_at(p.position).iter().copied().zip(jobs::usual(level, p.position).iter().copied()));
     let uses = Uses::read(p);
     let lesson = uses.lesson(skill);
-    let season = w.results.ledgers.get(&p.id).filter(|l| l.year == w.year).map_or(0.0, |l| f64::from(l.reps));
+    // Hits come by the snap, whatever a full season at his spot is.
+    let own = crate::open_learning::own_job(p.position, level);
+    let season = w.results.ledgers.get(&p.id).filter(|l| l.year == w.year).map_or(0.0, |l| f64::from(l.reps) / own);
     let (practice, games) = hits(level);
     let games = games * season / TYPICAL_SNAPS * lesson.games;
     let practice = practice * p.train.landed(Family::Contact) * lesson.practice;

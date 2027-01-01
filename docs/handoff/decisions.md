@@ -800,7 +800,7 @@ Cain, 2026-12-30, 20:53 UTC: "I like the idea and i'm fine with implementing it 
 3. Recruiting is no attribute. The Headhunter's First Call and Not Signed Yet are abilities, each with two upgrades you earn.
 4. Your coach's ratings before it are gone. An older career's coach is turned into the ten on the first load.
 5. The other five archetypes come later, one at a time.
-6. Cain, 2027-01-01: "my new coach system was only meant for me, the user player. Never for the coaches in the game". The first build (PR #1760) had given the ten to every coach; the correction of 2027-01-01 gives the others back the ratings they had. What a coach you might hire shows (your staff's read of how well he teaches each room, recruits and runs a scheme) is proposed, not confirmed.
+6. Cain, 2027-01-01: "my new coach system was only meant for me, the user player. Never for the coaches in the game". The first build (PR #1760) had given the ten to every coach; the correction of 2027-01-01 gives the others back the ratings they had. What a coach you might hire shows is your staff's read of how well he teaches each room, recruits and runs a scheme, as before 31 December (Cain on a decision card the same day: "Your staff's read, as before").
 
 ## Superseded decisions
 
