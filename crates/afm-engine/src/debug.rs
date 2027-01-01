@@ -1816,3 +1816,82 @@ pub fn film_turns_heads(w: &World, i: usize) -> (bool, bool) {
     let old = |a| if usual::is_like(a) { new(a) } else { (r(a) - words::level_mark(p.stage)) / words::BAND };
     (any(&old), any(&new))
 }
+
+/// What a talk is worth (`talk_check`; trial tooling only): one college
+/// man, the coach over his room, and both of the coach's readings.
+pub struct TalkShare {
+    pub coach: Option<usize>,
+    pub relationships: f64,
+    /// How close the man and the coach are (0-1).
+    pub close: f32,
+    /// The coach's talk beside an ordinary one of yours (`talk_worth`).
+    pub share: f32,
+    /// What your own next talk with him weighs.
+    pub yours: f32,
+    pub looked_after: bool,
+}
+
+pub fn talk_share(w: &World, i: usize) -> TalkShare {
+    use crate::world::folk::{bonds, talk_worth as tw};
+    // Yours by your own staff; any other school's by the man in the seat.
+    let p = &w.people[i];
+    let coach = tw::coach_of(w, i).or_else(|| {
+        let j = p.college?;
+        w.programs[j].position_coaches[crate::world::coach::Group::of(p.player.position) as usize]
+    });
+    let share = tw::share(w, i, coach);
+    TalkShare {
+        coach,
+        relationships: coach.map_or(0.0, |c| w.coaches[c].measured().relationships),
+        close: bonds::close(w, w.people[i].player.id, coach),
+        share,
+        yours: tw::yours(w, w.people[i].player.id),
+        looked_after: share > 0.0,
+    }
+}
+
+/// Makes your next talks with a man ordinary ones, as every talk was before
+/// rarity counted (`talk_worth::yours` at 1).
+pub fn talk_ordinary(w: &mut World, i: usize) {
+    let id = w.people[i].player.id;
+    w.folk.bonds.talked.insert(id, w.today);
+    w.folk.bonds.sat.remove(&id);
+}
+
+/// How his staff reads a move of a one-on-one, as they would tell you.
+pub fn talk_move(w: &World, s: &crate::world::folk::scene::Scene, code: u32) -> Option<f32> {
+    crate::world::folk::talks::expect_parts(w, s, code).map(|e| e.seen)
+}
+
+/// A man's lean to leave as his own day reads it (`stay_read::lean_if`),
+/// with his trust and mood moved by a what-if.
+pub struct StayLean(crate::world::stay_read::Ctx);
+
+impl StayLean {
+    pub fn new(w: &World) -> Self {
+        Self(crate::world::stay_read::Ctx::new(w, crate::world::staff::cycle_year(w)))
+    }
+
+    pub fn lean(&self, w: &World, i: usize, trust: f32, mood: f32) -> f64 {
+        let what = crate::world::stay_read::What { trust, mood, ..Default::default() };
+        crate::world::stay_read::lean_if(w, &self.0, i, &what)
+    }
+}
+
+/// Your men who mean to enter the portal: the man, the lean he goes above
+/// on his day, and the meeting he asked for.
+pub fn portal_asks(w: &World) -> Vec<(usize, f64, Option<u32>)> {
+    w.portal_intents
+        .iter()
+        .filter_map(|t| {
+            let (id, bar) = t.who_bar();
+            let i = crate::world::folk::person(w, id)?;
+            let s = w
+                .folk
+                .scenes
+                .iter()
+                .find(|s| !s.done && s.kind == crate::world::folk::scene::Kind::OneOnOne && s.a == id as u64);
+            Some((i, bar, s.map(|s| s.id)))
+        })
+        .collect()
+}

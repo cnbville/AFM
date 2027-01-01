@@ -476,11 +476,13 @@ pub fn finish(w: &mut World, s: &mut Scene, id: u32) {
     let mut dt = 0.0;
     if let Some(i) = folk::person(w, id) {
         let before = w.people[i].trust;
-        let after = (before + crate::world::ten::trust_won(w, trust_after(before, &st) - before)).clamp(0.0, 1.0);
+        // By how rare a talk with you is (`talk_worth`).
+        let won = crate::world::ten::trust_won(w, trust_after(before, &st) - before);
+        let after = (before + folk::talk_worth::said(w, id, won)).clamp(0.0, 1.0);
         w.people[i].trust = after;
         dt = after - before;
     }
     s.f[0] = dt;
-    s.f[1] = step(st.mood_by, &MOOD_UP, &MOOD_DOWN, st.mood);
+    s.f[1] = folk::talk_worth::said(w, id, step(st.mood_by, &MOOD_UP, &MOOD_DOWN, st.mood));
     talks::finish_talk(w, s, id);
 }

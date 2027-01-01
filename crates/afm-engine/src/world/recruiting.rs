@@ -11400,6 +11400,12 @@ impl Intent {
         self.id
     }
 
+    /// The man, and the lean he must still be above on his day.
+    #[cfg(feature = "debug")]
+    pub(crate) fn who_bar(&self) -> (u32, f64) {
+        (self.id, self.bar)
+    }
+
     /// The day he enters, or decides.
     #[cfg(test)]
     pub(crate) fn enters(&self) -> Date {

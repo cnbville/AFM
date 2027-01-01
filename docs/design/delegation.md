@@ -66,6 +66,16 @@ A coach's talk beside a normal talk with you, by his Relationships and his bond 
 - The fixed hand-off costs go. What a hand-off does depends on the man you send.
 - Check: the number of men who really transfer stays where it is.
 
+**Built 2027-01-01.** How it works: `docs/reference/how-it-works/people.md`, "What a talk is worth". Claude's picks, proposed, not confirmed:
+
+- A man who asked to see you about leaving never counts your talk double, or far fewer would leave than today.
+- "You take his place away for good" is read as: he lost his job on his play in the last four weeks. Pay and an agent's deadline also stay yours, since only you can sign.
+- Where he wanted you, his coach's talk still lifts his mood but wins you no trust.
+- An ask his coach can answer that waited a week goes to the coach on its own.
+- "Looks after him" means the coach's talks do him good (from about 9 in Relationships with a man he barely knows, 5 with a man close to him).
+- A coach's repeats wear out as yours do. A harsh word of yours never hurts less for being one of many.
+- The weekly lines ("stay on him", "keep him level", "push him") are unchanged.
+
 ## Sending a coach with orders (step 5)
 
 For recruits, transfers, your own players and their families. The order: who goes (the game lines up who fits, with why), what for, the limit, what he may promise (nothing ticked means nothing promised), and what to do when it isn't enough (text you the counter, or walk away). The usual choices are filled in.
@@ -121,7 +131,7 @@ Each is its own fresh thread.
 | Step | What | State |
 |---|---|---|
 | 1 | The calm first month | Built 2026-12-31, PR #1775 |
-| 2 | A coach's talk counts; your own weighs by how rare it is; no fixed hand-off costs | Not started |
+| 2 | A coach's talk counts; your own weighs by how rare it is; no fixed hand-off costs | Built 2027-01-01 (`world/folk/talk_worth.rs`) |
 | 3 | Owners all year, early warnings | Not started |
 | 4 | Negotiation for every coach, yours times his | Not started |
 | 5 | Send someone: orders, the text message with Yes and No, what goes wrong | Not started, after 4 |

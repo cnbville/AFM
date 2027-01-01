@@ -1062,13 +1062,22 @@ pub(crate) fn postgame(s: &Scene) -> bool {
     s.kind == Kind::Press && s.c == 2
 }
 
+/// What a statement in your place costs you with each reporter: he came for
+/// your answers, and a good spokesman saves most of it (`talk_worth`).
+pub(crate) fn statement_cost(w: &World, team: Team) -> f32 {
+    let x = cast::has(w, team, Role::Comms)
+        .then(|| super::talk_worth::by_person(&cast::get(w, cast::CastRef::new(team, Role::Comms, 0))))
+        .unwrap_or(0.0);
+    super::calm::waiting_cost(w, super::talk_worth::NO_ANSWERS * (1.0 - x))
+}
+
 /// Skipped: the communications office reads a statement. The NFL fines a
 /// head coach who skips his media obligations (proposed, not confirmed:
 /// $25,000 for a first offense, as the league fined coaches in the 2010s);
 /// in college and high school the reporters dig instead.
 pub(crate) fn hand(w: &mut World, s: &mut Scene) {
     let Some(team) = s.team.or(Team::seat(w)) else { return };
-    let cost = super::calm::waiting_cost(w, 0.04);
+    let cost = statement_cost(w, team);
     for r in reporters(w, team) {
         w.folk.mine.nudge(r.key(), -cost);
     }

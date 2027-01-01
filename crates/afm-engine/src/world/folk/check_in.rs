@@ -245,7 +245,9 @@ pub(crate) fn class_word(w: &mut World, id: u32) -> bool {
 /// someone else in his room (his position group) last week, loses
 /// `WALKED_WEEK` × his need (`bonds::need`) × (1 + 0.3 × his ego z) of his
 /// trust in you, at most `WALKED_SEASON` a season. Any check-in resets the
-/// weeks.
+/// weeks. Only a man nobody on your staff looks after: with a position coach
+/// whose talks do him good he loses nothing (`talk_worth::looked_after`,
+/// Cain 2027-01-01).
 pub(crate) fn week(w: &mut World, d: Date) {
     // Nobody counts the weeks you walked past him in your first month.
     if super::calm::waits(w) {
@@ -278,6 +280,11 @@ pub(crate) fn week(w: &mut World, d: Date) {
         let from = super::calm::counts_from(w).map_or(from, |f| from.max(f));
         let weeks = (from.days_to(d) / 7).min(with_you);
         if weeks < WALKED_WEEKS {
+            continue;
+        }
+        // His position coach looks after him: an ordinary week without you
+        // is an ordinary week (delegation step 2).
+        if super::talk_worth::looked_after(w, i) {
             continue;
         }
         let lost = w.folk.checks.walked.get(&id).filter(|x| x.0 == season).map_or(0.0, |x| x.1);

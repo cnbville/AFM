@@ -69,7 +69,7 @@ A morning program (one college in five, `morning_program`) swaps 8 AM and 4 PM. 
 - Check-in: 0.5 week of contact, once a man a week; up to 4 lines.
 - Class word: 0.02 × clamp(0.5 + 0.25 × coachability z + 0.25 × work ethic z, 0, 1) × (0.5 + closeness), once a term.
 - Drop-by: weekly odds 0.15 × openness × min(1, closeness / 0.35).
-- Walked past: from the sixth week with no stop while others in his room got one, trust −0.005 a week × need × (1 + 0.3 × ego z), at most −0.04 a season; any check-in resets it.
+- Walked past (since 2027-01-01 only a man no position coach looks after: `docs/design/delegation.md`, step 2): from the sixth week with no stop while others in his room got one, trust −0.005 a week × need × (1 + 0.3 × ego z), at most −0.04 a season; any check-in resets it.
 
 ## Fits with
 

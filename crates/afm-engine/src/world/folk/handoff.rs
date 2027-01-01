@@ -10,8 +10,9 @@
 //! what you get by holding it. Fixed costs and the rule ladder are exact:
 //! nothing in them is hidden.
 //!
-//! The handed one-on-one is worked from `talks::hand`'s own size at both
-//! ends of your read of the coach's Relationships; yours from the talk
+//! The handed one-on-one is worked from `talks::hand`'s own size
+//! (`talk_worth`) at both ends of your read of the coach's Relationships;
+//! yours from the talk
 //! page's own staff reading (`talks::expect_parts`), on its five-word
 //! scale. A recruit or transfer talk is worked on your file on him
 //! (`pulls::file`), never his true wants: the handed pull against the pull
@@ -23,7 +24,7 @@
 
 use super::claims::Tier;
 use super::scene::{Kind, Scene};
-use super::{Team, arrests, boss, boss_moments, farewell, pitch, rules, takeover, talks};
+use super::{Team, arrests, boss, boss_moments, farewell, pitch, rules, takeover, talk_worth, talks};
 use crate::calendar::{Date, Level};
 use crate::text::upper_first;
 use crate::world::World;
@@ -163,7 +164,7 @@ fn level_of(w: &World, s: &Scene) -> Level {
 pub fn label(w: &World, s: &Scene) -> (Tone, String) {
     match s.kind {
         Kind::OneOnOne => {
-            let by = super::person(w, s.a as u32).and_then(|i| talks::position_coach_now(w, i));
+            let by = super::person(w, s.a as u32).and_then(|i| talk_worth::coach_of(w, i));
             (Tone::Man, by.map_or_else(|| "Hand to your staff".to_string(), |c| coach_label(w, c)))
         }
         k if k.is_pitch() => {
@@ -207,10 +208,11 @@ pub fn if_not(w: &World, s: &Scene) -> String {
 /// whose result his rating sizes (`if_not` names him). Cheap: no
 /// projection is run.
 pub fn costs(w: &World, s: &Scene) -> Vec<String> {
-    // He asked for you: handed on, his trust drops (`coming::handed`).
+    // He wants to hear it from you: handed on, his trust drops
+    // (`coming::handed`).
     let mut asked = Vec::new();
     if super::persona::coming::holds_ask(w, s.id) && !super::calm::waits(w) {
-        asked.push("He asked for you: his trust in you drops.".to_string());
+        asked.push("He wants to hear it from you: his trust in you drops.".to_string());
     }
     let mut v = match s.kind {
         Kind::OneOnOne | Kind::FlightRisks => Vec::new(),
@@ -218,6 +220,7 @@ pub fn costs(w: &World, s: &Scene) -> Vec<String> {
         _ => fixed(w, s)
             .bars
             .iter()
+            .filter(|b| b.1.abs() >= 0.001)
             .map(|(name, d)| format!("{name} {}.", if *d < 0.0 { "drops" } else { "rises" }))
             .collect(),
     };
@@ -363,7 +366,7 @@ fn fixed_any(w: &World, s: &Scene) -> Fixed {
                 "A statement is read",
                 "The communications office reads one, and the writers fill the space themselves.",
             )
-            .bar("Each beat writer's trust", -0.04)
+            .bar("Each beat writer's trust", -team.map_or(0.0, |t| super::press::statement_cost(w, t)))
             .gives(&["Your own answers, and what the writers print from them."])
             .gets(&["The questions, your answers and the next day's clips."])
             .hold("Your answers", "What you say is what runs.");
@@ -546,9 +549,21 @@ fn fixed_any(w: &World, s: &Scene) -> Fixed {
             Tone::Standard,
             "Let your staff return the call",
             "The call is returned",
-            "Your staff returns it. The parent wanted you.",
+            {
+                let by = super::person(w, s.a as u32).and_then(|i| talk_worth::coach_of(w, i));
+                let by = by.map_or_else(|| "Your staff".to_string(), |c| super::coach_link(w, c));
+                format!("{by} calls them back. What it does is how good he is with people and how close he and their son are.")
+            },
         )
-        .bar("His trust in you", -0.01)
+        .bar("His trust in you", {
+            // At the middle of your read of the man, never his true rating.
+            let i = super::person(w, s.a as u32);
+            let c = i.and_then(|i| talk_worth::coach_of(w, i));
+            i.zip(c).map_or(0.0, |(i, c)| {
+                let r = crate::world::staff_read::coach_read(w, c, "relationships").unwrap_or((9, 13));
+                talk_worth::share_at(w, i, c, (r.0 as f64 + r.1 as f64) / 2.0) * talk_worth::WORD_TRUST
+            })
+        })
         .gets(&["The parent hears you, and you hear them."])
         .hold("Your word", "What a family hears from the head coach."),
         Kind::TeamMeeting => Fixed::new(
@@ -574,7 +589,7 @@ fn fixed_any(w: &World, s: &Scene) -> Fixed {
                 Tone::Standard,
                 &format!("Let {} take it", who()),
                 "Taken without you",
-                format!("{} takes the meeting instead of you, and the booster notices.", who()),
+                format!("{} takes the meeting instead of you. What it does is how he is with people.", who()),
             )
             .gets(&["What the booster asks for, face to face."])
             .hold("Your word", "A booster remembers who showed up.");
@@ -583,7 +598,8 @@ fn fixed_any(w: &World, s: &Scene) -> Fixed {
                 f.text = "Nobody else can pull his pass: it stands, and the room saw it.".into();
                 f
             } else {
-                f.bar("The booster's trust in you", -0.08)
+                let x = team.map_or(0.0, |t| takeover::staff_share(w, t, s.kind));
+                f.bar("The booster's trust in you", x * talk_worth::BOOSTER_TRUST)
             }
         }
         Kind::Recruiting => Fixed::new(
@@ -598,9 +614,12 @@ fn fixed_any(w: &World, s: &Scene) -> Fixed {
             Tone::Standard,
             &format!("Let {} run it", who()),
             "Run without you",
-            format!("{} runs the parents' meeting. Parents wanted to see you; some say so.", who()),
+            format!("{} runs the parents' meeting. What it does is how he is with people.", who()),
         )
-        .bar("Loud parents' sons: trust", -0.02)
+        .bar(
+            "Loud parents' sons: trust",
+            team.map_or(0.0, |t| takeover::staff_share(w, t, s.kind)) * talk_worth::WORD_TRUST,
+        )
         .gets(&["The parents, face to face."])
         .hold("Your word", "Parents judge the program by you."),
         Kind::OldCoach => skip("Skip the visit", "You never find the time to stop by his classroom. He notices, and so do the people who still call him Coach.")
@@ -704,20 +723,18 @@ fn sure_words(q: f32) -> &'static str {
     }
 }
 
-/// What keeping him does to his lean to leave at a Relationships rating, in
-/// 100 (`takeover::position_coach_word`: a factor of 1 - 0.02 × (R - 8),
-/// held to 0.85-1.05): positive eases it, negative grows it.
-fn keep_ease(rel: u8) -> i32 {
-    ((1.0 - (1.0 - 0.02 * (rel as f64 - 8.0)).clamp(0.85, 1.05)) * 100.0).round() as i32
+/// What a coach's ask to stay does to his lean to leave, in 100
+/// (`talk_worth::lean_kept`): positive eases it, negative grows it.
+fn keep_ease(share: f32) -> i32 {
+    ((1.0 - super::talk_worth::lean_kept(share)) * 100.0).round() as i32
 }
 
 /// The three aims of a stay-or-go talk, each with what the coach does and
 /// what it does to his lean to leave (sanity check J12, `aim`), at both
 /// ends of your read of the coach's Relationships.
-fn aim_views(rel: Option<(u8, u8)>, by: &str) -> Vec<AimView> {
-    let (lo, hi) = rel.unwrap_or((9, 9));
-    let (a, b) = (keep_ease(lo), keep_ease(hi));
-    let read = if rel.is_some() { ", by your read" } else { "" };
+fn aim_views(h: &talks::HandOne, by: &str) -> Vec<AimView> {
+    let (a, b) = (keep_ease(h.share[0]), keep_ease(h.share[1]));
+    let read = if h.rel.is_some() { ", by your read" } else { "" };
     let lean = match (a.min(b), a.max(b)) {
         (0, 0) => "his lean to leave barely moves".to_string(),
         (x, y) if x >= 0 => format!("his lean to leave eases by {x} to {y} in 100{read}"),
@@ -746,6 +763,33 @@ fn aim_views(rel: Option<(u8, u8)>, by: &str) -> Vec<AimView> {
         .collect()
 }
 
+/// What the coach's talk is worth beside an ordinary one of yours, and why:
+/// your read of him with people and how close he and the player are.
+fn worth_words(w: &World, s: &Scene, h: &talks::HandOne, by: &str) -> String {
+    let Some(c) = h.adviser else {
+        return "Nobody on your staff is over his room, so nothing comes of it.".to_string();
+    };
+    let of = |x: f32| match x {
+        x if x >= 0.9 => "as much as a talk with you",
+        x if x >= 0.7 => "three quarters of a talk with you",
+        x if x >= 0.58 => "two thirds of a talk with you",
+        x if x >= 0.42 => "half of a talk with you",
+        x if x >= 0.28 => "a third of a talk with you",
+        x if x >= 0.13 => "a little of a talk with you",
+        x if x > -0.02 => "next to nothing",
+        _ => "less than nothing: it puts him off",
+    };
+    let (lo, hi) = (of(h.share[0].min(h.share[1])), of(h.share[0].max(h.share[1])));
+    let worth = if lo == hi { lo.to_string() } else { format!("between {lo} and {hi}") };
+    let close = match super::bonds::close(w, s.a as u32, Some(c)) {
+        x if x >= 0.55 => "the two are very close",
+        x if x >= 0.35 => "the player trusts him",
+        x if x >= 0.15 => "they know each other well enough",
+        _ => "the two barely know each other",
+    };
+    format!("Worth {worth}, by your read of {by} with people; {close}.")
+}
+
 fn one_on_one(w: &World, s: &Scene) -> Option<Handoff> {
     let h = talks::hand_one(w, s)?;
     let hold = talks::hold_one(w, s);
@@ -753,22 +797,19 @@ fn one_on_one(w: &World, s: &Scene) -> Option<Handoff> {
     let label = h.adviser.map_or_else(|| "Hand to your staff".to_string(), |c| coach_label(w, c));
     let seen = [h.trust[0] + h.mood[0], h.trust[1] + h.mood[1]];
     let word = words_range(seen[0], seen[1]);
-    let dir = match (seen[0] + seen[1]) / 2.0 {
-        x if x > 0.005 => "a touch up",
-        x if x < -0.005 => "down",
-        _ => "where they were",
-    };
+    let yours = super::persona::coming::holds_ask(w, s.id) && !super::calm::waits(w);
     let by_whom = name.clone().unwrap_or_else(|| h.by.to_string());
     let text = format!(
-        "Trust and mood each {dir}. The same however the talk goes{}.{}",
-        if h.rel.is_some() { format!(": only your read of {by_whom} makes it a range") } else { String::new() },
+        "{}{}{}",
+        worth_words(w, s, &h, &by_whom),
+        if yours { " He wants to hear it from you: his trust in you drops." } else { "" },
         if h.spoke { " What you already said still lands." } else { "" }
     );
     let give = vec![
         "What he wants: his answer stays with him and his coach, and you hear it second-hand.".to_string(),
         "A promise: only you can make one.".to_string(),
     ];
-    let aims = if h.asked { aim_views(h.rel, &by_whom) } else { Vec::new() };
+    let aims = if h.asked { aim_views(&h, &by_whom) } else { Vec::new() };
     let hand = Side {
         title: label.clone(),
         aside: "your read".to_string(),
@@ -804,11 +845,12 @@ fn one_on_one(w: &World, s: &Scene) -> Option<Handoff> {
                 head: "Likely, with your best move".to_string(),
                 word: talks::word_of(e.seen).to_string(),
                 text: format!(
-                    "{}, {}. {by} reads it; {sure}. A wrong move can still cost you: {} reads \"{}\".",
+                    "{}, {}. {by} reads it; {sure}. A wrong move can still cost you: {} reads \"{}\".{}",
                     x.best.0.name(),
                     crate::text::lower(x.best.1.name()),
                     crate::text::lower(x.worst.0.name()),
-                    crate::text::lower(talks::word_of(x.worst.2))
+                    crate::text::lower(talks::word_of(x.worst.2)),
+                    talk_worth::rare_words(w, s.a as u32).map(|x| format!(" {x}")).unwrap_or_default()
                 ),
                 bars: vec![
                     Bar {
@@ -1052,12 +1094,13 @@ fn flight_risks(w: &World, s: &Scene) -> Handoff {
         "Hand to your position coaches",
         "A word from each",
         format!(
-            "Each of the {n} flight risks hears from his own position coach: the lean to leave eases by about 2 in 100 for each point of the coach's Relationships over 8. A word from you carries more."
+            "Each of the {n} flight risks hears from his own position coach. A coach who is good with people and close to his man takes up to {} in 100 off the lean to leave; one the player barely knows does little.",
+            keep_ease(1.0)
         ),
     )
     .gives(&["Your own word to each of them."])
     .gets(&["Your own word to each of them, in the tone you choose."])
-    .hold("Your word", "A word from the head coach carries more.");
+    .hold("Your word", "Five one-on-ones this week, each worth what you make of it.");
     let (hand, hold) = side_fixed(&f, s, None);
     Handoff {
         id: s.id,

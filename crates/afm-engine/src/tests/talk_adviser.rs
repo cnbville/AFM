@@ -12,7 +12,7 @@ use crate::player::PlayingTime;
 use crate::world::coach::{Group, Role};
 use crate::world::folk::scene::{self, Kind, Who};
 use crate::world::folk::talks::{self, Subject};
-use crate::world::folk::{coach_link, facts};
+use crate::world::folk::{coach_link, facts, talk_worth};
 use crate::world::{Stage, World};
 
 /// Your program with one sophomore on it, a coach who coached him last
@@ -134,10 +134,13 @@ fn a_talk_you_hand_over_is_had_by_the_seats_coach() {
     scene::open(&mut w, sid).unwrap();
     let (trust, mood) = (w.people[i].trust, w.people[i].mood);
     let s = scene::hand(&mut w, sid).unwrap();
-    // 0.02 x (19 - 9) / 5 = 0.04: half of it to his trust, all to his mood.
-    // Last season's coach (1) would have cost him 0.032.
-    assert!((w.people[i].trust - trust - 0.02).abs() < 1e-4, "{} -> {}", trust, w.people[i].trust);
-    assert!((w.people[i].mood - mood - 0.04).abs() < 1e-4, "{} -> {}", mood, w.people[i].mood);
+    // What a 19's talk is worth to a man he barely knows, of an ordinary
+    // talk with you. Last season's coach (1) would have cost him.
+    let x = talk_worth::by_rating(19.0, 0.0);
+    assert!(x > 0.6 && talk_worth::by_rating(1.0, 0.0) < 0.0);
+    let (t, m) = (x * talk_worth::TALK_TRUST, x * talk_worth::TALK_MOOD);
+    assert!((w.people[i].trust - trust - t).abs() < 1e-4, "{} -> {}", trust, w.people[i].trust);
+    assert!((w.people[i].mood - mood - m).abs() < 1e-4, "{} -> {}", mood, w.people[i].mood);
     assert_eq!(s.handed.as_deref(), Some("his position coach"));
 }
 
@@ -201,12 +204,14 @@ fn stay_on_him_is_the_seats_coachs_word() {
 
 #[test]
 fn a_word_to_stay_comes_from_the_seats_coach() {
-    // His lean x (1 - 0.02 x (rating - 8)), held to 0.85-1.05: today's coach
-    // (18) takes it to 0.85 of itself; last season's (3) would have raised it.
+    // His lean by what today's coach's talk (18) is worth to him; last
+    // season's (3) would have raised it.
     let (mut w, p, i, _, now) = rated_room(3.0, 18.0);
     w.people[i].cal.lean = 0.5;
+    let kept = talk_worth::lean_kept(talk_worth::share(&w, i, Some(now)));
+    assert!(kept < 0.95 && talk_worth::lean_kept(talk_worth::by_rating(3.0, 0.0)) > 1.0, "{kept}");
     crate::world::folk::takeover::position_coach_word(&mut w, i);
-    assert!((w.people[i].cal.lean - 0.5 * 0.85).abs() < 1e-9, "{}", w.people[i].cal.lean);
+    assert!((w.people[i].cal.lean - 0.5 * kept).abs() < 1e-9, "{}", w.people[i].cal.lean);
     assert_eq!(w.people[i].cal.lean_events.last().map(|e| e.1), Some("his position coach asked him to stay"));
     // With the seat empty, the coordinator on his side asks him.
     let group = Group::of(w.people[i].player.position);

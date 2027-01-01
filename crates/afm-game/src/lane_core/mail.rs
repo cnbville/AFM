@@ -149,7 +149,7 @@ pub mod act {
 pub(crate) fn leave_words(me: TeamRef, does: &str) -> String {
     let who = if matches!(me, TeamRef::College(_)) { "His position coach" } else { "His coordinator" };
     format!(
-        "{who} {does} each of them. It lands by the coach's way with people and how close they are; a man closer to you than to him wanted it from you. Your staff's morning report has each one."
+        "{who} {does} each of them. It lands by the coach's way with people and how close the two are. Your staff's morning report has each one."
     )
 }
 

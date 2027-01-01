@@ -87,6 +87,7 @@ pub mod standing;
 mod star;
 pub mod takeover;
 pub mod talk_points;
+pub mod talk_worth;
 pub mod talks;
 pub mod terms;
 pub mod ties;

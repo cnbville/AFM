@@ -131,6 +131,7 @@ pub fn words(w: &World, him: Them) -> Vec<String> {
                     upper_first(&when(w, d))
                 ));
             }
+            out.extend(rare(w, id));
             meetings(w, &mut out);
         }
         (Kind::Family, Them::Kin(id, _)) => {
@@ -427,6 +428,19 @@ fn record(w: &World, team: Team) -> Vec<String> {
 /// year in).
 fn arrived(w: &World, id: u32) -> Option<Date> {
     w.training.arrived.iter().find(|x| x.0 == id).map(|x| x.1)
+}
+
+/// How rare it is for him to sit down with the coach (`talk_worth`): he
+/// knows it as anyone would.
+fn rare(w: &World, id: u32) -> Option<String> {
+    let before = w.folk.bonds.talked.contains_key(&id);
+    match folk::talk_worth::yours(w, id) {
+        x if x >= 1.6 && before => {
+            Some("It has been about two months since the coach last sat down with you alone".into())
+        }
+        x if x < 0.8 => Some("The coach has sat down with you alone again and again these last weeks".into()),
+        _ => None,
+    }
 }
 
 /// How your player came to be here, his games, starts and practice weeks

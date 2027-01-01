@@ -718,7 +718,15 @@ fn scene(w: &mut World, id: u32) -> Reply {
         }
         json!(lines)
     } else {
-        json!(s.lines)
+        let mut lines = json!(s.lines);
+        // Before your first word to your own man: what this talk weighs when
+        // it is a rare one or one of many (`folk::talk_worth`).
+        if let Some(t) = weighs(w, &s).filter(|_| !s.done && s.lines.iter().all(|l| l.by != 1))
+            && let Some(v) = lines.as_array_mut()
+        {
+            v.push(json!({ "by": 0, "name": "", "text": t, "tell": null }));
+        }
+        lines
     };
     // A move's name speaks to whoever is across from you: "Tell them
     // straight" to the team, "Tell her straight" to the principal.
@@ -812,6 +820,15 @@ fn scene(w: &mut World, id: u32) -> Reply {
         .next();
     v["next"] = next.unwrap_or(Value::Null);
     Ok(v)
+}
+
+/// How rare this one-on-one is, in a sentence; None for an ordinary one and
+/// every other meeting.
+fn weighs(w: &World, s: &Scene) -> Option<&'static str> {
+    (s.kind == Kind::OneOnOne && !folk::talks::is_check_in(s))
+        .then(|| folk::person(w, s.a as u32))
+        .flatten()
+        .and_then(|i| folk::talk_worth::rare_words(w, w.people[i].player.id))
 }
 
 /// What a one-on-one set for a later day is about, as your staff hears it:

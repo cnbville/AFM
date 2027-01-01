@@ -2,7 +2,8 @@
 //! `docs/design/coach-day.md`, items 4 to 8): a check-in on a moment is a
 //! short talk where you are at no talk hour, worth half a week of contact
 //! once a man a week, a word on class once a term, men who drop by, and a
-//! man you always walk past losing a little trust. On the tiny seat worlds,
+//! man you always walk past losing a little trust when no position coach
+//! looks after him. On the tiny seat worlds,
 //! so the quick check runs it.
 
 use super::legacy::seat;
@@ -12,7 +13,7 @@ use crate::world::folk::building::{self, Cause, Place};
 use crate::world::folk::check_in;
 use crate::world::folk::life::{Event, Happening};
 use crate::world::folk::scene::{Kind, Scene};
-use crate::world::folk::{Team, bonds, talks};
+use crate::world::folk::{Team, bonds, leave_it, talks};
 use crate::world::{Stage, World};
 
 /// Puts `n` boys of a new class on your college roster (as the building's
@@ -275,9 +276,11 @@ fn men_close_to_you_drop_by_your_office() {
 }
 
 #[test]
-fn a_man_you_always_walk_past_loses_a_little_trust() {
+fn a_man_you_always_walk_past_loses_trust_only_with_nobody_looking_after_him() {
     let mut w = seat("college");
     let men = fill(&mut w, 6);
+    let his = leave_it::room_coach(&w, men[0]).expect("a coach over the room");
+    w.coaches[his].ratings_mut().unwrap().relationships = 4.0;
     let d = Date::ymd(w.year, 10, 5).on_or_before(Weekday::Mon);
     bond_up(&mut w, d);
     let you = me(&w);
@@ -305,6 +308,13 @@ fn a_man_you_always_walk_past_loses_a_little_trust() {
         assert!(lost > 0.0, "walked past for weeks and nothing");
         assert!(lost <= check_in::WALKED_SEASON + 1e-6, "{lost} past the season's cap");
     }
+    // A position coach who looks after them: nobody loses anything
+    // (delegation step 2, Cain 2027-01-01).
+    w.coaches[his].ratings_mut().unwrap().relationships = 15.0;
+    let before: Vec<f32> = men.iter().map(|&i| w.people[i].trust).collect();
+    w.folk.checks.last.insert(ids[0], (monday.add(-3), 2));
+    check_in::week(&mut w, monday);
+    assert!(men.iter().zip(&before).all(|(&i, &t)| (w.people[i].trust - t).abs() < 1e-6));
     // Nobody in his room got a stop: nothing is lost.
     let mut w2 = seat("college");
     let men2 = fill(&mut w2, 4);
