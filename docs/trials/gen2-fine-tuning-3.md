@@ -1,10 +1,21 @@
 # Gen 2 fine-tuning, round three: every skill, every position, and why today's careers climb
 
-2026-12-30 to 2027-01-01, for Cain ("I want more finetuning, broaders specs"). Open development careers only. **Every size here is proposed, not confirmed, and none is built.** Round one: [gen2-fine-tuning.md](gen2-fine-tuning.md), round two: [gen2-fine-tuning-2.md](gen2-fine-tuning-2.md).
+2026-12-30 to 2027-01-01, for Cain ("I want more finetuning, broaders specs"). Open development careers only. **Cain answered every item on 2027-01-01 (below); nothing is built yet.** Round one: [gen2-fine-tuning.md](gen2-fine-tuning.md), round two: [gen2-fine-tuning-2.md](gen2-fine-tuning-2.md).
 
 Rounds one and two looked at levels and at who plays. This one reads each skill of each position, from high school to retirement, and each man's season lines beside real ones.
 
 How it's read: four full-size worlds (seeds 421, 431, 451, 651), 12 seasons each from 1 January 2026, college and NFL games on the engine (the Draft check workflow, `check` on `growth`, then `specs`, `careers` and `misses`), seasons 2031 to 2037. About 60 such worlds were played for it. Real: nflverse, ESPN's college boxes and cfbfastR's rosters (`data/real-world/season_lines.json`, `waiters.json`).
+
+## Cain's answers, 2027-01-01
+
+| Item | Answer |
+| --- | --- |
+| The head coach's teaching (section 1) | The ten attributes are only for his own coach: "my new coach system was only meant for me, the user player. Never for the coaches in the game" |
+| Each skill its own rate (section 2, change 1) | **No**: "No that eliminates QB's that start to fill out, due to young drafting" |
+| A pro's snaps beside his own job (change 2) | **Yes** |
+| A small shift a position (change 3) | **No** |
+
+The snaps rule gets its own build once the coach fix is on main. It was never played alone: section 2's numbers have all three changes in, so they don't say what the snaps rule does by itself. The build measures that first.
 
 ## 1. Everybody gets too good: the head coach's Player Development
 
@@ -57,9 +68,9 @@ With the coach's teaching off, levels hold, but the skills inside a player don't
 
 Three changes were played together on the clean version (the coach's teaching off in both columns):
 
-1. **Each skill its own rate.** A table, by position, of how much a year of everyday work teaches of each skill. His own plays still decide which skills grow (D17): the table only sets where the usual man of the position settles.
-2. **A pro's snaps read beside his own job.** Today a full season is the same number of snaps for everybody. Real starting backs play about 64 of 100 snaps, tackles on defense 68, edge rushers 70, safeties 98. So a starting back counts as a part-time player and learns less.
-3. **A small shift a position.** Corners and backs learn a little more in a year, safeties and tight ends a little less, so each position's NFL starters stay where the league began.
+1. **Each skill its own rate (turned down).** A table, by position, of how much a year of everyday work teaches of each skill. His own plays still decide which skills grow (D17): the table only sets where the usual man of the position settles.
+2. **A pro's snaps read beside his own job (agreed).** Today a full season is the same number of snaps for everybody. Real starting backs play about 64 of 100 snaps, tackles on defense 68, edge rushers 70, safeties 98. So a starting back counts as a part-time player and learns less.
+3. **A small shift a position (turned down).** Corners and backs learn a little more in a year, safeties and tight ends a little less, so each position's NFL starters stay where the league began.
 
 | | Real | Without | With the three |
 | --- | --- | --- | --- |
@@ -81,8 +92,8 @@ Three changes were played together on the clean version (the coach's teaching of
 (The last three rows are counted as `tools/gen2/careers.py` counts them; `misses.py`, which reads the first-rounders another way, says 10.5.)
 
 - **What each does.** Played on the main of 29 December, the table alone took the NFL's skill distance from 3.5 to 1.65 points, and the snaps rule on top lifted backs by 0.8 to 1 overall.
-- **What is left.** NFL corners still end 2.5 points under the first January, backs 2.4, edge rushers 2.8 (a standard career's: 1.1 under, level, 2.8 under). The first set of shifts raised the edge rushers and tackles too; the pass rush then got 7.7 sacks in 100 dropbacks, so those were taken back. The build should size the shifts once more on the main it starts from.
-- **The build must watch** star ratings by position: what the services forecast reads the same yearly rate (`outlook.rs`), and the shifts move who gets four and five stars (linebackers and safeties fewer, corners more).
+- **What is left.** NFL corners still end 2.5 points under the first January, backs 2.4, edge rushers 2.8 (a standard career's: 1.1 under, level, 2.8 under). The first set of shifts raised the edge rushers and tackles too; the pass rush then got 7.7 sacks in 100 dropbacks, so those were taken back. With the shifts turned down, these stay as they are, apart from what the snaps rule gives backs and edge rushers.
+- **The build must watch** that what clubs forecast (`outlook.rs`) reads a man's snaps the same way, and that the edge rushers' and tackles' extra lessons don't lift the sacks.
 
 ## 3. Fine as they are
 
@@ -105,4 +116,4 @@ Three changes were played together on the clean version (the coach's teaching of
 
 ## For the build
 
-The whole trial patch is in the project folder at `afm/gen2/finetune/round3/trial-on-main.patch` (switches `SKILL=1`, `SNAPS=1`, `GROWS`, `NORM`; `tune.rs` must never reach main), the tables of all runs beside it.
+Only the snaps rule gets built from this (`SNAPS-BRIEF.md` in the folder below). The whole trial patch is in the project folder at `afm/gen2/finetune/round3/trial-on-main.patch` (switches `SKILL=1`, `SNAPS=1`, `GROWS`, `NORM`; `tune.rs` must never reach main), the tables of all runs beside it.
