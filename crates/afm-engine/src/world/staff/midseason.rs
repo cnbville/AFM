@@ -155,7 +155,7 @@ pub(super) fn college_assistants(w: &mut World, gone: &[usize]) {
         if rooms.is_empty() {
             continue;
         }
-        let teach = |a: usize, g: Group| w.coaches[a].teaching(g);
+        let teach = |a: usize, g: Group| w.coaches[a].measured().teaching[g as usize];
         let avg = rooms.iter().map(|&(g, a)| teach(a, g)).sum::<f64>() / rooms.len() as f64;
         for (g, a) in rooms {
             let weak = clamp((-0.15 * (teach(a, g) - avg)).same_exp(), 0.5, 2.0);

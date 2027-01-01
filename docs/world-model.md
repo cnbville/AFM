@@ -37,7 +37,7 @@ Everything below that Raichel has not answered is marked **proposed, not confirm
 
 ## Coaches (topic 3)
 
-- Hidden ability (the ten attributes, `docs/reference/how-it-works/coach-attributes.md`) and a public reputation that lags it.
+- Hidden ability (teaching by position group, scheme, game management, motivation, discipline, recruiting, relationships, contacts; your own coach has the ten attributes instead, `docs/reference/how-it-works/coach-attributes.md`) and a public reputation that lags it.
 - Reputation catches up about 30% a year. A title gives a massive boost, bigger the lower the coach's starting reputation (the Cignetti case). Bad results chip it away slowly. Assistants move at half speed.
 - Hiring runs on recency bias: the last two seasons count most.
 - Coaches age, improve and decline, and pass a little of their teaching to assistants (coaching trees, an influence only).

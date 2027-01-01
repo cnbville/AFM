@@ -30,7 +30,9 @@ fn plain(w: &mut World) -> (usize, usize) {
     (job.since, job.first) = (season - 10, season - 9);
     let p = &mut co.personality;
     (p.ambition, p.loyalty, p.temper) = (10.0, 10.0, 10.0);
-    (co.ability.discipline, co.ability.relationships, co.contacts) = (8.0, 8.0, 8.0);
+    co.contacts = 8.0;
+    let r = co.ratings_mut().unwrap();
+    (r.discipline, r.relationships) = (8.0, 8.0);
     carries(w, c, 0.3);
     (s, c)
 }
@@ -62,8 +64,8 @@ fn who_leaves_on_his_own() {
     w.coaches[c].age = 26;
     assert!(chances(&w, s, c)[1] < 0.2 * administration);
     w.coaches[c].age = 44;
-    w.coaches[c].ability.discipline = 14.0;
-    w.coaches[c].ability.relationships = 14.0;
+    w.coaches[c].ratings_mut().unwrap().discipline = 14.0;
+    w.coaches[c].ratings_mut().unwrap().relationships = 14.0;
     assert!(chances(&w, s, c)[1] > 1.5 * administration);
     // A bad year wears him down; ambition and a coach's salary keep him.
     carries(&mut w, c, 0.6);

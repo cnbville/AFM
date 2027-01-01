@@ -69,8 +69,8 @@ fn the_morale_hand_off_lands_by_his_coach_and_is_reported() {
     // call's 0.06 by chance: a drawn 18 over the first man's room, close to
     // him, gives exactly that (0.036 + 0.024), and the check below could not
     // tell the two apart. Any mix of these three stays clear of it.
-    for (&c, rel) in coaches.iter().zip([8.0, 11.0, 6.0]) {
-        w.coaches[c].ability.relationships = rel;
+    for (&c, rel) in coaches.iter().zip([13.0, 16.0, 11.0]) {
+        w.coaches[c].ratings_mut().unwrap().relationships = rel;
     }
     // The first is close to his coach, the second closer to you, the third
     // close to nobody.

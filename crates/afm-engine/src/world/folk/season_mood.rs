@@ -101,7 +101,8 @@ pub struct Room {
     /// The room's mood as its men last took it in.
     taken: f32,
     /// What the last loss still weighs on the feel, and the day the team is
-    /// over it (its head coach's Leadership).
+    /// over it by your Leadership. Yours only: every other room takes a loss
+    /// as part of its season.
     sting: f32,
     over: Option<Date>,
     /// Games this season.
@@ -210,9 +211,10 @@ pub(crate) fn played(w: &mut World, g: &Played, shares: Option<&Shares>) {
         // season itself goes on from where it stood without it.
         let stood = room.feel + room.sting;
         let to = (stood + rate * (x - stood)).clamp(-1.0, 1.0);
-        room.sting = if won == Some(false) { sizes::LOSS_WEIGHS as f32 } else { 0.0 };
+        let over = over_in(w, team).filter(|_| won == Some(false));
+        room.sting = if over.is_some() { sizes::LOSS_WEIGHS as f32 } else { 0.0 };
         let to = to - room.sting;
-        room.over = (room.sting > 0.0).then(|| w.today.add(over_in(w, team)));
+        room.over = over.map(|days| w.today.add(days));
         room.before.push((w.today, stood));
         if room.before.len() > 3 {
             room.before.remove(0);
@@ -227,10 +229,11 @@ pub(crate) fn played(w: &mut World, g: &Played, shares: Option<&Shares>) {
     }
 }
 
-/// The days until a team is over a loss: its head coach's Leadership. A
-/// team with nobody in charge takes as long as a weak one's.
-fn over_in(w: &World, team: Team) -> i32 {
-    sizes::days_over_a_loss(head(w, team).map_or(5.0, |c| w.coaches[c].ability.leadership)).round() as i32
+/// The days until your team is over a loss, by your Leadership; None for a
+/// team another man leads.
+fn over_in(w: &World, team: Team) -> Option<i32> {
+    let ten = head(w, team).and_then(|c| w.coaches[c].ten())?;
+    Some(sizes::days_over_a_loss(ten.leadership).round() as i32)
 }
 
 /// Every day: the teams that are over their last loss.

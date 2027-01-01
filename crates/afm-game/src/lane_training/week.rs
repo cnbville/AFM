@@ -113,7 +113,7 @@ fn read_of(w: &World, m: &Member) -> Option<(u8, u8)> {
     let f = m
         .facets
         .iter()
-        .position(|f| f.key == "development" && f.seen())
+        .position(|f| f.key.starts_with("teach:") && f.seen())
         .or_else(|| m.facets.iter().position(|f| f.group == "The job" && f.seen()))?;
     staff_read::now(w, m, f)
 }
@@ -138,7 +138,7 @@ pub(super) fn staff(w: &World, tier: Tier) -> Value {
             "words": read.map(|(lo, hi)| staff_read::read_words(lo, hi)),
             "sure": read.map(|(lo, hi)| staff_read::sure_words(lo, hi)),
             "range": read.map(|(lo, hi)| [lo, hi]),
-            "teach": m.facets.iter().any(|f| f.key == "development" && f.seen()),
+            "teach": m.facets.iter().any(|f| f.key.starts_with("teach:") && f.seen()),
             "you": false,
         })
     };

@@ -1,37 +1,43 @@
-# The ten coach attributes and the Headhunter: how it works today
+# Your ten coach attributes and the Headhunter: how it works today
 
-Checked against main at 6b4fbc5 on 2026-12-30, with the ten attributes built over it, before they merged.
+Checked over main 0bdb4ade on 2027-01-01, with the ten taken off every coach but yours, before it merged.
+
+They are yours alone. Cain, 2027-01-01: "my new coach system was only meant for me, the user player. Never for the coaches in the game". From 31 December 2026 to 1 January 2027 every coach had them; now every other coach has the ratings he always had ([staff-and-coaches.md](staff-and-coaches.md), "The coach").
 
 The design with Cain's rules is `docs/design/headhunter.md`. The code is `crates/afm-engine/src/world/ten/`; the page is Coach development (`crates/afm-game/src/lane_coach.rs`, `app/ui/screens/coachdev.js`). Every size is in `world/ten/sizes.rs`, proposed, not confirmed.
 
 ## Quick answers
 
-- Which attributes does a coach have? Ten, 1-20, the same for you, your assistants and every rival: Evaluation, Relationships, Negotiation, Player Development, Leadership, Scheme, Preparation, Adjustments, Game Management, Discipline (`ten/mod.rs`, `Attr`, `Ability`).
+- Which attributes do I have? Ten, 1-20: Evaluation, Relationships, Negotiation, Player Development, Leadership, Scheme, Preparation, Adjustments, Game Management, Discipline (`ten/mod.rs`, `Attr`, `Ability`).
+- Do other coaches have them? No. Not a rival, not your coordinators, not the head coach you work for. Each keeps his own ratings: teaching room by room, scheme, game management, motivation, discipline, recruiting, relationships (`world/coach.rs`, `Ratings`; `Coach.skill` is `Skill::His` for them and `Skill::Yours` for you).
+- What do I see of a coach I might hire? Your staff's read of those ratings: how well he teaches each room, recruits and runs a scheme (`folk/coach_look.rs`; proposed, not confirmed).
 - What is ordinary? 10 (`sizes::ORDINARY`). 5 is weak, 16 is rare.
-- Is there a recruiting attribute? No. What a coach brings to recruiting is half Relationships, a quarter Evaluation, a quarter Negotiation (`Ability::recruiting`).
-- How well does he call plays? As well as his Scheme (`Ability::calling`).
+- Is there a recruiting attribute? No. What you bring to recruiting is half Relationships, a quarter Evaluation, a quarter Negotiation (`Ability::recruiting`).
+- How well do I call plays? As well as your Scheme (`Ability::calling`).
 - How do mine grow? By what you do, every Monday (`growth::week`). Never by your age. They fall with age like anyone's (`Coach::age_one_year`).
-- How do other coaches' grow? Once a year, by age and job (`Coach::pace`; [staff-and-coaches.md](staff-and-coaches.md), "Ageing and learning").
+- How do other coaches' ratings grow? Once a year, by age and job (`Coach::pace`; [staff-and-coaches.md](staff-and-coaches.md), "Ageing and learning").
 - What is an archetype? Where you start in the ten, and two abilities nobody else can learn (`ten/archetype.rs`). One is built, the Headhunter. Without one you start at 10 in all ten.
 - Do other coaches have archetypes? No.
 - Where do I pick it? At the start of a career. A career from before 2026-12-30 picks once on Coach development, and its ten stay where they are (`archetype::choose`).
-- What became of an older career's ratings? They turn into the ten on the first load (`ten/old.rs`, `settle`): Leadership from motivation, Player Development from the mean of the eight rooms, Scheme from scheme and your play calling, Adjustments from your in-game adaptation, Negotiation from your negotiating; the network is `Coach::contacts`, no attribute. The other coaches' files read the same way.
+- What became of an older career's ratings? They turn into the ten on the first load (`ten/old.rs`, `settle`): Leadership from motivation, Player Development from the mean of the eight rooms, Scheme from scheme and your play calling, Adjustments from your in-game adaptation, Negotiation from your negotiating; the network is `Coach::contacts`, no attribute. Nobody else's ratings turn into anything. In a file written from 31 December to 1 January the other coaches hold the ten; each turns back into ratings on the load (`world/coach_form.rs`, `AbilityFile::ratings`).
 
 ## What each one does
 
-A size a man can see counts from an ordinary 10. A size that would move a whole league is read against the men who hold the job at that level today: `World.usual`, the average head coach and the average coordinator of every level in each of the ten, counted on the first of each month without you (`ten/usual.rs`). So no level's games drift because its coaches get better, and one more point is worth the same everywhere.
+A size you can see counts from an ordinary 10. A size that moves with the level (how much players grow, how many flags are drawn, how soon a staff has its answers) is read against a fixed mark: your level's usual head coach and usual coordinator, put on your scale once from the ratings of the men who hold those jobs (`ten/usual.rs`, `HEADS`, `CALLERS`). Nothing any other coach does moves your mark, and one more point is worth the same everywhere. The marks for a head coach's Player Development: high school @HS@, a small college @SM@, FCS @FCS@, FBS @FBS@, NFL @NFL@.
 
-**Two scales.** The ten are what you see (`Coach.ability`). The world's older formulas were sized on numbers that sat higher, so they read `Coach::measured()`: 5 more in every attribute, 3 more in Evaluation (`sizes::measured`, `MEASURED_OVER`). Yours are read the same way (`World::your_measured`), and so are the two ends of what you read about one of your coaches (`staff_read::ends`); a screen always shows the ten. A new coach is drawn on that older scale (`coach::level_ability`) and written down as his ten; an older file is turned into the ten the same way on the first load, with its last three points opened up again, since 20 was a wall there (`sizes::from_file`). Without this nearly every head coach in the NFL stood at 16 or more and a 16 meant nothing.
+What your ten do happens on your team only. Every other team plays, grows and recruits by its coaches' own ratings, as it did before the ten.
 
-- **Evaluation**: how wrong his read of a man is, (20 − E) points of ten against an ordinary coach's (`sizes::misread`). Players: every read of his own (film, practice, the portal, walk-ons, a room at a position) misses by it (`scouting/readers.rs`, `portal_room.rs`). Coaches: how wide your read of them is (`folk/coach_look.rs`).
-- **Relationships**: 11 − 0.5 R weeks until a man trusts him (`sizes::weeks_to_trust`). Everything that wins a man's trust in you wins 6 / those weeks of it (`ten::trust_won`; talks, team talks, meetings, the talk mind); bonds grow by the same (`folk/bonds.rs`). What you break breaks as fast for anybody.
-- **Negotiation**: 2% off a man's price a point (`sizes::price`). College: a dollar from you is worth 1 / price to every player who weighs it (`ten::said`; recruits, transfers, raises). NFL: he asks you for less and hears more in your offer (`front_office/nfl.rs`, `pro/market.rs`, `ten::said_pro`). Every college head coach has it against his level's typical man; other NFL clubs bargain by their general manager's own skill.
-- **Player Development**: every skill's growth in a year × (1 + `GROWS` × his points over the level's usual head coach), and for a worse one the same share less a point, never below nothing (`Usual::develops`, `sizes::growth`, `development.rs`). The body's growth is the weight room's.
+**Two scales.** The ten are what you see. The world's older formulas were sized on the other coaches' ratings, which sit higher, so they read yours through `Coach::measured()`: 5 more in every attribute, 3 more in Evaluation (`sizes::measured`, `MEASURED_OVER`; `World::your_measured`). A screen always shows the ten. Your older file is turned into the ten the same way on the first load, with its last three points opened up again, since 20 was a wall there (`sizes::from_file`).
+
+- **Evaluation**: how wrong your read of a man is, (20 − E) points of ten against an ordinary coach's (`sizes::misread`). Players: every read of your own (film, practice, the portal, walk-ons, a room at a position) misses by it (`scouting/readers.rs`, `portal_room.rs`). Coaches: how wide your read of them is (`folk/coach_look.rs`).
+- **Relationships**: 11 − 0.5 R weeks until a man trusts you (`sizes::weeks_to_trust`). Everything that wins a man's trust in you wins 6 / those weeks of it (`ten::trust_won`; talks, team talks, meetings, the talk mind); bonds grow by the same (`folk/bonds.rs`). What you break breaks as fast for anybody.
+- **Negotiation**: 2% off a man's price a point (`sizes::price`). College: a dollar from you is worth 1 / price to every player who weighs it (`ten::said`; recruits, transfers, raises). NFL: he asks you for less and hears more in your offer (`front_office/nfl.rs`, `pro/market.rs`, `ten::said_pro`). Other colleges pay what they always paid, and other NFL clubs bargain by their general manager's own skill.
+- **Player Development**: every skill's growth in a year on your team × (1 + `GROWS` × your points over the level's usual head coach), and for a worse one the same share less a point, never below nothing (`ten::usual::develops`, `sizes::growth`, `development.rs`). In the staff's own teaching your part stands at the level's norm (`season::college_parts`, `staff::nfl_teaching`), so it never counts twice. Another head coach teaches as part of his staff, by his ratings. The body's growth is the weight room's.
 - **Leadership**: 17 − L days until a loss is behind the team (`sizes::days_over_a_loss`, `folk/season_mood.rs`); until then it weighs `LOSS_WEIGHS` on the season's feel. It also moves how a talk lands and trust a year.
-- **Scheme**: 2 + S of his 22 starters fit what he runs (`sizes::starters_that_fit`). Against the level's usual coach each point makes one more man, the best fits first, play `FIT_POINTS` better on his skills and reads, never his body; each point short costs one (`ten/field.rs`, `Bench::coached`). And how well he calls plays.
-- **Preparation**: how many of the opponent's 20 favorite plays his staff knows before the kickoff, with a part of what each coordinator is over the usual one (`Bench::brings`, `Staff::knows`). A play it knows and the level's usual staff doesn't, the defense reads `KNOWN_SOONER` seconds sooner, run or pass; one the usual staff knows and yours doesn't, as much later. Which of the 20 is luck of the week and holds all game (`game/flow.rs`, `reads_ahead`). It also sets how well the film before the game is counted (`Bench::film`; [play-calling.md](play-calling.md)).
-- **Adjustments**: the minute his staff has the answer to what hurts it, 70 − 4 A (`sizes::answers_at`, `Staff::answers`). From his minute until the usual staff has its own, his defense reads every play `ANSWER_SOONER` seconds sooner and his offense is read as much later; a staff that is later than usual pays the same (`reads_ahead`). It also moves how fast his callers lean away from what was called before (`Bench::caller`, the caller's adaptation).
-- **Game Management**: how often the advice on your screen is right in a hard decision, 3 + G of 20 (`sizes::advice_right`; hard: the two best choices within `HARD` of a win); an AI coach decides by the same (`game/flow.rs`).
+- **Scheme**: 2 + S of your 22 starters fit what you run (`sizes::starters_that_fit`). Against the level's usual coach each point makes one more man, the best fits first, play `FIT_POINTS` better on their skills and reads, never their bodies; each point short costs one (`ten/field.rs`, `Bench::coached`). And how well you call plays (`Bench::caller`).
+- **Preparation**: how many of the opponent's 20 favorite plays your staff knows before the kickoff, with a part of what each coordinator is over the usual one (`Bench::coached`, `Staff::knows`). A play it knows and the level's usual staff doesn't, the defense reads `KNOWN_SOONER` seconds sooner, run or pass; one the usual staff knows and yours doesn't, as much later. In a game without you no staff knows more than another. Which of the 20 is luck of the week and holds all game (`game/flow.rs`, `reads_ahead`). It also sets how well the film before the game is counted (`Bench::film`; [play-calling.md](play-calling.md)).
+- **Adjustments**: the minute your staff has the answer to what hurts it, 70 − 4 A (`sizes::answers_at`, `Staff::answers`). From your minute until the usual staff has its own, your defense reads every play `ANSWER_SOONER` seconds sooner and your offense is read as much later; a staff that is later than usual pays the same (`reads_ahead`). It also moves how fast your callers lean away from what was called before (`Bench::caller`, the caller's adaptation).
+- **Game Management**: how often the advice on your screen is right in a hard decision, 3 + G of 20 (`sizes::advice_right`; hard: the two best choices within `HARD` of a win); an AI coach decides by his own game management, as he always did (`game/flow.rs`).
 - **Discipline**: half a flag less a game a point, against the level's usual coach (`sizes::flags`, `Staff::flags`).
 
 ## How you grow
@@ -85,12 +91,12 @@ A pro past 25 learns little from anybody, so the attribute is felt on an NFL clu
 
 **A first season at South Carolina, staff running it** (8 July 2025 to early January 2026, one career each, same world): the Headhunter had 40 three-stars, 10 four-stars and a five-star committed or signed on 4 January, a coach with no archetype 34 three-stars and 4 four-stars. First Call brought 42 of them and Not Signed Yet won 14 who had said yes to another school first, so both abilities earn their first upgrade at the first signing day.
 
-**How the world's head coaches stand** (`ten_check world`): NFL about 12.2 on average, 0% to 9% of them at 16 or more in any attribute; FBS 11.7, FCS 9, below that 9.2, high school 5.9.
+@STAND@
 
 ## Where the knobs are
 
 - `crates/afm-engine/src/world/ten/sizes.rs`: every size on this page, in one place.
-- `ten::usual`: who counts as a level's usual coach. `ten::measured_head` reads `game::rules::coach_norm`, the match engine's own norm on the formulas' scale.
+- `crates/afm-engine/src/world/ten/usual.rs`: your level's marks. `ten::measured_head` reads `game::rules::coach_norm`, the match engine's own norm on the formulas' scale.
 - `crates/afm-game/src/learn.rs`, `WORK`: what each thing you do is worth.
 
 ## Related pages

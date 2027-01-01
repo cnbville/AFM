@@ -264,7 +264,7 @@ fn person(w: &World, id: u32) -> Result<usize, String> {
 /// Your Negotiation, 1-20.
 pub fn negotiating(w: &World) -> f64 {
     let Some(c) = w.career.as_ref() else { return 10.0 };
-    w.coaches.get(c.coach).map_or(10.0, |co| co.ability.negotiation)
+    w.coaches.get(c.coach).and_then(|co| co.ten()).map_or(10.0, |t| t.negotiation)
 }
 
 /// What talk a player is open to with your club today, if any.

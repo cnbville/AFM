@@ -1074,7 +1074,6 @@ fn late(w: &mut World, d: Date) {
     timed("stories", || super::stories::day(w, d));
     // The storyline engine (update 2): stories that last.
     timed("storylines", || super::storylines::day(w, d));
-    super::ten::usual::day(w, d);
     // What the week behind you taught you as a coach (the ten).
     if d.weekday() == crate::calendar::Weekday::Mon {
         super::ten::growth::week(w, d);

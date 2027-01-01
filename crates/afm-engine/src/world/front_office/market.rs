@@ -1883,11 +1883,11 @@ impl World {
         // His order, then yours: how much worse your starters grade to him.
         // He goes by his own eye, not the truth (minor bug B49): each
         // player's level with his error at this group, the same all season
-        // (proposed, not confirmed: 1 point for the best eye, 2.5 for
+        // (proposed, not confirmed: 1 point for the best teacher, 2.5 for
         // an average one, 3.85 for the worst).
         let n = crate::world::folk::parts::catalogue::your_places(self, pos).starters.max(1);
         let hc = self.your_boss();
-        let eye = hc.map_or(10.0, |h| self.coaches[h].evaluation());
+        let eye = hc.map_or(10.0, |h| self.coaches[h].measured().teaching[Group::of(pos) as usize]);
         let sd = 1.0 + 0.15 * (20.0 - eye).max(0.0);
         let salt = SALT ^ 0xD1 ^ ((self.year as u64) << 20) ^ ((hc.unwrap_or(0) as u64) << 40);
         let read = |id: u32| {

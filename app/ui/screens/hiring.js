@@ -140,7 +140,7 @@ async function hrJuniors(x) {
     { k: "link", t: "Name", l: true, f: (r) => `<span class="hrg-two">${rich(r.link)}<small>${r.age}${r.tie ? ` · <span class="tag key">${esc(r.tie)}</span>` : ""}</small></span>`, v: (r) => plainText(r.link) },
     { k: "now", t: "Now", l: true, wrap: true, f: (r) => `<span class="hrg-two">${esc(r.now)}${r.played ? `<small>Played: ${esc(r.played)}</small>` : ""}</span>`, v: (r) => r.now },
     { k: "room", t: "Room", l: true },
-    { k: "read", t: "Development", tip: "Your read on the hidden 1 to 20 scale", f: (r) => (r.read ? hrMini(r.read, "player development") : '<span class="sub">Not a coach yet</span>'), v: (r) => (r.read ? r.read[0] + r.read[1] : -1) },
+    { k: "read", t: "Teaching", tip: "Your read on the hidden 1 to 20 scale", f: (r) => (r.read ? hrMini(r.read, "teaching") : '<span class="sub">Not a coach yet</span>'), v: (r) => (r.read ? r.read[0] + r.read[1] : -1) },
     { k: "potential", t: "Potential", l: true, wrap: true },
     { k: "act", t: "", f: (r) => (r.takes ? `<button class="st-btn small primary" data-act="hrjhire" data-post="${c.post}" ${r.coach != null ? `data-coach="${r.coach}"` : `data-former="${r.former}"`} data-name="${esc(plainText(r.link))}" ${c.open ? "" : 'disabled title="No post is open: let someone go first"'}>Hire</button>` : '<span class="sub">Would stay where he is</span>'), v: () => 0 },
   ];
@@ -166,8 +166,8 @@ async function hrSearch(x) {
   const cols = [
     { k: "link", t: "Coach", l: true, f: (r) => `<span class="hrg-two">${rich(r.link)}<small>${r.age} · came up with the ${esc(r.cameUp)}${tags(r)}</small></span>`, v: (r) => plainText(r.link) },
     { k: "now", t: "Now", l: true, wrap: true, f: (r) => `<span class="hrg-two">${rich(r.now)}<small>${esc(cap(r.rep))}</small></span>`, v: (r) => plainText(r.now) },
-    { k: "read", t: c.coord ? "Development, his side" : "Development", tip: "Your read on the hidden 1 to 20 scale", f: (r) => hrMini(r.read, "player development"), v: (r) => r.read[0] + r.read[1] },
-    ...(c.coord ? [{ k: "scheme", t: "Scheme", f: (r) => hrMini(r.scheme, "scheme"), v: (r) => r.scheme[0] + r.scheme[1] }, { k: "adjustments", t: "Adjustments", f: (r) => hrMini(r.adjustments, "adjustments"), v: (r) => r.adjustments[0] + r.adjustments[1] }] : []),
+    { k: "read", t: c.coord ? "Teaching, his side" : "Teaching", tip: "Your read on the hidden 1 to 20 scale", f: (r) => hrMini(r.read, "teaching"), v: (r) => r.read[0] + r.read[1] },
+    ...(c.coord ? [{ k: "scheme", t: "Scheme", f: (r) => hrMini(r.scheme, "scheme"), v: (r) => r.scheme[0] + r.scheme[1] }, { k: "calling", t: "Calling", f: (r) => hrMini(r.calling, "play calling"), v: (r) => r.calling[0] + r.calling[1] }] : []),
     { k: "potential", t: "Potential", l: true, wrap: true, f: (r) => `<span class="hrg-two">${esc(r.potential)}${r.hours ? `<small>${r.hours} ${r.hours === 1 ? "hour" : "hours"} in</small>` : ""}</span>` },
     { k: "asks", t: "Asks", f: (r) => `<span class="hrg-two">${esc(r.asks)}${r.exit ? `<small>+ ${esc(r.exit)} buyout</small>` : ""}</span>`, v: (r) => r.asksValue, tip: "What he asks a year. A buyout is what you pay once, to the school he leaves or left in the last year, to get him out of his deal" },
     { k: "act", t: "", f: (r) => `<span class="hrg-acts"><button class="st-btn small glass" data-act="ppinterview" data-id="${r.coach}" data-role="${c.role}">Interview</button><button class="st-btn small primary" data-act="hroffer" data-id="${r.coach}" data-role="${c.role}" ${open ? "" : 'disabled title="The job isn\'t open on your staff: let someone go first"'}>Offer</button></span>`, v: () => 0 },
@@ -196,7 +196,7 @@ async function hrHsSearch(x) {
     { k: "name", t: "Name", l: true, f: (r) => `<span class="hrg-two">${r.link ? rich(r.link) : esc(r.name)}<small>${r.age}</small></span>`, v: (r) => r.name },
     { k: "now", t: "Now", l: true, wrap: true },
     { k: "subject", t: "Teaches", l: true, f: (r) => esc(r.subject || "Doesn't teach"), v: (r) => r.subject || "" },
-    { k: "read", t: "Development", tip: "Your read on the hidden 1 to 20 scale", f: (r) => `${r.read[0]}–${r.read[1]}`, v: (r) => r.read[0] + r.read[1] },
+    { k: "read", t: "Teaching", tip: "Your read on the hidden 1 to 20 scale", f: (r) => `${r.read[0]}–${r.read[1]}`, v: (r) => r.read[0] + r.read[1] },
     { k: "stipend", t: "Stipend" },
     { k: "act", t: "", f: (r) => (r.blocked ? `<span class="sub">${esc(r.blocked)}</span>` : `<button class="st-btn small primary" data-act="hrhshire" data-role="${c.role}" data-who="${r.who}">Recommend</button>`), v: () => 0 },
   ];

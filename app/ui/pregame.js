@@ -847,8 +847,8 @@ async function stepBackground(st) {
   });
 }
 
-// Step 4: your archetype: where you start in the ten attributes every coach
-// has, and the two abilities nobody else can learn (`world::ten`). Null
+// Step 4: your archetype: where you start in the ten attributes only you
+// have, and the two abilities nobody else can learn (`world::ten`). Null
 // until you pick is the first one; "none" starts ordinary in all ten.
 const arOf = (st) => (st.archetype === "none" ? null : PG.opts.archetypes.find((a) => a.key === st.archetype) || PG.opts.archetypes[0]);
 function stepArchetype(st) {
@@ -871,12 +871,12 @@ function stepArchetype(st) {
         <div class="pg-ar-radar">${cdRadar(o.attributes, [{ k: "now", v: start }], null)}</div>
         ${ar ? `<div class="pg-rd-facts two"><div><small>What you start with</small><span>${esc(ar.strong)}</span></div><div><small>What it costs you</small><span>${esc(ar.price)}</span></div></div>` : ""}</div>
       <div class="pg-rd-panel"><div class="pg-rd-h"><span>Your ten attributes</span><small>5 is weak, 10 ordinary, 16 one of the best</small></div><div class="pg-ar-ten">${ten}</div>
-        <p class="pg-rd-foot">Every coach in the world has the same ten. Yours grow by what you do, and a week is too short to grow all of them at once.</p></div>
+        <p class="pg-rd-foot">Only you have these ten. They grow by what you do, and a week is too short to grow all of them at once.</p></div>
     </section>
     <aside class="pg-rd-side">${gifts}</aside></div>`;
   return setupPage(st, {
     title: "Your archetype",
-    lede: "Where you start, and the two things only you can do. Nothing here is a ceiling: any coach can grow all ten attributes.",
+    lede: "Where you start, and the two things only you can do. Nothing here is a ceiling: you can grow all ten attributes.",
     body, sum: esc(ar ? `${ar.name}: ${ar.gifts.map((g) => g.name).join(" and ")}` : "No archetype"), next: "Next: Style",
   });
 }

@@ -6,7 +6,7 @@
 //! coordinator, "one of the best in the game".
 
 use crate::rng::Rng;
-use crate::world::coach::{CoachTier, Employer, Role, Seen, TitleKind, generate_coach, seen_at};
+use crate::world::coach::{CoachTier, Employer, GROUP_COUNT, Role, Seen, TitleKind, generate_coach, seen_at};
 use crate::world::data::Division;
 use crate::world::ethnicity::Ethnicity;
 use crate::world::seat::Job;
@@ -38,7 +38,10 @@ fn fbs_oc(w: &World) -> (usize, usize) {
 fn a_state_title_coach_is_the_best_in_his_state_not_in_the_game() {
     let mut rng = Rng::new("state titles");
     let mut c = generate_coach(0, "A".into(), Ethnicity::White, CoachTier::HighSchool, 45, &mut rng);
-    c.ability = crate::world::ten::Ability::all(17.0);
+    let r = c.ratings_mut().unwrap();
+    r.teaching = [17.0; GROUP_COUNT];
+    (r.scheme, r.game_management, r.motivation) = (17.0, 17.0, 17.0);
+    (r.discipline, r.relationships) = (17.0, 17.0);
     let hs = seen_at(CoachTier::HighSchool);
     let mut at_fbs = c.clone();
     for _ in 0..12 {

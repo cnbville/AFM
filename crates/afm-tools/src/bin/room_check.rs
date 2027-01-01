@@ -142,7 +142,7 @@ fn main() {
                 && std::env::var_os("AFM_SHOW_BACKUPS").is_some()
             {
                 let strict =
-                    pr.head_coach.is_some_and(|c| afm_engine::debug::coach_ability(&w.coaches[c]).discipline >= 14.0);
+                    pr.head_coach.is_some_and(|c| afm_engine::debug::coach_ratings(&w.coaches[c]).discipline >= 14.0);
                 let t = &p.player.personality.traits;
                 let mates = pr.roster.len();
                 println!(

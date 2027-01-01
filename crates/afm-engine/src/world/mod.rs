@@ -1404,9 +1404,6 @@ pub struct World {
     /// Your career once it has started: you, your coach id, your notes.
     #[serde(default)]
     pub career: Option<seat::Career>,
-    /// What each level's coaches usually are in the ten (`ten::usual`).
-    #[serde(default)]
-    pub usual: ten::usual::Usual,
     /// Section 6's people built in the final build (lane 6): the people
     /// around a team, your meetings and talks, ties, lives, courts, staff
     /// contracts and your network (`folk`).
@@ -2265,7 +2262,6 @@ impl World {
             seat_minutes: Vec::new(),
             training: Default::default(),
             career: None,
-            usual: Default::default(),
             live: None,
             gameday: Default::default(),
             charts: Default::default(),
@@ -2913,7 +2909,7 @@ impl World {
     /// How sharply a high school's head coach reads where a boy fits.
     pub(crate) fn hs_eye(&self, hs: usize) -> crate::athlete::Eye {
         let school = &self.high_schools[hs];
-        let skill = school.coach.map_or(7.0, |c| self.coaches[c].measured().head_coach_value());
+        let skill = school.coach.map_or(7.0, |c| self.coaches[c].head_coach_value());
         crate::athlete::Eye::coach(skill).staff(0x4853_0000 ^ school.coach.unwrap_or(hs) as u32)
     }
 

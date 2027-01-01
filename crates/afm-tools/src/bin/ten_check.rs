@@ -1,6 +1,6 @@
 //! The coach system measured (`afm_engine::world::ten`; every size is in
 //! `ten/sizes.rs`): what a point of each of the ten attributes comes to on
-//! the field, how the world's coaches stand in them, how fast yours grow,
+//! the field, what your level's other coaches are, how fast yours grow,
 //! and what the Headhunter's two abilities do to recruits.
 //!
 //! `cargo run --release --bin ten_check -- weeks`
@@ -10,8 +10,8 @@
 //!   far starters of every position come at each level, both kinds of career;
 //!   `times` reads another size of `sizes::GROWS` without a build.
 //! `... -- world <world file>`
-//!   the ten by level: head coaches, coordinators and position coaches beside
-//!   the typical head coach each effect is read against.
+//!   the other coaches by level (they have ratings, never the ten), and the
+//!   fixed marks your ten are read against.
 //! `... -- field <world file> [games] [nfl|fbs] [attribute,...|slant]`
 //!   your team dressed with one attribute at 5, 10 and 16 on the same games
 //!   against the sixteen teams nearest it: points, flags, starters that fit
@@ -32,10 +32,10 @@ use afm_engine::development::{SeasonContext, develop_season};
 use afm_engine::game::{GameTeam, quick_game};
 use afm_engine::player::{Level, ProspectOptions, generate_prospect};
 use afm_engine::same::Same;
-use afm_engine::world::coach::{CoachTier, Role};
+use afm_engine::world::coach::{CoachTier, Ratings, Role};
 use afm_engine::world::data::Division;
 use afm_engine::world::seat::{Job, You};
-use afm_engine::world::ten::{Ability, Attr, archetype, archetype::Archetype, growth, headhunter, sizes};
+use afm_engine::world::ten::{Attr, archetype, archetype::Archetype, growth, headhunter, sizes};
 use afm_engine::world::{Stage, World};
 use afm_engine::{PlayingTime, Position, Rng};
 use rayon::prelude::*;
@@ -183,31 +183,47 @@ fn grow(men: u32, by: f64) {
 
 // ---- The world's coaches ----------------------------------------------------------
 
+/// What the other coaches are by level and job, on the scale of every coach
+/// in the game (none of them has the ten), and beside it the fixed marks
+/// your ten are read against (`ten::usual`), which come from these averages.
 fn world(w: &World) {
-    println!("The ten by level on {}: average (spread), and the share at 16 or better", date_text(w.today));
+    println!("Every other coach by level on {}: average (spread)", date_text(w.today));
+    let parts: [(&str, fn(&Ratings) -> f64); 7] = [
+        ("teaching", |r| r.taught()),
+        ("scheme", |r| r.scheme),
+        ("game management", |r| r.game_management),
+        ("motivation", |r| r.motivation),
+        ("discipline", |r| r.discipline),
+        ("recruiting", |r| r.recruiting),
+        ("relationships", |r| r.relationships),
+    ];
     for tier in [CoachTier::Nfl, CoachTier::Fbs, CoachTier::Fcs, CoachTier::SmallCollege, CoachTier::HighSchool] {
         for (who, pick) in [
             ("head coaches", (|r: Role| r == Role::HeadCoach) as fn(Role) -> bool),
             ("coordinators", |r| matches!(r, Role::OffensiveCoordinator | Role::DefensiveCoordinator)),
             ("position coaches", |r| matches!(r, Role::PositionCoach(_))),
         ] {
-            let men: Vec<Ability> = w
+            let men: Vec<Ratings> = w
                 .coaches
                 .iter()
-                .filter(|c| c.job.is_some_and(|j| pick(j.role) && afm_engine::debug::job_tier(w, &j) == tier))
-                .map(afm_engine::debug::coach_ability)
+                .filter(|c| {
+                    afm_engine::debug::coach_ten(c).is_none()
+                        && c.job.is_some_and(|j| pick(j.role) && afm_engine::debug::job_tier(w, &j) == tier)
+                })
+                .map(afm_engine::debug::coach_ratings)
                 .collect();
             if men.is_empty() {
                 continue;
             }
-            println!("\n{tier:?} {who} ({}); beside each what its effects are read against", men.len());
-            for a in Attr::ALL {
-                let v: Vec<f64> = men.iter().map(|m| m.get(a)).collect();
-                let top = v.iter().filter(|x| **x >= 16.0).count() as f64 / v.len() as f64;
-                let usual = afm_engine::debug::usual_head(w, tier, a);
-                println!("  {:<20} {:>5.1} ({:.1})  {:>3.0}%  {usual:>5.1}", a.name(), mean(&v), sd(&v), 100.0 * top);
+            println!("\n{tier:?} {who} ({})", men.len());
+            for (name, get) in parts {
+                let v: Vec<f64> = men.iter().map(get).collect();
+                println!("  {name:<20} {:>6.2} ({:.1})", mean(&v), sd(&v));
             }
         }
+        let marks: Vec<String> =
+            Attr::ALL.iter().map(|&a| format!("{} {:.1}", a.name(), afm_engine::debug::usual_head(tier, a))).collect();
+        println!("\n  your ten are read against: {}", marks.join(", "));
     }
 }
 
@@ -331,7 +347,7 @@ fn field(mut w: World, n: usize, level: &str, which: &str) {
         date_text(w.today)
     );
     let mut dress = |a: Attr, v: f64| {
-        afm_engine::debug::set_coach(&mut w, me, |x| {
+        afm_engine::debug::set_ten(&mut w, me, |x| {
             *x = archetype::plain_start();
             x.set(a, v);
         });
@@ -481,7 +497,7 @@ fn pull(mut w: World, name: &str) {
     arms.push(("Headhunter", places(&w, j)));
     w.career.as_mut().expect("career").you.path.archetype = None;
     arms.push(("his attributes alone", places(&w, j)));
-    afm_engine::debug::set_coach(&mut w, me, |a| *a = archetype::plain_start());
+    afm_engine::debug::set_ten(&mut w, me, |a| *a = archetype::plain_start());
     arms.push(("all ten at 10", places(&w, j)));
     println!("{:<22} {:>6} {:>8} {:>8} {:>9} {:>10}", "", "stars", "men", "first", "top 3", "place");
     for (name, m, close) in arms.iter().flat_map(|(n, m)| [(n, m, true), (n, m, false)]) {
@@ -531,7 +547,7 @@ fn play(mut w: World, days: u32, who: &str, name: &str, out: Option<&str>) {
 }
 
 fn report(w: &World, me: usize, secs: f64) {
-    let a = afm_engine::debug::coach_ability(&w.coaches[me]);
+    let a = afm_engine::debug::coach_ten(&w.coaches[me]).expect("your coach has the ten");
     let ten: Vec<String> = a.parts().iter().map(|v| format!("{v:.1}")).collect();
     println!("{} ({secs:.0} s): the ten {}", date_text(w.today), ten.join(" "));
     if let Some(j) = w.seat.and_then(|s| s.program) {

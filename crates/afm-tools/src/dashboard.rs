@@ -265,7 +265,7 @@ pub fn extras(w: &World, years: u32) -> Value {
     // calling skill, to see how the engine turns an edge into wins.
     let side = |prog: usize, y: i32| -> (f64, f64, f64) {
         let s = w.programs[prog].seasons.iter().find(|s| s.year == y);
-        let coach = s.and_then(|s| s.coach).map(|c| debug::coach_ability(&w.coaches[c]));
+        let coach = s.and_then(|s| s.coach).map(|c| debug::coach_ratings(&w.coaches[c]));
         (s.map_or(0.0, |s| s.strength), coach.map_or(0.0, |a| a.scheme), coach.map_or(0.0, |a| a.game_management))
     };
     let fbs_games: Vec<Value> = log

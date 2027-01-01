@@ -27,7 +27,7 @@ fn main() {
     );
     for (j, p) in w.programs.iter().enumerate().filter(|(_, p)| p.division == Division::FBS) {
         let hc = p.head_coach;
-        let a = hc.map(|c| afm_engine::debug::coach_ability(&w.coaches[c]));
+        let a = hc.map(|c| afm_engine::debug::coach_ratings(&w.coaches[c]));
         let signees: Vec<u8> = w
             .people
             .iter()
@@ -57,7 +57,7 @@ fn main() {
             p.prestige_rel,
             hc.map_or(-1, |c| c as i64),
             hc.map_or(0.0, |c| afm_engine::world::fortunes::head_skill(&w, c)),
-            a.map_or(0.0, |a| a.recruiting()),
+            a.map_or(0.0, |a| a.recruiting),
             hc.and_then(|c| w.coaches[c].job).map_or(0, |job| job.first_season()),
             score,
             3 * five + four,

@@ -66,8 +66,8 @@ cols = [("coaches", "born"), ("coaches", "job__employer__Other"), ("coaches__his
         ("log_coaches", "coach__job__role"), ("log_coaches", "coach__job__employer__College"),
         ("log_programs", "result__expected"), ("log_programs", "result__wins"), ("log_programs", "result__losses"),
         ("people", "player__train__prep"), ("people", "player__train__rust"), ("people", "player__train__load")]
-cols += [("log_coaches", f"coach__ability__{k}") for k in ["evaluation", "relationships", "negotiation", "development", "leadership", "scheme", "preparation", "adjustments", "game_management", "discipline"]]
-cols += [("log_coaches", "coach__contacts")]
+cols += [("log_coaches", f"coach__ability__teaching__{i}") for i in range(8)]
+cols += [("log_coaches", f"coach__ability__{k}") for k in ["scheme", "game_management", "recruiting"]] + [("log_coaches", "coach__contacts")]
 for t, c in cols:
     w(f'    ("{t}", "{c}"),')
 w('];\n')

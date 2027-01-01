@@ -1030,7 +1030,7 @@ pub(crate) fn weigh(
     let scheme = coach.measured().scheme;
     let n = kind.slots().len();
     let cur = inst.at(kind);
-    let read_sd = 0.8 * (20.0 - scheme).max(1.0) / 10.0;
+    let read_sd = 0.8 * (20.0 - scheme).max(0.0) / 10.0;
     let read = |i: usize| {
         let slot = kind.slot(i);
         value[slot] + read_sd * key_normal(seed ^ (prog.id as u64) << 4, (c as u64) << 8 | slot as u64)

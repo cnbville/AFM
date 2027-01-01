@@ -1165,7 +1165,7 @@ fn team_menu(k: Option<K>, v: &mut Vec<Line>) {
 fn skill(w: &World, a: Attr) -> f32 {
     let Some(c) = crate::world::stories::seat_coach(w) else { return 0.0 };
     let co = &w.coaches[c];
-    ((co.ability.get(a) - 10.0) / 10.0) as f32
+    co.ten().map_or(0.0, |t| (t.get(a) - 10.0) / 10.0) as f32
 }
 
 /// How well a move fits the situation, before your skill: the truth the

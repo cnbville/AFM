@@ -4,10 +4,11 @@
 //! ten loads and turns into them.
 
 use crate::tests::legacy::{seat, you};
+use crate::world::coach::{Coach, Group, Ratings};
 use crate::world::folk::persona::talk::feel;
 use crate::world::folk::talks;
 use crate::world::seat::{Career, Me, You};
-use crate::world::ten::{Ability, Attr, archetype::Archetype, sizes::from_file};
+use crate::world::ten::{Attr, archetype::Archetype, sizes::from_file};
 
 fn mine(w: &crate::world::World) -> usize {
     w.career.as_ref().unwrap().coach
@@ -22,11 +23,11 @@ fn what_you_earn_reaches_your_talks() {
     let before = talks::sharpness(&w);
     // Twelve on the scale the talks read (`Coach::measured`).
     assert_eq!(feel::your_relationships(&w), 17.0);
-    w.coaches[c].ability.relationships += 4.0;
+    w.coaches[c].ten_mut().unwrap().relationships += 4.0;
     assert!((talks::sharpness(&w) - before - 0.2).abs() < 1e-9, "four points are a fifth of the read");
     assert_eq!(feel::your_relationships(&w), 21.0);
     // And what you lose: a decline is read the same day.
-    w.coaches[c].ability.relationships = 6.0;
+    w.coaches[c].ten_mut().unwrap().relationships = 6.0;
     assert_eq!(feel::your_relationships(&w), 11.0);
     assert!((talks::sharpness(&w) - before + 0.3).abs() < 1e-9);
 }
@@ -37,8 +38,8 @@ fn the_setup_record_stays_as_it_was() {
     let mut w = seat("hs");
     let c = mine(&w);
     let day_one = you();
-    w.coaches[c].ability.relationships = 18.0;
-    w.coaches[c].ability.evaluation = 4.0;
+    w.coaches[c].ten_mut().unwrap().relationships = 18.0;
+    w.coaches[c].ten_mut().unwrap().evaluation = 4.0;
     w.coaches[c].reputation = 15.0;
     let me = &w.career.as_ref().unwrap().you;
     let s = me.at_setup();
@@ -127,31 +128,94 @@ fn a_career_from_before_the_ten_turns_into_them() {
     assert_eq!(&again.you.at_setup().ability, a);
 }
 
-/// Every coach in an old world turns into the ten as well.
+/// Another coach in your world who has a job.
+fn another(w: &crate::world::World) -> usize {
+    (0..w.coaches.len()).find(|&c| w.coaches[c].job.is_some() && c != mine(w)).expect("another coach")
+}
+
+fn load(f: &serde_json::Value) -> Coach {
+    crate::save::from_bytes(&rmp_serde::to_vec_named(f).unwrap()).expect("a coach loads")
+}
+
+/// Another coach in an older world keeps the ratings he had: the ten are
+/// yours alone.
 #[test]
-fn a_coach_from_before_the_ten_turns_into_them() {
+fn another_coach_from_before_the_ten_stays_as_he_was() {
     let w = seat("college");
-    let c = (0..w.coaches.len()).find(|&c| w.coaches[c].job.is_some() && c != mine(&w));
-    let Some(c) = c else { return };
-    let mut file = serde_json::to_value(&w.coaches[c]).unwrap();
+    let mut file = serde_json::to_value(&w.coaches[another(&w)]).unwrap();
     file.as_object_mut().unwrap().remove("contacts");
     file["ability"] = serde_json::json!({
-        "teaching": [8.0, 8.0, 8.0, 8.0, 16.0, 8.0, 8.0, 8.0],
+        "teaching": [8.0, 7.0, 6.0, 9.0, 16.0, 5.0, 4.0, 3.0],
         "scheme": 14.0, "game_management": 9.0, "motivation": 16.0, "discipline": 7.0,
         "recruiting": 15.0, "network": 13.0, "relationships": 11.0
     });
-    let read = |f: &serde_json::Value| -> crate::world::coach::Coach {
-        crate::save::from_bytes(&rmp_serde::to_vec_named(f).unwrap()).expect("an old coach loads")
+    let top = file["learning_ceiling"].as_f64().unwrap();
+    let co = load(&file);
+    assert!(co.ten().is_none());
+    let want = Ratings {
+        teaching: [8.0, 7.0, 6.0, 9.0, 16.0, 5.0, 4.0, 3.0],
+        scheme: 14.0,
+        game_management: 9.0,
+        motivation: 16.0,
+        discipline: 7.0,
+        recruiting: 15.0,
+        relationships: 11.0,
     };
-    let co = read(&file);
-    assert_eq!(
-        (co.ability.scheme, co.ability.leadership, co.ability.discipline),
-        (from_file(Attr::Scheme, 14.0), from_file(Attr::Leadership, 16.0), from_file(Attr::Discipline, 7.0))
-    );
-    assert_eq!(co.contacts, 13.0);
-    for a in Attr::ALL {
-        assert!((1.0..=20.0).contains(&co.ability.get(a)), "{a:?}: {}", co.ability.get(a));
+    assert_eq!(co.measured(), want);
+    assert_eq!((co.contacts, co.learning_ceiling), (13.0, top));
+    // Written and read again he is the same man.
+    let again = load(&serde_json::to_value(&co).unwrap());
+    assert_eq!((again.measured(), again.contacts, again.learning_ceiling), (want, 13.0, top));
+}
+
+/// A world written from 31 December 2026 to 1 January 2027 gave every coach
+/// the ten. Another coach's turn back into ratings where they stood, the
+/// same at every load; yours stay.
+#[test]
+fn another_coach_written_with_the_ten_gets_his_ratings_back() {
+    let w = seat("college");
+    let c = another(&w);
+    let mut file = serde_json::to_value(&w.coaches[c]).unwrap();
+    file["came_up"] = serde_json::json!("DL");
+    file["learning_ceiling"] = serde_json::json!(from_file(Attr::Development, 16.0));
+    file["ability"] = serde_json::json!({
+        "evaluation": from_file(Attr::Evaluation, 12.0), "relationships": from_file(Attr::Relationships, 11.0),
+        "negotiation": from_file(Attr::Negotiation, 10.0), "development": from_file(Attr::Development, 13.0),
+        "leadership": from_file(Attr::Leadership, 16.0), "scheme": from_file(Attr::Scheme, 14.0),
+        "preparation": 9.0, "adjustments": 8.0,
+        "game_management": from_file(Attr::GameManagement, 18.0), "discipline": from_file(Attr::Discipline, 7.0)
+    });
+    let co = load(&file);
+    assert!(co.ten().is_none());
+    let r = co.measured();
+    let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-6, "{a} not {b}: {r:?}");
+    near(r.scheme, 14.0);
+    near(r.game_management, 18.0);
+    near(r.motivation, 16.0);
+    near(r.discipline, 7.0);
+    near(r.relationships, 11.0);
+    near(r.recruiting, 0.5 * 11.0 + 0.25 * 12.0 + 0.25 * 10.0);
+    near(co.learning_ceiling, 16.0);
+    // His own room is the one he knows best, and together they are what he
+    // taught.
+    near(r.teaching[Group::DL as usize], 16.0);
+    assert!((r.taught() - 13.0).abs() < 1.5, "{}", r.taught());
+    assert_eq!(load(&file).measured(), r, "the same man every time it loads");
+    let again = load(&serde_json::to_value(&co).unwrap());
+    assert_eq!((again.measured(), again.learning_ceiling), (r, co.learning_ceiling));
+    // Yours are the ten, before and after.
+    let me = &w.coaches[mine(&w)];
+    let back = load(&serde_json::to_value(me).unwrap());
+    assert!(me.ten().is_some());
+    assert_eq!(back.ten(), me.ten());
+}
+
+/// Nobody but you has the ten, in any seat.
+#[test]
+fn only_you_have_the_ten() {
+    for kind in ["hs", "college", "nfl"] {
+        let w = seat(kind);
+        let with: Vec<usize> = (0..w.coaches.len()).filter(|&c| w.coaches[c].ten().is_some()).collect();
+        assert_eq!(with, [mine(&w)], "{kind}");
     }
-    assert_eq!(read(&file).ability, co.ability, "the same ten every time it loads");
-    assert_ne!(co.ability, Ability::all(10.0));
 }

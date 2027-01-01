@@ -74,15 +74,25 @@ pub const STRAIGHT_BELIEF: f64 = 0.04;
 /// confirmed.
 pub const STRAIGHT_MOST: u8 = 3;
 
-/// How well the man making a point sells it: how he is with people, his
-/// Relationships (0.3 to 1.5).
+/// How well the man making a point sells it: his recruiting and how he is
+/// with people (today's pitch skill, 0.3 to 1.5). You sell on your
+/// Relationships alone (`your_skill`).
 pub fn skill(w: &World, coach: Option<usize>) -> f64 {
-    skill_of(coach.map_or(10.0, |c| w.coaches[c].measured().relationships))
+    let a = coach.map(|c| w.coaches[c].measured());
+    if coach.is_some_and(|c| w.coaches[c].ten().is_some()) {
+        return your_skill(a.map_or(10.0, |a| a.relationships));
+    }
+    skill_of(a.map_or(10.0, |a| a.recruiting), a.map_or(10.0, |a| a.relationships))
 }
 
-/// `skill` from his Relationships (a man's own, or the ends of your read of
-/// it: hand-off projections).
-pub fn skill_of(relationships: f64) -> f64 {
+/// `skill` from the two ratings (a man's own, or the ends of your read of
+/// them: hand-off projections).
+pub fn skill_of(recruiting: f64, relationships: f64) -> f64 {
+    (0.6 + 0.04 * (recruiting - 10.0) + 0.03 * (relationships - 10.0)).clamp(0.3, 1.5)
+}
+
+/// `skill` from your Relationships.
+pub fn your_skill(relationships: f64) -> f64 {
     (0.6 + 0.06 * (relationships - 10.0)).clamp(0.3, 1.5)
 }
 
@@ -326,14 +336,16 @@ pub(crate) fn transfer_backing(w: &World, i: usize, j: usize, role: PlayingTime,
     backing_with(w, i, j, role_backing(role), feel.min(1.0))
 }
 
-/// How far a man's read of what a recruit weighs strays, by his Evaluation (today's pick: 0.6 x (1.6 - 0.06 x rating), at least 0.12).
+/// How far a man's read of what a recruit weighs strays, by his recruiting
+/// rating, yours by your Evaluation (today's pick: 0.6 x (1.6 - 0.06 x
+/// rating), at least 0.12).
 pub(crate) fn read_noise(w: &World, coach: Option<usize>) -> f64 {
-    noise_of(coach.map_or(10.0, |c| w.coaches[c].measured().evaluation))
+    noise_of(coach.map_or(10.0, |c| w.coaches[c].recruit_eye()))
 }
 
-/// `read_noise` from an Evaluation.
-pub(crate) fn noise_of(evaluation: f64) -> f64 {
-    0.6 * (1.6 - 0.06 * evaluation).max(0.2)
+/// `read_noise` from a recruiting rating.
+pub(crate) fn noise_of(recruiting: f64) -> f64 {
+    0.6 * (1.6 - 0.06 * recruiting).max(0.2)
 }
 
 /// A staff's case in one step (section 6: "AI staffs build the same case in

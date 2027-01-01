@@ -2043,14 +2043,14 @@ pub(crate) fn squad_team(
     let ab = coach.map(|c| w.coaches[c].measured());
     let aware = players.iter().map(|p| p.a(crate::attributes::Attr::FootballIq)).sum::<f64>() / players.len() as f64;
     let bench = Bench { head: coach, oc, dc, tier: super::coach::CoachTier::HighSchool };
-    let offense = bench.caller(w, oc, Some(inst.slot(super::systems::Kind::Offense)));
+    let offense = bench.caller(w, oc, inst.slot(super::systems::Kind::Offense));
     let install = clamp(crate::game::roster::absorb(aware) + 0.01 * (offense.aggressiveness - 10.0), 0.35, 1.0);
     let mut team = GameTeam::new(
         school.name.clone(),
         players,
         crate::game::Staff {
             offense,
-            defense: bench.caller(w, dc, Some(inst.slot(super::systems::Kind::Shell))),
+            defense: bench.caller(w, dc, inst.slot(super::systems::Kind::Shell)),
             game_management: bench.manages(w),
             strictness: ab.map_or(10.0, |a| a.discipline),
             flags: 1.0,
@@ -2073,14 +2073,14 @@ pub(crate) fn squad_team(
             kick_lean: coach.map_or(0.0, |c| key_normal(0x41CA, c as u64)),
             option: Default::default(),
             year: w.year,
-            // The staff's Preparation and what the school's budget buys
+            // His eye, or your Preparation, and what the school's budget buys
             // (proposed, not confirmed), with the film room around the
             // typical one (Capital lane C6).
-            film_study: bench.film(w, 7.0 * school.resources + super::capital::hs::film_lift(w, h)),
+            film_study: bench.film(w, 7.0 * school.resources, super::capital::hs::film_lift(w, h)),
             install,
             style: coach.map_or_else(Default::default, |c| w.coaches[c].style()),
             guide: Default::default(),
-            motivation: ab.map_or(10.0, |a| a.leadership),
+            motivation: ab.map_or(10.0, |a| a.motivation),
             temper: coach.map_or(10.0, |c| w.coaches[c].personality.temper),
             head: coach.map(|c| season::coach_bold(w, c)),
         },
@@ -2099,8 +2099,8 @@ pub(crate) fn squad_team(
         crate::training::seat::sit_hurt(w, &mut team);
         crate::training::seat::prepare(w, &mut team);
     }
-    // The head coach's Scheme and Discipline.
-    bench.coached(w, &mut team, Some(&inst));
+    // Your Scheme, Discipline, Preparation and Adjustments.
+    bench.coached(w, &mut team, &inst);
     // The man who took the quarterback's job after a benching.
     if varsity {
         super::qb_job::apply(w, super::stories::TeamKey::Hs(h as u32), &mut team);

@@ -1,15 +1,15 @@
-//! What a staff's ten bring to a game day, for every team at every level on
-//! the same rules: who calls the plays and how well (Scheme), how much of
-//! the next opponent they know (Preparation) and how soon they answer what
-//! hurts them (Adjustments), and what the head coach's Discipline and Game
-//! Management are worth on the day.
+//! What your ten bring to a game day: how well you call plays (Scheme), how
+//! much of the next opponent your staff knows (Preparation), how soon it
+//! answers what hurts it (Adjustments), and what your Discipline and Game
+//! Management are worth on the day. Every other staff, and every other man on
+//! yours, calls and prepares by the ratings coaches always had.
 //!
 //! Knowing the opponent and answering him are the head coach's work with a
-//! coordinator's part added, each read against the level's usual coach (`ten::usual`):
-//! one more point is one more play known and four minutes sooner anywhere,
-//! and no level's games drift because its coaches are better.
+//! coordinator's part added, each read against the level's usual coach
+//! (`ten::usual`): one more point is one more play known and four minutes
+//! sooner anywhere.
 
-use super::{Attr, measured_head, sizes};
+use super::{Ability, Attr, measured_head, sizes, usual};
 use crate::attributes::{Attr as Skill, AttributeGroup};
 use crate::game::roster::Caller;
 use crate::game::{GamePlayer, GameTeam};
@@ -18,7 +18,7 @@ use crate::rng::clamp;
 use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::CoachTier;
-use crate::world::season::key_normal;
+use crate::world::season::{coach_caller, key_normal};
 use crate::world::stories::person_index;
 use crate::world::systems::{Installed, fit_to, fits_of, kinds};
 
@@ -33,69 +33,101 @@ pub(crate) struct Bench {
 }
 
 impl Bench {
-    /// One attribute as the staff brings it, on the match engine's scale: its
-    /// norm for the level, the head coach's distance from his level's usual
-    /// one in full and each other man's at his part.
-    fn with(&self, w: &World, a: Attr, others: &[Option<usize>], part: f64) -> f64 {
-        let rest: f64 = others
-            .iter()
-            .flatten()
-            .filter(|&&c| Some(c) != self.head)
-            .map(|&c| w.coaches[c].ability.get(a) - w.usual.caller(self.tier, a))
-            .sum();
-        measured_head(self.tier) + self.over(w, a) + part * rest
+    /// Your ten, when this is the team you are head coach of.
+    fn yours<'w>(&self, w: &'w World) -> Option<&'w Ability> {
+        self.head.and_then(|c| w.coaches[c].ten())
     }
 
-    /// How far the head coach is over his level's usual one. A team with
-    /// nobody in charge does worse than that man's.
-    fn over(&self, w: &World, a: Attr) -> f64 {
-        self.head.map_or(-1.0, |c| w.coaches[c].ability.get(a) - w.usual.head(self.tier, a))
+    /// What a man on your staff is over his level's usual coordinator in
+    /// preparing for an opponent (his scheme) or answering him (his game
+    /// management), in points.
+    fn part(&self, w: &World, c: usize, a: Attr) -> f64 {
+        let r = w.coaches[c].measured();
+        let v = if a == Attr::Preparation { r.scheme } else { r.game_management };
+        sizes::from_measured(a, v) - usual::caller(self.tier, a)
     }
 
-    /// The head coach's Game Management as the match engine reads it: the
-    /// real rates of its decisions are the level's usual coach's.
+    /// One of yours over your level's usual head coach, with a part of what
+    /// each of `others` is over the usual coordinator.
+    fn over(&self, w: &World, you: &Ability, a: Attr, others: &[Option<usize>], part: f64) -> f64 {
+        let rest: f64 = others.iter().flatten().filter(|&&c| Some(c) != self.head).map(|&c| self.part(w, c, a)).sum();
+        you.get(a) - usual::head(self.tier, a) + part * rest
+    }
+
+    /// The head coach's game management as the match engine reads it. Yours
+    /// counts from your level's usual one.
     pub(crate) fn manages(&self, w: &World) -> f64 {
-        clamp(measured_head(self.tier) + self.over(w, Attr::GameManagement), 1.0, 20.0)
+        match (self.yours(w), self.head) {
+            (Some(you), _) => {
+                clamp(measured_head(self.tier) + self.over(w, you, Attr::GameManagement, &[], 0.0), 1.0, 20.0)
+            }
+            (None, Some(c)) => w.coaches[c].measured().game_management,
+            (None, None) => self.nobody(),
+        }
     }
 
-    /// How often the advice on his sideline is right in a hard decision.
+    /// A staff with nobody in the job (the NFL's interim is a 10).
+    fn nobody(&self) -> f64 {
+        if self.tier == CoachTier::Nfl { 10.0 } else { 9.0 }
+    }
+
+    /// How often the advice on your sideline is right in a hard decision: by
+    /// your Game Management, or your head coach's when you work for one.
     pub(crate) fn advice(&self, w: &World) -> f64 {
-        sizes::advice_right(self.head.map_or(5.0, |c| w.coaches[c].ability.game_management))
+        sizes::advice_right(match (self.yours(w), self.head) {
+            (Some(you), _) => you.game_management,
+            (None, Some(c)) => sizes::from_measured(Attr::GameManagement, w.coaches[c].measured().game_management),
+            (None, None) => 5.0,
+        })
     }
 
-    /// How many of the opponent's 20 favorite plays the staff knows before
-    /// the kickoff: its Preparation, and `rooms`, what the film rooms and
-    /// the analysts bring (seven of the 20 at the best).
-    pub(crate) fn film(&self, w: &World, rooms: f64) -> f64 {
-        let knows = self.with(w, Attr::Preparation, &[self.oc, self.dc], sizes::STAFF_PREPARES);
-        clamp(knows - 0.3 * measured_head(self.tier) + rooms, 1.0, 20.0)
+    /// How much of the opponent's film the staff has on him, 1-20: a staff's
+    /// is its coordinators' eye (a high school's its head coach's), yours
+    /// your Preparation with their part, and `rooms` and `more` what the
+    /// film rooms and the analysts bring (seven of the 20 at the best).
+    pub(crate) fn film(&self, w: &World, rooms: f64, more: f64) -> f64 {
+        if let Some(you) = self.yours(w) {
+            let over = self.over(w, you, Attr::Preparation, &[self.oc, self.dc], sizes::STAFF_PREPARES);
+            return clamp(0.7 * measured_head(self.tier) + over + rooms + more, 1.0, 20.0);
+        }
+        let eye = |c: Option<usize>| {
+            c.or(self.head).map_or(self.nobody(), |c| match w.coaches[c].ten() {
+                // You, as one of the coordinators.
+                Some(you) => sizes::measured(Attr::Preparation, you.preparation).min(20.0),
+                None => w.coaches[c].measured().scheme,
+            })
+        };
+        let (oc, dc) = if self.tier == CoachTier::HighSchool { (None, None) } else { (self.oc, self.dc) };
+        clamp(0.35 * (eye(oc) + eye(dc)) + rooms + more, 1.0, 20.0)
     }
 
-    /// A play caller from the coach who calls (S4: he runs a system he knows
-    /// less well worse; plays and tactics topic 6.2: his calling skills).
-    pub(crate) fn caller(&self, w: &World, who: Option<usize>, slot: Option<usize>) -> Caller {
+    /// The man who calls one side: by his ratings, or by your ten when you
+    /// call it. On your team his answers come from you (Adjustments), with
+    /// his own part.
+    pub(crate) fn caller(&self, w: &World, who: Option<usize>, slot: usize) -> Caller {
         let who = who.or(self.head);
-        let answers = clamp(self.with(w, Attr::Adjustments, &[who], sizes::STAFF_ADJUSTS), 1.0, 20.0);
-        let Some(c) = who else {
-            let v = measured_head(self.tier) - 2.0;
-            return Caller { adaptation: answers, aggressiveness: 10.0, ..Caller::new(v, answers, 10.0) };
+        let answers = self.yours(w).map(|you| {
+            let over = self.over(w, you, Attr::Adjustments, &[who], sizes::STAFF_ADJUSTS);
+            clamp(measured_head(self.tier) + over, 1.0, 20.0)
+        });
+        let Some((c, ten)) = who.and_then(|c| Some((c, w.coaches[c].ten()?))) else {
+            let his = coach_caller(w, who, slot, self.nobody());
+            return Caller { adaptation: answers.unwrap_or(his.adaptation), ..his };
         };
         let co = &w.coaches[c];
         // Callers sit a point under the level's head coaches in the engine
-        // (`game::synthetic`); each is read against his level's usual one.
-        let at = |a: Attr| {
-            clamp(measured_head(self.tier) - 1.0 + co.ability.get(a) - w.usual.caller(self.tier, a), 1.0, 20.0)
-        };
+        // (`game::synthetic`); you are read against your level's usual one.
+        let at = |a: Attr| clamp(measured_head(self.tier) - 1.0 + ten.get(a) - usual::caller(self.tier, a), 1.0, 20.0);
         let (scheme, sideline) = (at(Attr::Scheme), at(Attr::GameManagement));
         let ambition = co.personality.ambition;
-        let fit = slot.map_or(1.0, |s| 0.7 + 0.3 * co.systems.know[s]);
-        // His own way with each part of a call sheet, beyond how good he is
-        // (proposed, not confirmed).
+        let fit = 0.7 + 0.3 * co.systems.know[slot];
+        // Your own way with each part of a call sheet, beyond how good you
+        // are (proposed, not confirmed).
         let own = |k: u64, sd: f64| sd * key_normal(k, c as u64);
         let part = |v: f64, k: u64, sd: f64| clamp(v + own(k, sd), 1.0, 20.0);
         Caller {
             skill: scheme * fit,
-            adaptation: answers,
+            adaptation: answers.unwrap_or_else(|| at(Attr::Adjustments)),
             aggressiveness: ambition,
             reading: part(scheme, 0x5EAD, 2.0) * fit,
             situational: part(sideline, 0x517A, 2.0),
@@ -104,30 +136,26 @@ impl Bench {
         }
     }
 
-    /// One attribute as the staff brings it, and as the level's usual one
-    /// does: his own, with a part of what each coordinator is over the usual
-    /// coordinator.
-    fn brings(&self, w: &World, a: Attr, part: f64) -> [f64; 2] {
-        let usual = w.usual.head(self.tier, a);
-        [usual + self.with(w, a, &[self.oc, self.dc], part) - measured_head(self.tier), usual]
-    }
-
-    /// What the head coach's Scheme and Discipline make of a dressed team,
-    /// how many of the opponent's plays his staff knows and when it has the
-    /// answers.
+    /// What your Scheme and Discipline make of your dressed team, how many of
+    /// the opponent's plays your staff knows and when it has the answers; any
+    /// other team stays as it is.
     /// Discipline: how many flags it draws. Scheme: how many of the 22
-    /// starters fit what he runs. The level's typical coach leaves a team as
+    /// starters fit what you run. The level's usual coach leaves a team as
     /// it is; each point past him makes one more starter fit, the best fits
     /// first, and each point short costs one.
-    pub(crate) fn coached(&self, w: &World, team: &mut GameTeam, inst: Option<&Installed>) {
-        team.staff.knows = self.brings(w, Attr::Preparation, sizes::STAFF_PREPARES);
-        team.staff.answers = self.brings(w, Attr::Adjustments, sizes::STAFF_ADJUSTS).map(sizes::answers_at);
-        let Some(head) = self.head.map(|c| w.coaches[c].ability) else { return };
-        team.staff.flags = sizes::flags(head.discipline, w.usual.head(self.tier, Attr::Discipline));
-        let Some(inst) = inst else { return };
+    pub(crate) fn coached(&self, w: &World, team: &mut GameTeam, inst: &Installed) {
+        let Some(you) = self.yours(w) else { return };
+        // Yours, and what the level's usual staff brings.
+        let brings = |a: Attr, part: f64| {
+            let usual = usual::head(self.tier, a);
+            [usual + self.over(w, you, a, &[self.oc, self.dc], part), usual]
+        };
+        team.staff.knows = brings(Attr::Preparation, sizes::STAFF_PREPARES);
+        team.staff.answers = brings(Attr::Adjustments, sizes::STAFF_ADJUSTS).map(sizes::answers_at);
+        team.staff.flags = sizes::flags(you.discipline, usual::head(self.tier, Attr::Discipline));
         let (had, have) = (
-            sizes::starters_that_fit(w.usual.head(self.tier, Attr::Scheme)).round() as usize,
-            sizes::starters_that_fit(head.scheme).round() as usize,
+            sizes::starters_that_fit(usual::head(self.tier, Attr::Scheme)).round() as usize,
+            sizes::starters_that_fit(you.scheme).round() as usize,
         );
         if had == have {
             return;

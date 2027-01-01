@@ -73,8 +73,8 @@ const CEILING_READ: f64 = 1.5;
 /// staff lives with those high school coaches.
 const HOME_HOLD: f64 = 0.6;
 
-/// How the staff's eye errs on a commitment it is weighing, for an ordinary
-/// head coach at evaluating (`read_sd`, smaller for a better one).
+/// How the staff's eye errs on a commitment it is weighing, for a head
+/// coach of 10 at evaluating (smaller for a better one).
 const READ_SD: f64 = 2.5;
 
 /// One commitment not yet signed that holds a place next fall.
@@ -86,12 +86,11 @@ struct Commit {
     grade: f64,
 }
 
-/// Program `j`'s grade of recruit `p`: its head coach's eye (`eye`, his
-/// evaluating) on what he is now and on his ceiling, weighed as the January
+/// Program `j`'s grade of recruit `p`: its head coach's eye (`sd`, how far
+/// it errs: `eye_sd`) on what he is now and on his ceiling, weighed as the January
 /// room weighs a recruit against a transfer (`recruiting::jan_worth`). The
 /// same program and kid always get the same grade.
-fn grade(w: &World, j: usize, p: &super::Person, eye: f64) -> f64 {
-    let sd = read_sd(eye);
+fn grade(w: &World, j: usize, p: &super::Person, sd: f64) -> f64 {
     let seed = w.options.seed as u64 ^ ((j as u64) << 24);
     let id = p.player.id as u64;
     let now = p.player.overall() + sd * key_normal(seed ^ 0xC0_44_17, id);
@@ -99,19 +98,25 @@ fn grade(w: &World, j: usize, p: &super::Person, eye: f64) -> f64 {
     super::recruiting::jan_worth(now, ceiling)
 }
 
-/// How far the eye errs on what a recruit is now, by its evaluating.
-fn read_sd(eye: f64) -> f64 {
-    // At an FBS head coach's usual 11 as it was, one point of Evaluation a
-    // ninth of it (`ten::sizes::misread`).
-    (READ_SD * 0.9 * super::ten::sizes::misread(eye) / super::ten::sizes::misread(11.0)).clamp(0.3, 5.0)
+/// How far program `j`'s eye errs on what a recruit is now, by its head
+/// coach's evaluating. Yours is your Evaluation, one point a ninth of it
+/// around an FBS head coach's usual 11 (`ten::sizes::misread`).
+fn eye_sd(w: &World, j: usize) -> f64 {
+    let Some(c) = w.programs[j].head_coach.map(|c| &w.coaches[c]) else { return READ_SD };
+    match c.ten() {
+        Some(t) => {
+            let at = super::ten::sizes::misread;
+            (READ_SD * 0.9 * at(t.evaluation) / at(11.0)).clamp(0.3, 5.0)
+        }
+        None => (READ_SD * (1.0 - 0.05 * (c.evaluation() - 10.0))).clamp(0.8, 4.0),
+    }
 }
 
 /// How far a staff's whole grade of a recruit errs (`grade`): the error on
 /// what he is now and, a larger one, on his ceiling, weighed as the grade
 /// weighs them (a ceiling read under his film counts as film, so this is
 /// the most it errs).
-fn grade_err(eye: f64) -> f64 {
-    let sd = read_sd(eye);
+fn grade_err(sd: f64) -> f64 {
     let road = super::recruiting::JAN_ROAD;
     (((1.0 - road) * sd).same_powi(2) + (road * CEILING_READ * sd).same_powi(2)).sqrt()
 }
@@ -130,8 +135,7 @@ impl Held {
     /// The commitments and the classes arriving in `season` (the portal's).
     pub(crate) fn of(w: &World, season: i32) -> Held {
         let pn = w.programs.len();
-        let eyes: Vec<f64> =
-            w.programs.iter().map(|g| g.head_coach.map_or(10.0, |c| w.coaches[c].ability.evaluation)).collect();
+        let eyes: Vec<f64> = (0..pn).map(|j| eye_sd(w, j)).collect();
         let rows: Vec<(usize, f64, Option<Commit>)> = w
             .people
             .par_iter()
@@ -186,7 +190,7 @@ impl Held {
         // An interim staff doesn't break a commitment for a transfer.
         let head = w.programs[j].head_coach?;
         let (sum, n) = self.class[j];
-        let steps = (sum / n.max(1) as f64 - c.grade) / (CLEAR_GAP * grade_err(w.coaches[head].ability.evaluation));
+        let steps = (sum / n.max(1) as f64 - c.grade) / (CLEAR_GAP * grade_err(eye_sd(w, j)));
         if steps < 1.0 {
             return None;
         }
@@ -260,8 +264,7 @@ pub(crate) const MOST_WORD: f64 = 5.0;
 /// staff's own board: a step is two of its board's errors on one recruit
 /// (`BOARD_ERR`, by the head coach's evaluating).
 fn upgrade_steps(w: &World, j: usize, gap: f64) -> f64 {
-    let eye = w.programs[j].head_coach.map_or(10.0, |c| w.coaches[c].ability.evaluation);
-    gap / (CLEAR_GAP * BOARD_ERR * read_sd(eye) / READ_SD)
+    gap / (CLEAR_GAP * BOARD_ERR * eye_sd(w, j) / READ_SD)
 }
 
 /// How far a staff's board misreads a recruit, in its eval points, for a

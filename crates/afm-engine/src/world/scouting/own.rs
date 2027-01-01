@@ -1561,17 +1561,7 @@ pub fn sources(w: &World, id: u32) -> Vec<Source> {
     };
     let coach_source = |code: u8, c: usize, label: String, role: &'static str, kind: Kind, shade: S| {
         let (warmth, record) = contact(c);
-        Source {
-            code,
-            label,
-            role,
-            kind,
-            shade,
-            eye: w.coaches[c].measured().evaluation,
-            coach: Some(c),
-            warmth,
-            record,
-        }
+        Source { code, label, role, kind, shade, eye: w.coaches[c].recruit_eye(), coach: Some(c), warmth, record }
     };
     let other = |code: u8, label: &str, role: &'static str, kind: Kind, shade: S, eye: f64| Source {
         code,

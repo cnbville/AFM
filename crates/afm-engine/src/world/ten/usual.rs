@@ -1,94 +1,49 @@
-//! What a level's coaches usually are in each of the ten. A size that would
-//! move a whole league (how much players grow, how many flags are drawn,
-//! what a caller sees) is read against the men who hold those jobs today,
-//! so no level's games drift because its coaches got better or worse, and
-//! one more point is worth the same anywhere.
+//! What a level's coaches usually are, as the ten would say it: the fixed
+//! mark your attributes are read against wherever a size moves with the level
+//! (how much players grow, how many flags are drawn, how soon a staff has
+//! its answers). No other coach has the ten (`world::ten`), so these are
+//! their ratings put on your scale once, by level (`ten_check usual`), and
+//! nothing any of them does moves your mark.
 
-use super::{ATTRS, Attr, sizes};
-use crate::world::World;
-use crate::world::coach::{Coach, CoachTier, Role};
+use super::{Attr, sizes};
+use crate::world::coach::{Coach, CoachTier};
 
-const TIERS: usize = 5;
+/// Head coaches' average ratings by level, high school to the NFL
+/// (`CoachTier`'s order): teaching over the eight rooms, scheme, game
+/// management and discipline.
+const HEADS: [[f64; 4]; 5] = [
+    [10.9, 10.9, 10.9, 10.9],
+    [14.2, 14.2, 14.2, 14.2],
+    [14.0, 14.0, 14.0, 14.0],
+    [16.7, 16.7, 16.7, 16.7],
+    [17.2, 17.2, 17.2, 17.2],
+];
+/// Coordinators': scheme and game management.
+const CALLERS: [[f64; 2]; 5] = [[9.9, 9.9], [13.2, 13.2], [13.0, 13.0], [15.7, 15.7], [16.2, 16.2]];
 
-/// The average head coach and the average coordinator of every level,
-/// counted on the first of each month.
-#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(default)]
-pub struct Usual {
-    heads: Vec<[f32; ATTRS]>,
-    callers: Vec<[f32; ATTRS]>,
+/// The level's usual head coach in one of the ten.
+pub fn head(tier: CoachTier, a: Attr) -> f64 {
+    let [taught, scheme, gm, discipline] = HEADS[tier as usize];
+    sizes::from_measured(
+        a,
+        match a {
+            Attr::Scheme | Attr::Preparation => scheme,
+            Attr::GameManagement | Attr::Adjustments => gm,
+            Attr::Discipline => discipline,
+            _ => taught,
+        },
+    )
 }
 
-/// Who a level's men are until a world has been counted: its norm in the
-/// match engine, a coordinator a point under his head coach.
-fn norm(tier: CoachTier, a: Attr) -> f64 {
-    sizes::from_measured(a, super::measured_head(tier))
+/// The level's usual coordinator in one of the ten that count on a game day.
+pub(crate) fn caller(tier: CoachTier, a: Attr) -> f64 {
+    let [scheme, gm] = CALLERS[tier as usize];
+    sizes::from_measured(a, if matches!(a, Attr::GameManagement | Attr::Adjustments) { gm } else { scheme })
 }
 
-impl Usual {
-    pub(crate) fn head(&self, tier: CoachTier, a: Attr) -> f64 {
-        self.heads.get(tier as usize).map_or_else(|| norm(tier, a), |x| x[a as usize] as f64)
-    }
-
-    pub(crate) fn caller(&self, tier: CoachTier, a: Attr) -> f64 {
-        self.callers.get(tier as usize).map_or_else(|| norm(tier, a) - 1.0, |x| x[a as usize] as f64)
-    }
-
-    /// A head coach's Player Development over his level's usual one, in
-    /// points; a team with nobody in charge counts one point under.
-    pub(crate) fn develops(&self, coaches: &[Coach], head: Option<usize>, tier: CoachTier) -> f64 {
-        head.map_or(-1.0, |c| coaches[c].ability.development - self.head(tier, Attr::Development))
-    }
-}
-
-/// Counts every level's coaches again.
-pub(crate) fn count(w: &mut World) {
-    let mut sums = [[[0.0f64; ATTRS]; TIERS]; 2];
-    let mut n = [[0u32; TIERS]; 2];
-    for c in &w.coaches {
-        // You are read against the others, not against yourself.
-        let Some(j) = c.job.filter(|_| !c.is_yours()) else { continue };
-        let k = match j.role {
-            Role::HeadCoach => 0,
-            Role::OffensiveCoordinator | Role::DefensiveCoordinator => 1,
-            _ => continue,
-        };
-        let t = crate::world::staff::employer_tier(w, j.employer) as usize;
-        n[k][t] += 1;
-        for (s, v) in sums[k][t].iter_mut().zip(c.ability.parts()) {
-            *s += v;
-        }
-    }
-    let tiers = [CoachTier::HighSchool, CoachTier::SmallCollege, CoachTier::Fcs, CoachTier::Fbs, CoachTier::Nfl];
-    let mean = |k: usize| {
-        tiers
-            .into_iter()
-            .map(|t| {
-                std::array::from_fn(|a| {
-                    // A handful of men says little about a level.
-                    if n[k][t as usize] < 8 {
-                        (norm(t, Attr::ALL[a]) - k as f64) as f32
-                    } else {
-                        (sums[k][t as usize][a] / n[k][t as usize] as f64) as f32
-                    }
-                })
-            })
-            .collect()
-    };
-    let usual = Usual { heads: mean(0), callers: mean(1) };
-    w.usual = usual;
-}
-
-/// Every day: the count on the first of the month.
-pub(crate) fn day(w: &mut World, d: crate::calendar::Date) {
-    if d.parts().2 == 1 {
-        count(w);
-    }
-}
-
-/// A world from before the count.
-pub(crate) fn after_load(w: &mut World) {
-    if w.usual == Usual::default() {
-        count(w);
-    }
+/// Your Player Development over your level's usual head coach, in points, if
+/// you are the head coach; 0 for every other one, who teaches as part of his
+/// staff (`season::college_parts`).
+pub(crate) fn develops(coaches: &[Coach], head_coach: Option<usize>, tier: CoachTier) -> f64 {
+    head_coach.and_then(|c| coaches[c].ten()).map_or(0.0, |t| t.development - head(tier, Attr::Development))
 }

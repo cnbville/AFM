@@ -216,7 +216,7 @@ fn programs(w: &World) -> String {
             p.prestige_history.iter().filter(|x| x.0 >= w.year - 12).map(|x| format!("{}:{:.4}", x.0, x.1)).collect();
         let (g, hc) = eyes(w, p.id);
         let rec = |c: Option<usize>| {
-            c.and_then(|c| w.coaches.get(c)).map_or(f64::NAN, |c| afm_engine::debug::coach_ability(c).recruiting())
+            c.and_then(|c| w.coaches.get(c)).map_or(f64::NAN, |c| afm_engine::debug::coach_ratings(c).recruiting)
         };
         let _ = write!(
             s,

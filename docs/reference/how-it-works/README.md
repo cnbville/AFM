@@ -21,8 +21,8 @@ These pages describe what the code does on `main`, not what the design docs plan
 | [draft.md](draft.md) | NFL draft value and boards, declaring, combine effects, the live draft, undrafted, rookie deals |
 | [recruiting.md](recruiting.md) | Stars and rankings, offers, what a recruit weighs, visits, signing, the portal, NIL |
 | [academic-progress-rate.md](academic-progress-rate.md) | The NCAA's Academic Progress Rate: what it counts, the May ruling by season, practice and postseason penalties, five-win bowl teams |
-| [coach-attributes.md](coach-attributes.md) | The ten attributes every coach has and what a point of each does, how yours grow, archetypes and the Headhunter's two abilities, `ten_check` |
-| [staff-and-coaches.md](staff-and-coaches.md) | Coaches and staffs: where they come from, what each role affects, the ladder, hiring and firing, job security |
+| [coach-attributes.md](coach-attributes.md) | Your coach's ten attributes, his alone, and what a point of each does, how they grow, archetypes and the Headhunter's two abilities, `ten_check` |
+| [staff-and-coaches.md](staff-and-coaches.md) | Coaches and staffs: their ratings, where they come from, what each role affects, the ladder, hiring and firing, job security |
 | [clock.md](clock.md) | The six-part day: the day's steps in clock order, the sections and where Continue stops, live moments, your seat's time zone, when results and lines show, practice and meeting hours, the draft's three nights |
 | [dates.md](dates.md) | Dates and hours as text: the one helper in the calendar, its forms ("Wed 4 Mar", "4 March", "7:30 PM"), the year where it matters, talk days against today, the ISO data form the screens parse |
 | [numbers.md](numbers.md) | Numbers and money on the screens and in the game's own text: the two helpers (`app/ui/numbers.js`, `afm_engine::numbers`) held to one table of cases, their forms ("1,250", "$450K", "$12.5M", "$12.5 million", "45K"), missing values, and the checks that keep each one helper |

@@ -100,7 +100,7 @@ fn main() {
                 }
             });
             let (name, a) = match s.coach.and_then(|c| w.coaches.iter().find(|x| x.id == c)) {
-                Some(c) => (c.name.clone(), Some(debug::coach_ability(c))),
+                Some(c) => (c.name.clone(), Some(debug::coach_ratings(c))),
                 None => (String::new(), None),
             };
             println!(
@@ -109,7 +109,7 @@ fn main() {
                 s.wins,
                 s.losses,
                 if s.national_title { "yes" } else { "" },
-                a.map_or(0.0, |a| a.recruiting()),
+                a.map_or(0.0, |a| a.recruiting),
                 a.map_or(0.0, |a| a.game_management),
                 a.map_or(0.0, |a| a.scheme)
             );

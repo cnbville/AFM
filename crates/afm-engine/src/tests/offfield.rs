@@ -305,7 +305,7 @@ fn your_rules_move_the_risk() {
     let q = (0..w.programs.len()).find(|&q| q != p && w.programs[q].head_coach.is_some()).unwrap();
     let c = w.programs[q].head_coach.unwrap();
     let at = |w: &mut World, d: f64| {
-        w.coaches[c].ability.discipline = d;
+        w.coaches[c].ratings_mut().unwrap().discipline = d;
         offfield::rules_factor(w, Some(Team::College(q)))
     };
     assert!(at(&mut w, 17.0) < at(&mut w, 4.0));

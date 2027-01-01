@@ -6064,7 +6064,7 @@ pub(crate) fn hand_one(w: &World, s: &Scene) -> Option<HandOne> {
     let adviser = position_coach_now(w, i);
     let by = cover_words(covering(w, adviser)).1;
     let rel = adviser.and_then(|c| crate::world::staff_read::coach_read(w, c, "relationships"));
-    let (lo, hi) = crate::world::staff_read::ends(crate::world::ten::Attr::Relationships, rel).unwrap_or((9.0, 9.0));
+    let (lo, hi) = rel.map_or((9.0, 9.0), |r| (r.0 as f64, r.1 as f64));
     let floor = if super::calm::waits(w) { 0.0 } else { f32::MIN };
     let (a, b) = (hand_step(lo).max(floor), hand_step(hi).max(floor));
     Some(HandOne {

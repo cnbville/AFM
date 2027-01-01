@@ -1,9 +1,11 @@
-//! The ten coaching attributes: what every coach in the world is rated in,
-//! you, your staff and every rival on one scale of 1 to 20 (5 is weak, 10
-//! ordinary, 16 stands out). Each changes one direct thing, and how much is
-//! in one file (`ten::sizes`). An archetype (`ten::archetype`) only sets
-//! where a coach starts and gives him two abilities nobody else has; every
-//! coach can grow all ten, by doing them (`ten::growth`).
+//! The ten coaching attributes: what you are rated in, and only you (Cain,
+//! 2027-01-01: "my new coach system was only meant for me, the user player.
+//! Never for the coaches in the game"). 1 to 20: 5 is weak, 10 ordinary, 16
+//! stands out. Each changes one direct thing, and how much is in one file
+//! (`ten::sizes`). An archetype (`ten::archetype`) only sets where you start
+//! and gives you two abilities nobody else has; you can grow all ten, by
+//! doing them (`ten::growth`). Every other coach, your own staff included,
+//! has the ratings coaches always had (`coach::Ratings`).
 //!
 //! Recruiting is no attribute: it comes out of judging right, winning trust
 //! and paying (`Ability::recruiting`).
@@ -93,8 +95,7 @@ impl Attr {
     }
 }
 
-/// A coach's ten attributes, 1-20 each. Yours are shown to you; anybody
-/// else's come as your staff's read of him.
+/// Your ten attributes, 1-20 each.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(from = "AbilityFile")]
 pub struct Ability {
@@ -188,6 +189,27 @@ impl Ability {
     }
 }
 
+impl Ability {
+    /// A year past your prime: the energy for people and for the road goes
+    /// first, then the sideline sharpness; what you know about teaching
+    /// holds longest. `d` is the year's size (`Coach::age_one_year`).
+    pub(crate) fn ages(&mut self, d: f64) {
+        for (a, k) in [
+            (Attr::Relationships, 0.9),
+            (Attr::Leadership, 1.0),
+            (Attr::GameManagement, 0.8),
+            (Attr::Adjustments, 0.8),
+            (Attr::Evaluation, 0.4),
+            (Attr::Negotiation, 0.4),
+            (Attr::Preparation, 0.4),
+            (Attr::Discipline, 0.5),
+            (Attr::Development, 0.4),
+        ] {
+            self.set(a, self.get(a) - k * d);
+        }
+    }
+}
+
 impl From<[f64; ATTRS]> for Ability {
     fn from(p: [f64; ATTRS]) -> Ability {
         Ability::exact(p.map(|v| clamp(v, 1.0, 20.0)))
@@ -245,25 +267,12 @@ pub(crate) fn measured_head(tier: crate::world::coach::CoachTier) -> f64 {
     })
 }
 
-/// What a dollar from program `j` is to a player: its head coach's
-/// Negotiation, so an offer of his does what a bigger one from another man
-/// would. Yours counts from an ordinary coach; every other head coach's
-/// from his level's usual one, so no level's money is worth more because
-/// its coaches are better.
+/// What a dollar from program `j` is to a player: at your program your
+/// Negotiation, so an offer of yours does what a bigger one from another man
+/// would. Everybody else's is a dollar.
 pub(crate) fn said(w: &crate::world::World, j: usize) -> f64 {
     let yours = crate::world::front_office::program(w) == Some(j);
-    let n = match w.your_ability().filter(|_| yours) {
-        Some(a) => a.negotiation,
-        None => match w.programs[j].head_coach {
-            Some(c) => {
-                let tier = crate::world::staff::tier_of(w.programs[j].division);
-                let mean = w.usual.head(tier, Attr::Negotiation);
-                sizes::ORDINARY + w.coaches[c].ability.negotiation - mean
-            }
-            None => sizes::ORDINARY,
-        },
-    };
-    1.0 / sizes::price(n)
+    w.your_ability().filter(|_| yours).map_or(1.0, |a| 1.0 / sizes::price(a.negotiation))
 }
 
 /// [`said`] for NFL club `t`: yours at the club you run. The other clubs'
@@ -273,10 +282,11 @@ pub(crate) fn said_pro(w: &crate::world::World, t: usize) -> f64 {
     w.your_ability().filter(|_| yours).map_or(1.0, |a| 1.0 / sizes::price(a.negotiation))
 }
 
-/// Ratings as any world file holds them: the ten, or what a file from
-/// before them had (teaching by position group, motivation, recruiting,
-/// network and, for your own coach, four numbers kept apart). Only the load
-/// reads this.
+/// What a world file holds as a coach's ability: your ten, or ratings
+/// (teaching by position group, motivation, recruiting). A file written from
+/// 31 December 2026 to 1 January 2027 has the ten for every coach, and one
+/// from before them ratings for you too, with four numbers kept apart. Only
+/// the load reads this.
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 #[serde(default)]
 pub(crate) struct AbilityFile {
@@ -308,7 +318,7 @@ pub(crate) struct OldYours {
 }
 
 impl AbilityFile {
-    /// Whether the file is from before the ten.
+    /// Whether these are ratings, not the ten.
     pub(crate) fn old(&self) -> bool {
         self.development.is_none()
     }
@@ -318,10 +328,9 @@ impl AbilityFile {
         self.network
     }
 
-    /// The ten from a file. `id` keys the parts an AI coach never had as
-    /// numbers, `came_up` and `role` say which room his old teaching is read
-    /// in, `yours` your own four.
-    pub(crate) fn read(&self, id: u64, came_up: Option<Group>, role: Option<Role>, yours: Option<OldYours>) -> Ability {
+    /// Your ten from a file. `came_up` and `role` say which room your old
+    /// teaching is read in, `y` has the four numbers only you had.
+    pub(crate) fn read(&self, came_up: Option<Group>, role: Option<Role>, y: OldYours) -> Ability {
         let v = |x: Option<f64>| x.unwrap_or(10.0);
         if !self.old() {
             return Ability::from([
@@ -337,11 +346,10 @@ impl AbilityFile {
                 v(self.discipline),
             ]);
         }
-        let n = |k: u64| super::season::key_normal(k, id);
         let mean = |l: &[f64]| if l.is_empty() { 10.0 } else { l.iter().sum::<f64>() / l.len() as f64 };
         let teaching = self.teaching.clone().unwrap_or_default();
         let taught = mean(&teaching);
-        // What his players got from him is what stays the same: a position
+        // What your players got from you is what stays the same: a position
         // coach's own room, a coordinator's own side, a head coach's all.
         let fam = |g: Group| came_up.map_or(0.0, |up| sizes::familiar(up, g));
         let own = |f: &dyn Fn(Group) -> bool| {
@@ -359,23 +367,15 @@ impl AbilityFile {
             _ => taught,
         };
         let (scheme, gm, recruiting) = (v(self.scheme), v(self.game_management), v(self.recruiting));
-        let core = mean(&[taught, scheme, gm, v(self.motivation), v(self.discipline), v(self.relationships)]);
-        let y = yours.unwrap_or_default();
-        let mine = yours.is_some();
-        // An AI coach's eye as he always had it, and his other new parts
-        // near what he already was.
-        let near = |x: f64, k: u64| if mine { x } else { 0.5 * x + 0.5 * core + 1.5 * n(k) };
-        let evaluation =
-            y.evaluation.unwrap_or_else(|| 10.0 + 0.3 * (recruiting - 10.0) + 0.3 * (taught - 10.0) + 3.0 * n(0xE7A1));
         let m = [
-            evaluation,
+            y.evaluation.unwrap_or(10.0 + 0.3 * (recruiting - 10.0) + 0.3 * (taught - 10.0)),
             0.5 * (v(self.relationships) + recruiting),
-            y.negotiating.unwrap_or_else(|| near(recruiting, 0x4E60)),
+            y.negotiating.unwrap_or(recruiting),
             development,
             v(self.motivation),
             y.play_calling.map_or(scheme, |c| 0.5 * (c + scheme)),
-            near(scheme, 0x97EB),
-            y.adaptation.unwrap_or_else(|| near(gm, 0xAD15)),
+            scheme,
+            y.adaptation.unwrap_or(gm),
             gm,
             v(self.discipline),
         ];
@@ -385,6 +385,6 @@ impl AbilityFile {
 
 impl From<AbilityFile> for Ability {
     fn from(f: AbilityFile) -> Ability {
-        f.read(0, None, None, Some(OldYours::default()))
+        f.read(None, None, OldYours::default())
     }
 }

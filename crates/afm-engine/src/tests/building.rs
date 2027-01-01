@@ -201,7 +201,7 @@ fn a_coach_who_reads_people_sees_more() {
             w.programs[j].position_coaches[g as usize] = Some(c);
             c
         });
-        w.coaches[c].ability.relationships = rel;
+        w.coaches[c].ratings_mut().unwrap().relationships = rel;
         let d = Date::ymd(w.year, 9, 1);
         stops(&mut w, d, 110).iter().flat_map(|x| x.2.moments.iter()).filter(|m| m.eye == Eye::Coach).count()
     };

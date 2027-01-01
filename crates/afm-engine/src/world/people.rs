@@ -1155,7 +1155,7 @@ pub(crate) fn college_camp_mood(w: &mut World, roles: &[(usize, PlayingTime)]) {
         let last = w.programs[k].seasons.last().map(|s| (s.wins, s.losses));
         let win = last.map_or(0.0, |(a, b)| if a + b == 0 { 0.0 } else { 2.0 * a as f64 / (a + b) as f64 - 1.0 });
         let coach = w.programs[k].head_coach;
-        let motivation = coach.map_or(10.0, |c| w.coaches[c].measured().leadership);
+        let motivation = coach.map_or(10.0, |c| w.coaches[c].measured().motivation);
         let room = w.programs[k].team_mood as f64;
         let mut colds = std::collections::HashMap::new();
         let next = super::eligibility::next_season(w);
@@ -1211,7 +1211,7 @@ pub(crate) fn hs_camp_mood(w: &mut World, schools: &[usize], roles: &[(usize, Pl
             }
             let bars = starter_bars(world, roster, crate::league::depth_slots);
             let coach = world.high_schools[s].coach;
-            let motivation = coach.map_or(10.0, |c| world.coaches[c].measured().leadership);
+            let motivation = coach.map_or(10.0, |c| world.coaches[c].measured().motivation);
             let mut colds = std::collections::HashMap::new();
             for &i in roster {
                 let Some(&role) = role_of.get(&i) else { continue };
@@ -1361,7 +1361,7 @@ pub(crate) fn pro_mood(w: &mut World) {
             if g == 0 { 0.0 } else { 2.0 * s.wins[t] as f64 / g as f64 - 1.0 }
         });
         let coach = w.nfl[t].head_coach;
-        let motivation = coach.map_or(10.0, |c| w.coaches[c].measured().leadership);
+        let motivation = coach.map_or(10.0, |c| w.coaches[c].measured().motivation);
         let room = w.clubs[t].team_mood as f64;
         let mut roles = std::collections::HashMap::new();
         // Contracts are public: whose deal bothers whom.

@@ -345,8 +345,10 @@ pub fn set_grow(w: &mut World, coach: usize, grow: Option<Grow>) {
 pub(crate) fn season(w: &mut World) {
     let Some((me, _)) = super::you(w) else { return };
     let job = w.coaches[me].job.map(|j| j.employer);
-    let mine = w.coaches[me].ability;
+    let mine = w.coaches[me].measured();
     let circle = w.coaches[me].contacts;
+    // How fast they grow is your Player Development.
+    let teach = w.coaches[me].ten().map_or(10.0, |t| t.development);
     // A name made on your staff shows as far as the trade sees your level
     // (coach standing reads the résumé).
     let shows = job.map_or(1.0, |e| crate::world::staff::employer_seen(w, e).shows);
@@ -359,16 +361,17 @@ pub(crate) fn season(w: &mut World) {
         let co = &mut w.coaches[c];
         // Toward your strengths, faster with a better teacher (you) and a
         // younger learner, never past his ceiling.
-        let pace = 0.05 * (mine.development / 15.0) * if co.age < 40 { 1.2 } else { 0.8 };
+        let pace = 0.05 * (teach / 15.0) * if co.age < 40 { 1.2 } else { 0.8 };
         let cap = co.learning_ceiling;
         let pull = |x: &mut f64, to: f64, extra: f64| {
             let gain = pace * (to - *x).max(0.0) + extra;
             *x = (*x + gain).min(cap.max(*x)).clamp(1.0, 20.0);
         };
         let calls = grow == Some(Grow::Calls);
+        let Some(his) = super::super::coach::Skill::his(&mut co.skill) else { continue };
         let clinics = grow == Some(Grow::Clinics);
         pull(
-            &mut co.ability.scheme,
+            &mut his.scheme,
             mine.scheme,
             if calls {
                 0.25
@@ -378,18 +381,16 @@ pub(crate) fn season(w: &mut World) {
                 0.0
             },
         );
-        pull(&mut co.ability.game_management, mine.game_management, if calls { 0.2 } else { 0.0 });
-        pull(&mut co.ability.leadership, mine.leadership, 0.0);
+        pull(&mut his.game_management, mine.game_management, if calls { 0.2 } else { 0.0 });
+        pull(&mut his.motivation, mine.motivation, 0.0);
         pull(&mut co.contacts, circle, if clinics { 0.3 } else { 0.0 });
-        // An area of his own: he judges its kids and wins its families.
-        let area = if grow == Some(Grow::Recruiting) { 0.3 } else { 0.0 };
-        pull(&mut co.ability.relationships, mine.relationships, area);
-        pull(&mut co.ability.evaluation, mine.evaluation, area);
+        pull(&mut his.recruiting, mine.recruiting, if grow == Some(Grow::Recruiting) { 0.3 } else { 0.0 });
         if let Some(j) = co.job
-            && matches!(j.role, Role::PositionCoach(_))
+            && let Role::PositionCoach(g) = j.role
         {
+            let gi = g as usize;
             let extra = if clinics { 0.15 } else { 0.0 };
-            pull(&mut co.ability.development, mine.development, extra);
+            pull(&mut his.teaching[gi], mine.teaching[gi], extra);
         }
         // The résumé the world reads: calling plays and an area of your
         // own put a name on lists.

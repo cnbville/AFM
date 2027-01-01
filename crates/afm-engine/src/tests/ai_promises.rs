@@ -24,8 +24,8 @@ fn ai_fbs(w: &World) -> usize {
 
 fn coach(w: &mut World, j: usize, recruiting: f64, relationships: f64) -> usize {
     let c = w.programs[j].head_coach.unwrap();
-    let a = &mut w.coaches[c].ability;
-    (a.evaluation, a.negotiation, a.relationships) = (recruiting, recruiting, relationships);
+    let a = w.coaches[c].ratings_mut().unwrap();
+    (a.recruiting, a.relationships) = (recruiting, relationships);
     c
 }
 

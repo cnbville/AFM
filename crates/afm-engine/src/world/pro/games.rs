@@ -288,8 +288,8 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
     let ab = |c: Option<usize>| c.map(|c| w.coaches[c].measured());
     let hc = ab(head);
     let bench = Bench { head, oc: tm.oc, dc: tm.dc, tier: crate::world::coach::CoachTier::Nfl };
-    let caller = |c: Option<usize>, slot: usize| bench.caller(w, c, Some(slot));
-    // What they know of the opponent: the staff's Preparation and the
+    let caller = |c: Option<usize>, slot: usize| bench.caller(w, c, slot);
+    // Film study: the coordinators' eye, or your Preparation, and the
     // quality-control staff; an NFL budget buys a full one, a cheap owner a
     // little less (proposed, not confirmed).
     // Section 6 topic 10: the analytics department's work takes the
@@ -301,7 +301,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
     ));
     let budget = clamp(0.85 + 0.15 * analytics, 0.7, 1.0);
     // The film rooms around the league's typical (Capital lane C6).
-    let film_study = bench.film(w, 7.0 * budget + crate::world::capital::nfl::film_lift(&w.capital, t));
+    let film_study = bench.film(w, 7.0 * budget, crate::world::capital::nfl::film_lift(&w.capital, t));
     let oc_call = crate::world::season::play_caller(w, tm.oc, head, true);
     let dc_call = crate::world::season::play_caller(w, tm.dc, head, false);
     let dc = dc_call;
@@ -346,7 +346,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
             install,
             style: head.map_or_else(Default::default, |c| w.coaches[c].style()),
             guide: Default::default(),
-            motivation: hc.map_or(10.0, |a| a.leadership),
+            motivation: hc.map_or(10.0, |a| a.motivation),
             temper: head.map_or(10.0, |c| w.coaches[c].personality.temper),
             head: head.map(|c| crate::world::season::coach_bold(w, c)),
         },
@@ -360,8 +360,8 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
         crate::training::seat::sit_hurt(w, &mut team);
         crate::training::seat::prepare(w, &mut team);
     }
-    // The head coach's Scheme and Discipline.
-    bench.coached(w, &mut team, Some(&inst));
+    // Your Scheme, Discipline, Preparation and Adjustments.
+    bench.coached(w, &mut team, &inst);
     // The man who took the quarterback's job after a benching.
     crate::world::qb_job::apply(w, crate::world::stories::TeamKey::Nfl(t as u16), &mut team);
     team.film = club.film.clone();

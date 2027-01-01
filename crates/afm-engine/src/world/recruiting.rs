@@ -9019,8 +9019,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                             // some want a hard coach, most don't want one
                             // who goes at the man.
                             + prog.head_coach.map_or(0.0, |c| super::folk::persona::manner::recruit_fit(w, c, p));
-                        let pc_skill = prog.position_coaches[group as usize]
-                            .map_or(9.0, |c| w.coaches[c].measured().relationships);
+                        let pc_skill = prog.position_coaches[group as usize].map_or(9.0, |c| w.coaches[c].wins_over());
                         // Most of a staff's recruiting time goes to the kids
                         // it can drive to, its own state's first (fix list
                         // 2.5, lane RW4).
@@ -10602,9 +10601,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 // Your promise weighed your own term (`fo::college::stage_board`).
                 let weighed_term =
                     if Some(j) == mj { fo::college::promise_years(w, w.people[i].player.id) } else { offered };
-                let nil = held_offer[k]
-                    / super::nil_bid::term_weight(super::nil_bid::guarantee(&w.people[i]), weighed_term)
-                    / said[j];
+                let nil =
+                    held_offer[k] / super::nil_bid::term_weight(super::nil_bid::guarantee(&w.people[i]), weighed_term);
                 let deal_year = super::nil_bid::deal_year(today);
                 let term = if offered >= 2 && Some(j) != mj && nil > 0.0 && super::ncaa::nil_era(year) {
                     let m = multi.get_or_insert_with(|| super::nil_bid::committed(w, deal_year));

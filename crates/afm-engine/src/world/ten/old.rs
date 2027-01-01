@@ -2,12 +2,18 @@
 //! list of 19 then (teaching by position group, motivation, recruiting,
 //! network and four of your own); a file that has them turns into the ten as
 //! it loads, and is written with the ten from then on.
+//!
+//! And the way back for everybody else: from 31 December 2026 to 1 January
+//! 2027 every coach in the world was written with the ten. They were only
+//! ever meant for you, so another coach's turn back into his ratings as the
+//! file loads (`AbilityFile::ratings`).
 
 use super::archetype::Path;
-use super::{AbilityFile, Attr, OldYours};
+use super::{AbilityFile, Attr, OldYours, sizes};
 use crate::calendar::Date;
+use crate::rng::clamp;
 use crate::world::World;
-use crate::world::coach::{Ability, Group, Role, Yours};
+use crate::world::coach::{Ability, GROUP_COUNT, Group, Ratings, Role, Yours};
 use crate::world::ethnicity::Ethnicity;
 use crate::world::seat::{Profile, You};
 
@@ -94,7 +100,7 @@ impl From<YouFile> for You {
                 relationships: f.relationships,
                 ..Default::default()
             }
-            .read(0, f.came_up, Some(Role::HeadCoach), Some(old))
+            .read(f.came_up, Some(Role::HeadCoach), old)
         });
         You {
             name: f.name,
@@ -116,6 +122,59 @@ impl From<YouFile> for You {
             renown: f.renown,
             played: f.played,
             she: f.she,
+        }
+    }
+}
+
+/// A number of the ten back on the scale ratings are on: the way back from
+/// `sizes::from_file`.
+fn rating(a: Attr, v: f64) -> f64 {
+    let top = sizes::from_measured(a, 17.0);
+    clamp(sizes::measured(a, if v > top { top + (v - top) * 0.75 } else { v }), 1.0, 20.0)
+}
+
+/// Another coach's learning ceiling, from a file that had it on the ten.
+pub(crate) fn ceiling(top: f64) -> f64 {
+    rating(Attr::Development, top)
+}
+
+impl AbilityFile {
+    /// Another coach's ratings from a file: his own, or back from the ten he
+    /// was written with. What his players got from him, what he called and
+    /// whom he brought in stay what they were; how well he knows the other
+    /// rooms is his own again (keyed by `id`, the same at every load).
+    pub(crate) fn ratings(&self, id: u64, came_up: Group) -> Ratings {
+        let v = |x: Option<f64>| x.unwrap_or(10.0);
+        if self.old() {
+            let t = self.teaching.as_deref().unwrap_or_default();
+            return Ratings {
+                teaching: std::array::from_fn(|g| t.get(g).copied().unwrap_or(10.0)),
+                scheme: v(self.scheme),
+                game_management: v(self.game_management),
+                motivation: v(self.motivation),
+                discipline: v(self.discipline),
+                recruiting: v(self.recruiting),
+                relationships: v(self.relationships),
+            };
+        }
+        let at = |a: Attr, x: Option<f64>| rating(a, v(x));
+        let taught = at(Attr::Development, self.development);
+        let teaching: [f64; GROUP_COUNT] = std::array::from_fn(|g| {
+            let g = Group::ALL[g];
+            let own = if g == came_up { 0.0 } else { crate::world::season::key_normal(0x7EAC + g as u64, id) };
+            clamp(taught + sizes::familiar(came_up, g) + own, 1.0, 20.0)
+        });
+        let relationships = at(Attr::Relationships, self.relationships);
+        Ratings {
+            teaching,
+            scheme: at(Attr::Scheme, self.scheme),
+            game_management: at(Attr::GameManagement, self.game_management),
+            motivation: at(Attr::Leadership, self.leadership),
+            discipline: at(Attr::Discipline, self.discipline),
+            recruiting: sizes::RECRUIT_TRUST * relationships
+                + sizes::RECRUIT_JUDGE * at(Attr::Evaluation, self.evaluation)
+                + sizes::RECRUIT_PAY * at(Attr::Negotiation, self.negotiation),
+            relationships,
         }
     }
 }
@@ -173,10 +232,13 @@ pub(crate) fn settle(w: &mut World) {
         m.answer_by = None;
         m.if_not.clear();
     }
-    let Some(co) = w.coaches.get_mut(c.coach) else { return };
+    crate::world::staff_read::settle(&mut c.staff_book);
+    let me = c.coach;
+    crate::world::folk::coach_look::settle(w);
+    let Some(ten) = w.coaches.get_mut(me).and_then(|co| co.ten_mut()) else { return };
     let mut give = |a: Attr, by: f32| {
         if by > 0.0 {
-            co.ability.set(a, co.ability.get(a) + by as f64);
+            ten.set(a, ten.get(a) + by as f64);
         }
     };
     for (x, (_, a)) in bank.iter().zip(NAMES) {
@@ -184,6 +246,4 @@ pub(crate) fn settle(w: &mut World) {
     }
     // The bank was by position group; a point there was one of eight.
     give(Attr::Development, teach.iter().sum::<f32>() / 8.0);
-    crate::world::staff_read::settle(&mut c.staff_book);
-    crate::world::folk::coach_look::settle(w);
 }
