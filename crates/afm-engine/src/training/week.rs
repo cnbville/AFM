@@ -451,17 +451,13 @@ pub(crate) fn monday(w: &mut World, d: Date) {
     let open = w.open_development();
     let (mut usual, mut fire) = (super::hours::GROWN, None);
     if open {
-        if w.career.as_ref().and_then(|c| c.last_instruction).is_some_and(|paid| paid >= d) {
+        if w.last_instruction().is_some_and(|paid| paid >= d) {
             return;
         }
         usual = super::hours::usual(w);
-        fire = Some(super::hours::usual_fire(w));
-        if let Some(career) = w.career.as_mut() {
-            career.last_instruction = Some(d);
-            career.open_sessions.clear();
-            career.usual_drive = Some(usual);
-            career.usual_fire = fire;
-        }
+        let fight = super::hours::usual_fire(w);
+        fire = Some(fight);
+        w.open_week(d, usual, fight);
         super::lived::training_room(w, d);
         super::jobs::meet_systems(w);
     }
@@ -683,8 +679,8 @@ pub(crate) fn monday(w: &mut World, d: Date) {
     // Home keeps a man from sessions in every career (`attend`).
     let homes = super::hours::homes(w, d);
     let felt = rooms.felt;
-    if let Some(career) = w.career.as_mut().filter(|_| open) {
-        career.rooms = Some(rooms);
+    if open {
+        w.set_open_rooms(rooms);
     }
     // His head coach's rule on lifts and his answers move the lifts he skips
     // (`attend::rule`). A man who never skips one isn't asked.

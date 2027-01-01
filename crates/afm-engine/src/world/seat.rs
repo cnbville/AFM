@@ -741,9 +741,10 @@ impl World {
         co.history.iter().fold(now, |a, s| (a.0 + s.wins, a.1 + s.losses))
     }
 
-    /// Stored per career. History generation and older saves stay unchanged.
+    /// Stored per career, or with the world when its past was played that way
+    /// (`open_past`). Every other history and older saves stay unchanged.
     pub fn open_development(&self) -> bool {
-        self.career.as_ref().is_some_and(|career| career.open_development)
+        self.options.open_history || self.career.as_ref().is_some_and(|career| career.open_development)
     }
 
     /// Sets (or with None clears) a player's plan focus: his first point

@@ -8,6 +8,9 @@
 //! summer start (lane SS1) builds a 2025 world with 29 years of history,
 //! stopped on Jan 1 2025, for `afm_dated takeover` to play on to July.
 //!
+//! `AFM_OPEN=1` plays the whole history on Open development (Gen 2,
+//! `world/open_past.rs`): every career from that world is an open one.
+//!
 //! With `AFM_PAUSE_AFTER=<minutes>` (over 0, and the world log off) the build stops
 //! at the first season's end after that many minutes and writes the world
 //! so far as `name.afmworld.half`, beside its tallies so far
@@ -15,6 +18,9 @@
 //! carries it on, on this machine or another, and pauses the same way
 //! (NB13: a GitHub job may run six hours, and a 30-year world runs more).
 //! The seasons come out as in a build that never paused.
+//!
+//! After each season a `LEVELS` line says how good the players of each level
+//! are, so a history whose players drift shows while it builds.
 //!
 //! With `AFM_PRINTS=<file>` each season's end appends a line to `file`: the
 //! season and two fingerprints of every store of the world
@@ -26,6 +32,9 @@
 
 use std::time::Instant;
 
+use afm_engine::same::Same;
+use afm_engine::world::data::Division;
+use afm_engine::world::{Stage, World};
 use afm_game::jobs::{self, Part};
 
 /// A faster allocator for the world build (world speed lane): the match
@@ -61,6 +70,7 @@ fn main() {
         }
         let s = t.elapsed().as_secs_f64() - printing;
         eprintln!("season {year} {}, {s:.0}s, {} left", if jan1 { "to Jan 1" } else { "done" }, w.history_left());
+        eprintln!("LEVELS {year}: {}", levels(w));
         pause_after.is_some_and(|p| s >= p)
     };
     // `afm_world prints <world file>`: the store prints of a written world.
@@ -88,10 +98,42 @@ fn main() {
             .ok()
             .and_then(|v| v.trim().parse().ok())
             .unwrap_or(afm_engine::world::WorldOptions::default().start_year);
-        jobs::build_world_in_parts(&dir, start, seed, years, scale, jan1, pause)
+        // AFM_OPEN=1: its past on Open development.
+        let open = std::env::var("AFM_OPEN").is_ok_and(|v| matches!(v.trim(), "1" | "yes"));
+        jobs::build_world_in_parts(&dir, start, seed, years, scale, jan1, open, pause)
     };
     match part.unwrap_or_else(|e| panic!("{e}")) {
         Part::Done(to) => eprintln!("{} written in {:.0}s", to.display(), t.elapsed().as_secs_f64()),
         Part::Half(half) => eprintln!("paused: {} written in {:.0}s", half.display(), t.elapsed().as_secs_f64()),
     }
+}
+
+/// How good the players of each level are after a season, its average and
+/// what its best hundredth reach: a long history whose players keep getting
+/// better shows here while it still builds.
+fn levels(w: &World) -> String {
+    let mut men: [(&str, Vec<f64>); 4] = [("NFL", vec![]), ("FBS", vec![]), ("FCS", vec![]), ("HS", vec![])];
+    for p in &w.people {
+        let at = match p.stage {
+            Stage::Pro if p.pro.as_ref().is_some_and(|c| c.team.is_some()) => 0,
+            Stage::College => match p.college.map(|c| w.programs[c].division) {
+                Some(Division::FBS) => 1,
+                Some(Division::FCS) => 2,
+                _ => continue,
+            },
+            Stage::HighSchool => 3,
+            _ => continue,
+        };
+        men[at].1.push(p.player.overall());
+    }
+    let mut line = vec![];
+    for (name, v) in &mut men {
+        if v.is_empty() {
+            continue;
+        }
+        v.sort_by(f64::same_cmp);
+        let mean = v.iter().sum::<f64>() / v.len() as f64;
+        line.push(format!("{name} {mean:.2} top {:.1} of {}", v[(v.len() - 1) * 99 / 100], v.len()));
+    }
+    line.join(", ")
 }
