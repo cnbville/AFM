@@ -8,6 +8,8 @@ How it's read: four full-size worlds (seeds 421, 431, 451, 651), 12 seasons each
 
 ## 1. Everybody gets too good: the head coach's Player Development
 
+**Decided since.** Cain, 2027-01-01: "my new coach system was only meant for me, the user player. Never for the coaches in the game". So every other coach leaves the ten attributes and the climb goes with them: with nobody's Player Development teaching, twelve seasons hold (the table below), and so did main of 29 December, where head coaches worked the older way. His own attribute keeps its 20 in 100. The smaller size picked below is no longer needed. Not built yet.
+
 Found on main of 31 December (856adfb), in the game as it is. After 12 seasons:
 
 | Average overall | First January | Main, 29 December | Main, 31 December | ... with his teaching off | Standard career, 31 December |
@@ -33,7 +35,7 @@ Found on main of 31 December (856adfb), in the game as it is. After 12 seasons:
 | nothing | 74.1 | 54.3 | 48.6 | 74.7 | 0 |
 | A standard career (20 in 100) | 74.8 | 55.3 | 50.1 | 74.8 | 4.3 |
 
-- **My pick: 4 in 100, Open development careers only.** It holds every level, and five points over the usual coach then teach 20 in 100 more, which is D14's own number. 8 in 100 still lifts the NFL by half a point a year at the end.
+- **The pick before his answer: 4 in 100, Open development careers only.** It holds every level, and five points over the usual coach then teach 20 in 100 more, which is D14's own number. 8 in 100 still lifts the NFL by half a point a year at the end.
 - **Not proven yet: a long past.** In every open career the NFL first dips (to about 72.5 in 2031) and then comes back, also with the coach's teaching off. At 4 in 100 it still gained 0.3 to 0.4 a year at the end, while colleges had been level for years. It should settle once every pro came up through level colleges, but 12 seasons can't show that. Before a world gets 30 years of Gen 2 past, a small one should be built and read.
 - **What it costs.** Your own Player Development does less. The Headhunter's table (`docs/design/headhunter.md`) promises a starter one point better after two years for each point; at 4 in 100 it is a quarter of a point (`ten_check grow`: college starters 0.24 a point, high school 0.26, young pros 0.07; today 0.95, 1.04 and 0.26).
 - Every world named in section 2 was played with the coach's teaching off, so the build should read its levels once with both in.

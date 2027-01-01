@@ -6,6 +6,7 @@ Cain is designing the coach system himself ("recruiting re-design", thread "Desi
 
 ## Status (as of 2026-12-30)
 
+- **Only for him.** Cain, 2027-01-01: "my new coach system was only meant for me, the user player. Never for the coaches in the game". Built for every coach on 2026-12-30 by mistake; to be taken off every other coach.
 - **Built:** the ten attributes every coach has and the first archetype, the Headhunter, with his two abilities (`docs/design/headhunter.md`; how it works in `docs/reference/how-it-works/coach-attributes.md`). Cain, 2026-12-30: "I like the idea and i'm fine with implementing it now and removing the old [...] i'll eventually finetune it or change it."
 - **Every size sits in one file**, `crates/afm-engine/src/world/ten/sizes.rs`, for him to tune. All of them are proposed, not confirmed.
 - **Still to come:** the five other archetypes (Heartbeat, Architect, Icon, Film Rat, Taskmaster). They are agreed as archetypes, their abilities are not.
