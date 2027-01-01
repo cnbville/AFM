@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1532 (1 Jan, shipped): screens gain like real ones again: the man with the ball waits for his blockers (PR #1807)
+**TLDR:** Screens are honest again: your back follows his blockers instead of sprinting past the play, so a screen is a good call at the right moment and not free yards.
+- The man with the ball on a screen picks his way behind his blockers at a real pace. (PR #1807)
+- Fewer screens go for 20 yards or more in college. (PR #1807)
+- The play log says when a celebration penalty moves the kickoff. (PR #1807)
+- Coaches on every team know what a screen is really worth now and call it accordingly. (PR #1807)
+- Look at: any screen in the 2D view of your next game. (PR #1807)
+
 ## 0.2.1531 (31 Dec, shipped): real speed in the open field, real screens (PR #1768)
 **TLDR:** Long runs, kick returns and screens now play like real ones: nobody runs a track sprint in full pads, so angles, blocks and pursuit decide the big play.
 - Ball carriers and the men chasing them reach real NFL game speeds. A runner with a defender on him slows and fights for yards, and with open grass he still pulls away. (PR #1768)

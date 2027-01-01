@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1532", date: "1 Jan", title: "Screens gain like real ones again: the man with the ball waits for his blockers",
+    notes: [
+      "Screens are honest again: your back follows his blockers instead of sprinting past the play, so a screen is a good call at the right moment and not free yards.",
+      "The man with the ball on a screen picks his way behind his blockers at a real pace.",
+      "Fewer screens go for 20 yards or more in college.",
+      "The play log says when a celebration penalty moves the kickoff.",
+      "Coaches on every team know what a screen is really worth now and call it accordingly.",
+    ],
+  },
+  {
     v: "0.2.1531", date: "31 Dec", title: "Real speed in the open field, real screens",
     notes: [
       "Long runs, kick returns and screens now play like real ones: nobody runs a track sprint in full pads, so angles, blocks and pursuit decide the big play.",
