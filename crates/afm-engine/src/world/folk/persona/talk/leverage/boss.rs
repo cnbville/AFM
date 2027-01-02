@@ -345,6 +345,7 @@ fn record(w: &World, team: Team, you: usize, here: &[facts::Season]) -> Option<(
         (0.0, "about")
     };
     let bar = match (team, before.is_some()) {
+        (Team::Nfl(_), _) if on_bar.is_some() => "what this club has lived up to",
         _ if on_bar.is_some() => "what this program has lived up to",
         (Team::College(_) | Team::High(_), true) => "what his rosters should win",
         (Team::College(_) | Team::High(_), false) => "what his roster should win",

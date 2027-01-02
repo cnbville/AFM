@@ -317,35 +317,25 @@ I know whose program it is. I'll be at the games.
 Understood. No hard feelings.
 
 # ---------------------------------------------------------------------------
-# Your general manager, answering what you said. Facts: BASE, power (gm,
-# coach, owner: who holds the final say on the roster), mode (contend,
-# middle, rebuild).
+# Your general manager, answering what you said. Facts: BASE, power (always
+# coach: at your club every pick, trade and the 53 are your call), mode
+# (contend, middle, rebuild).
 
 @key gm.reply.say
-You'll be in the room. The decisions are mine; that's how the owner set it up. ~ power=gm
-I'll listen to you on every cut. I'll make the call. That's the arrangement. ~ power=gm blunt
-You'll get a say, and you'll get an answer. You won't get a vote. ~ power=gm hot
-Tell me what you see on every cut, and I'll weigh it. The decision is mine. ~ power=gm
-You'll have a voice in my room. The roster is my job. ~ power=gm
 I know where the line is, Coach. The final call is yours. I'd like to be in the room before you make it. ~ power=coach
 You hold the pen on the 53. I just want you to hear me before you sign off. ~ power=coach warm
 It's your call in the end, and I've made my peace with that. Don't make me read about it in the paper. ~ power=coach ego
 You have the final say, and I'll make sure my board is ready when you ask. ~ power=coach
 I'll be in the room, and I'll tell you what I think. After that it's yours. ~ power=coach
-The owner has the last word, so you and I are on the same side of that table. I'll carry your view into the room. ~ power=owner
-Neither of us gets the final say, and we both know it. I'll fight for yours if you'll fight for mine. ~ power=owner blunt
-You'll have your say in the room, but the owner decides. Let's make sure we walk in with one story. ~ power=owner
-Neither of us holds the pen. We'll make our case together. ~ power=owner
-I'll carry your view in with mine, and the owner will decide. ~ power=owner
+Your roster, your call. I'll have the numbers on every man before you ask for them. ~ power=coach tight
+Suits me. I'll argue with you behind the door and back you in front of it. ~ power=coach blunt
+Yours to make. Just let me tell you when I think you're cutting the wrong man. ~ power=coach
 
 @key gm.reply.need
 That's how this works best. Tell me what you need and I'll go get it.
 You have the final say, so tell me early and I'll make it work. ~ power=coach
-Give me a list by the end of the week and I'll work through it. ~ power=gm
-I'll make the case to the owner for whatever you need, if you give me something to work with. ~ power=owner
 Good. Most coaches tell me what they want after the cap is gone. ~ blunt
 I appreciate that. I'll keep you in the loop on the board before it hardens. ~ warm
-Fine. Just remember I have a cap to live under. ~ power=gm tight
 Tell me the positions that keep you up at night, and we'll start there.
 I'll work the phones on whatever you give me. Just don't wait until the cap is gone.
 
@@ -355,8 +345,6 @@ Right now? The guys who got us here. Ask me again at the deadline. ~ mode=conten
 Honestly, not many. Ask me again once we know what kind of year it is. ~ mode=middle
 Ask me again after the draft. But you can guess the first one. ~ mode=rebuild
 I'll give you one now and two later. The one is easy. ~ mode=contend
-The list changes every time I talk to the owner. I'll tell you what it is today. ~ power=owner
 If I tell you, it's out in the building by lunch. Ask me when the door is closed. ~ blunt
 I'll tell you if you promise not to repeat a word of it to the agents.
-Give me until the owner and I talk. I'll tell you after that. ~ power=owner
 I'd rather show you the board than list it. Come by the office.

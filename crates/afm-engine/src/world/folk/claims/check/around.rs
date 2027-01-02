@@ -28,7 +28,7 @@ use crate::world::folk::claims::truth::{Lie, Stated, Truth, file_lie, is_standin
 use crate::world::folk::persona::negotiate::{self, Facet};
 use crate::world::folk::persona::talk::leverage;
 use crate::world::folk::persona::wants::Kind;
-use crate::world::folk::persona::{Them, makeup};
+use crate::world::folk::persona::{Them, club, makeup};
 use crate::world::folk::scene::Scene;
 use crate::world::folk::{Team, person};
 
@@ -100,6 +100,15 @@ pub fn read(w: &World, s: &Scene, him: Them, st: &Stated) -> Found {
     }
     let kind = makeup::kind(w, him);
     let v = st.value.to_lowercase();
+    // Your NFL club's draft picks are on the league's books, whoever hears
+    // it: "we have 0 picks in 2026" read unknown, so his own general manager
+    // never said so (Cain 2027-01-02).
+    if let Team::Nfl(t) = seat
+        && (own_team(w, him, seat).is_none() || whose(&v) == Whose::Yours)
+        && let Some(truth) = club::claim(w, t, &v)
+    {
+        return Found { truth, knows: true };
+    }
     // The man he speaks for or the call is about, whom a fact that names
     // nobody can be about.
     let subject = match him {

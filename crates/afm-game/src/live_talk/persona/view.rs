@@ -24,9 +24,9 @@ use afm_engine::world::folk::persona::negotiate::Played;
 use afm_engine::world::folk::persona::room::{Channel, Group};
 use afm_engine::world::folk::persona::talk::{across, direction, job, stakes, store, wrap, your_call};
 use afm_engine::world::folk::persona::wants::{Kind, WantKind};
-use afm_engine::world::folk::persona::{Them, after, makeup};
+use afm_engine::world::folk::persona::{Them, after, club, makeup};
 use afm_engine::world::folk::scene::{Kind as SceneKind, Scene};
-use afm_engine::world::folk::{self as folk, arrests, claims, rules, talk_points as tp, ties};
+use afm_engine::world::folk::{self as folk, Team, arrests, claims, rules, talk_points as tp, ties};
 use serde_json::{Value, json};
 
 use super::table;
@@ -252,7 +252,7 @@ fn want_idea(w: &World, him: Them, read: &after::After) -> Option<String> {
         WantKind::Development => "What do you want to get better at?".into(),
         WantKind::Academics if player => "How are your classes going?".into(),
         WantKind::Academics => "How much does the degree matter to you?".into(),
-        WantKind::Name => "How much does the program's name matter to you?".into(),
+        WantKind::Name => "How much does the team's name matter to you?".into(),
         WantKind::Loyalty => "What keeps you here?".into(),
         WantKind::Family => "How is your family doing?".into(),
         WantKind::Friends => "Who are you closest to on the team?".into(),
@@ -302,7 +302,7 @@ fn meeting_ideas(w: &World, s: &Scene, him: Them, read: &after::After) -> Option
         (SceneKind::Holdover, Them::Coach(c)) if s.a == c as u64 => holdover(w, c, &mut out),
         (SceneKind::Firing, Them::Coach(c)) if s.a == c as u64 => {
             add(&mut out, "I'm making a change, and I wanted you to hear it from me.".into());
-            add(&mut out, "Thank you for what you gave this program.".into());
+            add(&mut out, format!("Thank you for what you gave this {}.", house(w)));
             add(&mut out, "What can I do to help you land somewhere?".into());
         }
         // A captain alone in your office, or on the phone (talk direction
@@ -410,7 +410,7 @@ fn interview(
                 }
                 Role::PositionCoach(coach::Group::Specialists) => "How would you run our special teams?".into(),
                 Role::PositionCoach(g) => format!("How would you coach our {}?", g.name()),
-                Role::HeadCoach => "How would you run this program?".into(),
+                Role::HeadCoach => format!("How would you run this {}?", j.team.house()),
             },
         );
         if j.first_coordinator && j.calls == Some(true) {
@@ -424,7 +424,7 @@ fn interview(
         WantKind::Scheme if j.calls == Some(false) => Some("How would you work with me calling the plays?".to_string()),
         WantKind::Money => Some("Where do you need to be on the money?".into()),
         WantKind::Security => Some("How many years would you need?".into()),
-        WantKind::Winning => Some("What do you make of where this program is?".into()),
+        WantKind::Winning => Some(format!("What do you make of where this {} is?", j.team.house())),
         WantKind::Family if j.moves.is_some() => Some("How would your family take a move here?".into()),
         _ => None,
     });
@@ -524,6 +524,11 @@ fn staff_seat(w: &World, him: Them) -> Vec<&'static str> {
     }
 }
 
+/// What your team's people call it ("the club", "the program").
+fn house(w: &World) -> &'static str {
+    Team::seat(w).map_or("program", Team::house)
+}
+
 /// Ideas for anyone who isn't a player of yours (talk replies item 14):
 /// your word to him, his counter on the table, the top of your read of
 /// what he's after, and what someone in his seat is worth asking.
@@ -536,7 +541,20 @@ pub fn ideas_for(w: &World, s: &Scene, him: Them, read: &after::After) -> Vec<St
     if let Some(x) = want_idea(w, him, read).filter(|_| !read.top.is_some_and(put_off(w, s))) {
         add(&mut out, x);
     }
+    // Your NFL bosses are asked about the club, its picks first while it's
+    // short of them (Cain 2027-01-02: his general manager was to be asked
+    // about "the program").
+    if makeup::kind(w, him) == Kind::Boss
+        && let Some(t) = club::minds_picks(w, him)
+    {
+        add(&mut out, "What do you need from me this year?".into());
+        if club::short(w, t) {
+            add(&mut out, "How do we get draft picks back?".into());
+        }
+        add(&mut out, "Where do you see the club in two years?".into());
+    }
     let seat: Vec<&str> = match makeup::kind(w, him) {
+        Kind::Boss if club::minds_picks(w, him).is_some() => vec![],
         Kind::Staff => staff_seat(w, him),
         Kind::HsCoach => {
             vec![

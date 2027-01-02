@@ -9,7 +9,7 @@ use afm_engine::world::folk::persona::negotiate;
 use afm_engine::world::folk::persona::room::{Channel, Group, Place, Room, Seat};
 use afm_engine::world::folk::persona::talk::{self, Parts, channels, items, store, who};
 use afm_engine::world::folk::persona::wants::Boil;
-use afm_engine::world::folk::persona::{Them, crowd, floor, office};
+use afm_engine::world::folk::persona::{Them, club, crowd, floor, office};
 use afm_engine::world::folk::scene::{Scene, Who};
 use afm_engine::world::folk::{self as folk, Team, claims, ties};
 use afm_engine::world::infractions::yours as rules_case;
@@ -622,7 +622,7 @@ fn felt(w: &World, me: Them, him: Them, t: &Turn) -> String {
             K::Place => "being close to home".into(),
             K::Development => "getting better".into(),
             K::Academics => "your classes and your degree".into(),
-            K::Name => "the program's name".into(),
+            K::Name => "the team's name".into(),
             K::Loyalty => "your loyalty to this team".into(),
             K::Family => "your family".into(),
             K::Friends => "your friends on the team".into(),
@@ -865,6 +865,9 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
     // he played for, the man you replaced). Before it the card carried the
     // room's history alone, and every spokesman spoke as nobody in
     // particular ("We've heard promises from this building before").
+    // His club's draft picks, for the people whose business they are (Cain
+    // 2027-01-02), never in front of a room.
+    let picks = club::minds_picks(w, me).filter(|_| !group).map(|t| club::books(w, t)).unwrap_or_default();
     let mut stakes = talk::stakes::stakes(w, s, me, &wants);
     // His hand (leverage lane LV1). In front of the room he answers for the
     // group, so no hand of his own.
@@ -890,7 +893,7 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
     // Where the coach has taken the talk (talk direction lane TD3, item 2),
     // in the coach's own pronouns.
     let direction: Vec<String> =
-        if group { Vec::new() } else { t.direction.card().iter().map(|x| pronoun::you(w).say(x)).collect() };
+        if group { Vec::new() } else { t.direction.card(pro_club(w)).iter().map(|x| pronoun::you(w).say(x)).collect() };
     if group {
         stakes.push(
             "You're answering in front of the room, for the group: what the room feels and will do, never your own role, snaps, money or contract"
@@ -1077,6 +1080,8 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
             // kid he wants a look for (Cain 2026-12-16: asked "What's his
             // name", the booster had none he could say).
             .chain(booster_men(w, me))
+            // The clubs and men in the story of your club's picks.
+            .chain(club_names(w, &picks))
             .collect(),
         released,
         // His life, his to pick from (talk direction lane TD5): never in
@@ -1090,6 +1095,9 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         // His staff's books on the men the line named (NIL item 3): only to
         // the man who answers, never in front of a room of players.
         on_hand: if group || me != him { Vec::new() } else { say.on_hand.clone() },
+        club_picks: picks.lines,
+        on_picks: say.on_picks,
+        pro_club: pro_club(w),
         ending: ending(room, t).into(),
         heard,
         stance: say.stance.map(|x| x.key().replace('_', " ")).unwrap_or_default(),
@@ -1128,6 +1136,25 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         so_far: so_far(s),
         line: quoted(line),
     }
+}
+
+/// Whether yours is a pro team, which its people call the club, never the
+/// program.
+fn pro_club(w: &World) -> bool {
+    Team::seat(w).is_some_and(|t| t.house() == "club")
+}
+
+/// The clubs and men the picks on his card name (`club::books`).
+fn club_names(w: &World, b: &club::Books) -> Vec<Tagged> {
+    b.names
+        .iter()
+        .filter_map(|n| match *n {
+            club::Named::Club(t) => Some(Tagged { tag: format!("club_{t}"), text: Team::Nfl(t).name(w) }),
+            club::Named::Man(id) => {
+                Some(Tagged { tag: format!("man_{id}"), text: w.people[folk::person(w, id)?].name.clone() })
+            }
+        })
+        .collect()
 }
 
 /// The men a booster's card lets him name: his coach and his kid, each
@@ -1413,6 +1440,21 @@ impl VoiceCard {
                 out.push_str(&format!("~ {}.\n", x.trim().trim_end_matches('.')));
             }
         }
+        if !self.club_picks.is_empty() {
+            out.push_str(
+                "Your club's draft picks, off the league's books today (true, and you know all of it already: when the picks, trades or the draft come up, answer from this by year, club and name, a fact or two at a time, never as a list, and never a pick, a trade or a way that isn't here):\n",
+            );
+            for x in &self.club_picks {
+                out.push_str(&format!("~ {}.\n", x.trim().trim_end_matches('.')));
+            }
+        }
+        if self.pro_club {
+            put_line(
+                &mut out,
+                "Your team",
+                "an NFL club: say the club, the team or the organization, never \"program\" or \"school\" for it",
+            );
+        }
         put_line(&mut out, "Respect", &self.respect);
         put_line(&mut out, "Also in the room", &self.room.join("; "));
         // Respect keeps a curse off him (Cain 2026-12-10), unless the
@@ -1542,6 +1584,13 @@ impl VoiceCard {
         } else {
             format!("a line that starts with \"{}\" or \"{}\" is about {}", p.he_cap(), p.his_cap(), self.them)
         };
+        if self.on_picks {
+            out.push_str(&format!(
+                "The coach is on the club's draft picks: answer what {} said from \"Your club's draft picks\" on your card. Own what is gone in plain words, and when {} wants picks back, name the ways that are open and the one you'd start with. Never say it gets worked out later, and never promise picks that aren't there.\n",
+                c.he(),
+                c.he()
+            ));
+        }
         if !self.on_hand.is_empty() {
             // Off his own staff's books (NIL item 3, Cain 2026-12-12): a
             // coordinator asked about a man knows what the man is paid.
@@ -1812,7 +1861,7 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
         parts.push(format!("you pushed past {} lead", pro.his()));
     }
     // Where your line took the talk (talk direction lane TD3, item 1).
-    if let Some(x) = t.steered.heard() {
+    if let Some(x) = t.steered.heard(pro_club(w)) {
         parts.push(pro.say(&x));
     }
     if t.dodged {

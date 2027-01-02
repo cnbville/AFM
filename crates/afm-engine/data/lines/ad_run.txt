@@ -44,7 +44,7 @@ A few of these goals are mine, and a few belong to people who will ask me about 
 I'm better at expectations than at small talk, so let's begin.
 Last year can teach us something, but only if we don't stare at it too long.
 I came in with a short speech and a long list. The list is more useful.
-Remember what this program was like when you first got here. Now let's talk about where it goes next.
+Remember what this team was like when you first got here. Now let's talk about where it goes next.
 No one asked me to hold this meeting. I just think it's the right way to start a year.
 Football gets the attention, but a hundred small decisions around it decide the year. Let's talk about a few.
 I would rather be too clear than too polite today. ~ blunt
@@ -312,7 +312,7 @@ Getting to the end of a season in one piece is a skill. I'd like to see us show 
 There will be a week where nothing works. I'd like to see what you do with it.
 People remember how you treated them on the way up. Be good to the equipment staff and the trainers.
 When a young player makes a mistake, correct it in private. I'd rather he trust you than fear you.
-I'm interested in how you handle the last man on the roster. That says the most about a program.
+I'm interested in how you handle the last man on the roster. That says the most about a team.
 Keep a few surprises in the game plan. Teams that run the same stuff every week get solved.
 Be careful with the first month. Teams start believing what the early results tell them.
 Choose a few things to be excellent at and don't apologize for the rest.
@@ -368,7 +368,7 @@ I'd like to see ten minutes of unbelievable football in every game. The team tha
 @key boss.mid.open
 I won't pretend the {record} start was the plan. Walk me through it. ~ college blunt !pace=ahead
 I'd like to feel good about the Saturdays still ahead. Help me get there. ~ college
-This is the part of the year when programs show who they are. What are we showing?
+This is the part of the year when teams show who they are. What are we showing?
 Where do we sit in the conference picture after {record}? ~ college
 I want to hear what's gone right before I hear what's gone wrong. ~ college patient
 Our rivals won't wait for us to figure it out. How close are we to figuring it out? ~ college impatient !pace=ahead
@@ -446,13 +446,13 @@ Look, I'm a patient person. But I'm also a person with a boss. ~ ad patient
 This is a business, and the business had a bad year.
 Coach, I'll say it plainly. Too many goals were missed, and too many of them were the ones that matter most.
 Fair or not, the season gets measured by the goals we set. We missed most of them.
-I came in thinking this was the year the program would turn the corner. It didn't.
+I came in thinking this was the year the team would turn the corner. It didn't.
 There was no single moment I can point to. It was the whole year, and that's what bothers me.
 I'm sorry to have to say it, Coach, but you fell short of what we set out to do. ~ warm
-This was a tough year, and I'd be lying if I said it didn't change how I see the program.
+This was a tough year, and I'd be lying if I said it didn't change how I see the team.
 I don't enjoy this. I like you. But I like winning, and this year we didn't. ~ warm
-{coach}, I need to ask you something and I need you to be straight with me. Is the program in the right place?
-The program's standing, the school's standing, and mine all took a hit. That's not nothing.
+{coach}, I need to ask you something and I need you to be straight with me. Is the team in the right place?
+The team's standing and mine both took a hit. That's not nothing.
 I have a hard time defending the budget when there's so little to show for it. ~ ad tight
 I can't pretend to understand every X and O. I understand the scoreboard, and the scoreboard was bad. ~ ad
 People who've never coached have a lot to say about coaching this winter. I'd like you to say something better.
@@ -492,7 +492,7 @@ Don't give me a rebuild speech. I've heard the rebuild speech.
 Not many of the goals landed. Not many.
 I'll defend you where I have to. I won't do it blind. ~ patient
 Texas football doesn't give you much grace. This year we asked for a lot of it. ~ texas hs
-The people who put money into this program expect to see it on the field. They didn't.
+The people who put money into this team expect to see it on the field. They didn't.
 I almost didn't schedule this today. Then I decided avoiding it wouldn't help either of us.
 Out west, we like to think we know how to compete. This year we proved otherwise. ~ west
 All I'm asking is that we're better. Not perfect. Better.
@@ -525,15 +525,15 @@ No one walks out of this building feeling good about this year. Start there.
 I'm not looking for scapegoats. I'm looking for solutions.
 We've reached the point where good intentions don't count for much.
 Folks in this part of the country measure a man by what he does when it gets hard. This year was hard. ~ south
-It stings because I know what this program can be.
+It stings because I know what this team can be.
 Where did the discipline go? That's the part that bothers me most.
 Help me understand why the second half of the season looked so different from the first.
 I like the way you handle the kids. I don't like the way you handle fourth quarters. ~ principal blunt
-You're the coach. It's your program, and this is the record that goes with it.
+You're the coach. It's your team, and this is the record that goes with it.
 Maybe we all got comfortable. I know I did. Not again.
 A few years ago a season like this would've gotten somebody fired by Thanksgiving. I held off. ~ old
-The fans can smell a program in trouble. They can smell this one. ~ owner
-The folks who built this program are still around, and they're watching. Don't let them down. ~ old
+The fans can smell a team in trouble. They can smell this one. ~ owner
+The folks who built this team are still around, and they're watching. Don't let them down. ~ old
 Friday nights were thin this fall, and the band outnumbered the home side by November. ~ hs principal
 I'd like the athletic department to stop being the subject of every faculty meeting. ~ hs principal
 The booster club asked me this week whether to keep selling raffle tickets for football. ~ hs principal
@@ -694,7 +694,7 @@ I'm not looking for someone to blame. I want someone who will own the next steps
 Every team that wins in this league had a bad stretch like this. We didn't climb out of ours.
 Tell me the three things that changed between September and November.
 The school board is going to want numbers. I'd like you to bring the plan, not the excuses. ~ hs principal
-Our donors don't come to meetings to hear about heart. They want to see results.
+Our donors don't come to meetings to hear about heart. They want to see results. ~ !nfl
 I want the offseason calendar on my desk this week, every workout, every camp, every film session.
 Half the seniors came to see me about their futures. I didn't have good answers. ~ hs principal warm
 We're short on wins and short on answers. I'd like to fix at least one of those before spring.
@@ -742,7 +742,7 @@ There's a lot of disappointment in this building. I share it.
 We need a stronger finish next year than the one we just had.
 The team looked unprepared in too many second halves. Tell me what changed at halftime.
 I'd like to see a clear path from this season to the next. Right now I can't see it.
-The people who count on this program are looking for a reason to believe. Give them one.
+The people who count on this team are looking for a reason to believe. Give them one.
 We have to use the offseason better than we used the season. ~ college
 Let's not hide from the numbers. They're bad, and we both know it.
 This wasn't the year we planned for. We have to plan the next one better.
@@ -751,7 +751,7 @@ We'll need to make some hard calls this winter. I'd like you to lead them.
 The team's record doesn't reflect the talent we brought in. That's a coaching question.
 Let's agree on what went wrong before we argue about what goes right next season.
 The coaching staff owes this team a serious look at what didn't work.
-Our donors are asking about results, not promises. Let's give them results.
+Our donors are asking about results, not promises. Let's give them results. ~ !nfl
 We're going to have to earn back trust, and that starts with honesty about this year.
 I'll be watching the spring practices closely. I need to see the changes you promised.
 What's your plan for the defense? I'd like to hear it in detail.
@@ -801,7 +801,7 @@ The people in this town needed a season like this. Thank you. ~ hs warm
 You owe me no apologies. The year speaks for itself. ~ cold
 I don't believe in coincidence. This was planned and you carried it out. ~ blunt
 Good. Let's talk about how to keep every one of your assistants. ~ impatient
-The program is steadier than it was a year ago. That's what I wanted. ~ patient
+The team is steadier than it was a year ago. That's what I wanted. ~ patient
 You'll have my backing if anyone questions the plan. After a year like this, no one will.
 I've sat through bad meetings and good ones. This is the good kind, and it's a pleasure.
 I like to say I saw it coming. Between us, I wasn't sure. I'm glad I was wrong. ~ blunt
@@ -833,7 +833,7 @@ I checked the numbers myself. They hold up. ~ blunt
 That's what I meant when I said I wanted this team to be proud again.
 Fine work. I'll want a similar report next year. ~ cold
 Nice and steady. That's all I ever wanted. ~ patient
-You brought joy back to this program. You can't put that on a checklist.
+You brought joy back to this team. You can't put that on a checklist.
 I'm a hard sell, and I've been sold. ~ blunt
 The community came out for this team, and they'll come out again. ~ hs
 We'll want to keep the best of what you built. I've got ideas on how. ~ meddler
@@ -1113,7 +1113,7 @@ Folks will ask me how it went and I'll smile and say it went. Don't make me keep
 The year left me with more notes than answers. Sit down, I'll walk you through them. ~ meddler
 I can't call that a bad year. I just can't call it what we promised, either. ~ ego
 You hit {met}. Fine. Show me the others by next fall. ~ cold
-Anyone can have a good week. I'm looking for the program that has one every week.
+Anyone can have a good week. I'm looking for the team that has one every week.
 I'm told the film guys had a rough winter and a rougher fall. I'd like to look at that. ~ meddler
 Expensive half a year. Make next year cost less per win. ~ tight
 I'd say you passed. I wouldn't say you got an A. ~ blunt
@@ -1143,7 +1143,7 @@ You've got a sharp staff and a young roster. That could mean a lot. It hasn't ye
 I'll give you credit for what went right. Then I'll ask hard questions about the rest. ~ blunt
 The campus is quieter about football than I'd like. That's on all of us. ~ ad college
 The kids on this team behaved themselves and worked hard. The record doesn't show it all. ~ principal warm
-Look at it this way. A lot of programs would take this year. We're not those programs. ~ ego
+Look at it this way. A lot of teams would take this year. We're not those teams. ~ ego
 I'd like to talk about money. Specifically, what the staff costs against what we got. ~ tight
 We're a better team than August, and a worse team than I hoped. Both are true.
 Don't read too much into my face. I'm still deciding how I feel. ~ cold
@@ -1161,7 +1161,7 @@ There was real fight in this team. It just wasn't always pointed at the right th
 Stay the course, but adjust. That's my message today. ~ patient
 You'll notice I didn't say good. You'll notice I didn't say bad either.
 Some goals are on the sheet because they matter. I'd start with the ones you missed.
-Tell me where this program is in three years, and then tell me what this year says about that.
+Tell me where this team is in three years, and then tell me what this year says about that.
 Mixed years are the hardest to read. You can't rage and you can't celebrate. ~ ego
 It was a year of stretches. Some stretches were great, some were rough.
 The people at the top want an answer. I'd like to give them yours, not mine.
@@ -1191,7 +1191,7 @@ Out here we say a year like this is neither fish nor fowl. ~ west
 I like you. I wouldn't be having this conversation if I didn't. Now let's talk about the misses. ~ warm
 The good news is the kids still want to play for you. The bad news is I have to ask why more of them didn't win.
 This review has two columns, and I'd be lying if I said one was empty.
-Where do you think the program is, honestly? Give me a number out of ten.
+Where do you think the team is, honestly? Give me a number out of ten.
 I need you to explain the dip in the middle of the year. That stretch is what worries me.
 The social media crowd has already written their review of you. I'd like mine to be fairer, and I'd like you to help. ~ modern smooth
 My phone buzzed with opinions all fall. Most of them were mixed, which sounds about right. ~ modern
@@ -1440,7 +1440,7 @@ Let's spend today on the missed goals, not the met ones. The met ones can wait.
 This was a year we could have pushed harder. I'd like to hear where you think the push should have come from. ~ college cold
 I wanted a clean sheet, and I got a mixed one. That's the honest version.
 A split decision. I don't love split decisions. ~ blunt
-I've seen plenty of programs live in this gray area for years. I don't want us there. ~ nfl impatient
+I've seen plenty of teams live in this gray area for years. I don't want us there. ~ nfl impatient
 {met} goals met. The rest is what I need to see over the winter.
 We're closer than we were, but the gap between good and great still shows. ~ smooth
 I think you're capable of more, and I think this year showed that and didn't prove it. ~ warm
@@ -1456,12 +1456,12 @@ I've read the clippings. Now tell me what they got wrong about you. ~ smooth
 How did you handle it when your best player stopped listening to you? ~ meddler
 Tell me about a game you lost because of a call you made. I want the call, not the excuse. ~ meddler
 Take your time. I'd like to hear about a hard stretch in your career and what came out of it. ~ patient
-Did you ever spend money on a program that came back with nothing to show for it? ~ tight
-What did your last job cost the program, and what did it return? ~ tight
-Honestly, I think my program is better than anybody you've worked for. Convince me your past fits it. ~ ego
+Did you ever spend money on a team that came back with nothing to show for it? ~ tight
+What did your last job cost the team, and what did it return? ~ tight
+Honestly, I think my team is better than anybody you've worked for. Convince me your past fits it. ~ ego
 We've had coaches lie to us in this room. What's the part of your story you'd rather skip? ~ hot
 Everyone says they built something. What did you build that is still standing? ~ smooth
-Who left your program better off because you were there? ~ warm
+Who left your team better off because you were there? ~ warm
 Your past is on paper. I want it in your words. What would you change about it? ~ cold
 How many of your former players still call you? ~ warm
 Did you ever keep a coach on your staff too long? Why? ~ meddler
@@ -1520,7 +1520,7 @@ Tell me the worst play call you ever made, and why you made it. ~ meddler
 Which of your old assistants would you hire again, and which would you not? ~ meddler
 Who's the best player you ever coached, and what did you do to deserve him? ~ ego
 Tell me why your past is better than the last coach's. ~ ego
-My program is the best thing in this region. What have you done that comes close? ~ ego west
+My team is the best thing in this region. What have you done that comes close? ~ ego west
 Where I come from, we hire a man who's been through the fire. Tell me about yours. ~ texas
 Back home we say you learn more from a bad year than a good one. What did you learn? ~ south
 Tell me what you'd put on a plaque from your career, and what you'd bury. ~ northeast
@@ -1584,7 +1584,7 @@ Where did a coach you trusted let you down, and what did you do?
 What have you done to make a bad situation better for a kid's family?
 Tell us about someone you coached who surprised you.
 What do you want to be remembered for at your old school, and is that what they'd say?
-Talk to us about a time the program was in trouble and you were the reason.
+Talk to us about a time the team was in trouble and you were the reason.
 What are you still sore about from your last job?
 Give us one decision from your past you'd make differently, and tell us why.
 Did you ever have a talented kid you failed to get through to?
@@ -1762,13 +1762,13 @@ What's the best coaching decision you ever made that nobody noticed? ~ nfl warm
 Describe the day you had to tell a senior his career was over at your school. ~ hs warm
 Give an example of you apologizing to an assistant on your staff. ~ she patient
 Would your old quarterback call you a liar? Why or why not? ~ nfl blunt
-Name a program you left that's better off without you. ~ cold
+Name a team you left that's better off without you. ~ cold
 What did you learn from your worst month in charge, and who taught you? ~ nfl warm
 Did a player ever quit on you mid-season? Walk us through it. ~ college
 I'm sure you've had a player go off the rails. How did you bring him back? ~ warm
 Tell me one thing your players would say you did that cost them. ~ nfl
 Did you ever fail a kid academically and then regret it? ~ hs principal
-Who was the hardest person you ever had to fire in your program? ~ nfl gm
+Who was the hardest person you ever had to fire on your staff? ~ nfl gm
 What did your last defensive coordinator tell you about your calls? ~ nfl meddler
 Give me a time you were the calmest person on the sideline in a crisis. ~ nfl patient smooth
 How did your old players feel about your practice schedule, honestly? ~ nfl blunt
@@ -1860,7 +1860,7 @@ I need a timeline from you, and I want it honest. ~ blunt college
 How would you spend the first ninety days if we hired you?
 Be straight with me. Is this a rebuild or a quick fix?
 How do you plan to keep our best players here and not lose them to the portal? ~ college nil
-What's your vision for this program in five years?
+What's your vision for this team in five years?
 Our fan base is restless. How do you give them hope without overpromising?
 What would you do about the scheme? I'll have opinions, so tell me yours. ~ meddler ego college
 Where do you start, the offensive line or the secondary? ~ meddler college
@@ -1940,7 +1940,7 @@ Our fans in the northeast are tired of near misses. How does your plan change th
 How many of the current players do you expect to still be here in two years? ~ college nil
 Give me the two or three things you won't compromise on.
 Tell me about your plan for the offensive line, since that's where games get decided.
-How would you split your time between X's and O's and running the program?
+How would you split your time between X's and O's and running the team?
 Walk me through the plan, and don't leave out the part you're least sure about.
 Sell me on the long term. I can't wait forever, but I can be patient if it's real.
 How would your plan work if you lost your best player in week two?
@@ -1959,7 +1959,7 @@ Where do you think the last staff went wrong, and what does your plan do differe
 I like to hear how a coach thinks. What does your plan assume about us?
 How do you win with the players you inherit before you get your own?
 What's the plan if the first three games go badly?
-How would you grow the program without burning out the players?
+How would you grow the team without burning out the players?
 What are you going to do better than everyone else in this league?
 Talk me through your thinking on tempo, on offense and on defense.
 Who matters most to your plan, the stars or the role players?
@@ -1978,7 +1978,7 @@ What do you see as the quickest way to get better here?
 How would you prepare this team for the toughest part of the schedule?
 Talk to me about discipline. Where does it fit in your plan?
 I don't need perfect. I need to know you've thought this through. What's the plan?
-What are the three biggest holes in this program, in your view?
+What are the three biggest holes in this team, in your view?
 You can't fix everything at once. What do you fix first, and what waits?
 How do you plan to turn close losses into wins?
 Tell me about the plan on special teams, and don't skip it.
@@ -2031,7 +2031,7 @@ Make it good, because I've got a lot of people to answer to. What's the plan? ~ 
 Every dollar counts around here. Where does your plan spend it first? ~ tight owner
 What would you do with this team that nobody else would? ~ smooth gm
 Tell me honestly how long this takes. I won't hold you to it. ~ blunt ad hs
-Walk me through what the program looks like when you're finished with it. ~ old owner
+Walk me through what the team looks like when you're finished with it. ~ old owner
 I'm taking a chance on you if I say yes. What's your plan? ~ ego president college
 I'd like the community to be proud of this team. Tell me how you'll make that happen. ~ warm ad hs
 Give me something I can repeat to the board. What's the plan? ~ smooth principal hs
@@ -2268,7 +2268,7 @@ People notice a staff. Will yours make me look good? ~ ego
 I know the good ones in this business. Tell me who you'd go after. ~ ego
 Name one assistant I'd have heard of. ~ ego
 I don't hire nobodies, and I don't expect you to either. Who are you thinking of? ~ ego
-Our program gets attention. Can your assistants handle it? ~ ego
+Our team gets attention. Can your assistants handle it? ~ ego
 I'd like to know if your staff is as sharp as you say you are. ~ ego
 I've been burned by assistants who leak and sulk. How do you handle that? ~ hot
 What do you do when an assistant goes behind your back? ~ hot
@@ -2614,7 +2614,7 @@ How would you make sure the support staff feels like part of the team? ~ college
 Take your pick. Who is the most valuable coach you'd hire in your first week? ~ college
 If one of your coaches messes up, who answers for it? ~ hot
 How would your assistants describe you? ~ warm
-Do you know what a bad staff costs a program? I do. ~ cold
+Do you know what a bad staff costs a team? I do. ~ cold
 Who's on staff? We don't have all day. ~ impatient
 We have a budget for assistants. Will you stay inside it? ~ tight
 Are your assistants clean? Tell me you've checked. ~ college ad
@@ -2726,7 +2726,7 @@ I really wanted to hear something else, and I mean that kindly. ~ warm
 That worries me, and I'd rather tell you now than later. ~ warm
 I like you, but that answer gives me pause. ~ warm
 Gosh, I was hoping for more. I truly was. ~ warm
-Honestly, that's not how I'd run my own football program. ~ meddler
+Honestly, that's not how I'd run my own football team. ~ meddler
 You wouldn't run that scheme on my watch. ~ meddler
 I have opinions about how we play, and that answer clashes with them. ~ meddler
 That's not how I'd call it. We'd have to talk about that. ~ meddler
@@ -2781,11 +2781,11 @@ That's not the way we see things out west. ~ west
 That answer doesn't sit right with me, Coach. ~ warm
 I'm going to be straight with you, that's not it. ~ blunt
 Back home we'd call that a bad fit. ~ south
-Not sure I follow how that helps this program.
+Not sure I follow how that helps this team.
 That's a hard one to sell to this community. ~ principal hs
 I'll be honest, I expected more than that. ~ blunt
 Hm. I'd have liked to hear something different.
-We can't build a program on that, Coach.
+We can't build a team on that, Coach.
 That's a miss, Coach. I'm sorry to say it. ~ warm
 Well. That's not an answer I can take to the board. ~ ad
 I asked about the plan, and I didn't hear one. ~ cold

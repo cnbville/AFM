@@ -45,6 +45,18 @@ pub fn room_share(w: &World, club: usize) -> Option<f64> {
     money::capped(w.year).then(|| pro::cap_room(w, club, w.year) / money::price_cap(w.year))
 }
 
+/// The two spots a club needs help at most, worst first.
+pub fn holes(w: &World, club: usize) -> Vec<&'static str> {
+    let mut holes: Vec<(Position, f64)> = Position::ALL
+        .iter()
+        .filter(|p| !p.is_specialist())
+        .map(|&p| (p, crate::career::need(&w.nfl[club], p)))
+        .filter(|x| x.1 >= HOLE)
+        .collect();
+    holes.sort_by(|a, b| b.1.same_cmp(&a.1));
+    holes.iter().take(2).map(|x| spot(x.0)).collect()
+}
+
 /// His club as he knows it: where it stands this year, its holes, its
 /// cap room.
 pub fn club_facts(w: &World, club: usize, eye: f64) -> Vec<Known> {
@@ -55,16 +67,9 @@ pub fn club_facts(w: &World, club: usize, eye: f64) -> Vec<Known> {
         Mode::Rebuild => "They're rebuilding: young players and picks.",
     };
     v.push(known(Topic::Club, None, eye, mode.into()));
-    let mut holes: Vec<(Position, f64)> = Position::ALL
-        .iter()
-        .filter(|p| !p.is_specialist())
-        .map(|&p| (p, crate::career::need(&w.nfl[club], p)))
-        .filter(|x| x.1 >= HOLE)
-        .collect();
-    holes.sort_by(|a, b| b.1.same_cmp(&a.1));
+    let holes = holes(w, club);
     if !holes.is_empty() {
-        let spots: Vec<&str> = holes.iter().take(2).map(|x| spot(x.0)).collect();
-        v.push(known(Topic::Club, None, eye, format!("They need help at {}.", spots.join(" and "))));
+        v.push(known(Topic::Club, None, eye, format!("They need help at {}.", holes.join(" and "))));
     }
     if let Some(room) = room_share(w, club) {
         let words = if room > ROOM_PLENTY {

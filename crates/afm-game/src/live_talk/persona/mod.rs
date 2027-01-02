@@ -496,6 +496,14 @@ pub struct VoiceCard {
     /// staff's books (NIL item 3, `ear::Say::on_hand`): his to speak to
     /// when it bears on the line, never to recite.
     pub on_hand: Vec<String>,
+    /// Your NFL club's draft picks as he knows them (`club::books`): what it
+    /// holds, where the rest went, the ways back open today. Empty for
+    /// anyone whose business they aren't.
+    pub club_picks: Vec<String>,
+    /// This line is on those picks (`ear::Say::on_picks`).
+    pub on_picks: bool,
+    /// He works for a pro club, never a "program".
+    pub pro_club: bool,
     /// This line ends the talk on its time (`cards::ending`): his answer,
     /// then his goodbye. Empty while the talk goes on.
     pub ending: String,

@@ -474,6 +474,11 @@ impl Resolving for Conversation<'_> {
                 }
             }
         }
+        // Your line is on the club's draft picks: the man whose business
+        // they are answers with the picks on his card.
+        t.say.on_picks = !in_group
+            && super::club::minds_picks(w, voice).is_some()
+            && super::club::still_on_picks(s, &self.said.words);
         for act in &acts {
             match act {
                 // An open floor has nothing to look up: never "he doesn't
@@ -540,14 +545,23 @@ impl Resolving for Conversation<'_> {
                         grind = true;
                     }
                 }
-                Act::Question { topic, about, .. } => {
+                Act::Question { topic, about, words } => {
                     let mut again = open.asked_before(*topic, *about) || asked_now.contains(&(*topic, *about));
                     asked_now.push((*topic, *about));
                     // Answered from what whoever answers knows, by their
                     // trust in you and their own makeup (lane WA2): his
                     // mother knows his offers and the schools better than
                     // his football.
-                    let known = self.parts.knows.knows(w, voice, *topic, *about);
+                    // Asked about the club's picks, whatever part of the
+                    // game's topics the ear put it under, he answers on them.
+                    let on_picks = about.is_none_or(|a| a == voice)
+                        && super::club::inside(w, voice).is_some()
+                        && super::club::on_picks(words);
+                    let known = if on_picks {
+                        super::club::knows_picks(w, voice)
+                    } else {
+                        self.parts.knows.knows(w, voice, *topic, *about)
+                    };
                     let pushed = open.pushed(*about) + t.told.len() as u8;
                     let parts = TellParts {
                         trust: f64::from(trust_of(w, voice)),
@@ -3147,7 +3161,7 @@ pub fn ask_words(k: WantKind) -> String {
         WantKind::Place => "he asks about getting home more",
         WantKind::Development => "he asks what you'll do to get him to the next level",
         WantKind::Academics => "he asks about his classes and his degree",
-        WantKind::Name => "he asks how the program is seen",
+        WantKind::Name => "he asks how the team is seen",
         WantKind::Loyalty => "he asks if you're staying",
         WantKind::Family => "he asks about his family's place in this",
         WantKind::Friends => "he asks about a friend on the team",

@@ -153,7 +153,7 @@ pub fn shut_out(v: &str) -> bool {
 }
 
 /// The words of a fact, lower case, letters and digits only.
-pub(super) fn tokens(v: &str) -> Vec<String> {
+pub(crate) fn tokens(v: &str) -> Vec<String> {
     v.split(|c: char| !(c.is_ascii_alphanumeric() || c == '\'' || c == ','))
         .map(|x| x.trim_matches([',', '\'']).to_string())
         .filter(|x| !x.is_empty())
@@ -161,7 +161,7 @@ pub(super) fn tokens(v: &str) -> Vec<String> {
 }
 
 /// A count said in digits or words ("three", "12"), never "a" or "no".
-pub(super) fn count_in(t: &[String]) -> Option<f64> {
+pub(crate) fn count_in(t: &[String]) -> Option<f64> {
     t.iter().find_map(|x| {
         if let Some(k) = WORDS.iter().position(|n| n == x) {
             return (k > 0).then_some(k as f64);
