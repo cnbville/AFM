@@ -8,13 +8,12 @@
 //!
 //! The council is its own meeting (`start_council`): without a key its
 //! chip asks how the room is, and each member tells what he sees of the
-//! unhappiest men by lane N1's rules (straight, partly, or not at all).
+//! unhappiest men.
 
 use super::super::Them;
-use super::super::knows::{Answer, Knows, TellParts, Tells, Topic};
+use super::super::knows::{Knows, Topic};
 use super::super::people::People;
 use super::super::room::{Channel, Group, Present, Room, Seat};
-use super::super::talk::{self, z};
 use super::super::wants::Kind as PKind;
 use crate::player::Trait;
 use crate::same::Same;
@@ -332,33 +331,11 @@ pub fn read_of(w: &World, members: &[usize], pool: &[usize]) -> Vec<(Option<Stri
                 e(&a.1).same_cmp(&e(&b.1))
             });
         let Some((m, known)) = best else { continue };
-        let who = Them::Player(w.people[m].player.id);
-        let parts = TellParts {
-            trust: f64::from(talk::trust_of(w, who)),
-            professionalism: f64::from(10.0 + 3.0 * z(w, who, Trait::Professionalism)),
-            loyalty: tie(w, w.people[m].player.id, w.people[i].player.id),
-            interest: 0.0,
-            room: 1.0,
-            pushed: 0,
-            stung: false,
-        };
-        let told = People.tell(w, who, &known, &parts);
-        let name = w.people[m].name.clone();
-        match told.answer {
-            Answer::Straight | Answer::Partly | Answer::Lies if !told.released.is_empty() => {
-                let text = told.lie.as_ref().map_or_else(|| told.released.join(" "), |l| l.words.clone());
-                out.push((Some(name), folk::plain(&text)));
-            }
-            _ => out.push((None, format!("Asked about {}, {name} won't say.", w.people[i].name))),
-        }
+        let told = super::super::telling::tell(&known);
+        out.push((Some(w.people[m].name.clone()), folk::plain(&told.released.join(" "))));
     }
     if out.is_empty() {
         out.push((None, "Nobody names anyone. As far as they'll say, the room is fine.".into()));
     }
     out
-}
-
-/// Two players' tie, 0-1.
-fn tie(w: &World, a: u32, b: u32) -> f64 {
-    w.folk.ties.of_id(a).filter(|t| t.a == b || t.b == b).map(|t| f64::from(t.strength) / 100.0).fold(0.0, f64::max)
 }

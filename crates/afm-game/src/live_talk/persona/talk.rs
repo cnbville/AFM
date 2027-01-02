@@ -62,7 +62,7 @@ pub fn plays(g: &Game, s: &Scene) -> bool {
     }
     g.ai.persona_talks
         && (matches!(s.kind, Kind::OneOnOne | Kind::DraftTalk)
-            || office::plays(s.kind)
+            || (office::plays(s.kind) && g.world.as_ref().is_some_and(|w| channels::room_of(w, s).is_some()))
             || negotiate::is_call(s)
             || talk::recruit::is_recruit(s.kind)
             || talk::hs_call::is_call(s.kind)
@@ -72,7 +72,11 @@ pub fn plays(g: &Game, s: &Scene) -> bool {
 /// One of the older meetings with nobody across to talk to (a briefing
 /// with no staff): it takes no typed line, so none is read onto a chip.
 pub fn nobody(g: &Game, s: &Scene) -> bool {
-    g.ai.persona_talks && meetings::plays(s.kind) && g.world.as_ref().is_some_and(|w| !meetings::has_room(w, s))
+    g.ai.persona_talks
+        && g.world.as_ref().is_some_and(|w| {
+            (meetings::plays(s.kind) && !meetings::has_room(w, s))
+                || (office::plays(s.kind) && channels::room_of(w, s).is_none())
+        })
 }
 
 /// The room a scene's talk is held in: the open talk's, else the one its
@@ -1175,6 +1179,9 @@ mod argument_tests;
 #[cfg(test)]
 #[path = "replay_tests.rs"]
 mod replay_tests;
+#[cfg(test)]
+#[path = "straight_tests.rs"]
+mod straight_tests;
 
 #[cfg(test)]
 #[path = "landing_tests.rs"]

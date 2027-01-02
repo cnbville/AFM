@@ -388,7 +388,6 @@ impl Played {
         let base = Parts::today();
         Parts {
             knows: &self.knowing,
-            tells: base.tells,
             wanting: base.wanting,
             valuing: &self.market,
             acting: &self.doing,

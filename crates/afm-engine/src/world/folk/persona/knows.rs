@@ -8,13 +8,10 @@
 //! What is true about him today comes from his fact sheet (`claims::Sheet`),
 //! never from a new reader of the same thing.
 //!
-//! He answers one of four ways (`Answer`). The game picks it from his
-//! trust in you, his professionalism, his loyalty to the man it's about,
-//! his own interest and who else is in the room (`TellParts`). Lane N1
-//! fills `Knows` and `Tells`.
+//! Asked, he tells you all of it (`telling`, Cain 2027-01-02). Lane N1
+//! fills `Knows`.
 
 use super::Them;
-use super::memory::HisLie;
 use crate::calendar::Date;
 use crate::world::World;
 use crate::world::folk::claims;
@@ -125,7 +122,7 @@ pub enum Source {
     Public,
 }
 
-/// One thing he knows today, as the game hands it to `Tells`. Built fresh
+/// One thing he knows today, as the game hands it to `telling`. Built fresh
 /// for each question, never saved.
 #[derive(Clone, Debug)]
 pub struct Known {
@@ -150,78 +147,19 @@ pub struct Known {
     pub day: Option<Date>,
 }
 
-/// The four ways he answers (3.2).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum Answer {
-    /// All of it.
-    Straight,
-    /// The safe half.
-    Partly,
-    /// "Ask him yourself."
-    #[default]
-    Deflects,
-    /// Something false: it goes in his lies store.
-    Lies,
-}
-
-/// What weighs on how he answers (3.2). Engine numbers, never shown.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct TellParts {
-    /// His trust in you, 0-1.
-    pub trust: f64,
-    /// His professionalism, 1-20.
-    pub professionalism: f64,
-    /// His loyalty to the man it's about, 0-1 (0 when it's about himself).
-    pub loyalty: f64,
-    /// His own stake in the answer, -1 to 1: a recruit overselling an offer
-    /// for leverage, an agent selling his client.
-    pub interest: f64,
-    /// Who else hears it, 0 alone to 1 a room (`room::Room`).
-    pub room: f64,
-    /// How many times you've pushed him on this man in this talk.
-    pub pushed: u8,
-    /// The line that asked stung, insulted, doubted or threatened him: a
-    /// proud man cuts that question short, never a fair one (Cain
-    /// 2026-11-17).
-    pub stung: bool,
-}
-
-/// What he tells you, as the game decided it. The voice gets `released`
-/// and `holding_back`'s tell, never what he kept.
+/// What he tells you, as the game decided it: everything he knows on it
+/// (`telling`).
 #[derive(Clone, Debug, Default)]
 pub struct Told {
-    pub answer: Answer,
-    /// What the game released, in words for the voice.
+    /// What he says, in words for the voice. Empty: nothing stored on the
+    /// question's own topic, so he answers from all he knows (`brief`).
     pub released: Vec<String>,
-    /// He held something back: the voice says so through `tell`, never the
-    /// secret.
-    pub holding_back: bool,
-    /// The tell your read caught (`went_words`, the talk's tells).
-    pub tell: String,
-    /// A lie he told: the game logs it in his store with the day you could
-    /// find out.
-    pub lie: Option<HisLie>,
-    /// What asking cost: minutes, and trust when you ground him on a
-    /// teammate.
-    pub cost: AskCost,
-}
-
-/// What a question costs (3.2).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct AskCost {
+    /// The minutes it took.
     pub minutes: f32,
-    /// Trust lost, 0 or more.
-    pub trust: f32,
 }
 
 /// What a person knows (lane N1).
 pub trait Knows {
     /// Everything he knows on a topic, about a man or about himself, today.
     fn knows(&self, w: &World, him: Them, topic: Topic, about: Option<Them>) -> Vec<Known>;
-}
-
-/// How he tells it (lane N1).
-pub trait Tells {
-    /// His answer to one question, from what he knows and what weighs on it.
-    fn tell(&self, w: &World, him: Them, known: &[Known], parts: &TellParts) -> Told;
 }

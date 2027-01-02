@@ -4,7 +4,7 @@
 
 use super::Them;
 use super::ear::{Reading, Resolving, Turn};
-use super::knows::{Known, Knows, TellParts, Tells, Told, Topic};
+use super::knows::{Known, Knows, Topic};
 use super::room::Room;
 use super::terms::{Best, Offer, Request, Valuing, Weighed};
 use super::wants::{Acting, Kind, Ran, Want, Wanting, Willing};
@@ -15,7 +15,6 @@ use crate::world::World;
 pub struct Fake {
     pub kind: Kind,
     pub known: Vec<Known>,
-    pub told: Told,
     pub wants: Vec<Want>,
     pub willing: Willing,
     pub ran: Ran,
@@ -29,7 +28,6 @@ impl Default for Fake {
         Fake {
             kind: Kind::Player,
             known: Vec::new(),
-            told: Told::default(),
             wants: Vec::new(),
             willing: Willing::No,
             ran: Ran::default(),
@@ -43,12 +41,6 @@ impl Default for Fake {
 impl Knows for Fake {
     fn knows(&self, _: &World, _: Them, topic: Topic, about: Option<Them>) -> Vec<Known> {
         self.known.iter().filter(|k| k.topic == topic && k.about == about).cloned().collect()
-    }
-}
-
-impl Tells for Fake {
-    fn tell(&self, _: &World, _: Them, _: &[Known], _: &TellParts) -> Told {
-        self.told.clone()
     }
 }
 

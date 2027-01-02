@@ -14,7 +14,7 @@ use crate::world::folk::Team;
 use crate::world::folk::cast::{CastRef, Role};
 use crate::world::folk::persona::ear::{Act, Reading};
 use crate::world::folk::persona::gameday::group;
-use crate::world::folk::persona::knows::{Answer, Knows, TellParts, Tells, Topic};
+use crate::world::folk::persona::knows::{Knows, Topic};
 use crate::world::folk::persona::people::People;
 use crate::world::folk::persona::room::{Channel, Place, Present, Room, Seat};
 use crate::world::folk::persona::talk::stakes;
@@ -184,12 +184,6 @@ fn a_boss_tells_his_goals_and_the_budget_straight() {
     // Asked what he's looking for, he means his goals for you.
     let wants = People.knows(&w, ad, Topic::Wants, None);
     assert!(!wants.is_empty() && wants.iter().all(|k| k.topic == Topic::Goals), "{wants:?}");
-    // Even cold and guarded he tells both: they're his to tell.
-    let cold = TellParts { trust: 0.0, professionalism: 1.0, ..Default::default() };
-    for known in [&money, &wants] {
-        let told = People.tell(&w, ad, known, &cold);
-        assert_eq!(told.answer, Answer::Straight, "{told:?}");
-    }
 }
 
 #[test]
@@ -329,8 +323,6 @@ fn your_boss_and_your_coordinator_say_how_its_going() {
     let ad = office::cast_them(&w, CastRef::new(team, Role::AthleticDirector, 0));
     let view = People.knows(&w, ad, Topic::Football, None);
     assert!(!view.is_empty(), "{view:?}");
-    let cold = TellParts { trust: 0.0, professionalism: 1.0, ..Default::default() };
-    assert_eq!(People.tell(&w, ad, &view, &cold).answer, Answer::Straight);
     // A coach on your staff, asked about his unit: never "he doesn't know".
     let me = w.career.as_ref().map(|c| c.coach);
     let c = crate::world::folk::facts::assistants(&w, team)
@@ -343,9 +335,6 @@ fn your_boss_and_your_coordinator_say_how_its_going() {
     // The ear tags him on "the unit" (it's his own): the same answer.
     let own = People.knows(&w, Them::Coach(c), Topic::Football, Some(Them::Coach(c)));
     assert_eq!(own.len(), unit.len(), "{own:?}");
-    let told =
-        People.tell(&w, Them::Coach(c), &unit, &TellParts { trust: 0.6, professionalism: 10.0, ..Default::default() });
-    assert!(!told.released.iter().any(|x| x == "He doesn't know."), "{told:?}");
 }
 
 #[test]

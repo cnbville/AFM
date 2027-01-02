@@ -117,7 +117,7 @@ fn everyone_you_could_ask_about_a_coach_can_read_him() {
     for (c, list) in &all {
         for (label, src, _) in list {
             let him = refs::them(&w, *src);
-            assert!(refs::agenda(&w, him, *c).is_some(), "{label} can't read coach {c}");
+            assert!(refs::eye(&w, him, *c).is_some(), "{label} can't read coach {c}");
         }
     }
 }

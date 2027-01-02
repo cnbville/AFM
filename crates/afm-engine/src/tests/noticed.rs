@@ -8,7 +8,6 @@
 
 use super::legacy::seat;
 use crate::calendar::{Date, Weekday};
-use crate::player::Trait;
 use crate::training::attend::Miss;
 use crate::training::rules::Tier;
 use crate::world::classes::Cut;
@@ -16,7 +15,7 @@ use crate::world::folk::building::{self, Cause, Eye};
 use crate::world::folk::life::{Event, Happening};
 use crate::world::folk::noticed::{self, Noticed};
 use crate::world::folk::persona::Them;
-use crate::world::folk::persona::knows::{Answer, Topic};
+use crate::world::folk::persona::knows::Topic;
 use crate::world::folk::persona::talk::{between, standing};
 use crate::world::folk::persona::{knowing, stores, telling};
 use crate::world::folk::rules::{RuleKind, Violation};
@@ -204,7 +203,7 @@ fn he_knows_it_at_every_level_in_any_later_talk() {
         w.folk.checks.noticed.push(n);
         let c = card(&w);
         assert!(c.contains("Yesterday you missed the 6 AM lift (the strength coach saw it)"), "{level}: {c}");
-        assert!(c.contains("What has been behind it: you're homesick (private: yours to tell or not)"), "{c}");
+        assert!(c.contains("What has been behind it: you're homesick (private: you tell him if he asks)"), "{c}");
         assert!(c.contains("you never deny it or say you were there"), "{c}");
         // His family hears what the staff saw, never what's behind it.
         let kin = standing::words(&w, Them::Kin(id(&w, i), 0)).join(". ");
@@ -230,36 +229,16 @@ fn a_break_waiting_on_your_ruling_is_on_his_card() {
 }
 
 #[test]
-fn he_never_flatly_denies_what_your_staff_has() {
+fn asked_about_a_break_he_owns_it_whoever_saw_it() {
     let (mut w, i) = mine("college");
     let him = Them::Player(id(&w, i));
-    // A man with every reason to lie.
-    let t = &mut w.people[i].player.personality;
-    t.traits.set(Trait::Professionalism, 1.0);
-    t.traits.set(Trait::Loyalty, 1.0);
     w.people[i].trust = 0.1;
-    let start = w.today;
-    // The weeks a case waits on your desk at most.
-    let lies = |w: &mut World| {
-        let mut n = 0;
-        for k in 0..28 {
-            w.today = start.add(k);
-            let known = knowing::knows(w, him, Topic::RuleBreak, None);
-            assert!(!known.is_empty());
-            let parts = telling::parts(w, him, Topic::RuleBreak, None, None, 0);
-            let told = telling::tell(w, him, &known, &parts);
-            n += (told.answer == Answer::Lies) as u32;
-        }
-        w.today = start;
-        n
-    };
-    // A break your staff never saw he can still lie about.
-    stores::record_unseen(&mut w, i, RuleKind::Curfew, start);
-    assert!(lies(&mut w) > 5, "he lies about what nobody saw");
-    // One your staff has waiting on your desk he can't.
-    let v = Violation { id: id(&w, i), kind: RuleKind::OnTime, date: start, scene: 0, prior: 0 };
-    w.folk.cases.push(v);
-    assert_eq!(lies(&mut w), 0);
+    // Nobody on your staff saw it: asked, he tells you (Cain 2027-01-02).
+    let today = w.today;
+    stores::record_unseen(&mut w, i, RuleKind::Curfew, today);
+    let known = knowing::knows(&w, him, Topic::RuleBreak, None);
+    assert!(!known.is_empty());
+    assert_eq!(telling::tell(&known).released.len(), known.len());
 }
 
 /// The staff's own notes on what he skipped read as his own too: every

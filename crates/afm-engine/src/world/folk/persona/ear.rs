@@ -488,10 +488,10 @@ pub struct Say {
     pub stance: Option<Stance>,
     /// The tell your read caught.
     pub tell: String,
-    /// He's holding something back.
-    pub holding_back: bool,
-    /// When he lies, the voice gets the lie, never the truth.
-    pub lie: Option<String>,
+    /// Your line asked something: the voice answers it straight, from what
+    /// the game released and from everything he knows (`brief`), with his
+    /// own pick and why when you ask what he thinks.
+    pub question: bool,
     /// What the coach just did, in the man's own terms, for the voice to
     /// react to (a decision on him, what he showed him): never words the
     /// voice says as its own.
@@ -735,8 +735,6 @@ pub struct Turn {
     pub manner: Vec<(Them, super::manner::Took)>,
     /// Something personal landed this line (item 8).
     pub personal: bool,
-    /// He went short on his troubles, asked too soon.
-    pub closed: bool,
     /// A line to a room (`crowd`): who answered and how, who answers after,
     /// who held back, who walked out.
     pub crowd: Option<super::crowd::Turned>,

@@ -66,8 +66,6 @@ pub struct SetVoice {
     pub released: Vec<String>,
     pub stance: String,
     pub tell: String,
-    pub holding_back: bool,
-    pub lie: String,
     pub asks: Vec<String>,
     pub heat: String,
     pub notebook: Vec<String>,
@@ -129,8 +127,8 @@ impl SetVoice {
             heard: Vec::new(),
             stance: self.stance.clone(),
             tell: self.tell.clone(),
-            holding_back: self.holding_back,
-            lie: self.lie.clone(),
+            question: line.contains('?'),
+            brief: Vec::new(),
             asks: self.asks.clone(),
             asked_by: String::new(),
             asked_before: Vec::new(),
@@ -237,8 +235,8 @@ mod tests {
     #[test]
     fn a_lie_is_held_without_tripping_on_its_own_words() {
         let case = cases().into_iter().find(|c| c.name == "liar").unwrap();
-        // The game's lie carries his words only, never the truth under them.
-        assert!(!case.card.lie.contains("game"), "{}", case.card.lie);
+        // An agent's bluff in a negotiation carries his words only.
+        assert!(!case.card.released[0].contains("game"), "{:?}", case.card.released);
         let l = case.lines.iter().find(|l| l.text.contains("bluffing")).unwrap();
         let text = case.card.card(&l.text).text();
         let say = |s: &str| json!({ "line": s, "colour": "" });
