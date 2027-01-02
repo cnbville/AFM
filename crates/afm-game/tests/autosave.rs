@@ -62,12 +62,12 @@ fn the_autosave_is_the_world_at_the_tick_and_never_in_the_way() {
     );
     let auto = dir.join("saves").join("Autosave - Test Coach.afmsave");
 
-    // Not yet ten minutes: nothing happens, however much is done.
+    // Not yet an hour: nothing happens, however much is done.
     ok(&mut g, "home", json!({}));
     assert_eq!(ok(&mut g, "autosave_tick", json!({}))["state"], "idle");
     assert!(!auto.exists());
 
-    // Ten minutes (shortened): the tick forks and answers at once.
+    // An hour (shortened): the tick forks and answers at once.
     g.autosave.every = Duration::ZERO;
     ok(&mut g, "home", json!({}));
     let at_tick = g.world.as_ref().unwrap().today.to_string();

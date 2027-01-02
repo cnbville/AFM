@@ -33,6 +33,8 @@ NFL Ground as one section at an NFL seat, in groups (2026-12-25) over main a013a
 - What stops a screen from missing the table? The test `nav_table::every_screen_is_in_the_sidebar_table` (`crates/afm-game/src/lib.rs`) reads `app/ui`: every screen registered in `screens` has exactly one row; each row is a line, a tab or a page; every line's section exists; every tab is a tab in `hosts.js`; no row is there twice; no other script adds to the sidebar. CI's screens job runs it.
 - What keeps out of work's list honest? The test `nav_table::out_of_work_is_a_seat_of_its_own`: a row marked `out: true` is a line or a page the search finds, never in Your team, the office, Ground, Scouting or Capital, and asks nothing of a job; Home, Inbox, Calendar and Your career are on it; its list on top is six lines or fewer; and no script's seat test reads a missing seat as every seat (`!seat ||`, the cause of 28 dead lines after a firing in the seed 402 sanity check). CI's screens job runs it.
 
+- Where is my archetype's page? The line on top named after your archetype ("Headhunter", or "Archetype" without one), for every career, out of work too (`nav.js`, `archetype`; [coach-attributes.md](coach-attributes.md), "The archetype's page"). Added 2027-01-02.
+
 ## The table
 
 - Every row has `help`, the Handbook page its "?" opens ([help.md](help.md); test `nav_table::every_screen_opens_a_handbook_page`).

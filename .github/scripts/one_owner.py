@@ -77,6 +77,7 @@ OWNERS = {
     "screens/capitalseat.css": ["cps", "cps-"],
     "screens/cfl.css": ["cf", "cf-"],
     "screens/coachdev.css": ["cd", "cd-"],
+    "screens/headhunter.css": ["hh-"],
     "screens/contract.css": ["ctr", "ctr-"],
     "screens/convo.css": ["cv", "cv-"],
     "screens/core.css": ["beside", "beside-", "bk-", "bm", "bm-", "cal-", "cert", "cert-", "clip", "clip-", "cmp-", "em-", "face", "face-", "feed", "feed-", "find-", "fn-", "goto", "goto-", "has-", "hbar", "hbar-", "head-", "hof", "hof-", "hol-", "holiday-", "home-", "hs", "hs-", "ib-", "kind-", "letter-", "lh", "lh-", "loud-", "lr-", "lt-", "memo-", "need-", "notes-", "ns-", "phead", "phead-", "phero", "phero-", "pin", "pin-", "pj-", "pk-", "poster", "poster-", "rc-", "reveal-", "sbx-", "story", "story-", "tp-", "tree", "tree-", "trk", "trk-", "wk", "wk-", "yw", "yw-"],

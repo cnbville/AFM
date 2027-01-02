@@ -123,7 +123,7 @@ pub struct Game {
     /// Live talks: the API key (in memory only), the client, this month's
     /// spend and the calls in flight (`live_talk`).
     pub ai: live_talk::Ai,
-    /// The autosave every 10 minutes (`autosave.rs`).
+    /// The hourly autosave (`autosave.rs`).
     pub autosave: autosave::Autosave,
     /// The big actions' watch (`big`): on in debug builds and tests, it
     /// stops any command that changes a roster, a staff, a contract or an

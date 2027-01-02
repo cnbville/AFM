@@ -2,11 +2,13 @@
 //! no world: what a point is worth, how a week is learned and what earns
 //! the upgrades.
 
+use crate::calendar::Date;
+use crate::positions::Position;
 use crate::rng::Rng;
 use crate::world::coach::{CoachTier, Group, generate_coach};
 use crate::world::ten::archetype::{Archetype, plain_start};
 use crate::world::ten::growth::{after, split};
-use crate::world::ten::headhunter::{Came, Hunter, near};
+use crate::world::ten::headhunter::{At, Came, Hunter, Shake, near, shaken};
 use crate::world::ten::{ATTRS, Ability, Attr, sizes};
 
 /// What Cain agreed to at 5, 10 and 16, and that every point between and
@@ -96,6 +98,17 @@ fn upgrades_are_earned() {
     h.won[0].1 = true;
     assert_eq!(h.second(), 2);
     assert_eq!(h.next(), [None, None]);
+}
+
+/// A man listens to what went wrong after his yes, never to his own yes,
+/// which is noted as a new man at his position the same day.
+#[test]
+fn his_own_yes_is_nothing_gone_wrong() {
+    let mut h = Hunter::default();
+    let day = Date(1000);
+    h.shakes.push(Shake { college: true, team: 3, at: Some(At::Spot(Position::QB)), day });
+    assert!(shaken(&h, true, 3, Position::QB, day).is_none());
+    assert!(shaken(&h, true, 3, Position::QB, Date(999)).is_some());
 }
 
 /// The states around a state are around it both ways.
