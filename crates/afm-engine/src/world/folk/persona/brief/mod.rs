@@ -63,6 +63,8 @@ pub fn of(w: &World, knows: &dyn Knows, s: Option<&Scene>, me: Them) -> Vec<Stri
             _ => {}
         }
         roster::calls(w, team, &mut v);
+        played(w, team, &mut v);
+        expects(w, team, me, &mut v);
         schedule(w, team, &mut v);
         staff(w, team, &mut v);
         said_of_coach(w, team, me, &mut v);
@@ -149,6 +151,39 @@ fn team_year(w: &World, team: Team, v: &mut Vec<String>) {
         l.push(format!("The goals set for the coach: {}", goals.join("; ")));
     }
     part(v, "The team", l);
+}
+
+/// How each side played its latest season. With no numbers on file (the
+/// engine hasn't played one yet) he judges it by the record and the men,
+/// and never makes a number or a play up.
+fn played(w: &World, team: Team, v: &mut Vec<String>) {
+    let sides = super::review::sides(w, team);
+    if sides.is_empty() {
+        let l = "No statistics of last season are on file: asked what went wrong or well, answer from the record and from the spots where the starters are weakest or strongest, by name, and never describe plays or numbers you don't have";
+        part(v, "How the team played", vec![l.into()]);
+    }
+    for (season, side, l) in sides {
+        part(v, &format!("{side} in {season}"), l);
+    }
+}
+
+/// What your boss would ask of the season before he has set the goals: the
+/// same list his goals meeting opens with, so "what do you expect from me?"
+/// gets the wins and the milestone today.
+fn expects(w: &World, team: Team, me: Them, v: &mut Vec<String>) {
+    use crate::world::folk::{bar_goals, boss, cast, commit};
+    let season = boss::goal_season(w, team);
+    let his = matches!(me, Them::Cast(r, _) if r.role == cast::boss_role(team));
+    if !his || w.folk.goals.iter().any(|g| g.season == season) {
+        return;
+    }
+    let l = boss::draft_all(w, team)
+        .into_iter()
+        .map(|(g, tier)| bar_goals::said(tier, commit::goal_words(w, g, team.level()), "not demanded"))
+        .collect();
+    let head =
+        format!("What you expect of the coach in {season} (when he asks, tell him this; you put it in writing later)");
+    part(v, &head, l);
 }
 
 /// The next games and the dates coming up.

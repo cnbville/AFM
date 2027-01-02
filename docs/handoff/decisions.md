@@ -874,6 +874,7 @@ How it works: `docs/reference/how-it-works/live-talks.md`, "Ask anyone anything 
 | Personal talk: too deep too soon costs trust, and asking again reads as not listening (2026-11-17) | Section 68: what you ask he tells, and tells again | 2027-01-02 |
 | Talk direction item 3: pushing past a stronger man's lead costs trust, a question included (2026-12-11) | Section 68: never on a question; a demand still does | 2027-01-02 |
 | References: his agenda talks a man up or down (2026-11-17) | Section 68: what he really thinks, only his eye can miss | 2027-01-02 |
+| Live talks v3, N7 finding 2: asking again wears his patience, faster or slower by your Relationships (2026-11-15) | Section 68: asking wears nothing | 2027-01-02 |
 
 [T00]: transcripts/00-project-chat.md
 [T01]: transcripts/01-map-afm-repo-toward-the-football-sim-goal.md

@@ -25,7 +25,7 @@ pub(super) fn last_ear(f: &afm_ai::Fake) -> String {
 /// The part of the voice card the game released this turn: the list under
 /// its header, up to the next section.
 fn released(card: &str) -> String {
-    let Some(start) = card.find("What the game decided you say this turn") else { return String::new() };
+    let Some(start) = card.find("What the game decided ") else { return String::new() };
     card[start..].lines().skip(1).take_while(|l| l.starts_with("- ")).collect::<Vec<_>>().join("\n")
 }
 

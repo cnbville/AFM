@@ -348,10 +348,15 @@ pub(super) fn other_club(w: &World, o: usize, v: &mut Vec<String>) {
         .iter()
         .take(TARGETS)
         .map(|&(i, p)| {
-            format!("{}: you'd want {}; why: {}", man(w, i), worth_words(w, p), trade::why_move(w, o, i).join(", "))
+            format!(
+                "{}: the coach would have to give you {}; why you'd move him: {}",
+                man(w, i),
+                worth_words(w, p),
+                trade::why_move(w, o, i).join(", ")
+            )
         })
         .collect();
-    super::part(v, "Your own players you'd trade away and what you'd want back for each", l);
+    super::part(v, "YOUR OWN players you'd trade away, and what the coach would have to give you for each", l);
     let mut his: Vec<(usize, f64)> = w.clubs[t]
         .roster
         .iter()
@@ -370,7 +375,11 @@ pub(super) fn other_club(w: &World, o: usize, v: &mut Vec<String>) {
     let l: Vec<String> = his
         .iter()
         .take(TARGETS)
-        .map(|&(i, _)| format!("{}: you'd give {}", man(w, i), worth_words(w, give(i))))
+        .map(|&(i, _)| format!("{}: you'd give the coach {} for him", man(w, i), worth_words(w, give(i))))
         .collect();
-    super::part(v, "The coach's players you'd want for your club, best fit first, and what you'd give him for each", l);
+    super::part(
+        v,
+        "THE COACH'S players you'd like to get for your club (they play for him, never for you), best fit first, and what you'd give for each",
+        l,
+    );
 }

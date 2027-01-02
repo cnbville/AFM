@@ -115,15 +115,25 @@ fn favourites(w: &World, i: usize, v: &mut Vec<String>) {
     let names: Vec<String> = race
         .iter()
         .take(5)
-        .map(|x| {
-            if Some(x.0) == you {
-                format!("{} (the coach's school)", w.program_name(x.0))
-            } else {
-                w.program_name(x.0).into()
-            }
+        .enumerate()
+        .map(|(k, x)| {
+            let first = if k == 0 { ", his number one today" } else { "" };
+            let yours = if Some(x.0) == you { " (the coach's school)" } else { "" };
+            format!("{}. {}{yours}{first}", k + 1, w.program_name(x.0))
         })
         .collect();
-    let mut l = vec![format!("If he had to choose today, in this order: {}", names.join(", "))];
+    let mut l = vec![format!("If he had to choose today: {}", names.join("; "))];
+    if !transfer
+        && let Some(j) = you
+        && college::outlook(w, j).sign_year == w.people[i].class_of
+        && let Some((d, what)) = college::next_signing(w)
+    {
+        l.push(format!(
+            "When he decides: by the {} on {} at the latest, sooner if a school settles it for him",
+            crate::text::lower(&what),
+            crate::calendar::text::date_words(d)
+        ));
+    }
     if let Some(j) = you
         && let Some(k) = race.iter().position(|x| x.0 == j)
     {
@@ -136,7 +146,11 @@ fn favourites(w: &World, i: usize, v: &mut Vec<String>) {
             ),
         });
     }
-    super::part(v, "His decision (true today: when the coach asks who leads or where he stands, say it)", l);
+    super::part(
+        v,
+        "His decision (true today: when the coach asks who leads, where he stands or when he decides, say it)",
+        l,
+    );
 }
 
 /// A man the line names, as `me` knows him.

@@ -116,3 +116,16 @@ fn the_roster_meeting_has_your_own_people_in_it() {
         }
     }
 }
+
+#[test]
+fn your_boss_can_say_what_he_expects_before_the_goals_are_set() {
+    use crate::world::folk::cast;
+    for level in ["college", "hs", "nfl"] {
+        let mut w = seat(level);
+        w.folk.goals.clear();
+        let team = Team::seat(&w).unwrap();
+        let f = file(&w, office::cast_them(&w, CastRef::new(team, cast::boss_role(team), 0)));
+        assert!(f.contains("What you expect of the coach in "), "{level}:\n{f}");
+        assert!(f.to_lowercase().contains("win"), "{level}:\n{f}");
+    }
+}

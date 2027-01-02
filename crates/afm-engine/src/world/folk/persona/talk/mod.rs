@@ -516,6 +516,7 @@ impl Resolving for Conversation<'_> {
                         &open,
                         &wants,
                         &judged,
+                        said_before(s, &self.said.words),
                         &mut t,
                     );
                     t.say.question = true;
@@ -2832,6 +2833,14 @@ fn act_topic(a: &Act) -> Topic {
     }
 }
 
+/// Whether you said this line before in the talk, in the same words
+/// (letters only, case aside). Your line enters the scene after the turn.
+fn said_before(s: Option<&Scene>, words: &str) -> bool {
+    let norm = |x: &str| x.chars().filter(|c| c.is_alphabetic()).flat_map(char::to_lowercase).collect::<String>();
+    let now = norm(words);
+    !now.is_empty() && s.is_some_and(|s| s.lines.iter().any(|l| l.by == 1 && norm(&l.text) == now))
+}
+
 /// His answer to a question about his life (personal talk): what you ask
 /// about, or what he picks at his layer, a kind question landing on his
 /// life when he told you something new.
@@ -2844,6 +2853,7 @@ fn home_turn(
     open: &store::Open,
     wants: &[Want],
     heard: &[super::ear::Hit],
+    same: bool,
     t: &mut Turn,
 ) {
     let mut told = store::told_keys(w, him);
@@ -2860,8 +2870,9 @@ fn home_turn(
     if !a.new.is_empty() {
         t.personal = true;
         // A kind question at his layer lands on his life, once a line (the
-        // ear may have heard it too).
-        let ear_has = heard.iter().any(|h| h.on == him && matches!(h.item, Item::Life | Item::Family));
+        // ear may have heard it too). The same line again gets him telling
+        // you more, but it is no new kindness: it costs and buys nothing.
+        let ear_has = same || heard.iter().any(|h| h.on == him && matches!(h.item, Item::Life | Item::Family));
         let hit = super::ear::Hit { on: him, item: Item::Life, how: super::ear::How::Reassured };
         if !ear_has && let Some(sz) = hits::size(w, &hit, wants, open) {
             t.hits.push(sz);

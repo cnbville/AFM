@@ -86,6 +86,24 @@ pub(super) fn program(w: &World, j: usize, v: &mut Vec<String>) {
         ));
     }
     super::part(v, "The class and the money", l);
+    // Who might leave, as the portal desk reads each man.
+    let seer = crate::world::stay_seen::Seer::new(w);
+    let mut risk: Vec<(u8, usize, String)> = w.programs[j]
+        .roster
+        .iter()
+        .filter_map(|&i| {
+            let s = seer.read(w, i).filter(|s| s.rank < 4)?;
+            let p = &w.people[i];
+            let why = if s.pushes.is_empty() { String::new() } else { format!(" ({})", s.pushes.join(", ")) };
+            Some((s.rank, i, format!("{}, {}: {}{why}", p.name, spot(p.player.position), crate::text::lower(s.word))))
+        })
+        .collect();
+    risk.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)));
+    let mut l: Vec<String> = risk.into_iter().take(BOARD).map(|x| x.2).collect();
+    if l.is_empty() {
+        l.push("Nobody the staff has heard of wants to leave".into());
+    }
+    super::part(v, "Players who might leave, likeliest first, as the staff reads them", l);
     // The academic report's men by name: it is the coach's to hear.
     let mut l: Vec<String> = w.programs[j]
         .roster

@@ -37,7 +37,7 @@ fn he_picks_what_he_tells_and_the_rest_stays_his() {
     assert!(list.lines().count() <= afm_engine::world::folk::persona::home::SHARE_MAX, "{list}");
     assert!(card.contains("Put the numbers of the ones you tell in shared"), "{card}");
     // The game's own list holds none of it: he isn't told to say it all.
-    let decided = card.split("What the game decided you say this turn").nth(1).unwrap_or_default();
+    let decided = card.split("What the game decided ").nth(1).unwrap_or_default();
     let decided = decided.split("What you could share").next().unwrap_or_default();
     assert!(!decided.contains(&nth(&list, 1)), "{decided}");
     // Only what he told is kept.
