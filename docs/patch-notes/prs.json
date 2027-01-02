@@ -10478,6 +10478,21 @@
   "title": "An NFL owner leaves your coordinators to you",
   "tldr": "As an NFL head coach, your coordinators stay until you decide otherwise."
  },
+ "1827": {
+  "auto": false,
+  "bullets": [
+   "Your GM, owner, scouts, coaches, trainer, players, recruits, agents and boosters all know what someone in their place would know, and say it.",
+   "The roster meeting has your general manager and your coaches at the table, and the one your question fits answers.",
+   "Ask what someone would do and you get his own pick and the reason.",
+   "Asking never costs you trust, also when you ask again or ask something personal.",
+   "Players tell you what they want on their next deal when you ask."
+  ],
+  "h": "b551c03f64b7",
+  "look": "ask your general manager or the roster meeting which players you should trade.",
+  "players": true,
+  "title": "Ask, and they tell you",
+  "tldr": "Everyone you talk to now gives you a straight answer with names and reasons. Ask your GM or your coaches who to trade and they tell you who, what he brings and why."
+ },
  "1828": {
   "auto": false,
   "bullets": [
@@ -10491,6 +10506,49 @@
   "players": true,
   "title": "A man who just signed doesn't call himself underpaid",
   "tldr": "A player who just signed is happy with his money and no longer tells you he's underpaid. This works in careers you have already started."
+ },
+ "1829": {
+  "auto": false,
+  "bullets": [
+   "Each player you shop has his own letter listing every club's offer and how long it stands.",
+   "Calls from other clubs about your players get a letter too.",
+   "The letter updates when an offer is withdrawn, runs out or the deal closes.",
+   "Careers already under way get it as well."
+  ],
+  "h": "a9b631ca7560",
+  "look": "your inbox after shopping a player on the trade finder.",
+  "players": true,
+  "title": "Send trade offers to your inbox",
+  "tldr": "Trade offers for your players now arrive in your inbox, with one click to answer them."
+ },
+ "1830": {
+  "auto": false,
+  "bullets": [
+   "Their picks and players come ticked, with your points before and after.",
+   "Asking for less than they offered asks you to confirm first.",
+   "Their better offer stays open until it runs out, and you can take it back.",
+   "An offer an earlier counter replaced comes back if it is still open."
+  ],
+  "h": "85b661cbf20a",
+  "look": "Trade finder, the Talks tab.",
+  "players": true,
+  "title": "Counter offers keep their picks",
+  "tldr": "Countering a trade offer now starts from what they offered, so you only add what else you want."
+ },
+ "1831": {
+  "auto": false,
+  "bullets": [
+   "Save answers at once. The line over the Save button says when your career is saved",
+   "Continue works during a save. Right after you press Save it can wait about a second or two",
+   "Autosaves finish while you play on, instead of starting over",
+   "\"Save and close\" still waits until your save is complete, and so does quitting",
+   "If a save fails or the game stops halfway, your last good save stays as it was"
+  ],
+  "h": "985af5538464",
+  "look": "press Save, then Continue",
+  "players": true,
+  "title": "Play on while the game saves",
+  "tldr": "Saving no longer stops you. Press Save or let the game save itself, and keep playing while it writes."
  },
  "318": {
   "auto": true,

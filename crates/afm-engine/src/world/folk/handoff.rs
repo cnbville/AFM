@@ -24,7 +24,7 @@
 
 use super::claims::Tier;
 use super::scene::{Kind, Scene};
-use super::{Team, arrests, boss, boss_moments, farewell, pitch, rules, takeover, talk_worth, talks};
+use super::{Team, arrests, boss, boss_moments, farewell, owner_press, pitch, rules, takeover, talk_worth, talks};
 use crate::calendar::{Date, Level};
 use crate::text::upper_first;
 use crate::world::World;
@@ -385,6 +385,12 @@ fn fixed_any(w: &World, s: &Scene) -> Fixed {
         .gives(&["Any more money or years you could have asked for."])
         .gets(&["The job for good, or your no to it."])
         .hold("Your answer", "Sign, ask for more once, or turn it down."),
+        Kind::BossMeeting if owner_press::ours(s) => {
+            skip("Skip it", "Nobody can go for you. An owner who gets no answer takes it as a no, with all a no costs.")
+                .bar("The owner's trust in you", -0.08)
+                .gets(&["Your answer, face to face: make the change, ask for time, or stand by your coordinator."])
+                .hold("Your decision", "Nothing happens to your coordinator unless you say so.")
+        }
         Kind::BossMeeting if farewell::ours(s) => skip("Don't go", "The letter is all you hear from him.")
             .gets(&["The reasons to your face.", "A chance to tell your players yourself, and to ask for a good word."])
             .hold("The last word", "What you ask for on the way out."),

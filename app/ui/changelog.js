@@ -17,6 +17,27 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1552", date: "2 Jan", title: "Play on while the game saves and 2 more",
+    notes: [
+      "Countering a trade offer now starts from what they offered, so you only add what else you want.",
+      "Their picks and players come ticked, with your points before and after.",
+      "Asking for less than they offered asks you to confirm first.",
+      "Their better offer stays open until it runs out, and you can take it back.",
+      "An offer an earlier counter replaced comes back if it is still open.",
+      "Everyone you talk to now gives you a straight answer with names and reasons. Ask your GM or your coaches who to trade and they tell you who, what he brings and why.",
+    ],
+  },
+  {
+    v: "0.2.1549", date: "2 Jan", title: "Send trade offers to your inbox",
+    notes: [
+      "Trade offers for your players now arrive in your inbox, with one click to answer them.",
+      "Each player you shop has his own letter listing every club's offer and how long it stands.",
+      "Calls from other clubs about your players get a letter too.",
+      "The letter updates when an offer is withdrawn, runs out or the deal closes.",
+      "Careers already under way get it as well.",
+    ],
+  },
+  {
     v: "0.2.1548", date: "2 Jan", title: "A man who just signed doesn't call himself underpaid",
     notes: [
       "A player who just signed is happy with his money and no longer tells you he's underpaid. This works in careers you have already started.",

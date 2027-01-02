@@ -1,5 +1,7 @@
 # Live talks: how it works today
 
+Your NFL owner presses you on a coordinator (`folk/owner_press.rs`, `your_call::careful`) over main 1919e1d on 2027-01-02, before it merged.
+
 Ask anyone anything and he tells you (`persona/brief/`, `telling::tell`, `VOICE_RULES`' first rule) over main 8b6d71d on 2027-01-02, before it merged.
 
 Your NFL club's own people on the club's draft picks (`persona/club.rs`, `VoiceCard::club_picks`) over main 8b6d71d on 2027-01-02, before it merged.
@@ -2104,6 +2106,17 @@ Built from `docs/design/talk-understanding.md` (sections 5, 6, 7, 9 and 10) on t
 - **The talk's end** (`talk::end`, `mind_donor::finish`): his trust in you and his warmth toward you move once to where he says he stands (`trust_after`), and it counts as a meeting with him (`donors::met`).
 - **The browser's fake** (`donor::stand_in`): a line that asks him to give gets a tenth of what he has left, now (or pledged before the NIL era).
 - Tests: `tests::mind_donor` (means and moves, the checks part by part, money said aloud, money now booked once and seen by the screens, a yearly gift's July payment, money on a recruit held, given and freed, the rule's window, a no kept, your word judged) and `live_talk::mind::donor::tests` (one call a line with his picture, money held on a recruit, money past his means sent back once, trust and warmth once at the end; `real_donor_mind` replays a talk on the real model).
+
+## Your NFL owner presses you on a coordinator (2027-01-02)
+
+When he asks, what each answer does and every size are in [staff-and-coaches.md](staff-and-coaches.md), "NFL (the owner)" (`folk/owner_press.rs`). The talk itself:
+
+- A boss meeting of its own (`Kind::BossMeeting`, `Scene.c` = `owner_press::CODE`). Three answers: let him go, ask for time (on the table only while the owner would take it), or no. Without a key they are the buttons, each with what it costs, and "What is it you're seeing?" is free; the change and the no ask once more before they land.
+- Typed, it waits for your answer like a case (`your_call::careful`): one clear answer brings the one card, and it lands as the button does; a line that could mean two ("I'll handle my staff") decides nothing and he asks which you mean.
+- What he knows (`owner_press::stakes`, on his card beside `brief::of`'s file): whose decision it is, what he wants and why, whether he'd take a request for time, what happens to your own job if you say no, whether you call that side's plays yourself, and the man he'd want for the job when you ask (`someone`: the hottest man who runs that side at an FBS school, or an NFL coordinator or head coach out of work). He tells you any of it when asked.
+- A talk that wins back some of his trust can put the request for time on the table while you are still sitting there (`owner_press::warmed`, after each typed line).
+- Ending it without an answer says what that does (`wrap::leaves`): the first time he has you back tomorrow (`put_off`), the second time, or when you send word you can't come, he takes it as a no (`hand`).
+- Tests: `crates/afm-game/src/live_talk/persona/owner_press_tests.rs`; on the real model `real_owner_press` (ignored).
 
 ## Calling a man in today (2026-12-21)
 

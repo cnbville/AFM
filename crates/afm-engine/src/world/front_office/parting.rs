@@ -75,6 +75,10 @@ pub(super) fn read(w: &World, job: Option<Job>) -> Parting {
             reasons.push(format!("I asked you to {}, and that hasn't happened.", crate::text::list(&missed)));
         }
     }
+    // The coordinator your owner wanted gone and you kept.
+    if by.is_none() {
+        reasons.extend(crate::world::folk::owner_press::parting(w));
+    }
     if w.folk.mine.fell(key) && trust < boss::LOW {
         reasons.push("I no longer believe it is about to turn.".into());
     }

@@ -38,8 +38,8 @@
 //! Which meetings and answers are listed is Claude's call, proposed, not
 //! confirmed.
 
-use crate::world::folk::backers;
 use crate::world::folk::scene::{Kind, Pick, Scene};
+use crate::world::folk::{backers, owner_press};
 
 /// The ear's action that gives one of the meeting's own answers (its value
 /// the answer's tag on the card).
@@ -119,6 +119,8 @@ fn every(s: &Scene) -> bool {
 fn here(s: &Scene, p: &Pick) -> bool {
     use crate::world::ground::scenes::Kind as Ground;
     match s.kind {
+        // Your owner wants a coordinator gone: the change, time, or no.
+        Kind::BossMeeting if owner_press::ours(s) => owner_press::answers(p.code),
         Kind::BossMeeting => s.c == crate::world::ground::campaign::talk::CODE && GOALS.contains(&p.code),
         Kind::Ground => match crate::world::ground::scenes::kind_of(s) {
             Some(Ground::NightCalls) => matches!(p.mv.as_str(), "Send") || p.label == "Get me his tape",
@@ -129,11 +131,11 @@ fn here(s: &Scene, p: &Pick) -> bool {
     }
 }
 
-/// A meeting whose answers can't be taken back: a broken rule or a case.
-/// There a line that could mean more than one of them decides nothing.
+/// A meeting whose answers can't be taken back: a broken rule or a case,
+/// and an owner who wants your coordinator gone (`owner_press`). There a line that could mean more than one of them decides nothing.
 /// Proposed, not confirmed.
 pub fn careful(s: &Scene) -> bool {
-    s.kind == Kind::Compliance
+    s.kind == Kind::Compliance || owner_press::ours(s)
 }
 
 /// An answer that breaks a rule of its own or hides one: handled inside,
