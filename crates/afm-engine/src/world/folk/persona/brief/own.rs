@@ -130,7 +130,7 @@ fn favourites(w: &World, i: usize, v: &mut Vec<String>) {
     {
         l.push(format!(
             "When he decides: by the {} on {} at the latest, sooner if a school settles it for him",
-            crate::text::lower(&what),
+            crate::text::lower(what),
             crate::calendar::text::date_words(d)
         ));
     }

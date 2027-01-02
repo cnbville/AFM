@@ -98,7 +98,7 @@ pub(super) fn program(w: &World, j: usize, v: &mut Vec<String>) {
             Some((s.rank, i, format!("{}, {}: {}{why}", p.name, spot(p.player.position), crate::text::lower(s.word))))
         })
         .collect();
-    risk.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)));
+    risk.sort_by_key(|a| (a.0, a.1));
     let mut l: Vec<String> = risk.into_iter().take(BOARD).map(|x| x.2).collect();
     if l.is_empty() {
         l.push("Nobody the staff has heard of wants to leave".into());

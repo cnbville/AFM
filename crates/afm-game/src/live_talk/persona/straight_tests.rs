@@ -16,6 +16,7 @@ use std::time::Duration;
 
 use afm_ai::{Key, Real};
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::coach::Role as CoachRole;
 use afm_engine::world::folk::cast::{CastRef, Role};
 use afm_engine::world::folk::persona::{Them, office};
@@ -240,7 +241,7 @@ fn starter(w: &World, pos: Position) -> Option<u32> {
     roster
         .into_iter()
         .filter(|&i| w.people[i].player.position == pos)
-        .max_by(|&a, &b| w.people[a].player.overall().total_cmp(&w.people[b].player.overall()).then(b.cmp(&a)))
+        .max_by(|&a, &b| w.people[a].player.overall().same_cmp(&w.people[b].player.overall()).then(b.cmp(&a)))
         .map(|i| w.people[i].player.id)
 }
 
@@ -342,7 +343,7 @@ fn open(g: &mut Game, talk: &str) -> Option<u32> {
                     .filter(|&i| w.people[i].stage == Stage::HighSchool && w.people[i].class_of == w.year + 1)
                     .map(|i| {
                         let q = &w.people[i];
-                        (!q.cal.more.offers.contains(&p), 9 - q.stars as u8, q.player.id)
+                        (!q.cal.more.offers.contains(&p), 9 - q.stars, q.player.id)
                     })
                     .collect();
                 v.sort_unstable();
