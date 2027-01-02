@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1549 (2 Jan, shipped): send trade offers to your inbox (PR #1829)
+**TLDR:** Trade offers for your players now arrive in your inbox, with one click to answer them.
+- Each player you shop has his own letter listing every club's offer and how long it stands. (PR #1829)
+- Calls from other clubs about your players get a letter too. (PR #1829)
+- The letter updates when an offer is withdrawn, runs out or the deal closes. (PR #1829)
+- Careers already under way get it as well. (PR #1829)
+- Look at: your inbox after shopping a player on the trade finder. (PR #1829)
+
 ## 0.2.1548 (2 Jan, shipped): a man who just signed doesn't call himself underpaid (PR #1828)
 **TLDR:** A player who just signed is happy with his money and no longer tells you he's underpaid. This works in careers you have already started.
 - An extension counts from the day it is signed, before the new money starts. (PR #1828)
