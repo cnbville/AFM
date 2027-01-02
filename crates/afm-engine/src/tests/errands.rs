@@ -115,7 +115,7 @@ fn nothing_is_agreed_before_your_yes_and_he_keeps_to_your_orders() {
                 overs += 1;
                 assert!(t.money.unwrap() > m.usual, "{t:?}");
             }
-            Kind::Told => panic!("he asks about it only after your yes"),
+            Kind::Told | Kind::Heard => panic!("he asks about it only after your yes"),
         }
         if last(&w).state == State::Waiting {
             er::bring_home(&mut w, e.id).unwrap();

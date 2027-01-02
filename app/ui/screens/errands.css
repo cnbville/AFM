@@ -30,9 +30,14 @@
 .er-terms { display: grid; margin: 0; }
 .er-terms > div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 2px; border-top: 1px solid var(--hair); font-size: 14px; }
 .er-terms dt { color: var(--fg3); }
+.er-terms dt small { display: block; margin-top: 1px; font-size: 12px; color: var(--fg3); }
 .er-terms dd { margin: 0; font-weight: 700; text-align: right; }
 .er-terms .new dt { color: var(--gold); }
 .er-note { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--fg3); }
+.er-heard { display: grid; gap: 8px; }
+.er-heard > p, .er-schools { margin: 0; font-size: 13px; line-height: 1.4; color: var(--fg2); }
+.er-asked { display: grid; gap: 12px; align-content: start; }
+.er-answers:has(> :only-child) { grid-template-columns: 1fr; }
 .er-answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .er-answers .st-btn { min-height: 46px; justify-content: center; }
 .er-later { justify-self: center; }

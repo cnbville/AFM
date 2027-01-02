@@ -952,8 +952,8 @@ pub struct CommitPath {
     /// Money is part of what's missing.
     pub money_short: bool,
     /// His number with the visit, the promise and the family offer,
-    /// rounded up (None: money isn't missing, or no money up to his
-    /// position's top would do it).
+    /// rounded up (None: money isn't missing, or no money he is
+    /// heard up to would do it, `asking::most_named`).
     pub money: Option<f64>,
     /// His number is more than the room left in your NIL budget
     /// (`college::money_room`): he names it, but it isn't yours to offer.
@@ -1097,7 +1097,7 @@ pub fn commit_path(w: &World, him: Them, offer: &Offer) -> Option<CommitPath> {
         return Some(path);
     }
     path.money_short = true;
-    let cap = crate::world::ncaa::position_nil_max(p.player.position);
+    let cap = crate::world::front_office::asking::most_named(w, i, j);
     let from = money.unwrap_or(0.0);
     if from >= cap || !reaches(Some(cap), extra) {
         path.reachable = false;

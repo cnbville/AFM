@@ -13,6 +13,7 @@
 //! no other draw.
 
 pub(crate) mod answers;
+pub mod asking;
 pub mod chain;
 pub mod class_places;
 pub mod college;

@@ -811,7 +811,7 @@ The spec is `docs/design/delegation.md`. Cain, 2026-12-26: no daily limit on his
 3. Your Negotiation and the sent coach's multiply: "Yes". His is an ordinary coach rating. The ten attributes stay Cain's alone (section 66, item 6). Built 2027-01-02 for every other program, and the same day for the coaches you send.
 4. Your talk weighs less when repeated, more when rare: "Yes".
 5. A man you never stop for loses nothing when his position coach looks after him: "agreed".
-6. Finding out rival offers: "Own errand but a few hours instead".
+6. Finding out rival offers: "Own errand but a few hours instead". Built 2027-01-02.
 7. A cap on errands a coach: "perphaps later for now no limit."
 8. The calm first month first: "Yes" (built 2026-12-31).
 

@@ -1074,6 +1074,7 @@ async function runMove(m, who, at) {
     }
     // A coach goes in your place, with your orders (screens/errands.js).
     case "send_coach": return erSheet(id);
+    case "ask_offers": return erAsk(id);
     case "rcall":
     case "rmsg": {
       try {

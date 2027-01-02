@@ -444,7 +444,7 @@ fn name(w: &World, j: usize) -> String {
     w.program_name(j).to_string()
 }
 
-fn brief(w: &World, j: usize) -> Value {
+pub(super) fn brief(w: &World, j: usize) -> Value {
     views::team_brief(w, TeamRef::College(j))
 }
 
@@ -1492,6 +1492,7 @@ fn file(w: &World, j: usize, args: &Value) -> Reply {
     // it (talk facts lane L7): what your talks showed, never his wants.
     v["decides"] = json!(super::pulls::decides_words(w, i));
     v["pulls"] = super::pulls::section(w, i);
+    v["asked"] = super::errands::asked(w, id);
     v["schools_n"] = json!(desk::race_at(w, i).len());
     // How close your offer is to what he needs to commit now (the
     // satisfaction bar), while he holds it and isn't yours yet.
@@ -1519,7 +1520,6 @@ fn file(w: &World, j: usize, args: &Value) -> Reply {
     // Whether he can be recruited now: a player page shows your moves only then (minor bug 58).
     v["recruitable"] = json!(desk::recruitable(w, i).is_ok());
     v["visits_yours"] = json!(w.front_office.owner(Duty::Visits) == Owner::You);
-    v["nil_max"] = json!(ncaa::position_nil_max(p.player.position));
     // In two pots your promise is a revenue share and a collective deal,
     // the second through NIL Go (B18); his first answer to it (N1).
     v["two_pots"] = json!(ncaa::two_pots(w.today));
@@ -2170,6 +2170,7 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
             "source": afm_engine::world::scouting::film::tape::source_words(w, i),
         })),
     });
+    v["asked"] = super::errands::asked(w, id);
     if let (Value::Object(v), Value::Object(more)) = (&mut v, more) {
         v.extend(more);
     }

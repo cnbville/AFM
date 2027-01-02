@@ -438,7 +438,7 @@ function fcFile(f, ctx, compact) {
   if (compact) {
     return `<section class="fc-file warm">${left}${mid}${right}</section>`;
   }
-  return `<section class="fc-file warm">${left}${mid}${right}</section>${plPanel(f.pulls, { wrap: true })}<div class="grid3">${family}${history || ('<div class="panel"><h2>Visits and contacts</h2>' + stEmpty("", "He hasn't been on your campus yet.") + '</div>')}${early || ('<div class="panel"><h2>His offers in order</h2>' + stEmpty("", "No offers yet.") + '</div>')}</div>`;
+  return `<section class="fc-file warm">${left}${mid}${right}</section>${erAsked(f)}${plPanel(f.pulls, { wrap: true })}<div class="grid3">${family}${history || ('<div class="panel"><h2>Visits and contacts</h2>' + stEmpty("", "He hasn't been on your campus yet.") + '</div>')}${early || ('<div class="panel"><h2>His offers in order</h2>' + stEmpty("", "No offers yet.") + '</div>')}</div>`;
 }
 
 // Your own film session on him (bug 82): today, on your own film hours;
@@ -496,7 +496,7 @@ function fcActions(f) {
     const left = two ? `${money(f.budget.for_new)} left in the revenue share and ${money(f.budget.coll_left)} in the collective` : `${money(f.budget.left)} left this year`;
     nil = `<div class="fc-nil"><span class="st-label">NIL promise <small>optional</small></span>
         <div class="fc-nilrow">${box("Revenue share", "promise", f.nil)}${two ? box("Collective deal", "pcoll", f.nil_coll) + fcTerm(f.id, f.years, "How many years your promise is guaranteed. A guarantee is worth more to some recruits than others; if he transfers he owes half of what is left.") : ""}<button class="st-btn small primary" data-fc="promise" data-id="${f.id}">Promise</button></div>
-        <small class="sub">${state} ${market} The going rate for his position tops out near ${money(f.nil_max)}, but only your money limits you: ${left}.</small>
+        <small class="sub">${state} ${market} Only your money limits you: ${left}.</small>
         ${fcAnswer(f.answer)}
         ${aiSayBox(f, "nil:" + f.id, { wrap: "panel", hand: true, preset: { cmd: "fo_say", args: { desk: "nil", id: f.id }, limit: 400 }, words: { title: "Talk money with him", ph: "Type what you'd say to him about the money. It goes on a call with him, by the contact rules.", foot: "The boxes above still work.", btn: "Call and say it" } })}
         ${promised ? `<button class="st-btn small glass" data-fc="promiseclear" data-id="${f.id}">Take the promise back</button>` : ""}</div>`;
@@ -856,6 +856,7 @@ screens.portal_file = async (a) => {
     <div class="fc-bar"><div><div class="st-label">Transfer portal${f.from ? ` · from ${esc(f.from.name)}` : ""}</div><div class="h1">${esc(f.name)}</div></div>${go}</div>
     <section class="fc-file warm">${left}${mid}${right}</section>
     ${fcStand(f.stand, f.race)}
+    ${erAsked(f)}
     ${plPanel(f.pulls, { wrap: true })}
     <div class="grid3"><div class="panel"><h2>Your talks <small>the latest at each place counts</small></h2>${talks}</div><div class="panel"><h2>Visits <small>with your program</small></h2>${visits}</div><div class="panel"><h2>How a transfer decides</h2><p class="sub">He weighs the same things a recruit's family does, for himself: playing time against who's ahead of him, the money, the school, home, the staff, his shot at the league and winning. Every staff with a place for him calls; his finalists host him. When one school clearly gives him what he needs, he stops shopping and says yes, often days before his date.</p></div></div>
   </div></div>`;

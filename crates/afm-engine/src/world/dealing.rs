@@ -15,7 +15,13 @@
 //! Your own offers, made by you, keep your built Negotiation
 //! (`ten::said`, 2% a point). When you send a coach
 //! (`front_office::errands`), the product replaces it, and the two never
-//! add up. Every size here is proposed, not confirmed.
+//! add up.
+//!
+//! Whoever speaks for a man can name an offer nobody made ([`claims`],
+//! delegation step 6). A good bargainer sees through it ([`fooled`]); a
+//! program whose coach believes it bids against a school that isn't there
+//! ([`rival`]), and so can you, when the coach you sent to ask around does
+//! (`front_office::asking`). Every size here is proposed, not confirmed.
 
 use super::World;
 use super::background::{self, Decider};
@@ -48,6 +54,22 @@ pub const ROOM_LOYAL: f64 = 0.04;
 /// (`pro::market::FLOOR_BOND`).
 pub const ROOM_BOND: f64 = super::pro::market::FLOOR_BOND;
 
+/// How often whoever speaks for him names a made-up offer: this, a point
+/// more the better he bargains, more for a greedy man.
+pub const BLUFF: f64 = 0.02;
+pub const BLUFF_POINT: f64 = 0.012;
+pub const BLUFF_GREED: f64 = 0.05;
+/// The made-up number over the best real one: from, and up to this much more.
+pub const BLUFF_SIZE: (f64, f64) = (1.25, 0.5);
+/// How often a coach sees through it: this, and a point more of his
+/// Negotiation (half the time for an ordinary one, nine in ten at 19).
+pub const DOUBT: f64 = 0.05;
+pub const DOUBT_POINT: f64 = 0.045;
+
+/// Trials only: `AFM_BLUFF=off` has nobody believe a made-up offer.
+static NO_BLUFF: std::sync::LazyLock<bool> =
+    std::sync::LazyLock::new(|| std::env::var("AFM_BLUFF").is_ok_and(|x| x == "off"));
+
 /// Trials only: `AFM_NEGOTIATION=off` has every other program pay the
 /// market's price whoever bargains, as before step 4.
 static OFF: std::sync::LazyLock<bool> =
@@ -78,6 +100,9 @@ pub struct Man {
     /// Who works him: his position's coach once he is in college, a
     /// recruit's the assistant with his home state.
     room_of: Option<Group>,
+    id: u64,
+    /// The made-up offer his side names, over the best real one ([`claims`]).
+    claims: Option<f64>,
 }
 
 impl Man {
@@ -92,6 +117,8 @@ impl Man {
             agent: speaks(p),
             home: p.home_state,
             room_of: (p.stage != Stage::HighSchool).then(|| Group::of(p.player.position)),
+            id: p.player.id as u64,
+            claims: claims(p),
         }
     }
 
@@ -129,6 +156,44 @@ impl Man {
     pub fn agent(&self) -> f64 {
         self.agent
     }
+}
+
+/// The made-up offer whoever speaks for him names this time, over the best
+/// real one; None for a man whose side tells it as it is. The same word to
+/// every school that asks, until his next season.
+pub fn claims(p: &Person) -> Option<f64> {
+    let greed = p.player.personality.traits.z(Trait::Greed);
+    let often = clamp(BLUFF + BLUFF_POINT * speaks(p) + BLUFF_GREED * greed, 0.02, 0.4);
+    let id = p.player.id as u64 | (p.college_seasons as u64) << 40;
+    let u = |salt: u64| super::season::key_uniform(salt, id);
+    (u(0xB1F0_0FFE) < often).then(|| BLUFF_SIZE.0 + BLUFF_SIZE.1 * u(0xB1F0_0FFF))
+}
+
+/// Whether a coach of program `j` who bargains like this believes the offer
+/// made up for player `id`.
+pub fn fooled(j: usize, id: u64, sent: f64) -> bool {
+    super::season::key_uniform(0xB1F0_1000 ^ (j as u64) << 32, id) >= doubts(sent)
+}
+
+/// How often a coach who bargains like this sees through a made-up offer.
+pub fn doubts(sent: f64) -> f64 {
+    clamp(DOUBT + DOUBT_POINT * sent, 0.05, 0.95)
+}
+
+/// What the best other school's money looks like to program `j`: the real
+/// number, or the made-up one its coach believed.
+fn believed(j: usize, man: &Man, sent: f64) -> f64 {
+    match man.claims {
+        Some(x) if !*NO_BLUFF && fooled(j, man.id, sent) => x,
+        _ => 1.0,
+    }
+}
+
+/// The best other school's money for player `i` as program `j` hears it,
+/// over what it is ([`believed`]).
+pub fn rival(w: &World, j: usize, i: usize) -> f64 {
+    let p = &w.people[i];
+    if claims(p).is_none() { 1.0 } else { believed(j, &Man::of(p), of_coach(w, sent(w, j, p))) }
 }
 
 /// How well the side across the table bargains, 1-20: a handler does it for
@@ -220,8 +285,17 @@ impl Pairs {
 
     /// [`factor`] for a man signing with program `j` from somewhere else.
     pub fn of(&self, w: &World, j: usize, man: &Man) -> f64 {
+        man.at(&w.programs[j], (self.head[j], self.sent_to(j, man)), 0.0, 0.0)
+    }
+
+    /// [`rival`] for the same man.
+    pub fn rival(&self, j: usize, man: &Man) -> f64 {
+        believed(j, man, self.sent_to(j, man))
+    }
+
+    /// The Negotiation of the assistant program `j` has on him.
+    fn sent_to(&self, j: usize, man: &Man) -> f64 {
         let at = man.room_of.map_or(man.home, |g| self.states + g as usize);
-        let sent = self.sent[j].get(at).copied().unwrap_or(ORDINARY);
-        man.at(&w.programs[j], (self.head[j], sent), 0.0, 0.0)
+        self.sent[j].get(at).copied().unwrap_or(ORDINARY)
     }
 }

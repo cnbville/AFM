@@ -663,7 +663,11 @@ fn texts(w: &World, v: &mut Vec<Decision>) {
             what: e.headline(w),
             since: t.since,
             by: Some(zone::moment(t.since.add(errands::TEXT_DAYS), super::clock::hour::OFFICE)),
-            if_not: "He comes home with nothing.".into(),
+            if_not: if t.kind == errands::Kind::Heard {
+                "It goes on his file.".into()
+            } else {
+                "He comes home with nothing.".into()
+            },
             cost: String::new(),
             holds: true,
             costs: true,
