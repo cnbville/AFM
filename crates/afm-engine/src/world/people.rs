@@ -1269,6 +1269,88 @@ pub fn pay_and_worth(w: &World, i: usize) -> Option<(f64, f64)> {
     Some((apy, market::market_price(w, pos, view, c.credited, p.player.age)))
 }
 
+/// A deal of this much past it is a market that has run far past him (or a
+/// man who has clearly outplayed it): what a player a season or more into a
+/// deal he agreed to needs before he calls himself underpaid (proposed, not
+/// confirmed).
+pub const PAY_FAR: f64 = 1.4;
+
+/// A deal he said yes to himself: not one the rules or a tag wrote for him.
+fn agreed(kind: money::Kind) -> bool {
+    use money::Kind as K;
+    !matches!(kind, K::Rookie | K::Undrafted | K::Franchise | K::Transition | K::Tender)
+}
+
+/// Whether he has only just agreed to what he is paid, so that it is no
+/// complaint of his (Cain 2027-01-02): a pro from the day he signs until the
+/// first season of that deal's new money is over (an extension's new money
+/// starts the year after he signs it, so all that time is covered), a player
+/// of yours through his first year on the money he came for.
+pub fn just_signed(w: &World, i: usize) -> bool {
+    let p = &w.people[i];
+    if let Some(c) = p.pro.as_ref() {
+        return c.contract.as_ref().is_some_and(|k| agreed(k.kind) && w.year <= k.signed);
+    }
+    if p.stage != super::Stage::College {
+        return false;
+    }
+    let id = p.player.id;
+    w.training.arrived.iter().any(|a| a.0 == id && a.1.days_to(w.today) < 365)
+        && crate::world::front_office::college::deal_now(w, id).is_some_and(|d| d.0 + d.1 > 0.0)
+}
+
+/// A pro's pay a year and the worth he holds it against, which is what
+/// "underpaid" means to him ([`pay_and_worth`] is the market's read). A man
+/// who just signed minds nothing ([`just_signed`]). Later in a deal he
+/// agreed to, only a market [`PAY_FAR`] past it bothers him; in its last
+/// year he wants his next one, and any gap does. Never more than his pay
+/// while it doesn't bother him, so a man paid above his market still knows
+/// it.
+pub fn pay_he_minds(w: &World, i: usize) -> Option<(f64, f64)> {
+    let (apy, worth) = pay_and_worth(w, i)?;
+    let Some(k) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()) else { return Some((apy, worth)) };
+    if !agreed(k.kind) {
+        return Some((apy, worth));
+    }
+    let lives_with_it = just_signed(w, i) || (k.last_year() > w.year && worth < PAY_FAR * apy);
+    Some((apy, if lives_with_it { worth.min(apy) } else { worth }))
+}
+
+/// He has just put his name to a new deal: whatever he held against the old
+/// one's money is over.
+pub(crate) fn pay_settled(p: &mut Person) {
+    if Why::from_u8(p.mood_why) == Why::Money {
+        p.mood_why = Why::Settled as u8;
+        p.mood = p.mood.max(0.0);
+    }
+}
+
+/// A file from before a player's view of his pay read when he signed: camp's
+/// "unhappy with his money" stayed on men who signed a new deal after it, or
+/// whose gap is one they live with.
+pub(crate) fn pay_after_load(w: &mut World) {
+    let mut mates = std::collections::HashMap::new();
+    let sour: Vec<usize> = (0..w.people.len())
+        .filter(|&i| w.people[i].pro.is_some() && Why::from_u8(w.people[i].mood_why) == Why::Money)
+        .collect();
+    for i in sour {
+        if !pay_he_minds(w, i).is_some_and(|(apy, worth)| worth <= apy) {
+            continue;
+        }
+        let team = w.people[i].pro.as_ref().and_then(|c| c.team);
+        let minds_a_mate = !just_signed(w, i)
+            && team.is_some_and(|t| {
+                mates
+                    .entry(t)
+                    .or_insert_with(|| super::folk::mate_pay::room(w, super::folk::Team::Nfl(t)))
+                    .contains_key(&i)
+            });
+        if !minds_a_mate {
+            pay_settled(&mut w.people[i]);
+        }
+    }
+}
+
 /// Whether the rules priced a pro's deal and he may not negotiate yet
 /// (`pay_and_worth`): a rookie contract while the rules hold it shut
 /// (`pro::reopen`), the other scale deals until he has three seasons.
@@ -1373,7 +1455,7 @@ pub(crate) fn pro_mood(w: &mut World) {
             let c = p.pro.as_ref().unwrap();
             let role = club_role(w, t, i);
             roles.insert(i, role);
-            let (apy, worth) = pay_and_worth(w, i).unwrap_or((0.0, 0.0));
+            let (apy, worth) = pay_he_minds(w, i).unwrap_or((0.0, 0.0));
             // His own deal against his market, and what a teammate makes on
             // top of it: a man underpaid anywhere minds it more beside one
             // who just got his.
