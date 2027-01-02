@@ -965,6 +965,11 @@ impl Second {
         log.across(p.position).map(read).collect()
     }
 
+    /// How often he does each thing there.
+    pub fn uses(&self) -> &Uses {
+        &self.uses
+    }
+
     /// The skills he learns only there, and how much of each: the snaps he
     /// takes there, and his part of that room's practice.
     pub fn lessons(&self, own: Position) -> impl Iterator<Item = (Attr, Lesson)> + '_ {

@@ -23,6 +23,7 @@ use crate::open_learning::drilled;
 use crate::player::Player;
 use crate::positions::{POSITION_COUNT, Position, weight};
 use crate::same::Same;
+use crate::training::jobs::Uses;
 use std::sync::LazyLock;
 
 /// The points ahead at which a lesson lands half as well. Proposed, not
@@ -33,6 +34,14 @@ const REACH: f64 = 20.0;
 /// at 1 a man's body would never cost him anything, at 0 it would cost every
 /// star who outworked his.
 const OWN: f64 = 0.75;
+
+/// How many points further ahead of its parts a skill stands at a man who
+/// uses it 2.7 times as often as the usual one: 6 to 8 in college and the
+/// NFL before skills were linked (`link_check role`, two full worlds). What
+/// he does most is what he is best at, and that lead is his playstyle's
+/// (D17), not one over his body: without this the links took a fifth of what
+/// his own plays teach him. Proposed, not confirmed.
+const ROLE: f64 = 6.5;
 
 /// How much of a boy's way to what carries his Physicality he has behind him
 /// at his start: a strong boy has been the one who hits since he first
@@ -106,7 +115,7 @@ pub fn parts(pos: Position, a: Attr) -> &'static [(Attr, f64)] {
 pub fn word(p: &Player, age: u32, a: Attr) -> Option<(f64, Attr)> {
     p.learning.as_ref()?;
     let (pos, r) = (p.position, &p.attributes);
-    let lands = Carried::read(r, pos, f64::from(age)).lands(a);
+    let lands = Carried::read(r, pos, f64::from(age), &Uses::read(p)).lands(a);
     let drag = |&(part, w): &(Attr, f64)| w / r.get(part).max(10.0).same_powi(2);
     let weakest = parts(pos, a).iter().max_by(|x, y| drag(x).same_cmp(&drag(y)).then(y.0.cmp(&x.0)))?.0;
     ((lands - 1.0).abs() >= 0.15).then_some((lands, weakest))
@@ -120,14 +129,16 @@ impl Carried {
     /// Every lesson lands as the usual man's.
     pub const EVEN: Carried = Carried([1.0; ATTRIBUTE_COUNT]);
 
-    pub fn read(ratings: &Attributes, pos: Position, age: f64) -> Carried {
+    /// `uses` is how often he does each thing at that spot, his lead at what
+    /// he does most being his own (`ROLE`).
+    pub fn read(ratings: &Attributes, pos: Position, age: f64, uses: &Uses) -> Carried {
         let mut out = Carried::EVEN;
         if !counts() {
             return out;
         }
         let (mut sum, mut all) = (0.0, 0.0);
         for c in &CARRIERS[pos.index()] {
-            let ahead = c.ahead(ratings, age);
+            let ahead = c.ahead(ratings, age) - role(uses, c.skill);
             out.0[c.skill.index()] = ahead;
             let w = if drilled(c.skill) { weight(pos, c.skill) } else { 0.0 };
             sum += w * ahead;
@@ -148,6 +159,11 @@ impl Carried {
     }
 }
 
+/// What a skill's lead owes to how often he uses it.
+fn role(uses: &Uses, a: Attr) -> f64 {
+    ROLE * uses.times(a).clamp(0.25, 4.0).same_ln()
+}
+
 /// How far a skill is ahead of what carries it, beside the usual man.
 pub(crate) fn ahead(ratings: &Attributes, pos: Position, a: Attr, age: f64) -> f64 {
     let c = CARRIERS[pos.index()].iter().find(|c| c.skill == a).filter(|_| counts());
@@ -155,8 +171,8 @@ pub(crate) fn ahead(ratings: &Attributes, pos: Position, a: Attr, age: f64) -> f
 }
 
 /// What a hit or a lift makes of a man's Physicality beside the usual one's.
-pub(crate) fn hardens(ratings: &Attributes, pos: Position, age: f64) -> f64 {
-    lands(ahead(ratings, pos, Attr::Physicality, age))
+pub(crate) fn hardens(ratings: &Attributes, pos: Position, age: u32) -> f64 {
+    lands(ahead(ratings, pos, Attr::Physicality, f64::from(age)))
 }
 
 /// How a lesson lands on a skill this far ahead of what carries it: half at

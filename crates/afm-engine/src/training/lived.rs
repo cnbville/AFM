@@ -27,6 +27,7 @@ use super::instruction::Days;
 use super::jobs::{self, Uses};
 use crate::attributes::Attr;
 use crate::calendar::Date;
+use crate::carry::hardens;
 use crate::development::GrowthCtx;
 use crate::open_learning::everyday;
 use crate::player::{DevelopmentEvent, Level, Player};
@@ -175,7 +176,8 @@ pub(crate) fn week(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
     let own = if past.works_as_he_plays() { days.own } else { 1.0 };
     let year = [
         (Attr::Motor, did(Family::Conditioning) * (0.8 + 0.4 * a.led) * own),
-        (Attr::Physicality, LIFTING * did(Family::Strength) + hits),
+        // A hit and a lift make more of a strong man than of a weak one.
+        (Attr::Physicality, (LIFTING * did(Family::Strength) + hits) * hardens(&p.attributes, p.position, age)),
         (Attr::Competitiveness, part * fight),
         (Attr::Discipline, part * a.firm),
         (Attr::Toughness, PADS * did(Family::Contact) + GAMES * part * played / TYPICAL_SNAPS),
@@ -188,12 +190,6 @@ pub(crate) fn week(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
 
 fn moves(p: &mut Player, a: Attr, units: f64) {
     if units != 0.0 {
-        // A hit makes more of a strong man than of a weak one (`carry`).
-        let units = if a == Attr::Physicality && units > 0.0 {
-            units * crate::carry::hardens(&p.attributes, p.position, f64::from(p.train.age_now()))
-        } else {
-            units
-        };
         p.attributes.set(a, everyday(p.attributes.get(a), units, 0.0));
     }
 }
@@ -242,6 +238,7 @@ pub(crate) fn game(p: &mut Player, g: Played) {
     if !p.position.is_specialist() {
         let his = Uses::read(p).lesson(Attr::Physicality).games;
         let year = usual_year(Attr::Physicality, p.position) * asks * hits(level).1;
+        let year = year * hardens(&p.attributes, p.position, age);
         moves(p, Attr::Physicality, year * his * g.share / TYPICAL_SNAPS * settles(age));
     }
     moves(p, Attr::Discipline, f64::from(g.flags.min(3)) * learned(g.answer) * reaches(age));

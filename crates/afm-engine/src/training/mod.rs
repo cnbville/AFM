@@ -525,8 +525,9 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
     let played = p.learning.map(|_| crate::open_learning::everyday_year(p.position) * g.learning(p.train.age_now()));
     let uses = jobs::Uses::read(p);
     let learns = |a: Attr| crate::open_learning::ripens(a, p.train.age_now()) * g.snaps(a);
-    let carried = |pos| crate::carry::Carried::read(&p.attributes, pos, f64::from(p.train.age_now()));
-    let here = played.map(|_| carried(p.position));
+    let carried =
+        |pos, uses: &jobs::Uses| crate::carry::Carried::read(&p.attributes, pos, f64::from(p.train.age_now()), uses);
+    let here = played.map(|_| carried(p.position, &uses));
     for a in Attr::ALL {
         let lesson = played.filter(|_| crate::open_learning::taught_at(p.position, a));
         if lesson.is_none() && !deferred(p, a) {
@@ -557,7 +558,7 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
     }
     for there in &seconds {
         let year = crate::open_learning::everyday_year(there.pos) * g.learning(p.train.age_now());
-        let carried = carried(there.pos);
+        let carried = carried(there.pos, there.uses());
         for (a, lesson) in there.lessons(p.position) {
             let units = year
                 * carried.lands(a)

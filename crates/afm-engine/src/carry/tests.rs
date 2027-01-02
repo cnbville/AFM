@@ -94,10 +94,10 @@ fn a_lesson_always_lands() {
             assert!(!c.parts.is_empty() && c.parts.iter().all(|&(a, w)| a != c.skill && w > 0.0), "{pos:?}");
             let mut r = Attributes::filled(60.0);
             r.set(c.skill, 120.0);
-            let lands = Carried::read(&r, pos, 25.0).lands(c.skill);
+            let lands = Carried::read(&r, pos, 25.0, &Uses::default()).lands(c.skill);
             assert!(lands > 0.1 && lands < 1.0, "{pos:?} {:?} {lands}", c.skill);
             r.set(c.skill, 20.0);
-            assert!(Carried::read(&r, pos, 25.0).lands(c.skill) > 1.0, "{pos:?} {:?}", c.skill);
+            assert!(Carried::read(&r, pos, 25.0, &Uses::default()).lands(c.skill) > 1.0, "{pos:?} {:?}", c.skill);
         }
     }
 }

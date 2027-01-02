@@ -421,7 +421,7 @@ fn everyday_work(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
         job.learns(&mut p.attributes, days.worked[Family::Technique as usize]);
     }
     let uses = Uses::read(p);
-    let carried = Carried::read(&p.attributes, p.position, f64::from(age));
+    let carried = Carried::read(&p.attributes, p.position, f64::from(age), &uses);
     for a in Attr::ALL {
         skill_week((p.position, past), &mut p.attributes, a, uses.lesson(a), &carried, g, age, days, 0.0);
     }
@@ -434,7 +434,7 @@ fn everyday_work(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
 fn second_spots(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
     for there in Second::read(p) {
         let year = everyday_year(there.pos) * g.learning(age) * hours::pays(days.own, age, g.level);
-        let carried = Carried::read(&p.attributes, there.pos, f64::from(age));
+        let carried = Carried::read(&p.attributes, there.pos, f64::from(age), there.uses());
         for (a, lesson) in there.lessons(p.position) {
             let f = family_of(a) as usize;
             let units = year * ripens(a, age) * g.snaps(a) * days.worked[f] * lesson.practice * carried.lands(a);
@@ -487,7 +487,7 @@ pub(crate) fn usual_work(p: &mut Player, g: &GrowthCtx, age: u32, rest: &[f64; F
     let share = rest[lesson_family(p) as usize].clamp(0.0, 1.0);
     let year = crate::open_learning::FOCUS_YEAR * g.learning(age) * hours::pays(own, age, g.level) * share;
     let (now, uses) = (p.attributes, Uses::read(p));
-    let carried = Carried::read(&now, p.position, f64::from(age));
+    let carried = Carried::read(&now, p.position, f64::from(age), &uses);
     let mut give = |a: Attr, part: f64| p.attributes.set(a, everyday(now.get(a), year * part * carried.lands(a), 0.0));
     match plan {
         Some(plan) => {
@@ -605,7 +605,7 @@ pub(crate) fn apply(
     let usual = if instruction.staff { usual_drill(g.level, p.position) } else { 1.0 };
     let fresh = fresh_pay(g.level) / usual;
     let verified = &evidence[..count];
-    let carried = &Carried::read(&p.attributes, p.position, f64::from(age));
+    let carried = &Carried::read(&p.attributes, p.position, f64::from(age), &Uses::read(p));
     let lesson = FocusWeek { monday, covered_share: passed, learning, fresh, first, second, verified, carried };
     if let Some((m, missed_field_skill)) = makeup.and_then(|m| Some((m, m.missed?))) {
         let window =

@@ -329,7 +329,7 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
     // His lessons land by what he brings to them halfway there (`carry`).
     let mut half = p.attributes;
     Attr::ALL.into_iter().for_each(|key| half.set(key, 0.5 * (half.get(key) + out.get(key))));
-    let carried = Carried::read(&half, p.position, 0.5 * f64::from(age + age.max(PRIME)));
+    let carried = Carried::read(&half, p.position, 0.5 * f64::from(age + age.max(PRIME)), &uses);
     for (key, from, work, more, time) in ahead_of_him {
         out.set(key, everyday(from, work * carried.lands(key) + more, time).min(RATING_BOUND));
     }
