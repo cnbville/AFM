@@ -68,6 +68,41 @@ pub enum At {
     Side(bool),
 }
 
+/// One thing the abilities did, for your page's log.
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Entry {
+    pub day: Date,
+    pub did: Did,
+    /// The man it is about; 0 for an upgrade.
+    pub id: u32,
+    /// The school (or club) he had said yes to, when he turned from one.
+    #[serde(default)]
+    pub from: Option<u16>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Did {
+    /// He called you himself.
+    Called,
+    /// A man you won is bringing him.
+    Mate,
+    /// He gave you his word (or agreed with you) after a yes elsewhere.
+    Turned,
+    /// First Call's man signed with you.
+    Came,
+    /// You won him from another yes and he signed.
+    Won,
+    /// He became an all-conference player or a Pro Bowler.
+    Star,
+    /// A star asked to be traded to you.
+    Asked,
+    /// He said yes on the spot.
+    Spot,
+    /// An ability got better: which one (0 First Call, 1 Not Signed Yet) and
+    /// to which step.
+    Better(u8, u8),
+}
+
 /// What the two abilities have won you.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -91,6 +126,9 @@ pub struct Hunter {
     pub star: Option<(i32, u32)>,
     /// The upgrades you have been told about.
     pub told: [u8; 2],
+    /// What happened, oldest first. A career from before the log starts it
+    /// empty.
+    pub log: Vec<Entry>,
 }
 
 impl Hunter {
@@ -158,6 +196,14 @@ fn seat(w: &World) -> Option<(Seat, Role, &Hunter)> {
 
 fn hunter(w: &mut World) -> Option<&mut Hunter> {
     w.career.as_mut().map(|c| &mut c.you.path.hunter)
+}
+
+/// Writes a line in the log.
+fn note(w: &mut World, did: Did, id: u32, from: Option<u16>) {
+    let day = w.today;
+    if let Some(h) = hunter(w) {
+        h.log.push(Entry { day, did, id, from });
+    }
 }
 
 /// The men your job is about: everybody for a head coach, your own side or
@@ -320,12 +366,14 @@ pub(crate) fn offer_lean(w: &World, i: usize, t: usize) -> f64 {
 
 // ---- Not Signed Yet ----------------------------------------------------------------------------
 
-fn shaken(h: &Hunter, college: bool, team: usize, pos: Position, since: Date) -> Option<&Shake> {
+/// What went wrong at a team after the day a man said yes to it. The day
+/// itself doesn't count: his own yes is a new man at his position.
+pub(crate) fn shaken(h: &Hunter, college: bool, team: usize, pos: Position, since: Date) -> Option<&Shake> {
     let g = Group::of(pos);
     h.shakes.iter().rev().find(|s| {
         s.college == college
             && s.team as usize == team
-            && s.day >= since
+            && s.day > since
             && match s.at {
                 None => true,
                 Some(At::Spot(x)) => x == pos,
@@ -398,6 +446,9 @@ pub(crate) fn committed(w: &mut World, i: usize, j: usize, was: Option<usize>) {
     let pos = w.people[i].player.position;
     shake(w, true, j, Some(At::Spot(pos)));
     let yours = program(w) == Some(j);
+    if yours && let Some(q) = was.filter(|&q| q != j) {
+        note(w, Did::Turned, id, Some(q as u16));
+    }
     if let Some(h) = hunter(w) {
         if yours && was.is_some_and(|q| q != j) {
             h.turned.push(id);
@@ -435,6 +486,10 @@ pub(crate) fn signed(w: &mut World, i: usize, t: usize) {
 pub(crate) fn turned(w: &mut World, i: usize, t: usize) {
     let id = w.people[i].player.id;
     let yours = club(w) == Some(t);
+    if yours {
+        let from = w.market.pending.iter().find(|x| x.person == i && x.offer.team != t).map(|x| x.offer.team as u16);
+        note(w, Did::Turned, id, from);
+    }
     let Some(h) = hunter(w) else { return };
     h.turned.retain(|&x| x != id);
     if yours {
@@ -473,6 +528,12 @@ fn joined(w: &mut World, i: usize) {
         h.won.push((id, big));
     }
     h.turned.retain(|&x| x != id);
+    if first {
+        note(w, Did::Came, id, None);
+    }
+    if turned {
+        note(w, Did::Won, id, None);
+    }
 }
 
 // ---- Every Monday ------------------------------------------------------------------------------
@@ -529,9 +590,11 @@ fn stars(w: &mut World) {
         })
         .map(|(k, _)| k)
         .collect();
+    let day = w.today;
     if let Some(h) = hunter(w) {
         for k in made {
             h.came[k].made = true;
+            h.log.push(Entry { day, did: Did::Star, id: h.came[k].id, from: None });
         }
     }
 }
@@ -564,6 +627,7 @@ fn upgrades(w: &mut World, d: Date) {
         m.body = vec![format!("You earned it: {}", lower_first(earned)), format!("From today: {}", lower_first(what))];
         m.date = d;
         crate::world::storylines::credit::send(w, m);
+        note(w, Did::Better(k as u8, now[k]), 0, None);
     }
     if let Some(h) = hunter(w) {
         h.told = now;
@@ -648,6 +712,9 @@ fn callers(w: &mut World, j: usize, d: Date) {
     } else {
         "They didn't wait for us to call. They want to play for you:"
     };
+    for &id in &ids {
+        note(w, Did::Called, id, None);
+    }
     send(w, d, "calls", subject, open, lines, ids);
 }
 
@@ -711,6 +778,9 @@ fn callers_pro(w: &mut World, d: Date) {
         1 => "A starter wants to play for you".to_string(),
         _ => format!("{n} starters want to play for you"),
     };
+    for &id in &ids {
+        note(w, Did::Called, id, None);
+    }
     send(w, d, "calls", subject, "Their agents called you first. They want to play for you:", lines, ids);
 }
 
@@ -753,6 +823,7 @@ fn brings(w: &mut World, i: usize, j: usize) {
     if let Some(h) = hunter(w) {
         h.mates.push((mate, id));
     }
+    note(w, Did::Mate, mate, None);
     let d = w.today;
     send(w, d, &format!("mate{mate}"), "He's bringing a teammate".into(), &line, Vec::new(), vec![mate]);
 }
@@ -785,6 +856,7 @@ fn star_asks(w: &mut World, t: usize, d: Date) {
     if let Some(h) = hunter(w) {
         h.star = Some((year, id));
     }
+    note(w, Did::Asked, id, None);
     let line = format!(
         "{} ({}) asked the {} to trade him to you. They will listen to your offer, and he goes nowhere else.",
         crate::world::folk::player_link(w, i),
@@ -839,6 +911,9 @@ pub fn on_the_spot(w: &mut World, id: u32) -> Result<String, String> {
         && let Some(h) = hunter(w)
     {
         h.spot = before;
+    }
+    if said.is_ok() {
+        note(w, Did::Spot, id, None);
     }
     said
 }
@@ -901,6 +976,134 @@ pub fn words(w: &World, i: usize) -> Vec<String> {
         }
         _ => {}
     }
+    out
+}
+
+// ---- At work now -------------------------------------------------------------------------------
+
+/// A man the abilities have a hand in today, for your page.
+#[derive(Clone, Debug)]
+pub struct Live {
+    pub i: usize,
+    /// 0 for a pro.
+    pub stars: u8,
+    /// He is on your file: you offered him, or he called, or a man of yours
+    /// is bringing him.
+    pub yours: bool,
+    /// Why he listens (Not Signed Yet only).
+    pub why: Option<&'static str>,
+}
+
+/// What the abilities are doing today.
+#[derive(Clone, Debug, Default)]
+pub struct Working {
+    /// First Call's players you have a hand on: offered, committed to you,
+    /// called you or brought by a teammate.
+    pub first: Vec<Live>,
+    /// How many free players First Call reaches today.
+    pub reach: usize,
+    /// Of `first`, those who have given you their word and not signed: each
+    /// counts toward the first upgrade when he signs.
+    pub to_count: usize,
+    /// Said yes elsewhere and listen to you.
+    pub listen: Vec<Live>,
+    /// Said yes elsewhere and don't listen yet (First Call reaches them).
+    pub waiting: usize,
+    /// You turned them and they haven't signed.
+    pub turned: Vec<Live>,
+}
+
+/// Why a man who said yes to `q` listens to you.
+fn why_listens(h: &Hunter, college: bool, q: usize, pos: Position, since: Date) -> &'static str {
+    match shaken(h, college, q, pos, since).map(|s| s.at) {
+        Some(None) => "The head coach left",
+        Some(Some(At::Spot(_))) => "Another man at his position since",
+        Some(Some(At::Room(_))) => "His position coach left",
+        Some(Some(At::Side(_))) => "His coordinator left",
+        None => "He hasn't signed",
+    }
+}
+
+/// What the two abilities are doing today; empty without a Headhunter's job
+/// in college or the NFL.
+pub fn working(w: &World) -> Working {
+    let mut out = Working::default();
+    let Some((at, role, h)) = seat(w) else { return out };
+    let called = |id: u32| h.called.binary_search(&id).is_ok() || h.mates.iter().any(|m| m.0 == id);
+    match at {
+        Seat::College(j) => {
+            let next = recruiting::next_class(w);
+            for (i, p) in w.people.iter().enumerate() {
+                let hs = p.stage == Stage::HighSchool && (next..next + 2).contains(&p.class_of);
+                let portal = p.stage != Stage::HighSchool && p.cal.portal.is_some();
+                if !(hs || portal) || p.cal.signed.is_some() || p.college == Some(j) {
+                    continue;
+                }
+                let id = p.player.id;
+                let reached = reaches(w, h, role, j, p);
+                let yours = called(id) || p.cal.offers.contains(&j) || p.cal.commit.is_some_and(|c| c.0 == j);
+                let there = p.cal.commit.filter(|c| c.0 != j);
+                let row = |why| Live { i, stars: recruiting::recruiting_stars(p), yours, why };
+                if reached && p.cal.commit.is_none() {
+                    out.reach += 1;
+                }
+                if reached && yours && there.is_none() {
+                    out.first.push(row(None));
+                    if p.cal.commit.is_some() {
+                        out.to_count += 1;
+                    }
+                }
+                if h.turned.contains(&id) && p.cal.commit.is_some_and(|c| c.0 == j) {
+                    out.turned.push(row(None));
+                }
+                if let Some(c) = there {
+                    if listens_there(h, role, p, j) && (reached || yours) {
+                        out.listen.push(row(Some(why_listens(h, true, c.0, p.player.position, c.1))));
+                    } else if reached || (yours && mine(role, p.player.position)) {
+                        out.waiting += 1;
+                    }
+                }
+            }
+        }
+        Seat::Nfl(t) => {
+            for (i, p) in w.people.iter().enumerate() {
+                if p.stage != Stage::Pro {
+                    continue;
+                }
+                let id = p.player.id;
+                let row = |why| Live { i, stars: 0, yours: called(id), why };
+                let team = p.pro.as_ref().and_then(|c| c.team);
+                if team != Some(t)
+                    && p.pro.as_ref().is_some_and(|c| c.teams.last() != Some(&t))
+                    && reaches_pro(w, h, role, p)
+                    && crate::world::front_office::nfl::negotiable(w, i)
+                        == Some(crate::world::front_office::nfl::TalkKind::FreeAgent)
+                {
+                    out.reach += 1;
+                    out.first.push(row(None));
+                }
+                if h.turned.contains(&id) && team != Some(t) {
+                    out.turned.push(row(None));
+                }
+            }
+            for x in w.market.pending.iter().filter(|x| x.offer.team != t) {
+                let p = &w.people[x.person];
+                if !mine(role, p.player.position) {
+                    continue;
+                }
+                if sways(w, x.person, t, 1.0) > 0.0 {
+                    let why = why_listens(h, false, x.offer.team, p.player.position, w.today.add(-14));
+                    out.listen.push(Live { i: x.person, stars: 0, yours: called(p.player.id), why: Some(why) });
+                } else {
+                    out.waiting += 1;
+                }
+            }
+        }
+    }
+    let key = |a: &Live| (!a.yours, std::cmp::Reverse(a.stars), a.i);
+    out.first.sort_by_key(key);
+    out.listen.sort_by_key(key);
+    out.turned.sort_by_key(key);
     out
 }
 

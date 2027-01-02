@@ -1,8 +1,8 @@
 // Coach development (docs/design/coach-system-visualization-decisions.md),
 // a tab of Your career (hosts.js): your ten attributes as one shape on the
 // left, the one you picked on the right with the work that makes you
-// better at it and what that work changes, and your archetype's two
-// abilities under them. No overall score: the shape is you. The numbers
+// better at it and what that work changes, and the way to your archetype's
+// page under them. No overall score: the shape is you. The numbers
 // and the rules are the engine's (`coach_dev`, `world::ten`).
 //
 // Gold is for the attribute you picked, today's shape and the one button
@@ -123,32 +123,12 @@ function cdPanel(x, a, K) {
     <button type="button" class="st-btn small glass cd-other" data-act="cdchart">Choose another attribute</button></section>`;
 }
 
-// An ability: what it does today, and what makes it better.
-function cdGift(g, level) {
-  const nfl = level === "nfl";
-  const steps = g.steps.map((s, i) => {
-    const have = i <= g.up, next = i === g.up + 1;
-    const how = nfl ? s.earn_nfl : s.earn_college;
-    const bar = next && g.next ? `<span class="cd-prog"><i style="width:${Math.min(100, (g.next.have / g.next.of) * 100).toFixed(0)}%"></i></span><small>${g.next.have} of ${g.next.of}</small>` : "";
-    return `<div class="cd-gs${have ? " have" : next ? " next" : ""}"><small>${i === 0 ? "From day one" : have ? "Earned" : "Next"}</small><p>${esc(nfl ? s.nfl : s.college)}</p>${i && !have ? `<p class="cd-how">${esc(how)}</p>` : ""}${bar ? `<div class="cd-pr">${bar}</div>` : ""}</div>`;
-  }).join("");
-  const men = g.men.length
-    ? `<div class="cd-men"><small>Who it won you</small>${g.men.map((m) => `<span>${playerLink(m.id, m.name)} <small>${esc(m.pos)}${m.star ? " · star" : ""}</small></span>`).join("")}</div>`
-    : "";
-  return `<article class="cd-gift"><h3>${esc(g.name)}</h3><p>${esc(g.line)}</p><div class="cd-gss">${steps}</div>${men}</article>`;
-}
-
+// Your archetype has its own page (headhunter.js); here, the way to it.
 function cdArchetype(x) {
   const a = x.archetype;
-  if (!a) {
-    const rows = x.choices.map((c) => `<article class="cd-gift cd-pick"><span class="cd-kick">Archetype</span><h3>${esc(c.name)}</h3><p>${esc(c.line)}</p>
-      <div class="cd-gss two">${c.gifts.map((g) => `<div class="cd-gs have"><small>${esc(g.name)}</small><p>${esc(g.line)}</p></div>`).join("")}</div>
-      <button type="button" class="st-btn cd-go" data-act="cdarch" data-k="${c.key}" data-name="${esc(c.name)}">Become a ${esc(c.name)}</button></article>`).join("");
-    return `<section class="panel cd-arch"><h2>Pick your archetype <small>once, for this career</small></h2><p class="cd-lede">An archetype has two abilities no other coach can learn. Your ten attributes stay as they are. More archetypes come later.</p>${rows}</section>`;
-  }
-  return `<section class="panel cd-arch"><h2>${esc(a.name)} <small>your archetype</small></h2><p class="cd-lede">${esc(a.line)}</p>
-    ${a.waits ? `<p class="cd-waits">${esc(a.waits)}</p>` : ""}${a.spot ? `<p class="cd-lede">Your yes on the spot this season: ${playerLink(a.spot.id, a.spot.name)}.</p>` : ""}
-    <div class="cd-gifts">${a.gifts.map((g) => cdGift(g, x.level)).join("")}</div></section>`;
+  const line = a ? `${esc(a.line)}` : "An archetype has two abilities no other coach can learn. You can pick one once in this career.";
+  return `<section class="panel cd-arch"><h2>${a ? `${esc(a.name)} <small>your archetype</small>` : "Your archetype <small>not picked yet</small>"}</h2><p class="cd-lede">${line}</p>
+    <p class="cd-lede">${linkTo("archetype", {}, a ? `What it is doing now ›` : "Pick your archetype ›", "link")}</p></section>`;
 }
 
 function cdWeek(x) {
@@ -242,5 +222,5 @@ Object.assign(CORE_MORE, {
 function cdOnHim(h, id) {
   if (!h) return "";
   const spot = h.spot ? `<div class="cd-spot"><button class="st-btn small primary" data-act="cdspot" data-id="${id}" title="Once a season a man says yes to you on the spot">Get his yes today</button></div>` : "";
-  return `<div class="cd-him"><div class="cd-him-h"><span class="st-label">Your archetype</span>${linkTo("coachdev", {}, esc(h.name || "Coach development"))}</div>${h.lines.map((l) => `<p>${esc(l)}</p>`).join("")}${spot}</div>`;
+  return `<div class="cd-him"><div class="cd-him-h"><span class="st-label">Your archetype</span>${linkTo("archetype", {}, esc(h.name || "Your archetype"))}</div>${h.lines.map((l) => `<p>${esc(l)}</p>`).join("")}${spot}</div>`;
 }

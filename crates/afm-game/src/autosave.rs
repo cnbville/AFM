@@ -1,5 +1,5 @@
-//! Autosave (Cain, 2026-11-14): a quick save every 10 minutes of play that
-//! never stops the screen.
+//! Autosave (Cain, 2026-11-14): a quick save once an hour of play that
+//! never stops the screen (Cain, 2027-01-02: every 10 minutes before).
 //!
 //! A save takes seconds on a full world, and the game cannot copy the world
 //! to write it on the side (a copy is 3 to 4 GB, which an 8 GB Mac does not
@@ -52,7 +52,7 @@
 //!   the system, crashed) is read from its status (`ended`).
 //!
 //! The screens call `autosave_tick` about every 30 seconds while a career is
-//! open; the game decides whether 10 minutes have passed. Macs and Linux
+//! open; the game decides whether an hour has passed. Macs and Linux
 //! only (`fork`); elsewhere the tick answers `off`.
 
 use std::path::{Path, PathBuf};
@@ -71,7 +71,7 @@ use serde_json::{Value, json};
 use crate::{Game, Reply, lane_faces, papers, setup, tallies, world_log};
 
 /// How long a career plays between autosaves.
-pub const EVERY: Duration = Duration::from_secs(600);
+pub const EVERY: Duration = Duration::from_secs(60 * 60);
 /// A save that takes longer than this is ended (a child stuck in a lock).
 const STUCK: Duration = Duration::from_secs(20 * 60);
 /// The longest a command that plays days waits for an autosave before it
@@ -265,7 +265,7 @@ impl Autosave {
     /// Waits until a running autosave is written, so the days that follow
     /// never change pages the child still shares (module notes). One that
     /// takes longer than `WAIT` is ended, its old file kept, and the next
-    /// one comes after the usual 10 minutes. Answers how long it waited.
+    /// one comes after the usual hour. Answers how long it waited.
     pub fn finish_first(&mut self) -> Duration {
         let t = Instant::now();
         while let Phase::Saving { partial, .. } = self.phase() {
