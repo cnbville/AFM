@@ -44,8 +44,8 @@ function cameLine(p) {
 playerTab("Moves", {
   show: (p) => !!(p.journey && p.journey.moves.length),
   draw: (p) => {
-    const row = (m) => `<div class="mv"><div class="mv-when">${esc(m.when || "")}</div><div class="mv-body"><div class="mv-head">${teamChip(m.team, 20)}<b>${esc(m.how)}</b>${m.from ? `<span class="muted">${cameFrom(m) ? "from" : "after"}</span>${teamChip(m.from, 18)}` : ""}</div>${m.words ? `<div class="mv-words">${esc(m.words)}</div>` : ""}${m.trade ? tradeCard(m.trade, false) : ""}</div></div>`;
-    return `<div class="panel"><h2>How he got here <small>newest first</small></h2><div class="mvs">${p.journey.moves.map(row).join("")}</div></div>`;
+    const row = (m) => `<div class="trc-move"><div class="trc-move-when">${esc(m.when || "")}</div><div class="trc-move-body"><div class="trc-move-head">${teamChip(m.team, 20)}<b>${esc(m.how)}</b>${m.from ? `<span class="muted">${cameFrom(m) ? "from" : "after"}</span>${teamChip(m.from, 18)}` : ""}</div>${m.words ? `<div class="trc-move-words">${esc(m.words)}</div>` : ""}${m.trade ? tradeCard(m.trade, false) : ""}</div></div>`;
+    return `<div class="panel"><h2>How he got here <small>newest first</small></h2><div class="trc-moves">${p.journey.moves.map(row).join("")}</div></div>`;
   },
 });
 

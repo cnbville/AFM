@@ -472,7 +472,7 @@ pub fn moves(w: &World, i: usize) -> Vec<Move> {
                 note = n + 1;
                 if m.how == How::Unknown {
                     m.how = how;
-                    m.words = Some(s.clone()).filter(|_| how != How::Founding);
+                    m.words = (how != How::Founding).then(|| s.clone());
                 }
             }
         }
