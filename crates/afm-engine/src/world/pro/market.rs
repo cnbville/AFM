@@ -1799,7 +1799,7 @@ pub(crate) fn sign_offer(w: &mut World, i: usize, o: &Offer, d: Date, kind: mone
         c.promise = Some((t, year));
     }
     if new {
-        c.teams.push(t);
+        c.arrive(t, d);
     }
     if !matches!(kind, money::Kind::Franchise | money::Kind::Transition | money::Kind::Tender) {
         crate::world::people::pay_settled(p);
@@ -4020,7 +4020,7 @@ fn future_deal(w: &mut World, i: usize, t: usize, year: i32, d: Date) {
     c.status = Status::Roster;
     c.contract = Some(deal);
     if new {
-        c.teams.push(t);
+        c.arrive(t, d);
         c.new_team = true;
         w.clubs[t].roster.push(i);
     }
@@ -4153,7 +4153,7 @@ pub(crate) fn claims(w: &mut World, d: Date) {
         let c = p.pro.as_mut().unwrap();
         c.team = Some(t);
         c.status = Status::Roster;
-        c.teams.push(t);
+        c.arrive(t, d);
         c.new_team = true;
         c.weeks_unsigned = 0;
         if let Some(k) = c.contract.as_mut() {

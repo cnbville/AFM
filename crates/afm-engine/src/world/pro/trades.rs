@@ -60,6 +60,14 @@ pub struct Trade {
     /// league year (`handshake`).
     #[serde(default)]
     pub agreed: Option<Date>,
+    /// The seller's picks to the buyer besides `change`. `player` always
+    /// goes from seller to buyer, `picks` from buyer to seller.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub got: Vec<(i32, u32, usize)>,
+    /// Every other man in the trade and the club he went to. A record from
+    /// before 2027-01-02 lists none (`journey` reads them off its text).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub men: Vec<(u32, usize)>,
 }
 
 /// Who owns each pick and which compensatory picks exist.
@@ -78,6 +86,11 @@ pub struct PickBook {
     /// league office: (draft year, round, original team).
     #[serde(default)]
     pub forfeited: Vec<(i32, u32, usize)>,
+    /// Each draft's board as it opened: (draft year, every slot's round and
+    /// original club, by pick), so a traded pick can be followed to the man
+    /// taken with it. Drafts held before 2027-01-02 have none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub order: Vec<(i32, Vec<(u8, u8)>)>,
 }
 
 /// Who owns a forfeited pick: nobody, so nobody can trade it, spend it or
@@ -85,6 +98,26 @@ pub struct PickBook {
 pub const NOBODY: usize = usize::MAX;
 
 impl PickBook {
+    /// Keeps a draft's slots as it opens.
+    pub(crate) fn set_order(&mut self, year: i32, slots: Vec<(u8, u8)>) {
+        self.order.retain(|o| o.0 != year);
+        self.order.push((year, slots));
+    }
+
+    /// The pick number of `orig`'s slot in a round of a draft on record.
+    pub(crate) fn number(&self, year: i32, round: u32, orig: usize) -> Option<u32> {
+        let slots = &self.order.iter().find(|o| o.0 == year)?.1;
+        let k = slots.iter().position(|&(r, o)| u32::from(r) == round && usize::from(o) == orig)?;
+        Some(k as u32 + 1)
+    }
+
+    /// The (round, original club) of pick `pick` of a draft on record.
+    pub(crate) fn slot(&self, year: i32, pick: u32) -> Option<(u32, usize)> {
+        let slots = &self.order.iter().find(|o| o.0 == year)?.1;
+        let s = slots.get((pick as usize).checked_sub(1)?)?;
+        Some((u32::from(s.0), usize::from(s.1)))
+    }
+
     /// The club that holds a pick, `NOBODY` once it is forfeited.
     pub fn owner_of(&self, year: i32, round: u32, orig: usize) -> usize {
         if self.forfeited.contains(&(year, round, orig)) {
@@ -116,7 +149,7 @@ pub(crate) fn restore_pick(w: &mut World, team: usize, year: i32, round: u32) ->
 }
 
 /// Hands over a pick (an offer sheet's compensation, a trade).
-pub(crate) fn give_pick(w: &mut World, from: usize, to: usize, year: i32, round: u32) {
+pub(crate) fn give_pick(w: &mut World, from: usize, to: usize, year: i32, round: u32) -> Option<usize> {
     // The giver's own pick in that round if he still has it, else one he
     // holds from another team.
     let teams = w.nfl.len();
@@ -128,20 +161,25 @@ pub(crate) fn give_pick(w: &mut World, from: usize, to: usize, year: i32, round:
     if let Some(o) = orig {
         w.market.picks.owner.insert((year, round, o), to);
     }
+    orig
 }
 
 /// The draft board with owners: each (original team, round) slot handed to
 /// the pick's owner, and this year's compensatory picks in place of the
 /// keyed ones once free agency has awarded any.
-pub(crate) fn board_owners(w: &World, year: i32, board: &mut Vec<(usize, u32)>, base: &[usize]) {
+/// Returns each slot's original club, in the board's order.
+pub(crate) fn board_owners(w: &World, year: i32, board: &mut Vec<(usize, u32)>, base: &[usize]) -> Vec<usize> {
+    let mut origs: Vec<usize> = board.iter().map(|s| s.0).collect();
     let comp: Vec<&CompPick> = w.market.picks.comp.iter().filter(|c| c.year == year).collect();
     if !comp.is_empty() {
         let mut full: Vec<(usize, u32)> = Vec::new();
+        let mut first: Vec<usize> = Vec::new();
         let rounds = super::super::franchise::draft_rounds(year);
         let new = super::super::franchise::first_draft_in(w, year);
         for round in 1..=rounds {
             for t in super::super::franchise::round_order(year, round, base, &new) {
                 full.push((t, round));
+                first.push(t);
             }
             let mut extra: Vec<&&CompPick> = comp.iter().filter(|c| c.round == round).collect();
             extra.sort_by(|a, b| {
@@ -149,20 +187,30 @@ pub(crate) fn board_owners(w: &World, year: i32, board: &mut Vec<(usize, u32)>, 
             });
             for c in extra {
                 full.push((c.owner, round | COMP));
+                first.push(c.team);
             }
         }
         let scale = w.options.scale;
-        *board = if scale >= 1.0 {
-            full
+        let keep: Vec<usize> = if scale >= 1.0 {
+            (0..full.len()).collect()
         } else {
             let n = ((full.len() as f64 * scale).round() as usize).max(1);
-            (0..n).map(|i| full[((i as f64 / scale) as usize).min(full.len() - 1)]).collect()
+            (0..n).map(|i| ((i as f64 / scale) as usize).min(full.len() - 1)).collect()
         };
+        *board = keep.iter().map(|&k| full[k]).collect();
+        origs = keep.iter().map(|&k| first[k]).collect();
     }
     // A forfeited pick is gone from the board.
     let lost: Vec<(u32, usize)> = w.market.picks.forfeited.iter().filter(|f| f.0 == year).map(|f| (f.1, f.2)).collect();
     if !lost.is_empty() {
-        board.retain(|s| s.1 & COMP != 0 || !lost.contains(&(s.1, s.0)));
+        let stays = |s: &(usize, u32)| s.1 & COMP != 0 || !lost.contains(&(s.1, s.0));
+        let mut k = 0;
+        origs.retain(|_| {
+            let keep = stays(&board[k]);
+            k += 1;
+            keep
+        });
+        board.retain(stays);
     }
     for slot in board.iter_mut() {
         if slot.1 & COMP != 0 {
@@ -171,6 +219,7 @@ pub(crate) fn board_owners(w: &World, year: i32, board: &mut Vec<(usize, u32)>, 
         }
         slot.0 = w.market.picks.owner_of(year, slot.1, slot.0);
     }
+    origs
 }
 
 /// Marks a compensatory slot while the board is built (owners are already set).
@@ -1450,7 +1499,9 @@ pub(crate) fn execute(
     }
     let player = w.people[i].player.id;
     let change = pk.change.map(|p| (p.year, p.round, p.orig));
-    w.market.picks.trades.push(Trade { date: d, buyer, seller, player, picks, change, text, agreed: None });
+    let men = back.iter().map(|&j| (w.people[j].player.id, seller)).collect();
+    let got = Vec::new();
+    w.market.picks.trades.push(Trade { date: d, buyer, seller, player, picks, change, text, agreed: None, got, men });
 }
 
 /// A shopping effort that leaks (topic 6 question 4): the player hears it;

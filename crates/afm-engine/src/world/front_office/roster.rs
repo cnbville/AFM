@@ -211,6 +211,7 @@ pub fn sign_to_squad(w: &mut World, id: u32) -> Result<String, String> {
     let mut deal = money::build(t, money::Kind::PracticeSquad, year, &terms);
     pro::pay::in_season(w, &mut deal, d);
     let name = pro::possessive(w.nfl[t].name);
+    let today = w.today;
     let p = &mut w.people[i];
     let c = p.pro.as_mut().unwrap();
     c.team = Some(t);
@@ -219,7 +220,7 @@ pub fn sign_to_squad(w: &mut World, id: u32) -> Result<String, String> {
     c.ps_seasons += 1;
     c.weeks_unsigned = 0;
     if c.teams.last() != Some(&t) {
-        c.teams.push(t);
+        c.arrive(t, today);
         c.new_team = true;
     }
     let age = p.row_age();

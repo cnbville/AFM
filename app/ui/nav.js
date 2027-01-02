@@ -248,6 +248,7 @@ const NAV_SCREENS = [
   { go: "contracts", help: "contracts", page: true },
   { go: "fo_talk", help: "contracts", page: true },
   { go: "fo_finder", help: "moves", page: true },
+  { go: "tradelog", help: "moves", page: true, label: "Trade history", find: true, out: true, also: ["Trades made", "Who traded"] },
   { go: "scout", help: "scouting", page: true },
   { go: "prospect", help: "scouting", page: true },
   { go: "people_scene", help: "talks", page: true },

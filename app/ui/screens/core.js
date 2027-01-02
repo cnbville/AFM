@@ -2423,7 +2423,7 @@ const PLAYER_TAB_GROUPS = [
   ["Development", ["Development"]],
   ["Stats", ["Stats", "Data", "Trends", "Passing"]],
   ["Contracts & Finances", ["Contract", "Financials", "Career earnings"]],
-  ["Career", ["Career", "School", "Recruiting", "Story"]],
+  ["Career", ["Career", "Moves", "School", "Recruiting", "Story"]],
   ["Personal", ["People", "History with you", "Notes"]],
   ["Editor", ["Editor"]],
 ];
@@ -2717,7 +2717,7 @@ screens.player = async (a) => {
     <div class="phero-in">${face({ ...p, colors: c }, 132)}<div class="copy">
       <div class="st-label"><span class="pos" title="${esc(posHist || p.pos)}">${esc(p.pos)}</span> · ${clsOf(p)} · ${p.team ? logoIn(p.team) + teamA(p.team) : esc(p.where)}</div>
       <h1>${esc(p.name)}${p.nick ? ` <span class="pnick" title="The name he goes by">“${esc(p.nick)}”</span>` : ""}</h1>
-      <div class="meta"><span>Age <b>${p.age}</b></span>${p.pro && p.pro.finance && typeof ctrEntry === "function" ? `<button type="button" class="phero-entry" data-act="tab" data-key="ptab" data-t="Contract" data-v="tab" title="Open his contract and pay">${esc(ctrEntry(p.pro.finance))}</button>` : ""}<span${p.truth ? ' class="truth-hide"' : ""}><b>${esc(p.ht)}</b>, <b>${p.wt}</b> lb</span>${truthSize(p)}<span>${esc(p.home)}</span>${p.high_school ? `<span>${p.high_school_id != null ? `<a class="link team" data-go="team" data-kind="hs" data-id="${p.high_school_id}">${esc(hsName(p.high_school))}</a>` : esc(hsName(p.high_school))}</span>` : ""}${p.national ? `<span>${esc(p.national)} <span class="muted">U Sports, Canada</span></span>` : ""}${p.stars ? `<span>${stars(p.stars)}</span>` : ""}${p.status ? `<span class="st-pill live">${esc(p.status)}</span>` : ""}${lr}</div>${p.ended ? `<div class="pjoin">${rich(p.ended)}</div>` : ""}${joinLine(p.joining)}${pmvNote(p.planned_cut)}${myRate(p)}
+      <div class="meta"><span>Age <b>${p.age}</b></span>${p.pro && p.pro.finance && typeof ctrEntry === "function" ? `<button type="button" class="phero-entry" data-act="tab" data-key="ptab" data-t="Contract" data-v="tab" title="Open his contract and pay">${esc(ctrEntry(p.pro.finance))}</button>` : ""}<span${p.truth ? ' class="truth-hide"' : ""}><b>${esc(p.ht)}</b>, <b>${p.wt}</b> lb</span>${truthSize(p)}<span>${esc(p.home)}</span>${p.high_school ? `<span>${p.high_school_id != null ? `<a class="link team" data-go="team" data-kind="hs" data-id="${p.high_school_id}">${esc(hsName(p.high_school))}</a>` : esc(hsName(p.high_school))}</span>` : ""}${p.national ? `<span>${esc(p.national)} <span class="muted">U Sports, Canada</span></span>` : ""}${p.stars ? `<span>${stars(p.stars)}</span>` : ""}${p.status ? `<span class="st-pill live">${esc(p.status)}</span>` : ""}${lr}</div>${p.ended ? `<div class="pjoin">${rich(p.ended)}</div>` : ""}${joinLine(p.joining)}${cameLine(p)}${pmvNote(p.planned_cut)}${myRate(p)}
       <div class="st-actions">${heroMoves(p, listBtn)}${l7Stake(p)}${typeof l11Hunt === "function" ? l11Hunt(p) : ""}${truthToggle()}</div></div>${typeof pwvLowCard === "function" ? pwvLowCard(p, low, groups) : ""}</div></div>
     <div class="pad" data-hpos="${esc(p.pos)}">${gotoFor("player", a, p)}${playerTabBar(groups, tab)}<div class="tabbody">${body}</div></div>`;
 };
@@ -3152,7 +3152,7 @@ screens.team = async (a) => {
 // The team's own screens are Go to chips, not hero buttons (topic 17 rule 7).
 GOTO.team = (a, t) => {
   const ta = t.ref ? { kind: t.ref.kind, id: t.ref.id } : {};
-  return [["Schedule", "schedule", ta], ["Standings", "standings"], ["Squad", "roster", ta], ["Staff", "staff", ta], ["History", "history"]];
+  return [["Schedule", "schedule", ta], ["Standings", "standings"], ["Squad", "roster", ta], ["Staff", "staff", ta], ["History", "history"], t.ref && t.ref.kind === "nfl" ? ["Trade history", "tradelog", { team: t.ref.id }] : null];
 };
 
 // ---------- news feeds (topic 9 on screen) ----------

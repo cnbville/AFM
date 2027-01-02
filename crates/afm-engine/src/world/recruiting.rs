@@ -1521,6 +1521,10 @@ pub struct DraftRun {
     /// `swaps`, draft year, round), each the buyer's own.
     #[serde(default)]
     pub futures: Vec<(usize, i32, u32)>,
+    /// This draft's slots the buyer gave in those trades: (the trade's place
+    /// in `swaps`, the slot on the board).
+    #[serde(default)]
+    pub gave: Vec<(usize, usize)>,
     pub slides: Vec<(usize, usize, u32)>,
     /// The next pick, from 1.
     pub next: u32,
@@ -1742,7 +1746,9 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
         &super::franchise::first_draft_in(w, draft_year),
     );
     // Traded picks to their owners and free agency's compensatory picks.
-    super::pro::trades::board_owners(w, draft_year, &mut board, &base);
+    let origs = super::pro::trades::board_owners(w, draft_year, &mut board, &base);
+    let slots = board.iter().zip(&origs).map(|(s, &o)| (s.1 as u8, o as u8)).collect();
+    w.market.picks.set_order(draft_year, slots);
     let declared_ids: Vec<usize> = declared.iter().map(|d| d.0).collect();
     let scale = if shown {
         super::draft_scale::DraftScale::priced(w)
@@ -2321,6 +2327,8 @@ pub(crate) fn apply_swap(run: &mut DraftRun, pick: u32, sw: &super::pro::climb::
     let what = sw.words();
     let k = run.swaps.len();
     run.futures.extend(sw.futures.iter().map(|&(y, r)| (k, y, r)));
+    run.gave.push((k, sw.their_slot));
+    run.gave.extend(sw.slots.iter().map(|&q| (k, q)));
     run.swaps.push((sw.buyer, sw.seller, pick, what.clone(), None));
     run.traded_up.insert(pick);
     what
@@ -2652,14 +2660,23 @@ pub(crate) fn commit_picks(w: &mut World, run: &mut DraftRun) {
         }
         let given: Vec<(i32, u32)> = run.given(k).collect();
         let night = stamps.get(pick as usize - 1).map_or(y.draft[0], |m| m.add_minutes(-2));
+        // This draft's slots the buyer gave, then his later picks.
+        let mut picks: Vec<(i32, u32, usize)> = run
+            .gave
+            .iter()
+            .filter(|g| g.0 == k)
+            .filter_map(|g| w.market.picks.slot(draft_year, g.1 as u32 + 1))
+            .map(|(r, orig)| (draft_year, r, orig))
+            .collect();
         for &(year, r) in &given {
-            super::pro::trades::give_pick(w, buyer, seller, year, r);
+            let orig = super::pro::trades::give_pick(w, buyer, seller, year, r).unwrap_or(buyer);
+            picks.push((year, r, orig));
         }
+        let got = w.market.picks.slot(draft_year, pick).map(|(r, orig)| (draft_year, r, orig)).into_iter().collect();
         let text = format!(
             "The {} trade up to pick {pick} with the {}, giving {what}.",
             w.nfl[buyer].name, w.nfl[seller].name
         );
-        let picks = given.iter().map(|&(year, r)| (year, r, buyer)).collect();
         w.market.picks.trades.push(super::pro::trades::Trade {
             date: night.date,
             buyer,
@@ -2669,6 +2686,8 @@ pub(crate) fn commit_picks(w: &mut World, run: &mut DraftRun) {
             change: None,
             text: text.clone(),
             agreed: None,
+            got,
+            men: Vec::new(),
         });
         let my = w.market.year_mut(draft_year);
         my.draft_trades += 1;
