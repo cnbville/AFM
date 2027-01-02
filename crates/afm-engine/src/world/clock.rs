@@ -374,13 +374,13 @@ fn timed_steps(w: &World, d: Date) -> Vec<u16> {
     v.extend(super::pro::other::final_whistles(w, d));
     v.extend(recruiting::draft_steps(w, d));
     v.extend(crate::training::days::practice_steps(w, d));
-    if let Some((due, minute)) = w.front_office.trades.shop.as_ref().and_then(|s| s.replies_at)
-        && due == d
-    {
-        v.push(minute);
+    for (due, minute) in w.front_office.trades.shops.iter().filter_map(|s| s.replies_at) {
+        if due == d {
+            v.push(minute);
+        }
     }
     // Your offers lapse at the trade deadline's own minute.
-    if w.front_office.trades.shop.is_some() && super::front_office::deals::deadline(w).0 == d {
+    if !w.front_office.trades.shops.is_empty() && super::front_office::deals::deadline(w).0 == d {
         v.push(super::front_office::deals::deadline(w).1);
     }
     // A coach you sent texts you when he's done.

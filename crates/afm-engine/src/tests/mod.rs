@@ -372,6 +372,7 @@ mod senior_enrollment;
 mod service_academies;
 mod side_plan;
 mod side_read;
+mod signed_pay;
 mod signing_day;
 mod speed_size;
 mod split_build;

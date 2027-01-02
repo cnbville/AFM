@@ -2149,6 +2149,9 @@ impl World {
     /// no seat, no career and no kept games, which load as empty, and its
     /// people list gets the same room rule as a running world.
     pub fn after_load(&mut self) {
+        // A file from when you could shop only one man at a time.
+        let desk = &mut self.front_office.trades;
+        desk.shops.extend(desk.one_shop.take());
         // A file from before the tallies (lane NB1) counts from this season.
         if self.tallies.season == 0 {
             self.tallies.season = self.year;
@@ -2258,6 +2261,8 @@ impl World {
         // Your designed plays become concepts again (section 6b).
         self.training.register_designs();
         super::folk::after_load(self);
+        // Camp's "unhappy with his money" on a man who has since signed.
+        super::people::pay_after_load(self);
         super::ground::after_load(self);
         // A save that had the no-fire override on: sandbox mode with that switch.
         super::sandbox::after_load(self);

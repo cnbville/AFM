@@ -1801,6 +1801,9 @@ pub(crate) fn sign_offer(w: &mut World, i: usize, o: &Offer, d: Date, kind: mone
     if new {
         c.arrive(t, d);
     }
+    if !matches!(kind, money::Kind::Franchise | money::Kind::Transition | money::Kind::Tender) {
+        crate::world::people::pay_settled(p);
+    }
     let age = p.row_age();
     let years = o.years;
     p.note(format!(
@@ -3116,6 +3119,7 @@ pub(crate) fn extend(w: &mut World, i: usize, o: &Offer, d: Date) {
     // Paid: nothing left to hold out or ask out for.
     c.hold = Hold::None;
     c.clear_ask();
+    crate::world::people::pay_settled(p);
     let age = p.row_age();
     p.note(if tagged {
         format!(
@@ -3186,7 +3190,7 @@ pub(crate) fn holdouts(w: &mut World, d: Date, report_day: bool) {
             let under = market / k.apy().max(1.0);
             // Stars only, far under their market (real: a handful a year,
             // Aiyuk and Lamb in 2024).
-            if view < 85.0 || under < 2.0 || seasons < 3 {
+            if view < 85.0 || under < 2.0 || seasons < 3 || crate::world::people::just_signed(w, i) {
                 continue;
             }
             let g = goals(w, i);

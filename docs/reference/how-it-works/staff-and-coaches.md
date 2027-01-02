@@ -2,6 +2,8 @@
 
 A coach's Negotiation (`Coach::negotiation`; delegation step 4) over main 9b79172 on 2027-01-02, before it merged.
 
+At Black Monday an NFL owner leaves your coordinators to you (`nfl_firing`) checked over main 8b6d71d on 2027-01-02, before it merged.
+
 Your own coach's ten attributes, his alone (every other coach keeps the ratings on this page; [coach-attributes.md](coach-attributes.md)) checked over main 0bdb4ade on 2027-01-01, before it merged.
 
 When your staff's proposals come (`folk/proposals.rs`) (thread "Make staff suggestions fit the calendar") over main 830e096 on 2026-12-26, before it merged.
@@ -369,6 +371,7 @@ Built 2026-11-17 from `docs/design/support-departments.md` (Cain: "agree on all"
 ### NFL (the owner)
 
 - Black Monday (`nfl_firing`, lane PB2): the season so far (a winning season, the division, the playoff field) against the club's bar, on the college firing read shifted for the NFL (`review::NFL_SHIFT`; [program-bar.md](program-bar.md), "The firing read"), × the owner's hurry from his patience (`hot_seat::owner_hurry`), 0.6-1.4, max 0.9. A new owner in his first two seasons adds 0.15 × his sweep (in season shares) to the read of a head coach he found and takes away that share of the first two seasons' grace (a buyer 1, an heir his meddling; `pro/owners.rs`, `not_his`; [nfl.md](nfl.md), "Owners as people"). A kept coach judges each coordinator past his first season on his own side, as a college head coach does (`side_read::let_go` on his own heat on the club's bar), the side read fitted on the 32 clubs' points a game for and against, their starters and their opponents' (`side_read::nfl`, `NflTeamSeason::sides`, only for a season mostly played on the engine), at most 60% ("fired"; lane PB5).
+- Your staff is yours to fire: a head coach the owner keeps decides on his own coordinators, and when that head coach is you, nobody else does (as at a college; `staff.rs`, `nfl_firing`).
 
 - A head coach kept after a chance of 0.2 or more starts the next season on the hot seat, in public (`hot_seat::carry`; "The hot seat" above). A college head coach kept after the same chance, or on a prove-it year, does too.
 - A kept NFL head coach's deal: see "Pay" (`pay::nfl_kept`). An interim head coach from the season is reviewed on his own record instead (`midseason::interim_review`, below).

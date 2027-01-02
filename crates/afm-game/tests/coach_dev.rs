@@ -53,6 +53,16 @@ fn coach_development_at_every_seat() {
     }
     assert!(g.call("coach_archetype", &json!({ "key": "headhunter" })).is_err(), "you pick once");
 
+    // The archetype's page: its two abilities and what they are doing, and
+    // the sidebar's line carries its name.
+    let hh = ok(&mut g, "archetype_page", json!({}));
+    assert_eq!(hh["archetype"]["gifts"].as_array().map(Vec::len), Some(2), "{hh}");
+    assert!(hh["counts"]["reach"].as_u64().is_some_and(|n| n > 0), "First Call reaches somebody: {}", hh["counts"]);
+    for k in ["first", "listen", "turned", "came", "won", "log"] {
+        assert!(hh[k].is_array(), "{k}: {hh}");
+    }
+    assert_eq!(ok(&mut g, "status", json!({}))["archetype"], "Headhunter");
+
     // A rule you set yourself counts this week and is learned on Monday.
     let before = value(&page, "discipline");
     ok(&mut g, "people_rules_set", json!({ "key": "curfew", "strict": 3 }));
@@ -70,6 +80,7 @@ fn coach_development_at_every_seat() {
     let page = ok(&mut g, "coach_dev", json!({}));
     assert!(page["archetype"].is_null() && page["choices"].as_array().is_some_and(|c| !c.is_empty()));
     assert!((value(&page, "scheme") - 10.0).abs() < 1e-9);
+    assert!(ok(&mut g, "archetype_page", json!({}))["choices"].as_array().is_some_and(|c| !c.is_empty()));
     ok(&mut g, "coach_archetype", json!({ "key": "headhunter" }));
     let page = ok(&mut g, "coach_dev", json!({}));
     assert_eq!(page["archetype"]["name"], "Headhunter");
@@ -80,4 +91,6 @@ fn coach_development_at_every_seat() {
     start(&mut g, "hs", "headhunter");
     let page = ok(&mut g, "coach_dev", json!({}));
     assert!(page["archetype"]["waits"].is_string());
+    let hh = ok(&mut g, "archetype_page", json!({}));
+    assert!(hh["archetype"]["waits"].is_string() && hh["first"].as_array().is_some_and(Vec::is_empty));
 }

@@ -8,6 +8,49 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1545 (2 Jan, shipped): shop several players at once on the trade finder (PR #1825)
+**TLDR:** You can now shop several players on the trade finder at once, and each keeps his own offers. Opening it for a player always shows that player.
+- Send a second request without closing the first. (PR #1825)
+- The Trades screen lists every open request. (PR #1825)
+- A new button in the finder takes you to another player. (PR #1825)
+- Build a trade starts clean when you open it on a new player. (PR #1825)
+- Look at: Trades, then Trade finder. (PR #1825)
+
+## 0.2.1544 (2 Jan, shipped): autosave once an hour (PR #1822)
+**TLDR:** The game now autosaves once an hour instead of every 10 minutes.
+- The background save runs far less often while you play. (PR #1822)
+- Save and the question on quitting work as before. (PR #1822)
+- Press ⌘S whenever you want a point to come back to. (PR #1822)
+- Look at: the line over the Save button after an hour of play. (PR #1822)
+
+## 0.2.1543 (2 Jan, shipped): your archetype has its own page (PR #1820)
+**TLDR:** Your archetype now has its own page in the sidebar. See who your abilities are reaching today and watch them grow.
+- The players First Call brings to you, with your staff's read of your offers. (PR #1820)
+- Who said yes somewhere else and still listens to you, and why. (PR #1820)
+- Your progress to each ability's next step, and everyone the two have won you. (PR #1820)
+- A dated log of calls, flips, signings and upgrades from now on. (PR #1820)
+- Fixed: Not Signed Yet now needs something to go wrong after a player's yes before he listens. (PR #1820)
+- Look at: the Headhunter line near the top of the sidebar. (PR #1820)
+
+## 0.2.1542 (2 Jan, shipped): send a coach to do the talking (PR #1819)
+**TLDR:** You can now send one of your coaches to a recruit, a transfer or your own player with a limit and a list of what he may promise. He texts you the deal, and nothing happens until you say yes.
+- Pick "Send a coach to talk to him" on any recruit, transfer or player of yours. The game lines up who fits best and why. (PR #1819)
+- Your Negotiation and his work together: two good bargainers pay about a tenth less for the same man. (PR #1819)
+- If the man wants more than your limit, the text says so. Say yes and the limit goes up for him alone, or say no and your coach can try once more. (PR #1819)
+- Coaches make mistakes. They can show how far you'd go, misread a man, or tell him he'll play more than you ever said. (PR #1819)
+- The new Coaches out page shows who is out and how the last talks went. (PR #1819)
+- Look at: a recruit's page, then Recruiting office, Coaches out. (PR #1819)
+
+## 0.2.1541 (2 Jan, shipped): your GM knows the club's draft picks (PR #1821)
+**TLDR:** Your NFL general manager now knows your draft picks. Ask him how to get some back and you get real names, real clubs and a real plan.
+- He knows which picks you hold, which are gone, who has them and which trade they went in. (PR #1821)
+- He tells you which ways back are open: players who would bring a pick, moving a later pick up, compensatory picks. (PR #1821)
+- He and the owner can answer on your needs and your cap room too. (PR #1821)
+- Say you have no picks and he checks it against the books instead of talking around it. (PR #1821)
+- NFL front offices talk about the club now, not the program, and your GM no longer claims the roster is his call. (PR #1821)
+- Look at: a meeting with your general manager. Ask "How do we get draft picks back?" (PR #1821)
+- Docs and tooling merged too, no game change: Wipe the old open gaps (PR #1817); Wipe the agreed-but-unbuilt list (PR #1818).
+
 ## 0.2.1540 (2 Jan, shipped): a pro's snaps are judged by his own position (PR #1810)
 **TLDR:** In careers with Open development, NFL backs, tight ends and defensive linemen who start now grow like the starters they are.
 - A starting back's share of the snaps counts as a full season, the same as a safety who never leaves the field. (PR #1810)

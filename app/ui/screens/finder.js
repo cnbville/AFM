@@ -29,18 +29,21 @@ const tfPkg = (pk) => {
 
 screens.fo_finder = async (a = {}) => {
   const st = tfState();
-  const entering = a.id != null || a.pick || a.resume || st.id == null;
+  // `a.of` is who this page of the history is about (null: the list), so
+  // going back to it shows him, not the last man you looked at.
+  const pick = a.pick || a.of === null;
+  const named = a.id ?? (a.of !== st.id ? a.of : null);
+  const entering = named != null || pick || st.id == null;
   if (entering) {
-    Object.assign(st, tfDefaults(a.id == null ? null : Number(a.id)));
-    delete a.id; delete a.pick; delete a.resume;
+    Object.assign(st, tfDefaults(named == null || pick ? null : Number(named)));
+    delete a.id; delete a.pick; delete a.of;
   }
   const explicitTab = a.tab;
   if (a.tab) { st.tab = a.tab; delete a.tab; }
+  a.of = st.id;
+  if (st.id == null) return tfPicker();
   // A call that failed is the page's own error (pageFailed), not the picker.
   const x = await api("tf_view", { id: st.id, open: st.open, ask: st.ask, paydown: st.paydown, agent: st.agent, club: st.club, move: st.tab === "move", night: st.tab === "draft" });
-  // Opened with no player: the shop you have open, else pick one.
-  if (x.pick || (st.id == null && (!x.shop || x.shop.closed))) return tfPicker();
-  st.id = x.player.id;
   const shop = x.shop;
   if (shop && !shop.closed) {
     Object.assign(st, { open: shop.open, ask: shop.ask, agent: shop.agent, paydown: shop.paydown, clubs: shop.bids.map((b) => b.club) });
@@ -57,7 +60,8 @@ screens.fo_finder = async (a = {}) => {
     <div><span class="lb">Cap hit ${x.later ? `in ${x.later.year}` : "this year"}</span><b>${foM(p.hit)}</b></div>
     <div><span class="lb">Signed through</span><b>${p.through ?? "-"}</b></div>
     <div><span class="lb">Worth to you</span><b class="${p.points < 0 ? "gold" : ""}">${p.points == null ? "-" : numText(p.points) + " pts"}</b></div>
-    <div><span class="lb">Status</span><b>${status}</b></div></div>`;
+    <div><span class="lb">Status</span><b>${status}</b></div>
+    <div>${tfBtn("another", "Another player")}</div></div>`;
   const body = { shop: tfShop, offers: tfOffers, talks: tfTalks, closing: tfClosing, draft: tfDraft, move: tfMove }[st.tab](x, st);
   const team = x.team;
   if (reviewing) {
@@ -69,13 +73,16 @@ screens.fo_finder = async (a = {}) => {
     </div></div>`;
   }
   const sub = `${x.later ? `A trade agreed now becomes official on ${esc(x.later.date)}.` : `Trades close ${esc(x.deadline)}.`} Your staff compares offers on ${x.classic ? "the classic chart" : "a surplus-value chart"}.`;
-  return `<div class="film"><div class="pad fo p3">${foHead(team, "Trade finder", sub)}${tabline}${st.tab === "draft" ? "" : strip}${x.shopping_other ? `<div class="p3-note">You already requested proposals for <b>${esc(x.shopping_other)}</b>. Close that request before sending another. ${foBtn("shop", "Review proposals", { id: x.other_id })}</div>` : ""}${body}</div></div>`;
+  return `<div class="film"><div class="pad fo p3">${foHead(team, "Trade finder", sub)}${tabline}${st.tab === "draft" ? "" : strip}${body}</div></div>`;
 };
 
 async function tfPicker() {
   const x = await api("fo_trades");
-  const rows = x.roster.slice().sort((a, b) => b.points - a.points).map((r) => `<tr><td>${playerLink(r.id, r.name)}</td><td>${esc(r.pos)}</td><td>${r.age}</td><td>${range(r.ovr, null, { p: r.id, k: "ovr" })}</td><td class="num">${foM(r.hit)}</td><td class="num">${r.points}</td><td>${r.unavailable ? `<small>${esc(r.unavailable)}</small>` : tfBtn("pick", "Shop him", { id: r.id }, "primary")}</td></tr>`).join("");
+  const asked = new Set(x.finder.map((f) => f.id));
+  const requests = x.finder.map((f) => `<tr><td>${playerLink(f.id, f.name)}</td><td>${esc(foRequestStatus(f))}</td><td>${tfBtn("pick", f.closing ? "View closing" : "Review proposals", { id: f.id }, "primary")}</td></tr>`).join("");
+  const rows = x.roster.slice().sort((a, b) => b.points - a.points).map((r) => `<tr><td>${playerLink(r.id, r.name)}</td><td>${esc(r.pos)}</td><td>${r.age}</td><td>${range(r.ovr, null, { p: r.id, k: "ovr" })}</td><td class="num">${foM(r.hit)}</td><td class="num">${r.points}</td><td>${asked.has(r.id) ? tfBtn("pick", "Review proposals", { id: r.id }) : r.unavailable ? `<small>${esc(r.unavailable)}</small>` : tfBtn("pick", "Shop him", { id: r.id }, "primary")}</td></tr>`).join("");
   return `<div class="film"><div class="pad fo p3">${foHead(x.team, "Trade finder", `Pick the player you want to shop.${x.later ? ` A trade agreed now becomes official on ${esc(x.later.date)}.` : ""}`)}
+    ${requests ? `<div class="panel"><h2>Your open requests</h2>${stTable('class="p3-t"', "<tr><th>Player</th><th>Where it stands</th><th></th></tr>", requests, { text: true })}</div>` : ""}
     <div class="panel"><h2>Your players <small>Choose the terms before you send a request.</small></h2>${stTable('class="p3-t"', `<tr><th>Player</th><th>Pos</th><th>Age</th><th>Rating</th><th class="num">Cap hit</th><th class="num">Worth to you</th><th></th></tr>`, rows, { text: true, empty: stEmpty("", "No players under contract to shop.") })}</div></div></div>`;
 }
 
@@ -104,7 +111,7 @@ function tfShop(x, st) {
   const reply = x.deadline_day ? "Immediately" : st.open ? esc(x.reply_time) : "Within two days";
   const terms = { best: "Best offers", second: "A second", first: "A first", starter: "A starter and a pick" }[st.ask];
   const summary = `${st.open ? "Whole league" : "Private calls"} · ${terms}${st.paydown ? ` · paying ${st.paydown === 0.5 ? "half" : "a quarter"} down` : ""}`;
-  const blocked = !!x.shopping_other || !!x.player.unavailable || !reach;
+  const blocked = !!x.player.unavailable || !reach;
   const setup = live ? `<div class="p3-note"><b>Request sent</b> · ${summary} · ${st.agent ? "Extension talks allowed" : "No extension talks"}</div>` : `<div class="p3-grid p3-g21">
       <div class="panel"><h2>Request trade proposals</h2>
         <div class="body">
@@ -445,7 +452,7 @@ document.addEventListener("click", async (ev) => {
   const club = d.club != null ? Number(d.club) : undefined;
   const run = async (cmd, args, after) => {
     try {
-      const r = await api(cmd, args);
+      const r = await api(cmd, { id: st.id, ...args });
       if (r && r.text) toast(r.text);
       if (after) after(r);
       peekForget();
@@ -494,8 +501,8 @@ document.addEventListener("click", async (ev) => {
       case "close": await run("tf_close", {}, () => { Object.assign(st, tfDefaults(st.id)); }); break;
       case "revised": await run("tf_revised", { yes: d.yes === "1" }); break;
       case "dump": st.dump = club; foRedraw(); break;
-      case "dumpgo": await run("tf_dump", { id: st.id, club: st.dump }, () => { st.dump = null; st.id = null; st.tab = "shop"; }); break;
-      case "night": await run("tf_night", { id: st.id, club }); break;
+      case "dumpgo": await run("tf_dump", { club: st.dump }, () => { st.dump = null; st.id = null; st.tab = "shop"; S.route.args.of = null; }); break;
+      case "night": await run("tf_night", { club }); break;
       case "daccept": await run("draft_accept", { offer: Number(d.k) }); break;
       case "up": await run("draft_trade_up", { slot: Number(d.slot) }); break;
     }
