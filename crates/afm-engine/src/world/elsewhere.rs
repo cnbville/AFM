@@ -251,7 +251,7 @@ pub(crate) fn best(w: &World, b: &Board, label: i32, i: usize, (here, buyout): (
     // another staff holds him with comes in as he weighs it already
     // (`stay_read::money_next`).
     let yours = super::front_office::program(w);
-    let worth = if yours == Some(c) { here * super::ten::said(w, c) } else { here };
+    let worth = if yours == Some(c) { here * super::dealing::said(w, c, i) } else { here };
     let (school, money, stage, call) = open
         .iter()
         .map(|&(j, top)| {

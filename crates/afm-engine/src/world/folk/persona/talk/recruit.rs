@@ -1094,7 +1094,7 @@ pub fn real(w: &mut World, him: Them, a: &Agreement) -> Vec<String> {
 
 /// A role in a recruit's deal made a promise on his case (`pledge::make`,
 /// a transfer's `portal::promise`). None when one is there already.
-fn role_pledge(w: &mut World, i: usize, transfer: bool, g: &Give) -> Option<String> {
+pub(crate) fn role_pledge(w: &mut World, i: usize, transfer: bool, g: &Give) -> Option<String> {
     let id = w.people[i].player.id;
     let start = matches!(g, Give::Role(0));
     let spot = if let Give::Position(p) = g { crate::positions::Position::ALL.get(*p as usize).copied() } else { None };

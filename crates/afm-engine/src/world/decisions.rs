@@ -50,6 +50,8 @@ pub enum Source {
     YourDeal,
     /// A job offered to you, by its team (`folk::Team::key`).
     JobOffer(u64),
+    /// A coach you sent has texted you (`front_office::errands`, its id).
+    Errand(u32),
 }
 
 /// One open decision.
@@ -115,6 +117,7 @@ pub fn open(w: &World) -> Vec<Decision> {
     class_over(w, &mut v);
     roster_over(w, &mut v);
     your_deals(w, &mut v);
+    texts(w, &mut v);
     if let Some(c) = &w.career
         && !c.dismissed.is_empty()
     {
@@ -138,11 +141,11 @@ pub fn open(w: &World) -> Vec<Decision> {
 const DISMISSED_KEPT: i32 = 400;
 
 /// The key a dismissed entry is kept under: its kind, its id and the day it
-/// opened. None for the two kinds whose own store closes them (a meeting,
-/// handed on; a calendar line, which stops waiting).
+/// opened. None for the three kinds whose own store closes them (a meeting,
+/// handed on; a calendar line, which stops waiting; a coach's text, a No).
 fn dismissed_key(d: &Decision) -> Option<(u8, u64, Date)> {
     let (k, id) = match d.source {
-        Source::Meeting(_) | Source::Posted(..) => return None,
+        Source::Meeting(_) | Source::Posted(..) | Source::Errand(_) => return None,
         Source::Mail(id) => (1, id),
         Source::Story(id) => (2, id as u64),
         Source::NilPayday => (3, 0),
@@ -181,6 +184,8 @@ pub fn dismiss(w: &mut World, source: Source) -> Result<String, String> {
             e.needs_decision = false;
             Ok(format!("Dismissed: {}.", d.what))
         }
+        // A No, and he comes home.
+        Source::Errand(id) => super::front_office::errands::bring_home(w, id),
         _ => {
             let key = dismissed_key(&d).ok_or("That can't be dismissed.")?;
             let today = w.today;
@@ -644,6 +649,26 @@ fn roster_over(w: &World, v: &mut Vec<Decision>) {
         holds: false,
         costs: true,
     });
+}
+
+/// The texts of the coaches you sent (`front_office::errands`): each holds
+/// Continue until you answer it.
+fn texts(w: &World, v: &mut Vec<Decision>) {
+    use super::front_office::errands;
+    for e in errands::waiting(w) {
+        let Some(t) = &e.text else { continue };
+        v.push(Decision {
+            source: Source::Errand(e.id),
+            kind: "A text from your coach",
+            what: e.headline(w),
+            since: t.since,
+            by: Some(zone::moment(t.since.add(errands::TEXT_DAYS), super::clock::hour::OFFICE)),
+            if_not: "He comes home with nothing.".into(),
+            cost: String::new(),
+            holds: true,
+            costs: true,
+        });
+    }
 }
 
 /// The deals on a table for you: a new one at your own job, and every job

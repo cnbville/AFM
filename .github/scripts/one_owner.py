@@ -113,6 +113,7 @@ OWNERS = {
     "screens/groundwinter.css": ["grw-"],
     "screens/groundzero.css": ["gz", "gz-"],
     "screens/handbook.css": ["hb8", "hb8-"],
+    "screens/errands.css": ["er", "er-"],
     "screens/handoff.css": ["ho", "ho-"],
     "screens/help.css": ["hp-"],
     "screens/hero.css": ["hr", "hr-"],

@@ -15,6 +15,7 @@ pub mod college;
 pub(crate) mod dates;
 #[cfg(test)]
 mod dates_tests;
+pub(crate) mod errands;
 pub mod finder;
 pub mod nfl;
 mod pay_cut;
@@ -35,6 +36,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         .or_else(|| setup::call(game, cmd, args))
         .or_else(|| your_deal::call(game, cmd, args))
         .or_else(|| pay_cut::call(game, cmd, args))
+        .or_else(|| errands::call(game, cmd, args))
 }
 
 /// What your staff did in your name, newest first (sanity check J10): each

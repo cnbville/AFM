@@ -1,5 +1,7 @@
 # People: how it works today
 
+A coach you send to your own player (`front_office/errands.rs`; [recruiting.md](recruiting.md), "Sending a coach with orders") checked over main 13b4f54 on 2027-01-02, before it merged.
+
 Whose each talk is, all year, and your position coaches' October warnings (`folk/calm.rs`, `folk/drift.rs`; "Whose talk it is, all year", below) checked over main a187421 on 2027-01-02, before it merged.
 
 What a talk is worth (`folk/talk_worth.rs`; "What a talk is worth", below), with the hand-offs, the letters' "Leave it to...", the asks that wait a week and "walked past" on it, checked over main dc63d88 on 2027-01-01, before it merged.
