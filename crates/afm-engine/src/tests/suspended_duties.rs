@@ -220,6 +220,7 @@ fn a_trade_call_is_answered_for_you_before_it_runs_out() {
         player,
         picks: Vec::new(),
         answered: false,
+        declined: false,
     });
     held(&mut w, 4);
     crate::world::front_office::day(&mut w, date);

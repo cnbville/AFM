@@ -55,6 +55,7 @@ mod report;
 mod ruled_out;
 mod signing;
 mod title_game;
+pub(crate) mod trade;
 mod trail;
 mod trainer;
 mod yours;
@@ -709,6 +710,7 @@ pub fn after_days(w: &mut World) {
         desk.through = Some(done.max(desk.through.unwrap_or(done)));
     }
     desk.clear_old(today);
+    trade::sync(w, false);
 }
 
 fn your_names(w: &World) -> (String, String, String) {
@@ -882,6 +884,10 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
         // The honor teams' lines (each names its first team alone).
         let mut honor_teams: Option<afm_engine::calendar::Moment> = None;
         for e in evs {
+            // Trade offers are letters of their own (`trade`).
+            if trade::covered(e) {
+                continue;
+            }
             let mine = yours(e);
             if college || is_hs {
                 sign_day = sign_day.or_else(|| signing::day_of(e));

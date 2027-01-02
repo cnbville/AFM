@@ -164,6 +164,7 @@ fn your_own_no_trade_player_waives_only_for_a_better_club() {
         player: id,
         picks: vec![last(&w, weak)],
         answered: false,
+        declined: false,
     });
     let k = w.front_office.trades.calls.len() - 1;
     let e = deals::answer_call(&mut w, k, true).expect_err("traded past his clause on a call");

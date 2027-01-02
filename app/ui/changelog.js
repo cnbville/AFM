@@ -17,6 +17,36 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1547", date: "2 Jan", title: "Autosaves no longer get stuck, and never hold up Continue",
+    notes: [
+      "An autosave never holds you up any more, and autosaves work again all season. Press Continue whenever you like.",
+      "From the middle of a season on, every autosave got stuck and then failed. That is fixed",
+      "Continue, Next for you and holidays start at once, also while the game saves itself",
+      "If you play on while it saves, that autosave is put off and tries again five minutes later",
+      "An autosave that fails says so quietly and tries again by itself",
+      "Your last autosave and your own save stay safe either way",
+    ],
+  },
+  {
+    v: "0.2.1546", date: "2 Jan", title: "An NFL owner leaves your coordinators to you",
+    notes: [
+      "As an NFL head coach, your coordinators stay until you decide otherwise.",
+      "The owner no longer fires your coordinators after the season.",
+      "You keep the final say on your staff, as you do at a college.",
+      "A coordinator can still leave for a job elsewhere.",
+    ],
+  },
+  {
+    v: "0.2.1545", date: "2 Jan", title: "Shop several players at once on the trade finder",
+    notes: [
+      "You can now shop several players on the trade finder at once, and each keeps his own offers. Opening it for a player always shows that player.",
+      "Send a second request without closing the first.",
+      "The Trades screen lists every open request.",
+      "A new button in the finder takes you to another player.",
+      "Build a trade starts clean when you open it on a new player.",
+    ],
+  },
+  {
     v: "0.2.1544", date: "2 Jan", title: "Autosave once an hour",
     notes: [
       "The game now autosaves once an hour instead of every 10 minutes.",

@@ -36,12 +36,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             view(w, args)
         }),
         "tf_counter" => game.world.as_mut().map(|w| {
-            let picks: Vec<deals::Pick> = args
-                .get("picks")
-                .and_then(Value::as_array)
-                .map(|a| a.iter().filter_map(pick_of).collect())
-                .unwrap_or_default();
-            let text = finder::counter(w, id(args)?, club(args)?, picks)?;
+            let text = finder::counter(w, id(args)?, club(args)?, wanted(args).as_ref())?;
             with_text(w, args, text)
         }),
         "tf_rival" => game.world.as_mut().map(|w| {
@@ -119,6 +114,74 @@ fn pick_of(v: &Value) -> Option<deals::Pick> {
         orig: v.get("orig")?.as_u64()? as usize,
         comp: v.get("comp").and_then(Value::as_bool).unwrap_or(false),
     })
+}
+
+/// The ticks of a counter (`want`); none asks for more.
+pub(crate) fn wanted(args: &Value) -> Option<finder::Wanted> {
+    let x = args.get("want").filter(|x| x.is_object())?;
+    let list = |k: &str| x.get(k).and_then(Value::as_array).cloned().unwrap_or_default();
+    Some(finder::Wanted {
+        picks: list("picks").iter().filter_map(pick_of).collect(),
+        back: list("back").iter().filter_map(Value::as_u64).map(|id| id as u32).collect(),
+        change: flag(x, "change"),
+    })
+}
+
+/// The counter the talks are building with one club: what is ticked (their
+/// offer until you touch it), and what that comes to beside their offer.
+/// Ticks made against an offer that has changed since (`sig`) are dropped.
+fn counter_json(w: &World, args: &Value, id: u32, club: usize, b: &finder::Bid) -> Value {
+    let (Some(now), finder::State::Offer) = (&b.package, &b.state) else { return Value::Null };
+    let sig = format!("{}|{}", finder::package_words(w, now, club), now.worth.round());
+    let asked = args.get("want").filter(|x| x["sig"] == sig.as_str() && x["club"] == club);
+    let want = asked.and_then(|_| wanted(args)).unwrap_or_else(|| finder::Wanted::of(now));
+    let mut men = now.back.clone();
+    men.extend(b.earlier.iter().flat_map(|e| e.back.iter().filter(|id| !now.back.contains(id))));
+    let back: Vec<Value> = men
+        .iter()
+        .filter_map(|&id| fo::index_of(w, id))
+        .map(|j| {
+            let mut v = prow(w, j);
+            v["points"] = json!(views::mine(w).map_or(0.0, |t| match t {
+                TeamRef::Nfl(me) => deals::player_points(w, me, j).max(0.0).round(),
+                _ => 0.0,
+            }));
+            v["offered"] = json!(now.back.contains(&w.people[j].player.id));
+            v
+        })
+        .collect();
+    let change = now.change.or(b.earlier.as_ref().and_then(|e| e.change));
+    let mut out = json!({
+        "sig": sig, "club": club, "picks": want.picks.iter().map(|p| pick_json(w, p)).collect::<Vec<_>>(),
+        "offer": now.picks.iter().map(|p| pick_json(w, p)).collect::<Vec<_>>(),
+        "back": want.back, "men": back, "keeps_change": want.change,
+        "change": change.map(|p| pick_json(w, &p)),
+        "same": want.is(now), "before": now.worth.round(),
+    });
+    match finder::draft(w, id, club, &want) {
+        Ok(c) => {
+            let pick_words = |p: &deals::Pick| deals::pick_words(w, p);
+            let name = |id: &u32| fo::index_of(w, *id).map(|j| w.people[j].name.clone()).unwrap_or_default();
+            let pk = &c.package;
+            let mut added: Vec<String> = pk.picks.iter().filter(|p| !now.picks.contains(p)).map(pick_words).collect();
+            added.extend(pk.back.iter().filter(|id| !now.back.contains(id)).map(name));
+            let mut dropped: Vec<String> = now.picks.iter().filter(|p| !pk.picks.contains(p)).map(pick_words).collect();
+            dropped.extend(now.back.iter().filter(|id| !pk.back.contains(id)).map(name));
+            // Your own pick going with him is something you give.
+            match (now.change, pk.change) {
+                (Some(p), None) => added.push(format!("you keep your {} round {} pick", p.year, p.round)),
+                (None, Some(p)) => dropped.push(format!("you add your {} round {} pick", p.year, p.round)),
+                _ => {}
+            }
+            out["text"] = json!(finder::package_words(w, pk, club));
+            out["after"] = json!(pk.worth.round());
+            out["less"] = json!(c.less);
+            out["added"] = json!(added);
+            out["dropped"] = json!(dropped);
+        }
+        Err(why) => out["stop"] = json!(why),
+    }
+    out
 }
 
 fn with_text(w: &World, args: &Value, text: String) -> Reply {
@@ -289,6 +352,7 @@ fn view(w: &World, args: &Value) -> Reply {
                     "against": b.package.as_ref().map(|p| (100.0 * p.worth / mine_worth).round()),
                     "ext": b.ext.map(|o| json!({ "apy": o.apy.round(), "years": o.years })),
                     "patience": (b.patience * 100.0).round(), "counters": b.counters,
+                    "earlier": b.earlier.as_ref().map(|p| package_json(w, p, b.club)),
                 })
             })
             .collect();
@@ -358,9 +422,11 @@ fn view(w: &World, args: &Value) -> Reply {
                 .collect();
             rivals.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.same_cmp(&a.1)));
             let rivals: Vec<Value> = rivals.into_iter().map(|x| x.2).collect();
+            let counter =
+                s.bids.iter().find(|b| b.club == c).map_or(Value::Null, |b| counter_json(w, args, s.player, c, b));
             out["talk"] = json!({
                 "club": c, "team": views::team_brief(w, TeamRef::Nfl(c)), "gm": w.clubs[c].office.gm.name,
-                "picks": theirs, "rivals": rivals,
+                "picks": theirs, "rivals": rivals, "counter": counter,
                 "lines": s.log.iter().filter(|l| l.club == Some(c)).map(|l| json!({ "date": views::date_text(l.date), "text": l.text, "you": l.you })).collect::<Vec<_>>(),
             });
         }

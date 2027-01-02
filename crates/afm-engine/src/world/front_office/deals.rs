@@ -94,6 +94,9 @@ pub struct Call {
     pub player: u32,
     pub picks: Vec<Pick>,
     pub answered: bool,
+    /// You turned it down (else a call that is answered and no trade ran out).
+    #[serde(default)]
+    pub declined: bool,
 }
 
 /// Your trade desk.
@@ -599,7 +602,9 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
     let gm = &w.clubs[o].office.gm;
     let gm_name = gm.name.clone();
     let team = w.nfl[o].name;
-    if gets - gives >= need {
+    // What their own call offers for him, or less of it, is a yes: a counter
+    // never loses you what they already offered.
+    if gets - gives >= need || called(w, p) {
         return Ok(Answer {
             accept: true,
             text: format!("{gm_name}, the {team} GM: \"We can do that.\""),
@@ -677,6 +682,20 @@ pub fn round_word(r: u32) -> &'static str {
         .unwrap_or("late")
 }
 
+/// A trade that asks no more than a call of theirs already offers: the man
+/// they called about for picks out of that call, whatever else you add.
+fn called(w: &World, p: &Proposal) -> bool {
+    p.get.players.is_empty()
+        && !p.get.picks.is_empty()
+        && p.conditional.is_none()
+        && w.front_office.trades.calls.iter().any(|c| {
+            !c.answered
+                && c.buyer == p.other
+                && p.give.players == [c.player]
+                && p.get.picks.iter().all(|pk| c.picks.contains(pk))
+        })
+}
+
 /// Makes the trade if the other GM says yes: at once while trades can be
 /// made, else as a handshake that waits for the new league year.
 pub fn propose(w: &mut World, p: &Proposal) -> Result<Answer, String> {
@@ -685,7 +704,14 @@ pub fn propose(w: &mut World, p: &Proposal) -> Result<Answer, String> {
         return Ok(a);
     }
     let me = super::club(w).unwrap();
-    make(w, handshake::between(w, me, p.clone()));
+    // Their doctors had him in before they called (`trades::close_deal`).
+    let h = handshake::between(w, me, p.clone());
+    let h = handshake::Handshake { examined: h.examined || called(w, p), ..h };
+    // Every call about a man who goes is over.
+    for c in w.front_office.trades.calls.iter_mut() {
+        c.answered |= p.give.players.contains(&c.player);
+    }
+    make(w, h);
     Ok(a)
 }
 
@@ -956,7 +982,15 @@ pub(crate) fn call_in(w: &mut World, d: Date, buyer: usize, _seller: usize, i: u
         words.join(" and "),
         date_text(until)
     );
-    w.front_office.trades.calls.push(Call { date: d, until, buyer, player: id, picks, answered: false });
+    w.front_office.trades.calls.push(Call {
+        date: d,
+        until,
+        buyer,
+        player: id,
+        picks,
+        answered: false,
+        declined: false,
+    });
     // The call runs out at the end of its day (`day`).
     let by = crate::calendar::zone::moment(until, crate::calendar::zone::DAY - 1);
     super::tell_due(w, d, text, &[i], by, format!("The call lapses and {name} stays with you."));
@@ -971,6 +1005,7 @@ pub fn answer_call(w: &mut World, k: usize, yes: bool) -> Result<String, String>
     }
     w.front_office.trades.calls[k].answered = true;
     if !yes {
+        w.front_office.trades.calls[k].declined = true;
         return Ok(format!("You turned the {} down.", w.nfl[call.buyer].name));
     }
     let p = Proposal {

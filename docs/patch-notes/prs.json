@@ -10436,6 +10436,48 @@
   "title": "Autosave once an hour",
   "tldr": "The game now autosaves once an hour instead of every 10 minutes."
  },
+ "1824": {
+  "auto": false,
+  "bullets": [
+   "From the middle of a season on, every autosave got stuck and then failed. That is fixed",
+   "Continue, Next for you and holidays start at once, also while the game saves itself",
+   "If you play on while it saves, that autosave is put off and tries again five minutes later",
+   "An autosave that fails says so quietly and tries again by itself",
+   "Your last autosave and your own save stay safe either way"
+  ],
+  "h": "f295796ad19d",
+  "look": "the small line over the Save button",
+  "players": true,
+  "title": "Autosaves no longer get stuck, and never hold up Continue",
+  "tldr": "An autosave never holds you up any more, and autosaves work again all season. Press Continue whenever you like."
+ },
+ "1825": {
+  "auto": false,
+  "bullets": [
+   "Send a second request without closing the first.",
+   "The Trades screen lists every open request.",
+   "A new button in the finder takes you to another player.",
+   "Build a trade starts clean when you open it on a new player."
+  ],
+  "h": "94bc6ef66f11",
+  "look": "Trades, then Trade finder.",
+  "players": true,
+  "title": "Shop several players at once on the trade finder",
+  "tldr": "You can now shop several players on the trade finder at once, and each keeps his own offers. Opening it for a player always shows that player."
+ },
+ "1826": {
+  "auto": false,
+  "bullets": [
+   "The owner no longer fires your coordinators after the season.",
+   "You keep the final say on your staff, as you do at a college.",
+   "A coordinator can still leave for a job elsewhere."
+  ],
+  "h": "74a1b944ba70",
+  "look": "your staff the week after an NFL season ends.",
+  "players": true,
+  "title": "An NFL owner leaves your coordinators to you",
+  "tldr": "As an NFL head coach, your coordinators stay until you decide otherwise."
+ },
  "318": {
   "auto": true,
   "bullets": [],
