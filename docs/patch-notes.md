@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1545 (2 Jan, shipped): shop several players at once on the trade finder (PR #1825)
+**TLDR:** You can now shop several players on the trade finder at once, and each keeps his own offers. Opening it for a player always shows that player.
+- Send a second request without closing the first. (PR #1825)
+- The Trades screen lists every open request. (PR #1825)
+- A new button in the finder takes you to another player. (PR #1825)
+- Build a trade starts clean when you open it on a new player. (PR #1825)
+- Look at: Trades, then Trade finder. (PR #1825)
+
 ## 0.2.1544 (2 Jan, shipped): autosave once an hour (PR #1822)
 **TLDR:** The game now autosaves once an hour instead of every 10 minutes.
 - The background save runs far less often while you play. (PR #1822)

@@ -10436,6 +10436,20 @@
   "title": "Autosave once an hour",
   "tldr": "The game now autosaves once an hour instead of every 10 minutes."
  },
+ "1825": {
+  "auto": false,
+  "bullets": [
+   "Send a second request without closing the first.",
+   "The Trades screen lists every open request.",
+   "A new button in the finder takes you to another player.",
+   "Build a trade starts clean when you open it on a new player."
+  ],
+  "h": "94bc6ef66f11",
+  "look": "Trades, then Trade finder.",
+  "players": true,
+  "title": "Shop several players at once on the trade finder",
+  "tldr": "You can now shop several players on the trade finder at once, and each keeps his own offers. Opening it for a player always shows that player."
+ },
  "318": {
   "auto": true,
   "bullets": [],

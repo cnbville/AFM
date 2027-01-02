@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1545", date: "2 Jan", title: "Shop several players at once on the trade finder",
+    notes: [
+      "You can now shop several players on the trade finder at once, and each keeps his own offers. Opening it for a player always shows that player.",
+      "Send a second request without closing the first.",
+      "The Trades screen lists every open request.",
+      "A new button in the finder takes you to another player.",
+      "Build a trade starts clean when you open it on a new player.",
+    ],
+  },
+  {
     v: "0.2.1544", date: "2 Jan", title: "Autosave once an hour",
     notes: [
       "The game now autosaves once an hour instead of every 10 minutes.",
