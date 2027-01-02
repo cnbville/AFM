@@ -30,7 +30,7 @@
 //! size here is Claude's, proposed, not confirmed.
 
 use super::college::{self, VisitKind};
-use super::{dollars, index_of, key, key_n, note, portal, program, tell};
+use super::{asking, dollars, index_of, key, key_n, note, portal, program, tell};
 use crate::calendar::{Date, Period, Weekday, zone};
 use crate::player::PlayingTime;
 use crate::rng::clamp;
@@ -103,6 +103,8 @@ pub enum How {
     Home,
     /// In the building, with a player of yours: back the same day.
     Here,
+    /// On the phone with the people around him (`asking`), never with him.
+    Around,
 }
 
 /// What for.
@@ -115,6 +117,8 @@ pub enum Goal {
     Visit,
     /// Your own player's word that he stays, and his deal for it.
     Keep,
+    /// What other schools offered him (`asking`, delegation step 6).
+    Offers,
 }
 
 /// Something the coach may promise him when you tick it.
@@ -162,6 +166,9 @@ pub enum Kind {
     Over,
     /// The man himself: "Coach Davis told me ...". Back it or correct it.
     Told,
+    /// What other schools offered him, as the coach heard it: nothing to
+    /// say yes to.
+    Heard,
 }
 
 /// The message on your screen.
@@ -261,6 +268,11 @@ pub struct Errands {
     pub struck: Vec<Struck>,
     /// The men who don't pick up for your staff, and until when.
     pub cold: Vec<(u32, Date)>,
+    /// What your coaches found out about other schools' offers, the last of
+    /// each man (`asking`).
+    pub found: Vec<asking::Found>,
+    /// (player, school): the schools that know you are after him.
+    pub tipped: Vec<(u32, usize)>,
     pub next: u32,
 }
 
@@ -277,6 +289,8 @@ pub enum Answer {
     Stand,
     /// It doesn't: you tell him so.
     Correct,
+    /// You read what he found out.
+    Read,
 }
 
 impl Answer {
@@ -288,6 +302,7 @@ impl Answer {
             "home" => Answer::Home,
             "stand" => Answer::Stand,
             "correct" => Answer::Correct,
+            "read" => Answer::Read,
             _ => return None,
         })
     }
@@ -331,7 +346,7 @@ fn give(x: Word) -> Option<Give> {
 }
 
 /// "a, b and c".
-fn listed(v: &[String]) -> String {
+pub(super) fn listed(v: &[String]) -> String {
     match v {
         [] => String::new(),
         [x] => x.clone(),
@@ -378,7 +393,7 @@ pub fn who(w: &World, id: u32) -> Result<(usize, usize, Who), String> {
 fn open(w: &World, id: u32) -> Result<(usize, usize, Who), String> {
     let (i, j, who) = who(w, id)?;
     let e = &w.front_office.errands;
-    if let Some(x) = e.list.iter().find(|x| x.player == id && x.state != State::Done) {
+    if let Some(x) = e.list.iter().find(|x| x.player == id && x.state != State::Done && !asking::is(x)) {
         return Err(match x.state {
             State::Waiting => "A text about him waits for your answer.".into(),
             _ => format!("{} is talking to him for you already.", coach_name(w, x.order.coach)),
@@ -418,6 +433,7 @@ pub fn goal_rule(w: &World, id: u32, goal: Goal) -> Result<(), String> {
             }
             Ok(())
         }
+        (_, Goal::Offers) => asking::rule(w, id).map(|_| ()),
         (Who::Own, _) => Err("He plays for you.".into()),
         (_, Goal::Keep) => Err("He doesn't play for you.".into()),
         (_, _) if committed_here(w, i, j, who) => Err("He has told you yes already.".into()),
@@ -528,7 +544,7 @@ pub fn back_at(w: &World, id: u32, how: How) -> Back {
     match (who, how) {
         (Who::Own, How::Here) => Ok(next_stop(w, CALL_MINUTES, false)),
         (Who::Own, _) => Err("He's in your building: your coach sits down with him.".into()),
-        (_, How::Here) => Err("He isn't in your building.".into()),
+        (_, How::Here | How::Around) => Err("He isn't in your building.".into()),
         (Who::Recruit, How::Call) => {
             reach::call_rule(w, id)?;
             Ok(next_stop(w, CALL_MINUTES, school))
@@ -673,6 +689,21 @@ fn usual(w: &World, i: usize, j: usize, who: Who) -> f64 {
     }
 }
 
+/// What it takes against the other schools: the highest number your coaches
+/// heard of (`asking`), or, before anybody asked around, what the market
+/// pays for a transfer who played like him. Your own usual price reads your
+/// budget and the place he had last year, so for the best men in the portal
+/// it sat far under what they go for, and a coach sent on it came home with
+/// nothing.
+fn others(w: &World, i: usize, j: usize, who: Who) -> f64 {
+    match (who, asking::top_heard(w, w.people[i].player.id)) {
+        (Who::Own, _) => 0.0,
+        (_, Some(x)) => x,
+        (Who::Transfer, None) => crate::world::nil_bid::Market::new(w).portal_price(w, i, j).unwrap_or(0.0),
+        (Who::Recruit, None) => 0.0,
+    }
+}
+
 /// The most your budget has for his yearly money in all.
 fn room(w: &World, i: usize, j: usize, who: Who) -> Option<f64> {
     let (s, c) = holds(w, i, who);
@@ -691,7 +722,7 @@ fn purse(w: &World, i: usize, j: usize, who: Who) -> Option<Purse> {
     let (s, c) = holds(w, i, who);
     let now = s + c;
     let room = room(w, i, j, who);
-    let u = usual(w, i, j, who).max(now).min(room.unwrap_or(f64::INFINITY));
+    let u = usual(w, i, j, who).max(others(w, i, j, who)).max(now).min(room.unwrap_or(f64::INFINITY));
     Some(Purse { now, usual: ((u / step(u)).ceil() * step(u)).min(room.unwrap_or(f64::INFINITY)).max(now), room })
 }
 
@@ -772,6 +803,9 @@ pub fn blocked(w: &World, id: u32) -> Option<String> {
 
 /// Sends the coach.
 pub fn send(w: &mut World, id: u32, order: Order) -> Result<String, String> {
+    if order.goal == Goal::Offers {
+        return asking::send(w, id, order.coach);
+    }
     college::ready(w);
     let (i, j, who) = open(w, id)?;
     goal_rule(w, id, order.goal)?;
@@ -806,15 +840,13 @@ pub fn send(w: &mut World, id: u32, order: Order) -> Result<String, String> {
         }
         _ => {}
     }
-    let e = &mut w.front_office.errands;
-    e.next += 1;
-    let (eid, sent) = (e.next, w.today);
     let what = match order.goal {
         Goal::Commit => "for his commitment",
         Goal::Visit => "for an official visit",
         Goal::Keep => "about staying",
+        Goal::Offers => "about his offers",
     };
-    e.list.push(Errand { id: eid, player: id, program: j, order, sent, back, trip: 1, ..Errand::default() });
+    put_out(w, id, j, order, back);
     let text = format!(
         "{} talks to {} {what}. He texts you by {}.",
         coach_name(w, c),
@@ -823,6 +855,14 @@ pub fn send(w: &mut World, id: u32, order: Order) -> Result<String, String> {
     );
     note(w, text.clone(), Some(id));
     Ok(text)
+}
+
+/// He is on his way.
+pub(super) fn put_out(w: &mut World, id: u32, j: usize, order: Order, back: (Date, u16)) {
+    let sent = w.today;
+    let e = &mut w.front_office.errands;
+    e.next += 1;
+    e.list.push(Errand { id: e.next, player: id, program: j, order, sent, back, trip: 1, ..Errand::default() });
 }
 
 // --- At the table ---------------------------------------------------------------------------
@@ -1356,6 +1396,10 @@ pub fn step_at(w: &mut World, d: Date, t: u16) {
             && t == hour::OFFICE
             && e.text.as_ref().is_some_and(|x| x.since.days_to(d) >= TEXT_DAYS)
         {
+            if asking::is(&e) {
+                asking::read(w, &e);
+                continue;
+            }
             home(w, id, "You never answered, so he came home with nothing.".into(), Tone::Bad);
         }
     }
@@ -1365,7 +1409,7 @@ pub fn get(w: &World, id: u32) -> Option<&Errand> {
     w.front_office.errands.list.iter().find(|e| e.id == id)
 }
 
-fn get_mut(w: &mut World, id: u32) -> Option<&mut Errand> {
+pub(super) fn get_mut(w: &mut World, id: u32) -> Option<&mut Errand> {
     w.front_office.errands.list.iter_mut().find(|e| e.id == id)
 }
 
@@ -1380,6 +1424,9 @@ fn arrive(w: &mut World, e: Errand) {
     if !facts::assistants(w, Team::College(e.program)).iter().any(|x| x.0 == c) {
         let words = format!("{} left your staff before he got to him.", coach_name(w, c));
         return home(w, e.id, words, Tone::Bad);
+    }
+    if asking::is(&e) {
+        return asking::arrive(w, &e);
     }
     let Ok((i, j, who)) = who(w, e.player) else {
         return home(w, e.id, "He had made his choice before your coach got to him.".into(), Tone::Bad);
@@ -1441,7 +1488,7 @@ pub fn can_go_back(e: &Errand) -> bool {
 }
 
 /// The errand is over.
-fn home(w: &mut World, id: u32, words: String, tone: Tone) {
+pub(super) fn home(w: &mut World, id: u32, words: String, tone: Tone) {
     let today = w.today;
     let hard = get(w, id).filter(|e| e.hard && tone != Tone::Good).cloned();
     let words = match hard {
@@ -1472,6 +1519,9 @@ fn home(w: &mut World, id: u32, words: String, tone: Tone) {
 
 /// A text you wave away: a No, and he comes home.
 pub fn bring_home(w: &mut World, id: u32) -> Result<String, String> {
+    if let Some(e) = get(w, id).filter(|e| e.state == State::Waiting && asking::is(e)).cloned() {
+        return Ok(asking::read(w, &e));
+    }
     let c = get(w, id)
         .filter(|e| e.state == State::Waiting)
         .map(|e| coach_name(w, e.order.coach))
@@ -1484,6 +1534,7 @@ pub fn bring_home(w: &mut World, id: u32) -> Result<String, String> {
 /// Every text that waits is a No, and its coach comes home: what a tool that
 /// plays on without you does.
 pub fn all_home(w: &mut World) {
+    asking::read_all(w);
     let ids: Vec<u32> = waiting(w).iter().map(|e| e.id).collect();
     for id in ids {
         home(w, id, "You left his text, so he came home with nothing.".into(), Tone::Plain);
@@ -1506,6 +1557,7 @@ pub fn answer(w: &mut World, id: u32, a: Answer) -> Result<String, String> {
     let t = e.text.clone().ok_or("That text no longer waits on you.")?;
     let c = coach_name(w, e.order.coach);
     match (t.kind, a) {
+        (Kind::Heard, _) => Ok(asking::read(w, &e)),
         (Kind::Told, Answer::Stand | Answer::Yes) => {
             let mut t = t;
             if let Some(x) = t.told.take().filter(|x| !t.terms.contains(x)) {
@@ -1765,12 +1817,15 @@ pub(crate) fn struck(w: &World, j: usize, i: usize) -> Option<f64> {
     }
 }
 
-/// Each July: the money struck for men who are gone, and the men who pick up
-/// again.
+/// Each July: the money struck for men who are gone and what was heard about
+/// them; each day the men who pick up again.
 pub(crate) fn day(w: &mut World, d: Date) {
     let e = &w.front_office.errands;
     if e.cold.iter().any(|x| x.1 <= d) {
         w.front_office.errands.cold.retain(|x| x.1 > d);
+    }
+    if d.parts().1 == 7 && d.parts().2 == 2 {
+        asking::july(w);
     }
     if d.parts().1 == 7 && d.parts().2 == 2 && !w.front_office.errands.struck.is_empty() {
         let seat = program(w);

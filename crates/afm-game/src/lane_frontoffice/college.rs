@@ -1492,6 +1492,7 @@ fn file(w: &World, j: usize, args: &Value) -> Reply {
     // it (talk facts lane L7): what your talks showed, never his wants.
     v["decides"] = json!(super::pulls::decides_words(w, i));
     v["pulls"] = super::pulls::section(w, i);
+    v["asked"] = super::errands::asked(w, id);
     v["schools_n"] = json!(desk::race_at(w, i).len());
     // How close your offer is to what he needs to commit now (the
     // satisfaction bar), while he holds it and isn't yours yet.
@@ -2170,6 +2171,7 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
             "source": afm_engine::world::scouting::film::tape::source_words(w, i),
         })),
     });
+    v["asked"] = super::errands::asked(w, id);
     if let (Value::Object(v), Value::Object(more)) = (&mut v, more) {
         v.extend(more);
     }

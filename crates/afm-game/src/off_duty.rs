@@ -63,7 +63,8 @@ fn moves(cmd: &str) -> bool {
             | "fo_release" | "fo_trade_propose" | "fo_trade_backout" | "fo_trade_ask" | "fo_call" | "fo_shop"
             | "fo_block" | "fo_protect" | "fo_sign_squad" | "fo_sign_up" | "fo_to_squad" | "fo_claim"
             | "fo_plan" | "fo_visit" | "tf_start" | "tf_accept" | "tf_counter" | "tf_rival" | "tf_lapse"
-            | "tf_close" | "tf_revised" | "tf_dump" | "tf_night" | "pay_cut_ask" | "errand_send" | "ir_place" | "ir_back"
+            | "tf_close" | "tf_revised" | "tf_dump" | "tf_night" | "pay_cut_ask" | "errand_send" | "ask_send" | "ir_place"
+            | "ir_back"
             // Drafts and signings elsewhere.
             | "supp_bid" | "draft_pick" | "draft_accept" | "draft_trade_up" | "l7_outside_sign" | "cfl_offer"
             // High school squads.
@@ -97,6 +98,7 @@ pub(crate) fn mark(w: &World, moves: &mut [Value]) {
             Some("restructure") => "fo_restructure",
             Some("pay_cut") => "pay_cut_ask",
             Some("send_coach") => "errand_send",
+            Some("ask_offers") => "ask_send",
             Some("release") => "fo_release",
             Some("to_squad") => "fo_to_squad",
             Some("shop") => "tf_start",

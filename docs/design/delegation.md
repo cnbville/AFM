@@ -176,6 +176,16 @@ The bond belongs to the coach who built it. His recruits and players already thi
 - It can leak: the others hear you are serious.
 - A player at another school is off limits until he is in the portal (tampering).
 
+**Built 2027-01-02.** How it works: `docs/reference/how-it-works/recruiting.md`, "Finding out what others offered". Claude's picks, proposed, not confirmed:
+
+- Three hours on the phone. He asks about the six schools that mean most to the man.
+- A coach at the other school knows best, then the man's family or agent, then his high school coach, then his trainer.
+- He names who told him and how sure he is. A poor negotiator is further off than he thinks.
+- A made-up offer is 1.25 to 1.75 times the best real one, about one man in seven. Your coach sees through it half the time at 10 Negotiation, nine in ten at 19. Other programs fall for the same story and bid too much.
+- A school that hears you are asking goes half the way to its best number.
+- The same coach hears the same all week.
+- What he heard sets the limit the order sheet fills in. Before anybody asked, a transfer's limit is what the market pays for a man who played like him.
+
 ## Scouting: you look last (step 7)
 
 Your staff looks at everyone first and cuts the list. You get a handful a week marked as worth your eyes, with the question they disagree on. Your look after two good reports is what settles it. Alone, on a man nobody studied, it is one opinion. You can still watch anyone.
@@ -195,6 +205,6 @@ Each is its own fresh thread.
 | 3 | Owners all year, early warnings | Built 2027-01-02, PR #1814 |
 | 4 | Negotiation for every coach, yours times his | Built 2027-01-02 (`world/dealing.rs`) |
 | 5 | Send someone: orders, the text message with Yes and No, what goes wrong | Built 2027-01-02 (`world/front_office/errands.rs`) |
-| 6 | Finding out what others offered | Not started |
+| 6 | Finding out what others offered | Built 2027-01-02 (`world/front_office/asking.rs`) |
 | 7 | Scouting: you look last | Not started |
 | 8 | The NFL, high school, and being the coach who is sent | Not started |

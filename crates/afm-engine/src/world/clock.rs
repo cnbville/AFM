@@ -1607,6 +1607,9 @@ impl Holiday {
         if super::scouting::live::holds(w) {
             return back(w, vec!["The draft is live in your war room.".to_string()]);
         }
+        // What a coach found out about offers is on the man's file, and in
+        // your inbox.
+        super::front_office::asking::read_all(w);
         // A coach you sent waits for your answer: nobody gives it for you.
         let text =
             |w: &World| super::front_office::errands::waiting(w).iter().map(|e| e.headline(w)).collect::<Vec<String>>();
@@ -1625,6 +1628,7 @@ impl Holiday {
         if new_day {
             each_day(w);
         }
+        super::front_office::asking::read_all(w);
         if !text(w).is_empty() {
             return back(w, text(w));
         }

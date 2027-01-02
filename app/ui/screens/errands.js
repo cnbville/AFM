@@ -1,7 +1,8 @@
 // Sending a coach to talk for you (delegation step 5): the order sheet with
 // the usual choices filled in, his text message with Yes and No, and the
-// coaches you have out. The game decides what he finds
-// (`world/front_office/errands.rs`).
+// coaches you have out. And sending one to find out what other schools
+// offered (step 6): who knows whom, and what he heard. The game decides what
+// he finds (`world/front_office/errands.rs`, `asking.rs`).
 "use strict";
 
 Object.assign(CRUMBS, { errands: "Coaches out" });
@@ -40,7 +41,7 @@ async function erSheet(id) {
       <section class="er-part"><span class="st-label">What for</span>${choice("goal", "What for", x.goals)}${shut(x.goals)}</section>
       <section class="er-part"><span class="st-label">How</span>${choice("how", "How he talks to him", x.hows)}${how && how.back ? `<p>He texts you by ${esc(how.back)}.</p>` : ""}${shut(x.hows)}</section>
       ${money ? `<section class="er-part"><span class="st-label">Your limit</span><div class="er-money"><label>$<input name="limit" type="number" min="0" step="1" required value="${pick.limit}" aria-label="Your limit, thousands a year">K a year</label></div>
-        <p>${x.money.now > 0 ? `He has ${money2(x.money.now)} from you now. ` : ""}${x.money.room != null ? `Your budget has ${money2(x.money.room)} for him at most. ` : ""}He tries to get it done for less.</p></section>` : ""}
+        <p>${x.money.now > 0 ? `He has ${money2(x.money.now)} from you now. ` : ""}${x.money.room != null ? `Your budget has ${money2(x.money.room)} for him at most. ` : ""}He tries to get it done for less.</p>${x.heard ? erHeard(x.heard) : ""}</section>` : ""}
       ${x.words.length && pick.goal !== "visit" ? `<section class="er-part"><span class="st-label">What he may promise</span><div class="er-words">${x.words.map((w) => stToggle(`data-er="may" data-v="${esc(w.k)}"`, pick.may.has(w.k), esc(w.t))).join("")}</div><p>Anything you leave off, he can't promise. ${esc(x.yours)}</p></section>` : `<section class="er-part"><p>${esc(x.yours)}</p></section>`}
       ${money ? `<section class="er-part"><span class="st-label">If that isn't enough</span>${stSwitch('aria-label="If that isn\'t enough"', [["0", "Text me what he wants"], ["1", "Walk away"]], pick.walk, (v) => `data-er="walk" data-v="${v}"`)}</section>` : ""}
       <div class="er-foot"><button type="button" class="st-btn glass" data-er="close">Cancel</button><button type="submit" class="st-btn primary" ${how && how.why ? "disabled" : ""}>Send him</button></div></form>`;
@@ -89,6 +90,80 @@ async function erSheet(id) {
 }
 const money2 = (v) => esc(money(v));
 
+// ---------- what others offered him ----------
+// What a coach last heard: a school a line, the highest first.
+function erHeard(h) {
+  const names = (l) => l.map((k) => teamLink(k)).join(", ");
+  const rows = h.rows.map((r) => `<div><dt>${teamLink(r.school)}<small>${esc(r.sure)}, from ${esc(r.from)}</small></dt><dd>${esc(r.range)}</dd></div>`).join("");
+  const notes = [
+    h.doubted ? `${esc(h.doubted.who)} ${esc(h.doubted.say)} ${teamLink(h.doubted.school)} offered ${esc(h.doubted.money)}. ${esc(h.coach)} doesn't believe it.` : "",
+    h.silent.length ? `Nothing heard about ${names(h.silent)}.` : "",
+    h.knows.length ? `${names(h.knows)} ${h.knows.length === 1 ? "knows" : "know"} you are asking, and may pay more.` : "",
+  ].filter(Boolean);
+  const age = h.days < 1 ? "today" : h.days === 1 ? "yesterday" : `${h.days} days ago`;
+  return `<div class="er-heard"><p>${esc(h.coach)} asked around ${age}.</p>${rows ? `<dl class="er-terms">${rows}</dl>` : ""}${notes.map((n) => `<p>${n}</p>`).join("")}</div>`;
+}
+// The panel on a recruit's and a transfer's file.
+function erAsked(f) {
+  const x = f.asked;
+  if (!x) return "";
+  const ask = `<button type="button" class="st-btn small ${x.last ? "glass" : "primary"}" data-act="erask" data-id="${f.id}"${x.why ? ` disabled title="${esc(x.why)}"` : ""}>${x.last ? "Ask around again" : "Find out"}</button>`;
+  return `<div class="panel er-asked" id="er-asked"><h2>What others offered him <small>a year, as your coaches heard it</small></h2>${x.last ? erHeard(x.last) : `<p class="er-note">${esc(x.why || "Send a coach to ask the people around him and the coaches he knows. It takes a few hours.")}</p>`}<div>${ask}</div></div>`;
+}
+CORE_MORE.erask = (b) => erAsk(Number(b.dataset.id));
+
+// Opens the errand for one man: who asks around, and when he is back.
+async function erAsk(id) {
+  let x;
+  try { x = await api("ask_sheet", { id }); } catch (e) { return toast(e.message || String(e)); }
+  if (x.why) return toast(x.why);
+  let coach = x.coaches[0].id, all = false;
+  const o = document.createElement("div");
+  o.className = "overlay er-overlay";
+  const draw = () => {
+    const shown = all ? x.coaches : x.coaches.slice(0, 3);
+    o.innerHTML = `<form class="box er" role="dialog" aria-modal="true" aria-label="Find out what others offered ${esc(x.name)}">
+      <header><span class="st-label">Find out what others offered</span><h2>${esc(x.name)} <small class="muted">${esc(x.pos)}</small></h2></header>
+      <section class="er-part"><span class="st-label">Who asks around</span><div class="er-coaches">${shown.map((c) => erCoach({ ...c, why: c.why ? `${c.why[0].toUpperCase()}${c.why.slice(1)}.` : "Knows nobody around him or at these schools." }, c.id === coach)).join("")}</div>
+        ${x.coaches.length > shown.length ? `<div><button type="button" class="st-btn small glass" data-er="all">All ${x.coaches.length} coaches</button></div>` : ""}</section>
+      <section class="er-part"><span class="st-label">He asks about</span><p class="er-schools">${esc(x.schools.join(", "))}${x.more ? `, and not the other ${x.more}` : ""}</p></section>
+      <section class="er-part"><p>He texts you by ${esc(x.back)}.</p><p>A poor negotiator can bring home an offer nobody made, or let a school hear that you want him. Then it may pay more.</p></section>
+      ${x.last ? `<section class="er-part"><span class="st-label">What you have now</span>${erHeard(x.last)}</section>` : ""}
+      <div class="er-foot"><button type="button" class="st-btn glass" data-er="close">Cancel</button><button type="submit" class="st-btn primary">Send him</button></div></form>`;
+  };
+  draw();
+  document.body.appendChild(o);
+  const keys = (ev) => { if (ev.key === "Escape") { ev.preventDefault(); end(); } };
+  const end = () => { o.remove(); document.removeEventListener("keydown", keys, true); };
+  document.addEventListener("keydown", keys, true);
+  o.addEventListener("mousedown", (ev) => { if (ev.target === o) end(); });
+  o.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-er]");
+    if (!b) return;
+    if (b.dataset.er === "close") return end();
+    if (b.dataset.er === "all") all = true;
+    else coach = Number(b.dataset.v);
+    const at = o.querySelector(".box").scrollTop;
+    draw();
+    o.querySelector(".box").scrollTop = at;
+    o.querySelector(`.er-coach[data-v="${coach}"]`).focus({ preventScroll: true });
+  });
+  o.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const go1 = o.querySelector("[type=submit]");
+    go1.disabled = true;
+    try {
+      const r = await api("ask_send", { id, coach });
+      end();
+      toast(r.text);
+      peekForget();
+      S.status = null;
+      refresh();
+    } catch (e) { go1.disabled = false; toast(e.message || String(e)); }
+  });
+  o.querySelector(".er-coach").focus();
+}
+
 // ---------- his text message ----------
 // It pops up over any screen while it waits. "Look first" puts it away so
 // you can open his page; Continue and Coaches out bring it back.
@@ -109,7 +184,7 @@ function erPop(force) {
   erShut();
   const o = document.createElement("div");
   o.className = "overlay er-text-overlay";
-  const terms = m.lines.length ? `<dl class="er-terms">${m.lines.map((l) => `<div class="${l.new ? "new" : ""}"><dt>${esc(l.k)}</dt><dd>${esc(l.v)}</dd></div>`).join("")}</dl>` : "";
+  const terms = m.lines.length ? `<dl class="er-terms">${m.lines.map((l) => `<div class="${l.new ? "new" : ""}"><dt>${esc(l.k)}${l.sub ? `<small>${esc(l.sub)}</small>` : ""}</dt><dd>${esc(l.v)}</dd></div>`).join("")}</dl>` : "";
   const last = m.answers.length - 1;
   o.innerHTML = `<div class="box er-text" role="dialog" aria-modal="true" tabindex="-1" aria-label="Text message from ${esc(m.from)}">
     <div class="er-from"><span class="st-label">Text message</span><b>${esc(m.from)}</b><small>About ${esc(m.player.name)}, ${esc(m.player.pos)} · ${esc(m.when)}</small></div>

@@ -8929,7 +8929,13 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             top
         } else {
             // Never under what his place in its July paid set pays.
-            super::nil_bid::talked(top, bids[k].other(j), factor(j, k)).max(paid_floor(j, k).unwrap_or(0.0))
+            // A made-up offer its coach believed counts as a real one
+            // (`dealing::rival`), and it goes toward its best number once it
+            // knows you are after him (`asking`, delegation step 6).
+            let heard = if seat == Some(j) { 1.0 } else { pairs.rival(j, &men[k]) };
+            let g = super::nil_bid::talked(top, bids[k].other(j) * heard, factor(j, k))
+                .max(paid_floor(j, k).unwrap_or(0.0));
+            fo::asking::pushed(w, p.player.id, j, g, top)
         };
         (weigh(j, k, gross), gross)
     };
@@ -13471,7 +13477,9 @@ fn bid_for(w: &World, i: usize, out: &mut [Suitor], money: &TransferMoney, norms
     for k in 0..out.len() {
         let Some(top) = tops[k] else { continue };
         let rival = (0..out.len()).filter(|&x| x != k).map(|x| money_of(x, &out[x])).fold(0.0, f64::max);
-        let g = super::nil_bid::talked(top, rival, factor(&out[k]));
+        let j = out[k].0;
+        let g = super::nil_bid::talked(top, rival * super::dealing::rival(w, j, i), factor(&out[k]));
+        let g = fo::asking::pushed(w, p.player.id, j, g, top);
         set(&mut out[k], k, g);
     }
     // The bidding war: the program behind raises while it can win.
@@ -16260,8 +16268,18 @@ fn nil_parts(w: &World, j: usize, i: usize, best: bool) -> (f64, f64) {
     // Its head coach and the assistant who works him bargain over it
     // (`dealing`, delegation step 4); the usual number of your own program
     // is the market's.
-    let factor = if fo::program(w) == Some(j) { 1.0 } else { super::dealing::factor(w, j, i) };
-    let money = if best { top } else { super::nil_bid::talked(top, rival, factor) }.max(floor);
+    let (factor, heard) = if fo::program(w) == Some(j) {
+        (1.0, 1.0)
+    } else {
+        (super::dealing::factor(w, j, i), super::dealing::rival(w, j, i))
+    };
+    let money = if best {
+        top
+    } else {
+        let g = super::nil_bid::talked(top, rival * heard, factor);
+        fo::asking::pushed(w, p.player.id, j, g, top)
+    }
+    .max(floor);
     pots(prog, &w.changes, w.today, money, go_top_recruit(w, j, p), nil_go_free(w) == Some(j))
 }
 

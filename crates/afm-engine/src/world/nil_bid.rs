@@ -789,8 +789,22 @@ impl Market {
             pos,
             bid_talent(Some(own_role), stars, read - self.lifts[level(&w.programs[c])][k]),
         );
+        let rival = self.rival(w, p, perf, (c, c));
+        let keep = own.min(own.min(rival) * factor);
+        (keep > 0.0).then_some((keep, rival, own_edge))
+    }
+
+    /// The best top bid for a college man whose season reads `perf`, over
+    /// the FBS and FCS programs where he would start or rotate, his own
+    /// school and one more (`not`) left out.
+    fn rival(&self, w: &World, p: &Person, perf: f64, not: (usize, usize)) -> f64 {
+        let Some(c) = p.college else { return 0.0 };
+        let from = w.programs[c].division;
+        let pos = p.player.position;
+        let k = pos.index();
+        let stars = super::recruiting::recruiting_stars(p);
         let mut rival = 0.0f64;
-        for &r in self.rivals.iter().filter(|&&r| r != c) {
+        for &r in self.rivals.iter().filter(|&&r| r != not.0 && r != not.1) {
             let prog = &w.programs[r];
             let d = prog.division;
             let at = perf - super::recruiting::competition_discount(from) + super::recruiting::competition_discount(d);
@@ -799,12 +813,21 @@ impl Market {
             if role == PlayingTime::Backup {
                 continue;
             }
-            let m = medians[d as usize][k];
+            let m = self.medians[d as usize][k];
             let edge = if m.is_finite() { at - m } else { 0.0 } - self.lifts[level(prog)][k];
             rival = rival.max(top_bid(prog.collective.budget, pos, bid_talent(Some(role), stars, edge)));
         }
-        let keep = own.min(own.min(rival) * factor);
-        (keep > 0.0).then_some((keep, rival, own_edge))
+        rival
+    }
+
+    /// What a man in the portal goes for (delegation step 6): the best top
+    /// bid for him outside his old school and program `j`, as the market
+    /// reads his season. Nobody's real offer: the public's guess before you
+    /// ask around. None with no season's play to read or no bid.
+    pub(crate) fn portal_price(&self, w: &World, i: usize, j: usize) -> Option<f64> {
+        let p = &w.people[i];
+        let x = self.rival(w, p, season_read(w, p)?, (p.college?, j));
+        (x > 0.0).then_some(x)
     }
 }
 

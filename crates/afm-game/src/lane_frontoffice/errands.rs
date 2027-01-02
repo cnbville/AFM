@@ -1,6 +1,8 @@
 //! Sending a coach to talk for you (delegation step 5,
 //! `afm_engine::world::front_office::errands`): the order sheet, the coaches
-//! you have out, and the text message with its Yes and No.
+//! you have out, and the text message with its Yes and No. And sending one
+//! to find out what other schools offered him (step 6, `asking`): who knows
+//! whom, and what he heard.
 
 use afm_engine::calendar::zone;
 use afm_engine::text::upper_first;
@@ -8,7 +10,7 @@ use afm_engine::world::World;
 use afm_engine::world::front_office::errands::{
     self as er, Answer, Errand, Goal, How, Kind, Order, State, Tone, Who, Word,
 };
-use afm_engine::world::front_office::{college, dollars};
+use afm_engine::world::front_office::{asking, college, dollars};
 use serde_json::{Value, json};
 
 use crate::views;
@@ -22,6 +24,14 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             sheet(w, args)
         }),
         "errand_send" => game.world.as_mut().map(|w| send(w, args)),
+        "ask_sheet" => game.world.as_mut().map(|w| {
+            college::ready(w);
+            ask_sheet(w, args)
+        }),
+        "ask_send" => game.world.as_mut().map(|w| {
+            let coach = args.get("coach").and_then(Value::as_u64).ok_or("Pick a coach.")? as usize;
+            asking::send(w, id_arg(args)?, coach).map(|text| json!({ "text": text }))
+        }),
         "errand_answer" => game.world.as_mut().map(|w| answer(w, args)),
         "errands" => game.world.as_ref().map(|w| Ok(list(w))),
         _ => return None,
@@ -57,6 +67,7 @@ fn goal_key(g: Goal) -> &'static str {
         Goal::Commit => "commit",
         Goal::Visit => "visit",
         Goal::Keep => "keep",
+        Goal::Offers => "offers",
     }
 }
 
@@ -69,6 +80,7 @@ fn goal_words(g: Goal) -> &'static str {
         Goal::Commit => "His commitment",
         Goal::Visit => "An official visit",
         Goal::Keep => "His word that he stays",
+        Goal::Offers => "What others offered him",
     }
 }
 
@@ -77,6 +89,7 @@ fn how_key(h: How) -> &'static str {
         How::Call => "call",
         How::Home => "home",
         How::Here => "here",
+        How::Around => "around",
     }
 }
 
@@ -89,6 +102,7 @@ fn how_words(h: How) -> &'static str {
         How::Call => "A phone call",
         How::Home => "A visit to his home",
         How::Here => "A sit-down here",
+        How::Around => "Asking around by phone",
     }
 }
 
@@ -98,6 +112,67 @@ fn id_arg(args: &Value) -> Result<u32, String> {
 
 fn str_arg<'a>(args: &'a Value, k: &str) -> Result<&'a str, String> {
     args.get(k).and_then(Value::as_str).ok_or_else(|| format!("Missing {k}."))
+}
+
+/// Who could find out what other schools offered him, or `why` nobody can.
+fn ask_sheet(w: &World, args: &Value) -> Reply {
+    let id = id_arg(args)?;
+    let i = views::person_index(w, id).ok_or("No such player.")?;
+    let p = &w.people[i];
+    let name = p.name.clone();
+    let s = match asking::sheet(w, id) {
+        Ok(s) => s,
+        Err(why) => return Ok(json!({ "id": id, "name": name, "why": why })),
+    };
+    let coaches: Vec<Value> = s
+        .coaches
+        .iter()
+        .map(|c| {
+            json!({
+                "id": c.coach, "name": w.coaches[c.coach].name, "role": c.role, "why": c.why,
+                "reads": [{ "name": "Negotiation", "lo": c.money.0, "hi": c.money.1 }],
+            })
+        })
+        .collect();
+    Ok(json!({
+        "id": id, "name": name, "pos": p.player.position.name(), "coaches": coaches,
+        "back": w.when_text(zone::moment(s.back.0, s.back.1)),
+        "schools": s.schools.iter().map(|&k| w.program_name(k)).collect::<Vec<_>>(),
+        "more": s.more,
+        "last": heard(w, id),
+    }))
+}
+
+/// The panel on a man's file: what was heard, and whether a coach can ask
+/// around now. Null in the years before schools paid.
+pub fn asked(w: &World, id: u32) -> Value {
+    let (last, why) = (heard(w, id), asking::rule(w, id).err());
+    if w.today < afm_engine::calendar::Date::ymd(afm_engine::world::ncaa::NIL_START, 7, 1)
+        || (last.is_null() && !w.seat_head())
+    {
+        return Value::Null;
+    }
+    json!({ "last": last, "why": why })
+}
+
+/// What your coaches last found out about his offers: each school's range,
+/// how sure, and who said so. Null when nobody asked.
+pub fn heard(w: &World, id: u32) -> Value {
+    let Some(f) = asking::found(w, id) else { return Value::Null };
+    let school = |k: usize| json!({ "id": k, "name": w.program_name(k) });
+    json!({
+        "on": views::date_text(f.on),
+        "days": f.on.days_to(w.today),
+        "coach": er::coach_name(w, f.coach),
+        "rows": f.heard.iter().map(|h| json!({
+            "school": school(h.school), "range": asking::range(h.lo, h.hi), "sure": h.sure.words(), "from": h.from,
+        })).collect::<Vec<_>>(),
+        "silent": f.silent.iter().map(|&k| school(k)).collect::<Vec<_>>(),
+        "doubted": f.doubted.as_ref().map(|(k, x, who)| json!({
+            "school": school(*k), "money": dollars(*x), "who": upper_first(who), "say": asking::say(who),
+        })),
+        "knows": f.knows.iter().map(|&k| school(k)).collect::<Vec<_>>(),
+    })
 }
 
 /// The order sheet for a man, or `why` nobody can go today.
@@ -153,6 +228,7 @@ fn sheet(w: &World, args: &Value) -> Reply {
         "money": s.money.map(|m| json!({
             "now": m.now.round(), "usual": m.usual.round(), "room": m.room.map(f64::round),
         })),
+        "heard": heard(w, id),
         // What no coach may do for you (the spec's "Only you").
         "yours": match s.who {
             Who::Own => "A starting job and a number of snaps stay yours to promise.",
@@ -202,6 +278,7 @@ pub fn first_text(w: &World) -> Value {
     let coach = er::coach_name(w, e.order.coach);
     let player = who_is(w, e);
     let told = t.kind == Kind::Told;
+    let offers = t.kind == Kind::Heard;
     let mut lines: Vec<Value> = Vec::new();
     if let Some(m) = t.money {
         lines.push(json!({ "k": "Money", "v": format!("{} a year", dollars(m)) }));
@@ -214,7 +291,13 @@ pub fn first_text(w: &World) -> Value {
             "new": yours,
         }));
     }
+    if offers && let Some(f) = asking::found(w, e.player) {
+        lines.extend(f.heard.iter().map(|h| {
+            json!({ "k": w.program_name(h.school), "v": asking::range(h.lo, h.hi), "sub": format!("{}, from {}", h.sure.words(), h.from) })
+        }));
+    }
     let answers: Vec<[&str; 2]> = match (told, e.declined) {
+        _ if offers => vec![["read", "Got it"]],
         (true, _) => vec![["stand", "Back your coach"], ["correct", "Tell him it isn't so"]],
         (_, true) => vec![["back", "Send him back in"], ["home", "Bring him home"]],
         _ => vec![["yes", "Yes"], ["no", "No"]],
@@ -360,5 +443,47 @@ mod tests {
         assert!(x["message"].is_null() && x["out"].as_array().unwrap().is_empty(), "{x}");
         assert_eq!(x["done"].as_array().unwrap().len(), 1);
         assert!(g.call("continue", &json!({ "staff": true })).unwrap()["blocked"].is_null());
+    }
+
+    /// Finding out what others offered (step 6): who could ask, the text over
+    /// any screen with the schools in it, and the panel on his file.
+    #[test]
+    fn a_coach_asks_around_and_what_he_heard_is_on_the_file() {
+        let mut w =
+            World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
+        let of = |w: &World, d| {
+            (0..w.programs.len())
+                .filter(|&p| w.programs[p].plays(w.year) && w.programs[p].division == d)
+                .take(4)
+                .collect()
+        };
+        let v: Vec<usize> = of(&w, afm_engine::world::data::Division::FBS);
+        w.start_career(&you(), Job::College(v[0]), 7);
+        w.add_class_aged(17);
+        let i = (0..w.people.len()).find(|&i| w.people[i].stage == Stage::HighSchool).unwrap();
+        w.people[i].cal.offers = v[1..].to_vec();
+        let id = w.people[i].player.id;
+        let mut g = Game::new(std::env::temp_dir().join("afm-asking-test"));
+        g.world = Some(w);
+        let moves = crate::lane_core::moves::menu(g.world.as_ref().unwrap(), id).to_string();
+        assert!(moves.contains("ask_offers"), "{moves}");
+        let file = g.call("recruit_file", &json!({ "id": id })).unwrap();
+        assert!(file["asked"]["last"].is_null() && file["asked"]["why"].is_null(), "{}", file["asked"]);
+        let s = g.call("ask_sheet", &json!({ "id": id })).unwrap();
+        assert_eq!(s["schools"].as_array().unwrap().len(), 3, "{s}");
+        let r = g.call("ask_send", &json!({ "id": id, "coach": s["coaches"][0]["id"] })).unwrap();
+        assert!(r["text"].as_str().unwrap().contains("texts you what he hears"), "{r}");
+        assert_eq!(g.call("errands", &json!({})).unwrap()["out"][0]["goal"], "What others offered him");
+        let w = g.world.as_mut().unwrap();
+        let e = w.front_office.errands.list.last().unwrap().clone();
+        super::er::step_at(w, e.back.0, e.back.1);
+        let m = g.call("status", &Value::Null).unwrap()["message"].clone();
+        assert_eq!(m["answers"], json!([["read", "Got it"]]));
+        assert!(!m["body"].as_str().unwrap().is_empty());
+        g.call("errand_answer", &json!({ "id": e.id, "answer": "read" })).unwrap();
+        let file = g.call("recruit_file", &json!({ "id": id })).unwrap();
+        let last = &file["asked"]["last"];
+        let n = last["rows"].as_array().unwrap().len() + last["silent"].as_array().unwrap().len();
+        assert_eq!((n, last["days"].as_i64()), (3, Some(0)), "{last}");
     }
 }

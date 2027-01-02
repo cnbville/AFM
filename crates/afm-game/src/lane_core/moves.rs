@@ -18,7 +18,9 @@ use afm_engine::world::folk::persona::negotiate::pay_cut::cuttable;
 use afm_engine::world::folk::{arrests, reach};
 use afm_engine::world::front_office::college::{self as fc, Standing};
 use afm_engine::world::front_office::planned::{self, When, Who};
-use afm_engine::world::front_office::{errands, finder, nfl, portal, redshirt, reserve, roster, school, walk_ons};
+use afm_engine::world::front_office::{
+    asking, errands, finder, nfl, portal, redshirt, reserve, roster, school, walk_ons,
+};
 use afm_engine::world::pro::Status;
 use afm_engine::world::pro::asks::Said;
 use afm_engine::world::pro::pay_cut;
@@ -275,6 +277,14 @@ fn send_coach(w: &World, id: u32, out: &mut Vec<Value>) {
     out.push(ruled(mv("send_coach", "Send a coach to talk to him"), errands::blocked(w, id).map_or(Ok(()), Err)));
 }
 
+/// A coach of yours finds out what other schools offered him (step 6), in
+/// the years schools pay.
+fn ask_offers(w: &World, id: u32, out: &mut Vec<Value>) {
+    if w.today >= afm_engine::calendar::Date::ymd(afm_engine::world::ncaa::NIL_START, 7, 1) {
+        out.push(ruled(mv("ask_offers", "Find out what others offered"), asking::rule(w, id)));
+    }
+}
+
 fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>) {
     // The program's moves are the head coach's.
     if !w.seat_head() {
@@ -328,6 +338,7 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
         out.push(main(mv("portal", "His portal file")));
         out.push(ruled(mv("pcall", "Call him"), portal::call_rule(w, id)));
         send_coach(w, id, out);
+        ask_offers(w, id, out);
         out.push(if t.is_some_and(|t| t.offered.is_some()) {
             ruled(mv("ppull", "Pull the offer"), fc::portal_yes(w, id))
         } else {
@@ -393,6 +404,7 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
     // L6, `calendar::contact`).
     out.push(ruled(mv("rcall", "Call him"), reach::call_rule(w, id)));
     send_coach(w, id, out);
+    ask_offers(w, id, out);
     let medium = reach::message_rule(w, id);
     let noun = medium.as_ref().map_or("message", |m| m.noun());
     out.push(ruled(mv("rmsg", format!("Send him a {noun}")), medium));
