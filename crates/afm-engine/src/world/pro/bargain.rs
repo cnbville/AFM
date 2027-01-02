@@ -291,13 +291,16 @@ pub struct Limits {
 /// hundredth it is off by against them.
 const SHORT: f64 = 0.7;
 
-/// What else counts against a deal, as a share of its price: a pick more, a
-/// pick one draft and two drafts after the next one, and four points for a
-/// second piece, sixteen for two more and thirty-six for three, so a man worth
-/// a sixth goes for a sixth and one worth a third for a pick or two.
+/// What else counts against a deal, as a share of its price: each pick past
+/// the first, and a pick one draft and two drafts after the next one.
 const ANOTHER: f64 = 0.03;
 const WAITS: [f64; 3] = [0.0, 0.1, 0.4];
+/// And in points, so that a man worth a sixth goes for a sixth and one worth a
+/// third for a pick or two: four for a second pick, sixteen for a third, and
+/// one for a late pick back, which every other deal from a late fourth to two
+/// firsts has, with one pick for him as often as with two.
 const BOTHER: f64 = 4.0;
+const CHANGE: f64 = 1.0;
 
 /// The best of two picks for a man is at least this much of them, the best of
 /// three this much, and a pick that goes back with him is worth half of it at
@@ -345,7 +348,7 @@ impl After<'_> {
 /// or two a later pick of the seller's from the same draft back
 /// (`lim.change`). Of all that come near it the one with the least against it,
 /// by how far off the price it is and what else there is to it (`ANOTHER`,
-/// `WAITS`, `BOTHER`). When nothing comes near it, the two clubs take what
+/// `WAITS`, `BOTHER`, `CHANGE`). When nothing comes near it, the two clubs take what
 /// lies between them: any one pick, else any two, that the seller takes
 /// (`lim.least`) and the buyer still gains by (`lim.top`). `None` when nothing
 /// that simple does: a star's price, or a club that holds next to no picks.
@@ -389,8 +392,12 @@ fn few_after(
             .map(|p| (p, reader.points(buyer, &p), reader.points(seller, &p), reader.league(&p)))
             .collect()
     };
-    let (another, bother, main) =
-        (tune("ANOTHER", ANOTHER), tune("BOTHER", BOTHER), [tune("MAIN2", MAIN[0]), tune("MAIN3", MAIN[1])]);
+    let (another, bother, change, main) = (
+        tune("ANOTHER", ANOTHER),
+        tune("BOTHER", BOTHER),
+        tune("CHANGE", CHANGE),
+        [tune("MAIN2", MAIN[0]), tune("MAIN3", MAIN[1])],
+    );
     let mine = read(buyer);
     let theirs = if lim.change { read(seller) } else { vec![] };
     let waits = |k: usize| WAITS[((mine[k].0.year - first).max(0) as usize).min(WAITS.len() - 1)];
@@ -403,11 +410,10 @@ fn few_after(
         if !(lo..=hi).contains(&cost) || worth < lim.least || !after.holds(cost, picks.iter().map(|&k| mine[k].2)) {
             return;
         }
-        let more = (picks.len() - 1) as f64 * another;
-        let pieces = (picks.len() - 1 + usize::from(back.is_some())) as f64;
-        let bother = pieces * pieces * bother / aim;
+        let extra = (picks.len() - 1) as f64;
+        let more = extra * another + (extra * extra * bother + if back.is_some() { change } else { 0.0 }) / aim;
         let wish = picks.iter().filter(|&&k| after.named.contains(&mine[k].0)).count() as f64 * WISH;
-        let against = (cost - aim).abs() / aim + more + bother + picks.iter().map(|&k| waits(k)).sum::<f64>() - wish;
+        let against = (cost - aim).abs() / aim + more + picks.iter().map(|&k| waits(k)).sum::<f64>() - wish;
         if best.as_ref().is_none_or(|b| against < b.0) {
             *best = Some((against, picks.to_vec(), back, (cost, worth)));
         }

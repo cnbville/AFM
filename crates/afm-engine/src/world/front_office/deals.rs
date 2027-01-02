@@ -753,9 +753,10 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
 
 /// The picks you ask for that the other GM (`o`) would still send when all of
 /// them are too many, or one is a pick he keeps for a star: of every choice of
-/// them that leaves him his margin, the one worth the most to you. `lost` is what the men he sends are worth to
-/// him, `gets` all you send. `None` when no such deal has anything in it for
-/// you, or when none of his picks is in the way.
+/// them that leaves him his margin, the one worth the most to you. `lost` is
+/// what the men he sends are worth to him, `gets` all you send. `None` when no
+/// such deal has anything in it for you, or when none of his picks is in the
+/// way.
 fn within(w: &World, (o, me): (usize, usize), p: &Proposal, lost: f64, gets: f64) -> Option<Vec<Pick>> {
     if p.get.picks.is_empty() {
         return None;

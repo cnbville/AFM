@@ -32,9 +32,9 @@ use crate::world::{World, character, franchise};
 /// everything under it at a fifth (`MONEY_BUYS`): the same line for every
 /// position, so a quarterback of 7%, the 23rd of the league, looked like a
 /// star safety, and the price of a middling starter had no place on it.
-const STAR: f64 = 1.42;
+const STAR: f64 = 0.85;
 const SPOT: f64 = 1.7;
-const STEEP: f64 = 3.5;
+const STEEP: f64 = 2.8;
 /// Quarterbacks climb more gently and stand lower at the top: there is one
 /// job, and no club can buy a starter for it in March. A club with nobody
 /// there gives about 1,500 points for the 10th best of the league, 700 for
@@ -44,8 +44,8 @@ const STEEP: f64 = 3.5;
 /// alone brought a mean of 307 from the 11th to the 20th best and of 118 from
 /// the 21st to the 30th, more often a sixth than a second (20 trades,
 /// 2002-2026).
-const QB_STAR: f64 = 1.2;
-const QB_STEEP: f64 = 2.25;
+const QB_STAR: f64 = 0.9;
+const QB_STEEP: f64 = 2.1;
 /// What every starter and backup has besides: a hundredth of the cap is
 /// worth 3 points a season.
 const FLAT: f64 = 0.03;
