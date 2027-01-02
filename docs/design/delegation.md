@@ -53,7 +53,17 @@ To trace first: at Arkansas 40 recruits' families still rang the head coach in t
 
 The cause of the calls (counted on the same summer world, 8 to 21 July 2025): the up-to-three-stars rule held. Of 94 families' calls 50 went to recruiters, and the 44 that rang the head coach were all the rule's own exceptions: a son with four or five stars, or one committed to him, most of them only about his job being in the news. On Calm neither is a reason any more.
 
-COUNTS
+Measured on one job, Arkansas, in one world that starts on 8 July 2025 (`first_days_check`), all sizes proposed, not confirmed. The first two weeks:
+
+| 8 to 21 July | Full | Calm before | Calm now |
+|---|---|---|---|
+| Talks that stop your day | 54 | 22 | 16 |
+| Talks that wait for you | 50 | 97 | 28 |
+| Talks your staff has | 50 | 43 | 120 |
+| Recruits' families who ring you | 44 | 92 | 26 |
+| Your men into the portal | 9 | 8 | 8 |
+
+Of the 26 families who still ring you, every one has a son who decides within three weeks or a commit of yours who wavers.
 
 Claude's picks, **proposed, not confirmed**:
 
