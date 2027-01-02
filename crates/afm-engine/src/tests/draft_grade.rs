@@ -94,6 +94,42 @@ fn your_own_scouts_files_never_read_a_hidden_number() {
     assert_eq!(page(&w, i), was);
 }
 
+/// The film room's usual men ask about every starter in college on every
+/// core at once: one reading has everybody in, and it says of each man what
+/// reading him alone says.
+#[test]
+fn everybody_in_college_is_read_at_once() {
+    use rayon::prelude::*;
+    let (mut w, i) = a_prospect();
+    let c = w.people[i].college;
+    let more: Vec<usize> = (0..w.people.len()).filter(|&j| w.people[j].stage == Stage::HighSchool).take(300).collect();
+    for &j in &more {
+        let class_of = w.year - 2;
+        let q = &mut w.people[j];
+        (q.stage, q.college, q.class_of) = (Stage::College, c, class_of);
+    }
+    w.start_open_development();
+    // Nobody reads any of them: the public hasn't got to them yet.
+    for &j in &more {
+        w.people[j].cal.draft_read = None;
+    }
+    let alone: Vec<[f64; crate::attributes::ATTRIBUTE_COUNT]> = more[..5]
+        .iter()
+        .map(|&j| {
+            skills::forget(&w);
+            skills::all_yours(&w, j)
+        })
+        .collect();
+    skills::forget(&w);
+    skills::yours(&w, more[0], Attr::Speed);
+    assert!(skills::is_read(&w, more[0]) && !skills::is_read(&w, more[9]));
+    // The second man brings in the rest, from any core.
+    let all: Vec<_> = more.par_iter().map(|&j| skills::all_yours(&w, j)).collect();
+    assert!(more.iter().all(|&j| skills::is_read(&w, j)));
+    assert_eq!(all[..5], alone[..]);
+    assert_eq!(all[0][Attr::Speed.index()], skills::yours(&w, more[0], Attr::Speed));
+}
+
 #[test]
 fn every_position_has_lines_for_every_record() {
     let sets = skills::shipped();

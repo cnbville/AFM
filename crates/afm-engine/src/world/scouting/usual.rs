@@ -48,7 +48,7 @@ use crate::game::roster::starters;
 use crate::player::Level;
 use crate::positions::Position;
 use crate::same::Same;
-use crate::world::grade::skills::yours;
+use crate::world::grade::skills::all_yours;
 use crate::world::norms::{self, Pool};
 use crate::world::pro::other;
 use crate::world::scouting::public;
@@ -297,6 +297,7 @@ fn lines(w: &World) -> Vec<[[Line; ATTRIBUTE_COUNT]; SPOTS]> {
 /// The usual starters: every high school class's, each level's, and each
 /// other pro league's with teams in the world.
 fn marks(w: &World) -> Vec<(Yard, Marks)> {
+    crate::world::grade::skills::read_everyone(w);
     let mut yards = vec![Yard::School, Yard::Fbs, Yard::Fcs, Yard::Small, Yard::Nfl];
     let boys = w.high_schools.iter().flat_map(|s| &s.roster).filter_map(|&i| w.people.get(i));
     let mut classes: Vec<i32> = boys.filter(|p| p.stage == Stage::HighSchool).map(|p| p.class_of).collect();
@@ -392,10 +393,10 @@ fn of_men(w: &World, men: &[usize], y: Yard) -> [Mark; ATTRIBUTE_COUNT] {
     // As his own rating is read: at a club that drafts by the record, what
     // the record says of each (`grade::skills::yours`), which keeps closer
     // to the usual man than the men themselves do.
+    let each: Vec<_> = men.iter().map(|&i| all_yours(w, i)).collect();
     std::array::from_fn(|a| {
-        let of = |i: &usize| yours(w, *i, Attr::ALL[a]);
-        let mean = men.iter().map(of).sum::<f64>() / n;
-        let var = men.iter().map(|i| (of(i) - mean) * (of(i) - mean)).sum::<f64>() / n;
+        let mean = each.iter().map(|r| r[a]).sum::<f64>() / n;
+        let var = each.iter().map(|r| (r[a] - mean) * (r[a] - mean)).sum::<f64>() / n;
         Mark { rating: mean, spread: var.sqrt().max(1.0) }
     })
 }
