@@ -218,7 +218,7 @@ fn what_it_takes(w: &mut World, i: usize, j: usize, limit: f64, at: usize) {
         let m = 0.5 * (lo + hi);
         if read(m).is_some_and(|r| r.commits()) { hi = m } else { lo = m }
     }
-    let yes = if most.commits() { money(hi) } else { "no money".into() };
+    let yes = if most.commits() { money(hi) } else { "no number".into() };
     println!(
         "  {} {pos:?} {ovr:.0}: yes at {yes}; {:+.2} with no money, {:+.2} at {}, {:+.2} at {}, wants {:.2}; next {} at {}",
         KINDS[at].1,

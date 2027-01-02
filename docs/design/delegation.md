@@ -184,7 +184,7 @@ The bond belongs to the coach who built it. His recruits and players already thi
 - A made-up offer is 1.25 to 1.75 times the best real one, about one man in seven. Your coach sees through it half the time at 10 Negotiation, nine in ten at 19. Other programs fall for the same story and bid too much.
 - A school that hears you are asking goes half the way to its best number.
 - The same coach hears the same all week.
-- What he heard sets the limit the order sheet fills in. Before anybody asked, a transfer's limit is what the market pays for a man who played like him.
+- What he heard sets the limit the order sheet fills in. Before anybody asked, a transfer's limit is what the market pays for a man who played like him. A man says what it would take up to twice the best other school's money, to your coach and to you; before, he stopped counting at a 2024 top for his position and said nothing would help.
 
 ## Scouting: you look last (step 7)
 
