@@ -796,9 +796,10 @@ fn set_readings(w: &mut World, d: Date) {
     l.home = home;
 }
 
-/// Your season's record now.
+/// Your season's record now: the games you led.
 fn record(w: &World) -> (u32, u32) {
-    Team::seat(w).map_or((0, 0), |t| super::facts::record_now(w, t))
+    let you = w.career.as_ref().map(|c| c.coach);
+    Team::seat(w).zip(you).map_or((0, 0), |(t, c)| super::facts::coach_record(w, t, c))
 }
 
 /// In season: your team played in the last two weeks or plays in the next

@@ -156,8 +156,10 @@ fn stress_why_words(w: &World, why: &you::StressWhy) -> String {
         parts.push((why.season, "the season".into()));
     }
     if why.losing > 0.0 {
+        let you = w.career.as_ref().map(|c| c.coach);
         let rec = afm_engine::world::folk::Team::seat(w)
-            .map(|t| afm_engine::world::folk::facts::record_now(w, t))
+            .zip(you)
+            .map(|(t, c)| afm_engine::world::folk::facts::coach_record(w, t, c))
             .map_or(String::new(), |(a, b)| format!(" ({a}-{b})"));
         parts.push((why.losing, format!("losing{rec}")));
     }

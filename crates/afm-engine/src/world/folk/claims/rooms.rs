@@ -85,7 +85,8 @@ pub fn past(w: &World) -> Past {
         let name = team.name(w);
         for s in facts::seasons(w, team, 60) {
             if s.coach == Some(me) {
-                head.push(Year { year: s.year, wins: s.wins, losses: s.losses, team: name.clone() });
+                let (wins, losses) = facts::his_row(w, team, me, &s);
+                head.push(Year { year: s.year, wins, losses, team: name.clone() });
             }
         }
     }
@@ -437,7 +438,7 @@ fn record_since(w: &World, team: Team, first: i32) -> (u32, u32) {
         r.0 += s.wins;
         r.1 += s.losses;
     }
-    if !seasons.iter().any(|s| s.year >= w.year) {
+    if w.year >= first && !seasons.iter().any(|s| s.year >= w.year) {
         let now = facts::record_now(w, team);
         r = (r.0 + now.0, r.1 + now.1);
     }

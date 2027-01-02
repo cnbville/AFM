@@ -950,7 +950,8 @@ fn extension_talks(w: &mut World, t: TeamKey) {
     let year = w.year;
     let Some(k) = w.coaches[c].contract.as_ref() else { return };
     let through = k.through;
-    let (wins, losses) = record_now(w, t);
+    // His own games, not the ones before he arrived.
+    let (wins, losses) = crate::world::folk::facts::coach_record(w, crate::world::storylines::folk_team(t), c);
     if through <= year + 1 && wins >= 7 && losses <= 2 {
         let s = coach_spot(w, K::ExtensionTalks, c, t).nums([wins as i32, losses as i32, through, 0]);
         tell(w, s);
