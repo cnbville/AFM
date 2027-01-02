@@ -49,4 +49,4 @@ Physicality no drill moves, so it is read for itself: it stands on upper and low
 
 ## The same man, by body
 
-A freshman safety with Blitzing at 45, four college and five NFL seasons as the man his team sends (`carry/tests.rs`): with the whole package 91 before and 83 now, small and fast 91 and 83, a man who won't hit 91 and 77.
+A freshman safety with Blitzing at 45, four college and five NFL seasons as the man his team sends (`carry/tests.rs`): with the whole package 91 before and 82 now, small and fast 91 and 83, a man who won't hit 91 and 76. The same seasons take a strong safety from 45 to 75 in Physicality and a weak one to 65 (both 64 before); a strong one who starts at 25 ends at 57.

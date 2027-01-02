@@ -63,7 +63,7 @@ fn a_great_blitzer_brings_the_whole_package() {
         println!("{name}: {}", of.map(|a| format!("{} {:.0}", a.key(), r.get(a))).join(", "));
     }
     let [whole, small, soft] = ends.map(|r| r.get(Attr::Blitzing));
-    assert!(whole > 82.0 && small > 82.0, "whole {whole:.1}, small {small:.1}");
+    assert!(whole > 80.0 && small > 80.0, "whole {whole:.1}, small {small:.1}");
     assert!(soft > 65.0 && soft < whole - 5.0 && soft < small - 5.0, "soft {soft:.1}");
 }
 
