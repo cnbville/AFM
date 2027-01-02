@@ -356,8 +356,21 @@ fn main() {
             }
             text += &format!("\n      {} bid, passes {why:?}", live.len());
             let need = live.iter().filter(|b| bargain::upgrade(&w, b.club, i) >= 2.0).count();
+            // How the best first offer is built: its picks by what they are to
+            // the seller, biggest first.
+            let first = live.first().and_then(|b| b.package.as_ref());
+            let mut picks: Vec<f64> =
+                first.map_or(vec![], |pk| pk.picks.iter().map(|x| deals::pick_points(&w, t, x)).collect());
+            picks.sort_by(|x, y| y.same_cmp(x));
+            let shape = format!(
+                "{},{},{},{:.1}",
+                picks.iter().map(|x| format!("{x:.0}")).collect::<Vec<_>>().join("/"),
+                first.map_or(0, |pk| pk.back.len()),
+                first.map_or(0, |pk| usize::from(pk.change.is_some())),
+                first.map_or(0.0, |pk| pk.worth),
+            );
             let csv = format!(
-                "{},{},{},{},{},{:.1},{:.1},{:.1},{},{:.4},{},{},{:?},{:.1},{:.1},{},{},{:.1},{:.1},{:.1},{:.1},{:.1}",
+                "{},{},{},{},{},{:.1},{:.1},{:.1},{},{:.4},{},{},{:?},{:.1},{:.1},{},{},{:.1},{:.1},{:.1},{:.1},{:.1},{shape}",
                 p.player.id, p.player.age, pos.name(), w.nfl[t].name, mode(&w, t), p.player.overall(), cons, g, rank, going, left,
                 pay.join("/"), k.kind, own, res, live.len(), need,
                 live.first().map_or(0.0, |b| b.bid), live.get(1).map_or(0.0, |b| b.bid),
@@ -370,7 +383,7 @@ fn main() {
     rows.sort_by(|x, y| y.0.same_cmp(&x.0).then(x.2.cmp(&y.2)));
     if let Some(out) = a.get(3).filter(|x| x.ends_with(".csv")) {
         let mut f = std::fs::File::create(out).expect("the file");
-        writeln!(f, "id,age,pos,club,mode,rating,seen,grade,rank,going,left,pay,kind,own,walk,bids,needy,bid1,bid2,top1,top2,topmid").unwrap();
+        writeln!(f, "id,age,pos,club,mode,rating,seen,grade,rank,going,left,pay,kind,own,walk,bids,needy,bid1,bid2,top1,top2,topmid,picks,back,change,worth").unwrap();
         for r in &rows {
             writeln!(f, "{}", r.2).unwrap();
         }

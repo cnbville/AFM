@@ -12,6 +12,7 @@
 //! doctors' misread and the owner's sign-off odds.
 
 use super::office::{Mode, Power};
+use super::price::{self, Moves};
 use super::{money, space};
 use crate::calendar::Date;
 use crate::rng::clamp;
@@ -409,13 +410,77 @@ pub fn movable(w: &World, t: usize, i: usize) -> bool {
         && !super::handshake::spoken(w, w.people[i].player.id)
 }
 
+/// The most picks a club gives for one man: two of 117 real one-man trades
+/// for a fourth or more brought five or six (2011-2026).
+const MOST_PICKS: usize = 5;
+
+/// What is left of a star's price once it is small change, as a share of it:
+/// the picks stop there.
+const SMALL_CHANGE: f64 = 0.08;
+
+/// A star's price in picks: the biggest that fits over the three drafts (of
+/// two alike the nearer draft's), then the biggest that fits what is left,
+/// until what is left is small change (`SMALL_CHANGE`).
+///
+/// So it stands on firsts and seconds, as real ones do: of 117 trades of one
+/// man for a fourth or more, 2011-2026 (nflverse `trades.csv`), the best pick
+/// was nine tenths of the price in the middle one, and half of it or more for
+/// nine stars in ten; Ramsey went for two firsts and a fourth, Mack for two
+/// firsts, a third and a sixth. Before, it took the nearest draft's biggest,
+/// then that draft's next, so two firsts' worth came as a first, a second,
+/// a third and a fourth of one draft.
+fn pile(w: &World, (buyer, seller): (usize, usize), value: f64, lim: &Limits) -> Option<Paid> {
+    let mut avail: Vec<(Pick, f64)> = deals::picks_of(w, buyer)
+        .into_iter()
+        .filter(|p| lim.draft_only.is_none_or(|y| p.year == y))
+        .map(|p| (p, deals::pick_points(w, buyer, &p)))
+        .filter(|x| x.1 > 0.0)
+        .collect();
+    avail.sort_by(|a, b| b.1.same_cmp(&a.1));
+    let mut paid = Paid::default();
+    while paid.picks.len() < MOST_PICKS {
+        let left = value - paid.cost;
+        if left < super::trades::LATE_PICK.max(SMALL_CHANGE * value) {
+            break;
+        }
+        let Some(big) = avail.iter().map(|x| x.1).find(|&v| v <= 1.08 * left) else { break };
+        let alike = avail.iter().enumerate().filter(|(_, x)| x.1 <= 1.08 * left && x.1 >= 0.85 * big);
+        // The biggest comes first, so of one draft's the first is its biggest.
+        let Some(k) = alike.min_by_key(|(_, x)| x.0.year).map(|x| x.0) else { break };
+        let (p, v) = avail.remove(k);
+        paid.cost += v;
+        paid.worth += deals::pick_points(w, seller, &p);
+        paid.picks.push(p);
+    }
+    (!paid.picks.is_empty()).then_some(paid)
+}
+
+/// The picks that come to a price: as few as do (`few`), or a star's
+/// (`pile`), whom no two pay for.
+pub(crate) fn in_picks_for(w: &World, clubs: (usize, usize), value: f64, lim: &Limits) -> Option<Paid> {
+    few(w, clubs, value, 1.08 * value, lim).or_else(|| pile(w, clubs, value, lim))
+}
+
+/// What man `j` coming back in a trade for man `i` costs the buyer, `i` being
+/// there by then, and what he is worth to the seller, `i` being gone: a
+/// quarterback sent for a better one leaves a club that no longer needs him,
+/// for one that has nobody. The buyer counts him at what the other clubs
+/// would pay for him where that is more (`trades::parting`).
+fn sends_back(w: &World, (buyer, seller): (usize, usize), i: usize, j: usize) -> (f64, f64) {
+    let own = price::with_moves(w, buyer, j, None, Moves { away: &[], here: &[i] });
+    (super::trades::parting(w, buyer, seller, j, own).max(0.0), gets_back(w, seller, i, j))
+}
+
+/// What man `j` is worth to club `t` once it has let man `i` go for him.
+fn gets_back(w: &World, t: usize, i: usize, j: usize) -> f64 {
+    price::with_moves(w, t, j, None, Moves { away: &[i], here: &[] })
+}
+
 /// The buyer's package worth `value` to him, built from what the
 /// seller values most for what it costs him: a player back he values less
-/// than the seller would at a spot the seller needs, priced at no less than
-/// the rest of the league would pay (`trades::parting_price`), then his
-/// picks, as few as come to the rest (`few`), or for a star, whom no two
-/// picks pay for, the nearest draft's biggest that fits and the next, then a
-/// condition for what's left.
+/// than the seller would (`sends_back`) at a spot the seller needs or the one
+/// it empties, then his picks (`in_picks_for`), then a condition for what's
+/// left.
 pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: Limits) -> Option<Package> {
     if value <= 0.0 {
         return None;
@@ -433,32 +498,34 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
         let least = reserve.min(super::cap_room(w, seller, year)) - 1.0;
         let fits = |j: usize| {
             super::trades::room_after(w, w.today, seller, &[i], &[j]) >= least
-                && super::trades::room_after(w, w.today, buyer, &[j], &[i]) >= -1.0
+                && super::trades::makes_room(w, w.today, buyer, &[j], &[i])
         };
+        let opens = w.people[i].player.position;
         let mut best: Option<(usize, f64, f64)> = None;
         for &j in &w.clubs[buyer].roster {
             if j == i || !movable(w, buyer, j) {
                 continue;
             }
             let pos = w.people[j].player.position;
-            if pos.is_specialist() || crate::career::need(&w.nfl[seller], pos) < 1.0 {
+            if pos.is_specialist() || pos != opens && crate::career::need(&w.nfl[seller], pos) < 1.0 {
                 continue;
             }
             if money::capped(year) && !fits(j) {
                 continue;
             }
-            let own = super::trades::player_price(w, buyer, j) + sunk_bonus(w, j);
+            // Worth a late pick more to the seller than he costs the buyer.
+            let here = Moves { away: &[], here: &[i] };
+            let own = price::with_moves(w, buyer, j, None, here) + sunk_bonus(w, j);
             if own < -20.0 || own > 0.6 * value {
                 continue;
             }
-            // Worth a late pick more to the seller than he costs the buyer.
-            let vs = super::trades::player_price(w, seller, j);
+            let vs = gets_back(w, seller, i, j);
             if vs - own.max(0.0) < super::trades::LATE_PICK {
                 continue;
             }
             // The buyer counts him at what the others would pay for him, and
             // the seller must want him at that price.
-            let vb = super::trades::parting_price(w, buyer, seller, j);
+            let (vb, vs) = sends_back(w, (buyer, seller), i, j);
             if vb > 0.6 * value || vs < vb {
                 continue;
             }
@@ -468,59 +535,28 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
         }
         if let Some((j, vb, vs)) = best {
             pk.back.push(w.people[j].player.id);
-            let costs = vb.max(0.0);
-            left -= costs;
-            pk.cost += costs;
+            left -= vb;
+            pk.cost += vb;
             pk.worth += vs;
         }
     }
-    let mut avail: Vec<(Pick, f64)> = deals::picks_of(w, buyer)
-        .into_iter()
-        .filter(|p| lim.draft_only.is_none_or(|y| p.year == y))
-        .map(|p| {
-            let v = deals::pick_points(w, buyer, &p);
-            (p, v)
-        })
-        .collect();
-    avail.sort_by(|a, b| b.1.same_cmp(&a.1));
     // A man coming back can be the whole price.
     let owes = pk.back.is_empty() || left >= super::trades::LATE_PICK || pk.worth < lim.least;
     let rest = Limits { least: lim.least - pk.worth, top: (lim.top - pk.cost).max(0.0), ..lim };
-    let simple = if owes { few(w, (buyer, seller), left, 1.08 * left, &rest) } else { None };
-    if let Some(p) = &simple {
-        avail.retain(|x| !p.picks.contains(&x.0));
+    if owes && let Some(p) = in_picks_for(w, (buyer, seller), left, &rest) {
         left -= p.cost;
         pk.cost += p.cost;
         pk.worth += p.worth;
-        pk.picks = p.picks.clone();
-        pk.change = p.change;
-    }
-    while simple.is_none() && owes && pk.picks.len() < 5 {
-        // The nearest draft with a pick that fits, its biggest (gap 3: a
-        // seller asks for picks it can use soonest; real player trades
-        // 2016-2025 paid 54% of their picks in the next draft, 38% in the
-        // one after and 7% in the third, nflverse `trades.csv`; the biggest
-        // fitting pick of any draft paid half of them in the third).
-        let fits = |x: &(Pick, f64)| x.1 <= left * 1.08 && x.1 > 0.0;
-        let Some(near) = avail.iter().filter(|x| fits(x)).map(|x| x.0.year).min() else { break };
-        let Some(k) = avail.iter().position(|x| fits(x) && x.0.year == near) else { break };
-        let (p, v) = avail.remove(k);
-        left -= v;
-        pk.cost += v;
-        pk.worth += deals::pick_points(w, seller, &p);
-        pk.picks.push(p);
-        let smallest = avail.iter().map(|x| x.1).fold(f64::MAX, f64::min);
-        if left < super::trades::LATE_PICK || left < 0.35 * smallest {
-            break;
-        }
+        (pk.picks, pk.change) = (p.picks, p.change);
     }
     // A condition on one of his later picks: what it's likely to become.
     if lim.cond && left > super::trades::LATE_PICK {
+        let held = deals::picks_of(w, buyer);
         let mut best: Option<(Pick, Condition, f64)> = None;
         for p in pk.picks.iter().filter(|p| p.round >= 2 && p.year > year && !p.comp) {
             let up = Pick { round: p.round - 1, ..*p };
             // The higher pick must still be theirs after this package goes out.
-            if !avail.iter().any(|(held, _)| *held == up) {
+            if !held.contains(&up) || pk.picks.contains(&up) {
                 continue;
             }
             let gain = deals::pick_points(w, buyer, &up) - deals::pick_points(w, buyer, p);
@@ -534,32 +570,175 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
         if let Some((p, c, exp)) = best {
             pk.cond = Some((p, c));
             pk.cost += exp;
-            let up = Pick { round: p.round - 1, ..p };
-            pk.worth += deals::met_chance(w, seller, i, c)
-                * (deals::pick_points(w, seller, &up) - deals::pick_points(w, seller, &p));
+            pk.worth += moves_up(w, seller, i, (p, c));
         }
     }
     (!pk.picks.is_empty() || !pk.back.is_empty()).then_some(pk)
 }
 
-/// What a package for player `i` comes to for club `t`, by what it makes of
-/// the picks and the players: the buyer's cost, what the seller gets
-/// or how a rival GM who hears of it reads it.
-pub fn priced(w: &World, t: usize, i: usize, pk: &Package) -> f64 {
-    let pts = |p: &Pick| deals::pick_points(w, t, p);
-    let picks = pk.picks.iter().map(pts).sum::<f64>() - pk.change.as_ref().map_or(0.0, pts);
-    let back: f64 = pk
-        .back
-        .iter()
-        .filter_map(|&id| crate::world::front_office::index_of(w, id))
-        .map(|j| super::trades::player_price(w, t, j).max(0.0))
-        .sum();
-    let cond = pk.cond.map_or(0.0, |(p, c)| {
-        let up = Pick { round: p.round - 1, ..p };
-        deals::met_chance(w, t, i, c) * (pts(&up) - pts(&p))
-    });
-    picks + back + cond
+/// What a condition on a pick is worth to club `t`: the round it may move up,
+/// by how likely man `i` meets it.
+fn moves_up(w: &World, t: usize, i: usize, (p, c): (Pick, Condition)) -> f64 {
+    let up = Pick { round: p.round - 1, ..p };
+    deals::met_chance(w, t, i, c) * (deals::pick_points(w, t, &up) - deals::pick_points(w, t, &p))
 }
+
+/// What a package's picks come to for club `t`, its condition with them.
+fn picks_in(w: &World, t: usize, i: usize, pk: &Package) -> f64 {
+    let pts = |p: &Pick| deals::pick_points(w, t, p);
+    pk.picks.iter().map(pts).sum::<f64>() - pk.change.as_ref().map_or(0.0, pts)
+        + pk.cond.map_or(0.0, |c| moves_up(w, t, i, c))
+}
+
+/// The men coming back in a package, by their places in the world.
+fn men_back<'a>(w: &'a World, pk: &'a Package) -> impl Iterator<Item = usize> + 'a {
+    pk.back.iter().filter_map(|&id| crate::world::front_office::index_of(w, id))
+}
+
+/// What a package for player `i` costs the buyer and is worth to the seller,
+/// as both read it today.
+fn tally(w: &World, (buyer, seller): (usize, usize), i: usize, pk: &Package) -> (f64, f64) {
+    let men = men_back(w, pk).map(|j| sends_back(w, (buyer, seller), i, j));
+    men.fold((picks_in(w, buyer, i, pk), picks_in(w, seller, i, pk)), |a, b| (a.0 + b.0, a.1 + b.1))
+}
+
+/// What a package for player `i` comes to for club `t`, by what it makes of
+/// the picks and the players: what the seller gets, `i` being gone, or how a
+/// rival GM who hears of it reads it, who has no place for a man sent back
+/// and counts him at what the league would pay (`price::league`).
+pub fn priced(w: &World, t: usize, i: usize, pk: &Package) -> f64 {
+    let sells = w.people[i].pro.as_ref().and_then(|c| c.team) == Some(t);
+    let back = |j: usize| if sells { gets_back(w, t, i, j) } else { price::league(w, j) };
+    picks_in(w, t, i, pk) + men_back(w, pk).map(|j| back(j).max(0.0)).sum::<f64>()
+}
+
+/// How far a club that raises its offer goes.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Raise<'a> {
+    /// What it means to pay now, what the new offer must come to at the least
+    /// (a rival's, when it is told of one) and the most he is worth to it.
+    pub to: f64,
+    pub over: f64,
+    pub top: f64,
+    /// The picks the seller asked for.
+    pub named: &'a [Pick],
+}
+
+/// A change to an offer.
+#[derive(Clone, Copy, Debug)]
+enum Change {
+    Add(usize),
+    /// A pick in it for a better one.
+    Better(usize, usize),
+    /// The seller's late pick stays with the seller.
+    Keep,
+}
+
+/// A buyer's next offer for man `i`: the one it made, `was`, with the fewest
+/// changes that come near what it means to pay (`Raise::to`): a pick more, one
+/// of its picks for a better one, or the seller's late pick no longer asked
+/// for; two of them only where no single one comes near. Everything else in
+/// it stays, so its best pick is never gone for a few small ones, and it is
+/// worth a late pick more to the seller at the least. Of the picks the seller
+/// named it gives as many as it can: first those alone that come near, then
+/// the changes that bring one of them. `None` when it has nothing to add
+/// before he costs more than he is worth to it.
+///
+/// Before, it made a new offer from nothing at the new price, so a club asked
+/// for more could take back its first and come with five later picks: of 107
+/// asks on 13 March 2026 it moved 28 times, nine of them without the best
+/// pick it had offered.
+pub fn raise(w: &World, clubs: (usize, usize), i: usize, was: &Package, r: Raise) -> Option<Package> {
+    let (buyer, seller) = clubs;
+    let (cost, worth) = tally(w, clubs, i, was);
+    let least = worth + super::trades::LATE_PICK;
+    let over = r.over.max(cost);
+    let most = r.top.min(1.08 * r.to.max(over));
+    let fits = |x: &(f64, f64)| x.0 >= over && x.0 <= most && x.1 >= least;
+    let off = |x: &(f64, f64)| (x.0 - r.to).abs();
+    // The picks he named, those he can give.
+    let men = tally(w, clubs, i, &Package { back: was.back.clone(), ..Default::default() });
+    let pts = |p: &Pick| (deals::pick_points(w, buyer, p), deals::pick_points(w, seller, p));
+    let named: Vec<(Pick, (f64, f64))> = r.named.iter().take(NAMED).map(|p| (*p, pts(p))).collect();
+    let sets = (1..1usize << named.len()).filter_map(|set| {
+        let all = named.iter().enumerate().filter(|(k, _)| set >> k & 1 == 1);
+        let sum = all.fold(men, |a, (_, x)| (a.0 + x.1.0, a.1 + x.1.1));
+        fits(&sum).then_some((set, sum))
+    });
+    if let Some((set, (cost, worth))) = sets.min_by(|a, b| off(&a.1).same_cmp(&off(&b.1))) {
+        let picks = named.iter().enumerate().filter(|(k, _)| set >> k & 1 == 1).map(|(_, x)| x.0).collect();
+        return Some(Package { picks, back: was.back.clone(), cost, worth, ..Default::default() });
+    }
+    // One change, or two.
+    let held: Vec<(Pick, (f64, f64))> =
+        deals::picks_of(w, buyer).into_iter().filter(|p| !was.picks.contains(p)).map(|p| (p, pts(&p))).collect();
+    let mine: Vec<(f64, f64)> = was.picks.iter().map(pts).collect();
+    let cond = was.cond.map(|c| (c.0, (moves_up(w, buyer, i, c), moves_up(w, seller, i, c))));
+    // What a change adds to the cost and to the worth.
+    let adds = |c: &Change| match *c {
+        Change::Add(n) => held[n].1,
+        Change::Better(k, n) => {
+            let (a, b) = (mine[k], held[n].1);
+            let gone = cond.filter(|x| x.0 == was.picks[k]).map_or((0.0, 0.0), |x| x.1);
+            (b.0 - a.0 - gone.0, b.1 - a.1 - gone.1)
+        }
+        Change::Keep => was.change.as_ref().map_or((0.0, 0.0), pts),
+    };
+    let mut one: Vec<Change> = (0..held.len()).filter(|&n| held[n].1.0 > 0.0).map(Change::Add).collect();
+    for k in 0..mine.len() {
+        let better = |n: &usize| held[*n].1.0 > mine[k].0 && held[*n].1.1 > mine[k].1;
+        one.extend((0..held.len()).filter(better).map(|n| Change::Better(k, n)));
+    }
+    if was.change.is_some() {
+        one.push(Change::Keep);
+    }
+    let apart = |a: &Change, b: &Change| {
+        let (pick, place) = (|c: &Change| match *c {
+            Change::Add(n) | Change::Better(_, n) => Some(n),
+            Change::Keep => None,
+        }, |c: &Change| match *c {
+            Change::Better(k, _) => Some(k),
+            _ => None,
+        });
+        let keep = |c: &Change| matches!(c, Change::Keep);
+        pick(a) != pick(b) && (place(a).is_none() || place(a) != place(b)) && !(keep(a) && keep(b))
+    };
+    // How many of the picks he named are in it, then how near the price it is.
+    let asked = |cs: &[Change]| {
+        cs.iter().filter(|c| matches!(c, Change::Add(n) | Change::Better(_, n) if r.named.contains(&held[*n].0))).count()
+    };
+    let read = |cs: &[Change]| {
+        let more = cs.iter().filter(|c| matches!(c, Change::Add(_))).count();
+        let sum = cs.iter().map(adds).fold((cost, worth), |a, b| (a.0 + b.0, a.1 + b.1));
+        (was.picks.len() + more <= MOST_PICKS && fits(&sum)).then_some((cs.to_vec(), sum))
+    };
+    type Next = (Vec<Change>, (f64, f64));
+    let best = |all: &mut dyn Iterator<Item = Next>| {
+        all.min_by(|a, b| asked(&b.0).cmp(&asked(&a.0)).then(off(&a.1).same_cmp(&off(&b.1))))
+    };
+    let mut next = best(&mut one.iter().filter_map(|c| read(&[*c])));
+    if next.as_ref().is_none_or(|x| off(&x.1) > SMALL_CHANGE * r.to) {
+        let all = one.iter().enumerate().flat_map(|(k, a)| one[k + 1..].iter().map(move |b| (*a, *b)));
+        let two = best(&mut all.filter(|(a, b)| apart(a, b)).filter_map(|(a, b)| read(&[a, b])));
+        next = next.into_iter().chain(two).min_by(|a, b| off(&a.1).same_cmp(&off(&b.1)));
+    }
+    let (changes, (cost, worth)) = next?;
+    let mut pk = Package { cost, worth, ..was.clone() };
+    for c in changes {
+        match c {
+            Change::Add(n) => pk.picks.push(held[n].0),
+            Change::Better(k, n) => {
+                pk.cond = pk.cond.filter(|x| x.0 != was.picks[k]);
+                pk.picks[k] = held[n].0;
+            }
+            Change::Keep => pk.change = None,
+        }
+    }
+    Some(pk)
+}
+
+/// The picks a seller names that a buyer weighs one against another.
+const NAMED: usize = 10;
 
 /// What the buyer pays once his doctors found something new (`exam`, their
 /// read `now`): the cheapest of several picks comes off; a single pick turns

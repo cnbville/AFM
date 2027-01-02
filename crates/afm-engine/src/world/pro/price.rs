@@ -404,15 +404,15 @@ pub(crate) fn league(w: &World, i: usize) -> f64 {
     less_health(mixed(w, i, shown, || trades::slot_read(w, i)), word.cut)
 }
 
-/// What club `t` gives up and gets for the men who leave it and come to it in
-/// one deal, in picks: each as if those before him in the deal had moved, so
-/// two men at one position count for what they are worth together.
-pub(crate) fn swapped(w: &World, t: usize, out: &[usize], inn: &[usize]) -> (f64, f64) {
-    let gives = (0..out.len())
-        .map(|k| with_moves(w, t, out[k], None, Moves { away: &out[..k], here: &[] }))
-        .sum();
-    let gets = (0..inn.len())
-        .map(|k| with_moves(w, t, inn[k], None, Moves { away: out, here: &inn[..k] }))
-        .sum();
-    (gives, gets)
+/// What each of the men `out` leaves club `t` short of in one deal, in picks:
+/// each as if those before him had gone, so two men at one position count for
+/// what they are worth together.
+pub(crate) fn leaves(w: &World, t: usize, out: &[usize]) -> Vec<f64> {
+    (0..out.len()).map(|k| with_moves(w, t, out[k], None, Moves { away: &out[..k], here: &[] })).collect()
+}
+
+/// What the men `inn` bring club `t` together in a deal that takes `out`
+/// from it.
+pub(crate) fn comes(w: &World, t: usize, out: &[usize], inn: &[usize]) -> f64 {
+    (0..inn.len()).map(|k| with_moves(w, t, inn[k], None, Moves { away: out, here: &inn[..k] })).sum()
 }

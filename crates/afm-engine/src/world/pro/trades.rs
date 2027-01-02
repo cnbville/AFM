@@ -705,16 +705,19 @@ pub(crate) fn fleece_book(w: &mut World) {
 /// could end over the cap, because the next man's hit comes onto its count
 /// in his place.
 pub(crate) fn cap_fits(w: &World, d: Date, buyer: usize, seller: usize, i: usize) -> bool {
-    if w.people[i].pro.as_ref().is_none_or(|c| c.contract.is_none()) {
-        return false;
-    }
-    // What a club has agreed with a free agent is spent too.
-    let year = super::handshake::first_year(w);
-    let fits = |t, gone: &[usize], inn: &[usize]| {
-        let after = room_after(w, d, t, gone, inn) - super::market::agreed(w, t, year);
-        after >= -1.0 || finds_room(w, t, gone, inn, -after)
-    };
-    fits(buyer, &[], &[i]) && fits(seller, &[i], &[])
+    w.people[i].pro.as_ref().is_some_and(|c| c.contract.is_some())
+        && makes_room(w, d, buyer, &[], &[i])
+        && makes_room(w, d, seller, &[i], &[])
+}
+
+/// Whether club `t`'s cap takes a trade that takes the men `gone` from it and
+/// brings it the men `inn`, in the league year it counts for, with the room
+/// the club would clear for it (`finds_room`). What it has agreed with a free
+/// agent is spent too.
+pub(crate) fn makes_room(w: &World, d: Date, t: usize, gone: &[usize], inn: &[usize]) -> bool {
+    let agreed = super::market::agreed(w, t, super::handshake::first_year(w));
+    let after = room_after(w, d, t, gone, inn) - agreed;
+    after >= -1.0 || finds_room(w, t, gone, inn, -after)
 }
 
 /// Whether club `t`, `short` of the cap for a trade that takes the men `gone`
@@ -1271,6 +1274,9 @@ pub(crate) fn execute(
         let c = w.people[j].pro.as_mut().unwrap();
         c.clear_ask();
         c.hold = super::market::Hold::None;
+    }
+    for t in [buyer, seller] {
+        settle_cap(w, t, d);
     }
     let to = w.nfl[buyer].name;
     let from = w.nfl[seller].name;

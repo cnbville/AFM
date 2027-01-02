@@ -11,7 +11,7 @@ use crate::calendar::{Date, Kind, Loudness};
 use crate::rng::clamp;
 use crate::same::Same;
 use crate::world::World;
-use crate::world::pro::{self, DeadWhy, Status, bargain, handshake, money, trades};
+use crate::world::pro::{self, DeadWhy, Status, bargain, handshake, money, price, trades};
 
 /// A draft pick as a trade names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -243,13 +243,26 @@ pub(crate) fn met_chance(w: &World, t: usize, i: usize, c: Condition) -> f64 {
     }
 }
 
-/// The value of a side to club `t`: its picks (`pick_points`) and its men
-/// (`trades::player_price`), added up in the one currency both are priced in.
-/// Three sevenths are 24 points and a man worth a fourth 60, to every GM.
-pub(crate) fn side_points(w: &World, t: usize, s: &Side, at: &std::collections::HashMap<u32, usize>) -> f64 {
-    let players: f64 = s.players.iter().filter_map(|id| at.get(id)).map(|&i| trades::player_price(w, t, i)).sum();
-    let picks: f64 = s.picks.iter().map(|p| pick_points(w, t, p)).sum();
-    players + picks
+/// A side's men by their places in the world.
+fn men_of(s: &Side, at: &std::collections::HashMap<u32, usize>) -> Vec<usize> {
+    s.players.iter().filter_map(|id| at.get(id)).copied().collect()
+}
+
+/// What club `t` gives up and what it gets in a deal that takes `out` from it
+/// and brings it `inn`, in the one currency both are priced in: its men by
+/// what they add to its lineup with the others in the deal moved
+/// (`price::leaves`, `price::comes`), its picks by `pick_points`. Three
+/// sevenths are 24 points and a man worth a fourth 60, to every GM.
+pub(crate) fn sides(
+    w: &World,
+    t: usize,
+    out: &Side,
+    inn: &Side,
+    at: &std::collections::HashMap<u32, usize>,
+) -> (f64, f64) {
+    let (gone, here) = (men_of(out, at), men_of(inn, at));
+    let picks = |s: &Side| s.picks.iter().map(|p| pick_points(w, t, p)).sum::<f64>();
+    (price::leaves(w, t, &gone).iter().sum::<f64>() + picks(out), price::comes(w, t, &gone, &here) + picks(inn))
 }
 
 /// Checks a proposal against the rules: who owns what, the no-trade
@@ -353,13 +366,17 @@ pub(crate) fn check_paid(
     // side only: the other GM stays under his cap. A trade that waits for the
     // league year is read on next year's cap: the other GM won't agree to
     // what he can't fit, and you have until then to make room.
+    let (sent, got) = (men_of(&p.give, at), men_of(&p.get, at));
     for b in books(w, me, p, at, paydown) {
         if later.is_some() && b.team == me {
             continue;
         }
+        // The other club turns salaries into bonuses for a man who would
+        // start there (`trades::finds_room`).
+        let finds = |short: f64| b.team != me && trades::finds_room(w, o, &got, &sent, short);
         if later.is_some() && year > w.year {
             let after = b.next_room_after - b.agreed;
-            if money::capped(year) && !b.lifted && after < -1.0 {
+            if money::capped(year) && !b.lifted && after < -1.0 && !finds(-after) {
                 return Err(format!(
                     "The {} would be {} over next year's cap after the deal.",
                     w.nfl[b.team].name,
@@ -368,11 +385,12 @@ pub(crate) fn check_paid(
             }
             continue;
         }
-        if b.capped && !b.lifted && b.room_after - b.agreed < -1.0 {
+        let short = b.agreed - b.room_after;
+        if b.capped && !b.lifted && short > 1.0 && !finds(short) {
             return Err(format!(
                 "The {} would be {} over the cap after the deal.",
                 w.nfl[b.team].name,
-                super::dollars(b.agreed - b.room_after)
+                super::dollars(short)
             ));
         }
     }
@@ -551,33 +569,41 @@ pub(crate) fn margin(w: &World, o: usize, me: usize, gives: f64) -> f64 {
 }
 
 /// The other GM's answer to your offer, without making it.
+///
+/// One who finds that you ask for too much says what he would do: which of
+/// his picks to leave out (`within`), or what he would give instead. Before,
+/// he only ever asked for more of your picks, and past twice what he was
+/// getting he said "That isn't close" and no more.
 pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
     let me = super::club(w).ok_or("You don't run an NFL club.")?;
     let at = super::indices(w, &ids(p));
     check(w, me, p, &at)?;
     let o = p.other;
-    let mut gets = side_points(w, o, &p.give, &at);
+    let (asked, sent) = (men_of(&p.get, &at), men_of(&p.give, &at));
+    let value = |x: &Pick| pick_points(w, o, x);
+    let mut gets = price::comes(w, o, &asked, &sent) + p.give.picks.iter().map(value).sum::<f64>();
     // A conditional pick is worth what it's likely to become.
     if let Some((pk, cond, pid)) = p.conditional
         && let Some(&i) = at.get(&pid)
     {
         let up = Pick { round: pk.round - 1, ..pk };
         let chance = met_chance(w, me, i, cond);
-        gets += chance * (pick_points(w, o, &up) - pick_points(w, o, &pk));
+        gets += chance * (value(&up) - value(&pk));
     }
     // A man you ask for costs what the other clubs would pay for him when
     // that is more than his own club makes of him, and the signing bonus it
     // has just paid him.
-    let asked: Vec<usize> = p.get.players.iter().filter_map(|id| at.get(id)).copied().collect();
     let men: Vec<(usize, f64, f64)> = asked
         .iter()
-        .map(|&i| (i, trades::parting_price(w, o, me, i), trades::player_price(w, o, i) + bargain::sunk_bonus(w, i)))
+        .zip(price::leaves(w, o, &asked))
+        .map(|(&i, own)| (i, trades::parting(w, o, me, i, own), own + bargain::sunk_bonus(w, i)))
         .collect();
-    let picks: f64 = p.get.picks.iter().map(|x| pick_points(w, o, x)).sum();
-    let gives = picks + men.iter().map(|m| m.1).sum::<f64>();
+    let picks: f64 = p.get.picks.iter().map(value).sum();
+    let lost = men.iter().map(|m| m.1).sum::<f64>();
+    let gives = picks + lost;
     let own = picks + men.iter().map(|m| m.2).sum::<f64>();
     let need = margin(w, o, me, gives);
-    let yours = (side_points(w, me, &p.give, &at), side_points(w, me, &p.get, &at));
+    let yours = sides(w, me, &p.give, &p.get, &at);
     // No-trade clauses: a player can waive his for a better club.
     for id in &p.get.players {
         let i = at[id];
@@ -592,29 +618,24 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
         }
     }
     let gm = &w.clubs[o].office.gm;
-    let gm_name = gm.name.clone();
     let team = w.nfl[o].name;
+    let says = |text: String| format!("{}, the {team} GM: \"{text}\"", gm.name);
     if gets - gives >= need {
-        return Ok(Answer {
-            accept: true,
-            text: format!("{gm_name}, the {team} GM: \"We can do that.\""),
-            counter: None,
-            points: yours,
-            far: false,
-        });
+        let text = says("We can do that.".into());
+        return Ok(Answer { accept: true, text, counter: None, points: yours, far: false });
     }
     // Short: the cheapest of your picks (to you) that closes the gap.
     let short = need - (gets - gives);
     let mine: Vec<Pick> = picks_of(w, me).into_iter().filter(|x| !p.give.picks.contains(x)).collect();
     let mut best: Option<(Vec<Pick>, f64)> = None;
     for a in 0..mine.len() {
-        let va = pick_points(w, o, &mine[a]);
+        let va = value(&mine[a]);
         let ca = pick_points(w, me, &mine[a]);
         if va >= short && best.as_ref().is_none_or(|b| ca < b.1) {
             best = Some((vec![mine[a]], ca));
         }
         for b in a + 1..mine.len() {
-            let vb = va + pick_points(w, o, &mine[b]);
+            let vb = va + value(&mine[b]);
             let cb = ca + pick_points(w, me, &mine[b]);
             if vb >= short && best.as_ref().is_none_or(|x| cb < x.1) {
                 best = Some((vec![mine[a], mine[b]], cb));
@@ -622,6 +643,7 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
         }
     }
     let far = gives > 0.0 && gets < gives * 0.5;
+    let best = best.filter(|_| !far).map(|b| b.0);
     // Your offer beats his own price, not the other clubs': he says so.
     let others = men.iter().max_by(|a, b| (a.1 - a.2).same_cmp(&(b.1 - b.2))).filter(|_| gets - own >= need).map_or(
         String::new(),
@@ -630,32 +652,78 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
             format!("Other clubs would give us more for {name}. ")
         },
     );
-    Ok(match best {
-        Some((extra, _)) if !far => {
-            let words: Vec<String> = extra.iter().map(|x| pick_words(w, x)).collect();
-            Answer {
-                accept: false,
-                text: format!("{gm_name}, the {team} GM: \"{others}Add {} and we have a deal.\"", words.join(" and ")),
-                counter: Some(extra),
-                points: yours,
-                far: false,
-            }
-        }
-        _ => Answer {
-            accept: false,
-            text: format!(
-                "{gm_name}, the {team} GM: \"{others}{}\"",
-                if far {
-                    "That isn't close. We'd be giving you a lot more than we get."
-                } else {
-                    "We'd need more than you can put together in picks."
-                }
-            ),
-            counter: None,
-            points: yours,
-            far,
+    // The same deal with fewer of his picks.
+    let fewer = within(w, (o, me), p, lost, gets).map(|keeps| {
+        let out: Vec<&Pick> = p.get.picks.iter().filter(|x| !keeps.contains(x)).collect();
+        listed(out.iter().map(|x| his_words(w, o, x)))
+    });
+    let adds = best.as_ref().map(|extra| listed(extra.iter().map(|x| pick_words(w, x))));
+    let why = if others.is_empty() { "That's more than we can give you. " } else { &others };
+    let text = match (adds, fewer) {
+        (Some(add), Some(out)) => format!("{others}Add {add}, or leave out {out}, and we have a deal."),
+        (Some(add), None) => format!("{others}Add {add} and we have a deal."),
+        (None, Some(out)) => format!("{why}Leave out {out} and we have a deal."),
+        (None, None) => match instead(w, (o, me), p, gets) {
+            Some(picks) => format!("{why}We'd do it for {picks}."),
+            None if far => format!("{others}That isn't close. We'd be giving you a lot more than we get."),
+            None => format!("{others}We'd need more than you can put together in picks."),
         },
-    })
+    };
+    Ok(Answer { accept: false, text: says(text), counter: best, points: yours, far })
+}
+
+/// The picks you ask for that the other GM (`o`) would still send when all of
+/// them are too many: of every choice of them that leaves him his margin, the
+/// one worth the most to you. `lost` is what the men he sends are worth to
+/// him, `gets` all you send. `None` when no such deal has anything in it for
+/// you, or when none of his picks is in the way.
+fn within(w: &World, (o, me): (usize, usize), p: &Proposal, lost: f64, gets: f64) -> Option<Vec<Pick>> {
+    let mut all: Vec<(Pick, f64, f64)> =
+        p.get.picks.iter().map(|x| (*x, pick_points(w, o, x), pick_points(w, me, x))).collect();
+    if all.is_empty() {
+        return None;
+    }
+    // Of a longer list than this its best picks count.
+    all.sort_by(|a, b| b.1.same_cmp(&a.1));
+    all.truncate(12);
+    let least = usize::from(p.get.players.is_empty());
+    let chosen = |set: usize| all.iter().enumerate().filter(move |(k, _)| set >> k & 1 == 1).map(|(_, x)| x);
+    let fits = (least..1 << all.len()).filter_map(|set| {
+        let (his, yours) = chosen(set).fold((lost, 0.0), |a, x| (a.0 + x.1, a.1 + x.2));
+        (gets - his >= margin(w, o, me, his)).then_some((set, yours))
+    });
+    let (set, _) = fits.max_by(|a, b| a.1.same_cmp(&b.1).then(b.0.cmp(&a.0)))?;
+    Some(chosen(set).map(|x| x.0).collect())
+}
+
+/// What the other GM would give for what you send when nothing on your list
+/// of his picks fits, in his own picks.
+fn instead(w: &World, (o, me): (usize, usize), p: &Proposal, gets: f64) -> Option<String> {
+    if !p.get.players.is_empty() {
+        return None;
+    }
+    let most = gets - margin(w, o, me, gets);
+    if most < trades::LATE_PICK {
+        return None;
+    }
+    // The price the picks come near is a little under the most he can give.
+    let lim = bargain::Limits { top: most, ..Default::default() };
+    let paid = bargain::in_picks_for(w, (o, me), most / 1.08, &lim)?;
+    Some(listed(paid.picks.iter().map(|x| his_words(w, o, x))))
+}
+
+/// A pick as the GM of club `o` names it: "our 2027 second-round pick".
+fn his_words(w: &World, o: usize, p: &Pick) -> String {
+    if p.orig == o && !p.comp { format!("our {} {}-round pick", p.year, round_word(p.round)) } else { pick_words(w, p) }
+}
+
+/// "a, b and c".
+fn listed(all: impl Iterator<Item = String>) -> String {
+    let mut v: Vec<String> = all.collect();
+    match v.pop() {
+        Some(last) if !v.is_empty() => format!("{} and {last}", v.join(", ")),
+        last => last.unwrap_or_default(),
+    }
 }
 
 /// "the Bears' 2027 round 2 pick", "your own 2027 round 4 pick".
@@ -774,6 +842,7 @@ fn book(w: &mut World, me: usize, p: &Proposal, agreed: bool) {
             move_pick(w, pk, to);
         }
     }
+    trades::settle_cap(w, o, d);
     if let Some((pk, cond, pid)) = p.conditional {
         w.front_office.trades.conditionals.push(Conditional {
             pick: pk,
@@ -876,7 +945,6 @@ pub fn shop(w: &mut World, id: u32) -> Result<Vec<(usize, Vec<Pick>, f64)>, Stri
     if handshake::spoken(w, id) {
         return Err("He is already in a trade that waits for the new league year.".into());
     }
-    let year = handshake::first_year(w);
     let mut out = Vec::new();
     for o in crate::world::franchise::active_teams_in(w, w.year) {
         // A club he won't waive his no-trade clause for can't take him
@@ -890,8 +958,7 @@ pub fn shop(w: &mut World, id: u32) -> Result<Vec<(usize, Vec<Pick>, f64)>, Stri
             continue;
         }
         let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
-        let owed = k.map_or(0.0, |k| trades::taken_on(w, k));
-        if money::capped(year) && owed > room_for(w, o) {
+        if !trades::has_room(w, o, i, k.map_or(0.0, |k| trades::taken_on(w, k))) {
             continue;
         }
         let theirs = picks_of(w, o);

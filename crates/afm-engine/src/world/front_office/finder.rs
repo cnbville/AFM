@@ -245,7 +245,7 @@ fn ext_offer(w: &World, t: usize, i: usize) -> Option<Offer> {
     // takes on.
     let year = handshake::first_year(w);
     let adds = market::trade_extension_adds(w, i, &o, year);
-    if money::capped(year) && adds > 0.0 && deals::room_for(w, t) < trades::taken_on(w, k) + adds {
+    if adds > 0.0 && !trades::has_room(w, t, i, trades::taken_on(w, k) + adds) {
         return None;
     }
     Some(o)
@@ -272,16 +272,14 @@ fn top_for(w: &World, me: usize, t: usize, i: usize, paydown: f64, agent: bool) 
 
 /// Why a club won't call back, if it won't (TF2, TF3, TF4).
 fn passes(w: &World, me: usize, t: usize, i: usize, top: f64, ask: f64, paydown: f64) -> Option<String> {
-    let year = handshake::first_year(w);
     if deals::waives_not(w, i, me, t) {
         return Some("He won't waive his no-trade clause for them".into());
     }
     let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
     let owed = k.map_or(0.0, |k| trades::taken_on(w, k)) - paydown_amount(w, i, paydown);
-    let room = deals::room_for(w, t);
-    if money::capped(year) && owed > room {
+    if !trades::has_room(w, t, i, owed) {
         let half = owed + paydown_amount(w, i, paydown) - paydown_amount(w, i, 0.5);
-        return Some(if paydown < 0.5 && half <= room {
+        return Some(if paydown < 0.5 && trades::has_room(w, t, i, half) {
             "Short of room: only with a pay-down".into()
         } else {
             "No cap room for him".into()
@@ -343,7 +341,7 @@ pub fn reads(w: &World, id: u32, ask: Ask, paydown: f64, agent: bool) -> Result<
             club: t,
             need: bargain::upgrade(w, t, i),
             room,
-            fits: !money::capped(handshake::first_year(w)) || owed <= room,
+            fits: trades::has_room(w, t, i, owed),
             race: bargain::race(w, t),
             mode: match w.clubs[t].office.mode {
                 pro::office::Mode::Contend => "Contending",
@@ -562,12 +560,25 @@ fn package(w: &World, me: usize, club: usize, i: usize, value: f64, paydown: f64
     made(Limits { back: false, ..lim })
 }
 
-/// What a club offers once it moves up from the bid `was` to `value`: a
-/// package worth more to you than the one before, `None` when it
-/// can't put one together.
-fn raised(w: &World, me: usize, i: usize, value: f64, paydown: f64, was: &Bid) -> Option<Package> {
-    let least = was.package.as_ref().map_or(0.0, |p| p.worth + 1.0);
-    package(w, me, was.club, i, value, paydown, least)
+/// What a club offers once it moves up from its offer `was`: the same with a
+/// pick more or a better one (`bargain::raise`), when both caps still take
+/// it; `None` when it has nothing to add.
+fn raised(w: &World, me: usize, i: usize, paydown: f64, was: &Bid, to: bargain::Raise) -> Option<Package> {
+    let pk = bargain::raise(w, (was.club, me), i, was.package.as_ref()?, to)?;
+    (pk.back.is_empty() || league_ok(w, me, was.club, i, &pk, paydown).is_ok()).then_some(pk)
+}
+
+/// What is left of an offer a club can't make as it stood: the picks it still
+/// owns, the man who is still there and healthy, your late pick if you still
+/// have it.
+fn remains(w: &World, me: usize, club: usize, pk: &Package) -> Package {
+    let mut left = pk.clone();
+    left.picks.retain(|p| deals::owns(w, club, p));
+    left.back.retain(|&id| super::index_of(w, id).is_some_and(|j| bargain::movable(w, club, j)));
+    left.change = pk.change.filter(|p| deals::owns(w, me, p));
+    let up = |p: &Pick| Pick { round: p.round - 1, ..*p };
+    left.cond = pk.cond.filter(|(p, _)| left.picks.contains(p) && deals::owns(w, club, &up(p)));
+    left
 }
 
 /// A club asked for more that has nothing better to give.
@@ -580,14 +591,9 @@ fn league_ok(w: &World, me: usize, club: usize, i: usize, pk: &Package, paydown:
     deals::check_paid(w, me, &p, &at, Some((i, paydown)))
 }
 
-/// Whether a club can still make the offer it made: it owns the picks, the
-/// man it sends is still there and healthy, and you own the pick of yours it
-/// asks for.
+/// Whether a club can still make the offer it made (`remains`).
 fn stands(w: &World, me: usize, club: usize, pk: &Package) -> bool {
-    let up = pk.cond.map(|(p, _)| Pick { round: p.round - 1, ..p });
-    pk.picks.iter().chain(up.iter()).all(|p| deals::owns(w, club, p))
-        && pk.change.is_none_or(|p| deals::owns(w, me, &p))
-        && pk.back.iter().all(|&id| super::index_of(w, id).is_some_and(|j| bargain::movable(w, club, j)))
+    remains(w, me, club, pk) == *pk
 }
 
 /// The clock also visits the batch minute when it falls outside office hours.
@@ -653,6 +659,7 @@ fn update(w: &mut World, d: Date, batch: bool, now: u16) {
                         let hold =
                             if last { 0 } else { 2 + (super::key(w, 0x7F12 ^ t as u64, d.0 as u64) < 0.5) as i32 };
                         let bb = &mut s.bids[k];
+                        bb.bid = pk.cost;
                         bb.until = bargain::days_on(w, d, hold);
                         bb.package = Some(pk.clone());
                         bb.state = State::Offer;
@@ -677,9 +684,14 @@ fn update(w: &mut World, d: Date, batch: bool, now: u16) {
                     changed += 1;
                     news.push((b.club, format!("The {name} take their offer back. {why}.")));
                     s.bids[k].state = State::Ended(why);
-                } else if b.package.as_ref().is_some_and(|pk| !stands(w, me, b.club, pk)) {
+                } else if let Some(was) = b.package.as_ref().filter(|pk| !stands(w, me, b.club, pk)) {
                     changed += 1;
-                    let pk = package(w, me, b.club, i, b.bid, s.paydown, 0.0);
+                    // What is still there stays in it, and a pick or two make
+                    // up for what has gone.
+                    let left = Bid { package: Some(remains(w, me, b.club, was)), ..b.clone() };
+                    let to = bargain::Raise { to: b.bid, top: b.top, ..Default::default() };
+                    let pk = raised(w, me, i, s.paydown, &left, to)
+                        .or_else(|| package(w, me, b.club, i, b.bid, s.paydown, 0.0));
                     if let Some(pk) = &pk {
                         let words = package_words(w, pk, b.club);
                         news.push((
@@ -690,6 +702,7 @@ fn update(w: &mut World, d: Date, batch: bool, now: u16) {
                         news.push((b.club, format!("The {name} take their offer back.")));
                         s.bids[k].state = State::Ended("They can't make that offer anymore".into());
                     }
+                    s.bids[k].bid = pk.as_ref().map_or(b.bid, |pk| pk.cost);
                     s.bids[k].package = pk.or(b.package);
                 }
             }
@@ -761,7 +774,8 @@ fn bid_at(s: &Shop, club: usize) -> Result<usize, String> {
 
 /// You counter (TF7): with the picks you ask for from his list, or for
 /// more. Within his aim he takes it; past it, each counter can end the
-/// talks (10-35%, by his patience and the gap), else he moves up.
+/// talks (10-35%, by his patience and the gap), else he moves up from the
+/// offer he made (`raised`), with as many of the picks you named as he can.
 pub fn counter(w: &mut World, club: usize, picks: Vec<Pick>) -> Result<String, String> {
     let (me, i, mut s) = player(w)?;
     let k = bid_at(&s, club)?;
@@ -793,54 +807,55 @@ pub fn counter(w: &mut World, club: usize, picks: Vec<Pick>) -> Result<String, S
     };
     line(&mut s, d, Some(club), true, format!("You ask the {} for {ask_words}.", w.nfl[club].name));
     let haggle = bargain::style(w, club).haggle;
-    let reply;
-    if asked <= b.aim {
-        let better = if picks.is_empty() {
-            raised(w, me, i, asked, s.paydown, &b)
-        } else {
-            let mut pk = b.package.clone().unwrap_or_default();
-            pk.picks = picks.clone();
-            pk.cond = None;
-            pk.change = None;
-            pk.cost = asked;
-            pk.worth = picks.iter().map(|p| deals::pick_points(w, me, p)).sum::<f64>()
-                + pk.back
-                    .iter()
-                    .filter_map(|&id| super::index_of(w, id))
-                    .map(|j| trades::player_price(w, me, j))
-                    .sum::<f64>();
-            Some(pk)
-        };
-        let bb = &mut s.bids[k];
-        bb.counters += 1;
-        reply = better.map_or(STANDS.into(), |pk| {
-            let words = package_words(w, &pk, club);
-            bb.bid = asked;
-            bb.package = Some(pk);
-            format!("\"We can do that: {words}.\"")
-        });
+    let tires = 0.15 + 0.2 * haggle;
+    let words = |pk: &Package| package_words(w, pk, club);
+    let to = |to: f64| raised(w, me, i, s.paydown, &b, bargain::Raise { to, top: b.top, named: &picks, over: 0.0 });
+    let mut bb = b.clone();
+    bb.counters += 1;
+    let reply = if asked <= b.aim && !picks.is_empty() {
+        let mut pk = Package { back: b.package.as_ref().map_or(vec![], |p| p.back.clone()), ..Default::default() };
+        pk.picks = picks.clone();
+        pk.cost = asked;
+        pk.worth = bargain::priced(w, me, i, &pk);
+        bb.bid = asked;
+        let reply = format!("\"We can do that: {}.\"", words(&pk));
+        bb.package = Some(pk);
+        reply
+    } else if asked <= b.aim {
+        match to(asked) {
+            Some(pk) => {
+                bb.bid = pk.cost;
+                let reply = format!("\"We can do that: {}.\"", words(&pk));
+                bb.package = Some(pk);
+                reply
+            }
+            None => {
+                bb.patience = (bb.patience - tires).max(0.0);
+                STANDS.into()
+            }
+        }
     } else {
         let gap = clamp((asked - b.aim) / b.aim.max(1.0), 0.0, 1.0);
         let end = 0.10 + 0.25 * clamp(0.5 * haggle + 0.5 * gap, 0.0, 1.0);
         let roll = super::key(w, 0x7F20 ^ club as u64, (b.counters as u64) << 32 | d.0 as u64);
         if roll < end || b.patience <= 0.0 {
-            s.bids[k].state = State::Ended("He ended the talks".into());
-            reply = "\"We're too far apart. We'll pass.\"".into();
+            bb.state = State::Ended("He ended the talks".into());
+            "\"We're too far apart. We'll pass.\"".into()
         } else {
-            let bid = b.bid + (b.aim - b.bid) * 0.6;
-            let pk = raised(w, me, i, bid, s.paydown, &b).or(b.package.clone());
-            reply = format!(
-                "\"The best we can do is {}.\"",
-                pk.as_ref().map_or("what we said".into(), |p| package_words(w, p, club))
-            );
-            let bb = &mut s.bids[k];
-            bb.bid = bid;
-            bb.package = pk;
-            bb.counters += 1;
-            bb.patience = (bb.patience - 0.15 - 0.2 * haggle).max(0.0);
+            bb.patience = (bb.patience - tires).max(0.0);
             bb.until = bargain::days_on(w, d, 1).max(bb.until);
+            match to(b.bid + (b.aim - b.bid) * 0.6) {
+                Some(pk) => {
+                    bb.bid = pk.cost;
+                    let reply = format!("\"The best we can do is {}.\"", words(&pk));
+                    bb.package = Some(pk);
+                    reply
+                }
+                None => STANDS.into(),
+            }
         }
-    }
+    };
+    s.bids[k] = bb;
     line(&mut s, d, Some(club), false, reply.clone());
     w.front_office.trades.shop = Some(s);
     Ok(reply)
@@ -850,10 +865,9 @@ pub fn counter(w: &mut World, club: usize, picks: Vec<Pick>) -> Result<String, S
 /// need at the spot, the room and a reason to win now is believable; a
 /// sharp GM doubts more.
 pub fn believable(w: &World, club: usize, rival: usize, i: usize) -> f64 {
-    let year = handshake::first_year(w);
     let need = clamp(bargain::upgrade(w, rival, i) / 8.0, 0.0, 1.0);
     let owed = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).map_or(0.0, |k| trades::taken_on(w, k));
-    let cap = if !money::capped(year) || owed <= deals::room_for(w, rival) { 1.0 } else { 0.25 };
+    let cap = if trades::has_room(w, rival, i, owed) { 1.0 } else { 0.25 };
     let window = if w.clubs[rival].office.mode == pro::office::Mode::Rebuild { 0.3 } else { 1.0 };
     let skill = w.clubs[club].office.gm.skill;
     clamp(0.1 + 0.55 * need * cap * window - 0.15 * (skill - 10.0) / 10.0, 0.02, 0.9)
@@ -916,13 +930,15 @@ pub fn rival(w: &mut World, club: usize, rival: usize, bluff: bool) -> Result<St
         "\"Then take theirs. We won't go that high.\"".to_string()
     } else {
         let aim = b.aim.max((claim * 1.03).min(b.top));
-        let pk = raised(w, me, i, aim, s.paydown, &b);
+        // What he comes with has to beat it.
+        let to = bargain::Raise { to: aim, over: claim, top: b.top, named: &[] };
+        let pk = raised(w, me, i, s.paydown, &b, to);
         let bb = &mut s.bids[k];
         bb.aim = aim;
         bb.until = bargain::days_on(w, d, 1).max(bb.until);
         pk.map_or(STANDS.into(), |pk| {
             let words = package_words(w, &pk, club);
-            bb.bid = aim;
+            bb.bid = pk.cost;
             bb.package = Some(pk);
             format!("\"All right. We'll go to {words}.\"")
         })
@@ -1277,6 +1293,7 @@ fn complete(w: &mut World, d: Date) {
     }
     if let Some(o) = c.ext {
         market::extend(w, i, &o, d);
+        trades::settle_cap(w, c.club, d);
     }
     c.result = Some(DONE.into());
     let text = format!("The trade is done: {} to the {}.", w.people[i].name, w.nfl[c.club].name);
@@ -1346,7 +1363,7 @@ pub fn dumps(w: &World, id: u32) -> Result<(f64, Vec<Dump>), String> {
             let pd = paydown_amount(w, i, paydown);
             // Their deal back leaves its bonus on their cap (b.3).
             let owed = owes - pd - back.map_or(0.0, |b| b.2 - b.3);
-            if money::capped(year) && owed > deals::room_for(w, t) {
+            if !trades::has_room(w, t, i, owed) {
                 return;
             }
             // Your own cap after it, as the league reads it: his pay to
@@ -1477,6 +1494,7 @@ pub fn dump(w: &mut World, id: u32, club: usize) -> Result<String, String> {
             deals::move_pick(w, pk, club);
         }
         deals::move_player(w, i, me, club, d, june1);
+        trades::settle_cap(w, club, d);
         let text = format!(
             "The {} trade {}{} to the {} for nothing back.",
             w.nfl[me].name,
@@ -1537,9 +1555,14 @@ pub fn night_offers(w: &World, id: u32) -> Result<Vec<Night>, String> {
     }
     let l = w.scouting.live.as_ref().ok_or("The draft isn't live.")?;
     let at = l.run.next as usize - 1;
+    let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
+    let owed = k.map_or(0.0, |k| trades::taken_on(w, k));
     let mut out = Vec::new();
     for t in crate::world::franchise::active_teams_in(w, w.year) {
         if t == me || !bargain::movable(w, me, i) || deals::waives_not(w, i, me, t) {
+            continue;
+        }
+        if !trades::has_room(w, t, i, owed) {
             continue;
         }
         let gets = trades::player_price(w, t, i);
@@ -1578,16 +1601,8 @@ pub fn night_accept(w: &mut World, id: u32, club: usize) -> Result<String, Strin
     let o = night_offers(w, id)?.into_iter().find(|x| x.club == club).ok_or("That offer is gone.")?;
     let d = w.today;
     let june1 = pro::after_june1(w, d);
-    let share = trades::paid_share(w, d);
-    let owed = w.people[i]
-        .pro
-        .as_ref()
-        .and_then(|c| c.contract.as_ref())
-        .map_or(0.0, |k| trades::left_to_pay(k, w.year, share));
-    if money::capped(w.year) && owed > pro::cap_room(w, club, w.year) {
-        return Err(format!("The {} don't have the cap room.", w.nfl[club].name));
-    }
     deals::move_player(w, i, me, club, d, june1);
+    trades::settle_cap(w, club, d);
     let mut l = w.scouting.live.take().ok_or("The draft isn't live.")?;
     for &s in &o.slots {
         l.run.board[s].0 = me;
