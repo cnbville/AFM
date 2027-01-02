@@ -53,10 +53,7 @@ fn apply(o: &mut Owner, t: &Trade) {
         let p = if from == t.buyer {
             p
         } else {
-            (0..40)
-                .map(|k| (p.0, p.1, k))
-                .find(|q| o.get(q).copied().unwrap_or(q.2) == t.buyer)
-                .unwrap_or(p)
+            (0..40).map(|k| (p.0, p.1, k)).find(|q| o.get(q).copied().unwrap_or(q.2) == t.buyer).unwrap_or(p)
         };
         o.insert(p, t.seller);
     }
@@ -68,7 +65,7 @@ fn apply(o: &mut Owner, t: &Trade) {
 fn share(w: &World, year: i32, t: usize) -> Option<f64> {
     w.nfl_seasons
         .iter()
-        .find(|s| s.year == year && s.team as usize == t)
+        .find(|s| s.year == year && s.team == t)
         .map(|s| (s.wins as f64 + 0.5 * s.ties as f64) / (s.wins + s.losses + s.ties).max(1) as f64)
 }
 
@@ -130,9 +127,8 @@ fn today(w: &World, list: usize) {
             .map(|s| if s.is_empty() { "-".into() } else { s })
             .collect();
         let of = &w.clubs[t].office;
-        let s: Vec<String> = (1..=3)
-            .map(|k| share(w, w.today.year() - k, t).map_or("-".into(), |x| format!("{:.2}", x)))
-            .collect();
+        let s: Vec<String> =
+            (1..=3).map(|k| share(w, w.today.year() - k, t).map_or("-".into(), |x| format!("{:.2}", x))).collect();
         println!(
             "{:<14} {n:>3}  {:<12} {:<12} {:<12} {:<8} strength {:>5.1} won {} gm since {} deals {:.2} classic {} trust {:.2}",
             w.nfl[t].name,
@@ -175,9 +171,8 @@ fn prices(w: &World, from: i32, to: i32) {
                 continue;
             }
             let next = if part == 0 { y } else { y + 1 };
-            let points = |q: &(i32, u32, usize)| {
-                trades::chart(true, (q.1 as f64 - 0.5 + (q.0 - next).max(0) as f64) * 32.0)
-            };
+            let points =
+                |q: &(i32, u32, usize)| trades::chart(true, (q.1 as f64 - 0.5 + (q.0 - next).max(0) as f64) * 32.0);
             men += 1;
             first += u32::from(x.picks.iter().any(|q| q.1 == 1));
             if x.text.split(" for ").skip(1).collect::<String>().contains("(") && !x.text.contains("a round higher") {
@@ -190,10 +185,7 @@ fn prices(w: &World, from: i32, to: i32) {
             for q in &x.picks {
                 ahead[((q.0 - next).max(0) as usize).min(2)] += 1;
             }
-            paid.push((
-                x.picks.iter().map(points).sum::<f64>() - x.change.as_ref().map_or(0.0, points),
-                x.picks.len(),
-            ));
+            paid.push((x.picks.iter().map(points).sum::<f64>() - x.change.as_ref().map_or(0.0, points), x.picks.len()));
         }
         let n = (to - from + 1) as f64;
         paid.sort_by(|a, b| a.0.same_cmp(&b.0));

@@ -473,7 +473,7 @@ fn lets_go(w: &World, t: usize, i: usize) -> f64 {
     if c.contract.as_ref().is_some_and(|k| k.last_year() == w.year) {
         x += 0.12;
     }
-    if trades::player_points(w, t, i) < 0.0 {
+    if trades::player_price(w, t, i) < 0.0 {
         x += 0.2;
     }
     clamp(x, 0.03, 0.95)

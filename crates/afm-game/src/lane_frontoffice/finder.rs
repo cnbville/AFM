@@ -268,7 +268,6 @@ fn view(w: &World, args: &Value) -> Reply {
         "ask_points": finder::ask_points(w, me, i, ask_v).round(),
         "paydown": paydown, "agent": agent, "paydowns": paydowns,
         "reads": reads,
-        "classic": w.clubs[me].office.gm.classic_chart,
         "mood": mood(w, i, this.is_some_and(|s| s.open || s.leaked) || shop.is_none() && w.people[i].pro.as_ref().is_some_and(|c| c.wants_out)),
         "shopping_other": shop.filter(|s| s.player != pid && !s.closed).and_then(|s| fo::index_of(w, s.player)).map(|j| w.people[j].name.clone()),
         "other_id": shop.filter(|s| s.player != pid && !s.closed).map(|s| s.player),

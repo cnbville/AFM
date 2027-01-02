@@ -5,7 +5,7 @@
 //! counter, play one bidder against another (truly or with a bluff), and an
 //! accepted offer closes through the owners, his new deal and the
 //! physical. Moving a bad contract and draft night run on the same rules.
-//! Every price comes from the other GM's own value (`trades::player_points`)
+//! Every price comes from the other GM's own value (`trades::player_price`)
 //! and the shared offer builder (`pro::bargain`), the one the AI's trades
 //! use (TF20).
 //!
@@ -61,7 +61,7 @@ pub struct Bid {
     pub state: State,
     pub due: Date,
     pub until: Date,
-    /// His top, his aim and his bid now, on his own chart (hidden: the
+    /// His top, his aim and his bid now, in picks (hidden: the
     /// screens show only the package and your staff's range).
     pub top: f64,
     pub aim: f64,
@@ -180,17 +180,15 @@ pub fn ask_points(w: &World, me: usize, i: usize, ask: Ask) -> f64 {
             let n = teams.len().max(1) as f64;
             teams.iter().map(|&o| trades::pick_value(w, me, year, r, o)).sum::<f64>() / n
         }
-        Ask::StarterAndPick => trades::player_points(w, me, i).max(0.0),
+        Ask::StarterAndPick => trades::player_price(w, me, i).max(0.0),
     }
 }
 
-/// Your asking price as club `t` reads it, on its own chart: a round you ask
-/// for is a pick it would give up (a late first is 590 points on the classic
-/// chart and 493 on the flatter one, a mid fifth 32 and 106), and what you
-/// make of him is a price in picks (`trades::on_chart`).
+/// Your asking price as club `t` reads it: a round you ask for is a pick it
+/// would give up, by how long its own GM can wait (`trades::pick_value`).
 fn ask_of(w: &World, me: usize, t: usize, i: usize, ask: Ask) -> f64 {
     match ask {
-        Ask::StarterAndPick => trades::read_by(w, t, trades::player_price(w, me, i).max(0.0)),
+        Ask::StarterAndPick => trades::player_price(w, me, i).max(0.0),
         _ => ask_points(w, t, i, ask),
     }
 }
@@ -237,13 +235,13 @@ fn ext_offer(w: &World, t: usize, i: usize) -> Option<Offer> {
     Some(o)
 }
 
-/// A club's top price for him on its own chart (hidden), with a pay-down
+/// A club's top price for him in picks (hidden), with a pay-down
 /// counted and, with your leave, on the new deal it would sign him to when
 /// that is worth a late pick more to it.
 fn top_for(w: &World, me: usize, t: usize, i: usize, paydown: f64, agent: bool) -> (f64, Option<Offer>) {
     let relief = trades::money_price(w, paydown_amount(w, i, paydown));
     let top = |price: f64| {
-        let gets = trades::read_by(w, t, price + relief);
+        let gets = price + relief;
         gets - deals::margin(w, t, me, gets)
     };
     let plain = trades::player_price(w, t, i);
@@ -314,7 +312,7 @@ pub fn reads(w: &World, id: u32, ask: Ask, paydown: f64, agent: bool) -> Result<
         let pass = passes(w, me, t, i, top, ask_of(w, me, t, i, ask), paydown);
         let aim = bargain::aim(w, t, me, i, top.max(0.0));
         let open = bargain::opener(w, t, aim);
-        // He pays in picks priced on his chart: what they come to on yours.
+        // He pays in picks as he makes of them: what they are worth to you.
         let yours = |v: f64| match package(w, me, t, i, v, paydown, 0.0) {
             Some(pk) if pass.is_none() => pk.worth,
             _ => v,
@@ -508,8 +506,8 @@ pub fn start(
     Ok(())
 }
 
-/// A club's package for him at `value` on its chart, worth `least` or more
-/// on yours. A player back is only offered while both caps can take him;
+/// A club's package for him at `value` to it, worth `least` or more to
+/// you. A player back is only offered while both caps can take him;
 /// without that room it is picks.
 fn package(w: &World, me: usize, club: usize, i: usize, value: f64, paydown: f64, least: f64) -> Option<Package> {
     let lim = Limits { back: true, draft_only: None, cond: true, change: true, least, top: 0.0 };
@@ -521,8 +519,8 @@ fn package(w: &World, me: usize, club: usize, i: usize, value: f64, paydown: f64
     made(Limits { back: false, ..lim })
 }
 
-/// What a club offers once it moves up from the bid `was` to `value` on its
-/// chart: a package worth more to you than the one before, `None` when it
+/// What a club offers once it moves up from the bid `was` to `value`: a
+/// package worth more to you than the one before, `None` when it
 /// can't put one together.
 fn raised(w: &World, me: usize, i: usize, value: f64, paydown: f64, was: &Bid) -> Option<Package> {
     let least = was.package.as_ref().map_or(0.0, |p| p.worth + 1.0);
@@ -741,7 +739,7 @@ pub fn counter(w: &mut World, club: usize, picks: Vec<Pick>) -> Result<String, S
                 pk.back
                     .iter()
                     .filter_map(|&id| super::index_of(w, id))
-                    .map(|j| trades::parting(w, club, me, j).max(0.0))
+                    .map(|j| trades::parting_price(w, club, me, j).max(0.0))
                     .sum()
             })
     };
@@ -766,7 +764,7 @@ pub fn counter(w: &mut World, club: usize, picks: Vec<Pick>) -> Result<String, S
                 + pk.back
                     .iter()
                     .filter_map(|&id| super::index_of(w, id))
-                    .map(|j| trades::player_points(w, me, j))
+                    .map(|j| trades::player_price(w, me, j))
                     .sum::<f64>();
             Some(pk)
         };
@@ -819,9 +817,9 @@ pub fn believable(w: &World, club: usize, rival: usize, i: usize) -> f64 {
 }
 
 /// The rival's standing offer as the GM of `club` prices it, when that is
-/// at least his own (TF8). Two GMs can use different pick charts, so the
-/// two packages are read on his: a fifth and a seventh are 34 points to a
-/// man on the classic chart, whatever they cost the club that offers them.
+/// at least his own (TF8). Each GM makes his own of the picks (how
+/// long he can wait, how many his club has left), so both packages are read
+/// as he does, whatever they cost the club that offers them.
 pub fn better_offer(w: &World, s: &Shop, i: usize, club: usize, rival: usize) -> Option<f64> {
     let read = |t: usize| {
         let b = s.bids.iter().find(|b| b.club == t && b.state == State::Offer)?;
@@ -1271,7 +1269,7 @@ pub struct Dump {
     pub paydown: f64,
     /// Their bad deal you take back (id).
     pub back: Option<u32>,
-    /// What it costs you on your chart.
+    /// What it costs you, as you make of the picks.
     pub cost: f64,
     /// Your dead money this year, and the cap you save this year.
     pub dead: f64,
@@ -1321,7 +1319,7 @@ pub fn dumps(w: &World, id: u32) -> Result<(f64, Vec<Dump>), String> {
             let (picks, cost) = if need <= 0.0 {
                 (vec![], 0.0)
             } else {
-                match cheapest(w, me, t, &mine, trades::read_by(w, t, need)) {
+                match cheapest(w, me, t, &mine, need) {
                     Some(x) => x,
                     None => return,
                 }
@@ -1368,23 +1366,22 @@ pub fn dumps(w: &World, id: u32) -> Result<(f64, Vec<Dump>), String> {
         {
             let theirs = trades::parting_price(w, t, me, j);
             let kj = w.people[j].pro.as_ref().and_then(|c| c.contract.as_ref());
-            let yours = trades::read_by(w, me, yours);
             let net = kj.map_or(0.0, |kj| stays_here(w, kj).0 - kj.year(year).map_or(0.0, |x| x.proration));
             add(need + theirs, "swap", 0.0, Some((bid, yours, his_pay, net)), &mut opts);
         }
         if let Some(b) = opts.into_iter().min_by(|a, b| {
-            let full = |x: &Dump| x.cost + trades::read_by(w, me, trades::money_price(w, x.dead - kept - paid));
+            let full = |x: &Dump| x.cost + trades::money_price(w, x.dead - kept - paid);
             full(a).same_cmp(&full(b))
         }) {
             out.push(b);
         }
     }
     out.sort_by(|a, b| a.cost.same_cmp(&b.cost));
-    let worth = trades::player_points(w, me, i);
+    let worth = trades::player_price(w, me, i);
     Ok((worth, out))
 }
 
-/// Your cheapest picks (on your chart) that are worth `need` on theirs.
+/// Your cheapest picks that are worth `need` to them.
 fn cheapest(w: &World, me: usize, t: usize, mine: &[Pick], need: f64) -> Option<(Vec<Pick>, f64)> {
     let mut v: Vec<(Pick, f64, f64)> =
         mine.iter().map(|p| (*p, deals::pick_points(w, t, p), deals::pick_points(w, me, p))).collect();
@@ -1502,14 +1499,12 @@ pub fn night_offers(w: &World, id: u32) -> Result<Vec<Night>, String> {
         if t == me || !bargain::movable(w, me, i) || deals::waives_not(w, i, me, t) {
             continue;
         }
-        let gets = trades::player_points(w, t, i);
+        let gets = trades::player_price(w, t, i);
         let top = gets - deals::margin(w, t, me, gets);
         if top <= 0.0 {
             continue;
         }
         let aim = bargain::aim(w, t, me, i, top);
-        let classic_t = w.clubs[t].office.gm.classic_chart;
-        let classic_me = w.clubs[me].office.gm.classic_chart;
         let mut left = aim;
         let mut slots = Vec::new();
         let (mut cost, mut worth) = (0.0, 0.0);
@@ -1517,12 +1512,12 @@ pub fn night_offers(w: &World, id: u32) -> Result<Vec<Night>, String> {
             if l.run.board[s].0 != t || slots.len() >= 2 {
                 continue;
             }
-            let v = trades::chart(classic_t, s as f64 + 1.0);
+            let v = trades::slot_value(w, t, s as f64 + 1.0);
             if v <= left * 1.08 {
                 slots.push(s);
                 left -= v;
                 cost += v;
-                worth += trades::chart(classic_me, s as f64 + 1.0);
+                worth += trades::slot_value(w, me, s as f64 + 1.0);
             }
         }
         if !slots.is_empty() && cost >= 0.5 * aim {

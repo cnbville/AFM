@@ -68,7 +68,7 @@ screens.fo_finder = async (a = {}) => {
       ${strip}${body}${gotoFor(S.route.screen, S.route.args)}
     </div></div>`;
   }
-  const sub = `${x.later ? `A trade agreed now becomes official on ${esc(x.later.date)}.` : `Trades close ${esc(x.deadline)}.`} Your staff compares offers on ${x.classic ? "the classic chart" : "a surplus-value chart"}.`;
+  const sub = `${x.later ? `A trade agreed now becomes official on ${esc(x.later.date)}.` : `Trades close ${esc(x.deadline)}.`} Your staff prices picks at what real clubs trade them for, and a little higher in a draft where you have few left.`;
   return `<div class="film"><div class="pad fo p3">${foHead(team, "Trade finder", sub)}${tabline}${st.tab === "draft" ? "" : strip}${x.shopping_other ? `<div class="p3-note">You already requested proposals for <b>${esc(x.shopping_other)}</b>. Close that request before sending another. ${foBtn("shop", "Review proposals", { id: x.other_id })}</div>` : ""}${body}</div></div>`;
 };
 
@@ -190,7 +190,7 @@ function tfOfferDetail(x, o, other, all, side, closing) {
     </div>`;
   const difference = diff === 0 ? "Even value" : `${numText(Math.abs(diff))} pts ${diff > 0 ? "above" : "below"} your value`;
   const value = `<div class="p3-bid-value">
-      <div><span class="lb">${x.classic ? "Classic chart" : "Surplus value"}</span>
+      <div><span class="lb">Trade value</span>
       ${price == null ? "" : `<b>${difference}</b>`}</div>
       ${price == null ? "" : `<div><span>You give</span>${tfBar(price, scale, { f: "dim" })}<b>${numText(price)}</b></div>`}
       <div><span>You get</span>${tfBar(pk.worth, scale)}<b>${numText(pk.worth)}</b></div>

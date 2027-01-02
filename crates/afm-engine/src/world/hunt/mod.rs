@@ -873,7 +873,6 @@ pub struct Capital {
 pub fn capital(w: &World, t: usize, id: u32) -> Capital {
     let dy = sc::public::draft_year(w);
     let mut c = Capital { draft: dy, ..Default::default() };
-    let classic = w.clubs.get(t).is_none_or(|c| c.office.gm.classic_chart);
     let teams = crate::world::franchise::active_teams_in(w, dy);
     for (k, y) in [dy, dy + 1].into_iter().enumerate() {
         let mut sum = 0.0;
@@ -915,8 +914,8 @@ pub fn capital(w: &World, t: usize, id: u32) -> Capital {
     }
     if let (Some(rank), Some(first)) = (c.rank, c.first) {
         c.gap = Some(if rank < first {
-            crate::world::pro::trades::chart(classic, rank as f64)
-                - crate::world::pro::trades::chart(classic, first as f64)
+            crate::world::pro::trades::slot_value(w, t, rank as f64)
+                - crate::world::pro::trades::slot_value(w, t, first as f64)
         } else {
             0.0
         });

@@ -573,7 +573,7 @@ screens.fo_trades = async (a = {}) => {
     const name = stMenu('data-fo-team aria-label="Trade with"', x.teams.map((t) => [t.ref.id, t.name]), tr.team);
     body = `${x.later ? `<div class="panel fo-tbanner"><b>A trade you agree now becomes official on ${esc(x.later.date)}.</b><small>That is the first day of the new league year. Until then either club can back out. It counts on the ${x.later.year} cap.</small></div>` : ""}
       <div class="fo-tpair">
-        ${foBoard("give", x.team, `Your club · your chart: ${x.classic ? "the classic one" : "a surplus-value chart"}`, books && books.books[0], x.roster, x.picks, tr.give, tr.givePicks, tr, givePts)}
+        ${foBoard("give", x.team, "Your club · points on your chart", books && books.books[0], x.roster, x.picks, tr.give, tr.givePicks, tr, givePts)}
         ${other ? foBoard("get", other.team, `${esc(other.team.mode[0].toUpperCase() + other.team.mode.slice(1))} · GM ${esc(other.team.gm)}`, books && books.books[1], other.rows, other.picks, tr.get, tr.getPicks, tr, getPts, `<h2>${name}</h2>`) : ""}
       </div>
       <div class="fo-tbottom">${foAnswer(tr.answer, other, x.later)}${foCondRow(tr, x, getP)}${foTray(x, tr, other, givePts, getPts, stop, giveP, getP)}

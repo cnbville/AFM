@@ -1,6 +1,7 @@
-//! Section 5 topic 6: trades, and the draft picks they move. Each GM prices
-//! picks on his own chart (the classic Jimmy Johnson chart or a flatter
-//! surplus-value chart), future picks discounted by his urgency; a player
+//! Section 5 topic 6: trades, and the draft picks they move. Picks are priced
+//! as real clubs trade them, on the classic (Jimmy Johnson) chart, leaning to
+//! a GM's own flatter chart if he has one, future picks discounted by his
+//! urgency and by how many picks he has left in that draft; a player
 //! is worth his value to the team over his remaining years minus what he
 //! costs. Real rules: trades from the new league year to the deadline
 //! (the Tuesday after week 9 in 2026), picks up to three drafts ahead
@@ -227,79 +228,16 @@ const SURPLUS: [(f64, f64); 14] = [
 
 /// How the flat chart's points read in the classic chart's: a whole draft's
 /// 224 picks come to 61,085 points on the classic chart and 173,590 on the
-/// flat one, and a draft is worth the same to its club whichever chart its
-/// GM uses. The charts disagree about which picks carry the worth, never
-/// about how much a point is, because players are priced in the same points
-/// (`deal_price`: 10,000 for a cap-year). A late first is 590 on the
-/// classic chart and 493 on the flat one, a mid third 190 and 296, a mid
-/// seventh 6 and 81.
-///
-/// Before, both charts gave the first pick 3,000 points, so a point bought
-/// about a third as much pick on the flat one: two GMs in three in 2026
-/// sold a man worth 400 points for a fifth, and what they bid with bought
-/// a classic-chart GM nothing. A 96-rated defensive tackle went for a
-/// seventh. Proposed, not confirmed.
+/// flat one, and a draft is worth the same whichever chart prices it. A late
+/// first is 590 on the classic chart and 493 on the flat one, a mid third 190
+/// and 296, a mid seventh 6 and 81.
 pub(crate) const FLAT_POINT: f64 = 61_085.0 / 173_590.0;
 
-/// A pick's points on a GM's own chart, in the one currency players and
-/// picks are both priced in (`on_chart` for a man's price).
+/// A pick's points on one of the two charts, in the one currency players and
+/// picks are both priced in. What a pick is worth to a club in a trade is
+/// `pick_value`.
 pub fn chart(classic: bool, pick: f64) -> f64 {
     if classic { chart_at(&CLASSIC, pick) } else { FLAT_POINT * flat(pick) }
-}
-
-/// A man's price in picks (classic-chart points, `player_price`) on a GM's
-/// own chart: what that chart gives the one pick that costs as much. A
-/// sixth, 20 points, is 116 to a GM on the flat chart, and so is a man who
-/// goes for a sixth. A price under nothing (a deal a club pays to be rid of)
-/// reads the same way.
-///
-/// Two clubs' prices for a man are compared in picks. One club's price for
-/// him is read on its own chart when it stands beside that club's picks
-/// (`player_points`), and so the charts only disagree about how many small
-/// picks make a big one.
-///
-/// Before, a man was worth the same points on both charts. On the flat one
-/// even a late seventh is 80, so its GMs, two in three, never bought an
-/// ordinary man, and the others bid a fourth for him.
-pub fn on_chart(classic: bool, price: f64) -> f64 {
-    if classic || knob("PT_ONE", 1.0) > 0.0 {
-        return price;
-    }
-    (FLAT_POINT * across(&CLASSIC, &SURPLUS, price.abs())).same_copysign(price)
-}
-
-/// A GM's points on his own chart back in picks (`on_chart` the other way
-/// round): 116 on the flat chart is a sixth, 20.
-pub fn off_chart(classic: bool, points: f64) -> f64 {
-    if classic || knob("PT_ONE", 1.0) > 0.0 {
-        return points;
-    }
-    across(&SURPLUS, &CLASSIC, points.abs() / FLAT_POINT).same_copysign(points)
-}
-
-/// What table `to` gives the pick that table `from` gives `value`; past
-/// either end it moves in step with that end.
-fn across(from: &[(f64, f64)], to: &[(f64, f64)], value: f64) -> f64 {
-    let (most, least) = (from[0].1, from[from.len() - 1].1);
-    if value >= most {
-        return value / most * to[0].1;
-    }
-    if value <= least {
-        return value / least * to[to.len() - 1].1;
-    }
-    let k = from.iter().position(|x| x.1 <= value).unwrap_or(1).max(1);
-    let ((a, va), (b, vb)) = (from[k - 1], from[k]);
-    chart_at(to, a + (va - value) / (va - vb) * (b - a))
-}
-
-/// A man's price in picks as club `t` reads it (`on_chart`).
-pub(crate) fn read_by(w: &World, t: usize, price: f64) -> f64 {
-    on_chart(w.clubs[t].office.gm.classic_chart, price)
-}
-
-/// Club `t`'s points on its own chart back in picks (`off_chart`).
-pub(crate) fn in_picks(w: &World, t: usize, points: f64) -> f64 {
-    off_chart(w.clubs[t].office.gm.classic_chart, points)
 }
 
 /// The flat chart as published, the first pick at 3,000 (draft night's mix
@@ -321,10 +259,11 @@ pub(crate) fn chart_at(table: &[(f64, f64)], pick: f64) -> f64 {
     table.last().unwrap().1
 }
 
-/// A pick's value on a GM's chart: this year's picks at their slot (the
-/// order is set once the season ends), later years at mid-round, and a
-/// pick past the next draft priced later still, by how long its GM can
-/// wait (`rounds_a_draft`).
+/// What a pick of this league's is worth to a club's GM in a trade: this
+/// year's picks at their slot (the order is set once the season ends), later
+/// years at mid-round, and a pick past the next draft priced later still, by
+/// how long its GM can wait (`rounds_a_draft`). How many picks the club has
+/// left in that draft comes on top (`deals::pick_points`).
 pub(crate) fn pick_value(w: &World, t: usize, year: i32, round: u32, orig: usize) -> f64 {
     let teams = super::super::franchise::active_teams_in(w, w.year).len().max(1) as f64;
     let o = &w.clubs[t].office;
@@ -336,41 +275,63 @@ pub(crate) fn pick_value(w: &World, t: usize, year: i32, round: u32, orig: usize
         teams / 2.0
     };
     let ahead = (year - w.year - if w.today < w.dates.draft[0].date { 0 } else { 1 }).max(0) as f64;
-    let pick = (round - 1) as f64 * teams + slot + ahead * rounds_a_draft(o) * teams;
-    if knob("PT_ONE", 1.0) <= 0.0 {
-        return chart(o.gm.classic_chart, pick);
-    }
+    slot_value(w, t, (round - 1) as f64 * teams + slot + ahead * rounds_a_draft(o) * teams)
+}
+
+/// What the pick at a slot is worth to club `t` in a trade: the classic
+/// chart, which is what real trades are made at, and for a GM on the flatter
+/// chart a little of his own (`CHART_LEAN`).
+///
+/// Before, each GM added picks up on his own chart. The two agree about one
+/// pick for one man and disagree about a pile: a second, a third and a fifth
+/// are 610 points on the classic chart and 1,000 on the flat one. So a
+/// classic-chart GM gave a pile for a man and thought little of it, a
+/// flat-chart GM, two in three, sold for it and thought he had robbed him,
+/// and a seller's auction goes to the bid worth most to the seller. Year
+/// after year the same clubs bought men and ran out of picks and the same
+/// clubs took them: on 1 January 2026 the classic-chart clubs of three worlds
+/// held 9, 11 and 14 picks over three drafts on average and the others 27,
+/// whether they were good or bad. Real clubs on 1 January, 2011-2026, never
+/// held fewer than 15 (nflverse `trades.csv`).
+pub(crate) fn slot_value(w: &World, t: usize, pick: f64) -> f64 {
     let market = chart(true, pick);
-    if o.gm.classic_chart { market } else { market * (chart(false, pick) / market).same_powf(knob("PT_LEAN", 0.0)) }
+    if w.clubs[t].office.gm.classic_chart {
+        return market;
+    }
+    market * (chart(false, pick) / market).same_powf(CHART_LEAN)
 }
 
-pub(crate) fn knob(name: &'static str, usual: f64) -> f64 {
-    use std::sync::{Mutex, OnceLock};
-    static K: OnceLock<Mutex<HashMap<&'static str, f64>>> = OnceLock::new();
-    *K.get_or_init(Default::default)
-        .lock()
-        .unwrap()
-        .entry(name)
-        .or_insert_with(|| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(usual))
+/// How far a GM on the flatter chart leans to it in a trade, from 0 (the
+/// classic chart) to 1 (his own): he likes a late pick a little better and a
+/// high one a little less than the market, a mid seventh a quarter more and
+/// a mid first a twentieth less. Proposed, not confirmed.
+const CHART_LEAN: f64 = 0.1;
+
+/// How much a club makes of a pick by how many it has in that draft, `held`,
+/// beside one for each of its `rounds`: a pick it can hardly spare is worth
+/// more to it and the tenth of a draft less. A draft is where a club's cheap
+/// young players come from, and a class of ten can't all make a team. So a
+/// club that has traded most of a draft away asks more for the rest and
+/// takes picks when it sells, and one with a pile pays with them. It is no
+/// limit: a contender one man short still gives its last pick for the right
+/// one.
+pub(crate) fn spare(held: usize, rounds: u32) -> f64 {
+    (rounds.max(1) as f64 / held.max(1) as f64).same_powf(SPARE)
 }
 
-/// How much one more pick of a draft is worth to a club by how many it has.
-pub(crate) fn short_of(w: &World, t: usize, year: i32, more: usize) -> f64 {
-    let g = knob("PT_SHORT", 0.0);
-    if g == 0.0 {
-        return 1.0;
-    }
-    let rounds = super::super::franchise::draft_rounds(year);
-    let mut n = more + w.market.picks.comp.iter().filter(|c| c.year == year && c.owner == t).count();
-    for r in 1..=rounds {
-        n += (0..w.nfl.len())
-            .filter(|&o| {
-                w.market.picks.owner_of(year, r, o) == t
-                    && super::super::franchise::active_in(w, o, year.min(w.year + 1))
-            })
-            .count();
-    }
-    (rounds as f64 / n.max(1) as f64).same_powf(g)
+/// How fast a pick's worth falls with each more of them in a draft
+/// (`spare`): with three of seven left each is worth a quarter more, with
+/// one 1.6 times as much, with fourteen a sixth less. Proposed, not
+/// confirmed: measured on the worlds of 1 January 2026 played on.
+const SPARE: f64 = 0.25;
+
+/// The picks club `t` holds in a draft, compensatory ones with them.
+pub(crate) fn picks_held(w: &World, t: usize, year: i32) -> usize {
+    use super::super::franchise::{active_in, draft_rounds};
+    let b = &w.market.picks;
+    let active: Vec<usize> = (0..w.nfl.len()).filter(|&o| active_in(w, o, year.min(w.year + 1))).collect();
+    (1..=draft_rounds(year)).map(|r| active.iter().filter(|&&o| b.owner_of(year, r, o) == t).count()).sum::<usize>()
+        + b.comp.iter().filter(|c| c.year == year && c.owner == t).count()
 }
 
 /// A pick as the whole league prices it: the middle of its round on the
@@ -407,14 +368,8 @@ pub(crate) fn rounds_a_draft(o: &super::office::Office) -> f64 {
     1.0 + plan + 0.5 * clamp(0.5 - o.owner.trust, -0.5, 0.5)
 }
 
-/// What a man is worth to a club in trade, in points on its GM's own chart,
-/// to be set against its picks (`player_price` read by `on_chart`).
-pub(crate) fn player_points(w: &World, t: usize, i: usize) -> f64 {
-    read_by(w, t, player_price(w, t, i))
-}
-
 /// What a man is worth to a club in trade, in picks: classic-chart points,
-/// so 20 is a sixth whichever chart its GM uses (topic 6 question 2,
+/// so 20 is a sixth, to be set against its picks (topic 6 question 2,
 /// "delicate"). His years on his deal, each for what it gives the club over
 /// what it pays him (`deal_price`), at the club's own price for him and
 /// less what its doctors read in his record.
@@ -479,11 +434,6 @@ fn middle(mut all: Vec<f64>) -> f64 {
 pub(crate) fn parting_price(w: &World, club: usize, to: usize, i: usize) -> f64 {
     let own = player_price(w, club, i);
     fetches(w, club, to, i).map_or(own, |f| own.max(f)) + super::bargain::sunk_bonus(w, i)
-}
-
-/// `parting_price` on the club's own chart.
-pub(crate) fn parting(w: &World, club: usize, to: usize, i: usize) -> f64 {
-    read_by(w, club, parting_price(w, club, to, i))
 }
 
 /// What the rest of the league would pay club `club` for man `i`, `to` left
@@ -995,10 +945,9 @@ pub fn shopped(w: &World, d: Date, caller: usize, seller: usize, i: usize) -> Ve
         if top < ask {
             continue;
         }
-        let least = read_by(w, seller, 0.95 * ask);
-        let lim = super::bargain::Limits { back: true, draft_only: None, cond: true, change: true, least, top: read_by(w, b, top) };
-        if let Some(best) = super::bargain::build(w, b, seller, i, read_by(w, b, top), lim).filter(|p| p.worth >= least)
-        {
+        let least = 0.95 * ask;
+        let lim = super::bargain::Limits { back: true, draft_only: None, cond: true, change: true, least, top };
+        if let Some(best) = super::bargain::build(w, b, seller, i, top, lim).filter(|p| p.worth >= least) {
             bids.push(Bidder { club: b, top, best });
         }
     }
@@ -1011,7 +960,7 @@ pub fn shopped(w: &World, d: Date, caller: usize, seller: usize, i: usize) -> Ve
 /// answering a call while a suspension keeps you off the job.
 pub(crate) fn would_sell(w: &World, seller: usize, i: usize, pk: &super::bargain::Package) -> bool {
     let ask = super::bargain::reservation(w, seller, i);
-    super::bargain::priced(w, seller, i, pk) >= read_by(w, seller, 0.95 * ask)
+    super::bargain::priced(w, seller, i, pk) >= 0.95 * ask
 }
 
 /// Two clubs' talks over player `i`, from the seller's `ask` (in picks) to a
@@ -1045,15 +994,12 @@ pub(crate) fn close_deal(
     let buyer = bids.first().map_or(buyer, |b| b.club);
     let ask = if bids.is_empty() { ask } else { asking(w, buyer, seller, i) };
     let sb = super::bargain::style(w, buyer);
-    // The price is his, on the buyer's chart.
-    let top = player_points(w, buyer, i);
-    let low = read_by(w, buyer, ask);
-    let split = low + (top - low) * clamp(0.5 + 0.3 * (ss.haggle - sb.haggle), 0.2, 0.8);
+    let top = player_price(w, buyer, i);
+    let split = ask + (top - ask) * clamp(0.5 + 0.3 * (ss.haggle - sb.haggle), 0.2, 0.8);
     // The next club's best offer, as the winner prices it: he beats it.
-    let next = |b: &Bidder| in_picks(w, buyer, super::bargain::priced(w, buyer, i, &b.best));
-    let rival = bids.get(1).map_or(0.0, |b| read_by(w, buyer, 1.03 * next(b)));
+    let rival = bids.get(1).map_or(0.0, |b| 1.03 * super::bargain::priced(w, buyer, i, &b.best));
     let price = split.max(rival).min(top);
-    let least = read_by(w, seller, 0.95 * ask).max(bids.get(1).map_or(0.0, |b| b.best.worth));
+    let least = (0.95 * ask).max(bids.get(1).map_or(0.0, |b| b.best.worth));
     // A call to your club brings picks alone.
     let ai = !yours;
     let lim = super::bargain::Limits { back: ai, draft_only: None, cond: ai, change: ai, least, top };
@@ -1089,7 +1035,7 @@ pub(crate) fn close_deal(
         return false;
     }
     if verdict == super::bargain::Exam::Revised && !pk.picks.is_empty() {
-        let least = read_by(w, seller, super::bargain::reservation(w, seller, i));
+        let least = super::bargain::reservation(w, seller, i);
         let lim = super::bargain::Limits { least, ..lim };
         let Some(less) = super::bargain::reread(w, (buyer, seller), i, &pk, now, &lim) else { return false };
         pk = less;

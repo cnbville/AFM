@@ -59,13 +59,13 @@ fn a_club_pays_a_man_who_works_more_and_reads_his_play_the_same() {
     let (t, i) = pro(&w, 23..=25);
     works(&mut w, i, 4.0);
     let (read, coasts) = market::worth(&w, t, i);
-    let points = trades::player_points(&w, t, i);
+    let points = trades::player_price(&w, t, i);
     works(&mut w, i, 19.0);
     let (again, hard) = market::worth(&w, t, i);
     assert_eq!(read, again, "how he works moved the read of how he plays");
     assert!(hard > coasts, "{hard} against {coasts}");
     // What it would give for him in a trade moves with his price.
-    assert!(trades::player_points(&w, t, i) >= points, "his trade value fell");
+    assert!(trades::player_price(&w, t, i) >= points, "his trade value fell");
     // Nothing else about him is asked: what money would do to him is only
     // for your own Judging Character.
     let p = &mut w.people[i].player.personality;
