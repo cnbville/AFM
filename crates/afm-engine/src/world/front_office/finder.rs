@@ -912,7 +912,8 @@ pub fn draft(w: &World, id: u32, club: usize, want: &Wanted) -> Result<Draft, St
 
 /// You counter (TF7): with their offer as you changed it, or for more
 /// (`None`, or their offer ticked as it is). Less of it, or a price within
-/// his aim, is a yes; past it, each counter can end the talks (10-35%, by his
+/// his aim, is a yes unless you add a pick he keeps for a star
+/// (`deals::puts_up`); past it, each counter can end the talks (10-35%, by his
 /// patience and the gap), else he moves up. A counter never takes their
 /// better offer away: ask for less and it stays open beside the new one.
 pub fn counter(w: &mut World, id: u32, club: usize, want: Option<&Wanted>) -> Result<String, String> {
@@ -931,11 +932,14 @@ pub fn counter(w: &mut World, id: u32, club: usize, want: Option<&Wanted>) -> Re
     let haggle = bargain::style(w, club).haggle;
     let tires = 0.15 + 0.2 * haggle;
     let words = |pk: &Package| package_words(w, pk, club);
+    // A pick you add that he keeps for a star.
+    let adds = c.iter().flat_map(|c| &c.package.picks).filter(|p| !stood.picks.contains(p));
+    let kept = adds.filter(|p| !deals::puts_up(w, p, asked)).map(|p| p.round).min();
     let mut bb = b.clone();
     let reply = if want.is_some_and(|x| x.is(&stood)) {
         bb.package = bb.earlier.take();
         format!("\"That offer's still there: {}.\"", words(&stood))
-    } else if let Some(c) = c.as_ref().filter(|c| c.extra <= 0.0 || asked <= b.aim) {
+    } else if let Some(c) = c.as_ref().filter(|c| kept.is_none() && (c.extra <= 0.0 || asked <= b.aim)) {
         bb.counters += 1;
         bb.bid = b.bid.max(asked);
         bb.earlier = c.less.then(|| stood.clone());
@@ -964,10 +968,13 @@ pub fn counter(w: &mut World, id: u32, club: usize, want: Option<&Wanted>) -> Re
             if far || up.is_none() {
                 bb.patience = (bb.patience - tires).max(0.0);
             }
-            let reply = match &up {
-                Some(pk) if far => format!("\"The best we can do is {}.\"", words(pk)),
-                Some(pk) => format!("\"We can do that: {}.\"", words(pk)),
-                None => STANDS.into(),
+            let keeps = kept.map(|r| format!("We don't put a future {}-round pick in for him.", deals::round_word(r)));
+            let reply = match (&up, keeps) {
+                (Some(pk), Some(why)) => format!("\"{why} We'd go to {}.\"", words(pk)),
+                (None, Some(why)) => format!("\"{why} Our offer stands.\""),
+                (Some(pk), None) if far => format!("\"The best we can do is {}.\"", words(pk)),
+                (Some(pk), None) => format!("\"We can do that: {}.\"", words(pk)),
+                (None, None) => STANDS.into(),
             };
             bb.bid = up.as_ref().map_or(b.bid, |pk| pk.cost);
             bb.package = Some(up.unwrap_or(stood));

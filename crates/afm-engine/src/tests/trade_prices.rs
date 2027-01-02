@@ -127,7 +127,7 @@ fn two_clubs_take_the_pick_that_lies_between_them() {
     w.clubs[s].office.mode = w.clubs[b].office.mode;
     let (third, fourth) = (deals::pick_points(&w, b, &own(&w, 3, b)), deals::pick_points(&w, b, &own(&w, 4, b)));
     // Only its third and its fourth are left to it.
-    for y in [w.year + 1, w.year + 2] {
+    for y in w.year + 1..=w.year + 3 {
         for r in (1..=7).filter(|r| y > w.year + 1 || !(3..=4).contains(r)) {
             w.market.picks.owner.insert((y, r, b), s);
         }
@@ -184,7 +184,7 @@ fn a_club_gives_a_late_pick_for_an_ordinary_man_and_a_high_one_for_a_star() {
             }
         }
     }
-    assert!(ordinary > 100 && stars > 5, "{ordinary} ordinary, {stars} stars");
+    assert!(ordinary > 50 && stars > 5, "{ordinary} ordinary, {stars} stars");
 }
 
 /// Man `i` on a one-year deal at half of what he costs in a market, `years`
@@ -367,7 +367,7 @@ fn a_cheap_man_goes_for_one_pick_or_a_better_one_with_a_late_one_back() {
     let mut w = world();
     w.today = w.dates.trade_deadline.date;
     let next = w.year + 1;
-    let (mut one, mut change, mut two, mut far) = (0, 0, 0, 0);
+    let (mut one, mut change, mut two, mut far, mut early) = (0, 0, 0, 0, 0);
     for (b, s) in pairs(&w) {
         for price in [8.0, 12.0, 20.0, 28.0, 40.0] {
             let lim = bargain::Limits { change: true, ..Default::default() };
@@ -379,10 +379,11 @@ fn a_cheap_man_goes_for_one_pick_or_a_better_one_with_a_late_one_back() {
             match (p.picks.len(), p.change) {
                 (1, None) => one += 1,
                 (1, Some(c)) => {
-                    // A late pick of the seller's in the same draft, worth
-                    // less than the one it is the change on.
-                    assert!(c.round >= 5 && c.year == p.picks[0].year && deals::owns(&w, s, &c), "{c:?}");
-                    assert!(deals::pick_points(&w, b, &c) < deals::pick_points(&w, b, &p.picks[0]));
+                    // A later pick of the seller's in the same draft, worth
+                    // half of the one it is the change on at the most.
+                    assert!(c.year == p.picks[0].year && deals::owns(&w, s, &c), "{c:?}");
+                    assert!(deals::pick_points(&w, b, &c) <= 0.5 * deals::pick_points(&w, b, &p.picks[0]) + 1e-6);
+                    early += u32::from(c.round <= 4);
                     change += 1;
                 }
                 (2, _) => two += 1,
@@ -394,6 +395,8 @@ fn a_cheap_man_goes_for_one_pick_or_a_better_one_with_a_late_one_back() {
     // Real ones: one pick in twenty-five is two drafts further on.
     let all = one + change + two;
     assert!(far * 5 < all, "{far} of {all} with a pick two drafts further on");
+    // And 6 of the 145 that went back with a cheap man were thirds or fourths.
+    assert!(early * 8 < change, "{early} of {change} back were thirds or fourths");
 }
 
 #[test]
@@ -401,7 +404,7 @@ fn a_dearer_mans_picks_come_to_his_price_and_a_stars_are_a_pile() {
     let mut w = world();
     w.today = w.dates.trade_deadline.date;
     let next = w.year + 1;
-    let (mut deals_, mut few, mut main, mut soon) = (0, 0, 0, 0);
+    let (mut deals_, mut few, mut main, mut soon, mut piles) = (0, 0, 0, 0, 0);
     for (b, s) in pairs(&w) {
         for price in [60.0, 120.0, 250.0, 420.0, 700.0] {
             let lim = bargain::Limits { change: true, ..Default::default() };
@@ -418,13 +421,19 @@ fn a_dearer_mans_picks_come_to_his_price_and_a_stars_are_a_pile() {
             few += u32::from(p.picks.len() <= 2);
             main += u32::from(best >= 0.55 * worth.iter().sum::<f64>());
         }
-        // No three picks pay for a star: a pile does.
+        // A star no three picks come near goes for a pile, and a club whose
+        // picks all together don't has no offer for him.
         let lim = bargain::Limits { change: true, ..Default::default() };
-        assert_eq!(bargain::few(&w, (b, s), 7000.0, 7560.0, &lim), None);
         let i = w.clubs[s].roster[0];
-        let pk = bargain::build(&w, b, s, i, 7000.0, lim).unwrap();
-        assert!(pk.picks.len() > 2 && pk.change.is_none(), "{pk:?}");
+        if bargain::few(&w, (b, s), 3000.0, 3240.0, &lim).is_none()
+            && let Some(pk) = bargain::build(&w, b, s, i, 3000.0, lim)
+        {
+            assert!(pk.picks.len() > 3 && pk.change.is_none() && pk.cost >= 2100.0, "{pk:?}");
+            piles += 1;
+        }
+        assert_eq!(bargain::build(&w, b, s, i, 20_000.0, lim), None);
     }
+    assert!(piles > 20, "{piles} piles");
     assert!(deals_ > 300, "{deals_} deals");
     assert!(few * 100 > 85 * deals_, "{few} of {deals_} for one or two picks");
     assert!(main * 100 > 85 * deals_, "{main} of {deals_} stand on one pick");

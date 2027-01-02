@@ -254,6 +254,7 @@ fn the_draft_grade_never_asks() {
             "market.rs",
             "mod.rs",
             "nil_bid.rs",
+            "price.rs",
             "recruiting.rs",
             "roster.rs",
             "roster_call.rs",

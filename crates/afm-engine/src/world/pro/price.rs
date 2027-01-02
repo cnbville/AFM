@@ -11,9 +11,9 @@
 //! the best at his position are paid, and it climbs steeply: real clubs give
 //! two firsts for one of the best, a fourth or a fifth for a middling starter
 //! and a sixth or a seventh for everyone below, whom money buys in any March.
-//! The sizes are fitted to 440 real trades of one man for picks, 2011-2026
-//! (nflverse `trades.csv`, over-the-cap contracts;
-//! `docs/trials/trade-offers.md`); proposed, not confirmed.
+//! The sizes are fitted to 452 real trades of one man for picks, 2011-2026
+//! (`data/real-world/trade_offers.json`, `docs/trials/trade-offers.md`);
+//! proposed, not confirmed.
 
 use super::market::{self, consensus};
 use super::office::Mode;
@@ -36,36 +36,24 @@ const STAR: f64 = 1.42;
 const SPOT: f64 = 1.7;
 const STEEP: f64 = 3.5;
 /// Quarterbacks climb more gently and stand lower at the top: there is one
-/// job and no club can buy a starter for it in March, so a middling one still
-/// brings a second or a third (136 real quarterback trades, 2002-2026: about
-/// 1,450 points for the 10th best, 700 for the 15th, 250 for the 20th and a
-/// sixth from the 30th on).
+/// job, and no club can buy a starter for it in March. A club with nobody
+/// there gives about 1,500 points for the 10th best of the league, 700 for
+/// the 15th, 250 for the 20th, 130 for the 25th and a late pick from the 30th
+/// on. Real clubs with nobody that bought a man under 33 to start paid 568 in
+/// the middle one of nine trades (226 to 1,034, 2009-2022). Passers traded
+/// alone brought a mean of 307 from the 11th to the 20th best and of 118 from
+/// the 21st to the 30th, more often a sixth than a second (20 trades,
+/// 2002-2026).
 const QB_STAR: f64 = 1.2;
 const QB_STEEP: f64 = 2.25;
 /// What every starter and backup has besides: a hundredth of the cap is
 /// worth 3 points a season.
 const FLAT: f64 = 0.03;
 
-fn sizes() -> [f64; 7] {
-    static S: std::sync::OnceLock<[f64; 7]> = std::sync::OnceLock::new();
-    *S.get_or_init(|| {
-        let get = |k: &str, d: f64| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
-        [
-            get("PX_STAR", STAR),
-            get("PX_SPOT", SPOT),
-            get("PX_STEEP", STEEP),
-            get("PX_FLAT", FLAT),
-            get("PX_QB_STAR", QB_STAR),
-            get("PX_QB_STEEP", QB_STEEP),
-            get("PX_MONEY", MONEY_IN_PICKS),
-        ]
-    })
-}
-
 /// The seasons a club looks ahead for a man at the least, whatever his deal
 /// has left, and what one past his deal counts for: who trades for a man can
 /// keep him, at his price then. Real prices don't go with the years left
-/// (nothing to read in 440 trades).
+/// (nothing to read in those trades).
 const SEASONS: i32 = 4;
 const AFTER: f64 = 0.85;
 
@@ -144,13 +132,26 @@ fn heard(w: &World, t: usize, i: usize, cons: f64) -> f64 {
 }
 
 /// Club `t`'s read of man `i` in a trade: its own in full for a man of its
-/// own, and for another club's man held down where it is above the league's
-/// (`OWN_READ`); his fit in its systems on top.
+/// own, and for another club's man as far as it believes it (`believes`); his
+/// fit in its systems on top.
 fn read(w: &World, t: usize, i: usize, word: Option<&Word>) -> f64 {
     let own = heard(w, t, i, consensus(w, i));
-    let league = word.map_or(f64::MAX, |x| x.read);
+    word.map_or(own, |x| believes(w, t, own, x.read)) + market::fit_of(w, t, i)
+}
+
+/// What club `t` goes by where it reads a man of another club at `own` and the
+/// league at `league`: its own read, held down where it is above the league's
+/// (`OWN_READ`).
+fn believes(w: &World, t: usize, own: f64, league: f64) -> f64 {
     let trust = OWN_READ * clamp(w.clubs[t].office.gm.overconfidence, 0.0, 1.0);
-    own.min(league + trust * (own - league)) + market::fit_of(w, t, i)
+    own.min(league + trust * (own - league))
+}
+
+/// Club `t`'s own read of another club's man, the league's, and what it goes by.
+#[cfg(test)]
+pub(crate) fn reads_of(w: &World, t: usize, i: usize) -> (f64, f64, f64) {
+    let (own, league) = (heard(w, t, i, consensus(w, i)), word(w, i).read);
+    (own, league, believes(w, t, own, league))
 }
 
 /// What a man of this read costs a year at club `t` before his age, as a
@@ -171,9 +172,8 @@ fn rate(w: &World, t: Option<usize>, pos: Position, read: f64) -> (f64, f64) {
 /// place on the ladder (`rate`), `a`, where the best are paid `top` of the
 /// cap.
 fn season(pos: Position, top: f64, a: f64) -> f64 {
-    let [star, spot, steep, flat, qb_star, qb_steep, _] = sizes();
-    let (star, steep) = if pos == Position::QB { (qb_star, qb_steep) } else { (star, steep) };
-    10_000.0 * (star * top.same_powf(spot) * (a / top.max(1e-4)).same_powf(steep) + flat * a)
+    let (star, steep) = if pos == Position::QB { (QB_STAR, QB_STEEP) } else { (STAR, STEEP) };
+    10_000.0 * (star * top.same_powf(SPOT) * (a / top.max(1e-4)).same_powf(steep) + FLAT * a)
 }
 
 /// A man as a club counts him at his position: his going rate and his place
@@ -290,8 +290,7 @@ pub(crate) struct Deal<'a> {
 fn seasons(w: &World, deal: &Deal, gives: impl Fn(usize) -> (f64, f64, f64)) -> f64 {
     let year = handshake::first_year(w);
     let left = if year > w.year { 1.0 } else { 1.0 - trades::paid_share(w, w.today) };
-    let money = sizes()[6];
-    let points = |dollars: f64, y: i32| 10_000.0 * money * dollars / money::price_cap(y);
+    let points = |dollars: f64, y: i32| 10_000.0 * MONEY_IN_PICKS * dollars / money::price_cap(y);
     let n = (deal.last - year + 1).max(SEASONS) as usize;
     (0..n).rev().fold(0.0, |later, on| {
         let y = year + on as i32;
@@ -302,7 +301,7 @@ fn seasons(w: &World, deal: &Deal, gives: impl Fn(usize) -> (f64, f64, f64)) -> 
             return AFTER * pts + NEXT_SEASON * later;
         }
         let over = ((deal.pay)(y) / money::price_cap(y) - rate * job * part).max(0.0);
-        let keeps = pts - 10_000.0 * money * over + NEXT_SEASON * later;
+        let keeps = pts - 10_000.0 * MONEY_IN_PICKS * over + NEXT_SEASON * later;
         keeps.max(-points((deal.owed)(y), y))
     })
 }

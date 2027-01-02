@@ -351,14 +351,15 @@ impl After<'_> {
 /// The prices are in picks, each side's as it makes of them
 /// (`deals::pick_points`).
 ///
-/// Real clubs, one man for picks, 2011-2026 (564 trades, nflverse
-/// `trades.csv`): of the men who brought less than a late fourth 92% went for
+/// Real clubs, one man for picks, 2011-2026 (552 trades,
+/// `data/real-world/trade_offers.json`): of the men who brought less than a late fourth 92% went for
 /// one pick, a third of them with a late one back; from there to two firsts
 /// about half went for one and most others for two, half of them with a pick
 /// back (a fourth for him and a sixth, a second and a fourth, a first and a
 /// third); three picks are one deal in eight from a third up and one in five
 /// for a first or more, four picks in five or six are of the next draft and
-/// one in twenty-five is two drafts further on. The sizes give those shares
+/// one in twenty-five is two drafts further on, a first of a later draft for a
+/// star alone (`deals::puts_up`). The sizes give those shares
 /// when each real price is paid by clubs with usual picks
 /// (`docs/trials/trade-offers.md`); proposed, not confirmed.
 pub fn few(w: &World, clubs: (usize, usize), aim: f64, most: f64, lim: &Limits) -> Option<Paid> {
@@ -381,7 +382,7 @@ fn few_after(
     let read = |t: usize| -> Vec<Read> {
         deals::picks_of(w, t)
             .into_iter()
-            .filter(|p| lim.draft_only.is_none_or(|y| p.year == y))
+            .filter(|p| lim.draft_only.is_none_or(|y| p.year == y) && deals::puts_up(w, p, aim))
             .map(|p| (p, deals::pick_points(w, buyer, &p), deals::pick_points(w, seller, &p)))
             .collect()
     };
@@ -489,7 +490,7 @@ const SMALL_CHANGE: f64 = 0.08;
 fn pile(w: &World, (buyer, seller): (usize, usize), value: f64, lim: &Limits, after: &After) -> Option<Paid> {
     let mut avail: Vec<(Pick, f64)> = deals::picks_of(w, buyer)
         .into_iter()
-        .filter(|p| lim.draft_only.is_none_or(|y| p.year == y))
+        .filter(|p| lim.draft_only.is_none_or(|y| p.year == y) && deals::puts_up(w, p, value))
         .map(|p| (p, deals::pick_points(w, buyer, &p)))
         .filter(|x| x.1 > 0.0)
         .collect();
@@ -722,7 +723,8 @@ pub fn raise(w: &World, clubs: (usize, usize), i: usize, was: &Package, r: Raise
     let fits = |x: &(f64, f64)| x.0 >= over && x.0 <= most && x.1 >= least;
     let pts = |p: &Pick| (deals::pick_points(w, buyer, p), deals::pick_points(w, seller, p));
     // The picks he named, those he can give.
-    let named: Vec<(Pick, (f64, f64))> = r.named.iter().take(NAMED).map(|p| (*p, pts(p))).collect();
+    let gives = r.named.iter().filter(|p| deals::puts_up(w, p, r.to));
+    let named: Vec<(Pick, (f64, f64))> = gives.take(NAMED).map(|p| (*p, pts(p))).collect();
     let chosen = |set: usize| named.iter().enumerate().filter(move |(k, _)| set >> k & 1 == 1).map(|x| x.1);
     let sets = (1..1usize << named.len()).filter_map(|set| {
         let sum = chosen(set).fold(men, |a, x| (a.0 + x.1.0, a.1 + x.1.1));

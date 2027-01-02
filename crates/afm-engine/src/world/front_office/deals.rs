@@ -220,6 +220,24 @@ pub fn pick_points(w: &World, t: usize, p: &Pick) -> f64 {
     price * trades::spare(held, crate::world::franchise::draft_rounds(p.year))
 }
 
+/// A star's price, in picks.
+const STARS: f64 = 800.0;
+
+/// Whether a club puts one of its picks up for what comes to `value`: a first
+/// of a later draft than the next one, or a second two drafts further on, goes
+/// for a star alone (`STARS`). Whatever a chart takes off it for the wait, the
+/// club's owner and its fans see a first gone. Of the trades of one man for
+/// picks, 2011-2026, a first of a later draft was in 4 of the 19 for 800 points
+/// or more and in one of the 533 for less (Wentz 2021, a second that became a
+/// first), and a second two drafts on in none
+/// (`data/real-world/trade_offers.json`). Proposed, not confirmed.
+///
+/// Before, a club with few picks left in the near drafts gave a first two
+/// drafts off, a middling third on the chart, for a right tackle.
+pub(crate) fn puts_up(w: &World, p: &Pick, value: f64) -> bool {
+    p.year - first_draft(w) < p.round as i32 || value >= STARS
+}
+
 /// A player's trade value to club `t` (his surplus over his deal).
 pub fn player_points(w: &World, t: usize, i: usize) -> f64 {
     trades::player_price(w, t, i)
@@ -589,9 +607,10 @@ pub(crate) fn margin(w: &World, o: usize, me: usize, gives: f64) -> f64 {
 /// The other GM's answer to your offer, without making it.
 ///
 /// One who finds that you ask for too much says what he would do: which of
-/// his picks to leave out (`within`), or what he would give instead. Before,
-/// he only ever asked for more of your picks, and past twice what he was
-/// getting he said "That isn't close" and no more.
+/// his picks to leave out (`within`), or what he would give instead, a first of
+/// a later draft only for a star (`puts_up`). Before, he only ever asked for
+/// more of your picks, and past twice what he was getting he said "That isn't
+/// close" and no more.
 pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
     let me = super::club(w).ok_or("You don't run an NFL club.")?;
     let at = super::indices(w, &ids(p));
@@ -638,9 +657,11 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
     let gm = &w.clubs[o].office.gm;
     let team = w.nfl[o].name;
     let says = |text: String| format!("{}, the {team} GM: \"{text}\"", gm.name);
+    // A pick he keeps for a star, whatever it comes to on his chart.
+    let kept = p.get.picks.iter().filter(|x| !puts_up(w, x, gets)).min_by_key(|x| (x.round, x.year));
     // What their own call offers for him, or less of it, is a yes: a counter
     // never loses you what they already offered.
-    if gets - gives >= need || called(w, p) {
+    if kept.is_none() && gets - gives >= need || called(w, p) {
         let text = says("We can do that.".into());
         return Ok(Answer { accept: true, text, counter: None, points: yours, far: false });
     }
@@ -663,7 +684,7 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
         }
     }
     let far = gives > 0.0 && gets < gives * 0.5;
-    let best = best.filter(|_| !far).map(|b| b.0);
+    let best = best.filter(|_| !far && kept.is_none()).map(|b| b.0);
     // Your offer beats his own price, not the other clubs': he says so.
     let others = men.iter().max_by(|a, b| (a.1 - a.2).same_cmp(&(b.1 - b.2))).filter(|_| gets - own >= need).map_or(
         String::new(),
@@ -678,13 +699,18 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
         listed(out.iter().map(|x| his_words(w, o, x)))
     });
     let adds = best.as_ref().map(|extra| listed(extra.iter().map(|x| pick_words(w, x))));
-    let why = if others.is_empty() { "That's more than we can give you. " } else { &others };
+    let why = match kept {
+        Some(x) => format!("We don't put a future {}-round pick in for that. ", round_word(x.round)),
+        None if others.is_empty() => "That's more than we can give you. ".into(),
+        None => others.clone(),
+    };
     let text = match (adds, fewer) {
         (Some(add), Some(out)) => format!("{others}Add {add}, or leave out {out}, and we have a deal."),
         (Some(add), None) => format!("{others}Add {add} and we have a deal."),
         (None, Some(out)) => format!("{why}Leave out {out} and we have a deal."),
         (None, None) => match instead(w, (o, me), p, gets) {
             Some(picks) => format!("{why}We'd do it for {picks}."),
+            None if kept.is_some() => why.trim_end().into(),
             None if far => format!("{others}That isn't close. We'd be giving you a lot more than we get."),
             None => format!("{others}We'd need more than you can put together in picks."),
         },
@@ -693,16 +719,16 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
 }
 
 /// The picks you ask for that the other GM (`o`) would still send when all of
-/// them are too many: of every choice of them that leaves him his margin, the
-/// one worth the most to you. `lost` is what the men he sends are worth to
+/// them are too many, or one is a pick he keeps for a star: of every choice of
+/// them that leaves him his margin, the one worth the most to you. `lost` is what the men he sends are worth to
 /// him, `gets` all you send. `None` when no such deal has anything in it for
 /// you, or when none of his picks is in the way.
 fn within(w: &World, (o, me): (usize, usize), p: &Proposal, lost: f64, gets: f64) -> Option<Vec<Pick>> {
-    let mut all: Vec<(Pick, f64, f64)> =
-        p.get.picks.iter().map(|x| (*x, pick_points(w, o, x), pick_points(w, me, x))).collect();
-    if all.is_empty() {
+    if p.get.picks.is_empty() {
         return None;
     }
+    let up = p.get.picks.iter().filter(|x| puts_up(w, x, gets));
+    let mut all: Vec<(Pick, f64, f64)> = up.map(|x| (*x, pick_points(w, o, x), pick_points(w, me, x))).collect();
     // Of a longer list than this its best picks count.
     all.sort_by(|a, b| b.1.same_cmp(&a.1));
     all.truncate(12);

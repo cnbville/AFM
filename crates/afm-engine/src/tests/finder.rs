@@ -8,7 +8,7 @@ use crate::positions::Position;
 use crate::same::Same;
 use crate::world::World;
 use crate::world::front_office::{deals, finder};
-use crate::world::pro::{self, DeadWhy, bargain, market, trades};
+use crate::world::pro::{self, DeadWhy, bargain, market, price, trades};
 
 /// A new world's NFL, a few days into the league year. Its deals were all
 /// written this year, as if just signed: book them a year back, so the
@@ -113,12 +113,13 @@ fn a_conditional_upgrade_cannot_spend_the_same_first_twice() {
     let i = shoppable(&w)[0];
     let year = w.year + 1;
     let point = |round| deals::pick_points(&w, buyer, &deals::Pick { year, round, orig: buyer, comp: false });
-    // Five picks fill the package. The spare value would cover the likely
-    // cost of turning the second into the first already in that package.
+    // More than its picks of one draft come to: the best of them go, and what
+    // is left would cover the likely cost of turning the second into the
+    // first, which is already in the package.
     let budget = (1..=5).map(point).sum::<f64>() + 0.85 * (point(1) - point(2));
     let limits = bargain::Limits { draft_only: Some(year), cond: true, ..Default::default() };
     let pk = bargain::build(&w, buyer, me, i, budget, limits).unwrap();
-    assert_eq!(pk.picks.len(), 5);
+    assert!(pk.picks.len() >= 3 && budget - pk.cost > 0.85 * (point(1) - point(2)), "{pk:?}");
     assert!(pk.picks.iter().any(|p| p.round == 1));
     assert!(pk.picks.iter().any(|p| p.round == 2));
     assert!(pk.cond.is_none());
@@ -338,6 +339,12 @@ fn a_contract_nobody_wants_has_a_price_club_by_club() {
 /// the biggest offer.
 fn shopped(w: &mut World) -> (usize, usize) {
     let i = shoppable(w)[0];
+    put_out(w, i);
+    (i, best_offer(w).expect("an offer"))
+}
+
+/// Man `i`, in good health, out on the market with every answer in.
+fn put_out(w: &mut World, i: usize) {
     w.people[i].player.history.clear();
     w.people[i].player.injury_proneness = 4.0;
     w.people[i].player.wear = 0.0;
@@ -345,9 +352,13 @@ fn shopped(w: &mut World) -> (usize, usize) {
     finder::start(w, id, true, finder::Ask::Best, vec![], 0.0, false).unwrap();
     let (due, minute) = w.front_office.trades.shops.last().unwrap().replies_at.unwrap();
     finder::step(w, due, minute);
+}
+
+/// The club with the biggest offer for the man of the newest request.
+fn best_offer(w: &World) -> Option<usize> {
     let s = w.front_office.trades.shops.last().unwrap();
     let best = s.bids.iter().filter(|b| b.state == finder::State::Offer).max_by(|a, b| a.bid.same_cmp(&b.bid));
-    (i, best.expect("an offer").club)
+    best.map(|b| b.club)
 }
 
 fn bid(w: &World, club: usize) -> finder::Bid {
@@ -378,7 +389,24 @@ fn a_deal_your_cap_cannot_take_is_refused_at_the_yes_and_the_offer_stands() {
 fn an_offer_changes_when_its_pick_goes_elsewhere_and_a_closing_that_fails_ends_it() {
     let mut w = world();
     let me = mine(&w);
-    let (i, club) = shopped(&mut w);
+    // A man two clubs offer picks for, none so big that an owner has to agree.
+    let small = |w: &World, i: usize| {
+        let s = w.front_office.trades.shops.last().unwrap();
+        let picks = |p: &bargain::Package| !p.picks.is_empty() && !bargain::blockbuster(w, i, &p.picks);
+        s.bids.iter().filter(|b| b.state == finder::State::Offer && b.package.as_ref().is_some_and(picks)).count() > 1
+    };
+    let wanted = |w: &mut World, i: usize| {
+        put_out(w, i);
+        let yes = small(w, i);
+        if !yes {
+            let id = newest(w);
+            finder::close(w, id).unwrap();
+        }
+        yes
+    };
+    let men = shoppable(&w);
+    let i = men.into_iter().take(12).find(|&i| wanted(&mut w, i)).expect("a man two clubs want");
+    let club = best_offer(&w).unwrap();
     let pick = bid(&w, club).package.unwrap().picks[0];
     let third = (0..w.nfl.len()).find(|&t| t != me && t != club).unwrap();
     deals::move_pick(&mut w, &pick, third);
@@ -625,31 +653,33 @@ fn a_draft_is_worth_the_same_on_either_chart() {
 
 #[test]
 fn a_buyer_pays_little_for_what_it_alone_sees() {
-    // A club that sees more in a man than the league does pays for a part of
-    // it, by how much its GM trusts his own grades; one that sees less pays
-    // what it sees. Its need for him is its own and counts in full.
-    let mut w = world();
+    // A club that sees more in a man than the league does believes half of it
+    // at the most; one that sees less goes by what it sees. Its need for him
+    // is its own and counts in full.
+    let w = world();
     let me = mine(&w);
     let clubs: Vec<usize> =
         crate::world::franchise::active_teams_in(&w, w.year).into_iter().filter(|&t| t != me).collect();
-    let (mut more, mut all) = (0, 0);
-    for i in shoppable(&w).into_iter().take(12) {
-        let mut above = 0;
+    let (mut held, mut above, mut all) = (0, 0, 0);
+    for i in shoppable(&w).into_iter().take(25) {
         for &t in &clubs {
-            let mut at = |trust: f64| {
-                w.clubs[t].office.gm.overconfidence = trust;
-                trades::player_price(&w, t, i)
-            };
-            let (humble, sure) = (at(0.0), at(1.0));
-            assert!(humble <= sure + 1e-6, "{humble} {sure}");
-            above += usize::from(humble < sure - 1e-6);
+            let (own, league, believed) = price::reads_of(&w, t, i);
+            all += 1;
+            if own <= league {
+                assert_eq!(believed, own);
+                continue;
+            }
+            above += 1;
+            assert!(believed >= league && believed - league <= 0.5 * (own - league) + 1e-9, "{believed} of {own}");
+            held += u32::from(believed < own - 0.5);
         }
-        // The league's word is the middle club's read.
-        assert!(above <= clubs.len() / 2 + 1, "{above} of {} above the middle", clubs.len());
-        more += above;
-        all += clubs.len();
+        // His own club goes by its own read alone, whatever the league says.
+        let word = price::word(&w, i);
+        assert_eq!(price::price(&w, me, i, Some(&word)), price::price(&w, me, i, None));
     }
-    assert!(more * 5 > all, "{more} of {all}");
+    // The league's word is the middle club's read.
+    assert!(above * 10 > 4 * all && above * 10 < 6 * all, "{above} of {all} above the middle");
+    assert!(held * 2 > above, "{held} of {above} held down");
 }
 
 #[test]
@@ -680,9 +710,10 @@ fn the_trade_screens_books_are_the_ones_the_rules_read() {
     assert!(theirs.change <= tc.buyer + 1.0);
     assert!(theirs.next_change <= tc.buyer_next + 1.0);
     assert!((theirs.room_after - (theirs.limit - theirs.committed_after)).abs() < 1.0);
-    // The rules read the same books: the buyer pushed 2M past the cap fails.
+    // The rules read the same books: a buyer pushed further past the cap than
+    // the salaries it can turn into bonuses fails.
     let year = w.year;
-    let short = theirs.room_after + 2.0e6;
+    let short = theirs.room_after + 150.0e6;
     w.clubs[club].dead.push(pro::DeadCharge { year, amount: short, player: 0, why: DeadWhy::Released });
     let [_, after] = deals::books(&w, me, &p, &at, None);
     assert!(after.room_after < -1.0);

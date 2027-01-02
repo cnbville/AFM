@@ -133,6 +133,7 @@ fn a_club_turns_salaries_into_bonuses_for_a_starter_it_trades_for() {
     // Before, a club without the room this year never called about any man:
     // on 1 January between nine and nineteen clubs of 31.
     let mut w = world();
+    trades::fleece_book(&mut w);
     let teams = crate::world::franchise::active_teams_in(&w, w.year);
     let d = w.today;
     let (mut found, mut full) = (0, 0);
