@@ -66,6 +66,81 @@ pub(crate) fn game(name: &str, fake: bool) -> (Game, Option<Arc<Fake>>, usize, u
     (g, f, t, id)
 }
 
+/// Cain's club of 2027-01-02: no pick in the next draft (two gone for a man
+/// on the roster), its own first the year after, four the year after that.
+pub(crate) fn no_picks(w: &mut World, me: usize) -> (i32, usize) {
+    use afm_engine::world::pro::trades::Trade;
+    let first = if w.today < w.dates.draft[0].date { w.year } else { w.year + 1 };
+    let others: Vec<usize> = (0..w.clubs.len())
+        .filter(|&t| t != me && afm_engine::world::franchise::active_in(w, t, w.year))
+        .take(2)
+        .collect();
+    for r in 1..=7 {
+        w.market.picks.owner.insert((first, r, me), others[usize::from(r > 2)]);
+        if r > 1 {
+            w.market.picks.owner.insert((first + 1, r, me), others[1]);
+        }
+        if r > 4 {
+            w.market.picks.owner.insert((first + 2, r, me), others[1]);
+        }
+    }
+    let player = w.people[w.clubs[me].roster[0]].player.id;
+    let date = w.today.add(-90);
+    let picks = vec![(first, 1, me), (first, 2, me)];
+    w.market.picks.trades.push(Trade {
+        date,
+        buyer: me,
+        seller: others[0],
+        player,
+        picks,
+        change: None,
+        text: String::new(),
+        agreed: None,
+    });
+    (first, others[0])
+}
+
+/// Cain's sit-down with his general manager (2027-01-02): the picks, where
+/// they went and the ways back are on his card from the first line, a line
+/// on them is answered from them, the count he hears is true, and nothing on
+/// his card or in the ideas calls an NFL club a program.
+#[test]
+fn the_gm_has_the_clubs_picks_on_his_card() {
+    use afm_engine::world::folk::Team;
+    use afm_engine::world::folk::scene::{self, Kind, Scene};
+    let (mut g, f, t, _) = game("gm-picks", true);
+    let f = f.unwrap();
+    let w = g.world.as_mut().unwrap();
+    let (first, seller) = no_picks(w, t);
+    let owner = w.nfl[seller].name;
+    let mut s = Scene::new(Kind::Gm, w.today, "Sitting down with the general manager");
+    s.team = Team::seat(w);
+    s.stops = false;
+    let sid = scene::add(w, s);
+    let v = ok(&mut g, "people_scene", json!({ "id": sid }));
+    let ideas = v["talk"]["ideas"].to_string();
+    assert!(ideas.contains("How do we get draft picks back?") && !ideas.contains("program"), "{ideas}");
+    let act = json!({ "act": "claim", "topic": "none", "about": "", "claim": "record",
+        "value": format!("0 picks in {first}"), "deal": "none", "what": "", "when": "", "words": "", "gives": [], "terms": [] });
+    let v = json!({ "acts": [act], "hits": [], "dodged": false, "not_talk": false });
+    f.push(EAR, Ok(body(&v.to_string(), 1200, 120)));
+    f.push(VOICE, Ok(body(&json!({ "line": "You're right, we have none.", "colour": "" }).to_string(), 900, 60)));
+    let text = format!("We have 0 picks in {first}. That's unacceptable");
+    let tk = ok(&mut g, "people_say", json!({ "id": sid, "text": text }))["ticket"].as_u64().unwrap();
+    let v = finish(&mut g, tk);
+    assert_eq!(v["state"], "done", "{v}");
+    let asked = f.asked();
+    let card = asked.iter().rev().find(|r| r.label == VOICE).expect("the voice was asked");
+    let card = format!("{}\n{}", card.history.iter().map(|t| t.text.clone()).collect::<Vec<_>>().join("\n"), card.user);
+    assert!(card.contains(&format!("Holds in {first}: no picks at all")), "{card}");
+    assert!(card.contains(&format!("went to the {owner}")), "{card}");
+    assert!(card.contains("The coach is on the club's draft picks"), "{card}");
+    // "The offseason program" is the league's own name for the spring.
+    let said =
+        card.split("never \"program\" or \"school\" for it").collect::<String>().replace("offseason program", "");
+    assert!(!said.contains("program") && !said.contains("the school"), "{said}");
+}
+
 fn ok(g: &mut Game, cmd: &str, args: Value) -> Value {
     g.call(cmd, &args).unwrap_or_else(|e| panic!("{cmd}: {e}"))
 }

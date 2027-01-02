@@ -78,20 +78,26 @@ pub fn job_weight(w: &World, c: usize) -> f32 {
 
 /// A want of his in the second person, as the voice's card puts it.
 pub fn you_want(k: WantKind, staff: bool) -> String {
-    you_want_as(k, staff, false)
+    you_want_as(k, staff, None)
 }
 
 /// A want in the second person, and in a boss's own terms when he's the
-/// coach's boss (the program's budget, its name), so the card never reads
+/// coach's boss (his program's or his club's budget, its name), so the card never reads
 /// like a list he recites ("the goals I set you and the budget we agreed
 /// on", Cain 2026-11-16).
-pub fn you_want_as(k: WantKind, staff: bool, boss: bool) -> String {
-    if boss {
+pub fn you_want_as(k: WantKind, staff: bool, boss: Option<Team>) -> String {
+    if let Some(team) = boss {
+        let house = team.house();
         match k {
             WantKind::Goals => return "the coach meeting the goals you set him".into(),
-            WantKind::Money => return "a program that lives inside its budget".into(),
+            WantKind::Money => return format!("a {house} that lives inside its budget"),
             WantKind::Name => {
-                return "the program's good name: winning the right way, nothing that embarrasses the school".into();
+                return match team {
+                    Team::Nfl(_) => {
+                        format!("the {house}'s good name: winning the right way, nothing that embarrasses it")
+                    }
+                    _ => format!("the {house}'s good name: winning the right way, nothing that embarrasses the school"),
+                };
             }
             WantKind::Winning => return "winning".into(),
             _ => {}
@@ -116,7 +122,7 @@ pub fn you_want_as(k: WantKind, staff: bool, boss: bool) -> String {
         WantKind::Career => "your own career: the next job, a title".into(),
         WantKind::Scheme => "your scheme and your say in it".into(),
         WantKind::Club => "your club: its value, its cap, your own job".into(),
-        WantKind::Goals => "the goals you set him, the budget, the program's name".into(),
+        WantKind::Goals => "the goals you set him, the budget, the team's name".into(),
         WantKind::Booster(x) => format!("what your money buys: {}", x.short()),
         WantKind::Kids => "your kids' futures".into(),
         WantKind::Draft => "the NFL draft: going as high as you can, and what the scouts hear about you".into(),
@@ -140,7 +146,7 @@ pub fn family_wants_as(k: WantKind) -> String {
         WantKind::Draft => "the NFL draft for him: going as high as he can".into(),
         WantKind::Family => "what's best for your family".into(),
         WantKind::Scholarship => "a scholarship for him, so school is paid for".into(),
-        k => you_want_as(k, false, false),
+        k => you_want_as(k, false, None),
     }
 }
 
@@ -198,6 +204,7 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
     // A player's pay isn't something he wants from a talk with his coach:
     // his people take it to the front office (`own_pay`).
     let quiet = super::super::own_pay::keeps_quiet(w, Some(s), him);
+    let boss = (kind == Kind::Boss).then(|| Team::seat(w)).flatten();
     let named: Vec<String> = wants
         .iter()
         .filter(|x| about.is_none_or(|a| a.touches(x.kind)))
@@ -222,11 +229,11 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
                 }
                 _ if job.is_some() => match job.as_ref().and_then(|j| j.want(w, x.kind)) {
                     Some(x) => x,
-                    None => you_want_as(x.kind, staff, false),
+                    None => you_want_as(x.kind, staff, None),
                 },
                 // A family wants things for their son (lane WA2).
                 _ if kind == Kind::Family => family_wants_as(x.kind),
-                _ => you_want_as(x.kind, staff, kind == Kind::Boss),
+                _ => you_want_as(x.kind, staff, boss),
             };
             if x.met { format!("{words} (he's given you that already)") } else { words }
         })

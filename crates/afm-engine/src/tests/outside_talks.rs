@@ -507,46 +507,48 @@ fn a_big_giver_is_answered_as_one() {
     }
 }
 
+/// Whoever the club's office names, the roster is yours at your club: he sets
+/// goals and never approves a pick or a trade.
 #[test]
-fn the_gm_offers_what_you_dont_already_hold() {
-    for (power, offer) in
-        [(Power::Gm, "want a say"), (Power::Coach, "final call on the 53 is yours"), (Power::Owner, "owner's room")]
-    {
-        let mut w = seat("nfl");
-        let team = Team::seat(&w).expect("your team");
-        let Team::Nfl(t) = team else { panic!("an NFL seat") };
-        w.clubs[t].office.power = power;
-        let (id, s) = open_scene(&mut w, Kind::Gm, 0, 0, team, "The general manager");
-        let say = s.picks.iter().find(|p| p.code == 170).expect("the say option");
-        assert!(say.label.contains(offer), "{power:?}: {}", say.label);
-        // And his answer never says the other way.
-        let s = scene::answer(&mut w, id, 170).expect("an answer");
-        let line = him(&s);
-        assert!(in_bank("gm.reply.say", &line, &[]), "{power:?}: {line:?} is not from the bank");
-        if power != Power::Gm {
-            assert!(!line.contains("The decisions are mine"), "{power:?}: {line}");
+fn the_gm_never_claims_the_roster_is_his() {
+    for power in [Power::Gm, Power::Coach, Power::Owner] {
+        for code in [170, 171, 172] {
+            let mut w = seat("nfl");
+            let team = Team::seat(&w).expect("your team");
+            let Team::Nfl(t) = team else { panic!("an NFL seat") };
+            w.clubs[t].office.power = power;
+            let (id, s) = open_scene(&mut w, Kind::Gm, 0, 0, team, "The general manager");
+            let told = s.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join(" ");
+            assert!(told.contains("the picks and the trades are your call"), "{power:?}: {told}");
+            assert!(!told.contains("final say"), "{power:?}: {told}");
+            let say = s.picks.iter().find(|p| p.code == 170).expect("the say option");
+            assert!(say.label.contains("final call on the 53 is yours"), "{power:?}: {}", say.label);
+            let s = scene::answer(&mut w, id, code).expect("an answer");
+            let line = him(&s);
+            let key = ["gm.reply.say", "gm.reply.need", "gm.reply.never"][(code - 170) as usize];
+            assert!(in_bank(key, &line, &[]), "{power:?}: {line:?} is not from the bank");
         }
     }
 }
 
 #[test]
-fn the_gm_speaks_for_who_holds_the_final_say() {
+fn the_gm_knows_the_final_say_is_yours() {
     let who = Speaker { key: 3, tags: vec!["gm", "nfl"] };
-    for (power, never) in [
-        ("gm", &["final call is yours", "hold the pen", "owner has the last word", "owner decides"][..]),
-        ("coach", &["decisions are mine", "won't get a vote", "arrangement", "owner decides"][..]),
-        ("owner", &["decisions are mine", "won't get a vote", "arrangement", "hold the pen"][..]),
-    ] {
-        let f = Facts::new().with("power", power).with("mode", "middle");
+    let f = Facts::new().with("power", "coach").with("mode", "middle");
+    for key in ["gm.reply.say", "gm.reply.need", "gm.reply.never"] {
         let mut said = HashSet::new();
         for seed in 0..60 {
             let mut pen = Pen::on(seed, Date::ymd(2026, 9, 1), Vec::new());
-            let line = pen.part("gm.reply.say", &who, &f).expect("a reply he can say");
+            let line = pen.part(key, &who, &f).expect("a reply he can say");
             let low = line.to_lowercase();
-            assert!(!never.iter().any(|n| low.contains(n)), "{power}: says what isn't so: {line}");
+            for never in
+                ["decisions are mine", "won't get a vote", "arrangement", "owner decides", "owner has the last"]
+            {
+                assert!(!low.contains(never), "{key}: says what isn't so: {line}");
+            }
             said.insert(line);
         }
-        assert!(said.len() >= 2, "{power}: one reply only");
+        assert!(said.len() >= 2, "{key}: one reply only");
     }
 }
 

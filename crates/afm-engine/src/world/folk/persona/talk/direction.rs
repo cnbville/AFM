@@ -34,12 +34,13 @@ pub enum Subject {
     Football,
     /// Money: pay, a contract, NIL, the budget.
     Money,
-    /// His future: his career and next step, other jobs, the portal, the
-    /// draft.
+    /// His own future: his career and next step, other jobs, the portal, his
+    /// own draft.
     Future,
     /// Classes and grades.
     School,
-    /// The program: its goals, its name, its recruiting.
+    /// The program or the club: its goals, its name, its recruiting, its
+    /// draft picks and trades.
     Program,
 }
 
@@ -71,15 +72,18 @@ impl Subject {
             }
             Subject::Football => "football: the scheme, his role, his work, the job's football",
             Subject::Money => "money: pay, a contract, NIL, the budget",
-            Subject::Future => "his future: his career and next step, other jobs, the portal, the draft",
+            Subject::Future => {
+                "his own future: his career and next step, other jobs, the portal, being drafted himself"
+            }
             Subject::School => "his classes and grades",
-            Subject::Program => "the program: its goals, its name, its recruiting",
+            Subject::Program => "the program or club: its goals, its name, its recruiting, its draft picks and trades",
         }
     }
 
-    /// In his card's words, about him.
-    fn his_words(self) -> &'static str {
+    /// In his card's words, about him; `club` at an NFL club.
+    fn his_words(self, club: bool) -> &'static str {
         match self {
+            Subject::Program if club => "the club",
             Subject::Him => "you and your life",
             Subject::Football => "football",
             Subject::Money => "money",
@@ -89,9 +93,10 @@ impl Subject {
         }
     }
 
-    /// In "Heard as", from your side.
-    fn heard_words(self) -> &'static str {
+    /// In "Heard as", from your side; `club` at an NFL club.
+    fn heard_words(self, club: bool) -> &'static str {
         match self {
+            Subject::Program if club => "the club",
             Subject::Him => "him",
             Subject::Football => "football",
             Subject::Money => "money",
@@ -114,10 +119,10 @@ pub fn of_topic(t: Topic) -> Option<Subject> {
         | Topic::Injury
         | Topic::Recruiting
         | Topic::ScoutFile => Subject::Football,
-        Topic::Nil | Topic::Money | Topic::Market | Topic::Club => Subject::Money,
+        Topic::Nil | Topic::Money | Topic::Market => Subject::Money,
         Topic::Jobs | Topic::Job | Topic::Portal | Topic::Pitches => Subject::Future,
         Topic::Grades => Subject::School,
-        Topic::Goals => Subject::Program,
+        Topic::Goals | Topic::Club => Subject::Program,
         Topic::Wants
         | Topic::Case
         | Topic::RuleBreak
@@ -137,11 +142,11 @@ pub fn of_want(k: WantKind) -> Subject {
         | WantKind::Winning
         | WantKind::Players
         | WantKind::Kids => Subject::Football,
-        WantKind::Money | WantKind::Security | WantKind::Fee | WantKind::Club | WantKind::Scholarship => Subject::Money,
+        WantKind::Money | WantKind::Security | WantKind::Fee | WantKind::Scholarship => Subject::Money,
         WantKind::Career | WantKind::Draft | WantKind::Loyalty | WantKind::Name => Subject::Future,
         WantKind::Family | WantKind::Friends | WantKind::Place | WantKind::Time => Subject::Him,
         WantKind::Academics => Subject::School,
-        WantKind::Goals | WantKind::Booster(_) => Subject::Program,
+        WantKind::Goals | WantKind::Club | WantKind::Booster(_) => Subject::Program,
     }
 }
 
@@ -178,20 +183,21 @@ impl Steer {
         self.now.is_none() && self.later.is_empty() && self.closed.is_empty()
     }
 
-    /// "Heard as": "your lead: him now, football later".
-    pub fn heard(&self) -> Option<String> {
+    /// "Heard as": "your lead: him now, football later"; `club` at an NFL
+    /// club, where the program is the club.
+    pub fn heard(&self, club: bool) -> Option<String> {
         if self.is_empty() {
             return None;
         }
         let mut parts: Vec<String> = Vec::new();
         if let Some(n) = self.now {
-            parts.push(format!("{} now", n.heard_words()));
+            parts.push(format!("{} now", n.heard_words(club)));
         }
         if !self.later.is_empty() {
-            parts.push(format!("{} later", list(self.later.iter().map(|s| s.heard_words()))));
+            parts.push(format!("{} later", list(self.later.iter().map(|s| s.heard_words(club)))));
         }
         if !self.closed.is_empty() {
-            parts.push(format!("no {}", list(self.closed.iter().map(|s| s.heard_words()))));
+            parts.push(format!("no {}", list(self.closed.iter().map(|s| s.heard_words(club)))));
         }
         Some(format!("your lead: {}", parts.join(", ")))
     }
@@ -228,24 +234,24 @@ impl Kept {
 
     /// The direction on his card, in his own terms (`pronoun::Pro::say`
     /// turns "he" into the coach's own).
-    pub fn card(&self) -> Vec<String> {
+    pub fn card(&self, club: bool) -> Vec<String> {
         let mut out = Vec::new();
         if let Some(n) = self.now {
             out.push(format!(
                 "He wants to talk about {} now: stay on it, and keep your own business for when he moves on or gives you room",
-                n.his_words()
+                n.his_words(club)
             ));
         }
         if !self.later.is_empty() {
             out.push(format!(
                 "He put off {} for later in the talk: leave it until he gets there or gives you room",
-                list(self.later.iter().map(|s| s.his_words()))
+                list(self.later.iter().map(|s| s.his_words(club)))
             ));
         }
         if !self.closed.is_empty() {
             out.push(format!(
                 "He doesn't want to talk about {} today: leave it alone unless it can't wait",
-                list(self.closed.iter().map(|s| s.his_words()))
+                list(self.closed.iter().map(|s| s.his_words(club)))
             ));
         }
         out

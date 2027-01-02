@@ -1052,21 +1052,29 @@ fn budget(w: &World, him: Them) -> Vec<Known> {
     let Some(team) = Team::seat(w) else { return Vec::new() };
     let b = crate::world::folk::boss::boss(w, team);
     let rich = crate::world::folk::boss::rich(w, team);
-    let stands = if rich < 0.6 {
+    let nfl = matches!(team, Team::Nfl(_));
+    let stands = if rich < 0.6 && nfl {
+        "the owner keeps cash tight here, so the budget is what it is"
+    } else if rich < 0.6 {
         "money is tight here next to the big programs, so the budget is what it is"
     } else if b.tight >= 13.0 {
         "the money is there, but he keeps the budget tight"
     } else {
         "the budget for the season is set, and there's room when something earns it"
     };
+    // A club has a cap and a staff to pay; a college recruits and has a
+    // collective; a high school neither.
+    let what = match team {
+        Team::Nfl(_) => "the staff or the building",
+        Team::High(_) => "the staff or the building",
+        _ => "the staff, recruiting or the collective",
+    };
     vec![k(
         Topic::Money,
         None,
         Source::Himself,
         20.0,
-        format!(
-            "{stands}: more for the staff, recruiting or the collective comes with a case, and the bar the coach puts up for it"
-        ),
+        format!("{stands}: more for {what} comes with a case, and the bar the coach puts up for it"),
     )]
 }
 
@@ -1362,6 +1370,12 @@ pub fn knows(w: &World, him: Them, topic: Topic, about: Option<Them>) -> Vec<Kno
         // 2026-11-16).
         Topic::Wants if makeup::kind(w, him) == super::wants::Kind::Boss && about.is_none_or(|a| a == him) => {
             return goals(w, him);
+        }
+        // Asked about the club, its people know it: where it stands, its
+        // holes, its cap room and its picks (Cain 2027-01-02: his GM "didn't
+        // know" that his own club had no picks left).
+        Topic::Club if about.is_none_or(|a| a == him) && super::club::inside(w, him).is_some() => {
+            return super::club::knows(w, him);
         }
         Topic::Jobs => return jobs(w, him, &m),
         // A player's "job" is his place: what he wants and where he stands.

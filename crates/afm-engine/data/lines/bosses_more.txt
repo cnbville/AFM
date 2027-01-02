@@ -549,7 +549,7 @@ I want to see improvement from week one to the last week.
 I want a home record we're proud of.
 I want to be in the hunt in November.
 I need you to be visible in the community.
-I want us to develop players. Not just recruit them.
+I want us to develop players. Not just bring them in.
 I want this team to be tough. Physically tough.
 I need you to keep the fan base engaged.
 I want the young players getting snaps by the end of the year.
@@ -562,7 +562,7 @@ I want a better record than last year's {last_record}. Simple as that.
 I need you to make a run in the postseason. ~ impatient
 I'm going to judge the year on the record. That's the truth. ~ blunt
 I want our players to graduate. That's my first goal. ~ patient
-I want this to look like a program on the way up, even if the record lags. ~ patient
+I want this to look like a team on the way up, even if the record lags. ~ patient
 I need the players' grades up. Every one of them. ~ academic
 I want a conference title. I think we're ready. ~ ad college
 I need us in a bowl game. That's non-negotiable for the budget. ~ ad college
@@ -1410,14 +1410,14 @@ People are proud of this team. I hear it everywhere I go.
 Nobody's apologizing for this team this year.
 My phone rang a lot this fall, and almost every call was a happy one.
 The fans got their money's worth. I heard it in the parking lot after games.
-I like the way people talk about this program now.
+I like the way people talk about this team now.
 I won't keep you. The sheet says enough.
 There's a lot to like and very little to fix.
 Here's the short version. Good year.
 I wanted to do this in person. A year like this deserves a face-to-face.
 You were right about a few things I doubted. That's worth saying out loud.
 I'll admit I had a couple of worries in August. You answered them.
-Good programs have good years on purpose. This felt on purpose.
+Good teams have good years on purpose. This felt on purpose.
 That didn't look like luck. That looked like a plan.
 I've got a few notes, but they're the kind you give a team that's doing well.
 Before anything else, thank your staff for me.
@@ -1431,7 +1431,7 @@ The only thing I'd change about this year is how fast it went.
 I'd like to bottle this year. Since I can't, let's figure out how to repeat it.
 The questions I get now are about next year's expectations. That's a good problem to have.
 I want to start next year's planning early, while this feeling's still fresh.
-Keep this up and people will call it a program, not a season.
+Keep this up and people will stop calling it one good season.
 We've got a standard now. Let's not lose it.
 Years like this don't come often. Let's make sure it's the first of several.
 This is a good place to coach right now. Let's keep it that way.
@@ -1485,7 +1485,7 @@ I'd like to think a couple of my ideas helped. Indulge me. ~ meddler
 The return on this year was the best I've seen in a while. ~ tight
 Good season, and the travel bills stayed sane. Both matter to me. ~ tight !hs
 At my age you stop getting excited easily. I got excited this fall. ~ old
-I've seen good teams and good programs. This year felt like the second kind. ~ old
+I've seen good seasons and good teams. This year felt like the second kind. ~ old
 Old as I am, this was one of the fun ones. ~ old
 Y'all made this whole place proud. ~ south
 I'll be bragging at church for a month. ~ south !nfl
@@ -1575,7 +1575,7 @@ You were consistent. Week to week, the same team showed up. I value that.
 The team handled the attention well. Not every group does.
 Even the misses were close. That tells me a lot.
 I went back and read what people wrote about us in August. Most of it looks silly now.
-The program has a direction now. Everybody can see it.
+The team has a direction now. Everybody can see it.
 You've given me a very easy job this winter. Thank you.
 You've made me a lot of friends this fall. I'll try to keep them for you.
 I don't throw around the word special. This year, I'll throw it around a little.
@@ -1630,7 +1630,7 @@ Honestly? It was a joy to watch on game days.
 Somewhere in the summer, this team decided who it wanted to be. It showed every week.
 Nothing on this sheet needs an explanation. That's my favorite kind of sheet.
 Whatever we did in the offseason, let's do it again.
-Every part of the program pulled in the same direction. That's rare.
+Every part of the team pulled in the same direction. That's rare.
 Most goals met. I'll take that and say thank you.
 So, that worked. Let's figure out exactly why, so we can do it again.
 Remember the questions people had in the summer? Nobody's asking them now.
@@ -1730,7 +1730,7 @@ If I'm being fair, and I'm trying to be, this was a decent year with holes in it
 I'll take the {met} you hit. The misses are what we're here to talk about.
 You got {met} of what we wrote down. I'd like to know which of the misses worries you most.
 Some of this sheet makes me smile. Some of it keeps me up at night.
-I can see the program you're building. I can also see what's missing from it.
+I can see the team you're building. I can also see what's missing from it.
 We're not where I hoped. We're not where I feared either.
 There's a better team in there. I saw it some weeks.
 Some weeks this team looked like what we talked about. Other weeks I didn't recognize it.
@@ -1974,7 +1974,7 @@ A few of the misses were on the players. A few were on the staff. Let's not pret
 Somebody asked me if it was a good year. I said ask me after next year.
 For every week I loved, there was one I'd like back.
 We're not broken. We're not finished either.
-Results aside, did the program get better? That's the question I'm asking.
+Results aside, did the team get better? That's the question I'm asking.
 If I had to bet, I'd bet on you. I'd just like better odds.
 You've given me reasons to believe and reasons to worry. I'm choosing to believe, for now.
 Some of what I wanted showed up. The rest is your offseason homework.
@@ -2236,7 +2236,7 @@ The papers here have been brutal. I can't say they were wrong. ~ northeast
 People out here have a lot of other things to do on fall weekends. This year, they did them. ~ west
 I've had to prove myself in rooms that didn't want me. You're about to do the same. ~ she
 I'm not going to fire up the rumor mill by saying much in public. In here, I'll say plenty.
-We need to talk about the whole program, not just the games.
+We need to talk about the whole team, not just the games.
 If the roster's the problem, I need to know who you'd keep. If you're the problem, I need to know that too.
 The schedule was hard. Everybody's schedule is hard.
 There's a version of next year where we look back and laugh at this. I don't see it yet.
@@ -2260,9 +2260,9 @@ The goals weren't a wish list. They were a minimum.
 You're going to hear a lot of opinions this winter. Mine is the one that counts. ~ ego
 I can't defend what I can't explain. Explain it to me.
 Somebody has to own this year. I'd like it to be you, and I'd like you to fix it.
-Every program goes through a year like this. The ones that recover do it fast.
+Every team goes through a year like this. The ones that recover do it fast.
 The second half of the year was hard to watch. I watched every snap anyway.
-I'm not going to be the last one to know if something's wrong in this program. Tell me now.
+I'm not going to be the last one to know if something's wrong with this team. Tell me now.
 The good news is it can't get much worse. The bad news is I said that in October.
 I'm not interested in moral victories. I haven't been for years. ~ blunt
 I'm going to need more from you. More time, more ideas, more answers.
@@ -2325,7 +2325,7 @@ Win back the locker room, then win back the town. In that order.
 Your staff has to be better. You have to be better. I have to be better at helping you.
 Look, I won't keep you long. We both know what this was.
 If we started next year tomorrow, would it look any different? Be honest.
-Sooner or later every program decides what it's going to be. This year we decided nothing.
+Sooner or later every team decides what it's going to be. This year we decided nothing.
 People in {town} have been kind to me about this. That's almost worse.
 In {year}, nothing went the way we drew it up. Tell me what you'd draw now.
 {coach}, I've seen enough of this year. Now I want to see the next one.
