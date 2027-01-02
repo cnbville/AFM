@@ -80,6 +80,8 @@ pub struct Card {
     pub text: String,
 }
 
+const GONE: &str = "A player no longer on record";
+
 /// The league year a day falls in: January and February still belong to
 /// the season before.
 pub fn season_of(d: Date) -> i32 {
@@ -204,7 +206,7 @@ impl<'w> Reader<'w> {
         let gone = self.w.alumni.iter().find(|a| a.player.as_ref().is_some_and(|k| k.id == id));
         match gone {
             Some(a) => Man { id: Some(id), name: a.name.clone(), pos: Some(a.position), here: false },
-            None => Man { id: Some(id), name: "A player no longer on record".into(), pos: None, here: false },
+            None => Man { id: Some(id), name: GONE.into(), pos: None, here: false },
         }
     }
 
@@ -236,6 +238,13 @@ impl<'w> Reader<'w> {
         let sent = old && lead.as_ref().is_some_and(|m| sent_by(self.w, t, &m.name));
         if sent {
             to_seller.extend(lead.take().map(Item::Man));
+        }
+        // A man the world no longer keeps still has his name in the sentence.
+        if let Some(m) = lead.as_mut().filter(|m| m.name == GONE)
+            && let Some(n) = named_men(&t.text).first()
+        {
+            m.name = (*n).to_string();
+            m.id = None;
         }
         to_buyer.extend(lead.map(Item::Man));
         for &(id, club) in &t.men {
@@ -329,6 +338,7 @@ fn named_men(list: &str) -> Vec<&str> {
         if inside.matches(", ").count() == 2 {
             let name = before.rsplit(", ").next().unwrap_or(before);
             let name = name.rsplit(" and ").next().unwrap_or(name);
+            let name = name.rsplit(" trade ").next().unwrap_or(name);
             out.push(name.trim());
         }
         rest = next;
@@ -402,11 +412,12 @@ fn arrival(note: &str) -> Option<How> {
         How::Undrafted
     } else if starts("Claimed off waivers") {
         How::Claimed
-    } else if starts("Signed to the ") || starts("Cleared waivers and signed") || starts("Signed off the ") {
+    } else if starts("Signed to the ") || starts("Cleared waivers and signed") {
         How::Squad
     } else if starts("Signed a reserve/future") {
         How::Future
-    } else if starts("Signed with the ") {
+    } else if starts("Signed with the ") || starts("Signed off the ") {
+        // Off another club's practice squad is to its 53.
         How::Signed
     } else if starts("Moved to the ") && note.contains("(traded)") {
         How::Trade
@@ -535,6 +546,8 @@ mod tests {
     fn a_sentence_gives_up_its_men_and_pick_numbers() {
         let list = "Joe Hall (WR, 27, Lions), Al Poe Jr. (CB, 24, Lions) and a 2026 round 3 pick (a round higher if he starts)";
         assert_eq!(named_men(list), ["Joe Hall", "Al Poe Jr."]);
+        let one = "The A trade Bo Cruz (S, 27, A) to the B for a 2024 round 7 pick.";
+        assert_eq!(named_men(one), ["Bo Cruz"]);
         let text = "The A trade up to pick 12 with the B, giving pick 20, pick 51 and a 2027 round 1 pick.";
         assert_eq!(pick_numbers(text), [12, 20, 51]);
     }

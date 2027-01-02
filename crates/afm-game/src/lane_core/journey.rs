@@ -47,9 +47,8 @@ fn item(w: &World, x: &Item) -> Value {
                 })
                 .collect();
             let note = match (became.len(), p.waiting) {
-                (0, true) => "That draft is still to come.",
-                (0, false) => "The records don't say who was taken with it.",
-                (1, _) => "",
+                (0, false) => "who was taken isn't on record",
+                (0, true) | (1, _) => "",
                 _ => "The club had more than one pick that round: it was one of these.",
             };
             json!({
@@ -78,7 +77,7 @@ pub(crate) fn card(w: &World, c: &Card) -> Value {
 fn how_words(h: How) -> &'static str {
     match h {
         How::Drafted => "Drafted",
-        How::Trade => "Traded for",
+        How::Trade => "Came by trade",
         How::Undrafted => "Signed undrafted",
         How::Signed => "Signed",
         How::Claimed => "Claimed off waivers",

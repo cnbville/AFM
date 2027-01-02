@@ -7,7 +7,8 @@
 function tradeItem(x) {
   if (x.kind === "man") return `<li>${playerLink(x.id, x.name)}${x.pos ? ` <small class="muted">${esc(x.pos)}</small>` : ""}</li>`;
   const became = (x.became || []).map((b) => `<div class="trc-became">${esc(x.became.length > 1 ? "Maybe" : "Became")} ${playerLink(b.id, b.name)} <small class="muted">${b.pos ? esc(b.pos) + ", " : ""}pick ${b.pick}</small></div>`).join("");
-  return `<li><span>${esc(x.words)}${x.via ? ` <small class="muted">${esc(x.via)}'s</small>` : ""}</span>${x.note ? `<div class="trc-note">${esc(x.note)}</div>` : ""}${became}</li>`;
+  const small = [x.via && `via ${x.via}`, x.note].filter(Boolean).join(" · ");
+  return `<li><span>${esc(x.words)}${small ? ` <small class="muted">${esc(small)}</small>` : ""}</span>${became}</li>`;
 }
 
 // A trade: both clubs and what each got.
@@ -24,7 +25,7 @@ function tradeWords(x) {
   return `${esc(x.words)}${one ? ` (${playerLink(one.id, one.name)})` : ""}`;
 }
 
-const cameFrom = (m) => /^(Traded|Claimed|Taken|Transferred)/.test(m.how);
+const cameFrom = (m) => /^(Came|Claimed|Taken|Transferred)/.test(m.how);
 
 // The line under his name: how he got here. Drafting is already said by the
 // contract line, and a college player's only news is a transfer.
@@ -35,7 +36,8 @@ function cameLine(p) {
   // Only a trade or a claim takes him "from" a club; a signing only follows it.
   const from = m.from && cameFrom(m) ? ` from ${teamA(m.from)}` : "";
   const theirs = m.trade && m.trade.sides.find((s) => s.team.ref.id !== m.team.ref.id);
-  const gave = theirs && theirs.gets.length ? `, for ${theirs.gets.map(tradeWords).join(", ")}` : "";
+  const given = theirs ? theirs.gets.map(tradeWords) : [];
+  const gave = given.length ? `, for ${given.length > 1 ? given.slice(0, -1).join(", ") + " and " : ""}${given[given.length - 1]}` : "";
   return `<div class="pjoin"><b>${esc(m.how)}</b>${from}${m.when ? `, ${esc(m.when)}` : ""}${gave} · <button type="button" class="phero-entry" data-act="tab" data-key="ptab" data-t="Moves" data-v="tab">Moves</button></div>`;
 }
 
