@@ -484,8 +484,13 @@ impl FocusHistory {
         (self.own.get() >> OWN.count_ones()) as u8
     }
 
+    /// His staff's system. It is asked for everyone every Monday and nearly
+    /// always the one he has: then nothing is written, so a save being
+    /// written from a copy of the game (`autosave.rs`) still shares him.
     pub fn set_system(&mut self, system: u8) {
-        self.keep(self.own.get() & OWN, system);
+        if self.system() != system {
+            self.keep(self.own.get() & OWN, system);
+        }
     }
 
     fn keep(&mut self, own: u16, system: u8) {

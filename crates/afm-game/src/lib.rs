@@ -125,6 +125,8 @@ pub struct Game {
     pub ai: live_talk::Ai,
     /// The hourly autosave (`autosave.rs`).
     pub autosave: autosave::Autosave,
+    /// A save by hand being written beside the game (`career_save::save`).
+    saving: Option<career_save::Saving>,
     /// The big actions' watch (`big`): on in debug builds and tests, it
     /// stops any command that changes a roster, a staff, a contract or an
     /// offer without asking first.
@@ -177,6 +179,7 @@ impl Game {
             job: Default::default(),
             ai,
             autosave: Default::default(),
+            saving: None,
             watch: big::watching(),
             undo: None,
             undo_token: 0,
@@ -216,6 +219,13 @@ impl Game {
     /// Runs one command. Unknown commands and bad arguments come back as
     /// errors in plain words.
     pub fn call(&mut self, cmd: &str, args: &Value) -> Reply {
+        career_save::settle(self);
+        if career_save::needs_it_whole(cmd) {
+            career_save::finish(self)?;
+            if cmd == "save_finish" {
+                return career_save::ended(self);
+            }
+        }
         if let Some(w) = self.world.as_ref() {
             lane_ground_winter::guard(w, cmd)?;
             off_duty::guard(w, cmd, args)?;
@@ -234,9 +244,9 @@ impl Game {
             self.undo = None;
         }
         self.autosave.touch(cmd);
-        // Days put a running autosave off and play at once (autosave.rs,
-        // module notes). Continue does in its own arm, once no meeting
-        // stops it.
+        // A save still sharing the people makes way before days play
+        // (autosave.rs, module notes). Continue does in its own arm, once no
+        // meeting stops it.
         if autosave::plays_days(cmd) && cmd != "continue" {
             self.autosave.make_way();
         }
@@ -582,7 +592,7 @@ impl Game {
                     }
                 }
                 // Only once the days will play: a meeting's answer above
-                // leaves the autosave writing.
+                // leaves the save alone.
                 self.autosave.make_way();
                 let w = self.wm()?;
                 let (from, filed) = (w.now(), views::desk_ids(w));

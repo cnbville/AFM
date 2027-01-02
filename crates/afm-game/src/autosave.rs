@@ -17,7 +17,8 @@
 //!   is whole. A crash or a kill at any point leaves the old file as it was.
 //! - One at a time: a second autosave never starts while one runs, and a save
 //!   by hand (or a bug pack, or opening another world) ends a running one
-//!   first, so two saves never overlap.
+//!   first, so two saves never overlap. One by hand that still runs is
+//!   waited for instead.
 //! - Nothing new to remember: the file is `saves/Autosave - <the career's
 //!   own save>.afmsave` (`Autosave - <coach>` before its first save), one per
 //!   career, replaced each time, listed on the Load page like any save. It
@@ -27,17 +28,26 @@
 //! - Quiet: the child runs at a lower priority, and an autosave starts only
 //!   when something was done since the last save of any kind, and never while
 //!   a world is being built or downloaded.
+//! - No second world: a day writes a line on every person, and every page
+//!   the game changes while the copy still shares it is copied: 2 GB for one
+//!   new day on a full world, which sends an 8 GB Mac into swap. So the copy
+//!   first puts the people aside in a file, gives their memory back
+//!   (`save::write_world_from_copy`) and says so (`PEOPLE_DONE`), and from
+//!   there the days play on beside it while it packs and writes the rest.
+//!   While they play it works on one core (`save::stand_back`): on all of
+//!   them a day took twice as long.
 //! - Never in the way (Cain, 2027-01-02): a command that plays days
-//!   (`plays_days`) puts a running autosave off and plays at once
-//!   (`make_way`); the old file stays and the autosave tries again
-//!   `RETRY` later, as a failed one does. Days don't play beside it: a day
-//!   touches about half the world, and every page the game changes while the
-//!   child still shares it is copied (one Continue copied 1.9 GB and took
-//!   11.7 s on the 30-year world, 2026-11-17), which sends an 8 GB Mac into
-//!   swap. Until 2027-01-02 the days waited for the file instead, up to 90
-//!   seconds, and then ended it anyway, so on a slow Mac every autosave held
-//!   Continue for 90 seconds and failed. Screens that only read change next
-//!   to nothing and go on as before.
+//!   (`plays_days`) pressed in the seconds before that word puts an autosave
+//!   off and plays at once (`make_way`); the old file stays and the autosave
+//!   tries again `RETRY` later, as a failed one does. Until 2027-01-02 the
+//!   days waited for the whole file, up to 90 seconds, with every screen
+//!   waiting behind them.
+//! - By hand too (2027-01-02): Save in the sidebar is written by the same
+//!   copy (`career_save::save` with `background`), so nothing waits for it
+//!   either. You asked for that one, so it is never put off: days pressed
+//!   right after it wait those few seconds, what closes the career waits
+//!   until it is written (`career_save::finish`), and the copy finishes the
+//!   file even if the game ends first.
 //!
 //! - Waits for nobody: a fork copies only the thread that called it, so a
 //!   lock some other thread of the game held at that instant stays shut in
@@ -80,9 +90,16 @@ pub const EVERY: Duration = Duration::from_secs(60 * 60);
 const STUCK: Duration = Duration::from_secs(20 * 60);
 /// How long after an autosave was put off or failed the next one is tried.
 const RETRY: Duration = Duration::from_secs(5 * 60);
+/// The longest days wait for a save by hand to be done with the people
+/// before they play beside it anyway (a copy crawling on a busy machine).
+const WAIT: Duration = Duration::from_secs(90);
 /// The child's niceness: the screens come first.
 #[cfg(unix)]
 const NICE: i32 = 10;
+/// What the child sends once it shares the people no more: the first byte,
+/// before any words.
+#[cfg(unix)]
+const PEOPLE_DONE: u8 = 1;
 /// The child's exit codes past 0: the file could not be written (what it
 /// sent says why), or a bug stopped it (what it sent is the bug's words).
 #[cfg(unix)]
@@ -130,13 +147,15 @@ enum Phase {
     /// Nothing yet this career.
     Idle,
     /// The child is writing (its process number, when it started).
-    Saving { pid: i32, since: Instant, partial: PathBuf },
+    /// `free`: it shares the people no more, so days can play. `hand`: a
+    /// save by hand.
+    Saving { pid: i32, since: Instant, partial: PathBuf, free: bool, hand: bool },
     /// You played on while it was writing: it was ended and tries again.
     PutOff { at: Instant },
     /// The file is whole: when, and how long it took.
-    Saved { at: Instant, took: f64 },
+    Saved { at: Instant, took: f64, hand: bool },
     /// It failed: when, why and what to do, each a plain sentence.
-    Failed { at: Instant, why: String, todo: String },
+    Failed { at: Instant, why: String, todo: String, hand: bool },
 }
 
 impl Phase {
@@ -144,7 +163,23 @@ impl Phase {
     /// line says first, since a failed autosave never touches it.
     fn failed(why: impl Into<String>, todo: &str, kept: bool) -> Phase {
         let todo = if kept { format!("Your last autosave is still there. {todo}") } else { todo.to_string() };
-        Phase::Failed { at: Instant::now(), why: why.into(), todo }
+        Phase::Failed { at: Instant::now(), why: why.into(), todo, hand: false }
+    }
+
+    /// The same words for a save by hand.
+    fn by_hand(self) -> Phase {
+        match self {
+            Phase::Saved { at, took, .. } => Phase::Saved { at, took, hand: true },
+            Phase::Failed { at, why, todo, .. } => {
+                let todo = todo
+                    .replace("Your last autosave is still there.", "Your last save is still there.")
+                    .replace("then save by hand.", "then save again.")
+                    .replace(BY_HAND, "Save again.")
+                    .replace("A save by hand may hit", "Saving again may hit");
+                Phase::Failed { at, why, todo, hand: true }
+            }
+            p => p,
+        }
     }
 }
 
@@ -184,7 +219,8 @@ impl Default for Autosave {
     }
 }
 
-/// Commands that play days: they put a running autosave off (module notes).
+/// Commands that play days: a save that still shares the people makes way
+/// for them (module notes).
 pub fn plays_days(cmd: &str) -> bool {
     matches!(cmd, "continue" | "day" | "finish_day" | "holiday")
 }
@@ -200,6 +236,7 @@ fn is_idle_call(cmd: &str) -> bool {
                 | "hello"
                 | "library"
                 | "career_saves"
+                | "save_finish"
                 | "job"
                 | "online_worlds"
                 | "ai_status"
@@ -215,8 +252,10 @@ fn is_idle_call(cmd: &str) -> bool {
 }
 
 impl Autosave {
-    /// Every command passes here: any but the idle ones count as play.
+    /// Every command passes here: any but the idle ones count as play. The
+    /// days before it are over, so a save has every core again.
     pub fn touch(&mut self, cmd: &str) {
+        afm_engine::save::stand_back(false);
         if !is_idle_call(cmd) {
             self.activity += 1;
         }
@@ -267,12 +306,22 @@ impl Autosave {
         }
     }
 
-    /// Days are about to play: a running autosave is put off, so they start
-    /// at once and never change pages the child still shares (module notes).
+    /// Days are about to play, and must not change pages a copy still
+    /// shares (module notes). An autosave still sharing the people is put
+    /// off, so they start at once; a save by hand is waited for until it
+    /// shares them no more, `WAIT` at most. Then the copy stands back.
     pub fn make_way(&mut self) {
-        if matches!(self.phase(), Phase::Saving { .. }) {
-            self.cancel();
-            self.set(Phase::PutOff { at: Instant::now() });
+        let t = Instant::now();
+        while let Phase::Saving { free, hand, .. } = self.phase() {
+            if free || t.elapsed() > WAIT {
+                afm_engine::save::stand_back(true);
+                break;
+            }
+            if !hand {
+                self.cancel();
+                self.set(Phase::PutOff { at: Instant::now() });
+            }
+            std::thread::sleep(Duration::from_millis(5));
         }
     }
 
@@ -283,6 +332,34 @@ impl Autosave {
             Phase::PutOff { at } | Phase::Failed { at, .. } => hour.min(RETRY.saturating_sub(at.elapsed())),
             _ => hour,
         }
+    }
+
+    /// Waits until a save by hand still running is written or has failed.
+    /// One that runs past `STUCK` is ended.
+    pub fn finish_hand(&mut self) {
+        afm_engine::save::stand_back(false);
+        while let Phase::Saving { since, partial, hand: true, .. } = self.phase() {
+            self.end_stuck(since, &partial, true);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    fn end_stuck(&mut self, since: Instant, partial: &Path, hand: bool) {
+        if since.elapsed() > STUCK {
+            self.cancel();
+            let failed = Phase::failed("It ran for over 20 minutes and was stopped.", BY_HAND, kept(partial));
+            self.set(if hand { failed.by_hand() } else { failed });
+        }
+    }
+
+    /// Whether a save by hand is being written.
+    pub fn saving_by_hand(&self) -> bool {
+        matches!(self.phase(), Phase::Saving { hand: true, .. })
+    }
+
+    /// Whether the last save was whole.
+    pub fn saved(&self) -> bool {
+        matches!(self.phase(), Phase::Saved { .. })
     }
 
     /// Whether something was done that no whole save holds yet.
@@ -301,11 +378,15 @@ impl Autosave {
         let due = self.due_in().as_secs();
         match self.phase() {
             Phase::Idle => json!({ "state": "idle", "next_in": due }),
-            Phase::Saving { since, .. } => json!({ "state": "saving", "for": ago(since) }),
             Phase::PutOff { at } => json!({ "state": "put_off", "age": ago(at), "next_in": due }),
-            Phase::Saved { at, took } => json!({ "state": "saved", "age": ago(at), "took": took, "next_in": due }),
-            Phase::Failed { at, why, todo } => {
-                json!({ "state": "failed", "age": ago(at), "note": why, "todo": todo, "next_in": due })
+            Phase::Saving { since, free, hand, .. } => {
+                json!({ "state": "saving", "for": ago(since), "days": free, "hand": hand })
+            }
+            Phase::Saved { at, took, hand } => {
+                json!({ "state": "saved", "age": ago(at), "took": took, "next_in": due, "hand": hand })
+            }
+            Phase::Failed { at, why, todo, hand } => {
+                json!({ "state": "failed", "age": ago(at), "note": why, "todo": todo, "next_in": due, "hand": hand })
             }
         }
     }
@@ -339,11 +420,8 @@ pub fn tick(g: &mut Game) -> Reply {
     #[cfg(unix)]
     {
         // A save that has run too long is ended.
-        if let Phase::Saving { since, partial, .. } = g.autosave.phase()
-            && since.elapsed() > STUCK
-        {
-            g.autosave.cancel();
-            g.autosave.set(Phase::failed("It ran for over 20 minutes and was stopped.", BY_HAND, kept(&partial)));
+        if let Phase::Saving { since, partial, hand, .. } = g.autosave.phase() {
+            g.autosave.end_stuck(since, &partial, hand);
         }
         let a = &g.autosave;
         let owed = a.activity != a.saved_at || a.unwritten();
@@ -381,17 +459,62 @@ fn start(g: &mut Game, path: &Path) -> Result<(), String> {
     // Made here, not in the copy, which must wait for nobody (module notes).
     let card = crate::cards::card(w);
     afm_engine::save::ready();
-    fork_writer(&g.autosave.shared, path, || crate::files::write_world_with(w, path, card))
+    fork_writer(&g.autosave.shared, path, false, |free| {
+        // SAFETY: in the copy, which leaves right after (`child`).
+        unsafe { crate::files::write_world_from_copy(w, path, card, free) }
+    })
 }
 
-/// Forks; the child runs `write` and leaves, the parent returns at once and
+/// Starts a save by hand to `path` in a copy of the game; the days play on
+/// beside it. The world log and the tallies as they stand now wait beside
+/// their place, and the copy puts them there with the file. An autosave
+/// still writing is ended. An error is why it could not start.
+#[cfg(unix)]
+pub(crate) fn start_by_hand(g: &mut Game, path: &Path) -> Result<(), String> {
+    g.autosave.cancel();
+    let aside = path.with_file_name(format!("{}.saving.afmsave", setup::save_name(path)));
+    let w = g.world.as_mut().ok_or("No world is loaded.")?;
+    world_log::on_save(w, &aside);
+    tallies::on_save(w, &aside);
+    let w = g.world.as_ref().ok_or("No world is loaded.")?;
+    let card = crate::cards::card(w);
+    afm_engine::save::ready();
+    let started = fork_writer(&g.autosave.shared, path, true, |free| {
+        // SAFETY: in the copy, which leaves right after (`child`).
+        unsafe { crate::files::write_world_from_copy(w, path, card, free)? };
+        world_log::on_delete(path);
+        world_log::on_rename(&aside, path);
+        tallies::on_delete(path);
+        tallies::on_rename(&aside, path);
+        Ok(())
+    });
+    if started.is_err() {
+        drop_aside(path);
+        return started;
+    }
+    g.autosave.saved_by_hand();
+    Ok(())
+}
+
+/// What `start_by_hand` left beside its place for a save that was never
+/// written goes.
+#[cfg(unix)]
+pub(crate) fn drop_aside(path: &Path) {
+    let aside = path.with_file_name(format!("{}.saving.afmsave", setup::save_name(path)));
+    world_log::on_delete(&aside);
+    tallies::on_delete(&aside);
+}
+
+/// Forks; the child runs `write` (which calls what it is given once it
+/// shares the people no more) and leaves, the parent returns at once and
 /// a thread of its own waits for the child and sets the phase: saved, or
 /// failed with the child's words or how it ended (`ended`).
 #[cfg(unix)]
 fn fork_writer(
     shared: &Arc<Mutex<Shared>>,
     path: &Path,
-    write: impl FnOnce() -> std::io::Result<()>,
+    hand: bool,
+    write: impl FnOnce(&(dyn Fn() + Sync)) -> std::io::Result<()>,
 ) -> Result<(), String> {
     let could_not = |e: std::io::Error| match e.kind() {
         std::io::ErrorKind::OutOfMemory => "It couldn't start: there wasn't enough free memory.".to_string(),
@@ -419,14 +542,26 @@ fn fork_writer(
     let token = {
         let mut s = shared.lock().map_err(|_| "It couldn't start: an earlier error locked it.".to_string())?;
         s.token += 1;
-        s.phase = Phase::Saving { pid, since: Instant::now(), partial: partial.clone() };
+        s.phase = Phase::Saving { pid, since: Instant::now(), partial: partial.clone(), free: false, hand };
         s.token
     };
     let shared = shared.clone();
     let started = Instant::now();
     std::thread::spawn(move || {
-        let mut said = String::new();
-        let _ = (&hear).read_to_string(&mut said);
+        let mut first = [0];
+        let mut said = Vec::new();
+        if (&hear).read_exact(&mut first).is_ok() {
+            if first[0] != PEOPLE_DONE {
+                said.extend(first);
+            } else if let Ok(mut s) = shared.lock()
+                && s.token == token
+                && let Phase::Saving { free, .. } = &mut s.phase
+            {
+                *free = true;
+            }
+        }
+        let _ = (&hear).read_to_end(&mut said);
+        let said = String::from_utf8_lossy(&said);
         let mut status = 0;
         let left = loop {
             // SAFETY: waits for the child this thread was started for.
@@ -442,11 +577,16 @@ fn fork_writer(
         if let Ok(mut s) = shared.lock()
             && s.token == token
         {
-            s.phase = match left {
+            let end = match left {
                 // Left by itself with code 0.
-                Some(0) => Phase::Saved { at: Instant::now(), took: started.elapsed().as_secs_f64() },
-                _ => ended(left, &said, kept(&partial)),
+                Some(0) => Phase::Saved { at: Instant::now(), took: started.elapsed().as_secs_f64(), hand },
+                _ => {
+                    // Killed or crashed: what it had written goes.
+                    let _ = std::fs::remove_file(&partial);
+                    ended(left, &said, kept(&partial))
+                }
             };
+            s.phase = if hand { end.by_hand() } else { end };
         }
     });
     Ok(())
@@ -498,14 +638,17 @@ fn quiet_in_copy() {
 /// The forked copy: writes the world as it stands, tells the game why if
 /// it couldn't, and leaves.
 #[cfg(unix)]
-fn child(write: impl FnOnce() -> std::io::Result<()>, mut tell: UnixStream) -> ! {
+fn child(write: impl FnOnce(&(dyn Fn() + Sync)) -> std::io::Result<()>, tell: UnixStream) -> ! {
     // The game's answer pipe is not this copy's to hold open: the host must
     // see the game end even while a copy still writes (fresh load).
     crate::host::close_answer_in_copy();
     IN_COPY.store(true, Ordering::Relaxed);
     // SAFETY: lowers this process's own priority.
     unsafe { sys::setpriority(0, 0, NICE) };
-    let (code, said) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(write)) {
+    let free = || {
+        let _ = (&tell).write_all(&[PEOPLE_DONE]);
+    };
+    let (code, said) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| write(&free))) {
         Ok(Ok(())) => (0, String::new()),
         Ok(Err(e)) => {
             let (why, todo) = crate::files::write_failed(&e);
@@ -516,7 +659,7 @@ fn child(write: impl FnOnce() -> std::io::Result<()>, mut tell: UnixStream) -> !
             (PANICKED, words.unwrap_or_else(|| "no words".into()))
         }
     };
-    let _ = tell.write_all(said.as_bytes());
+    let _ = (&tell).write_all(said.as_bytes());
     // SAFETY: ends this process without running the game's destructors.
     unsafe { sys::_exit(code) }
 }
@@ -541,6 +684,10 @@ mod tests {
     /// A process number nothing has: a test's save that no child writes.
     const NOBODY: i32 = i32::MAX;
 
+    fn writing(free: bool, hand: bool) -> Phase {
+        Phase::Saving { pid: NOBODY, since: Instant::now(), partial: PathBuf::new(), free, hand }
+    }
+
     #[cfg(unix)]
     #[test]
     fn only_a_number_of_one_process_is_ever_ended() {
@@ -558,7 +705,7 @@ mod tests {
         a.make_way();
         assert_eq!(a.status()["state"], "idle");
         a.saved_by_hand();
-        a.set(Phase::Saving { pid: NOBODY, since: Instant::now(), partial: PathBuf::new() });
+        a.set(writing(false, false));
         let t = Instant::now();
         a.make_way();
         assert!(t.elapsed() < Duration::from_millis(100), "{:?}", t.elapsed());
@@ -573,21 +720,45 @@ mod tests {
         // A save by hand answers both.
         a.saved_by_hand();
         assert!(!a.owed());
+        // Once it shares the people no more, the days play beside it.
+        a.set(writing(true, false));
+        a.make_way();
+        assert_eq!(a.status()["state"], "saving");
+        assert_eq!(a.status()["days"], true);
         assert!(plays_days("continue") && plays_days("holiday") && !plays_days("dashboard"));
+    }
+
+    #[test]
+    fn days_wait_for_a_save_by_hand_only_until_the_people_are_done() {
+        let mut a = Autosave::default();
+        a.set(writing(false, true));
+        let shared = a.shared.clone();
+        let done = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(200));
+            shared.lock().unwrap().phase = writing(true, true);
+        });
+        let t = Instant::now();
+        a.make_way();
+        done.join().unwrap();
+        assert!(t.elapsed() >= Duration::from_millis(180), "{:?}", t.elapsed());
+        assert!(a.saving_by_hand());
+        assert_eq!(a.status()["days"], true);
     }
 
     #[test]
     fn the_status_says_where_it_stands() {
         let a = Autosave::default();
         assert_eq!(a.status()["state"], "idle");
-        a.set(Phase::Saved { at: Instant::now(), took: 12.5 });
+        a.set(Phase::Saved { at: Instant::now(), took: 12.5, hand: false });
         assert_eq!(a.status()["state"], "saved");
         a.set(Phase::failed("It didn't finish.", BY_HAND, false));
         assert_eq!(a.status()["note"], "It didn't finish.");
         assert_eq!(a.status()["todo"], "Save by hand.");
         a.set(Phase::failed("It didn't finish.", BY_HAND, true));
         assert_eq!(a.status()["todo"], "Your last autosave is still there. Save by hand.");
-        a.set(Phase::Saving { pid: NOBODY, since: Instant::now(), partial: PathBuf::new() });
+        a.set(Phase::failed("It didn't finish.", BY_HAND, true).by_hand());
+        assert_eq!(a.status()["todo"], "Your last save is still there. Save again.");
+        a.set(writing(false, false));
         assert_eq!(a.status()["state"], "saving");
     }
 
@@ -599,7 +770,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("afm-autosave-why-{}-{kill}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let a = Autosave::default();
-        fork_writer(&a.shared, &dir.join("Autosave - Test.afmsave"), write).unwrap();
+        fork_writer(&a.shared, &dir.join("Autosave - Test.afmsave"), false, |_| write()).unwrap();
         if kill && let Phase::Saving { pid, .. } = a.phase() {
             // The system, not the game: the token stays, so it is told.
             std::thread::sleep(Duration::from_millis(100));
