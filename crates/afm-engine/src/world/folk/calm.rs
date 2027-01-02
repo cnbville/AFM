@@ -627,9 +627,10 @@ pub fn decide(w: &mut World, id: u32, see: &[u32], go: &[u32]) -> Result<String,
             match talk {
                 // On a window's opening day he takes one of your six hours,
                 // as on the day's board.
-                Some((t, day, None))
+                Some((t, day, at))
                     if m.asked.is_some()
                         && day == w.today
+                        && !at.is_some_and(|x| crate::world::portal_day::HOURS.contains(&x))
                         && crate::world::portal_day::opening(w, day).is_some()
                         && crate::world::portal_day::seeing(w, m.id).is_ok_and(|x| x.bumps.is_none()) =>
                 {
