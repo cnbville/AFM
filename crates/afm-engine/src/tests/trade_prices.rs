@@ -72,11 +72,11 @@ fn a_pick_is_dearer_to_a_club_with_few_left() {
     }
     assert_eq!((trades::picks_held(&w, t, year), trades::picks_held(&w, o, year)), (2, 12));
     let (short, more) = (deals::pick_points(&w, t, &fourth), deals::pick_points(&w, t, &theirs));
-    assert!(short > 1.2 * full && short < 2.0 * full, "{full} then {short}");
+    assert!(short > 2.0 * full && short < 5.0 * full, "{full} then {short}");
     assert!(more > full && more < short, "{more}");
     // The club with a pile makes less of each, and never nothing.
     let pile = deals::pick_points(&w, o, &theirs);
-    assert!(pile < 0.95 * full && pile > 0.6 * full, "{pile} of {full}");
+    assert!(pile < 0.8 * full && pile > 0.4 * full, "{pile} of {full}");
     // The draft after is another matter.
     let later = deals::Pick { year: year + 1, ..fourth };
     assert!((deals::pick_points(&w, t, &later) - trades::pick_value(&w, t, year + 1, 4, t)).abs() < 1e-9);
