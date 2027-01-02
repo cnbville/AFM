@@ -94,14 +94,22 @@ fn the_autosave_is_the_world_at_the_tick_and_never_in_the_way() {
     assert_eq!(g.world.as_ref().unwrap().today.to_string(), at_tick);
 
     // A day pressed while one writes never waits for it (Cain, 2027-01-02):
-    // the autosave is put off, its old file whole, nothing half-written left.
+    // pressed before the copy has set the people aside the autosave is put
+    // off and its old file stays; after that the day plays beside it, and the
+    // file is the world at its tick. Nothing half-written is left either way.
     g.autosave.every = Duration::ZERO;
     ok(&mut g, "day", json!({}));
+    let next_tick = g.world.as_ref().unwrap().today.to_string();
     assert_eq!(ok(&mut g, "autosave_tick", json!({}))["state"], "saving");
     ok(&mut g, "day", json!({}));
-    assert_eq!(ok(&mut g, "autosave_status", json!({}))["state"], "put_off");
+    let s = wait(&mut g);
+    let kept = match s["state"].as_str() {
+        Some("put_off") => &at_tick,
+        Some("saved") => &next_tick,
+        _ => panic!("{s}"),
+    };
+    assert_eq!(&world_date(&auto), kept);
     assert!(partials(&dir).is_empty());
-    assert_eq!(world_date(&auto), at_tick);
     ok(&mut g, "load", json!({ "path": path }));
 
     // Nothing done since the last save: nothing is saved, even when due.
@@ -122,7 +130,7 @@ fn the_autosave_is_the_world_at_the_tick_and_never_in_the_way() {
     std::thread::sleep(Duration::from_secs(1));
     assert!(partials(&dir).is_empty(), "{:?}", partials(&dir));
     // The autosave on disk is still whole, from the earlier moment.
-    assert_eq!(world_date(&auto), at_tick);
+    assert_eq!(&world_date(&auto), kept);
 
     // An autosave killed while it writes leaves the old file as it was.
     ok(&mut g, "day", json!({}));
@@ -130,7 +138,7 @@ fn the_autosave_is_the_world_at_the_tick_and_never_in_the_way() {
     g.autosave.cancel();
     std::thread::sleep(Duration::from_secs(1));
     assert!(partials(&dir).is_empty());
-    assert_eq!(world_date(&auto), at_tick);
+    assert_eq!(&world_date(&auto), kept);
 
     // Opening a world ends it too, and the next career starts its clock over.
     g.autosave.every = Duration::ZERO;
