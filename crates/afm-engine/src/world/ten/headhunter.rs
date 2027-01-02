@@ -366,12 +366,14 @@ pub(crate) fn offer_lean(w: &World, i: usize, t: usize) -> f64 {
 
 // ---- Not Signed Yet ----------------------------------------------------------------------------
 
-fn shaken(h: &Hunter, college: bool, team: usize, pos: Position, since: Date) -> Option<&Shake> {
+/// What went wrong at a team after the day a man said yes to it. The day
+/// itself doesn't count: his own yes is a new man at his position.
+pub(crate) fn shaken(h: &Hunter, college: bool, team: usize, pos: Position, since: Date) -> Option<&Shake> {
     let g = Group::of(pos);
     h.shakes.iter().rev().find(|s| {
         s.college == college
             && s.team as usize == team
-            && s.day >= since
+            && s.day > since
             && match s.at {
                 None => true,
                 Some(At::Spot(x)) => x == pos,
@@ -1015,7 +1017,7 @@ pub struct Working {
 fn why_listens(h: &Hunter, college: bool, q: usize, pos: Position, since: Date) -> &'static str {
     match shaken(h, college, q, pos, since).map(|s| s.at) {
         Some(None) => "The head coach left",
-        Some(Some(At::Spot(_))) => "Another man at his position came in there",
+        Some(Some(At::Spot(_))) => "Another man at his position since",
         Some(Some(At::Room(_))) => "His position coach left",
         Some(Some(At::Side(_))) => "His coordinator left",
         None => "He hasn't signed",
@@ -1057,7 +1059,7 @@ pub fn working(w: &World) -> Working {
                 if let Some(c) = there {
                     if listens_there(h, role, p, j) && (reached || yours) {
                         out.listen.push(row(Some(why_listens(h, true, c.0, p.player.position, c.1))));
-                    } else if reached {
+                    } else if reached || (yours && mine(role, p.player.position)) {
                         out.waiting += 1;
                     }
                 }

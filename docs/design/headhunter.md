@@ -66,7 +66,7 @@ Modelled on Shane Beamer. He starts high in Evaluation, Relationships and Negoti
 
 ## Its own page (2027-01-02)
 
-Cain: "I want a page that actively shows my headhunter archetypes and it's effects so i have a constant way to see and thrack progress". A sidebar line named after your archetype, with what the two abilities are doing today, how far each is from its next step, who they have won you and a dated log. The ability cards moved there from Coach development. It changes no size and no result. The sidebar line's place, its sections and the log are Claude's picks (proposed, not confirmed).
+Cain: "I want a page that actively shows my headhunter archetypes and it's effects so i have a constant way to see and thrack progress". A sidebar line named after your archetype, with what the two abilities are doing today, how far each is from its next step, who they have won you and a dated log. The ability cards moved there from Coach development. It changes no size. The one change to results is a bug the page showed: Not Signed Yet counted a man's own yes as something gone wrong at that school, so nearly everyone listened at once; only later days count now. The sidebar line's place, its sections and the log are Claude's picks (proposed, not confirmed).
 
 ## Another archetype later
 

@@ -431,13 +431,18 @@ fn live_row(w: &World, x: &Live) -> Value {
         }
     };
     let (mut status, mut read) = (String::new(), Value::Null);
+    let mut there = None;
     if let Some(j) = program {
         let offered = p.cal.offers.contains(&j);
+        there = p.cal.commit.filter(|c| c.0 != j).map(|c| w.program_name(c.0).to_string());
         status = match p.cal.commit {
             Some(c) if c.0 == j => "Committed to you".into(),
             Some(c) => format!("Said yes to {}", w.program_name(c.0)),
             None if offered => "You offered him".into(),
-            None if x.yours => "Came to you".into(),
+            None if w.career.as_ref().is_some_and(|c| c.you.path.hunter.called.binary_search(&p.player.id).is_ok()) => {
+                "Called you".into()
+            }
+            None if x.yours => "Coming with a teammate".into(),
             None => "Not offered".into(),
         };
         if offered
@@ -445,16 +450,25 @@ fn live_row(w: &World, x: &Live) -> Value {
             && let Some(r) = offer_read::read(w, x.i, j, None, 0.0)
         {
             let s = offer_read::shown(w, x.i, &r);
-            read = json!({ "words": s.words, "tone": s.tone });
+            // Beside the school he said yes to, the band alone says it.
+            let short = match s.band {
+                _ if s.commits => "Would commit today",
+                offer_read::Band::ClearlyAhead => "Clearly ahead",
+                offer_read::Band::Close => "Close",
+                offer_read::Band::InTheMix => "In the mix",
+                offer_read::Band::WellShort => "Well short",
+            };
+            read = json!({ "words": s.words, "short": short, "tone": s.tone });
         }
     } else if let Some(pending) = w.market.pending.iter().find(|m| m.person == x.i) {
         status = format!("Said yes to the {}", w.nfl[pending.offer.team].name);
+        there = Some(w.nfl[pending.offer.team].name.to_string());
     } else if pro.is_some_and(|c| c.team.is_none()) {
         status = "Free agent".into();
     }
     json!({
         "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "stars": x.stars,
-        "from": from, "status": status, "why": x.why, "read": read,
+        "from": from, "status": status, "there": there, "why": x.why, "read": read,
     })
 }
 

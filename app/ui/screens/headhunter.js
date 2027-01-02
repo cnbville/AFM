@@ -30,38 +30,38 @@ function hhPick(x) {
 }
 
 const hhTile = (n, label, sub) => `<div class="hh-tile"><b>${n}</b><span>${esc(label)}</span>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`;
-const hhRead = (r) => (r ? `<span class="hh-read ${esc(r.tone)}">${esc(r.words)}</span>` : "—");
+const hhRead = (r, short) => (r ? `<span class="hh-read ${esc(r.tone)}">${esc(short ? r.short : r.words)}</span>` : "—");
 const hhMore = (shown, all, what) => (all > shown ? `<p class="hh-note">And ${all - shown} more ${esc(what)}.</p>` : "");
 
-// The live lists. `why` adds the reason a man listens.
-function hhMen(key, rows, { stars, why, read }) {
-  const head = `<tr><th class="l">Player</th><th class="l">Pos</th>${stars ? "<th>Stars</th>" : ""}<th class="l">From</th><th class="l">Where he stands</th>${why ? '<th class="l">Why he listens</th>' : ""}${read ? '<th class="l">Your staff\'s read</th>' : ""}</tr>`;
-  const body = rows.map((m) => `<tr><td class="l">${playerLink(m.id, m.name)}</td><td class="l">${esc(m.pos)}</td>${stars ? `<td>${m.stars}</td>` : ""}<td class="l">${esc(m.from)}</td><td class="l">${esc(m.status || "—")}</td>${why ? `<td class="l">${esc(m.why || "—")}</td>` : ""}${read ? `<td class="l">${hhRead(m.read)}</td>` : ""}</tr>`).join("");
+// The live lists. `listen` is who said yes elsewhere: the school and why
+// he listens, with your staff's read in a word.
+function hhMen(key, rows, { stars, read, listen }) {
+  const head = `<tr><th class="l">Player</th><th class="l">Pos</th>${stars ? "<th>Stars</th>" : ""}<th class="l">From</th><th class="l">${listen ? "Said yes to" : "Where he stands"}</th>${listen ? '<th class="l">Why he listens</th>' : ""}${read ? '<th class="l">Your staff\'s read</th>' : ""}</tr>`;
+  const body = rows.map((m) => `<tr><td class="l">${playerLink(m.id, m.name)}</td><td class="l">${esc(m.pos)}</td>${stars ? `<td>${m.stars || "—"}</td>` : ""}<td class="l">${esc(m.from)}</td><td class="l">${esc((listen ? m.there : m.status) || "—")}</td>${listen ? `<td class="l">${esc(m.why || "—")}</td>` : ""}${read ? `<td class="l">${hhRead(m.read, listen)}</td>` : ""}</tr>`).join("");
   return stTable(`class="hh-table" data-key="${key}"`, head, body, { noun: ["player", "players"], cols: false });
 }
 
 function hhFirst(x) {
   const c = x.counts, nfl = x.level === "nfl";
-  const title = nfl ? "Good starters who want you" : "Players it brings to you";
   const sub = nfl
     ? `${c.reach} free starters weigh your offer more today`
     : `${c.reach} uncommitted players weigh your program more today`;
   const body = x.first.length
     ? `${hhMen("hhfirst", x.first, { stars: !nfl, read: !nfl })}${hhMore(x.first.length, c.first, "of them")}`
     : stEmpty("", nfl ? "No free starter is on the market today." : "Nobody has called yet.", nfl ? "They show the week their club lets them go." : "Some call you every Monday, and the men you offer show here.");
-  return `<section class="panel"><h2>First Call: ${esc(title)} <small>${esc(sub)}</small></h2>${body}</section>`;
+  return `<section class="panel"><h2>First Call at work <small>${esc(sub)}</small></h2>${body}</section>`;
 }
 
 function hhSecond(x) {
   const c = x.counts, nfl = x.level === "nfl";
   const turned = x.turned.length
-    ? `<h3 class="hh-sub">Turned to you, not signed yet</h3>${hhMen("hhturned", x.turned, { stars: !nfl, read: false })}`
+    ? `<h3 class="hh-sub">Turned to you, not signed yet</h3>${hhMen("hhturned", x.turned, { stars: !nfl })}`
     : "";
   const listen = x.listen.length
-    ? `<h3 class="hh-sub">Said yes to somebody else, and listening to you</h3>${hhMen("hhlisten", x.listen, { stars: !nfl, why: true, read: !nfl })}${hhMore(x.listen.length, c.listen, "are listening")}`
+    ? `<h3 class="hh-sub">Said yes to somebody else, and listening to you</h3>${hhMen("hhlisten", x.listen, { stars: !nfl, read: !nfl, listen: true })}${hhMore(x.listen.length, c.listen, "are listening")}`
     : stEmpty("", "Nobody who said yes elsewhere is listening to you today.", x.archetype.gifts[1].up ? "" : "A man listens once something goes wrong where he said yes.");
   const waits = c.waiting ? `<p class="hh-note">${c.waiting} more said yes elsewhere and aren't listening yet.</p>` : "";
-  return `<section class="panel"><h2>Not Signed Yet: who still listens <small>${c.listen} listening</small></h2>${turned}${listen}${waits}</section>`;
+  return `<section class="panel"><h2>Not Signed Yet at work <small>${c.listen} listening</small></h2>${turned}${listen}${waits}</section>`;
 }
 
 function hhLog(x) {
@@ -107,6 +107,9 @@ screens.archetype = async () => {
     : "") +
     hhTile(c.came, "Signed by First Call", `${c.made} became stars`) +
     hhTile(c.won, "Won after a yes elsewhere", "Not Signed Yet");
+  // Under the abilities, one thing at a time: the lists run long.
+  const names = works ? ["Today", "Log", "Who you won"] : ["Log", "Who you won"];
+  const on = tabOf("archetype", names, {});
   const spot = a.spot
     ? `<p class="hh-note">Your yes on the spot this season: ${playerLink(a.spot.id, a.spot.name)}.</p>`
     : a.gifts[1].up >= 2 && works ? '<p class="hh-note">Your yes on the spot is ready. Use it from a player\'s file.</p>' : "";
@@ -116,7 +119,8 @@ screens.archetype = async () => {
       ${a.waits ? `<p class="cd-waits">${esc(a.waits)}</p>` : ""}${spot}
       <div class="hh-tiles">${tiles}</div></section>
     <section class="panel cd-arch"><h2>Your two abilities <small>each gets better twice</small></h2><div class="cd-gifts">${a.gifts.map((g) => cdGift(g, x.level)).join("")}</div></section>
-    ${works ? hhFirst(x) + hhSecond(x) : ""}
-    ${hhLog(x)}${hhWon(x)}${hhTen(x)}</div>`;
+    ${pageTabs(tabs("archetype", names, on))}
+    ${on === "Today" ? hhFirst(x) + hhSecond(x) : on === "Log" ? hhLog(x) : hhWon(x)}
+    ${hhTen(x)}</div>`;
 };
 GOTO.archetype = () => [["Coach development", "coachdev"], ["Your career", "you"]];
