@@ -549,6 +549,60 @@ fn a_gm_asked_for_too_much_says_what_he_would_do() {
 }
 
 #[test]
+fn a_first_of_a_later_draft_goes_for_a_star_alone() {
+    // A club with no picks left in the next draft put a first two drafts off
+    // up for a right tackle. Real ones gave a first of a later draft in four
+    // trades for a star, and in one of 533 for anyone less.
+    let mut w = summer();
+    let next = w.year + 1;
+    let (mut none, mut stars) = (0, 0);
+    for (b, s) in pairs(&w).into_iter().step_by(5) {
+        for r in 1..=7 {
+            w.market.picks.owner.insert((next, r, b), s);
+        }
+        let i = *w.clubs[s].roster.iter().find(|&&i| bargain::movable(&w, s, i)).unwrap();
+        let lim = bargain::Limits { change: true, top: 790.0, ..Default::default() };
+        let far = |p: &deals::Pick| p.round == 1 && p.year > next || p.round == 2 && p.year > next + 1;
+        for price in [20.0, 76.0, 190.0, 300.0, 420.0, 700.0] {
+            match bargain::build(&w, b, s, i, price, lim) {
+                Some(pk) => assert!(!pk.picks.iter().any(far), "{price}: {pk:?}"),
+                None => none += 1,
+            }
+        }
+        let star = bargain::build(&w, b, s, i, 900.0, bargain::Limits::default());
+        stars += u32::from(star.is_some_and(|pk| pk.picks.iter().any(far)));
+    }
+    assert!(stars > 10, "{stars} gave one for a star");
+    assert!(none < 60, "{none} without an offer");
+    // A GM asked for one for less says so, and what he would give instead.
+    let w = summer();
+    let me = mine(&w);
+    let (mut asked, mut instead) = (0, 0);
+    for o in clubs(&w) {
+        let read = |i: usize| trades::player_price(&w, o, i);
+        let ordinary = |&i: &usize| {
+            bargain::movable(&w, me, i) && !deals::waives_not(&w, i, me, o) && (100.0..700.0).contains(&read(i))
+        };
+        let Some(i) = w.clubs[me].roster.iter().copied().find(ordinary) else { continue };
+        let first = deals::Pick { year: next + 1, round: 1, orig: o, comp: false };
+        if !deals::owns(&w, o, &first) {
+            continue;
+        }
+        let p = deals::Proposal {
+            other: o,
+            give: deals::Side { players: vec![w.people[i].player.id], picks: vec![] },
+            get: deals::Side { players: vec![], picks: vec![first] },
+            conditional: None,
+        };
+        let Ok(a) = deals::evaluate(&w, &p) else { continue };
+        assert!(!a.accept && a.text.contains("future first-round pick"), "{}", a.text);
+        asked += 1;
+        instead += u32::from(a.text.contains("We'd do it for"));
+    }
+    assert!(asked > 10 && instead * 2 > asked, "{instead} of {asked} said what they would give");
+}
+
+#[test]
 fn a_first_is_priced_where_it_is_expected_to_fall() {
     // Cain: "Why is a 32nd first round pick ranked the same as a first pick."
     let mut w = summer();

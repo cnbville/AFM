@@ -61,9 +61,9 @@ fn play(a: &[String]) {
 fn clubs(a: &[String]) {
     let w = afm_engine::save::open_world(Path::new(&a[2])).expect("read the world");
     let cap = money::price_cap(first_year(&w));
+    let first = (0..w.nfl.len()).flat_map(|t| deals::picks_of(&w, t)).map(|p| p.year).min().unwrap_or(w.year);
     for t in 0..w.nfl.len() {
         let picks = deals::picks_of(&w, t);
-        let first = deals::first_draft(&w);
         let held: Vec<String> = (first..first + 3)
             .map(|y| {
                 let mut r: Vec<u32> = picks.iter().filter(|p| p.year == y).map(|p| p.round).collect();
@@ -431,16 +431,26 @@ fn main() {
             // How the best first offer is built: its picks on the classic
             // chart where each is expected to fall, biggest first.
             let first = live.first().and_then(|b| b.package.as_ref());
-            let mut picks: Vec<f64> =
-                first.map_or(vec![], |pk| pk.picks.iter().map(|x| trades::league_pick(&w, x)).collect());
+            let chart = |x: &deals::Pick| trades::league_pick(&w, x);
+            let all = |pk: &bargain::Package| {
+                pk.picks.iter().map(chart).sum::<f64>() - pk.change.as_ref().map_or(0.0, chart)
+            };
+            let mut picks: Vec<f64> = first.map_or(vec![], |pk| pk.picks.iter().map(chart).collect());
             picks.sort_by(|x, y| y.same_cmp(x));
+            // What he goes for when the clubs bid against each other: the best
+            // one pays what the next would, in picks on the same chart.
+            let sale = tops.first().filter(|x| x.0 > 0.0).map(|&(top, club)| {
+                let end = tops.get(1).map_or(0.0, |x| x.0).max(res).min(top);
+                let lim = bargain::Limits { change: true, ..Default::default() };
+                bargain::build(&w, club, t, i, end, lim).map_or(0.0, |pk| all(&pk))
+            });
             let shape = format!(
-                "{},{},{},{:.1}",
+                "{},{},{},{:.1},{:.1}",
                 picks.iter().map(|x| format!("{x:.0}")).collect::<Vec<_>>().join("/"),
                 first.map_or(0, |pk| pk.back.len()),
                 first.map_or(0, |pk| usize::from(pk.change.is_some())),
-                first.map_or(0.0, |pk| pk.picks.iter().map(|x| trades::league_pick(&w, x)).sum::<f64>()
-                    - pk.change.as_ref().map_or(0.0, |x| trades::league_pick(&w, x))),
+                first.map_or(0.0, all),
+                sale.unwrap_or(0.0),
             );
             let csv = format!(
                 "{},{},{},{},{},{:.1},{:.1},{:.1},{},{:.4},{},{},{:?},{:.1},{:.1},{},{},{:.1},{:.1},{:.1},{:.1},{:.1},{shape}",
@@ -456,7 +466,7 @@ fn main() {
     rows.sort_by(|x, y| y.0.same_cmp(&x.0).then(x.2.cmp(&y.2)));
     if let Some(out) = a.get(3).filter(|x| x.ends_with(".csv")) {
         let mut f = std::fs::File::create(out).expect("the file");
-        writeln!(f, "id,age,pos,club,mode,rating,seen,grade,rank,going,left,pay,kind,own,walk,bids,needy,bid1,bid2,top1,top2,topmid,picks,back,change,worth").unwrap();
+        writeln!(f, "id,age,pos,club,mode,rating,seen,grade,rank,going,left,pay,kind,own,walk,bids,needy,bid1,bid2,top1,top2,topmid,picks,back,change,worth,sale").unwrap();
         for r in &rows {
             writeln!(f, "{}", r.2).unwrap();
         }
