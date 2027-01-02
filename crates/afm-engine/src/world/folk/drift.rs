@@ -30,8 +30,9 @@ use rayon::prelude::*;
 use super::{calm, talks};
 
 /// A coach warns you about a man whose lean he reads at this much or more
-/// (about one in seven such men a winter goes).
-pub const WARN: f64 = 0.12;
+/// (about half of the men named this way enter the portal by February,
+/// against a quarter of everyone; `first_days_check drift`).
+pub const WARN: f64 = 0.10;
 /// A lean smaller than this is read as this: nobody is surer to stay.
 const LEAST: f64 = 0.01;
 /// The lean a man shows a coach who sees nothing of it: he is fine.

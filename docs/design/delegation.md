@@ -63,7 +63,7 @@ Claude's picks, **proposed, not confirmed**:
 - **A big donor** is one of the five richest as the development office reads them, one leading a drive, or one you booked.
 - **A transfer's first call** is made the morning after you put him on your list, if you haven't called. He is ready to be closed when your offer is out and it is close or you are ahead.
 - **Money** still waits on your list after the first month. What an agent asks is past the number on your desk, and until you can set a limit (step 4) that number is the limit. Nobody but you says yes to NIL money.
-- **The October warning** comes the day after the ninth week, and a new name on any Monday to the end of December. WARNSIZES
+- **The October warning** comes the day after the ninth week, and a new name on any Monday to the end of December. Of every 100 men who were seriously drifting, the best people-readers (Relationships 16 or more) named 60, middling coaches (12 to 15) 35, and weak ones (under 12) 2. A team hears about 6 names. Half of them entered the portal by February, against 24 of 100 of all players. Measured on all 140 FBS teams of one world, October 2025 to 5 February 2026.
 
 ## What a talk is worth (step 2)
 
