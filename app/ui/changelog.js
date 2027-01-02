@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1543", date: "2 Jan", title: "Your archetype has its own page",
+    notes: [
+      "Your archetype now has its own page in the sidebar. See who your abilities are reaching today and watch them grow.",
+      "The players First Call brings to you, with your staff's read of your offers.",
+      "Who said yes somewhere else and still listens to you, and why.",
+      "Your progress to each ability's next step, and everyone the two have won you.",
+      "A dated log of calls, flips, signings and upgrades from now on.",
+      "Fixed: Not Signed Yet now needs something to go wrong after a player's yes before he listens.",
+    ],
+  },
+  {
     v: "0.2.1542", date: "2 Jan", title: "Send a coach to do the talking",
     notes: [
       "You can now send one of your coaches to a recruit, a transfer or your own player with a limit and a list of what he may promise. He texts you the deal, and nothing happens until you say yes.",
