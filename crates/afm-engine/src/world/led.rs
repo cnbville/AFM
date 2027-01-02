@@ -607,7 +607,7 @@ fn booked_before_you(w: &mut World) {
 /// tally went to the head coach in name.
 fn after_load_ats(w: &mut World) {
     let Some(you) = w.career.as_ref().map(|c| c.coach).filter(|&c| c < w.coaches.len()) else { return };
-    if w.career_record(you) == (0, 0) && w.finance.ats.get(&you).is_some() {
+    if w.career_record(you) == (0, 0) && w.finance.ats.contains_key(&you) {
         w.finance.ats.remove(&you);
     }
 }
