@@ -45,7 +45,7 @@ fn sign(w: &mut World) {
 
 #[test]
 fn nothing_is_in_force_until_the_day_it_is_signed() {
-    assert!(sports_act::SIGNED.is_none(), "signed: set its date in the docs and in this test");
+    assert_eq!(sports_act::SIGNED, Some(Date::ymd(2027, 1, 4)));
     let (mut w, j, i) = junior();
     w.people[i].roads.act_transfers = 3;
     let before = (w.programs[j].collective.budget, w.programs[j].collective.school);

@@ -2,9 +2,8 @@
 //! transfers, players' money, coaches and tampering.
 //!
 //! Congress passed it in December 2026 (the Senate's last vote was 71-27
-//! on December 19); it waits for the president's signature. [`SIGNED`] is
-//! the switch: with no date nothing in the game changes, and with one the
-//! law works from that day in every world. Checked against the enrolled
+//! on December 19) and the president signed it on January 4, 2027
+//! ([`SIGNED`]): the law works from that day in every world. Checked against the enrolled
 //! text (govinfo.gov, BILLS-119s4668enr) on December 25, 2026. How it works
 //! and what is still open: `docs/design/college-sports-act.md`.
 //!
@@ -50,9 +49,8 @@ use super::front_office::planned;
 use super::program::{Collective, Program};
 use super::{Person, World, ncaa};
 
-/// The day the president signed it. None: not signed yet (as of December
-/// 22, 2026), so nothing here is in force.
-pub const SIGNED: Option<Date> = None;
+/// The day the president signed it, at the White House.
+pub const SIGNED: Option<Date> = Some(Date::ymd(2027, 1, 4));
 
 /// The retention fund's limit a school, over the House cap, in a
 /// money year: the text gives one figure, and it never grows (sec. 114).

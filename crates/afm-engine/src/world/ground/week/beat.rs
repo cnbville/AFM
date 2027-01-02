@@ -122,15 +122,15 @@ pub fn camp_days(season: i32) -> [Date; 2] {
     [Date::nth_weekday(season, 6, Weekday::Sat, 2), Date::nth_weekday(season, 6, Weekday::Sat, 3)]
 }
 
-/// The January weeks the portal's window takes: the takeover's in your
+/// The January weeks the portal's rush takes: the takeover's in your
 /// first year, your own roster's in every later one. Ground's scenes rest
 /// through them.
 pub(crate) fn in_portal_weeks(monday: Date) -> bool {
-    portal_first(monday, crate::calendar::anchors::january_window(monday.add(6).year() - 1).1)
+    portal_first(monday, crate::calendar::anchors::january_rush(monday.add(6).year() - 1).1)
 }
 
-fn portal_first(monday: Date, pc: Date) -> bool {
-    monday.add(6).month() == 1 && monday <= pc
+fn portal_first(monday: Date, rush: Date) -> bool {
+    monday.add(6).month() == 1 && monday <= rush
 }
 
 /// The week's beat.
@@ -240,7 +240,7 @@ pub fn beat(w: &World, monday: Date) -> Beat {
         ("the February meeting: the spring's goals, then the road plan".into(), "Your goals", Serves::Class)
     } else if has("The verdict at the map").is_some() {
         ("the verdict before the season".into(), "The verdict", Serves::Class)
-    } else if portal_first(monday, pc) {
+    } else if in_portal_weeks(monday) {
         // The takeover only while you are taking over.
         let first = if crate::world::ground::campaign::waits(w, monday.max(Date::ymd(s, 1, 1))) {
             "Ground waits: the takeover and the portal come first".to_string()

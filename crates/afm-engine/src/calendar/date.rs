@@ -31,7 +31,7 @@ impl Weekday {
 
 impl Date {
     /// The date for a year, month (1-12) and day (1-31).
-    pub fn ymd(y: i32, m: u32, d: u32) -> Date {
+    pub const fn ymd(y: i32, m: u32, d: u32) -> Date {
         // Howard Hinnant's days_from_civil.
         let y = if m <= 2 { y - 1 } else { y };
         let era = if y >= 0 { y } else { y - 399 } / 400;

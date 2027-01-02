@@ -1,10 +1,10 @@
 # The college sports law (Protect College Sports Act, S. 4668)
 
-Built 2026-12-22 (transfers and money) and 2026-12-25 (coaches, agents, scholarships, tampering, players from abroad), and switched off: it is not signed yet. Every size marked "proposed, not confirmed" is Claude's. Built from quotes of the text (law firms, ESPN's breakdown by Dan Murphy, 20 December 2026, and Wikipedia), then checked on 2026-12-25 against the text both houses passed, the one the president signs: [govinfo.gov, BILLS-119s4668enr](https://www.govinfo.gov/content/pkg/BILLS-119s4668enr/html/BILLS-119s4668enr.htm). What that check changed is in its own section below.
+Built 2026-12-22 (transfers and money) and 2026-12-25 (coaches, agents, scholarships, tampering, players from abroad), and in force in the game from its signing on 4 January 2027. Every size marked "proposed, not confirmed" is Claude's. Built from quotes of the text (law firms, ESPN's breakdown by Dan Murphy, 20 December 2026, and Wikipedia), then checked on 2026-12-25 against the text both houses passed, the one the president signed: [govinfo.gov, BILLS-119s4668enr](https://www.govinfo.gov/content/pkg/BILLS-119s4668enr/html/BILLS-119s4668enr.htm). What that check changed is in its own section below.
 
 ## Where it stands
-- Senate 77-22 on 28 September 2026. House 218-205 on 15 December, with changes. Senate 71-27 on the House's version, 19 December. It waits for the president's signature, expected around 1 January 2027. No report up to 25 December has it signed.
-- **The switch**: `world/sports_act.rs`, `SIGNED`. None: nothing in the game changes. On the day it is signed, put the date there (and in `tests/sports_act.rs`, which fails on purpose until you do): every world and save follows the law from that day.
+- Senate 77-22 on 28 September 2026. House 218-205 on 15 December, with changes. Senate 71-27 on the House's version, 19 December. Signed by the president at the White House on 4 January 2027, the day the winter transfer window opened.
+- **The switch**: `world/sports_act.rs`, `SIGNED`. Every world and save follows the law from that day; the days before it play as they did.
 
 ## What it says, and what the game does
 | The law | The game |
@@ -39,8 +39,8 @@ Built 2026-12-22 (transfers and money) and 2026-12-25 (coaches, agents, scholars
 - **Where you see it.** An inbox line on the day it is signed, and its rules first on the Compliance screen's rules tab.
 
 ## Still open
-1. The signing date.
-2. The later portal windows. The law lets the NCAA hold them to two to five weeks after the title game; it doesn't have to. The January 2027 window (4 to 13 January) is known, the later ones aren't.
+1. The windows after 2027. The NCAA's Division I board moved January 2027's close from the 13th to 8 February, two weeks after the title game, for that school year only (28 December 2026). The law says contact with other schools' players may be held to two to five weeks after the sport's last game. The game keeps two weeks after the title game every year (`anchors::january_window`; proposed, not confirmed).
+2. Who uses the extra weeks. No longer window has been played yet. The game keeps nearly every entrant in the first ten days, before the new term (`january_rush`; proposed, not confirmed). A man passed by a January newcomer doesn't go in again before the close.
 3. The benchmarks for graduation and academic progress a school must meet to use the fund: the NCAA and the conferences haven't set them, so the game gives every school the fund.
 4. The House settlement runs out in 2035. The cap and the fund then end unless Congress approves them within 30 days of the notice (sec. 115). The game keeps the cap.
 5. How the College Sports Commission will count third-party deals in 2028, and which ones.

@@ -12649,7 +12649,15 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         return;
     }
     // Dates: stars and standouts enter on the first days and decide fast.
-    let len = today.days_to(close).max(0) as f64;
+    // A winter window the law keeps open into February still fills in its
+    // first days (`january_rush`).
+    let last = match which {
+        PortalWindow::Winter if rule == crate::calendar::rules::TransferRule::January => {
+            crate::calendar::anchors::january_rush(label).1.min(close)
+        }
+        _ => close,
+    };
+    let len = today.days_to(last).max(0) as f64;
     // This window's entrants, and an earlier window's still looking (minor
     // bug 337): both are leaving their programs.
     let mut leaving: std::collections::HashSet<usize> = entrants.iter().map(|e| e.0).collect();

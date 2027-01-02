@@ -225,13 +225,13 @@ impl Spring {
         let this = YearDates::new(year);
         let signing = last.signing_day;
         let meeting = signing.add(1).on_or_after(Weekday::Mon);
-        let (_, close) = crate::calendar::anchors::january_window(year - 1);
+        let (_, rush) = crate::calendar::anchors::january_rush(year - 1);
         Spring {
             year,
             signing,
             meeting,
             talk: signing.add(1),
-            door: close.add(1),
+            door: rush.add(1),
             media: this.media_days,
             fall_camp: this.fall_camp,
         }
@@ -299,7 +299,7 @@ pub fn elapsed(w: &World, prog: usize) -> f32 {
 }
 
 /// Your first season, a Jan 1 start: Ground waits until the January portal
-/// window has closed (GR31), so the takeover and the portal come first.
+/// window's rush is over (GR31; `anchors::january_rush`), so the takeover and the portal come first.
 pub fn waits(w: &World, d: Date) -> bool {
     if w.ground.campaign.year != 0 || !w.folk.takeover.as_ref().is_some_and(|t| t.rush) {
         return false;
@@ -393,7 +393,7 @@ fn track(w: &mut World, prog: usize, d: Date) {
 
 // --- The first offseason (GR31) -----------------------------------------------------------------
 
-/// Your first offseason: the door after the January window closes (a Jan 1
+/// Your first offseason: the door after the January window's rush (a Jan 1
 /// start), the day Ground opens (a summer start), or day one for a later
 /// start, with his three schools.
 fn first_offseason(w: &mut World, prog: usize, d: Date, s: &Spring) {
