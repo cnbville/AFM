@@ -234,11 +234,11 @@ impl Game {
             self.undo = None;
         }
         self.autosave.touch(cmd);
-        // Days never play while an autosave still shares the world's pages
-        // (autosave.rs, module notes). Continue waits in its own arm, once
-        // no meeting stops it.
+        // Days put a running autosave off and play at once (autosave.rs,
+        // module notes). Continue does in its own arm, once no meeting
+        // stops it.
         if autosave::plays_days(cmd) && cmd != "continue" {
-            self.autosave.finish_first();
+            self.autosave.make_way();
         }
         // A talk you lead that takes typed lines holds his first words for
         // his first answer (talk direction lane TD1, `scene::hold_first`):
@@ -312,7 +312,7 @@ impl Game {
     /// A slice of a watched press of Next for you, or its end (`stop`): where
     /// it is while it plays on, the stop's own answer once it stands.
     fn play_gear(&mut self, mut g: lane_core::for_you::Going, stop: bool) -> Reply {
-        self.autosave.finish_first();
+        self.autosave.make_way();
         let w = self.wm()?;
         let from = g.from();
         let filed = std::mem::take(&mut g.filed);
@@ -582,8 +582,8 @@ impl Game {
                     }
                 }
                 // Only once the days will play: a meeting's answer above
-                // never waits for the autosave.
-                self.autosave.finish_first();
+                // leaves the autosave writing.
+                self.autosave.make_way();
                 let w = self.wm()?;
                 let (from, filed) = (w.now(), views::desk_ids(w));
                 // `until: "yours"`: Continue's second gear, Next for you

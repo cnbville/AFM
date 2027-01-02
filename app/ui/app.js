@@ -1379,9 +1379,11 @@ function autosaveHtml() {
   if (AUTO.state === "saving") return '<i class="pulse"></i><span>Saving in the background</span>';
   const t = AUTO.at ? clockOfTime(AUTO.at) : "";
   if (AUTO.state === "saved") return `<span>Autosaved ${esc(t)}</span>`;
+  // You played on while it wrote: it gave way and tries again (autosave.rs).
+  if (AUTO.state === "put_off") return "<span>Autosave put off, trying again soon</span>";
   // A failed one says why and what to do, with the save a click away (sanity
   // check seed 402, K5: it was one red line, its reason only on hover).
-  if (AUTO.state === "failed") return `<div class="as-failed"><b class="bad">Autosave failed ${esc(t)}</b><small>${esc(AUTO.note)} ${esc(AUTO.todo)}</small><button class="st-btn small glass" data-act="save">Save now</button></div>`;
+  if (AUTO.state === "failed") return `<div class="as-failed"><b class="bad">Autosave failed ${esc(t)}</b><small>${esc(AUTO.note)} ${esc(AUTO.todo)} It tries again by itself in a few minutes.</small><button class="st-btn small glass" data-act="save">Save now</button></div>`;
   return "";
 }
 function autosaveSee(r) {
@@ -1416,9 +1418,7 @@ async function cont(args = {}) {
   // whole screen again would fetch it again and could land after the next one.
   const b = $(".continue");
   const f = $(".for-you");
-  // A running autosave is written first: days played while it writes
-  // would copy half the world (autosave.rs).
-  const playing = AUTO.state === "saving" ? "Finishing the autosave…" : "Playing…";
+  const playing = "Playing…";
   if (b) { b.classList.add("busy"); if (!args.until) b.textContent = playing; }
   if (f) { f.classList.add("busy"); const t = f.querySelector("span"); if (args.until && t) t.textContent = playing; }
   const top = $(".topbar");
