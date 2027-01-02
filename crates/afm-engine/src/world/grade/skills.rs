@@ -133,10 +133,20 @@ fn says(card: &Evidence, table: &Table) -> Option<Says> {
 /// Today's records of the men who may be in the coming draft, worked out
 /// once a day: a screen asks for one man after another. Not in the save.
 #[derive(Debug, Default)]
-pub(crate) struct Today(Mutex<Option<(Key, Arc<Men>)>>);
+pub(crate) struct Today(Mutex<Option<Read>>);
 
-/// What each man's record says, by his id.
-type Men = HashMap<u32, Arc<Says>>;
+/// The men read so far on a day.
+#[derive(Clone, Debug)]
+struct Read {
+    key: Key,
+    men: Arc<Men>,
+    /// Everybody in college is in, not only whom the public reads.
+    everyone: bool,
+}
+
+/// What each man's record says, by his id; none where it says nothing, which
+/// is kept too, so nobody is read twice.
+type Men = HashMap<u32, Option<Arc<Says>>>;
 
 /// The day, how many test days are in and how many games have been played.
 type Key = (Date, usize, usize);
@@ -166,38 +176,90 @@ pub(crate) fn seen_by(w: &World, staff: Staff, i: usize) -> Option<Arc<Says>> {
     if !super::on(w) || !matches!(staff, Staff::Club(_)) || !prospect(w.people.get(i)?.stage) {
         return None;
     }
-    let id = w.people[i].player.id;
-    let played = w.college.as_ref().map_or(0, |cs| cs.games.iter().filter(|g| g.played.is_some()).count());
-    let key = (w.today, w.draft_film.marks.len(), played);
-    let mut held = w.draft_film.skills.0.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((k, all)) = held.as_ref()
-        && *k == key
-        && let Some(s) = all.get(&id)
-    {
-        return Some(s.clone());
+    let (key, id) = (today(w), w.people[i].player.id);
+    let before = {
+        let held = w.draft_film.skills.0.lock().unwrap_or_else(|e| e.into_inner());
+        let now = held.as_ref().filter(|r| r.key == key);
+        if let Some(s) = now.and_then(|r| r.men.get(&id)) {
+            return s.clone();
+        }
+        now.cloned()
+    };
+    // Every reading goes through the whole stat book once, however many men
+    // it is for. So the day's first is of whom the public reads, the next
+    // man asked about brings in everybody in college, and after that only a
+    // man who came to college today is missing.
+    let (men, everyone) = match before {
+        None => (read(w, |j| j == i || w.people[j].cal.draft_read.is_some()), false),
+        Some(r) if !r.everyone => (read(w, |_| true), true),
+        Some(r) => {
+            let mut men = (*r.men).clone();
+            men.extend(read(w, |j| j == i));
+            (men, true)
+        }
+    };
+    let mine = men.get(&id).cloned().flatten();
+    keep(w, Read { key, men: Arc::new(men), everyone });
+    mine
+}
+
+/// Reads everybody in college for today at once, before many men are asked
+/// about on every core (`scouting::usual`), when your seat reads records.
+pub(crate) fn read_everyone(w: &World) {
+    let club = matches!(crate::world::scouting::readers::seat_staff(w), Some(Staff::Club(_)));
+    if !super::on(w) || !club {
+        return;
     }
+    let key = today(w);
+    let in_already = {
+        let held = w.draft_film.skills.0.lock().unwrap_or_else(|e| e.into_inner());
+        held.as_ref().is_some_and(|r| r.key == key && r.everyone)
+    };
+    if !in_already {
+        keep(w, Read { key, men: Arc::new(read(w, |_| true)), everyone: true });
+    }
+}
+
+fn today(w: &World) -> Key {
+    let played = w.college.as_ref().map_or(0, |cs| cs.games.iter().filter(|g| g.played.is_some()).count());
+    (w.today, w.draft_film.marks.len(), played)
+}
+
+/// What the records of these prospects say. It works on every core, so never
+/// call it with the lock held: a core that waits takes other work, which may
+/// ask about a man too.
+fn read(w: &World, whom: impl Fn(usize) -> bool + Sync) -> Men {
     let day = draft_day(crate::world::pro::scouts::coming_draft(w));
     let past = Past::of(w);
-    let of = |i: usize| {
-        let (card, table) = past.card(&w.people[i], day);
-        Some((w.people[i].player.id, Arc::new(says(&card, table)?)))
-    };
-    let same = held.as_ref().filter(|(k, _)| *k == key).map(|(_, all)| all.clone());
-    let all = match same {
-        // A man the public hasn't read: he joins the day's list.
-        Some(all) => {
-            let mut all = (*all).clone();
-            all.extend(of(i));
-            all
-        }
-        None => {
-            let read = |j: usize| j == i || prospect(w.people[j].stage) && w.people[j].cal.draft_read.is_some();
-            (0..w.people.len()).into_par_iter().filter(|&j| read(j)).filter_map(of).collect()
-        }
-    };
-    let mine = all.get(&id).cloned();
-    *held = Some((key, Arc::new(all)));
-    mine
+    (0..w.people.len())
+        .into_par_iter()
+        .filter(|&j| prospect(w.people[j].stage) && whom(j))
+        .map(|j| {
+            let (card, table) = past.card(&w.people[j], day);
+            (w.people[j].player.id, says(&card, table).map(Arc::new))
+        })
+        .collect()
+}
+
+/// Keeps a reading, unless another core has read everybody meanwhile.
+fn keep(w: &World, new: Read) {
+    let mut held = w.draft_film.skills.0.lock().unwrap_or_else(|e| e.into_inner());
+    if new.everyone || !held.as_ref().is_some_and(|r| r.key == new.key && r.everyone) {
+        *held = Some(new);
+    }
+}
+
+/// Drops today's reading, so the next man asked about is the day's first.
+#[cfg(test)]
+pub(crate) fn forget(w: &World) {
+    *w.draft_film.skills.0.lock().unwrap() = None;
+}
+
+/// Whether today's reading has a man in, whatever his record says.
+#[cfg(test)]
+pub(crate) fn is_read(w: &World, i: usize) -> bool {
+    let held = w.draft_film.skills.0.lock().unwrap();
+    held.as_ref().is_some_and(|r| r.key == today(w) && r.men.contains_key(&w.people[i].player.id))
 }
 
 /// A man's rating as your own eye can make it out: at an NFL club with the
@@ -205,6 +267,19 @@ pub(crate) fn seen_by(w: &World, staff: Staff, i: usize) -> Option<Arc<Says>> {
 /// that is there to see); anywhere else, the rating his play comes from.
 pub(crate) fn yours(w: &World, i: usize, a: Attr) -> f64 {
     yours_at(w, i, w.people[i].player.attributes.get(a), a)
+}
+
+/// Every rating of his as `yours` reads it, by its place in `Attr::ALL`,
+/// with his record looked up once.
+pub(crate) fn all_yours(w: &World, i: usize) -> [f64; ATTRIBUTE_COUNT] {
+    let says = crate::world::scouting::readers::seat_staff(w).and_then(|staff| seen_by(w, staff, i));
+    std::array::from_fn(|k| {
+        let (a, truth) = (Attr::ALL[k], w.people[i].player.attributes.get(Attr::ALL[k]));
+        if crate::world::scouting::file::shown_by_effort(a) {
+            return truth;
+        }
+        says.as_ref().map_or(truth, |s| s.ratings.get(a))
+    })
 }
 
 /// The same for a man at hand.
