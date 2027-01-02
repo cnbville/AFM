@@ -77,21 +77,32 @@ fn the_autosave_is_the_world_at_the_tick_and_never_in_the_way() {
     assert_eq!(s["state"], "saving", "{s}");
     // A second tick while it writes starts nothing more.
     assert_eq!(ok(&mut g, "autosave_tick", json!({}))["state"], "saving");
-    // Days wait for the save to be written (they would copy half the world
-    // under the child), then play on; the file must be the world at the tick.
+    // Left to write, it is whole; the days then play on and the file must be
+    // the world at the tick.
+    let s = wait(&mut g);
+    assert_eq!(s["state"], "saved", "{s}");
     for _ in 0..3 {
         ok(&mut g, "day", json!({}));
     }
     let after = g.world.as_ref().unwrap().today.to_string();
     assert_ne!(after, at_tick, "the game moved on");
-    let s = wait(&mut g);
-    assert_eq!(s["state"], "saved", "{s}");
     assert_eq!(world_date(&auto), at_tick, "the autosave is the world as it stood at the tick");
     assert!(partials(&dir).is_empty());
     // It loads like any save, and plays on.
     let path = auto.display().to_string();
     ok(&mut g, "load", json!({ "path": path }));
     assert_eq!(g.world.as_ref().unwrap().today.to_string(), at_tick);
+
+    // A day pressed while one writes never waits for it (Cain, 2027-01-02):
+    // the autosave is put off, its old file whole, nothing half-written left.
+    g.autosave.every = Duration::ZERO;
+    ok(&mut g, "day", json!({}));
+    assert_eq!(ok(&mut g, "autosave_tick", json!({}))["state"], "saving");
+    ok(&mut g, "day", json!({}));
+    assert_eq!(ok(&mut g, "autosave_status", json!({}))["state"], "put_off");
+    assert!(partials(&dir).is_empty());
+    assert_eq!(world_date(&auto), at_tick);
+    ok(&mut g, "load", json!({ "path": path }));
 
     // Nothing done since the last save: nothing is saved, even when due.
     g.autosave.every = Duration::ZERO;

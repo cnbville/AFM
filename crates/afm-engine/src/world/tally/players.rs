@@ -410,7 +410,7 @@ impl serde::Serialize for Open {
                 m.end()
             }
         }
-        let packed: Vec<(u64, Season)> = self.cold.all();
+        let packed: Vec<(u64, Season)> = self.cold.all_to_write();
         let cold = |level: Level| -> Vec<(u32, Season)> {
             let mut v: Vec<(u32, Season)> = packed
                 .iter()

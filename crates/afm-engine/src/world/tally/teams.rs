@@ -338,7 +338,7 @@ impl serde::Serialize for Open {
                 m.end()
             }
         }
-        let mut packed: Vec<(u64, Season)> = self.cold.all();
+        let mut packed: Vec<(u64, Season)> = self.cold.all_to_write();
         packed.sort_by_key(|x| x.0);
         let mut st = s.serialize_struct("Open", 1)?;
         st.serialize_field("seasons", &Rows(&self.seasons, packed))?;
