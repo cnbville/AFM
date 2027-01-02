@@ -16,6 +16,7 @@ use super::work::Role;
 use super::work::{ratio, share, week_load, week_work};
 use super::{FAMILIES, Family, family_of, hours, lived};
 use crate::attributes::{ATTRIBUTE_COUNT, Attr, AttributeGroup, Attributes};
+use crate::carry::Carried;
 use crate::development::{Focus, GrowthCtx};
 use crate::game::sim::InjuryKind;
 use crate::open_learning::{
@@ -420,8 +421,9 @@ fn everyday_work(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
         job.learns(&mut p.attributes, days.worked[Family::Technique as usize]);
     }
     let uses = Uses::read(p);
+    let carried = Carried::read(&p.attributes, p.position, f64::from(age), &uses);
     for a in Attr::ALL {
-        skill_week((p.position, past), &mut p.attributes, a, uses.lesson(a), g, age, days, 0.0);
+        skill_week((p.position, past), &mut p.attributes, a, uses.lesson(a), &carried, g, age, days, 0.0);
     }
     second_spots(p, g, age, days);
     lived::week(p, g, age, days);
@@ -432,9 +434,10 @@ fn everyday_work(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
 fn second_spots(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
     for there in Second::read(p) {
         let year = everyday_year(there.pos) * g.learning(age) * hours::pays(days.own, age, g.level);
+        let carried = Carried::read(&p.attributes, there.pos, f64::from(age), there.uses());
         for (a, lesson) in there.lessons(p.position) {
             let f = family_of(a) as usize;
-            let units = year * ripens(a, age) * g.snaps(a) * days.worked[f] * lesson.practice;
+            let units = year * ripens(a, age) * g.snaps(a) * days.worked[f] * lesson.practice * carried.lands(a);
             p.attributes.set(a, everyday(p.attributes.get(a), units, days.passed[f] * there.practice()));
         }
     }
@@ -442,14 +445,16 @@ fn second_spots(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
 
 /// The same days for one skill of a man at `pos` with his `past`, a late
 /// starter catching up as he works; `lesson` is what the skill gets of his
-/// work (`jobs::Uses`) and `games` what the snaps he played add, as a part of
-/// the year (`training::reps_land`).
+/// work (`jobs::Uses`), `carried` how it lands on what he brings and `games`
+/// what the snaps he played add, as a part of the year
+/// (`training::reps_land`).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn skill_week(
     (pos, past): (Position, Past),
     ratings: &mut Attributes,
     a: Attr,
     lesson: Lesson,
+    carried: &Carried,
     g: &GrowthCtx,
     age: u32,
     days: &Days,
@@ -468,7 +473,7 @@ pub(crate) fn skill_week(
         let own = hours::pays(days.own, age, g.level);
         let practice = set_apart(year * days.worked[f] * own, usual, g.level) * plays;
         let games = year * stakes(g.level) * games * lesson.games;
-        let units = practice + games + past.catches_up(age) * days.worked[f];
+        let units = (practice + games) * carried.lands(a) + past.catches_up(age) * days.worked[f];
         ratings.set(a, everyday(ratings.get(a), units, days.passed[f]));
     }
 }
@@ -482,7 +487,8 @@ pub(crate) fn usual_work(p: &mut Player, g: &GrowthCtx, age: u32, rest: &[f64; F
     let share = rest[lesson_family(p) as usize].clamp(0.0, 1.0);
     let year = crate::open_learning::FOCUS_YEAR * g.learning(age) * hours::pays(own, age, g.level) * share;
     let (now, uses) = (p.attributes, Uses::read(p));
-    let mut give = |a: Attr, part: f64| p.attributes.set(a, everyday(now.get(a), year * part, 0.0));
+    let carried = Carried::read(&now, p.position, f64::from(age), &uses);
+    let mut give = |a: Attr, part: f64| p.attributes.set(a, everyday(now.get(a), year * part * carried.lands(a), 0.0));
     match plan {
         Some(plan) => {
             for a in plan.attrs().filter(|&a| drilled(a)) {
@@ -599,7 +605,8 @@ pub(crate) fn apply(
     let usual = if instruction.staff { usual_drill(g.level, p.position) } else { 1.0 };
     let fresh = fresh_pay(g.level) / usual;
     let verified = &evidence[..count];
-    let lesson = FocusWeek { monday, covered_share: passed, learning, fresh, first, second, verified };
+    let carried = &Carried::read(&p.attributes, p.position, f64::from(age), &Uses::read(p));
+    let lesson = FocusWeek { monday, covered_share: passed, learning, fresh, first, second, verified, carried };
     if let Some((m, missed_field_skill)) = makeup.and_then(|m| Some((m, m.missed?))) {
         let window =
             InjuryWindow { injured: m.injured, available: 15 + m.lift, film_capacity: 15, lift_capacity: m.lift };

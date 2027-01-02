@@ -343,6 +343,10 @@ pub(crate) fn start(p: &mut Player, culture: f64, father: Bloodline, sports: Spo
         }
         p.attributes.set(a, clamp(v, MIN_RATING, RATING_BOUND));
     }
+    // A strong boy has been the one who hits since he first played.
+    let strong = crate::carry::ahead(&p.attributes, p.position, Attr::Physicality, f64::from(p.age));
+    let hits = p.attributes.get(Attr::Physicality) - crate::carry::FROM_THE_START * strong;
+    p.attributes.set(Attr::Physicality, clamp(hits, MIN_RATING, RATING_BOUND));
     p.learning.get_or_insert_default().set_past(past.made());
 }
 

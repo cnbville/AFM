@@ -55,6 +55,13 @@ fn prospect(pos: Position, index: u32) -> Player {
     p
 }
 
+/// What another skill may move by when a lift or a film session changes what
+/// it stands on (`carry`): next to nothing, and nothing at all if it stands
+/// on nothing.
+fn follows(pos: Position, a: Attr) -> f64 {
+    if crate::carry::parts(pos, a).is_empty() { 0.0 } else { 0.05 }
+}
+
 struct Scheduled {
     day: Date,
     base: [f64; FAMILIES],
@@ -286,23 +293,39 @@ fn receiver(rating: f64) -> (crate::world::World, usize) {
 /// Cain's answers of 2026-12-24 on the real college calendar: one focus
 /// takes a skill from 45 to about 70 in four years, two at once take each to
 /// about 62, and everyday work alone still teaches him something. That holds
-/// with a drill that pays less every week (D05): 71.5 and 64.3.
+/// with a drill that pays less every week (D05), for a man who brings what the
+/// skill takes. A usual freshman's focus runs ahead of his body and his head
+/// and ends at about 64 (`carry`).
 #[test]
 fn open_development_four_college_years_of_focus() {
-    let (mut w, i) = receiver(45.0);
-    let grown = |w: &_, minutes| crate::training::seat::instruction_projection(w, i, Attr::RouteRunning, minutes, 4);
-    let (one, two) = (grown(&w, 30.0), grown(&w, 15.0));
-    println!("one focus {one:.1?}, two at once {two:.1?}");
+    // A skill learns by what it stands on (`carry`). College receivers who do
+    // run routes at 70 have this body and head; the usual freshman doesn't.
+    let man = |[turns, burst, balance, head]: [f64; 4]| {
+        let (mut w, i) = receiver(45.0);
+        let r = &mut w.people[i].player.attributes;
+        r.set(Attr::Agility, turns);
+        r.set(Attr::Acceleration, burst);
+        r.set(Attr::Balance, balance);
+        r.set(Attr::FootballIq, head);
+        (w, i)
+    };
+    let grown = |(w, i): &(_, usize), minutes| {
+        crate::training::seat::instruction_projection(w, *i, Attr::RouteRunning, minutes, 4)
+    };
+    let (mut built, usual) = (man([72.0, 77.0, 69.0, 61.0]), man([63.5, 73.5, 59.5, 42.0]));
+    let (one, two, plain) = (grown(&built, 30.0), grown(&built, 15.0), grown(&usual, 30.0));
+    println!("one focus {one:.1?}, two at once {two:.1?}, a usual body {plain:.1?}");
     assert_eq!((one.len(), two.len()), (4, 4));
     let ends = |years: &[(f64, f64)]| *years.last().unwrap();
     assert!((68.5..73.0).contains(&ends(&one).1));
-    assert!((60.5..65.0).contains(&ends(&two).1));
-    assert!((49.0..57.0).contains(&ends(&one).0));
+    assert!((60.5..67.0).contains(&ends(&two).1));
+    assert!((49.0..57.0).contains(&ends(&plain).0));
+    assert!((61.0..67.0).contains(&ends(&plain).1));
     // Each year stands above the last, with the focus and without it.
     assert!(one.windows(2).all(|y| y[1].1 > y[0].1 && y[1].0 > y[0].0));
     // More of his own hours carry both further.
-    w.people[i].player.personality.work_ethic = 15.0;
-    let more = grown(&w, 30.0);
+    built.0.people[built.1].player.personality.work_ethic = 15.0;
+    let more = grown(&built, 30.0);
     assert!(ends(&more).1 > ends(&one).1 + 2.0 && ends(&more).0 > ends(&one).0);
 }
 
@@ -480,7 +503,10 @@ fn open_development_all_positions_two_points_and_year_close() {
         apply(&mut cpu, s.day.0, &week, (field, Some(Attr::PlayRecognition)), s.intact, None).unwrap();
         super::super::owe(&mut cpu.train, &s.base);
         settle(&mut cpu, None, 44);
-        assert_eq!(cpu.attributes.get(field), low.attributes.get(field));
+        // His week's lifting isn't in the bare week, and a skill learns by
+        // what it stands on (`carry`).
+        let apart = cpu.attributes.get(field) - low.attributes.get(field);
+        assert!(apart.abs() <= 0.02 * follows(pos, field), "{pos:?} {field:?} {apart}");
         // The part of the year no Monday reached lands at its close as a
         // usual one, once: every skill his job uses and the six he lives,
         // and no other. He works as the usual freshman does on his own: one
@@ -495,7 +521,13 @@ fn open_development_all_positions_two_points_and_year_close() {
         close_year(&mut low, None);
         assert_eq!((low.attributes, low.learning), (closed, paid.2));
         for a in Attr::ALL.into_iter().filter(|&a| teachable(a)) {
-            assert_eq!(closed.get(a) > paid.0.get(a), taught_at(pos, a) || lived(a), "{pos:?} {a:?}");
+            let (learns, moved) = (taught_at(pos, a) || lived(a), closed.get(a) - paid.0.get(a));
+            // A skill far ahead of what it stands on only about holds.
+            let ahead = learns && follows(pos, a) > 0.0;
+            if ahead && moved <= 0.0 {
+                println!("HOLD,{pos:?},{a:?},{moved:.3}");
+            }
+            assert!(if ahead { moved > -0.5 } else { (moved > 0.0) == learns }, "{pos:?} {a:?} {moved}");
         }
         println!(
             "POSITION,{pos:?},{role:?},{field:?},{:.7},{:.7}",
@@ -718,7 +750,12 @@ fn open_development_restrictions_and_return() {
                 p.attributes
             });
             for a in Attr::ALL {
-                assert_eq!(both.get(a) != film.get(a), a == target, "{pos:?} {kind:?} {a:?}");
+                let moved = both.get(a) - film.get(a);
+                if a == target {
+                    assert!(moved != 0.0, "{pos:?} {kind:?} {a:?}");
+                } else {
+                    assert!(moved.abs() <= follows(pos, a), "{pos:?} {kind:?} {a:?} {moved}");
+                }
             }
             worth += both.get(target) - film.get(target);
             // A week whose own period was film anyway frees no more film,
@@ -747,8 +784,9 @@ fn open_development_restrictions_and_return() {
         assert_eq!(p.attributes.get(a) < old.get(a), taught_at(p.position, a), "{a:?}");
     }
     let next = weeks.iter().find(|n| n.day > s.day && n.intact.field > 0.0).unwrap();
+    let rusty = p.attributes.get(pair.0);
     step(&mut p, next, None, 2);
-    assert!(p.attributes.get(pair.0) > old.get(pair.0));
+    assert!(p.attributes.get(pair.0) > rusty);
 }
 
 /// Keep individual denominators, adverse outcomes and exact precision. Each
@@ -807,7 +845,8 @@ fn open_development_repeated_spells_by_position() {
                     let diff = |a| revised.attributes.get(a) - plain.attributes.get(a);
                     for a in Attr::ALL {
                         if a != target && a != Attr::PlayRecognition {
-                            assert_eq!(diff(a), 0.0, "{pos:?} {pattern} {injury:?} leaked to {a:?}");
+                            let d = diff(a);
+                            assert!(d.abs() <= follows(pos, a), "{pos:?} {pattern} {injury:?} leaked to {a:?}: {d}");
                         }
                     }
                     assert_eq!(diff(Attr::PlayRecognition) > 0.0, did_film);

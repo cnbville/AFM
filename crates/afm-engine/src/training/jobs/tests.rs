@@ -167,10 +167,11 @@ fn a_boy_who_plays_both_ways_learns_both_spots() {
     let back = did(P::RB, 550.0, &two_ways(P::RB)[0].2);
     let backer = did(P::LB, 550.0, &two_ways(P::LB)[0].2);
     let year = |own: P, also: bool| {
+        // The same boy every time: a skill learns by the body under it.
         let mut p = man(own);
         p.age = 15;
-        for a in Attr::ALL.into_iter().filter(|&a| crate::open_learning::teachable(a)) {
-            p.attributes.set(a, 40.0);
+        for a in Attr::ALL {
+            p.attributes.set(a, if crate::open_learning::teachable(a) { 40.0 } else { 45.0 });
         }
         Log::book(&mut p.jobs, own, if own == P::RB { &back } else { &backer });
         if also {

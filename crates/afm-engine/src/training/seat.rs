@@ -12,6 +12,7 @@ use super::work::{Role, absorb_factor, ratio, share, week_load, week_work};
 use super::{FAMILIES, Family, cover, family_of};
 use crate::attributes::Attr;
 use crate::calendar::{Date, Level as Cal, Moment};
+use crate::carry::Carried;
 use crate::game::playbook::{Backfield, Personnel, PlayKind, RunConcept, Set};
 use crate::game::sim::InjuryKind;
 use crate::open_learning::GONE_STALE;
@@ -1790,7 +1791,8 @@ pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes:
     let g = p.train.ctx(p, None, None);
     let own = hours_of(w, i).map_or(1.0, |h| h.worth());
     // What he does now, taken to last.
-    let lesson = super::jobs::Uses::read(p).lesson(rating);
+    let uses = super::jobs::Uses::read(p);
+    let lesson = uses.lesson(rating);
     // Whom he works against today, taken to last too.
     let across = w
         .training_team()
@@ -1860,11 +1862,13 @@ pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes:
                 first,
                 second: None,
                 verified: &[rating],
+                carried: &Carried::read(&attrs[1], p.position, f64::from(age), &uses),
             };
             let _ = history.settle(&mut attrs[1], lesson);
         }
         for a in &mut attrs {
-            skill_week((p.position, history.past()), a, rating, lesson, &g, age, &days, games);
+            let carried = Carried::read(a, p.position, f64::from(age), &uses);
+            skill_week((p.position, history.past()), a, rating, lesson, &carried, &g, age, &days, games);
         }
     });
     if year.is_some() && result.len() < years as usize {

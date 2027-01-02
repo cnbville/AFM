@@ -1352,9 +1352,11 @@ pub(crate) fn frame_height_after_load(p: &mut Player) {
 /// spot has its own, as `FIT_SCALE` gives it at creation: set on a class of
 /// 250,000, once with every boy used like most men at his spot and once with
 /// a role for each of them, so that the spots come out in a standard career's
-/// shares on the average of the two. A kicker's and a punter's shares don't
+/// shares on the average of the two, and again on the same class when skills
+/// were linked to what they stand on (`carry`). A kicker's and a punter's shares don't
 /// answer to it. Proposed, not confirmed.
-const OPEN_FIT: [f64; POSITION_COUNT] = [-3.1, 1.3, -0.6, -0.6, 0.1, -0.4, -0.2, -0.6, -1.5, -0.4, -1.5, 0.0, 0.1, 0.0];
+const OPEN_FIT: [f64; POSITION_COUNT] =
+    [-3.1, 1.7, -0.95, -0.45, 0.05, -0.3, -0.75, -0.7, -0.9, -0.45, -1.35, 0.0, 0.1, 0.0];
 
 /// How well he fits each position as a staff sees him, in rating points.
 pub fn fits(p: &Player, eye: Eye) -> [f64; POSITION_COUNT] {
