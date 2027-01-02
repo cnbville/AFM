@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1540", date: "2 Jan", title: "A pro's snaps are judged by his own position",
+    notes: [
+      "In careers with Open development, NFL backs, tight ends and defensive linemen who start now grow like the starters they are.",
+      "A starting back's share of the snaps counts as a full season, the same as a safety who never leaves the field.",
+      "Edge rushers, defensive tackles and tight ends get the same fair reading.",
+      "It works in careers you already started, from the next NFL game on.",
+    ],
+  },
+  {
     v: "0.2.1539", date: "2 Jan", title: "Every coach can bargain, or can't",
     notes: [
       "Every coach now has his own Negotiation, and you can see it on his page before you hire him. Schools with good bargainers get their players for less, and schools with poor ones overpay.",

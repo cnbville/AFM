@@ -10280,6 +10280,19 @@
   "title": "Your ten attributes are yours alone",
   "tldr": "The ten coach attributes now belong to you and nobody else. Rivals, coordinators and the men you hire coach with their own classic ratings again, and players across the league stop getting better every year."
  },
+ "1810": {
+  "auto": false,
+  "bullets": [
+   "A starting back's share of the snaps counts as a full season, the same as a safety who never leaves the field.",
+   "Edge rushers, defensive tackles and tight ends get the same fair reading.",
+   "It works in careers you already started, from the next NFL game on."
+  ],
+  "h": "680fbec5656e",
+  "look": "the Development tab of your starting back over a season.",
+  "players": true,
+  "title": "A pro's snaps are judged by his own position",
+  "tldr": "In careers with Open development, NFL backs, tight ends and defensive linemen who start now grow like the starters they are."
+ },
  "1811": {
   "auto": true,
   "bullets": [],
