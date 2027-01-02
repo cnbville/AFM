@@ -120,7 +120,7 @@ pub fn open(w: &World) -> Vec<Wait> {
         let what = format!("his talk with {}", man(w, e.player));
         add(Source::Errand(e.id), errands::coach_name(w, e.order.coach), what, Some(e.sent), by);
     }
-    if let Some(s) = &w.front_office.trades.shop {
+    for s in &w.front_office.trades.shops {
         let waits: Vec<_> = s.bids.iter().filter(|b| b.state == State::Waiting).collect();
         if !s.closed && !waits.is_empty() {
             let who = match waits[..] {

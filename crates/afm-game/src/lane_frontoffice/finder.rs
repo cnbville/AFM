@@ -36,28 +36,28 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             view(w, args)
         }),
         "tf_counter" => game.world.as_mut().map(|w| {
-            let text = finder::counter(w, club(args)?, wanted(args).as_ref())?;
+            let text = finder::counter(w, id(args)?, club(args)?, wanted(args).as_ref())?;
             with_text(w, args, text)
         }),
         "tf_rival" => game.world.as_mut().map(|w| {
             let rival = args.get("rival").and_then(Value::as_u64).ok_or("Missing rival.")? as usize;
-            let text = finder::rival(w, club(args)?, rival, flag(args, "bluff"))?;
+            let text = finder::rival(w, id(args)?, club(args)?, rival, flag(args, "bluff"))?;
             with_text(w, args, text)
         }),
         "tf_accept" => game.world.as_mut().map(|w| {
-            finder::accept(w, club(args)?)?;
+            finder::accept(w, id(args)?, club(args)?)?;
             view(w, args)
         }),
         "tf_lapse" => game.world.as_mut().map(|w| {
-            finder::lapse(w, club(args)?, flag(args, "walk"))?;
+            finder::lapse(w, id(args)?, club(args)?, flag(args, "walk"))?;
             view(w, args)
         }),
         "tf_close" => game.world.as_mut().map(|w| {
-            finder::close(w)?;
+            finder::close(w, id(args)?)?;
             view(w, args)
         }),
         "tf_revised" => game.world.as_mut().map(|w| {
-            finder::revised(w, flag(args, "yes"))?;
+            finder::revised(w, id(args)?, flag(args, "yes"))?;
             view(w, args)
         }),
         "tf_dump" => game.world.as_mut().map(|w| {
@@ -130,7 +130,7 @@ pub(crate) fn wanted(args: &Value) -> Option<finder::Wanted> {
 /// The counter the talks are building with one club: what is ticked (their
 /// offer until you touch it), and what that comes to beside their offer.
 /// Ticks made against an offer that has changed since (`sig`) are dropped.
-fn counter_json(w: &World, args: &Value, club: usize, b: &finder::Bid) -> Value {
+fn counter_json(w: &World, args: &Value, id: u32, club: usize, b: &finder::Bid) -> Value {
     let (Some(now), finder::State::Offer) = (&b.package, &b.state) else { return Value::Null };
     let sig = format!("{}|{}", finder::package_words(w, now, club), now.worth.round());
     let asked = args.get("want").filter(|x| x["sig"] == sig.as_str() && x["club"] == club);
@@ -158,7 +158,7 @@ fn counter_json(w: &World, args: &Value, club: usize, b: &finder::Bid) -> Value 
         "change": change.map(|p| pick_json(w, &p)),
         "same": want.is(now), "before": now.worth.round(),
     });
-    match finder::draft(w, club, &want) {
+    match finder::draft(w, id, club, &want) {
         Ok(c) => {
             let pick_words = |p: &deals::Pick| deals::pick_words(w, p);
             let name = |id: &u32| fo::index_of(w, *id).map(|j| w.people[j].name.clone()).unwrap_or_default();
@@ -231,9 +231,13 @@ pub(super) fn reply_time(w: &World) -> Option<String> {
     finder::reply_time(w).map(|at| reply_text(w, at))
 }
 
-/// A shortcut back to the same request after leaving the finder or loading a save.
-pub(super) fn active(w: &World) -> Option<Value> {
-    let s = w.front_office.trades.shop.as_ref().filter(|s| !s.closed)?;
+/// Your open requests, oldest first: the way back to each after leaving the
+/// finder or loading a save.
+pub(super) fn active(w: &World) -> Vec<Value> {
+    finder::open_shops(w).filter_map(|s| request(w, s)).collect()
+}
+
+fn request(w: &World, s: &finder::Shop) -> Option<Value> {
     let i = fo::index_of(w, s.player)?;
     Some(json!({
         "id": s.player, "name": w.people[i].name,
@@ -262,8 +266,8 @@ fn mood(w: &World, i: usize, knows: bool) -> Value {
     json!({ "trust": (trust * 100.0).round(), "knows": knows, "words": words })
 }
 
-/// Everything the finder's tabs show. `id` picks the player (else the one
-/// in the shop); the setup choices (`open`, `ask`, `paydown`, `agent`)
+/// Everything the finder's tabs show for the player `id` (with no `id`, the
+/// screen picks one); the setup choices (`open`, `ask`, `paydown`, `agent`)
 /// shape the market's read; `club` picks the talks; `move` adds the cost
 /// of moving his contract; `night` the draft's offers for him.
 fn view(w: &World, args: &Value) -> Reply {
@@ -271,8 +275,7 @@ fn view(w: &World, args: &Value) -> Reply {
         Some(TeamRef::Nfl(t)) => t,
         _ => return Err("You don't run an NFL club.".into()),
     };
-    let shop = w.front_office.trades.shop.as_ref();
-    let Some(pid) = id(args).ok().or(shop.map(|s| s.player)) else {
+    let Ok(pid) = id(args) else {
         return Ok(json!({ "pick": true }));
     };
     let i = fo::index_of(w, pid).ok_or("No such player.")?;
@@ -292,7 +295,7 @@ fn view(w: &World, args: &Value) -> Reply {
         player["points"] = Value::Null;
         player["gone_to"] = w.people[i].pro.as_ref().and_then(|c| c.team).map_or(Value::Null, |o| json!(w.nfl[o].name));
     }
-    let this = shop.filter(|s| s.player == pid);
+    let this = finder::shop(w, pid);
     let live = this.filter(|s| !s.closed);
     let ask_v = live.map_or_else(|| ask(args), |s| s.ask);
     let paydown = live.map_or_else(|| num(args, "paydown"), |s| s.paydown);
@@ -332,9 +335,7 @@ fn view(w: &World, args: &Value) -> Reply {
         "paydown": paydown, "agent": agent, "paydowns": paydowns,
         "reads": reads,
         "classic": w.clubs[me].office.gm.classic_chart,
-        "mood": mood(w, i, this.is_some_and(|s| s.open || s.leaked) || shop.is_none() && w.people[i].pro.as_ref().is_some_and(|c| c.wants_out)),
-        "shopping_other": shop.filter(|s| s.player != pid && !s.closed).and_then(|s| fo::index_of(w, s.player)).map(|j| w.people[j].name.clone()),
-        "other_id": shop.filter(|s| s.player != pid && !s.closed).map(|s| s.player),
+        "mood": mood(w, i, this.is_some_and(|s| s.open || s.leaked) || this.is_none() && w.people[i].pro.as_ref().is_some_and(|c| c.wants_out)),
     });
     if let Some(s) = this {
         let mine_worth = deals::player_points(w, me, i).max(1.0);
@@ -421,7 +422,8 @@ fn view(w: &World, args: &Value) -> Reply {
                 .collect();
             rivals.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.same_cmp(&a.1)));
             let rivals: Vec<Value> = rivals.into_iter().map(|x| x.2).collect();
-            let counter = s.bids.iter().find(|b| b.club == c).map_or(Value::Null, |b| counter_json(w, args, c, b));
+            let counter =
+                s.bids.iter().find(|b| b.club == c).map_or(Value::Null, |b| counter_json(w, args, s.player, c, b));
             out["talk"] = json!({
                 "club": c, "team": views::team_brief(w, TeamRef::Nfl(c)), "gm": w.clubs[c].office.gm.name,
                 "picks": theirs, "rivals": rivals, "counter": counter,

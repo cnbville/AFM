@@ -2149,6 +2149,9 @@ impl World {
     /// no seat, no career and no kept games, which load as empty, and its
     /// people list gets the same room rule as a running world.
     pub fn after_load(&mut self) {
+        // A file from when you could shop only one man at a time.
+        let desk = &mut self.front_office.trades;
+        desk.shops.extend(desk.one_shop.take());
         // A file from before the tallies (lane NB1) counts from this season.
         if self.tallies.season == 0 {
             self.tallies.season = self.year;
