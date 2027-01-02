@@ -613,7 +613,7 @@ fn a_recent_case_lowers_a_clubs_price_and_never_its_read() {
     let (t, i) = priced_pro(&w, mine);
     let day = w.today;
     let (read, clean) = market::worth(&w, t, i);
-    let points = trades::player_points(&w, t, i);
+    let points = trades::player_price(&w, t, i);
     give_case(&mut w, i, PastCase { kind: Trouble::Domestic, day, games: None, again: false });
     let (read_with, priced) = market::worth(&w, t, i);
     // The read is how he plays: the depth chart and the squad's moves run
@@ -622,7 +622,7 @@ fn a_recent_case_lowers_a_clubs_price_and_never_its_read() {
     assert!(priced < clean, "the case took nothing off: {priced} against {clean}");
     assert!(priced >= clean * (1.0 - market::CASE_CAP) - 1.0, "more than the cap came off: {priced} of {clean}");
     // What a club would give for him in a trade falls with its price.
-    assert!(trades::player_points(&w, t, i) < points, "his trade value didn't fall");
+    assert!(trades::player_price(&w, t, i) < points, "his trade value didn't fall");
     // Three years on the market has forgotten it.
     w.today = day.add(1095);
     assert_eq!(market::worth(&w, t, i), (read, clean), "an old case still costs him");

@@ -47,7 +47,7 @@ fn shoppable(w: &World) -> Vec<usize> {
             let best = crate::world::franchise::active_teams_in(w, w.year)
                 .into_iter()
                 .filter(|&o| o != t)
-                .map(|o| trades::player_points(w, o, i))
+                .map(|o| trades::player_price(w, o, i))
                 .fold(f64::MIN, f64::max);
             (i, best)
         })
@@ -78,9 +78,9 @@ fn the_builder_pays_with_what_the_buyer_owns_and_leverage_lowers_the_price() {
     let buyer = crate::world::franchise::active_teams_in(&w, year)
         .into_iter()
         .filter(|&o| o != t)
-        .max_by(|&a, &b| trades::player_points(&w, a, i).same_cmp(&trades::player_points(&w, b, i)))
+        .max_by(|&a, &b| trades::player_price(&w, a, i).same_cmp(&trades::player_price(&w, b, i)))
         .unwrap();
-    let value = trades::player_points(&w, buyer, i).max(200.0);
+    let value = trades::player_price(&w, buyer, i).max(200.0);
     let lim = bargain::Limits { back: true, cond: true, change: true, ..Default::default() };
     let pk = bargain::build(&w, buyer, t, i, value, lim).expect("a package");
     assert!(pk.picks.len() <= 5);
@@ -316,7 +316,7 @@ fn a_contract_nobody_wants_has_a_price_club_by_club() {
         .iter()
         .copied()
         .filter(|&i| bargain::movable(&w, t, i))
-        .min_by(|&a, &b| trades::player_points(&w, t, a).same_cmp(&trades::player_points(&w, t, b)))
+        .min_by(|&a, &b| trades::player_price(&w, t, a).same_cmp(&trades::player_price(&w, t, b)))
         .unwrap();
     let id = w.people[i].player.id;
     let (_, list) = finder::dumps(&w, id).unwrap();
@@ -509,28 +509,18 @@ fn before_the_season_a_club_buys_on_the_leagues_cap_not_its_reserve() {
 }
 
 #[test]
-fn your_scouts_and_your_ask_read_each_club_on_its_own_chart() {
-    // You price picks on the flat chart, every buyer on the classic one: a
-    // late fifth is about 30 points to him and 100 to you.
+fn your_scouts_read_is_the_offer_that_comes() {
     let mut w = world();
     let me = mine(&w);
-    for t in 0..w.clubs.len() {
-        w.clubs[t].office.gm.classic_chart = t != me;
-    }
     w.today = w.dates.trade_deadline.date;
     let men = shoppable(&w);
-    // A club that would pay a fifth isn't lost because its points are fewer.
+    // A round you ask for is the same price to every GM but for how long he
+    // can wait and a lean to his own chart.
     let fifth = finder::ask_points(&w, me, men[0], finder::Ask::Round(5));
-    let theirs = finder::ask_points(&w, (me + 1) % 32, men[0], finder::Ask::Round(5));
-    assert!(theirs < 0.6 * fifth, "{theirs} {fifth}");
-    let heard = men.iter().any(|&i| {
-        let id = w.people[i].player.id;
-        finder::reads(&w, id, finder::Ask::Round(5), 0.0, false).unwrap().iter().any(|r| {
-            let pts = trades::player_points(&w, r.club, i);
-            r.pass.is_none() && pts > theirs && pts < 0.6 * fifth
-        })
-    });
-    assert!(heard);
+    for t in crate::world::franchise::active_teams_in(&w, w.year) {
+        let theirs = finder::ask_points(&w, t, men[0], finder::Ask::Round(5));
+        assert!(theirs > 0.7 * fifth && theirs < 1.4 * fifth, "{theirs} {fifth}");
+    }
     // The read of what he'd fetch is the offer that comes, in your points.
     let i = men[0];
     let id = w.people[i].player.id;
@@ -707,9 +697,8 @@ fn a_man_others_want_costs_what_they_would_pay() {
                 continue;
             }
             men += 1;
-            // Both on his club's own chart, to be set against your pick.
-            let own = trades::read_by(&w, t, trades::player_price(&w, t, i) + bargain::sunk_bonus(&w, i));
-            let price = trades::parting(&w, t, me, i);
+            let own = trades::player_price(&w, t, i) + bargain::sunk_bonus(&w, i);
+            let price = trades::parting_price(&w, t, me, i);
             assert!(price >= own - 1e-6, "{price} under his own club's {own}");
             let need = deals::margin(&w, t, me, price);
             if price < own + 60.0 || refused >= 3 {

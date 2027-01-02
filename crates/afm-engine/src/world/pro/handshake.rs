@@ -44,10 +44,15 @@ pub struct Handshake {
     /// and the other clubs that bid.
     #[serde(default)]
     pub pack: Option<(Package, Vec<usize>)>,
-    /// Both GMs who shook hands, and what each gained on his own chart:
-    /// `club`'s, then the other's.
+    /// Both GMs who shook hands, and what each gained, in picks: `club`'s,
+    /// then the other's.
     pub gms: [String; 2],
     pub gain: [f64; 2],
+    /// `gain` is in the points trades are made at. A handshake from before
+    /// 2027-01-02 has each GM's own chart's, which say nothing beside
+    /// today's.
+    #[serde(default)]
+    pub in_picks: bool,
     /// The men have had their physicals.
     pub examined: bool,
     /// The GMs have had their last look at it.
@@ -220,7 +225,7 @@ pub(crate) fn need(w: &World, t: usize, pos: Position) -> f64 {
 
 // --- Agreeing ---------------------------------------------------------------------------------------------
 
-/// What club `t` gains by a trade on its GM's own chart, and the bigger of
+/// What club `t` gains by a trade as its GM sees it, and the bigger of
 /// its two sides.
 fn gain(w: &World, h: &Handshake, t: usize) -> (f64, f64) {
     let ids: Vec<u32> = h.men().map(|m| m.0).collect();
@@ -245,6 +250,7 @@ pub(crate) fn between(w: &World, club: usize, p: Proposal) -> Handshake {
         pack: None,
         gms,
         gain: [0.0; 2],
+        in_picks: true,
         examined: false,
         looked: false,
         finding: None,
@@ -405,7 +411,7 @@ fn doubts(w: &World, h: &Handshake) -> Option<Off> {
         let new = *gm != h.gms[k];
         let (now, size) = gain(w, h, t);
         let share = if new { COLD_NEW } else { COLD };
-        let mut lost = h.gain[k] - now;
+        let mut lost = if h.in_picks { h.gain[k] - now } else { 0.0 };
         if !h.examined {
             for (id, _, to) in h.men().filter(|m| m.2 == t) {
                 let Some(i) = fo::index_of(w, id) else { continue };
@@ -415,7 +421,7 @@ fn doubts(w: &World, h: &Handshake) -> Option<Off> {
                         return Some(Off { why: format!("{} failed his physical", w.people[i].name), by: None });
                     }
                     // Something new: he is worth a little less to them.
-                    Exam::Revised => lost += 0.3 * trades::player_points(w, t, i).max(0.0),
+                    Exam::Revised => lost += 0.3 * trades::player_price(w, t, i).max(0.0),
                 }
             }
         }

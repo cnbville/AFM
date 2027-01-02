@@ -428,10 +428,9 @@ fn probe(w: &World) {
                 // The package at the middle of the gap, as the window builds
                 // it, must be worth 95% of the ask on the seller's chart.
                 let lim = bargain::Limits { back: true, cond: true, change: true, ..Default::default() };
-                let read = |c: usize, price: f64| trades::on_chart(w.clubs[c].office.gm.classic_chart, price);
                 let price = ask + (best - ask) * 0.5;
-                let Some(pk) = bargain::build(w, o, t, i, read(o, price), lim) else { continue };
-                if pk.worth >= read(t, ask) * 0.95 {
+                let Some(pk) = bargain::build(w, o, t, i, price, lim) else { continue };
+                if pk.worth >= 0.95 * ask {
                     sold[g] += 1;
                     over[g].push(best - ask);
                     let firsts = pk.picks.iter().filter(|p| p.round == 1).count();

@@ -1,6 +1,6 @@
 //! What an NFL club pays for a man: a price in picks (`trades::player_price`)
-//! that money lowers, a far season hardly raises and every GM reads on his
-//! own chart, and what a man about to be cut goes for.
+//! that money lowers and a far season hardly raises, what those picks are
+//! worth to each club, and what a man about to be cut goes for.
 
 use super::finder::{mine, world};
 use crate::same::Same;
@@ -20,31 +20,129 @@ fn a_year(w: &World, t: usize, i: usize) -> f64 {
     market::worth_in_trade(w, t, i) / money::price_cap(w.year)
 }
 
+/// A club's pick in next year's draft.
+fn own(w: &World, round: u32, orig: usize) -> deals::Pick {
+    deals::Pick { year: w.year + 1, round, orig, comp: false }
+}
+
+/// A morning after the draft: a whole next draft ahead of every club.
+fn summer() -> World {
+    let mut w = world();
+    w.today = w.dates.draft[2].date.add(30);
+    w
+}
+
 #[test]
-fn a_man_costs_the_same_pick_on_either_chart() {
-    for pick in [1.0, 16.0, 48.0, 80.0, 112.0, 144.0, 176.0, 208.0, 240.0, 330.0] {
-        let price = trades::chart(true, pick);
-        assert_eq!(trades::on_chart(true, price), price);
-        let flat = trades::on_chart(false, price);
-        assert!((flat - trades::chart(false, pick)).abs() < 1e-6, "pick {pick}: {flat}");
-        assert_eq!(trades::on_chart(false, -price), -flat);
+fn a_pile_of_picks_is_worth_the_same_to_every_gm() {
+    // Two clubs alike but for the chart their GMs grew up on. Before, a
+    // second, a third, a fourth and a sixth were 680 points to one and 1,170
+    // to the other, so the second took piles from the first every year.
+    let mut w = summer();
+    let (a, b) = (clubs(&w)[0], clubs(&w)[1]);
+    for (t, classic) in [(a, true), (b, false)] {
+        let o = &mut w.clubs[t].office;
+        (o.gm.classic_chart, o.mode, o.owner.trust) = (classic, Mode::Middle, 0.5);
     }
-    // A dearer man is dearer on both, past the last pick too, and the points
-    // read back as his price.
-    let all: Vec<f64> = (0..400).map(|k| trades::on_chart(false, 10.0 * k as f64)).collect();
-    assert!(all.windows(2).all(|x| x[0] < x[1]));
-    for price in [-20.0, 0.0, 0.2, 0.7, 5.0, 20.0, 116.0, 333.0, 2999.0, 5000.0] {
-        for classic in [true, false] {
-            let back = trades::off_chart(classic, trades::on_chart(classic, price));
-            assert!((back - price).abs() < 1e-6, "{price} came back as {back}");
+    let pile = |t: usize| [2, 3, 4, 6].map(|r| trades::pick_value(&w, t, w.year + 1, r, a)).iter().sum::<f64>();
+    let (classic, flat) = (pile(a), pile(b));
+    assert!((flat / classic - 1.0).abs() < 0.1, "{classic} and {flat}");
+    // What real trades are made at, and his lean is small on any one pick.
+    for pick in [1.0, 16.0, 80.0, 144.0, 208.0] {
+        assert_eq!(trades::slot_value(&w, a, pick), trades::chart(true, pick));
+        let lean = trades::slot_value(&w, b, pick) / trades::chart(true, pick);
+        assert!((0.85..1.35).contains(&lean), "pick {pick}: {lean}");
+    }
+}
+
+#[test]
+fn a_pick_is_dearer_to_a_club_with_few_left() {
+    let mut w = summer();
+    let (t, o) = (clubs(&w)[0], clubs(&w)[1]);
+    let year = w.year + 1;
+    let (fourth, theirs) = (own(&w, 4, t), own(&w, 4, o));
+    let (held, full) = (trades::picks_held(&w, t, year), deals::pick_points(&w, t, &fourth));
+    assert_eq!(held, 7);
+    assert!((full - trades::pick_value(&w, t, year, 4, t)).abs() < 1e-9);
+    // One more would be worth a little less than one of its seven.
+    assert!(deals::pick_points(&w, t, &theirs) < full);
+    // Five of them gone: the last ones cost more, and it pays more to have
+    // one back.
+    for r in [1, 2, 3, 5, 6] {
+        w.market.picks.owner.insert((year, r, t), o);
+    }
+    assert_eq!((trades::picks_held(&w, t, year), trades::picks_held(&w, o, year)), (2, 12));
+    let (short, more) = (deals::pick_points(&w, t, &fourth), deals::pick_points(&w, t, &theirs));
+    assert!(short > 2.0 * full && short < 5.0 * full, "{full} then {short}");
+    assert!(more > full && more < short, "{more}");
+    // The club with a pile makes less of each, and never nothing.
+    let pile = deals::pick_points(&w, o, &theirs);
+    assert!(pile < 0.8 * full && pile > 0.4 * full, "{pile} of {full}");
+    // The draft after is another matter.
+    let later = deals::Pick { year: year + 1, ..fourth };
+    assert!((deals::pick_points(&w, t, &later) - trades::pick_value(&w, t, year + 1, 4, t)).abs() < 1e-9);
+}
+
+#[test]
+fn three_late_picks_dont_buy_a_man_worth_a_fourth() {
+    // On the flat chart three sevenths came to a fifth and more.
+    let mut w = summer();
+    let me = mine(&w);
+    let mut asked = 0;
+    for o in clubs(&w) {
+        w.clubs[o].office.gm.classic_chart = false;
+        let man = w.clubs[o].roster.iter().copied().find(|&i| {
+            bargain::movable(&w, o, i)
+                && !deals::waives_not(&w, i, o, me)
+                && (50.0..90.0).contains(&trades::parting_price(&w, o, me, i))
+        });
+        let Some(i) = man else { continue };
+        let year = w.year + 1;
+        let sevenths: Vec<_> = [me, clubs(&w)[2], clubs(&w)[3]].map(|t| own(&w, 7, t)).to_vec();
+        for p in &sevenths {
+            w.market.picks.owner.insert((year, 7, p.orig), me);
+        }
+        let p = deals::Proposal {
+            other: o,
+            give: deals::Side { players: vec![], picks: sevenths },
+            get: deals::Side { players: vec![w.people[i].player.id], picks: vec![] },
+            conditional: None,
+        };
+        let Ok(a) = deals::evaluate(&w, &p) else { continue };
+        assert!(!a.accept, "three sevenths for a man worth a fourth: {}", a.text);
+        asked += 1;
+    }
+    assert!(asked > 0, "no man to ask about");
+}
+
+#[test]
+fn two_clubs_take_the_pick_that_lies_between_them() {
+    // His price is between two picks: near neither, and both would do.
+    let mut w = summer();
+    let (b, s) = pairs(&w)[0];
+    w.clubs[s].office.mode = w.clubs[b].office.mode;
+    let (third, fourth) = (deals::pick_points(&w, b, &own(&w, 3, b)), deals::pick_points(&w, b, &own(&w, 4, b)));
+    // Only its third and its fourth are left to it.
+    for y in [w.year + 1, w.year + 2] {
+        for r in (1..=7).filter(|r| y > w.year + 1 || !(3..=4).contains(r)) {
+            w.market.picks.owner.insert((y, r, b), s);
         }
     }
-    // Men in one deal are priced together: five who each go for a sixth are
-    // a fourth, where five sixths on the flat chart are a first.
-    let sixth = trades::chart(true, 176.0);
-    let five = trades::on_chart(false, 5.0 * sixth);
-    assert!(five < trades::chart(false, 96.0), "{five}");
-    assert!(5.0 * trades::on_chart(false, sixth) > trades::chart(false, 32.0));
+    let (third, fourth) = {
+        let now = |r| deals::pick_points(&w, b, &own(&w, r, b));
+        assert!(now(3) > third && now(4) > fourth);
+        (now(3), now(4))
+    };
+    let aim = 0.7 * third;
+    assert!(aim > 1.2 * fourth);
+    // The fourth is too little for the seller, whatever he makes of it.
+    let lim = bargain::Limits { least: 1.15 * deals::pick_points(&w, s, &own(&w, 4, b)), ..Default::default() };
+    assert_eq!(bargain::few(&w, (b, s), aim, 1.08 * aim, &lim), None);
+    let top = bargain::Limits { top: 1.1 * third, ..lim };
+    let p = bargain::few(&w, (b, s), aim, 1.08 * aim, &top).expect("his third");
+    assert_eq!(p.picks, vec![own(&w, 3, b)]);
+    // A seller who wants more than the buyer has keeps him.
+    let firm = bargain::Limits { least: 10.0 * third, ..top };
+    assert_eq!(bargain::few(&w, (b, s), aim, 1.08 * aim, &firm), None);
 }
 
 #[test]
@@ -128,7 +226,7 @@ fn a_man_about_to_be_cut_never_costs_more_than_he_is_worth_to_the_buyer() {
             change: x.change.as_ref().map(pick),
             ..Default::default()
         };
-        let paid = trades::in_picks(&morning, x.buyer, bargain::priced(&morning, x.buyer, i, &pk));
+        let paid = bargain::priced(&morning, x.buyer, i, &pk);
         let price = trades::player_price(&morning, x.buyer, i).max(trades::LATE_PICK);
         assert!(paid > 0.0 && paid <= 1.2 * price, "{paid} paid for {price}");
         // A club keeps the man it just drafted, on its squad if not its 53.
@@ -166,7 +264,6 @@ fn a_man_goes_back_when_he_is_worth_a_late_pick_more_to_the_seller() {
 
 #[test]
 fn ordinary_men_in_one_offer_dont_come_to_a_first() {
-    // A GM on the flat chart, where a sixth is 116 points and a first 581.
     let mut w = world();
     let me = mine(&w);
     w.today = w.dates.draft[2].date.add(30);
@@ -214,7 +311,7 @@ fn a_cheap_man_goes_for_one_pick_or_a_better_one_with_a_late_one_back() {
         for price in [8.0, 12.0, 20.0, 28.0, 40.0] {
             let lim = bargain::Limits { change: true, ..Default::default() };
             let Some(p) = bargain::few(&w, (b, s), price, 1.08 * price, &lim) else { continue };
-            let cost = trades::in_picks(&w, b, p.cost);
+            let cost = p.cost;
             assert!(cost >= 0.85 * price && cost <= 1.08 * price, "{cost} for {price}");
             assert!(p.picks.iter().all(|x| x.year <= next + 1 && deals::owns(&w, b, x)), "{:?}", p.picks);
             match (p.picks.len(), p.change) {
@@ -244,7 +341,7 @@ fn a_dearer_mans_picks_come_to_his_price_and_a_stars_are_a_pile() {
         for price in [60.0, 120.0, 250.0, 420.0] {
             let lim = bargain::Limits { change: true, ..Default::default() };
             let Some(p) = bargain::few(&w, (b, s), price, 1.08 * price, &lim) else { continue };
-            let cost = trades::in_picks(&w, b, p.cost);
+            let cost = p.cost;
             assert!(cost >= 0.92 * price && cost <= 1.08 * price, "{cost} for {price}");
             assert!(p.picks.len() == 1 || p.picks.iter().any(|x| x.year == next), "{:?}", p.picks);
             two += (p.picks.len() == 2) as u32;
@@ -253,7 +350,7 @@ fn a_dearer_mans_picks_come_to_his_price_and_a_stars_are_a_pile() {
         let lim = bargain::Limits { change: true, ..Default::default() };
         assert_eq!(bargain::few(&w, (b, s), 4000.0, 4320.0, &lim), None);
         let i = w.clubs[s].roster[0];
-        let pk = bargain::build(&w, b, s, i, trades::read_by(&w, b, 4000.0), lim).unwrap();
+        let pk = bargain::build(&w, b, s, i, 4000.0, lim).unwrap();
         assert!(pk.picks.len() > 2 && pk.change.is_none(), "{pk:?}");
     }
     assert!(two > 0, "never two picks");
@@ -271,23 +368,22 @@ fn a_better_pick_with_one_back_is_the_one_pick_it_comes_to() {
     let pick = |round, orig| deals::Pick { year, round, orig, comp: false };
     for classic in [true, false] {
         w.clubs[b].office.gm.classic_chart = classic;
-        let at = |round| trades::in_picks(&w, b, deals::pick_points(&w, b, &pick(round, b)));
-        // Between a seventh and a sixth: a sixth for him and a seventh back,
-        // on the flat chart too, where a fourth less a sixth is as many points.
-        let price = at(6) - at(7);
+        let at = |p: &deals::Pick| deals::pick_points(&w, b, p);
+        // Between a seventh and a sixth: a sixth for him and a seventh back.
+        let price = at(&pick(6, b)) - at(&pick(7, s));
         let lim = bargain::Limits { change: true, ..Default::default() };
         let p = bargain::few(&w, (b, s), price, 1.08 * price, &lim).expect("picks for him");
         assert_eq!((p.picks, p.change), (vec![pick(6, b)], Some(pick(7, s))));
-        assert!((trades::in_picks(&w, b, p.cost) - price).abs() < 1e-6, "{} for {price}", p.cost);
-        // Two picks are added up as his chart has them.
+        assert!((p.cost - price).abs() < 1e-6, "{} for {price}", p.cost);
+        // Two picks are added up.
         let pk = bargain::Package { picks: vec![pick(4, b), pick(5, b)], ..Default::default() };
-        let both: f64 = pk.picks.iter().map(|x| deals::pick_points(&w, b, x)).sum();
+        let both: f64 = pk.picks.iter().map(at).sum();
         assert!((bargain::priced(&w, b, w.clubs[s].roster[0], &pk) - both).abs() < 1e-9);
     }
 }
 
 #[test]
-fn the_seller_sees_its_least_on_its_own_chart() {
+fn the_seller_gets_its_least_as_it_makes_of_the_picks() {
     let mut w = world();
     w.today = w.dates.trade_deadline.date;
     let mut paid = 0;
@@ -336,9 +432,8 @@ fn a_new_finding_makes_one_pick_a_smaller_one() {
         let i = *w.clubs[s].roster.iter().find(|&&i| bargain::movable(&w, s, i)).unwrap();
         let now = bargain::doctors(&w, b, i).max(0.6) + 1.0;
         for price in [20.0, 76.0] {
-            let aim = trades::read_by(&w, b, price);
             let lim = bargain::Limits { change: true, ..Default::default() };
-            let Some(pk) = bargain::build(&w, b, s, i, aim, lim) else { continue };
+            let Some(pk) = bargain::build(&w, b, s, i, price, lim) else { continue };
             let Some(less) = bargain::reread(&w, (b, s), i, &pk, now, &lim) else { continue };
             assert!(less.cost < pk.cost && !less.picks.is_empty(), "{pk:?} to {less:?}");
             // A seller who won't go lower hears no new offer.

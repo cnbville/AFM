@@ -1,9 +1,9 @@
 //! Trades at your club (lane 10): offers you make to another club's GM,
 //! calls that come in from the AI's own trade windows, shopping a player
 //! around the league, your trading block, and conditional picks. Every
-//! answer comes from the other GM's own valuation (`trades::player_points`
-//! and `pick_value`: his read of the players, his chart, his mode and his
-//! urgency), the same numbers his AI trades use, and an executed trade
+//! answer comes from the other GM's own valuation (`trades::player_price`
+//! and `pick_value`: his read of the players, his mode, his urgency
+//! and the picks he has left), the same numbers his AI trades use, and an executed trade
 //! keeps the cap rules the AI's do (the seller keeps the bonus).
 
 use crate::calendar::date_text;
@@ -127,9 +127,9 @@ pub struct Answer {
     pub text: String,
     /// What he'd want added from your side to say yes.
     pub counter: Option<Vec<Pick>>,
-    /// Your chart's points for each side (what you give, what you get).
+    /// What each side is worth to you (what you give, what you get).
     pub points: (f64, f64),
-    /// Not close: he gets less than half of what he gives on his chart
+    /// Not close: he gets less than half of what he gives
     /// (a lowball to a talk, live talks lane N5b).
     #[serde(skip)]
     pub far: bool,
@@ -203,18 +203,23 @@ pub(crate) fn owns(w: &World, t: usize, p: &Pick) -> bool {
     }
 }
 
-/// A pick's value on club `t`'s chart (a comp pick at the end of its round).
+/// What a pick is worth to club `t` in a trade (a comp pick at the end of
+/// its round): its price to the GM (`trades::pick_value`), more when the club
+/// has few picks in that draft and less when it has many (`trades::spare`).
 pub fn pick_points(w: &World, t: usize, p: &Pick) -> f64 {
-    if p.comp {
+    let v = if p.comp {
         trades::pick_value(w, t, p.year, p.round + 1, p.orig) * 1.15
     } else {
         trades::pick_value(w, t, p.year, p.round, p.orig)
-    }
+    };
+    // One it doesn't hold would be one more.
+    let held = trades::picks_held(w, t, p.year) + usize::from(!owns(w, t, p));
+    v * trades::spare(held, crate::world::franchise::draft_rounds(p.year))
 }
 
 /// A player's trade value to club `t` (his surplus over his deal).
 pub fn player_points(w: &World, t: usize, i: usize) -> f64 {
-    trades::player_points(w, t, i)
+    trades::player_price(w, t, i)
 }
 
 /// How likely a condition is met, as the GM sees it: a starter plays and
@@ -251,13 +256,13 @@ pub(crate) fn met_chance(w: &World, t: usize, i: usize, c: Condition) -> f64 {
     }
 }
 
-/// The value of a side to club `t`: its picks on its chart, and its men at
-/// what they would fetch together. Five men worth a sixth each come to a
-/// fourth on any chart; read one by one on the flat chart, they were a first.
+/// The value of a side to club `t`: its picks (`pick_points`) and its men
+/// (`trades::player_price`), added up in the one currency both are priced in.
+/// Three sevenths are 24 points and a man worth a fourth 60, to every GM.
 pub(crate) fn side_points(w: &World, t: usize, s: &Side, at: &std::collections::HashMap<u32, usize>) -> f64 {
     let players: f64 = s.players.iter().filter_map(|id| at.get(id)).map(|&i| trades::player_price(w, t, i)).sum();
     let picks: f64 = s.picks.iter().map(|p| pick_points(w, t, p)).sum();
-    trades::read_by(w, t, players) + picks
+    players + picks
 }
 
 /// Checks a proposal against the rules: who owns what, the no-trade
@@ -543,8 +548,8 @@ fn ids(p: &Proposal) -> Vec<u32> {
     p.give.players.iter().chain(p.get.players.iter()).copied().collect()
 }
 
-/// What the other GM needs in a deal where he gives `gives` on his own
-/// chart: his gain must clear a margin of 40 points (a GM fleeced by you
+/// What the other GM needs in a deal where he gives `gives`, in picks: his
+/// gain must clear a margin of 40 points (a GM fleeced by you
 /// before asks more, a GM who fleeced you less), or a quarter of a smaller
 /// deal, a late pick's worth at the least. Before, it was 40 in any deal, a
 /// fifth-round pick on top of a man who goes for a sixth. Proposed, not
@@ -582,8 +587,8 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
         .map(|&i| (i, trades::parting_price(w, o, me, i), trades::player_price(w, o, i) + bargain::sunk_bonus(w, i)))
         .collect();
     let picks: f64 = p.get.picks.iter().map(|x| pick_points(w, o, x)).sum();
-    let gives = picks + trades::read_by(w, o, men.iter().map(|m| m.1).sum());
-    let own = picks + trades::read_by(w, o, men.iter().map(|m| m.2).sum());
+    let gives = picks + men.iter().map(|m| m.1).sum::<f64>();
+    let own = picks + men.iter().map(|m| m.2).sum::<f64>();
     let need = margin(w, o, me, gives);
     let yours = (side_points(w, me, &p.give, &at), side_points(w, me, &p.get, &at));
     // No-trade clauses: a player can waive his for a better club.
@@ -613,7 +618,7 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
             far: false,
         });
     }
-    // Short: the cheapest of your picks (on your own chart) that closes the gap.
+    // Short: the cheapest of your picks (to you) that closes the gap.
     let short = need - (gets - gives);
     let mine: Vec<Pick> = picks_of(w, me).into_iter().filter(|x| !p.give.picks.contains(x)).collect();
     let mut best: Option<(Vec<Pick>, f64)> = None;
@@ -898,8 +903,8 @@ pub(crate) fn move_pick(w: &mut World, pk: &Pick, to: usize) {
     }
 }
 
-/// What each club would give for one of your players, in picks: the best
-/// package on your chart that costs the other club no more than he is
+/// What each club would give for one of your players, in picks: the
+/// package worth most to you that costs the other club no more than he is
 /// worth to it. Shopping a player leaks now and then (he hears it).
 pub fn shop(w: &mut World, id: u32) -> Result<Vec<(usize, Vec<Pick>, f64)>, String> {
     let me = super::club(w).ok_or("You don't run an NFL club.")?;

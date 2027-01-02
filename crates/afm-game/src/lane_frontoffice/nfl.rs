@@ -1061,7 +1061,6 @@ fn trade_desk(w: &World) -> Reply {
         "calls": calls, "block": block, "teams": teams, "conditionals": conds, "made": made,
         "picks": deals::picks_of(w, t).iter().map(|p| pick_json(w, p)).collect::<Vec<_>>(),
         "roster": mine,
-        "classic": w.clubs[t].office.gm.classic_chart,
         // Both cap panels' empty state before anything is picked.
         "books": deals::read(w, &deals::Proposal { other: (t + 1) % w.nfl.len(), give: Default::default(), get: Default::default(), conditional: None })
             .ok()
