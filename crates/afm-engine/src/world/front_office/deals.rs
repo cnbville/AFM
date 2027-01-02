@@ -197,11 +197,12 @@ pub(crate) fn owns(w: &World, t: usize, p: &Pick) -> bool {
 
 /// A pick's value on club `t`'s chart (a comp pick at the end of its round).
 pub fn pick_points(w: &World, t: usize, p: &Pick) -> f64 {
-    if p.comp {
+    let v = if p.comp {
         trades::pick_value(w, t, p.year, p.round + 1, p.orig) * 1.15
     } else {
         trades::pick_value(w, t, p.year, p.round, p.orig)
-    }
+    };
+    v * trades::short_of(w, t, p.year, usize::from(!owns(w, t, p)))
 }
 
 /// A player's trade value to club `t` (his surplus over his deal).

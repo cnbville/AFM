@@ -512,7 +512,7 @@ pub fn start(
 /// on yours. A player back is only offered while both caps can take him;
 /// without that room it is picks.
 fn package(w: &World, me: usize, club: usize, i: usize, value: f64, paydown: f64, least: f64) -> Option<Package> {
-    let lim = Limits { back: true, draft_only: None, cond: true, change: true, least };
+    let lim = Limits { back: true, draft_only: None, cond: true, change: true, least, top: 0.0 };
     let made = |lim: Limits| bargain::build(w, club, me, i, value, lim).filter(|pk| pk.worth >= least);
     let pk = made(lim)?;
     if pk.back.is_empty() || league_ok(w, me, club, i, &pk, paydown).is_ok() {

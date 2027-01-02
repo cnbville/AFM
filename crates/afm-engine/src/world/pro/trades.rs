@@ -262,7 +262,7 @@ pub fn chart(classic: bool, pick: f64) -> f64 {
 /// even a late seventh is 80, so its GMs, two in three, never bought an
 /// ordinary man, and the others bid a fourth for him.
 pub fn on_chart(classic: bool, price: f64) -> f64 {
-    if classic {
+    if classic || knob("PT_ONE", 1.0) > 0.0 {
         return price;
     }
     (FLAT_POINT * across(&CLASSIC, &SURPLUS, price.abs())).same_copysign(price)
@@ -271,7 +271,7 @@ pub fn on_chart(classic: bool, price: f64) -> f64 {
 /// A GM's points on his own chart back in picks (`on_chart` the other way
 /// round): 116 on the flat chart is a sixth, 20.
 pub fn off_chart(classic: bool, points: f64) -> f64 {
-    if classic {
+    if classic || knob("PT_ONE", 1.0) > 0.0 {
         return points;
     }
     across(&SURPLUS, &CLASSIC, points.abs() / FLAT_POINT).same_copysign(points)
@@ -337,7 +337,40 @@ pub(crate) fn pick_value(w: &World, t: usize, year: i32, round: u32, orig: usize
     };
     let ahead = (year - w.year - if w.today < w.dates.draft[0].date { 0 } else { 1 }).max(0) as f64;
     let pick = (round - 1) as f64 * teams + slot + ahead * rounds_a_draft(o) * teams;
-    chart(o.gm.classic_chart, pick)
+    if knob("PT_ONE", 1.0) <= 0.0 {
+        return chart(o.gm.classic_chart, pick);
+    }
+    let market = chart(true, pick);
+    if o.gm.classic_chart { market } else { market * (chart(false, pick) / market).same_powf(knob("PT_LEAN", 0.0)) }
+}
+
+pub(crate) fn knob(name: &'static str, usual: f64) -> f64 {
+    use std::sync::{Mutex, OnceLock};
+    static K: OnceLock<Mutex<HashMap<&'static str, f64>>> = OnceLock::new();
+    *K.get_or_init(Default::default)
+        .lock()
+        .unwrap()
+        .entry(name)
+        .or_insert_with(|| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(usual))
+}
+
+/// How much one more pick of a draft is worth to a club by how many it has.
+pub(crate) fn short_of(w: &World, t: usize, year: i32, more: usize) -> f64 {
+    let g = knob("PT_SHORT", 0.0);
+    if g == 0.0 {
+        return 1.0;
+    }
+    let rounds = super::super::franchise::draft_rounds(year);
+    let mut n = more + w.market.picks.comp.iter().filter(|c| c.year == year && c.owner == t).count();
+    for r in 1..=rounds {
+        n += (0..w.nfl.len())
+            .filter(|&o| {
+                w.market.picks.owner_of(year, r, o) == t
+                    && super::super::franchise::active_in(w, o, year.min(w.year + 1))
+            })
+            .count();
+    }
+    (rounds as f64 / n.max(1) as f64).same_powf(g)
 }
 
 /// A pick as the whole league prices it: the middle of its round on the
@@ -963,7 +996,7 @@ pub fn shopped(w: &World, d: Date, caller: usize, seller: usize, i: usize) -> Ve
             continue;
         }
         let least = read_by(w, seller, 0.95 * ask);
-        let lim = super::bargain::Limits { back: true, draft_only: None, cond: true, change: true, least };
+        let lim = super::bargain::Limits { back: true, draft_only: None, cond: true, change: true, least, top: read_by(w, b, top) };
         if let Some(best) = super::bargain::build(w, b, seller, i, read_by(w, b, top), lim).filter(|p| p.worth >= least)
         {
             bids.push(Bidder { club: b, top, best });
@@ -1023,7 +1056,7 @@ pub(crate) fn close_deal(
     let least = read_by(w, seller, 0.95 * ask).max(bids.get(1).map_or(0.0, |b| b.best.worth));
     // A call to your club brings picks alone.
     let ai = !yours;
-    let lim = super::bargain::Limits { back: ai, draft_only: None, cond: ai, change: ai, least };
+    let lim = super::bargain::Limits { back: ai, draft_only: None, cond: ai, change: ai, least, top };
     let built = super::bargain::build(w, buyer, seller, i, price, lim).filter(|p| p.worth >= least);
     // His picks come in steps: when none lands between, his best offer.
     let Some(mut pk) = built.or_else(|| bids.first().map(|b| b.best.clone())) else {

@@ -11,6 +11,7 @@
 //! spread, the bargaining share, the opener, the leverage weights, the
 //! doctors' misread and the owner's sign-off odds.
 
+use super::trades::knob;
 use super::office::{Mode, Power};
 use super::{money, space};
 use crate::calendar::Date;
@@ -281,6 +282,8 @@ pub struct Limits {
     pub change: bool,
     /// The least the seller takes, on its own chart (0: no such line).
     pub least: f64,
+    /// The most he is worth to the buyer, on its own chart (0: no such line).
+    pub top: f64,
 }
 
 /// From a late fourth on (classic points) a price is counted out: the picks
@@ -387,10 +390,31 @@ pub fn few(w: &World, (buyer, seller): (usize, usize), aim: f64, most: f64, lim:
     let pairs = mine.iter().enumerate().flat_map(|(k, a)| mine[k + 1..].iter().map(move |b| (a, b)));
     let soon = pairs.filter(|(a, b)| a.0.year == years[0] || b.0.year == years[0]);
     let two = nearest(&mut soon.map(|(a, b)| paid(&[a, b], None)));
-    match (changed, two) {
+    let near = match (changed, two) {
         (Some(a), Some(b)) => Some(if off(&a) <= off(&b) { a } else { b }),
         (a, b) => a.or(b),
+    };
+    if near.is_some() || knob("PT_ANY", 1.0) <= 0.0 {
+        return near;
     }
+    let between = |all: &mut dyn Iterator<Item = Paid>| {
+        all.filter(|p| lim.top > 0.0 && p.cost <= lim.top && p.worth >= lim.least).min_by(|a, b| off(a).same_cmp(&off(b)))
+    };
+    let pairs = || mine.iter().enumerate().flat_map(|(k, a)| mine[k + 1..].iter().map(move |b| (a, b)));
+    let soon = || pairs().filter(|(a, b)| a.0.year == years[0] || b.0.year == years[0]);
+    let any = years
+        .iter()
+        .find_map(|&y| between(&mut of(y).map(|x| paid(&[x], None))))
+        .or_else(|| between(&mut soon().map(|(a, b)| paid(&[a, b], None))));
+    if any.is_some() {
+        return any;
+    }
+    let all = &mine[..];
+    let mut three = all.iter().enumerate().flat_map(move |(k, a)| {
+        let rest = &all[k + 1..];
+        rest.iter().enumerate().flat_map(move |(j, b)| rest[j + 1..].iter().map(move |c| (a, b, c)))
+    });
+    nearest(&mut three.by_ref().map(|(a, b, c)| paid(&[a, b, c], None)))
 }
 
 /// Whether club `t` can trade player `i` today: on its roster, healthy,
