@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1542 (2 Jan, shipped): send a coach to do the talking (PR #1819)
+**TLDR:** You can now send one of your coaches to a recruit, a transfer or your own player with a limit and a list of what he may promise. He texts you the deal, and nothing happens until you say yes.
+- Pick "Send a coach to talk to him" on any recruit, transfer or player of yours. The game lines up who fits best and why. (PR #1819)
+- Your Negotiation and his work together: two good bargainers pay about a tenth less for the same man. (PR #1819)
+- If the man wants more than your limit, the text says so. Say yes and the limit goes up for him alone, or say no and your coach can try once more. (PR #1819)
+- Coaches make mistakes. They can show how far you'd go, misread a man, or tell him he'll play more than you ever said. (PR #1819)
+- The new Coaches out page shows who is out and how the last talks went. (PR #1819)
+- Look at: a recruit's page, then Recruiting office, Coaches out. (PR #1819)
+
 ## 0.2.1541 (2 Jan, shipped): your GM knows the club's draft picks (PR #1821)
 **TLDR:** Your NFL general manager now knows your draft picks. Ask him how to get some back and you get real names, real clubs and a real plan.
 - He knows which picks you hold, which are gone, who has them and which trade they went in. (PR #1821)

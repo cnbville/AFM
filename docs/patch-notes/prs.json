@@ -10378,6 +10378,21 @@
   "title": "Wipe the agreed-but-unbuilt list",
   "tldr": "Cain said to wipe the list of features agreed but never built."
  },
+ "1819": {
+  "auto": false,
+  "bullets": [
+   "Pick \"Send a coach to talk to him\" on any recruit, transfer or player of yours. The game lines up who fits best and why.",
+   "Your Negotiation and his work together: two good bargainers pay about a tenth less for the same man.",
+   "If the man wants more than your limit, the text says so. Say yes and the limit goes up for him alone, or say no and your coach can try once more.",
+   "Coaches make mistakes. They can show how far you'd go, misread a man, or tell him he'll play more than you ever said.",
+   "The new Coaches out page shows who is out and how the last talks went."
+  ],
+  "h": "f7a9682a11d0",
+  "look": "a recruit's page, then Recruiting office, Coaches out.",
+  "players": true,
+  "title": "Send a coach to do the talking",
+  "tldr": "You can now send one of your coaches to a recruit, a transfer or your own player with a limit and a list of what he may promise. He texts you the deal, and nothing happens until you say yes."
+ },
  "1821": {
   "auto": false,
   "bullets": [
