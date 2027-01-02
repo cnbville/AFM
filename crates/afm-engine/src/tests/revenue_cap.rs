@@ -117,9 +117,10 @@ fn every_schools_money_reads_the_worlds_cap_with_the_law_off_and_on() {
     assert!(ncaa::share_room(&w.programs[g], 2028, &w.changes) > ncaa::share_room(&w.programs[g], 2028, &plain));
     // The books' revenue-sharing line.
     assert!(near(w.changes.revenue_cap(2028).unwrap(), 1.2 * plain.revenue_cap(2028).unwrap()));
-    // The law off: no fund. On: the law's own fixed limit, whatever the
-    // world's cap does.
+    // The law off (signed long after): no fund. On: the law's own fixed
+    // limit, whatever the world's cap does.
     let rich = 5.0e9;
+    w.act_signed = Some(Date::ymd(2099, 1, 1));
     assert_eq!(sports_act::department_fund(&w, &w.programs[j], 2028, rich), 0.0);
     w.act_signed = Some(Date::ymd(2027, 1, 1));
     let fund = sports_act::department_fund(&w, &w.programs[j], 2028, rich);

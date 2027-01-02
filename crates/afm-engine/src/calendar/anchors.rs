@@ -668,10 +668,10 @@ impl YearDates {
             CfbPostseason::TwelveTeam if s == 2025 => {
                 ((Date::ymd(2026, 1, 8), Date::ymd(2026, 1, 9)), Date::ymd(2026, 1, 19))
             }
-            CfbPostseason::TwelveTeam => ((semis_thu, semis_thu.add(1)), semis_thu.add(11)),
+            CfbPostseason::TwelveTeam => ((semis_thu, semis_thu.add(1)), title_from_2026(s)),
             CfbPostseason::TwentyFourTeam => {
                 let thu = Date::nth_weekday(s + 1, 1, Weekday::Thu, 2);
-                ((thu, thu.add(1)), thu.add(11))
+                ((thu, thu.add(1)), title_from_2026(s))
             }
             CfbPostseason::FourTeam => {
                 // The semifinals' real days (part D 32): both on one day,
@@ -914,10 +914,25 @@ pub fn eligibility_day(season: i32) -> Date {
 }
 
 /// The January transfer window after `season` (minor bug B16): January 2
-/// to 16 for the 2025 season (adopted October 2025), then ten days from
-/// the first business day after January 1 (January 4-13, 2027: the FBS
-/// Oversight Committee, August 28, 2026, and the NCAA's window table).
+/// to 16 for the 2025 season (adopted October 2025), then from the first
+/// business day after January 1 to two weeks after the title game: January
+/// 4 to February 8, 2027 (the Division I board, December 28, 2026, in place
+/// of January 13). The college sports law lets schools be kept off each
+/// other's players only outside a window that runs at least two weeks past
+/// the sport's last game (sec. 112); the board fixed 2027 alone, so the
+/// later years by the same rule are proposed, not confirmed.
 pub fn january_window(season: i32) -> (Date, Date) {
+    let (open, rush) = january_rush(season);
+    if season < 2026 { (open, rush) } else { (open, title_from_2026(season).add(14)) }
+}
+
+/// The window's first days, when nearly every entrant goes in: all of the
+/// 2025 season's, then the ten days the window had before the law (January
+/// 4-13, 2027: the FBS Oversight Committee, August 28, 2026). A new term
+/// starts in the middle of January, so a longer window doesn't hold back
+/// the men who mean to leave (proposed, not confirmed: no longer window has
+/// been played yet).
+pub fn january_rush(season: i32) -> (Date, Date) {
     if season < 2026 {
         return (Date::ymd(season + 1, 1, 2), Date::ymd(season + 1, 1, 16));
     }
@@ -928,9 +943,32 @@ pub fn january_window(season: i32) -> (Date, Date) {
     (open, open.add(9))
 }
 
+/// The title game's Monday from the 2026 season on: eleven days after the
+/// semifinals' Thursday (January 25, 2027), and with 24 teams after the
+/// second Thursday of January (January 24, 2028).
+fn title_from_2026(season: i32) -> Date {
+    let semis = match cfb_postseason(season) {
+        CfbPostseason::TwentyFourTeam => Date::nth_weekday(season + 1, 1, Weekday::Thu, 2),
+        _ => Date::ymd(season + 1, 1, 14).on_or_after(Weekday::Thu),
+    };
+    semis.add(11)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_january_window_runs_two_weeks_past_the_title_game() {
+        assert_eq!(january_window(2025), (Date::ymd(2026, 1, 2), Date::ymd(2026, 1, 16)));
+        assert_eq!(january_window(2026), (Date::ymd(2027, 1, 4), Date::ymd(2027, 2, 8)));
+        assert_eq!(january_rush(2026), (Date::ymd(2027, 1, 4), Date::ymd(2027, 1, 13)));
+        for s in 2026..2060 {
+            let y = YearDates::new(s);
+            assert_eq!(y.portal_close, y.title_game.add(14), "season {s}");
+            assert!(y.portal_close < y.super_bowl, "season {s}: the football year turns after it");
+        }
+    }
 
     #[test]
     fn the_2026_anchors_match_the_real_calendar() {
