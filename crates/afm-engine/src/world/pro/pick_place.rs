@@ -18,6 +18,9 @@
 //! after fourteen. The sizes here give those numbers
 //! (`docs/trials/trade-offers.md`); proposed, not confirmed.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use crate::same::Same;
 use crate::world::World;
 use crate::world::franchise;
@@ -61,6 +64,50 @@ const MIDDLE_HALF: f64 = 0.674;
 /// once the season before has set the order, else what its roster today and
 /// its record so far say of it.
 pub fn place(w: &World, year: i32, round: u32, orig: usize) -> Place {
+    Places::default().place(w, year, round, orig)
+}
+
+/// A draft, and what the league sees of each club for it today (`outlook`).
+type Outlook = (i32, Rc<Vec<(usize, f64, f64)>>);
+
+/// Places read one after another on one day: what the league sees of the clubs
+/// is worked out once a draft.
+#[derive(Default)]
+pub(crate) struct Places(RefCell<Vec<Outlook>>);
+
+impl Places {
+    fn clubs(&self, w: &World, year: i32) -> Rc<Vec<(usize, f64, f64)>> {
+        let mut known = self.0.borrow_mut();
+        if let Some(x) = known.iter().find(|x| x.0 == year) {
+            return x.1.clone();
+        }
+        let clubs = Rc::new(outlook(w, year));
+        known.push((year, clubs.clone()));
+        clubs
+    }
+
+    /// `place`.
+    pub(crate) fn place(&self, w: &World, year: i32, round: u32, orig: usize) -> Place {
+        place_in(w, year, round, orig, |year| self.clubs(w, year))
+    }
+
+    /// A pick's number in its draft as trades price it: every club one pick in
+    /// each round before, then its expected place in its own. A compensatory
+    /// pick stands at the end of its round, behind every club's own.
+    ///
+    /// Before, one was priced at its club's place in the next round: a
+    /// third-round one of the best club's at 52 points and of the worst club's
+    /// at 130, where each is about the 100th pick of the draft, 106 points.
+    pub(crate) fn number(&self, w: &World, p: &Pick) -> f64 {
+        let teams = franchise::active_teams_in(w, w.year).len().max(1);
+        if p.comp {
+            return (p.round as usize * teams + comp_place(w, p.year, p.round, p.orig)) as f64;
+        }
+        ((p.round - 1) as usize * teams) as f64 + self.place(w, p.year, p.round, p.orig).slot
+    }
+}
+
+fn place_in(w: &World, year: i32, round: u32, orig: usize, clubs: impl Fn(i32) -> Rc<Vec<(usize, f64, f64)>>) -> Place {
     if let Some(k) = ordered(w, year, round, orig) {
         return Place::at(k);
     }
@@ -73,7 +120,7 @@ pub fn place(w: &World, year: i32, round: u32, orig: usize) -> Place {
     if let Some(p) = after_regular_season(w, year, orig) {
         return Place { slot: p.slot + front, low: p.low + front, high: p.high + front, set: p.set };
     }
-    let clubs = outlook(w, year);
+    let clubs = clubs(year);
     let Some(&(_, x, s)) = clubs.iter().find(|c| c.0 == orig) else {
         return Place::between(1.0, clubs.len().max(1) as f64);
     };
@@ -165,19 +212,9 @@ fn outlook(w: &World, year: i32) -> Vec<(usize, f64, f64)> {
         .collect()
 }
 
-/// A pick's number in its draft as trades price it: every club one pick in
-/// each round before, then its expected place in its own. A compensatory pick
-/// stands at the end of its round, behind every club's own.
-///
-/// Before, one was priced at its club's place in the next round: a
-/// third-round one of the best club's at 52 points and of the worst club's at
-/// 130, where each is about the 100th pick of the draft, 106 points.
+/// A pick's number in its draft as trades price it (`Places::number`).
 pub(crate) fn number(w: &World, p: &Pick) -> f64 {
-    let teams = franchise::active_teams_in(w, w.year).len().max(1);
-    if p.comp {
-        return (p.round as usize * teams + comp_place(w, p.year, p.round, p.orig)) as f64;
-    }
-    ((p.round - 1) as usize * teams) as f64 + place(w, p.year, p.round, p.orig).slot
+    Places::default().number(w, p)
 }
 
 /// How many picks come before a round of a draft: every club's in each round

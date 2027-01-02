@@ -372,7 +372,7 @@ pub(super) fn other_club(w: &World, o: usize, v: &mut Vec<String>) {
     // What he'd give: his own price for the man, never more than it takes to
     // beat the next club.
     let give = |i: usize| {
-        let own = trades::price(w, o, i);
+        let own = trades::player_price(w, o, i);
         trades::fetches(w, t, t, i).map_or(own, |x| x.min(own))
     };
     let l: Vec<String> = his

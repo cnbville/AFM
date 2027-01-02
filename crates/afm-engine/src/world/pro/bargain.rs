@@ -381,14 +381,12 @@ fn few_after(
     // A pick, its points to the buyer and to the seller, and on the chart.
     type Read = (Pick, f64, f64, f64);
     let first = lim.draft_only.unwrap_or_else(|| deals::first_draft(w));
+    let reader = deals::PickReader::new(w);
     let read = |t: usize| -> Vec<Read> {
         deals::picks_of(w, t)
             .into_iter()
             .filter(|p| lim.draft_only.is_none_or(|y| p.year == y) && deals::puts_up(w, p, aim))
-            .map(|p| {
-                let to = |t: usize| deals::pick_points(w, t, &p);
-                (p, to(buyer), to(seller), super::trades::league_pick(w, &p))
-            })
+            .map(|p| (p, reader.points(buyer, &p), reader.points(seller, &p), reader.league(&p)))
             .collect()
     };
     let (another, bother, main) =
@@ -509,11 +507,12 @@ fn pile(w: &World, (buyer, seller): (usize, usize), value: f64, lim: &Limits, af
     if value < tune("PILE", PILE) {
         return None;
     }
+    let reader = deals::PickReader::new(w);
     // A pick, what it costs the club and where it stands on the chart.
     let mut avail: Vec<(Pick, f64, f64)> = deals::picks_of(w, buyer)
         .into_iter()
         .filter(|p| lim.draft_only.is_none_or(|y| p.year == y) && deals::puts_up(w, p, value))
-        .map(|p| (p, deals::pick_points(w, buyer, &p), super::trades::league_pick(w, &p)))
+        .map(|p| (p, reader.points(buyer, &p), reader.league(&p)))
         .filter(|x| x.1 > 0.0)
         .collect();
     avail.sort_by(|a, b| b.2.same_cmp(&a.2));
@@ -529,7 +528,7 @@ fn pile(w: &World, (buyer, seller): (usize, usize), value: f64, lim: &Limits, af
         // The biggest comes first, so of one draft's the first is its biggest.
         let Some(k) = alike.min_by_key(|(_, x)| x.0.year).map(|x| x.0) else { break };
         let (p, v, _) = avail.remove(k);
-        let theirs = deals::pick_points(w, seller, &p);
+        let theirs = reader.points(seller, &p);
         paid.cost += v;
         paid.worth += theirs;
         paid.picks.push(p);
@@ -678,7 +677,8 @@ fn moves_up(w: &World, t: usize, i: usize, (p, c): (Pick, Condition)) -> f64 {
 
 /// What a package's picks come to for club `t`, its condition with them.
 fn picks_in(w: &World, t: usize, i: usize, pk: &Package) -> f64 {
-    let pts = |p: &Pick| deals::pick_points(w, t, p);
+    let reader = deals::PickReader::new(w);
+    let pts = |p: &Pick| reader.points(t, p);
     pk.picks.iter().map(pts).sum::<f64>() - pk.change.as_ref().map_or(0.0, pts)
         + pk.cond.map_or(0.0, |c| moves_up(w, t, i, c))
 }
@@ -743,7 +743,8 @@ pub fn raise(w: &World, clubs: (usize, usize), i: usize, was: &Package, r: Raise
     let most = r.top.min(1.08 * r.to.max(r.over));
     let least = worth + super::trades::LATE_PICK.max(STEP * worth);
     let fits = |x: &(f64, f64)| x.0 >= over && x.0 <= most && x.1 >= least;
-    let pts = |p: &Pick| (deals::pick_points(w, buyer, p), deals::pick_points(w, seller, p));
+    let reader = deals::PickReader::new(w);
+    let pts = |p: &Pick| (reader.points(buyer, p), reader.points(seller, p));
     // The picks he named, those he can give.
     let gives = r.named.iter().filter(|p| deals::puts_up(w, p, r.to));
     let named: Vec<(Pick, (f64, f64))> = gives.take(NAMED).map(|p| (*p, pts(p))).collect();

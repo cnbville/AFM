@@ -211,13 +211,47 @@ pub(crate) fn owns(w: &World, t: usize, p: &Pick) -> bool {
 /// it would fetch is your own call, and your staff's points stay the same
 /// whatever you hold.
 pub fn pick_points(w: &World, t: usize, p: &Pick) -> f64 {
-    let price = trades::pick_value(w, t, p);
-    if w.seat_club(t) {
-        return price;
+    PickReader::new(w).points(t, p)
+}
+
+/// Picks priced one after another on one day: where a draft's picks are
+/// expected to fall, and how many of them a club holds, are worked out once.
+pub(crate) struct PickReader<'a> {
+    w: &'a World,
+    places: pro::pick_place::Places,
+    held: std::cell::RefCell<Vec<((usize, i32), usize)>>,
+}
+
+impl<'a> PickReader<'a> {
+    pub(crate) fn new(w: &'a World) -> Self {
+        PickReader { w, places: Default::default(), held: Default::default() }
     }
-    // One it doesn't hold would be one more.
-    let held = trades::picks_held(w, t, p.year) + usize::from(!owns(w, t, p));
-    price * trades::spare(held, crate::world::franchise::draft_rounds(p.year))
+
+    /// What a pick is worth to club `t` (`pick_points`).
+    pub(crate) fn points(&self, t: usize, p: &Pick) -> f64 {
+        let price = trades::value_at(self.w, t, p.year, self.places.number(self.w, p));
+        if self.w.seat_club(t) {
+            return price;
+        }
+        // One it doesn't hold would be one more.
+        let held = self.held(t, p.year) + usize::from(!owns(self.w, t, p));
+        price * trades::spare(held, crate::world::franchise::draft_rounds(p.year))
+    }
+
+    /// What the whole league makes of it (`trades::league_pick`).
+    pub(crate) fn league(&self, p: &Pick) -> f64 {
+        trades::league_at(self.w, p.year, self.places.number(self.w, p))
+    }
+
+    fn held(&self, t: usize, year: i32) -> usize {
+        let mut known = self.held.borrow_mut();
+        if let Some(x) = known.iter().find(|x| x.0 == (t, year)) {
+            return x.1;
+        }
+        let n = trades::picks_held(self.w, t, year);
+        known.push(((t, year), n));
+        n
+    }
 }
 
 /// A star's price, in picks.
@@ -295,7 +329,8 @@ pub(crate) fn sides(
     at: &std::collections::HashMap<u32, usize>,
 ) -> (f64, f64) {
     let (gone, here) = (men_of(out, at), men_of(inn, at));
-    let picks = |s: &Side| s.picks.iter().map(|p| pick_points(w, t, p)).sum::<f64>();
+    let read = PickReader::new(w);
+    let picks = |s: &Side| s.picks.iter().map(|p| read.points(t, p)).sum::<f64>();
     (price::leaves(w, t, &gone).iter().sum::<f64>() + picks(out), price::comes(w, t, &gone, &here) + picks(inn))
 }
 
@@ -617,7 +652,8 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
     check(w, me, p, &at)?;
     let o = p.other;
     let (asked, sent) = (men_of(&p.get, &at), men_of(&p.give, &at));
-    let value = |x: &Pick| pick_points(w, o, x);
+    let read = PickReader::new(w);
+    let value = |x: &Pick| read.points(o, x);
     let mut gets = price::comes(w, o, &asked, &sent) + p.give.picks.iter().map(value).sum::<f64>();
     // A conditional pick is worth what it's likely to become.
     if let Some((pk, cond, pid)) = p.conditional
@@ -667,19 +703,16 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
     }
     // Short: the cheapest of your picks (to you) that closes the gap.
     let short = need - (gets - gives);
-    let mine: Vec<Pick> = picks_of(w, me).into_iter().filter(|x| !p.give.picks.contains(x)).collect();
+    let left = picks_of(w, me).into_iter().filter(|x| !p.give.picks.contains(x));
+    let mine: Vec<(Pick, f64, f64)> = left.map(|x| (x, value(&x), read.points(me, &x))).collect();
     let mut best: Option<(Vec<Pick>, f64)> = None;
-    for a in 0..mine.len() {
-        let va = value(&mine[a]);
-        let ca = pick_points(w, me, &mine[a]);
-        if va >= short && best.as_ref().is_none_or(|b| ca < b.1) {
-            best = Some((vec![mine[a]], ca));
+    for (k, &(a, va, ca)) in mine.iter().enumerate() {
+        if va >= short && best.as_ref().is_none_or(|x| ca < x.1) {
+            best = Some((vec![a], ca));
         }
-        for b in a + 1..mine.len() {
-            let vb = va + value(&mine[b]);
-            let cb = ca + pick_points(w, me, &mine[b]);
-            if vb >= short && best.as_ref().is_none_or(|x| cb < x.1) {
-                best = Some((vec![mine[a], mine[b]], cb));
+        for &(b, vb, cb) in &mine[k + 1..] {
+            if va + vb >= short && best.as_ref().is_none_or(|x| ca + cb < x.1) {
+                best = Some((vec![a, b], ca + cb));
             }
         }
     }
@@ -728,7 +761,8 @@ fn within(w: &World, (o, me): (usize, usize), p: &Proposal, lost: f64, gets: f64
         return None;
     }
     let up = p.get.picks.iter().filter(|x| puts_up(w, x, gets));
-    let mut all: Vec<(Pick, f64, f64)> = up.map(|x| (*x, pick_points(w, o, x), pick_points(w, me, x))).collect();
+    let read = PickReader::new(w);
+    let mut all: Vec<(Pick, f64, f64)> = up.map(|x| (*x, read.points(o, x), read.points(me, x))).collect();
     // Of a longer list than this its best picks count.
     all.sort_by(|a, b| b.1.same_cmp(&a.1));
     all.truncate(12);

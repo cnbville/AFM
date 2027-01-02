@@ -1627,8 +1627,8 @@ pub fn dumps(w: &World, id: u32) -> Result<(f64, Vec<Dump>), String> {
 
 /// Your cheapest picks that are worth `need` to them.
 fn cheapest(w: &World, me: usize, t: usize, mine: &[Pick], need: f64) -> Option<(Vec<Pick>, f64)> {
-    let mut v: Vec<(Pick, f64, f64)> =
-        mine.iter().map(|p| (*p, deals::pick_points(w, t, p), deals::pick_points(w, me, p))).collect();
+    let read = deals::PickReader::new(w);
+    let mut v: Vec<(Pick, f64, f64)> = mine.iter().map(|p| (*p, read.points(t, p), read.points(me, p))).collect();
     let single = v.iter().filter(|x| x.1 >= need).min_by(|a, b| a.2.same_cmp(&b.2)).map(|x| (vec![x.0], x.2));
     v.sort_by(|a, b| b.1.same_cmp(&a.1));
     let mut pair: Option<(Vec<Pick>, f64)> = None;

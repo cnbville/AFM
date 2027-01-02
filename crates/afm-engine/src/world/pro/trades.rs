@@ -266,9 +266,14 @@ pub(crate) fn chart_at(table: &[(f64, f64)], pick: f64) -> f64 {
 /// (`rounds_a_draft`). How many picks the club has left in that draft comes
 /// on top (`deals::pick_points`).
 pub(crate) fn pick_value(w: &World, t: usize, p: &crate::world::front_office::deals::Pick) -> f64 {
+    value_at(w, t, p.year, super::pick_place::number(w, p))
+}
+
+/// The same for a pick of draft `year` whose number is known.
+pub(crate) fn value_at(w: &World, t: usize, year: i32, number: f64) -> f64 {
     let teams = super::super::franchise::active_teams_in(w, w.year).len().max(1) as f64;
-    let ahead = drafts_past_next(w, p.year) * rounds_a_draft(&w.clubs[t].office);
-    slot_value(w, t, super::pick_place::number(w, p) + ahead * teams)
+    let ahead = drafts_past_next(w, year) * rounds_a_draft(&w.clubs[t].office);
+    slot_value(w, t, number + ahead * teams)
 }
 
 /// How many drafts past the next one a draft is.
@@ -339,8 +344,13 @@ pub(crate) fn picks_held(w: &World, t: usize, year: i32) -> usize {
 /// the classic chart, a round later for each draft past the next
 /// (`rounds_a_draft` at a club in between).
 pub fn league_pick(w: &World, p: &crate::world::front_office::deals::Pick) -> f64 {
+    league_at(w, p.year, super::pick_place::number(w, p))
+}
+
+/// The same for a pick of draft `year` whose number is known.
+pub(crate) fn league_at(w: &World, year: i32, number: f64) -> f64 {
     let teams = super::super::franchise::active_teams_in(w, w.year).len().max(1) as f64;
-    chart(true, super::pick_place::number(w, p) + drafts_past_next(w, p.year) * teams)
+    chart(true, number + drafts_past_next(w, year) * teams)
 }
 
 /// How many rounds later a GM prices a pick for each draft past the next
