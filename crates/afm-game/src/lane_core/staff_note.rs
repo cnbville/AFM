@@ -1,8 +1,8 @@
-//! One staff note a day in your calm first month (`folk::calm`): what your
-//! people took off your desk since the last one, in a few lines, with the
-//! letters that ask nothing of you behind it. A letter that waits on you,
-//! one from your boss and the month's huge moments keep their own row.
-//! With the switch on Full, and after the month, every letter does.
+//! One staff note a day on Calm (`folk::calm`): what your people took off
+//! your desk since the last one, in a few lines, with the letters that ask
+//! nothing of you behind it. A letter that waits on you, one from your boss
+//! and the huge moments keep their own row. With the switch on Full every
+//! letter does.
 
 use afm_engine::calendar::date_text;
 use afm_engine::world::World;
@@ -30,7 +30,7 @@ fn note_id(w: &World) -> u64 {
 /// Folds what arrived since the last stop behind today's note, and writes
 /// or grows the note. The desk calls it after it files the mail.
 pub(super) fn fold(w: &mut World) {
-    if !calm::month(w) {
+    if !calm::on(w) {
         return;
     }
     let Some(me) = views::mine(w) else { return };

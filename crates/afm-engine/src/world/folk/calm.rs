@@ -1,26 +1,33 @@
-//! The calm first month (delegation step 1; the counts, the owners and what
-//! is proposed: `docs/design/calm-month.md`). A new college head coach was
-//! stopped 55 times in his first two weeks at Arkansas (summer) and 67
-//! times in January, because every man who thought of leaving had a meeting
-//! of his own and everyone in town wanted the head coach. A real one meets
-//! his coordinators, his captains, his team and the men he can lose; his
+//! Whose each talk is, all year (delegation steps 1 and 3; the counts, the
+//! owners and what is proposed: `docs/design/calm-month.md`,
+//! `docs/design/delegation.md`). A new college head coach was stopped 55
+//! times in his first two weeks at Arkansas (summer) and 67 times in
+//! January, because every man who thought of leaving had a meeting of his
+//! own and everyone in town wanted the head coach. A real one meets his
+//! coordinators, his captains, his team and the men he can lose; his
 //! people take the rest and tell him.
 //!
 //! [`Pace`] is your choice at the start of a career and any day after it in
-//! Settings. Calm (the default) changes your first [`MONTH`] days in a
-//! college head job, by one rule read in one place ([`owner`]):
+//! Settings. Calm (the default) sorts every meeting and call in a college
+//! head job by one rule read in one place ([`owner`]), every day of the
+//! year ([`on`]):
 //!
 //! - what only you can do stays yours and stops the day as it always did;
 //! - the men who may leave are one page ([`page`]), and you pick the ones
 //!   you see yourself; the rest talk with their position coaches;
 //! - everything else is your staff's (`Scene::with_staff`): held on its own
 //!   day by the man whose work it is, told to you in one note a day
-//!   ([`settled`], the game crate's `lane_core/staff_note.rs`);
-//! - nobody holds it against you that you haven't got to him yet
-//!   ([`waits`]). What you do say still counts, both ways.
+//!   ([`settled`], the game crate's `lane_core/staff_note.rs`). It climbs
+//!   to you when it has grown past him: the man may leave ([`may_leave`]),
+//!   you gave him your own word, he would miss games, a recruit is about to
+//!   decide, the story is about you;
+//! - in your first [`MONTH`] days in a job nobody holds it against you that
+//!   you haven't got to him yet ([`waits`]). What you do say still counts,
+//!   both ways. After it, a talk your staff had is worth what the man who
+//!   had it makes of it (`talk_worth`).
 //!
-//! Full plays the month as it was before the switch. Neither reads or moves
-//! anything about how good a talk is.
+//! Full brings every meeting to you, as before the switch. Neither reads or
+//! moves anything about how good a talk is.
 
 use crate::calendar::{Date, date_text};
 use crate::world::World;
@@ -33,7 +40,7 @@ use super::scene::{self, Kind, Scene};
 use super::talks::{self, Subject};
 use super::{Team, takeover};
 
-/// How your first month in a new college job plays.
+/// Who the small talks come to in a college head job.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Pace {
     /// Your people take what is theirs and tell you once a day.
@@ -74,6 +81,10 @@ const KEPT_DAYS: i32 = 40;
 pub struct Calm {
     /// What your staff took off your desk, oldest first.
     pub settled: Vec<Settled>,
+    /// What your position coaches told you about their rooms this fall.
+    pub drift: super::drift::Drift,
+    /// The recruits your staff told you to call yourself, and the day.
+    pub told: Vec<(u32, Date)>,
 }
 
 /// One thing your staff took off your desk.
@@ -88,7 +99,7 @@ pub struct Settled {
     pub told: Option<Date>,
 }
 
-/// Whose a meeting is in the calm month.
+/// Whose a meeting is on Calm.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Owner {
     You,
@@ -103,7 +114,14 @@ pub fn pace(w: &World) -> Pace {
     w.career.as_ref().map_or(Pace::Calm, |c| c.pace)
 }
 
-/// Whether today is in the calm first month of your college head job.
+/// Whether your staff takes what is theirs: the switch is on Calm and you
+/// hold a college head job, any day of the year.
+pub fn on(w: &World) -> bool {
+    pace(w) == Pace::Calm && last_day(w).is_some()
+}
+
+/// Whether today is in the first month of it, when nobody holds your
+/// absence against you.
 pub fn month(w: &World) -> bool {
     pace(w) == Pace::Calm && last_day(w).is_some_and(|d| w.today <= d)
 }
@@ -133,21 +151,80 @@ pub(crate) fn waiting_cost(w: &World, cost: f32) -> f32 {
     if waits(w) { 0.0 } else { cost }
 }
 
+/// Whether player `id` of yours may leave, as your staff knows it: he asked
+/// to see you about it, the talk is out, his coach warned you this fall
+/// (`drift`), or your staff's read has him among the likeliest to go. What
+/// he or his family comes with then reaches you.
+pub fn may_leave(w: &World, id: u32) -> bool {
+    talks::asked_to_leave(w, id)
+        || super::drift::warned(w, id).is_some()
+        || super::person(w, id)
+            .is_some_and(|i| w.people[i].cal.whispered || crate::world::stay_seen::Seer::new(w).thinks_portal(w, i))
+}
+
+/// Whether the man over his room can have this talk with him: there is one,
+/// the player isn't a captain (those are yours) or about to leave, and you
+/// gave him no word of your own that is still open.
+fn his_coachs(w: &World, id: u32) -> bool {
+    let Some(i) = super::person(w, id) else { return false };
+    let promised = w.folk.promises.iter().any(|p| p.kept.is_none() && p.to == talks::PromiseTo::Player(id));
+    let captain = Team::seat(w).is_some_and(|t| super::captain::is_captain(w, t, i));
+    super::talk_worth::coach_of(w, i).is_some() && !promised && !captain && !may_leave(w, id)
+}
+
 /// Whose `s` is, by what it is (the owner table in the design).
 pub(crate) fn owner(w: &World, s: &Scene) -> Owner {
+    use Subject as Sub;
     match s.kind {
         // He may leave: never lost, never one meeting a man.
         Kind::OneOnOne if is_leaver(s) => Owner::Page,
+        // He wants a word about his snaps, his play or the team: his
+        // position coach's.
+        Kind::OneOnOne
+            if s.his_ask
+                && matches!(
+                    talks::Topic::of(s.b).subject(),
+                    Sub::Role | Sub::Usage | Sub::Behavior | Sub::Team | Sub::Friend
+                )
+                && his_coachs(w, s.a as u32) =>
+        {
+            Owner::Staff
+        }
         // A family that calls about their son's place has his position
-        // coach; one you called back is your call.
-        Kind::ParentCall if !matches!(s.c, talks::PARENT_CALL_BACK | talks::PARENT_PAY_BACK) => Owner::Staff,
+        // coach, unless he may leave over it; one you called back is your
+        // call.
+        Kind::ParentCall
+            if !matches!(s.c, talks::PARENT_CALL_BACK | talks::PARENT_PAY_BACK)
+                && super::person(w, s.a as u32).is_some_and(|i| super::talk_worth::coach_of(w, i).is_some())
+                && !may_leave(w, s.a as u32) =>
+        {
+            Owner::Staff
+        }
+        // A broken team rule your book answers with a talk or running is
+        // ruled by the book; yours once it costs him a snap.
+        Kind::Discipline if super::rules::by_the_book(w, s) => Owner::Staff,
+        // Where a recruit or a transfer lands is the communications
+        // office's question; a story about you, or that waits on you, is
+        // yours.
+        Kind::Story if crate::world::storylines::moves::looking_on(w, s) => Owner::Staff,
+        // A kid you recruited who picks another school tells the coach who
+        // recruited him. One who picks you, or leaves you, tells you.
+        Kind::Ground if crate::world::ground::scenes::campus::goes_elsewhere(w, s) => Owner::Staff,
         _ if !s.stops => Owner::You,
         // The welcome's files and rounds.
         Kind::HireReaction | Kind::Trainer | Kind::Academic | Kind::Tour | Kind::Plan | Kind::Media => Owner::Staff,
         Kind::Recruiting => Owner::Staff,
         // The program's biggest donor sits down with you; the others start
-        // with your office.
-        Kind::Booster if s.team == Team::seat(w) && s.a < 100 && biggest_donor(w) != Some(s.a) => Owner::Staff,
+        // with your office. A donor who broke the word you gave him a pass
+        // on is yours.
+        Kind::Booster
+            if s.team == Team::seat(w)
+                && s.a < 100
+                && s.b != super::backers::PASS_TEST
+                && biggest_donor(w) != Some(s.a) =>
+        {
+            Owner::Staff
+        }
         // An interim's first day is his staff's and his players': the school
         // reads a statement, and the coordinators have their rooms.
         Kind::PressIntro if interim(w) => Owner::Staff,
@@ -175,11 +252,11 @@ fn biggest_donor(w: &World) -> Option<u64> {
     (0..cast::slots(w, team, Role::Booster).min(5)).max_by_key(|&k| (give(k), std::cmp::Reverse(k))).map(|k| k as u64)
 }
 
-/// A new meeting of yours as the calm month files it, before it is on the
+/// A new meeting of yours as the switch files it, before it is on the
 /// calendar: your staff's and the page's don't stop the day and write no
 /// letter. Whether it still writes one.
 pub(crate) fn file(w: &World, s: &mut Scene, letter: bool) -> bool {
-    if !month(w) || s.opened || s.done || s.with_staff {
+    if !on(w) || s.opened || s.done || s.with_staff {
         return letter && !s.with_staff;
     }
     match owner(w, s) {
@@ -213,7 +290,7 @@ pub(crate) fn yours(w: &mut World, id: u32) {
 pub fn set(w: &mut World, to: Pace) {
     let Some(c) = w.career.as_mut() else { return };
     c.pace = to;
-    if month(w) {
+    if on(w) {
         let ahead: Vec<u32> = w
             .folk
             .scenes
@@ -278,14 +355,14 @@ pub(crate) fn held(w: &mut World, s: &Scene) {
             let day = crate::world::recruiting::intent_days(w, s.a as u32)
                 .map(|x| format!(" He decides on {}.", date_text(x.1)))
                 .unwrap_or_default();
-            let by = super::person(w, s.a as u32)
-                .and_then(|i| talks::position_coach_now(w, i))
-                .map_or(up, |c| super::coach_link(w, c));
-            if s.b == Subject::Future as u64 {
-                format!("{by} had {him}'s {}.{day}", link("talk about leaving"))
-            } else {
-                format!("{by} had {him}'s {}.", link("talk about his snaps"))
-            }
+            let by = super::talk_worth::holds(w, s).map_or(up, |c| super::coach_link(w, c));
+            let about = match talks::Topic::of(s.b).subject() {
+                Subject::Future => "talk about leaving",
+                Subject::Role => "talk about his snaps",
+                Subject::Usage => "talk about how he's used",
+                _ => "talk",
+            };
+            format!("{by} had {him}'s {}.{}", link(about), if about == "talk about leaving" { &day } else { "" })
         }
         Kind::Booster => {
             let name = title.strip_prefix("Meeting ").unwrap_or(&title).to_string();
@@ -308,6 +385,22 @@ pub(crate) fn held(w: &mut World, s: &Scene) {
         Kind::Tour => format!("{up} has the {} for you.", link("notes on the building and the town")),
         Kind::Plan => format!("{up} set {}.", link("the first weeks' plan")),
         Kind::Media => format!("{up} met {} for you.", link("the beat reporters")),
+        Kind::Discipline => {
+            let him = super::person(w, s.a as u32).map_or_else(|| title.clone(), |i| super::player_link(w, i));
+            let what = s.outcome.first().cloned().unwrap_or_default();
+            format!("{him} {}. {what}", link("broke a team rule"))
+        }
+        Kind::Story => format!("{up} answered the writers on {}.", link(&format!("\u{201c}{title}\u{201d}"))),
+        Kind::Ground => {
+            let him = super::person(w, s.a as u32).map_or_else(|| title.clone(), |i| super::player_link(w, i));
+            let to = w.programs.get(s.c as usize).map_or("another school", |_| w.program_name(s.c as usize));
+            format!("{him} {}: he commits to {to} tonight. Your staff took the call.", link("called"))
+        }
+        Kind::PortalCall => {
+            let him = super::person(w, s.a as u32).map_or_else(|| title.clone(), |i| super::player_link(w, i));
+            let first = s.team.map(|t| crate::text::upper_first(&takeover::staff_hand(w, t, Kind::SigneeRelease)));
+            format!("{} made the {} to {him}, and {who} followed it up.", first.unwrap_or(up), link("first call"))
+        }
         _ => format!("{up} took {}.", link(&crate::text::lower_first(&title))),
     };
     let date = s.date;
@@ -336,15 +429,32 @@ pub fn writer(w: &World) -> (String, String) {
 // ---------------------------------------------------------------------------
 // People who come to you about something your staff can answer.
 
-/// Whether your staff answers this ask in the calm month: his snaps (his
-/// position coach), his family about his playing time (the same man), a
-/// recruit with a rival's offer whose decision isn't near (the coach who
-/// recruits him), money (your front office).
+/// Whether your staff answers this ask: his snaps (his position coach) and
+/// his family about his playing time (the same man) unless it has grown
+/// past him (`his_coachs`, `talk_worth::wants_you`), a recruit with a
+/// rival's offer whose decision isn't near (the coach who recruits him).
+///
+/// Money is never your staff's to settle: your people take the call from
+/// his agent or family, and what it asks goes past the number on your desk,
+/// which is the only limit you have set until you can give one
+/// (`docs/design/delegation.md`, step 4). In your first month it keeps
+/// until you have been through the roster.
 pub(crate) fn takes(w: &World, a: &Approach) -> bool {
-    month(w) && !a.urgent && matches!(a.why, Come::Snaps | Come::ParentTime | Come::RivalOffer | Come::Pay)
+    on(w)
+        && !a.urgent
+        && match a.why {
+            Come::Snaps => his_coachs(w, a.about) && !super::talk_worth::wants_you(w, a),
+            Come::ParentTime => {
+                super::person(w, a.about).is_some_and(|i| super::talk_worth::coach_of(w, i).is_some())
+                    && !may_leave(w, a.about)
+            }
+            Come::RivalOffer => true,
+            Come::Pay => month(w),
+            _ => false,
+        }
 }
 
-/// Your staff answers an ask that isn't urgent: the meeting it takes, on
+/// Your staff answers an ask that is theirs: the meeting it takes, on
 /// the calendar for today, or 0 when a word was enough (money waits until
 /// you have been through the roster). None: it stays yours.
 pub(crate) fn answers(w: &mut World, a: &Approach) -> Option<u32> {
@@ -422,6 +532,8 @@ pub struct Man {
     pub why: String,
     /// Your staff would have you see him yourself.
     pub see: bool,
+    /// What his coach had told you about him this fall (`drift::told`).
+    pub told: Option<String>,
 }
 
 /// The open page takes the men who asked today; without one, today gets
@@ -460,6 +572,7 @@ pub fn men(w: &World, s: &Scene) -> Vec<Man> {
             yours: !talk.with_staff,
             why: String::new(),
             see: false,
+            told: super::drift::told(w, id),
         });
     }
     if s.c == WELCOME
@@ -468,7 +581,7 @@ pub fn men(w: &World, s: &Scene) -> Vec<Man> {
         for (i, _, why) in takeover::risk_list(w, team) {
             let id = w.people[i].player.id;
             if !v.iter().any(|m| m.id == id) {
-                v.push(Man { id, asked: None, yours: false, why, see: false });
+                v.push(Man { id, asked: None, yours: false, why, see: false, told: None });
             }
         }
     }

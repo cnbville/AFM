@@ -54,4 +54,4 @@ Full counts what main counted before the switch (79 and 61, the first on the day
 
 ## Where it lives
 
-`crates/afm-engine/src/world/folk/calm.rs` (the switch, the owners, the page, the note's lines), read by `scene.rs`, `talks.rs`, `takeover.rs`, `handoff.rs`, `persona/coming.rs`, `portal_day.rs` and `recruiting.rs`; `crates/afm-game/src/lane_core/calm.rs` and `staff_note.rs`; `app/ui/screens/calm.js`. How it works: `docs/reference/how-it-works/people.md`, "The calm first month". Counted with `first_days_check`.
+`crates/afm-engine/src/world/folk/calm.rs` (the switch, the owners, the page, the note's lines), read by `scene.rs`, `talks.rs`, `takeover.rs`, `handoff.rs`, `persona/coming.rs`, `portal_day.rs` and `recruiting.rs`; `crates/afm-game/src/lane_core/calm.rs` and `staff_note.rs`; `app/ui/screens/calm.js`. How it works: `docs/reference/how-it-works/people.md`, "Whose talk it is, all year". Counted with `first_days_check`.

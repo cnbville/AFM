@@ -1542,7 +1542,7 @@ pub struct Career {
     /// Chosen at the start of this career. Earlier saves keep legacy growth.
     #[serde(default)]
     pub open_development: bool,
-    /// How your first month in a new college job plays (`folk::calm`),
+    /// Who the small talks come to in a college head job (`folk::calm`),
     /// changeable any day in Settings.
     #[serde(default)]
     pub pace: super::folk::calm::Pace,

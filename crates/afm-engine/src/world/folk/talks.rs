@@ -3369,6 +3369,12 @@ pub(crate) fn sure_words(q: f32) -> &'static str {
 /// coaches as people (an NFL club's and a school's are not).
 pub(crate) fn position_coach_now(w: &World, i: usize) -> Option<usize> {
     let Team::College(j) = Team::seat(w)? else { return None };
+    coach_over(w, j, i)
+}
+
+/// The man over player `i`'s room on program `j`'s staff today
+/// ([`position_coach_now`], for any program).
+pub(crate) fn coach_over(w: &World, j: usize, i: usize) -> Option<usize> {
     let prog = w.programs.get(j)?;
     let group = crate::world::coach::Group::of(w.people.get(i)?.player.position);
     let you = w.career.as_ref().map(|c| c.coach);
@@ -5975,7 +5981,7 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
             if let Some(i) = super::person(w, id) {
                 // The man at his position coach's seat today has it, or the
                 // man covering an empty seat.
-                let c = talk_worth::coach_of(w, i);
+                let c = talk_worth::holds(w, s);
                 by = cover_words(covering(w, c)).1;
                 // What it is worth is the coach's: how good he is with
                 // people and how close the two are (`talk_worth`).
@@ -6074,7 +6080,7 @@ pub(crate) fn hand_one(w: &World, s: &Scene) -> Option<HandOne> {
     }
     let id = s.a as u32;
     let i = super::person(w, id)?;
-    let adviser = talk_worth::coach_of(w, i);
+    let adviser = talk_worth::holds(w, s);
     let by = cover_words(covering(w, adviser)).1;
     let rel = adviser.and_then(|c| crate::world::staff_read::coach_read(w, c, "relationships"));
     let share = match (adviser, rel) {
@@ -6342,6 +6348,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
             parent_calls(w, d);
             exit_meetings(w, d);
         }
+        crate::world::clock::timed("drifting men", || super::drift::monday(w, d));
         crate::world::clock::timed("ai talks", || ai_talks(w, d));
     }
 }

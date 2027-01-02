@@ -832,6 +832,15 @@ pub(super) fn announcements(w: &mut World, prog: usize, d: Date) {
     }
 }
 
+/// Whether this is a kid you recruited telling you he picks another school,
+/// one who never gave you his word.
+pub(crate) fn goes_elsewhere(w: &World, s: &Scene) -> bool {
+    s.kind == crate::world::folk::scene::Kind::Ground
+        && s.b == Kind::Announcement.code()
+        && s.f[0] <= 0.5
+        && week::seat_program(w).is_some_and(|p| s.c != p as i64)
+}
+
 /// Whether recruit `id` called you on the morning of day `d` with the
 /// commitment he posts that night.
 pub fn called_ahead(w: &World, id: u32, d: Date) -> bool {

@@ -694,8 +694,11 @@ fn draft_slots(w: &World, prog: usize, monday: Date) -> Vec<Slot> {
     let first = super::super::first_winter(w);
     let mut left = YOURS.1;
     for (_, s) in &mut v {
-        let delegated =
-            first.is_some_and(|opens| s.date < opens) && !matches!(s.kind, SlotKind::Donor | SlotKind::DonorRoom);
+        let delegated = match s.kind {
+            SlotKind::Donor => crate::world::capital::week::offices(w, prog, s),
+            SlotKind::DonorRoom => false,
+            _ => first.is_some_and(|opens| s.date < opens),
+        };
         s.yours = !delegated && left > 0;
         if s.yours {
             left -= 1;

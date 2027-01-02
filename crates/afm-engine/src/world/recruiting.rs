@@ -11533,7 +11533,7 @@ fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
     let last_hour = super::portal_day::HOURS[super::portal_day::HOURS.len() - 1];
     let too_late = asked_at.date > today || (asked_at.date == today && asked_at.minute > last_hour);
     let first = today.add((!hours && too_late) as i32);
-    let calm = super::folk::calm::month(w);
+    let calm = super::folk::calm::on(w);
     let mut booked_now: Vec<(usize, u32, Date)> = Vec::new();
     for (k, (i, entered_on, decide_in, why, bar)) in list.into_iter().enumerate() {
         let id = w.people[i].player.id;
@@ -11556,7 +11556,7 @@ fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
                     k / ASKS_A_DAY_AFTER
                 };
                 let d = first.add(day as i32);
-                // In your calm first month nobody has your hours before you
+                // On Calm nobody has your hours before you
                 // have picked him (`folk::calm`): the day is his all the same.
                 let hour = (hours && !calm && k < super::portal_day::HOURS.len()).then(|| super::portal_day::HOURS[k]);
                 booked_now.push((i, super::folk::talks::portal_ask(w, i, d, hour), d));
@@ -11566,7 +11566,7 @@ fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
         let enters = entered_on.max(talk.add(1));
         w.portal_intents.push(Intent { id, program, talk, enters, decide_in, why, bar, entered: entered_on });
     }
-    // In the calm month the page of the men who may leave tells you.
+    // On Calm the page of the men who may leave tells you.
     if !calm {
         super::folk::letters::for_leavers(w, &booked_now);
     }

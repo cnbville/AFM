@@ -430,9 +430,38 @@ pub(crate) fn dawn(w: &mut World, d: Date) {
         let line = scenes::office_line(w, s);
         w.ground.scenes.made.push((s.date, s.minute, s.kind.key().to_string(), 0));
         set_line(w, s, &line);
+        if offices(w, prog, s) {
+            crate::world::folk::calm::settled(w, d, 0, line);
+        }
     }
     let cut = d.add(-14);
     w.capital.booked.retain(|b| b.date >= cut);
+}
+
+/// The donors who sit down with you and not with your office on Calm: the
+/// richest of your program's own, as the office reads them.
+const BIG: usize = 5;
+
+/// Whether the development office takes this lunch or dinner on Calm
+/// (delegation step 3): its own suggestion, not one you booked nor a lead
+/// donor of a drive, with a donor who isn't among your biggest.
+pub(crate) fn offices(w: &World, prog: usize, s: &Slot) -> bool {
+    if s.kind != SlotKind::Donor || rank_of(s) != RANK_DONOR || !crate::world::folk::calm::on(w) {
+        return false;
+    }
+    let Some(id) = s.donor else { return false };
+    let mut all: Vec<(usize, u32)> = w
+        .capital
+        .donors
+        .iter()
+        .filter(|d| d.alive() && d.home == prog as u32)
+        .map(|d| {
+            let r = super::screen::read(w, prog, d, 0);
+            (r.lo + r.hi, d.id)
+        })
+        .collect();
+    all.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    !all.iter().take(BIG).any(|x| x.1 == id)
 }
 
 /// A slot's line.

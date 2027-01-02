@@ -1,4 +1,4 @@
-//! The calm first month on screen (`folk::calm`): the Calm or Full switch,
+//! Whose each talk is, on screen (`folk::calm`): the Calm or Full switch,
 //! the page of the men who may leave and your answer to it.
 
 use afm_engine::calendar::date_text;
@@ -17,6 +17,9 @@ pub(super) fn read(w: &World) -> Value {
         "pace": calm::pace(w).name(),
         // The seats it does anything for today: a college head coach's.
         "college": front_office::program(w).is_some(),
+        // Whether your staff takes what is theirs today, and whether you are
+        // still in the first month, when nobody minds the wait.
+        "staff": calm::on(w),
         "on": calm::month(w),
         "days": calm::MONTH,
         "last": calm::last_day(w).filter(|d| *d >= w.today).map(date_text),
@@ -68,6 +71,7 @@ pub(crate) fn page(w: &World, s: &Scene) -> Option<Value> {
                 "asked": m.asked.map(|(talk, decides)| json!({ "talk": date_text(talk), "decides": date_text(decides) })),
                 "yours": m.yours,
                 "see": m.see,
+                "told": m.told,
             }))
         })
         .collect();

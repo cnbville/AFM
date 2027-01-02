@@ -747,8 +747,7 @@ fn a_three_stars_family_calls_his_recruiter() {
     let coach = crate::world::folk::dialogue::caller(&w, i, mine);
     let you = w.career.as_ref().map(|c| c.coach);
     assert!(coach.is_some() && coach != you, "a position coach recruits him");
-    assert_eq!(reach::recruiter_takes(&w, i, mine, false), coach);
-    assert_eq!(reach::recruiter_takes(&w, i, mine, true), None, "a call that can't wait is yours");
+    assert_eq!(reach::recruiter_takes(&w, i, mine), coach);
     let today = w.today;
     w.people[other].cal.commit = Some((mine, today, false));
     let mut sid = None;
@@ -771,4 +770,46 @@ fn a_three_stars_family_calls_his_recruiter() {
     let memo = memo.expect("a line of the memo");
     assert!(memo.body.iter().any(|l| l.contains("He took the call")), "{:?}", memo.body);
     assert!(reach::family_reason(&w, i, mine).is_none_or(|x| x.0 != Kind::CommitAtSpot), "talked through");
+}
+
+/// On Calm his stars, his word and how well they know you are no reason to
+/// call the head coach (delegation step 3; at Arkansas 43 families rang him
+/// in two July weeks over those). A decision about three weeks away is, and
+/// so is a commit who wavers.
+#[test]
+fn on_calm_a_family_calls_you_when_he_is_about_to_decide_or_wavers() {
+    use crate::world::folk::calm::{self, Pace};
+    let (mut w, mine, kids) = class(400);
+    let (i, _) = weighs_time(&mut w, &kids);
+    w.people[i].stars = 5;
+    let coach = crate::world::folk::dialogue::caller(&w, i, mine);
+    assert!(coach.is_some());
+    assert_eq!(reach::recruiter_takes(&w, i, mine), None, "Full: a five-star's family calls you");
+    w.folk.mine.since = Some(w.today.add(-200));
+    calm::set(&mut w, Pace::Calm);
+    assert_eq!(reach::recruiter_takes(&w, i, mine), coach, "his recruiter's, whatever his stars");
+    let today = w.today;
+    w.people[i].cal.commit = Some((mine, today, false));
+    // Nobody else is after him: his word is firm.
+    w.people[i].cal.offers.retain(|&j| j == mine);
+    assert!(!reach::wavers(&w, i, mine));
+    assert_eq!(reach::recruiter_takes(&w, i, mine), coach, "and a firm commit's");
+    w.ground.race.wavers.push(crate::world::ground::race::Waver {
+        id: w.people[i].player.id,
+        rival: 0,
+        date: today,
+        signs: vec!["an offer".into()],
+        when: Vec::new(),
+        fought: None,
+        line: None,
+    });
+    assert_eq!(reach::recruiter_takes(&w, i, mine), None, "one somebody is working calls you");
+    w.ground.race.wavers.clear();
+    w.people[i].cal.commit = None;
+    let next = recruiting::next_class(&w);
+    w.people[i].class_of = next - 1;
+    w.people[i].cal.late = true;
+    w.people[i].cal.commit_timing = Some(CommitTiming::Late);
+    assert!(reach::near(&w, i));
+    assert_eq!(reach::recruiter_takes(&w, i, mine), None, "and so does one about to decide");
 }

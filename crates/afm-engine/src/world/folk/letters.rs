@@ -432,6 +432,65 @@ pub(crate) fn for_leavers(w: &mut World, booked: &[(usize, u32, Date)]) {
     c.desk.mails.sort_by_key(|m| (m.date, m.minute));
 }
 
+/// A memo from the football office, one of `kind` a day: `loud` 3 keeps
+/// its own row in a calm inbox.
+pub(crate) fn memo(
+    w: &mut World,
+    kind: u64,
+    subject: &str,
+    body: Vec<String>,
+    table: Vec<Vec<String>>,
+    ids: Vec<u32>,
+    loud: u8,
+) {
+    if w.career.is_none() || w.folk.hush {
+        return;
+    }
+    let Some(team) = Team::seat(w) else { return };
+    let (from, role) = person_of(w, team, Role::Ops)
+        .map_or_else(|| ("The football office".to_string(), "Staff".to_string()), |c| (c.name, c.title));
+    let id = crate::world::ground::key(&[kind, w.today.0 as u64]);
+    let at = stamp(w);
+    let to = format!("{}, Head Coach", super::scene::your_name(w));
+    let org = team.name(w);
+    let Some(c) = w.career.as_mut() else { return };
+    if c.desk.has(id) {
+        return;
+    }
+    c.desk.mails.push(Mail {
+        id,
+        date: at.0,
+        minute: at.1,
+        head: Head::Memo,
+        org,
+        org_line: "Department of Athletics".into(),
+        from: from.clone(),
+        role,
+        to,
+        subject: subject.to_string(),
+        body,
+        table,
+        attach: Vec::new(),
+        sign: from,
+        keys: PLAYERS,
+        about: None,
+        answers: Vec::new(),
+        answered: None,
+        answer_by: None,
+        read: false,
+        saved: false,
+        loud,
+        ids,
+        org_team: Some(team_code(team)),
+        why: Vec::new(),
+        count: 1,
+        if_not: String::new(),
+        leads: 0,
+        job: None,
+    });
+    c.desk.mails.sort_by_key(|m| (m.date, m.minute));
+}
+
 /// The moment a letter written in this step is filed, on your local clock:
 /// with the morning's post at the earliest, else as it is written (a man who
 /// asks for you at night doesn't write that morning).

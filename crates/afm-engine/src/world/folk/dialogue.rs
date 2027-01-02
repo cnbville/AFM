@@ -324,7 +324,22 @@ pub(crate) fn transfer_parts(w: &World, i: usize, kind: u8, perf: f64, bar: Opti
 /// Your talk with a transfer is set: a call now, a sit-down at his home or
 /// at the end of his campus visit on its day.
 pub(crate) fn transfer_talk(w: &mut World, id: u32, j: usize, d: Date, at: f32) -> u32 {
-    let Some(i) = super::person(w, id) else { return 0 };
+    let Some(s) = transfer_scene(w, id, j, d, at) else { return 0 };
+    scene::add(w, s)
+}
+
+/// Your staff's first call to a transfer on your list (delegation step 3):
+/// the coach over his room makes your case, as a call you hand on. The
+/// call's scene, done.
+pub(crate) fn staff_transfer_call(w: &mut World, id: u32, j: usize, d: Date) -> Option<u32> {
+    let mut s = transfer_scene(w, id, j, d, ON_PHONE)?;
+    s.with_staff = true;
+    let sid = scene::add_taken(w, s);
+    scene::hand(w, sid).ok().map(|s| s.id)
+}
+
+fn transfer_scene(w: &World, id: u32, j: usize, d: Date, at: f32) -> Option<Scene> {
+    let i = super::person(w, id)?;
     let name = w.people[i].name.clone();
     let from = w.people[i].college.map(|c| w.program_name(c).to_string()).unwrap_or_default();
     let (kind, title, place) = if at == ON_CAMPUS {
@@ -349,7 +364,7 @@ pub(crate) fn transfer_talk(w: &mut World, id: u32, j: usize, d: Date, at: f32) 
     s.f[1] = at;
     s.stops = at != ON_PHONE;
     s.who = vec![Who::Player(id)];
-    scene::add(w, s)
+    Some(s)
 }
 
 /// A transfer's visit called off takes its talk with it (the talk at

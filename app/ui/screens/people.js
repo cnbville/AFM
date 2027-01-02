@@ -170,7 +170,7 @@ function ppAgenda(x) {
     : stEmpty("", "Nothing is waiting for you today.", "Your door is open: talk to a player from his page, or call a team talk.");
   const later = ahead.length ? `<section class="panel"><h2>On the calendar <small>${ahead.length} set</small></h2><div class="pp-cards slim">${ahead.map((s) => ppSceneCard(s)).join("")}</div></section>` : "";
   const theirs = x.withStaff || [];
-  const staffed = theirs.length ? `<section class="panel"><h2>With your staff <small>${theirs.length}, in your first month</small></h2><div class="items">${theirs.map((s) => `<div class="item"><span class="when">${esc(s.date)}</span><span><a class="link" data-act="ppopen" data-id="${s.id}">${esc(plainText(s.title))}</a></span></div>`).join("")}</div><p class="small muted">They hold each on its day and tell you in the staff note. Open one on its day to take it yourself.</p></section>` : "";
+  const staffed = theirs.length ? `<section class="panel"><h2>With your staff <small>${theirs.length}</small></h2><div class="items">${theirs.map((s) => `<div class="item"><span class="when">${esc(s.date)}</span><span><a class="link" data-act="ppopen" data-id="${s.id}">${esc(plainText(s.title))}</a></span></div>`).join("")}</div><p class="small muted">They hold each on its day and tell you in the staff note. Open one on its day to take it yourself.</p></section>` : "";
   const recent = x.recent.length ? `<div class="pp-cards slim">${x.recent.map((s) => ppSceneCard(s, { noActs: true })).join("")}</div>` : stEmpty("", "No meetings yet.");
   const goals = x.goals.length
     ? `<div class="items">${x.goals.map((g) => `<div class="item"><span class="when">${g.season}</span><span>${esc(g.words)} ${ppGoalTag(g)}</span></div>`).join("")}</div>`

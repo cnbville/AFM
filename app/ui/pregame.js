@@ -966,10 +966,10 @@ function stepStyle(st) {
         <div class="pg-pad"><div class="pg-clean"><div><b>Open development</b>
           <small>Skills have no hidden ceiling, and a player becomes what he does: the plays he runs in games and practice decide which skills grow. Good coaches, the hours he puts in on his own and a focus take them further, and what nobody works on fades. Scouts judge him by what he shows. His body keeps its limits, and every team plays by the same rules.${openWorld ? " This world's past was played this way, so every career from it is too." : open ? " This choice lasts for the career." : ""}${open ? " Older versions of AFM cannot open its saves." : ""}</small></div>
           ${stToggle(`data-pg="development" data-k="${open ? 0 : 1}" aria-label="Open development"${openWorld ? " disabled" : ""}`, open, "")}</div></div></div>
-      <div class="pg-panel"><div class="pg-ph"><span>Your first month</span></div>
+      <div class="pg-panel"><div class="pg-ph"><span>Who comes to you</span></div>
         <div class="pg-pad"><div class="pg-clean pg-month"><div><b>${st.pace === "full" ? "Full" : "Calm"}</b>
-          <small>${CM_WORDS[st.pace === "full" ? "full" : "calm"]} It counts in a college head coaching job, and you can change it in Settings any day.</small></div>
-          ${stSwitch('aria-label="Your first month"', CM_PACES, st.pace === "full" ? "full" : "calm", (v) => `data-pg="pace" data-k="${v}"`)}</div></div></div>
+          <small>${CM_WORDS[st.pace === "full" ? "full" : "calm"]} It works in a college head coaching job, and you can change it in Settings any day.</small></div>
+          ${stSwitch('aria-label="Who comes to you"', CM_PACES, st.pace === "full" ? "full" : "calm", (v) => `data-pg="pace" data-k="${v}"`)}</div></div></div>
       <div class="pg-panel"><div class="pg-ph"><span>Also shaping your team</span></div><div class="pg-kv">
         <span>Your schemes</span><span>Set in your playbook once you have the job. A timing offense or an attacking front pulls habits as much as one of these settings.</span>
         <span>Coordinators</span><span>Each brings his own style to his side of the ball. The unit lands two-thirds of the way toward yours.</span>

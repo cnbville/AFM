@@ -11,7 +11,18 @@
 //! for the calmer first month (`docs/design/calm-month.md`), what stopped
 //! the day and why, the men who may leave, the letters in the inbox and
 //! the ones behind the staff's daily note, and the trust in you lost
-//! between one stop and the next (`AFM_ROWS=0` leaves the scene list out).
+//! between one stop and the next (`AFM_ROWS=0` leaves the scene list out),
+//! and whose each meeting, call and ask is by month (it stops you, it waits
+//! for you, your staff has it), why recruits' families rang you, and your
+//! men who entered the portal (delegation step 3, `docs/design/delegation.md`).
+//!
+//! `first_days_check drift <world file> [rows.csv]` measures the October
+//! warnings (`folk::drift`): a world played on without a career (stand-in
+//! games) to the day the rooms report, where every FBS position coach reads
+//! his room, then to February: who really entered the portal, and how many
+//! of them their coach had named, by how good he is with people.
+//! `AFM_DRIFT_WORLD=<file>` keeps the world as it stands on that day, so the
+//! next run can start there.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -39,6 +50,44 @@ struct Seen {
     ended: BTreeSet<u32>,
     /// The biggest losses: how much, who, the day.
     worst: Vec<(f32, String, i32)>,
+    /// Every meeting, call and ask once, by month and by whose it is: it
+    /// stops you, it waits for you, your staff has it.
+    whose: BTreeMap<(i32, u8), [usize; 3]>,
+    kinds: BTreeMap<String, [usize; 3]>,
+    /// Why a recruit's family or a recruit rang you and not his recruiter.
+    rang: BTreeMap<String, usize>,
+    met: BTreeSet<u32>,
+    /// Your men who went into the portal.
+    roster: BTreeSet<usize>,
+    gone: BTreeSet<u32>,
+}
+
+/// Why a recruit's call is yours: what of him the rule reads.
+fn why_rang(w: &afm_engine::world::World, s: &afm_engine::world::folk::scene::Scene) -> String {
+    let Some(i) = afm_engine::world::folk::person(w, s.a as u32) else { return "nobody".into() };
+    let p = &w.people[i];
+    let j = s.b as usize;
+    let mut v = vec![format!("{:?}", s.kind)];
+    if s.f[2] > 0.0
+        && let Some(k) = afm_engine::world::folk::claims::Kind::ALL.get(s.f[2] as usize)
+    {
+        v.push(format!("{k:?}"));
+    }
+    if s.stops {
+        v.push("pressing".into());
+    }
+    v.push(if p.stars >= 4 { "4-5 stars".into() } else { "up to 3 stars".into() });
+    if p.cal.commit.is_some_and(|c| c.0 == j) {
+        v.push("your commit".into());
+    }
+    let group = afm_engine::world::coach::Group::of(p.player.position);
+    let mine = w.career.as_ref().map(|c| c.coach);
+    match w.programs[j].position_coaches[group as usize] {
+        None => v.push("no position coach".into()),
+        c if c == mine => v.push("you coach his position".into()),
+        _ => {}
+    }
+    v.join(", ")
 }
 
 impl Seen {
@@ -49,6 +98,26 @@ impl Seen {
         }
         let w = g.world.as_ref().unwrap();
         let day = begin.days_to(w.today);
+        for s in w.folk.scenes.iter().filter(|s| s.date >= begin) {
+            if !self.met.insert(s.id) {
+                continue;
+            }
+            // Taken the moment it came, or held by your staff.
+            let k = if s.with_staff || (s.done && s.handed.is_some() && !s.stops) {
+                2
+            } else if s.stops {
+                0
+            } else {
+                1
+            };
+            self.whose.entry((s.date.year(), s.date.month() as u8)).or_default()[k] += 1;
+            let asked = afm_engine::world::portal_day::is_asked(s);
+            let name = if asked { "Wants to leave".to_string() } else { format!("{:?}", s.kind) };
+            self.kinds.entry(name).or_default()[k] += 1;
+            if k < 2 && matches!(format!("{:?}", s.kind).as_str(), "FamilyCall" | "RecruitCall") {
+                *self.rang.entry(why_rang(w, s)).or_default() += 1;
+            }
+        }
         for s in w.folk.scenes.iter().filter(|s| s.stops && s.date >= begin) {
             let leaves = afm_engine::world::portal_day::is_asked(s);
             let k = if leaves { "Wants to leave".to_string() } else { format!("{:?}", s.kind) };
@@ -60,6 +129,12 @@ impl Seen {
             }
         }
         let Some(afm_engine::world::folk::Team::College(j)) = afm_engine::world::folk::Team::seat(w) else { return };
+        for &i in &self.roster {
+            if w.people[i].cal.portal.is_some() {
+                self.gone.insert(w.people[i].player.id);
+            }
+        }
+        self.roster = w.programs[j].roster.iter().copied().filter(|&i| w.people[i].cal.portal.is_none()).collect();
         let mut met: BTreeMap<u32, String> = BTreeMap::new();
         for s in w.folk.scenes.iter().filter(|s| s.done && s.date >= begin) {
             if self.ended.insert(s.id) {
@@ -118,6 +193,15 @@ impl Seen {
         }
         println!("\nstopped the day: {} meetings {by_kind:?}", self.stops.len());
         println!("  by day {by_day:?}");
+        println!("whose it was: [stops you, waits for you, your staff's]");
+        for (m, x) in &self.whose {
+            println!("  {}-{:02} {x:?}", m.0, m.1);
+        }
+        for (k, x) in &self.kinds {
+            println!("  {k:<16} {x:?}");
+        }
+        println!("recruits and families who rang you: {:?}", self.rang);
+        println!("your men who went into the portal: {}", self.gone.len());
         println!(
             "letters filed: {}; in the inbox now {}, behind a staff note {}",
             self.letters.len(),
@@ -142,9 +226,67 @@ impl Seen {
     }
 }
 
+/// The October warnings on every FBS program of a world without a career,
+/// one that stands before its high school season is dealt (a summer world).
+fn drift(path: &str, out: Option<&String>) {
+    use afm_engine::world::data::Division;
+    use afm_engine::world::folk::drift as rooms;
+    let mut w = afm_engine::save::open_world(std::path::Path::new(path)).expect("read the world");
+    w.options.engine_from = Some(2100);
+    let day = w.dates.cfb_weeks[8].add(1);
+    // Its own evening already, for a world this wrote (`AFM_DRIFT_WORLD`).
+    while w.today < day {
+        w.advance_day();
+    }
+    println!("the rooms are read on the evening of {:?}", w.today);
+    let reads = rooms::survey_division(&w, Division::FBS);
+    let end = afm_engine::calendar::Date::ymd(day.year() + 1, 2, 5);
+    if let Ok(to) = std::env::var("AFM_DRIFT_WORLD") {
+        afm_engine::save::write_world(&w, std::path::Path::new(&to), "drift", "drift", None).expect("write the world");
+    }
+    // By who he is: the people list is packed when the year turns.
+    let who: Vec<(u32, usize, usize)> = reads
+        .iter()
+        .flat_map(|(j, v)| v.iter().map(|r| (r.i, *j)))
+        .map(|(i, j)| {
+            let p = &w.people[i].player;
+            (p.id, j, afm_engine::world::coach::Group::of(p.position) as usize)
+        })
+        .collect();
+    let mut gone: BTreeSet<u32> = BTreeSet::new();
+    while w.today < end {
+        w.advance_day();
+        for p in w.people.iter().filter(|p| p.cal.portal.is_some()) {
+            gone.insert(p.player.id);
+        }
+    }
+    let mut csv = String::from("program,coach,relationships,close,group,lean,clarity,seen,gone\n");
+    for (r, (id, j, g)) in reads.iter().flat_map(|x| &x.1).zip(&who) {
+        csv += &format!(
+            "{j},{},{:.1},{:.3},{g},{:.4},{:.3},{:.4},{}\n",
+            r.coach,
+            r.people,
+            r.close,
+            r.lean,
+            r.clarity,
+            r.seen,
+            gone.contains(id) as u8
+        );
+    }
+    let n: usize = reads.iter().map(|x| x.1.len()).sum();
+    let went = who.iter().filter(|x| gone.contains(&x.0)).count();
+    println!("{} programs, {n} men read, {went} entered by {end:?}", reads.len());
+    if let Some(p) = out {
+        std::fs::write(p, csv).expect("write the rows");
+    }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let first = a.get(1).cloned().expect("a world file or new");
+    if first == "drift" {
+        return drift(a.get(2).expect("a world file"), a.get(3));
+    }
     let dir = std::env::temp_dir().join(format!("afm-first-days-{}", std::process::id()));
     let (world, rest) = if first == "new" {
         let scale: f64 = a.get(2).and_then(|x| x.parse().ok()).unwrap_or(0.03);

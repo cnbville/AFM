@@ -1433,7 +1433,7 @@ function letterTable(t) {
   const body = t.slice(1).map((r) => (sec(r) ? `<tr class="group"><td colspan="${t[0].length}">${esc(String(r[0]).slice(3))}</td></tr>` : `<tr>${r.map((c) => `<td>${rich(c)}</td>`).join("")}</tr>`)).join("");
   return stTable('class="lt-table plain"', head, body, { pin: 0, find: false });
 }
-// The day's staff note (the calm first month): what waits on you stands
+// The day's staff note (the Calm switch): what waits on you stands
 // over it, and the letters that ask nothing of you are listed under it.
 function letterNeeds(m) {
   if (!m.needs || !m.needs.length) return "";
