@@ -47,10 +47,6 @@ fn saved(g: &mut Game, args: Value) -> PathBuf {
     PathBuf::from(ok(g, "save", args)["saved"].as_str().unwrap())
 }
 
-fn open(g: &mut Game, save: &Path) {
-    ok(g, "load", json!({ "path": save.display().to_string() }));
-}
-
 /// Runs a test in an empty game folder, on a thread with the room a career's
 /// load needs when the engine is built without optimizing.
 fn in_home(tag: &str, test: fn(&Path)) {
