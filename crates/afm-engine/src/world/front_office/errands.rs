@@ -1282,8 +1282,8 @@ fn deal(
     let on = match (parts.is_empty(), t.who) {
         (true, _) if t.now > 0.0 => format!("On the {} a year he holds.", dollars(t.now)),
         (true, _) => "On the scholarship, nothing more.".into(),
-        (false, Who::Own) if raise => format!("{}, from 1 July.", capital(&listed(&parts))),
-        _ => format!("{}.", capital(&listed(&parts))),
+        (false, Who::Own) if raise => format!("{}, from 1 July.", crate::text::upper_first(&listed(&parts))),
+        _ => format!("{}.", crate::text::upper_first(&listed(&parts))),
     };
     let asks = if extra.is_empty() {
         String::new()
@@ -1301,11 +1301,6 @@ fn deal(
     let text =
         Text { kind: Kind::Deal, money: raise.then_some(pay), raise, terms, extra, visit, told, body, since: w.today };
     Found::Text(text, slip)
-}
-
-fn capital(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or_else(String::new, |x| x.to_uppercase().collect::<String>() + c.as_str())
 }
 
 /// Nothing he could say would do it: why, honestly.
