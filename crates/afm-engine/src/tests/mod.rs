@@ -65,6 +65,7 @@ mod dating;
 mod dead_ball;
 mod deadlines;
 mod deal_leverage;
+mod dealing;
 mod decide;
 mod deep_arc;
 mod depth;

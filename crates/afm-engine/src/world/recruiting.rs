@@ -8893,14 +8893,23 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // What a school's money is to him: its two pots as NIL Go clears the
     // third party's part, plus a rogue booster's cash before NIL (11.6),
     // weighed with its term.
-    // And what it is to him from the man who offers it (`ten::said`).
-    let said: Vec<f64> = (0..programs.len()).map(|j| super::ten::said(w, j)).collect();
+    // And what it is to him from the men who offer it: your Negotiation at
+    // your program (`ten::said`), its head coach's times its assistant's at
+    // any other (`dealing`), which also set what he is paid (`factor`).
+    let pairs = super::dealing::Pairs::read(w);
+    let men: Vec<super::dealing::Man> = pool.par_iter().map(|r| super::dealing::Man::of(&w.people[r.person])).collect();
+    let mine_said = fo::program(w).map(|j| (j, super::ten::said(w, j)));
+    let factor =
+        |j: usize, k: usize| -> f64 { if mine_said.is_some_and(|m| m.0 == j) { 1.0 } else { pairs.of(w, j, &men[k]) } };
+    let said = |j: usize, k: usize| -> f64 {
+        mine_said.filter(|m| m.0 == j).map_or_else(|| 1.0 / pairs.of(w, j, &men[k]), |m| m.1)
+    };
     let weigh = |j: usize, k: usize, gross: f64| -> f64 {
         let prog = &programs[j];
         let p = &w.people[pool[k].person];
         cleared(prog, &w.changes, w.today, gross, go_top_recruit(w, j, p), go_free == Some(j))
             * term_of(j, k, gross).1
-            * said[j]
+            * said(j, k)
             + super::ncaa::booster_cash(prog, pool[k].person) * rich(j)
     };
     // A school's offer: (what he weighs, the bid itself). A rising program
@@ -8911,7 +8920,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         if Some(j) == mj
             && let Some(&x) = promise.get(&k)
         {
-            return (x * said[j] + super::ncaa::booster_cash(prog, pool[k].person), x);
+            return (x * said(j, k) + super::ncaa::booster_cash(prog, pool[k].person), x);
         }
         let p = &w.people[pool[k].person];
         let top = bid_top(j, k);
@@ -8921,7 +8930,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             top
         } else {
             // Never under what his place in its July paid set pays.
-            super::nil_bid::price(top, bids[k].other(j)).max(paid_floor(j, k).unwrap_or(0.0))
+            super::nil_bid::talked(top, bids[k].other(j), factor(j, k)).max(paid_floor(j, k).unwrap_or(0.0))
         };
         (weigh(j, k, gross), gross)
     };
@@ -13433,6 +13442,12 @@ fn bid_for(w: &World, i: usize, out: &mut [Suitor], money: &TransferMoney, norms
     // takes a man under contract pays it, on its own cap), and its term
     // weighs with him as a recruit's does.
     let buyout = p.cal.nil_buyout.max(0.0);
+    // What its head coach and his position coach there talk him to
+    // (`dealing`, delegation step 4): he is paid that much of his price, and
+    // makes as much of it as of the whole.
+    let pairs: Vec<(usize, f64)> =
+        out.iter().filter(|s| s.6.is_some()).map(|s| (s.0, super::dealing::factor(w, s.0, i))).collect();
+    let factor = |s: &Suitor| pairs.iter().find(|x| x.0 == s.0).map_or(1.0, |x| x.1);
     let weigh = |s: &Suitor, g: f64| -> f64 {
         cleared(
             &w.programs[s.0],
@@ -13442,7 +13457,7 @@ fn bid_for(w: &World, i: usize, out: &mut [Suitor], money: &TransferMoney, norms
             go_top(w, s.0, p, s.3, s.4),
             go_free == Some(s.0),
         ) * portal_term(w, p, s.3, s.4, money.left, g - buyout).1
-            * super::ten::said(w, s.0)
+            / factor(s)
     };
     // Each AI suitor's top bid and its appeal without the money terms.
     let tops: Vec<Option<f64>> = out.iter().map(|s| s.6).collect();
@@ -13457,7 +13472,7 @@ fn bid_for(w: &World, i: usize, out: &mut [Suitor], money: &TransferMoney, norms
     for k in 0..out.len() {
         let Some(top) = tops[k] else { continue };
         let rival = (0..out.len()).filter(|&x| x != k).map(|x| money_of(x, &out[x])).fold(0.0, f64::max);
-        let g = super::nil_bid::price(top, rival);
+        let g = super::nil_bid::talked(top, rival, factor(&out[k]));
         set(&mut out[k], k, g);
     }
     // The bidding war: the program behind raises while it can win.
@@ -13914,7 +13929,7 @@ fn portal_ranked_hosts(
         && let Some(r) = ranked.iter_mut().find(|r| r.0 == j)
     {
         let (was, role) = (r.2, r.3);
-        let nil = nil * super::ten::said(w, j);
+        let nil = nil * super::dealing::said(w, j, i);
         let at = |x: f64| {
             // The room's part is the same at any money, so it cancels.
             utility(
@@ -14300,7 +14315,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         let (term, nil) = {
             let p = &w.people[i];
             let gv = super::nil_bid::guarantee(p);
-            let nil = nil / super::ten::said(w, j);
+            let nil = nil / super::dealing::said(w, j, i);
             match bid {
                 Some(_) => {
                     let g = bid.unwrap_or(0.0) - buyout;
@@ -16241,7 +16256,11 @@ fn nil_parts(w: &World, j: usize, i: usize, best: bool) -> (f64, f64) {
     let _paid = PaidScope::open(w);
     let (top, floor) = recruit_bid(w, j, i);
     let rival = p.cal.offers.iter().filter(|&&k| k != j).map(|&k| recruit_top(w, k, i)).fold(0.0, f64::max);
-    let money = if best { top } else { super::nil_bid::price(top, rival) }.max(floor);
+    // Its head coach and the assistant who works him bargain over it
+    // (`dealing`, delegation step 4); the usual number of your own program
+    // is the market's.
+    let factor = if fo::program(w) == Some(j) { 1.0 } else { super::dealing::factor(w, j, i) };
+    let money = if best { top } else { super::nil_bid::talked(top, rival, factor) }.max(floor);
     pots(prog, &w.changes, w.today, money, go_top_recruit(w, j, p), nil_go_free(w) == Some(j))
 }
 
@@ -16362,9 +16381,8 @@ fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo, v: View) -
     let p = &w.people[i];
     let prog = &w.programs[j];
     let wants = super::family_say::wants(p, v);
-    // What the money is to him from the man who offers it: a head coach's
-    // Negotiation (`ten::said`).
-    let nil = nil * super::ten::said(w, j);
+    // What the money is to him from the men who offer it (`dealing::said`).
+    let nil = nil * super::dealing::said(w, j, i);
     let mut u = utility(
         &w.system_norms,
         &w.high_schools,
@@ -16433,7 +16451,7 @@ fn reasons_in(w: &World, i: usize, j: usize, nil: f64, v: View) -> [(f64, f64); 
     let wants = super::family_say::wants(p, v);
     let field = money_field(w, i, None);
     let room = super::spot_room::open(w, i, j);
-    let felt = nil * super::ten::said(w, j);
+    let felt = nil * super::dealing::said(w, j, i);
     let mut six = six_parts(w, p, &w.programs[j], &wants, felt, room, home_weight(&w.programs, p, w.year));
     // The money that tops his list counts once more (F3), under money.
     six[2].0 += top_money(recruit_top_weight_by(p, &wants, w.year), felt, field.other(j));
@@ -16831,8 +16849,8 @@ pub(crate) fn money_field(w: &World, i: usize, with: Option<(usize, f64)>) -> To
     let schools = p.cal.offers.iter().copied().chain(p.cal.early_offers.iter().map(|o| o.0));
     for j in schools.chain(p.cal.commit.map(|c| c.0)).chain(mine).chain(with.map(|x| x.0)) {
         match with {
-            Some((x, money)) if x == j => field.add(j, money * super::ten::said(w, j)),
-            _ => field.add(j, offer_money(w, j, i) * super::ten::said(w, j)),
+            Some((x, money)) if x == j => field.add(j, money * super::dealing::said(w, j, i)),
+            _ => field.add(j, offer_money(w, j, i) * super::dealing::said(w, j, i)),
         }
     }
     field

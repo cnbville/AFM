@@ -1,0 +1,197 @@
+//! Who bargains for a player's money, and how much of the gap he wins back
+//! (delegation step 4, `docs/design/delegation.md`, "Negotiation, yours
+//! times his"). A man has an asking price and a lowest number he'd say yes
+//! to today. The head coach's Negotiation is the plan, the sent coach's is
+//! the room, and they multiply ([`share`]); a good agent wins part of it
+//! back. Never under the lowest number ([`number`]).
+//!
+//! Every other program's NIL runs on it: its head coach's ordinary
+//! Negotiation times the assistant's who works him (`Coach::negotiation`),
+//! around the price the market puts on him (`nil_bid::price`). What he makes
+//! of the money is the market's price ([`said`]); what he is paid is what the
+//! two talked him to ([`factor`]). So a good pair's budget goes further, and
+//! a poor one's runs out sooner.
+//!
+//! Your own offers, made by you, keep your built Negotiation
+//! (`ten::said`, 2% a point). When you send a coach, the product replaces
+//! it, and the two never add up. Every size here is proposed, not confirmed.
+
+use super::World;
+use super::background::{self, Decider};
+use super::coach::{GROUP_COUNT, Group};
+use super::program::Program;
+use super::{Person, Stage};
+use crate::player::Trait;
+use crate::rng::clamp;
+
+/// The head coach's part of the plan: this much at nothing, and this much
+/// more a point of his Negotiation (1 at 20).
+pub const PLAN: f64 = 0.5;
+pub const PLAN_POINT: f64 = 0.025;
+/// An ordinary rating, and an average agent's.
+pub const ORDINARY: f64 = 10.0;
+/// What each point of his agent over an average one wins back of the share:
+/// a 20 keeps 40% of it, a 1 gives a third more away.
+pub const AGENT_POINT: f64 = 0.04;
+
+/// How far over his market price he asks, and how far under it his lowest
+/// number sits: together the spec's example, $230K asked and $185K the
+/// lowest, for a man the market prices at about $208K.
+pub const ASK: f64 = 0.105;
+pub const ROOM: f64 = 0.105;
+/// His home state's school gets this much more room under his price.
+pub const ROOM_HOME: f64 = 0.03;
+/// A very loyal man's own school gets this much more.
+pub const ROOM_LOYAL: f64 = 0.04;
+/// His bond with the coach across the table, as at the NFL
+/// (`pro::market::FLOOR_BOND`).
+pub const ROOM_BOND: f64 = super::pro::market::FLOOR_BOND;
+
+/// Trials only: `AFM_NEGOTIATION=off` has every other program pay the
+/// market's price whoever bargains, as before step 4.
+static OFF: std::sync::LazyLock<bool> =
+    std::sync::LazyLock::new(|| std::env::var("AFM_NEGOTIATION").is_ok_and(|x| x == "off"));
+
+/// The share of the gap between what he asks and his lowest number that
+/// the program wins back: the head coach's plan times the sent coach's
+/// room, less what his agent wins back. 0 to 1.
+pub fn share(head: f64, sent: f64, agent: f64) -> f64 {
+    let pair = (PLAN + PLAN_POINT * head) * sent / 20.0;
+    clamp(pair * (1.0 - AGENT_POINT * (agent - ORDINARY)), 0.0, 1.0)
+}
+
+/// What he signs for: from what he asks toward his lowest number by the
+/// share won back, never under it.
+pub fn number(ask: f64, lowest: f64, share: f64) -> f64 {
+    ask - share.clamp(0.0, 1.0) * (ask - lowest).max(0.0)
+}
+
+/// A player at the table: what he asks and his lowest number against his
+/// market price, and how well whoever speaks for him bargains.
+#[derive(Clone, Copy, Debug)]
+pub struct Man {
+    ask: f64,
+    room: f64,
+    agent: f64,
+    home: usize,
+    /// Who works him: his position's coach once he is in college, a
+    /// recruit's the assistant with his home state.
+    room_of: Option<Group>,
+}
+
+impl Man {
+    pub fn of(p: &Person) -> Man {
+        let t = &p.player.personality.traits;
+        let (greed, ego) = (t.z(Trait::Greed), t.z(Trait::Ego));
+        Man {
+            ask: ASK
+                + 0.5 * super::folk::persona::deals::ASK_GREED * greed
+                + 0.5 * super::folk::persona::deals::ASK_EGO * ego,
+            room: ROOM,
+            agent: speaks(p),
+            home: p.home_state,
+            room_of: (p.stage != Stage::HighSchool).then(|| Group::of(p.player.position)),
+        }
+    }
+
+    /// His price at `prog` over his market price when a pair of `head` and
+    /// `sent` bargains; `close`: his bond with the sent coach, and `loyal`:
+    /// how loyal he is to this school (0 for a school that isn't his).
+    pub fn at(&self, prog: &Program, (head, sent): (f64, f64), close: f64, loyal: f64) -> f64 {
+        if *OFF {
+            return 1.0;
+        }
+        let home = if prog.state == self.home { ROOM_HOME } else { 0.0 };
+        let room = (self.room + home + ROOM_BOND * close + ROOM_LOYAL * loyal).max(0.0);
+        number(1.0 + self.ask.max(0.0), 1.0 - room, share(head, sent, self.agent))
+    }
+}
+
+/// How well the side across the table bargains, 1-20: a handler does it for
+/// a living, parents by what they have seen of the world, a man on his own
+/// the worst of them out of high school; by his college years most have an
+/// agent. Keyed by the player, so no draw moves.
+fn speaks(p: &Person) -> f64 {
+    let base = match p.family.decider {
+        Decider::Handler => 13.0,
+        Decider::Parent => 12.0 - 4.0 * background::hardship(&p.bg),
+        Decider::Grandparent => 9.0,
+        Decider::Himself if p.stage == Stage::HighSchool => 8.0,
+        Decider::Himself => 10.0,
+    };
+    clamp(base + 2.5 * super::season::key_normal(0xA6E7_7AB1, p.player.id as u64), 1.0, 20.0)
+}
+
+/// A coach's Negotiation (an ordinary man's with nobody in the job).
+pub fn of_coach(w: &World, c: Option<usize>) -> f64 {
+    c.and_then(|c| w.coaches.get(c)).map_or(ORDINARY, |c| c.negotiation())
+}
+
+/// Who bargains for program `j` under its head coach: the assistant with a
+/// recruit's home state, or a college man's position coach.
+pub fn sent(w: &World, j: usize, p: &Person) -> Option<usize> {
+    if p.stage == Stage::HighSchool {
+        return super::scouting::dept::default_area_coach(w, j, p.home_state as u8);
+    }
+    w.programs[j].position_coaches[Group::of(p.player.position) as usize]
+}
+
+/// What player `i` signs for at program `j` over his market price when its
+/// head coach and the assistant who works him bargain: 1 on average, lower
+/// for a good pair.
+pub fn factor(w: &World, j: usize, i: usize) -> f64 {
+    let p = &w.people[i];
+    let prog = &w.programs[j];
+    let c = sent(w, j, p);
+    let pair = (of_coach(w, prog.head_coach), of_coach(w, c));
+    let own = p.college == Some(j);
+    let close = if own { super::folk::bonds::close(w, p.player.id, c) as f64 } else { 0.0 };
+    let loyal = if own { p.player.personality.traits.z(Trait::Loyalty) } else { 0.0 };
+    Man::of(p).at(prog, pair, close, loyal)
+}
+
+/// What a dollar from program `j` is to player `i`. From yours it is your
+/// own Negotiation (`ten::said`); from any other it is what its pair makes
+/// of it ([`factor`]): money they talked him to does what his market price
+/// would.
+pub fn said(w: &World, j: usize, i: usize) -> f64 {
+    if super::front_office::program(w) == Some(j) { super::ten::said(w, j) } else { 1.0 / factor(w, j, i) }
+}
+
+/// Every program's pair, read once for a day that prices thousands of
+/// offers (the signing stage): [`factor`] for the men a school signs,
+/// without walking the staffs each time.
+pub struct Pairs {
+    head: Vec<f64>,
+    /// Each program's assistants: by home state, then by position group.
+    sent: Vec<Vec<f64>>,
+    states: usize,
+}
+
+impl Pairs {
+    pub fn read(w: &World) -> Pairs {
+        let states = w.states.len();
+        let sent = |j: usize| -> Vec<f64> {
+            if w.programs[j].collective.budget <= 0.0 {
+                return Vec::new();
+            }
+            (0..states)
+                .map(|s| super::scouting::dept::default_area_coach(w, j, s as u8))
+                .chain((0..GROUP_COUNT).map(|g| w.programs[j].position_coaches[g]))
+                .map(|c| of_coach(w, c))
+                .collect()
+        };
+        Pairs {
+            head: w.programs.iter().map(|p| of_coach(w, p.head_coach)).collect(),
+            sent: (0..w.programs.len()).map(sent).collect(),
+            states,
+        }
+    }
+
+    /// [`factor`] for a man signing with program `j` from somewhere else.
+    pub fn of(&self, w: &World, j: usize, man: &Man) -> f64 {
+        let at = man.room_of.map_or(man.home, |g| self.states + g as usize);
+        let sent = self.sent[j].get(at).copied().unwrap_or(ORDINARY);
+        man.at(&w.programs[j], (self.head[j], sent), 0.0, 0.0)
+    }
+}

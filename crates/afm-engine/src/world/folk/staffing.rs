@@ -975,7 +975,7 @@ fn interview_facets(code: u32, role: Role) -> Vec<usize> {
             v
         }
         61 => vec![13, 12],
-        62 => vec![14, 15],
+        62 => vec![14, 15, super::coach_look::NEGOTIATION],
         _ => vec![super::coach_look::AMBITION],
     }
 }

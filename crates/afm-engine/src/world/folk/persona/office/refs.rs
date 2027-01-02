@@ -20,7 +20,7 @@ use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Employer, GROUP_COUNT};
 use crate::world::folk::cast::{self, CastRef, Role as CastRole};
-use crate::world::folk::coach_look::{self, AMBITION, Asked};
+use crate::world::folk::coach_look::{self, AMBITION, Asked, NEGOTIATION};
 use crate::world::folk::network::{self, Other, Whom};
 use crate::world::folk::scene::{self, Kind, Scene, Who};
 use crate::world::folk::voice::{self, Facts, Pen, Speaker};
@@ -83,14 +83,15 @@ pub fn start(w: &mut World, c: usize, src: &str) -> Result<u32, String> {
 /// The facets a question reads (`coach_look::FACETS`'s indexes; ambition
 /// is `AMBITION`): his football (scheme, calling, game management, his own
 /// group's teaching), the man (relationships, discipline, motivation), his
-/// recruiting (recruiting, network), his work (motivation, adaptability),
+/// recruiting (recruiting, network, bargaining), his work (motivation, adaptability),
 /// whether he'll stay (ambition).
 pub fn facets(w: &World, c: usize, topic: Topic) -> Vec<usize> {
     match topic {
         Topic::Football | Topic::Opponent => vec![8, 10, 9, w.coaches[c].came_up as usize],
         Topic::Scheme => vec![8],
         Topic::Character | Topic::HisWord => vec![13, 12, 11],
-        Topic::Pitches | Topic::Nil | Topic::Recruiting => vec![14, 15],
+        Topic::Nil => vec![NEGOTIATION, 14],
+        Topic::Pitches | Topic::Recruiting => vec![14, 15, NEGOTIATION],
         Topic::Effort => vec![11, 16],
         Topic::Jobs | Topic::Job | Topic::Wants | Topic::Market => vec![AMBITION],
         _ => Vec::new(),
@@ -110,6 +111,7 @@ fn facet_words(f: usize) -> &'static str {
         14 => "recruiting",
         15 => "who he knows",
         16 => "changing with the game",
+        NEGOTIATION => "bargaining over a player's money",
         _ => "what he wants next",
     }
 }
@@ -322,13 +324,14 @@ fn level_at(w: &World, c: usize) -> (f64, f64) {
 /// indexes). A coach who worked beside him: his room (the group he came
 /// up in and the one he coaches now), his scheme, his calls and his game
 /// when he runs a side, his drive, his discipline, how he is with players,
-/// how he changes with the game and, at a college, his recruiting. An
+/// how he changes with the game and, at a college, his recruiting and how
+/// he bargains. An
 /// athletic director: the man around the building, his drive, discipline,
-/// players, recruiting and who he knows.
+/// players, recruiting, who he knows and how he bargains.
 fn seen(w: &World, him: Them, c: usize) -> Vec<usize> {
     use crate::world::coach::Role as Job;
     if matches!(him, Them::Cast(..)) {
-        return vec![11, 12, 13, 14, 15];
+        return vec![11, 12, 13, 14, 15, NEGOTIATION];
     }
     let co = &w.coaches[c];
     let mut v = vec![co.came_up as usize];
@@ -351,7 +354,7 @@ fn seen(w: &World, him: Them, c: usize) -> Vec<usize> {
     let at =
         co.job.map(|j| j.employer).or(co.junior_now().map(|j| j.employer)).or(co.history.last().map(|s| s.employer));
     if matches!(at, Some(Employer::College(_))) {
-        v.push(14);
+        v.extend([14, NEGOTIATION]);
     }
     v
 }
@@ -376,6 +379,7 @@ fn what(f: usize) -> &'static str {
         13 => "connecting with players",
         14 => "recruiting",
         15 => "working the phones",
+        NEGOTIATION => "bargaining over money",
         _ => "adjusting when things change",
     }
 }

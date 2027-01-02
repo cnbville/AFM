@@ -247,12 +247,20 @@ pub(crate) fn best(w: &World, b: &Board, label: i32, i: usize, (here, buyout): (
     let place = |j: usize| recruiting::place_appeal(w, &fits, i, j);
     let home = place(c);
     let follows = b.follows.get(&p.player.id);
+    // What his money here is to him when you are his head coach; the offer
+    // another staff holds him with comes in as he weighs it already
+    // (`stay_read::money_next`).
+    let yours = super::front_office::program(w);
+    let worth = if yours == Some(c) { here * super::ten::said(w, c) } else { here };
     let (school, money, stage, call) = open
         .iter()
         .map(|&(j, top)| {
             // The others who want him and what he has here set the price.
             let rival = if top >= first { second } else { first }.max(here);
-            let gross = (nil_bid::price(top, rival) - buyout).max(0.0);
+            // Its coaches bargain him to a number there, which does for him
+            // what his price would (`dealing`, delegation step 4).
+            let factor = if yours == Some(j) { 1.0 } else { super::dealing::factor(w, j, i) };
+            let gross = (nil_bid::talked(top, rival, factor) - buyout).max(0.0);
             let there = if gross > 0.0 {
                 recruiting::cleared(
                     &w.programs[j],
@@ -265,7 +273,7 @@ pub(crate) fn best(w: &World, b: &Board, label: i32, i: usize, (here, buyout): (
             } else {
                 0.0
             };
-            (j, purse.over(there * super::ten::said(w, j), here * super::ten::said(w, c)), place(j) - home)
+            (j, purse.over(there * super::dealing::said(w, j, i), worth), place(j) - home)
         })
         .map(|(j, m, s)| {
             // Who he knows there: a coach of his who left and wants him

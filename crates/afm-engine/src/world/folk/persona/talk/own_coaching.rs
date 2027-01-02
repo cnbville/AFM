@@ -58,6 +58,7 @@ const RELATIONSHIPS: usize = 13;
 const RECRUITING: usize = 14;
 const NETWORK: usize = 15;
 const ADAPT: usize = 16;
+const NEGOTIATION: usize = coach_look::NEGOTIATION;
 
 /// The level a job is at, for whom a coach measures himself against.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -222,6 +223,7 @@ pub fn facet_words(f: usize) -> String {
         RELATIONSHIPS => "connecting with players and their families".into(),
         RECRUITING => "recruiting".into(),
         NETWORK => "knowing people around the game".into(),
+        NEGOTIATION => "bargaining over a player's money".into(),
         _ => "picking up something new".into(),
     }
 }
@@ -278,8 +280,8 @@ pub fn basis(w: &World, c: usize) -> Option<(Role, Level)> {
 /// The facets a job uses: a position coach's room; a coordinator's side
 /// (his scheme, his calls and the room he'd coach on it); a head coach's
 /// scheme and game management (a high school head coach coaches a room
-/// too); every coach's work with players; recruiting and his network at a
-/// college, his network at a high school (it's his players' exposure); and
+/// too); every coach's work with players; recruiting, his network and how
+/// he bargains over money at a college, his network at a high school (it's his players' exposure); and
 /// picking up something new.
 pub fn facets(w: &World, c: usize, role: Role, level: Level) -> Vec<usize> {
     let co = &w.coaches[c];
@@ -310,7 +312,7 @@ pub fn facets(w: &World, c: usize, role: Role, level: Level) -> Vec<usize> {
     }
     v.extend([MOTIVATION, DISCIPLINE, RELATIONSHIPS]);
     match level {
-        Level::College(_) => v.extend([RECRUITING, NETWORK]),
+        Level::College(_) => v.extend([RECRUITING, NETWORK, NEGOTIATION]),
         Level::High => v.push(NETWORK),
         Level::Nfl | Level::League => {}
     }

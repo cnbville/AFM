@@ -147,6 +147,15 @@ The bond belongs to the coach who built it. His recruits and players already thi
 - Other programs: their assistant's rating and their head coach's ordinary one, same formula.
 - Check on a full world: the money paid across college football stays realistic.
 
+**Built 2027-01-02.** How it works: `docs/reference/how-it-works/recruiting.md`, "Who bargains over the money". The formula is in the game for every other college program; you feel your own times a coach's once you can send one (step 5), which reads the same two functions (`dealing::share`, `dealing::number`). Claude's picks, proposed, not confirmed:
+
+- A coach's Negotiation is his own rating: a little from his recruiting (0.35) and how he is with people (0.25), the rest his own. Two good recruiters can bargain very differently. It shows on his page beside his recruiting, as a read that narrows like every other.
+- A man asks about 10.5% over his market price, more the greedier and prouder he is, and his lowest number sits about 10.5% under it: your example's gap. His home state's school has 3 points more room, and his own school up to 6 more by his bond with the coach across the table and 4 for a loyal man.
+- Who speaks for him decides how good the other side is: a handler is the hardest, parents by what they've seen of the world, a boy on his own the easiest.
+- Who bargains at another program: the assistant who works a recruit's home state, or a college man's position coach.
+- A better bargain doesn't make a school's offer worth less to the man. He takes the smaller number from the coach who talked him into it, so a good pair's budget goes further.
+- No school goes past its own top bid, however badly it bargains.
+
 ## Finding out what others offered (step 6)
 
 - Its own errand. It takes **a few hours**: sent in the morning, back by the afternoon.
@@ -171,9 +180,9 @@ Each is its own fresh thread.
 |---|---|---|
 | 1 | The calm first month | Built 2026-12-31, PR #1775 |
 | 2 | A coach's talk counts; your own weighs by how rare it is; no fixed hand-off costs | Built 2027-01-01 (`world/folk/talk_worth.rs`) |
-| 3 | Owners all year, early warnings | Not started |
-| 4 | Negotiation for every coach, yours times his | Not started |
-| 5 | Send someone: orders, the text message with Yes and No, what goes wrong | Not started, after 4 |
+| 3 | Owners all year, early warnings | Built 2027-01-02, PR #1814 |
+| 4 | Negotiation for every coach, yours times his | Built 2027-01-02 (`world/dealing.rs`) |
+| 5 | Send someone: orders, the text message with Yes and No, what goes wrong | Not started |
 | 6 | Finding out what others offered | Not started, after 5 |
 | 7 | Scouting: you look last | Not started |
 | 8 | The NFL, high school, and being the coach who is sent | Not started, after 5 |

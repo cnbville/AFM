@@ -808,7 +808,7 @@ The spec is `docs/design/delegation.md`. Cain, 2026-12-26: no daily limit on his
 
 1. The men who may leave come on one page: "agreed".
 2. A coach you send never says yes on his own: "a quick text message pops up un screen, with the conditions and a button for me to say yes or no."
-3. Your Negotiation and the sent coach's multiply: "Yes". His is an ordinary coach rating. The ten attributes stay Cain's alone (section 66, item 6).
+3. Your Negotiation and the sent coach's multiply: "Yes". His is an ordinary coach rating. The ten attributes stay Cain's alone (section 66, item 6). Built 2027-01-02 for every other program; yours comes with the errands.
 4. Your talk weighs less when repeated, more when rare: "Yes".
 5. A man you never stop for loses nothing when his position coach looks after him: "agreed".
 6. Finding out rival offers: "Own errand but a few hours instead".

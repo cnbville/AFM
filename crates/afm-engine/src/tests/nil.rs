@@ -527,7 +527,10 @@ fn double_the_money_moves_a_recruit_more_than_the_dollars_alone() {
     let c = w.programs[j].head_coach.unwrap();
     w.coaches[c].ten_mut().unwrap().negotiation = ORDINARY;
     offer(&mut w, id).unwrap();
-    let money: Vec<f64> = others.iter().map(|&x| rec::usual_nil_offer(&w, x, i)).collect();
+    // Each offer as he weighs it: what its coaches talked him to does for him
+    // what his market price would (`dealing`).
+    let money: Vec<f64> =
+        others.iter().map(|&x| rec::usual_nil_offer(&w, x, i) * crate::world::dealing::said(&w, x, i)).collect();
     let (best, next) = (money[0].max(money[1]), money[0].min(money[1]));
     assert!(next > 10_000.0 && best > next, "{money:?}");
     let list = [j, others[0], others[1]];

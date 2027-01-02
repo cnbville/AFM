@@ -42,6 +42,7 @@ pub mod counts;
 pub mod craft_work;
 pub mod data;
 pub mod deadlines;
+pub mod dealing;
 pub mod deals;
 pub mod decisions;
 pub mod desk;
