@@ -29,6 +29,18 @@ pub(crate) mod stand;
 pub mod your_deal;
 
 pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
+    let reply = dispatch(game, cmd, args)?;
+    // You acted on a trade offer: its letter says what stands now.
+    if (cmd.starts_with("tf_") && cmd != "tf_view" || cmd == "fo_call")
+        && reply.is_ok()
+        && let Some(w) = game.world.as_mut()
+    {
+        crate::lane_core::mail::trade::sync(w, true);
+    }
+    Some(reply)
+}
+
+fn dispatch(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     nfl::call(game, cmd, args)
         .or_else(|| finder::call(game, cmd, args))
         .or_else(|| college::call(game, cmd, args))

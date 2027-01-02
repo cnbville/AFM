@@ -2326,6 +2326,7 @@ pub(crate) fn sign(w: &mut World, i: usize, t: usize, d: Date, apy: f64, years: 
     if new {
         c.teams.push(t);
     }
+    crate::world::people::pay_settled(p);
     let age = p.row_age();
     let when = if d >= w.dates.cutdown.date { " in season" } else { "" };
     p.note(format!(

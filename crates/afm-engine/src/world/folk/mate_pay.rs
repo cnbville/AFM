@@ -177,7 +177,9 @@ pub(crate) fn college(
     let part = |j: usize| role_value(role(j).unwrap_or(PlayingTime::Backup));
     for &i in roster {
         let p = &w.people[i];
-        let Some(r) = role(i).filter(|_| paid_here(w, p)) else { continue };
+        let Some(r) = role(i).filter(|_| paid_here(w, p) && !crate::world::people::just_signed(w, i)) else {
+            continue;
+        };
         let feels = care(p) * plays(r);
         if feels < SHRUG {
             continue;
@@ -245,6 +247,10 @@ pub(crate) fn club(w: &World, roster: &[usize], role: impl Fn(usize) -> Option<P
     for d in &deals {
         let p = &w.people[d.i];
         let Some(r) = role(d.i).filter(|_| !d.scale && d.apy > 0.0) else { continue };
+        // A man who just signed minds nobody's money (`people::just_signed`).
+        if crate::world::people::just_signed(w, d.i) {
+            continue;
+        }
         let feels = care(p) * plays(r);
         if feels < SHRUG {
             continue;

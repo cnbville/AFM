@@ -94,6 +94,9 @@ pub struct Call {
     pub player: u32,
     pub picks: Vec<Pick>,
     pub answered: bool,
+    /// You turned it down (else a call that is answered and no trade ran out).
+    #[serde(default)]
+    pub declined: bool,
 }
 
 /// Your trade desk.
@@ -1056,7 +1059,15 @@ pub(crate) fn call_in(w: &mut World, d: Date, buyer: usize, _seller: usize, i: u
         words.join(" and "),
         date_text(until)
     );
-    w.front_office.trades.calls.push(Call { date: d, until, buyer, player: id, picks, answered: false });
+    w.front_office.trades.calls.push(Call {
+        date: d,
+        until,
+        buyer,
+        player: id,
+        picks,
+        answered: false,
+        declined: false,
+    });
     // The call runs out at the end of its day (`day`).
     let by = crate::calendar::zone::moment(until, crate::calendar::zone::DAY - 1);
     super::tell_due(w, d, text, &[i], by, format!("The call lapses and {name} stays with you."));
@@ -1071,6 +1082,7 @@ pub fn answer_call(w: &mut World, k: usize, yes: bool) -> Result<String, String>
     }
     w.front_office.trades.calls[k].answered = true;
     if !yes {
+        w.front_office.trades.calls[k].declined = true;
         return Ok(format!("You turned the {} down.", w.nfl[call.buyer].name));
     }
     let p = Proposal {
