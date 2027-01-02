@@ -147,7 +147,7 @@ fn starters(a: &[String]) {
 /// of the man: `offer_check ask <world> <your club> <their club> <your man>
 /// <their picks: 2026-1,2026-2,...>`.
 fn ask(a: &[String]) {
-    let w = afm_engine::save::open_world(Path::new(&a[2])).expect("read the world");
+    let mut w = afm_engine::save::open_world(Path::new(&a[2])).expect("read the world");
     let club = |n: &str| w.nfl.iter().position(|t| t.name.contains(n)).expect("a club");
     let (me, them) = (club(&a[3]), club(&a[4]));
     let i = *w.clubs[me].roster.iter().find(|&&i| w.people[i].name.contains(&a[5])).expect("a man of yours");
@@ -212,6 +212,35 @@ fn ask(a: &[String]) {
     for r in rows {
         println!("{}", r.1);
     }
+    // Their GM's answer to you, and to you with one pick less.
+    let id = w.people[i].player.id;
+    sit(&mut w, me);
+    for n in (1..=picks.len()).rev() {
+        let p = deals::Proposal {
+            other: them,
+            give: deals::Side { players: vec![id], picks: vec![] },
+            get: deals::Side { players: vec![], picks: picks[..n].to_vec() },
+            conditional: None,
+        };
+        let list: Vec<String> = picks[..n].iter().map(|x| format!("{} round {}", x.year, x.round)).collect();
+        println!(
+            "{} for {}: {}",
+            w.people[i].name,
+            list.join(", "),
+            deals::evaluate(&w, &p).map_or_else(|e| e, |x| x.text)
+        );
+    }
+}
+
+/// Puts you in charge of club `me`, as a new career does.
+fn sit(w: &mut World, me: usize) {
+    let you: afm_engine::world::seat::You = serde_json::from_value(serde_json::json!({
+        "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 60.0,
+        "ability": afm_engine::world::ten::Ability::all(12.0), "contacts": 12.0,
+        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 }
+    }))
+    .expect("a coach");
+    w.start_career(&you, afm_engine::world::seat::Job::Nfl(me), 7);
 }
 
 /// Pushes every club that offers for your men, the way a seat does: a rival
@@ -224,13 +253,7 @@ fn ask(a: &[String]) {
 fn push(a: &[String]) {
     let mut w = afm_engine::save::open_world(Path::new(&a[2])).expect("read the world");
     let me = w.nfl.iter().position(|t| t.name.contains(a[3].as_str())).expect("a club");
-    let you: afm_engine::world::seat::You = serde_json::from_value(serde_json::json!({
-        "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 60.0,
-        "ability": afm_engine::world::ten::Ability::all(12.0), "contacts": 12.0,
-        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 }
-    }))
-    .expect("a coach");
-    w.start_career(&you, afm_engine::world::seat::Job::Nfl(me), 7);
+    sit(&mut w, me);
     let mut men: Vec<(f64, usize)> = w.clubs[me]
         .roster
         .iter()

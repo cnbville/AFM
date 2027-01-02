@@ -310,6 +310,12 @@ const CHANGE: f64 = 0.3;
 const MAIN: [f64; 2] = [0.65, 0.55];
 const GOES_BACK: f64 = 0.5;
 
+/// The least price that three picks pay: two of 489 real trades of one man for
+/// less than 200 points took three or more, and four of the 24 for 200 to 400
+/// (2011-2026). Before, a club without a pick near the price of a middling
+/// starter offered a fourth, a sixth and a seventh for him.
+const THREE: f64 = 200.0;
+
 /// What a pick the seller asked for by name counts for an offer with it.
 const WISH: f64 = 0.15;
 
@@ -438,7 +444,7 @@ fn few_after(
                 put(&mut best, near, &two, None);
                 backs(k).for_each(|c| put(&mut best, near, &two, Some(c)));
             }
-            for c in b + 1..n {
+            for c in if aim >= THREE { b + 1..n } else { n..n } {
                 let three = [a, b, c];
                 if (near.0..=near.1).contains(&sum(&three)) && top(&three).1 >= MAIN[1] {
                     put(&mut best, near, &three, None);

@@ -176,7 +176,7 @@ fn a_club_gives_a_late_pick_for_an_ordinary_man_and_a_high_one_for_a_star() {
             let price = price::league(&w, i);
             if (0.6..1.0).contains(&place) && pos != Position::QB {
                 ordinary += 1;
-                assert!(price < trades::chart(true, 105.0), "{price} for the {place:.2} of a {}", pos.name());
+                assert!(price < trades::chart(true, 96.0), "{price} for the {place:.2} of a {}", pos.name());
             }
             if place < 0.08 && pays > 0.09 {
                 stars += 1;
