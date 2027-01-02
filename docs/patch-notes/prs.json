@@ -10478,6 +10478,20 @@
   "title": "An NFL owner leaves your coordinators to you",
   "tldr": "As an NFL head coach, your coordinators stay until you decide otherwise."
  },
+ "1828": {
+  "auto": false,
+  "bullets": [
+   "An extension counts from the day it is signed, before the new money starts.",
+   "Later in a long deal, he complains only if the market has run far past him.",
+   "In the last year of a deal, he still wants his next one.",
+   "Agents, trade requests and holdouts follow the same rule."
+  ],
+  "h": "055304547c96",
+  "look": "a player on your roster who signed an extension before you arrived.",
+  "players": true,
+  "title": "A man who just signed doesn't call himself underpaid",
+  "tldr": "A player who just signed is happy with his money and no longer tells you he's underpaid. This works in careers you have already started."
+ },
  "318": {
   "auto": true,
   "bullets": [],
