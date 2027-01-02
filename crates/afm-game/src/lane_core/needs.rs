@@ -36,6 +36,8 @@ fn link(w: &World, d: &Decision, v: &mut Value) {
         Source::ClassOver => v["go"] = json!("recruit_board"),
         Source::RosterOver => v["go"] = json!("rostercount"),
         Source::YourDeal => v["go"] = json!("yourdeal"),
+        // The text itself opens over the page.
+        Source::Errand(_) => v["go"] = json!("errands"),
         Source::JobOffer(team) => {
             v["go"] = json!("yourdeal");
             let at = w.career.as_ref().and_then(|c| {
@@ -59,6 +61,7 @@ pub fn key(s: Source) -> String {
         Source::ClassOver => "over".into(),
         Source::RosterOver => "roster".into(),
         Source::YourDeal => "deal".into(),
+        Source::Errand(id) => format!("errand:{id}"),
         Source::JobOffer(team) => format!("job:{team}"),
     }
 }
@@ -80,6 +83,7 @@ fn source(k: &str) -> Option<Source> {
         "over" => Source::ClassOver,
         "roster" => Source::RosterOver,
         "deal" => Source::YourDeal,
+        "errand" => Source::Errand(n()? as u32),
         "job" => Source::JobOffer(n()? as u64),
         _ => return None,
     })

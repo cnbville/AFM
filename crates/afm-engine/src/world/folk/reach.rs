@@ -151,6 +151,12 @@ fn log(w: &mut World, id: u32, kind: u8) {
     r.push(Reach { id, on: today, kind });
 }
 
+/// A coach you sent calls him (`front_office::errands`): one of your
+/// program's calls, by the same rules.
+pub(crate) fn log_call(w: &mut World, id: u32) {
+    log(w, id, CALL);
+}
+
 fn first_of(n: &str) -> &str {
     n.split_whitespace().next().unwrap_or(n)
 }

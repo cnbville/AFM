@@ -807,8 +807,8 @@ Cain, 2026-12-30, 20:53 UTC: "I like the idea and i'm fine with implementing it 
 The spec is `docs/design/delegation.md`. Cain, 2026-12-26: no daily limit on his own talks, since near the portal it "could cause a player to leave"; yes to a grace month; "maybe we have been underestimating just how much delegation a head coach does", in scouting too; yes to a Calm or Full switch. Cain, 2027-01-01, on the eight questions:
 
 1. The men who may leave come on one page: "agreed".
-2. A coach you send never says yes on his own: "a quick text message pops up un screen, with the conditions and a button for me to say yes or no."
-3. Your Negotiation and the sent coach's multiply: "Yes". His is an ordinary coach rating. The ten attributes stay Cain's alone (section 66, item 6). Built 2027-01-02 for every other program; yours comes with the errands.
+2. A coach you send never says yes on his own: "a quick text message pops up un screen, with the conditions and a button for me to say yes or no." Built 2027-01-02.
+3. Your Negotiation and the sent coach's multiply: "Yes". His is an ordinary coach rating. The ten attributes stay Cain's alone (section 66, item 6). Built 2027-01-02 for every other program, and the same day for the coaches you send.
 4. Your talk weighs less when repeated, more when rare: "Yes".
 5. A man you never stop for loses nothing when his position coach looks after him: "agreed".
 6. Finding out rival offers: "Own errand but a few hours instead".

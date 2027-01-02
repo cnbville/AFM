@@ -1178,6 +1178,8 @@ async function render(scroll) {
     truthPaint();
     fitBoxes();
     if (S.stopCard && typeof dsDraw === "function") dsDraw();
+    // A coach's text message that waits for your Yes or No (errands.js).
+    if (typeof erPop === "function") erPop();
     if (keepY) $(".view").scrollTop = keepY;
     for (const [k, top] of boxes) { const el = app.querySelector(`[data-keep="${k}"]`); if (el) el.scrollTop = top; }
   } catch (e) {
@@ -1432,6 +1434,8 @@ async function cont(args = {}) {
     // to your staff from its page.
     if (r.blocked) {
       const b = r.blocked;
+      // A coach's text waits: it pops up again, also when you put it away.
+      if (b.message) { await render(); erPop(true); return; }
       // Several wait (a new year's meetings, a morning of calls), or any of
       // today's are routine: all of them at once, each with who takes it,
       // and one button for the routine ones.

@@ -1087,6 +1087,15 @@ pub(crate) fn staff_talk(w: &mut World, id: u32, c: Option<usize>, spoke: bool) 
     }
 }
 
+/// He thinks less (or more) of a coach by `by`, with no moment of its own:
+/// a coach you sent who pushed him too hard, or told him what wasn't so
+/// (`front_office::errands`).
+pub(crate) fn cooler(w: &mut World, id: u32, c: usize, by: f32) {
+    if let Some(b) = w.folk.bonds.get_mut(id, c) {
+        b.close = (b.close + by).clamp(0.0, 1.0);
+    }
+}
+
 /// The hard moments you let pass: three weeks without a word from you.
 fn settle_waiting(w: &mut World) {
     let today = w.today;

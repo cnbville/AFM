@@ -65,6 +65,7 @@ use super::folk::persona::Them;
 use super::folk::persona::draft::scouts::Question;
 use super::folk::persona::talk::channels;
 use super::folk::scene;
+use super::front_office::errands;
 use super::front_office::finder::State;
 use super::waiting_on;
 use super::{plans, side_plan};
@@ -323,6 +324,15 @@ fn answers(w: &World, start: &Start, from: Moment) -> Vec<String> {
             for b in s.bids.iter().filter(|b| start.bids.contains(&b.club) && b.state != State::Waiting) {
                 why.push(format!("The {} answered on the trade finder.", w.nfl[b.club].name));
             }
+        }
+    }
+    // A coach you sent who came home with nothing to answer (his text is on
+    // the open-decisions list).
+    for s in &start.waits {
+        if let waiting_on::Source::Errand(id) = *s
+            && let Some(e) = errands::get(w, id).filter(|e| e.state == errands::State::Done)
+        {
+            why.push(format!("{}: {}", errands::coach_name(w, e.order.coach), e.outcome));
         }
     }
     // Your offers out: gone off the list, his answer is in.

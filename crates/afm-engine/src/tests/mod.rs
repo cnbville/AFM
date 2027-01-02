@@ -82,6 +82,7 @@ mod draft_grade;
 mod draft_grades;
 mod editor;
 mod effort;
+mod errands;
 mod faces;
 mod facilities;
 mod family_say;

@@ -383,6 +383,8 @@ fn timed_steps(w: &World, d: Date) -> Vec<u16> {
     if w.front_office.trades.shop.is_some() && super::front_office::deals::deadline(w).0 == d {
         v.push(super::front_office::deals::deadline(w).1);
     }
+    // A coach you sent texts you when he's done.
+    v.extend(super::front_office::errands::steps(w, d));
     // Cutdown at its anchor's minute (`pro::step`).
     if d == w.dates.cutdown.date {
         v.push(zone::world_day(w.dates.cutdown).1);
@@ -456,6 +458,7 @@ fn run_step(w: &mut World, t: u16) {
     // The NFL and the people keep their own hours.
     timed("nfl", || nfl_year::step(w, d, t));
     super::front_office::finder::step(w, d, t);
+    super::front_office::errands::step_at(w, d, t);
     timed("people", || super::folk::step(w, d, t));
     // What this step put on your calendar while you're out goes to your
     // acting head coach.
@@ -1450,11 +1453,16 @@ pub fn continue_until_needed(w: &mut World) -> Date {
     // What already holds the clock (the tools play on past it) doesn't
     // stop the run: the open-decisions list's meetings.
     let before: Vec<u32> = super::decisions::holding(w);
+    let texts: Vec<u32> = super::front_office::errands::waiting(w).iter().map(|e| e.id).collect();
     let mut target = w.next_stop();
     loop {
         let mut sooner = None;
         let stood = run_until(w, target.0, target.1, &mut |w| {
             if super::folk::scene::rings_now(w, &before) {
+                return true;
+            }
+            // A coach you sent has texted you: it pops up now.
+            if super::front_office::errands::waiting(w).iter().any(|e| !texts.contains(&e.id)) {
                 return true;
             }
             let n = w.next_stop();
@@ -1599,6 +1607,12 @@ impl Holiday {
         if super::scouting::live::holds(w) {
             return back(w, vec!["The draft is live in your war room.".to_string()]);
         }
+        // A coach you sent waits for your answer: nobody gives it for you.
+        let text =
+            |w: &World| super::front_office::errands::waiting(w).iter().map(|e| e.headline(w)).collect::<Vec<String>>();
+        if !text(w).is_empty() {
+            return back(w, text(w));
+        }
         let (d, m) = w.next_section_stop();
         // One that would lapse before the next stop: back at this one.
         if let Some(x) = decisions::lapsing(w, &self.seen, crate::calendar::zone::moment(d, m)) {
@@ -1610,6 +1624,9 @@ impl Holiday {
         let new_day = w.today != day;
         if new_day {
             each_day(w);
+        }
+        if !text(w).is_empty() {
+            return back(w, text(w));
         }
         // News big enough to stop for (`world::yours`), told on the way.
         let told = super::yours::stops(w, from, w.now());

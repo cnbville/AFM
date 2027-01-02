@@ -1072,6 +1072,8 @@ async function runMove(m, who, at) {
         return toast(e.message || String(e));
       }
     }
+    // A coach goes in your place, with your orders (screens/errands.js).
+    case "send_coach": return erSheet(id);
     case "rcall":
     case "rmsg": {
       try {

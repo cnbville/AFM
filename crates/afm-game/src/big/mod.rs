@@ -249,8 +249,10 @@ pub const HEEDS: &[(&str, TimeAsk)] = &[
 ];
 
 /// The confirms that land a move asked about on a card of their own (a
-/// talk's action or final answer, `live_talk`).
-pub const CONFIRMS: &[&str] = &["talk_confirm"];
+/// talk's action or final answer, `live_talk`), and your Yes to a coach's
+/// text message, which names every condition itself
+/// (`lane_frontoffice::errands`).
+pub const CONFIRMS: &[&str] = &["talk_confirm", "errand_answer"];
 
 /// The table's row for a command.
 pub fn of(cmd: &str) -> Option<&'static Big> {

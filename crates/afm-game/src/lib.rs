@@ -527,6 +527,16 @@ impl Game {
             "continue" => {
                 self.gear = None;
                 let w = self.wm()?;
+                // A coach you sent waits for your Yes or No: nobody gives it
+                // for you. Before any meeting, so the screen's "hand them all to
+                // your staff" never answers it; `staff: true` with a text
+                // waiting is the tools and tests, and brings him home.
+                if !afm_engine::world::front_office::errands::waiting(w).is_empty() {
+                    if args.get("staff").and_then(Value::as_bool) != Some(true) {
+                        return Ok(json!({ "status": views::status(w), "blocked": { "message": true } }));
+                    }
+                    afm_engine::world::front_office::errands::all_home(w);
+                }
                 // A meeting that waits for you holds the clock until you hold
                 // it or hand it to your staff (the open-decisions list's
                 // `holds`). `staff: true` hands every one on, as the day's
