@@ -444,7 +444,7 @@ fn name(w: &World, j: usize) -> String {
     w.program_name(j).to_string()
 }
 
-fn brief(w: &World, j: usize) -> Value {
+pub(super) fn brief(w: &World, j: usize) -> Value {
     views::team_brief(w, TeamRef::College(j))
 }
 

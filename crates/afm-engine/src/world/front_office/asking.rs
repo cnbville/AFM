@@ -124,7 +124,9 @@ pub fn range(lo: f64, hi: f64) -> String {
     } else if hi <= lo {
         dollars(hi)
     } else {
-        format!("{} to {}", dollars(lo), dollars(hi))
+        // "$7K to $12K": both ends in thousands.
+        let low = if lo < 10_000.0 && hi >= 10_000.0 { format!("${:.0}K", lo / 1e3) } else { dollars(lo) };
+        format!("{low} to {}", dollars(hi))
     }
 }
 

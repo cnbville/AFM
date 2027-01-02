@@ -159,7 +159,7 @@ pub fn asked(w: &World, id: u32) -> Value {
 /// how sure, and who said so. Null when nobody asked.
 pub fn heard(w: &World, id: u32) -> Value {
     let Some(f) = asking::found(w, id) else { return Value::Null };
-    let school = |k: usize| json!({ "id": k, "name": w.program_name(k) });
+    let school = |k: usize| super::college::brief(w, k);
     json!({
         "on": views::date_text(f.on),
         "days": f.on.days_to(w.today),
@@ -485,5 +485,10 @@ mod tests {
         let last = &file["asked"]["last"];
         let n = last["rows"].as_array().unwrap().len() + last["silent"].as_array().unwrap().len();
         assert_eq!((n, last["days"].as_i64()), (3, Some(0)), "{last}");
+        // The page links each school.
+        let all = last["rows"].as_array().unwrap().iter().map(|r| &r["school"]);
+        for k in all.chain(last["silent"].as_array().unwrap()) {
+            assert_eq!(k["ref"]["kind"], "college", "{k}");
+        }
     }
 }
