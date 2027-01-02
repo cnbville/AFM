@@ -21,13 +21,7 @@ fn club(off: f32) -> (World, usize, usize) {
     let year = w.year;
     for (c, role) in [(w.nfl[t].oc, Role::OffensiveCoordinator), (w.nfl[t].dc, Role::DefensiveCoordinator)] {
         let c = c.expect("a coordinator");
-        w.coaches[c].job = Some(Job {
-            employer: Employer::Nfl(t),
-            role,
-            since: year - 2,
-            first: year - 1,
-            ..w.coaches[c].job.unwrap()
-        });
+        w.coaches[c].job = Some(Job { employer: Employer::Nfl(t), role, since: year - 2, first: year - 1 });
     }
     let me = market::me(&w).unwrap();
     if let Some(j) = w.coaches[me].job.as_mut() {
@@ -145,7 +139,7 @@ fn black_monday_brings_the_talk_and_never_touches_the_man() {
     }
     assert!(came > n / 20 && came < n * 9 / 10, "{came} of {n}");
     // He isn't a football man: now and then he blames the other side.
-    assert!(other * 8 < came as u32, "{other} of {came} about the side that is fine");
+    assert!(other * 8 < came, "{other} of {came} about the side that is fine");
     // A side playing to its men's level brings nothing.
     let (mut w, t, _) = club(3.0);
     for y in w.nfl_seasons.iter_mut() {

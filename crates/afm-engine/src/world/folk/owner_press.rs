@@ -40,6 +40,7 @@ use super::{Team, coach_key, roll, roll_n, scene, staffing};
 use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Employer, Role};
+use crate::world::data::Division;
 use crate::world::pronoun;
 use crate::world::staff::{self, calls, side_read};
 use crate::world::yours::{self, Group, News, Weight};
@@ -670,28 +671,32 @@ pub(crate) fn stakes(w: &World, s: &Scene, you: &str) -> Vec<String> {
     }
     v.push(match someone(w, t, role) {
         Some(c) => format!(
-            "Who he hires after that is his choice. Asked whom you'd want, you say {} ({}): the name you keep hearing. You don't insist on it",
+            "Who {you} hires after that is {you}'s choice. Only when asked whom you'd want instead, you name {} ({}, who isn't in this room): the name you keep hearing. You don't insist on it",
             w.coaches[c].name,
             staffing::now_words(w, c)
         ),
-        None => "Who he hires after that is his choice, and you have no name in mind".into(),
+        None => format!("Who {you} hires after that is {you}'s choice, and you have no name in mind"),
     });
     v
 }
 
 /// The name an owner would throw in when asked who should have the job: the
-/// hottest position coach on that side at another club, or a man out of
-/// work who ran a side or a team.
+/// hottest man an NFL search would call who runs that side at an FBS school,
+/// or who ran it (or a team) in the NFL and is out of work.
 fn someone(w: &World, t: usize, role: Role) -> Option<usize> {
     let offense = role == Role::OffensiveCoordinator;
     let reader = staff::employer_seen(w, Employer::Nfl(t));
     let fits = |c: &crate::world::coach::Coach| {
-        let was = c.history.last().filter(|x| matches!(x.employer, Employer::Nfl(k) if k != t));
+        let ran = |r: Role| r == role || r == Role::HeadCoach && c.came_up.offense() == offense;
         !c.retired
-            && c.came_up.offense() == offense
             && match c.job {
-                Some(j) => matches!(j.employer, Employer::Nfl(k) if k != t) && matches!(j.role, Role::PositionCoach(_)),
-                None => was.is_some_and(|x| !matches!(x.role, Role::PositionCoach(_))),
+                Some(j) => {
+                    j.role == role
+                        && matches!(j.employer, Employer::College(p) if w.programs[p].division == Division::FBS)
+                }
+                None => {
+                    c.history.last().is_some_and(|x| ran(x.role) && matches!(x.employer, Employer::Nfl(k) if k != t))
+                }
             }
     };
     let you = w.career.as_ref().map(|c| c.coach);

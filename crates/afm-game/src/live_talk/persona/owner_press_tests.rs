@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use super::super::calls::tests::game;
 use super::super::{ear::EAR, voice::VOICE};
-use super::tests::{act, ok, scene_of, voice};
+use super::tests::{act, finish, ok, scene_of, voice};
 use super::your_call_tests::{card, say, tag};
 use crate::Game;
 use afm_ai::fake::body;
@@ -110,11 +110,13 @@ fn he_knows_whose_decision_it_is_and_what_a_no_costs() {
         assert!(c.contains("you never fire one of his coaches yourself") && c.contains(name.as_str()), "{c}");
         // What he knows when asked anything else (`brief::of`).
         assert!(c.contains("The coaches on the staff"), "{c}");
+        assert!(c.contains("asked whom you'd want instead, you name "), "{c}");
         assert_eq!(your_call::listed(&scene_of(&g, id)).iter().filter(|p| p.code == KEEP).count(), 1);
     }
 }
 
 /// The real model, both calls, on the tiny world: run with
+/// (`AFM_ONLY=5` plays one talk)
 /// `AFM_AI_KEY=... cargo test -p afm-game --lib real_owner_press -- --ignored --nocapture`.
 #[test]
 #[ignore = "calls the real API; run alone"]
@@ -144,10 +146,12 @@ fn real_owner_press() {
         ),
         (&["Are you firing him or am I?", "I'll handle my staff."], None),
         (&["I need a night to think about it."], None),
-        (&["You don't tell me who coaches my offense."], Some(KEEP)),
+        (&["You don't tell me who coaches my offense."], None),
+        (&["I hear you, but no. Who coaches my offense is my decision and he's staying."], Some(KEEP)),
     ];
+    let only: Option<usize> = std::env::var("AFM_ONLY").ok().and_then(|x| x.parse().ok());
     let mut right = 0;
-    for (k, (lines, want)) in talks.iter().enumerate() {
+    for (k, (lines, want)) in talks.iter().enumerate().filter(|x| only.is_none_or(|o| o == x.0)) {
         let (mut g, ..) = game(&format!("press-real-{k}"), false);
         let real = Real::new(Key::parse(&raw).expect("an Anthropic key"))
             .with_timeout(std::time::Duration::from_secs(90))
@@ -158,7 +162,15 @@ fn real_owner_press() {
         println!("\n===== talk {k} about {name}");
         let mut got = None;
         for l in *lines {
-            let v = say(&mut g, id, l);
+            // The real calls take longer than `say` waits.
+            let t = ok(&mut g, "people_say", json!({ "id": id, "text": l }))["ticket"].as_u64().unwrap();
+            let mut v = json!({ "state": "wait" });
+            for _ in 0..18 {
+                if v["state"] != "wait" {
+                    break;
+                }
+                v = finish(&mut g, t);
+            }
             let s = scene_of(&g, id);
             println!("YOU: {l}");
             for x in s.lines.iter().rev().take_while(|x| x.by != 1).collect::<Vec<_>>().into_iter().rev() {
