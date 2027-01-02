@@ -1,5 +1,7 @@
 # People: how it works today
 
+What a player minds about his own pay (`people::pay_he_minds`, `just_signed`; "Mood and trust", below) checked over main 6bb5dd9 on 2027-01-02, before it merged.
+
 A coach you send to your own player (`front_office/errands.rs`; [recruiting.md](recruiting.md), "Sending a coach with orders") checked over main 13b4f54 on 2027-01-02, before it merged.
 
 Whose each talk is, all year, and your position coaches' October warnings (`folk/calm.rs`, `folk/drift.rs`; "Whose talk it is, all year", below) checked over main a187421 on 2027-01-02, before it merged.
@@ -252,6 +254,12 @@ Your old team's stories and your unheld interviews when a job ends or starts (fi
   - College men in their first year in school under 4 stars expect 0.3 less, as do NFL rookies from round 3 on or undrafted. The year is his year in school (`eligibility::school_year` at the season in play), not his seasons played: before 2026-12-21 a redshirt or a man who sat a transfer's year kept a freshman's low bar, so a role that would have stung him read as more than he expected and kept him from the portal.
   - NFL players whose role meets what they expect get +0.2. High schoolers get +0.2 flat, with no ambition factor.
 - **Money part**: in the NFL, his own deal less how much a teammate's pay bothers him ("A teammate's pay", below), -1 to 0.5; in college, a teammate's pay alone, 0 when nothing bothers him; high school 0. His own deal: pay / worth - 1, clamped -1 to 0.5. Worth is the market price for his ladder rank. Rookie deals signed since 2011 count as fair while the rules hold them shut (`pro/reopen.rs`), earlier ones and undrafted, future and squad deals until 3 accrued seasons. Tenders always count as fair (`world/people.rs`, `pay_and_worth`).
+  - **What he minds** (Cain 2027-01-02; `world/people.rs`, `pay_he_minds`, `just_signed`; sizes proposed, not confirmed). "Worth" above is the market's read. What a man holds against his deal is narrower, and camp's mood, the fact sheet's pay point (so talks and agents), trade requests and holdouts all read it:
+    - A deal he said yes to (a new deal, an extension, a minimum, a future or squad deal) is no complaint from the day he signs until the first season of its new money is over. An extension counts from the day it is signed, before its new money starts. He starts no gripe about a teammate's pay in that time either.
+    - After that, with seasons left on it, only a market 1.4 times his pay a year bothers him (`PAY_FAR`). In its last year any gap does, since he wants his next one.
+    - Rookie, undrafted, tag and tender money reads as before: he didn't pick it.
+    - Your college players don't call their money short in their first year with you, and a raise or first deal you have set counts at once, though it is paid from 1 July.
+    - Signing a new deal ends camp's "unhappy with his money". A career saved before this has that cleared on load where the rule above says he has nothing to mind (`pay_after_load`).
 - **Winning part**: last season's 2 x win% - 1 (college and NFL; 0 in high school). **Life part**: 0.5 x (stability - 10)/10.
 - **The main reason** (`Person::mood_why`): the part pulling hardest. Below -0.15: the worst part. Above 0.15: the best of role or winning only (`world/people.rs`, `Why`, `read`).
 - **Dated reasons** (`world/folk/talks.rs`, `Reason`, `mood_event`, `residual`): talk, promise kept or broken, friend left, friends here, noise (media), discipline, life event, praise, benched, team talk, room, practice, a seat at the table for Thanksgiving, your first team meeting, your meeting with his position group, your meeting with the team's leaders and a coach you let go, a bigger role, a long injury and a season ended by one; and three for live talks with codes 40-42, a lie found out and a recruit's lie (`claims::truth`, `parts::judge`) and what his agent heard you say in his contract talks, which no code writes yet (live talks lane 3). `Reason::ALL` lists them all; a code `from_u8` doesn't know reads as a talk with you.

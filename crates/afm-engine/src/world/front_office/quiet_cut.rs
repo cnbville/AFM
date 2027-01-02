@@ -102,7 +102,8 @@ pub fn any_of(w: &World, id: u32) -> Option<&Quiet> {
 pub fn heard(w: &World, id: u32) -> Option<(f64, f64)> {
     match of(w, id) {
         Some(q) => Some(q.was),
-        None => fc::deal_of(w, id),
+        // An arrival's first deal counts before the desk has written it.
+        None => fc::deal_now(w, id),
     }
 }
 
