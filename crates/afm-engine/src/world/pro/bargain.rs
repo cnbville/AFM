@@ -667,7 +667,7 @@ fn men_back<'a>(w: &'a World, pk: &'a Package) -> impl Iterator<Item = usize> + 
 
 /// What a package for player `i` costs the buyer and is worth to the seller,
 /// as both read it today.
-fn tally(w: &World, (buyer, seller): (usize, usize), i: usize, pk: &Package) -> (f64, f64) {
+pub(crate) fn tally(w: &World, (buyer, seller): (usize, usize), i: usize, pk: &Package) -> (f64, f64) {
     let men = men_back(w, pk).map(|j| sends_back(w, (buyer, seller), i, j));
     men.fold((picks_in(w, buyer, i, pk), picks_in(w, seller, i, pk)), |a, b| (a.0 + b.0, a.1 + b.1))
 }

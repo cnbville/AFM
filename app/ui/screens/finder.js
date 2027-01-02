@@ -10,12 +10,22 @@
 CRUMBS.fo_finder = "Trade finder";
 GOTO.fo_finder = () => [["Trades", "fo_trades"], ["Cap sheet", "fo_cap"], ["Front office", "fo_office"], ["Squad", "roster"]];
 
-const tfDefaults = (id = null) => ({ id, tab: "shop", open: true, ask: "best", paydown: 0, agent: true, clubs: null, club: null, picks: [], rival: null, bluff: false, dump: null, filter: "all", review: null, compare: null });
+const tfDefaults = (id = null) => ({ id, tab: "shop", open: true, ask: "best", paydown: 0, agent: true, clubs: null, club: null, want: null, rival: null, bluff: false, dump: null, filter: "all", review: null, compare: null });
 const tfState = () => keep("tf", tfDefaults());
+// The counter on screen and the earlier offers, as the last view sent them.
+let tfTicks = null, tfOpen = new Map();
 const tfBtn = (k, text, data = {}, cls = "glass", dis = false) =>
   `<button class="st-btn small ${cls}" data-act="tf" data-tf="${k}"${Object.entries(data).map(([a, v]) => ` data-${a}="${esc(v)}"`).join("")}${dis ? " disabled" : ""}>${esc(text)}</button>`;
 const tfBar = (v, max, o = {}) => `<div class="p3-bar ${o.cls || ""}"><i class="f ${o.f || ""}" style="width:${Math.max(0, Math.min(100, (v / Math.max(1, max)) * 100))}%"></i>${o.tick != null ? `<i class="${o.tk || "t"}" style="left:${Math.max(0, Math.min(100, (o.tick / Math.max(1, max)) * 100))}%"></i>` : ""}</div>`;
 const tfSeg = (n, of) => `<span class="p3-seg">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>`;
+// A pick's key among the ticks, and a pick back from its key.
+const tfKey = (p) => `${p.year}:${p.round}:${p.orig}:${p.comp ? 1 : 0}`;
+const tfUnkey = (k) => { const [year, round, orig, comp] = k.split(":").map(Number); return { year, round, orig, comp: comp === 1 }; };
+// The counter that asks for a package exactly as it stands.
+const tfWantOf = (pk) => ({ picks: pk.picks.map((p) => tfUnkey(tfKey(p))), back: pk.back.map((p) => p.id), change: !!pk.change });
+// Their better offer, kept open after you asked for less.
+const tfEarlier = (o) => o.earlier
+  ? `<div class="p3-note"><b>Their earlier offer is still open:</b> ${esc(o.earlier.text)} (${numText(o.earlier.worth)} pts). ${tfBtn("earlier", "Take it back", { club: o.club })}</div>` : "";
 const tfPick = (p) => `<span class="p3-pk" title="${esc(p.text)} · ${esc(p.place)} · ${p.points} on your chart">${mark(p.from, 18)}<b>${p.year} R${p.round}</b><span>${p.own === false || !p.own ? esc(p.from.name.split(" ").pop()) : "yours"}${p.comp ? " · comp" : ""}</span></span>`;
 const tfClub = (t, sub) => `<div class="p3-club">${mark(t, 28)}<div><b>${teamLink(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div></div>`;
 const tfPkg = (pk) => {
@@ -43,8 +53,10 @@ screens.fo_finder = async (a = {}) => {
   a.of = st.id;
   if (st.id == null) return tfPicker();
   // A call that failed is the page's own error (pageFailed), not the picker.
-  const x = await api("tf_view", { id: st.id, open: st.open, ask: st.ask, paydown: st.paydown, agent: st.agent, club: st.club, move: st.tab === "move", night: st.tab === "draft" });
+  const x = await api("tf_view", { id: st.id, open: st.open, ask: st.ask, paydown: st.paydown, agent: st.agent, club: st.club, move: st.tab === "move", night: st.tab === "draft", want: st.want || undefined });
   const shop = x.shop;
+  tfTicks = (x.talk && x.talk.counter) || null;
+  tfOpen = new Map(((shop && shop.bids) || []).filter((b) => b.earlier).map((b) => [b.club, b.earlier]));
   if (shop && !shop.closed) {
     Object.assign(st, { open: shop.open, ask: shop.ask, agent: shop.agent, paydown: shop.paydown, clubs: shop.bids.map((b) => b.club) });
     if (entering && !explicitTab) st.tab = shop.closing && !shop.closing.result ? "closing" : "offers";
@@ -206,7 +218,7 @@ function tfOfferDetail(x, o, other, all, side, closing) {
     ? `<div class="p3-bid-actions">${tfBtn("lapse", "Decline", { club }, "plain")}
         ${tfBtn("talk", "Counter", { club })}${tfBtn("accept", "Accept", { club }, "primary")}</div>`
     : closing ? `<div class="p3-bid-actions">${tfBtn("tab", "View closing", { t: "closing" }, "primary")}</div>` : "";
-  return `<section class="panel p3-bid" aria-label="${esc(o.team.name)} proposal" data-bid="${club}">${title}${assets}${value}${acts}</section>`;
+  return `<section class="panel p3-bid" aria-label="${esc(o.team.name)} proposal" data-bid="${club}">${title}${assets}${value}${o.state === "offer" && !closing && !x.shop.closed ? tfEarlier(o) : ""}${acts}</section>`;
 }
 
 function tfOffers(x, st) {
@@ -276,10 +288,25 @@ function tfTalks(x, st) {
   if (!s || !t) return `<div class="panel"><div class="body">${stEmpty("", "No offer to talk over.", "Offers land on the Offers tab.")}</div></div>`;
   st.club = t.club;
   const bid = s.bids.find((b) => b.club === t.club);
-  const give = x.player.points, get = bid && bid.package ? bid.package.worth : 0;
-  const key = (p) => `${p.year}:${p.round}:${p.orig}:${p.comp ? 1 : 0}`;
-  const picks = t.picks.map((p) => { const on = st.picks.includes(key(p)); return `<tr class="${on ? "on" : ""}" data-act="tf" data-tf="tpick" data-k="${key(p)}" style="cursor:pointer"><td style="width:34px"><span class="p3-cb ${on ? "on" : ""}"></span></td><td>${tfPick(p)}</td><td>${p.orig === t.club && !p.comp ? "their own" : p.comp ? "compensatory" : "from the " + esc(p.from.name)} · ${esc(p.place)}</td><td class="num">${p.points}</td></tr>`; }).join("");
-  const asked = t.picks.filter((p) => st.picks.includes(key(p))).reduce((a, p) => a + p.points, 0);
+  const give = x.player.points;
+  // The counter starts as their offer, ticked; `c` is what it comes to now.
+  const c = t.counter;
+  if (!c) st.want = null;
+  const ticked = new Set(c ? c.picks.map(tfKey) : []);
+  const offered = new Set(c ? c.offer.map(tfKey) : []);
+  const row = (on, act, cells) => `<tr class="${on ? "on" : ""}" data-act="tf" ${act} style="cursor:pointer"><td style="width:34px"><span class="p3-cb ${on ? "on" : ""}"></span></td>${cells}</tr>`;
+  const tag = (yes) => (yes ? ' <span class="p3-tag gold">Offered</span>' : "");
+  const men = c ? c.men.map((p) => row(c.back.includes(p.id), `data-tf="tman" data-id="${p.id}"`,
+    `<td>${playerLink(p.id, p.name)}${tag(p.offered)}</td><td>player · ${esc(p.pos)} · ${p.age}</td><td class="num">${p.points}</td>`)).join("") : "";
+  // Their offered picks first, then the rest they own.
+  const picks = t.picks.slice().sort((a, b) => offered.has(tfKey(b)) - offered.has(tfKey(a)))
+    .map((p) => row(ticked.has(tfKey(p)), `data-tf="tpick" data-k="${tfKey(p)}"`,
+      `<td>${tfPick(p)}${tag(offered.has(tfKey(p)))}</td><td>${p.orig === t.club && !p.comp ? "their own" : p.comp ? "compensatory" : "from the " + esc(p.from.name)} · ${esc(p.place)}</td><td class="num">${p.points}</td>`)).join("");
+  const mine = c && c.change ? row(c.keeps_change, 'data-tf="tchange"',
+    `<td>You add your ${tfPick(c.change)}</td><td>goes to them with him</td><td class="num">−${c.change.points}</td>`) : "";
+  const changes = !c || c.stop ? "" : c.same ? "Their offer as it is"
+    : [...c.added.map((w) => `+ ${esc(w)}`), ...c.dropped.map((w) => `− ${esc(w)}`)].join("<br>");
+  const get = c && !c.stop ? c.after : 0;
   const th = t.lines.map((l) => `<div class="${l.you ? "me" : ""}"><span class="who">${l.you ? "You" : esc(t.gm)}</span><span class="txt">${esc(l.text)}</span></div>`).join("") || `<div><span class="who">${esc(t.gm)}</span><span class="txt">${bid && bid.package ? esc("We'd give " + bid.package.text + ".") : ""}</span></div>`;
   const rivals = t.rivals.filter((r) => r.true || r.believe > 0).slice(0, 4).map((r) => {
     const on = st.rival === r.club;
@@ -294,17 +321,18 @@ function tfTalks(x, st) {
   return `<div class="p3-grid p3-g11">
       <div style="display:grid;gap:18px">
         <div class="panel"><h2><span class="p3-club">${mark(t.team, 22)} Talks with ${teamLink(t.team)}</span> <small>GM ${esc(t.gm)}</small></h2>
-          <div class="p3-cells" style="border-bottom:1px solid var(--hair)"><div><span class="lb">You give</span><b>${give} pts</b><span class="t3">${esc(x.player.name)}</span></div><div><span class="lb">You get</span><b>${get} pts</b><span class="t3">${bid && bid.package ? esc(bid.package.text) : "-"}</span></div><div><span class="lb">${get >= give ? "Over" : "Short"}</span><b style="color:var(--gold)">${Math.abs(give - get)} pts</b><span class="t3">on your chart</span></div></div>
-          <div class="body" style="padding-bottom:6px"><span class="lb">Their picks · tick what you ask for</span></div>
-          ${stTable('class="p3-t"', `<tr><th></th><th>Pick</th><th>Slot</th><th class="num">Points</th></tr>`, picks, { text: true })}
-          <div class="body" style="border-top:1px solid var(--hair)"><div style="display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center"><span class="lb">Their patience</span><div style="display:flex;gap:14px;align-items:center">${tfSeg(Math.round((bid ? bid.patience : 0) / 10), 10)}<span class="t3">your staff's read; every counter can end the talks</span></div></div>${others ? `<div class="st-actions"><span class="t3">Talk to another club</span>${others}</div>` : ""}</div></div>
+          ${c ? `<div class="p3-cells" style="border-bottom:1px solid var(--hair)"><div><span class="lb">You give</span><b>${give} pts</b><span class="t3">${esc(x.player.name)}</span></div><div><span class="lb">You get</span><b>${c.stop ? "Nothing" : `${numText(get)} pts`}</b><span class="t3">${esc(c.stop || c.text)}</span></div><div><span class="lb">Their offer → yours</span><b style="color:var(--gold)">${numText(c.before)} → ${c.stop ? "-" : numText(get)} pts</b><span class="t3">${changes}</span></div></div>
+          <div class="body" style="padding-bottom:6px"><span class="lb">Their offer is ticked · add or take away</span></div>
+          ${stTable('class="p3-t"', `<tr><th></th><th>Pick or player</th><th>From</th><th class="num">Points</th></tr>`, men + picks + mine, { text: true })}
+          ${bid ? tfEarlier(bid) : ""}` : ""}
+          <div class="body" style="border-top:1px solid var(--hair)"><div style="display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center"><span class="lb">Their patience</span><div style="display:flex;gap:14px;align-items:center">${tfSeg(Math.round((bid ? bid.patience : 0) / 10), 10)}<span class="t3">your staff's read; asking for more can end the talks</span></div></div>${others ? `<div class="st-actions"><span class="t3">Talk to another club</span>${others}</div>` : ""}</div></div>
       </div>
       <div style="display:grid;gap:18px">
         <div class="panel"><h2>The talks <small>he opened below his top price</small></h2><div class="p3-th">${th}</div></div>
         <div class="panel"><h2>Tell him a rival offers more</h2><div class="body">${rivals || '<span class="t3">No club to name.</span>'}
           <div>${tfBtn("tell", "Tell him", {}, "glass", !offerOn || st.rival == null)}</div></div></div>
       </div></div>
-    ${tfAct(offerOn ? tfBtn("walk", "Walk away", { club: t.club }) : "", offerOn ? `Their offer stands until ${esc(bid.until)}${st.picks.length ? ` · you ask ${asked} pts` : ""}` : esc(bid ? bid.words : ""), offerOn ? tfBtn("accept", "Accept his offer", { club: t.club }) + " " + tfBtn("counter", st.picks.length ? "Send this counter" : "Ask for more", { club: t.club }, "primary") : "")}`;
+    ${tfAct(offerOn ? tfBtn("walk", "Walk away", { club: t.club }) : "", offerOn ? `Their offer stands until ${esc(bid.until)}${c && !c.same && !c.stop ? " · accepting takes their offer, not your changes" : ""}` : esc(bid ? bid.words : ""), offerOn ? tfBtn("accept", "Accept their offer", { club: t.club }) + " " + tfBtn("counter", c && !c.same ? (c.less ? "Ask for less" : "Send this counter") : "Ask for more", { club: t.club }, "primary", !!(c && c.stop)) : "")}`;
 }
 
 function tfClosing(x) {
@@ -428,7 +456,7 @@ async function tfReview(el, selector, showPackage = false) {
 // Opens the talks with one club, from its offer or from another club's talks.
 function tfTalk(club) {
   const st = tfState();
-  Object.assign(st, { club, picks: [], rival: null, tab: "talks", review: club });
+  Object.assign(st, { club, want: null, rival: null, tab: "talks", review: club });
   if (st.compare != null) st.filter = "all";
   st.compare = null;
   foRedraw();
@@ -466,7 +494,7 @@ document.addEventListener("click", async (ev) => {
       case "tab":
         if (st.tab === "offers" && d.t === "talks" && st.club !== st.review) {
           st.club = st.review;
-          st.picks = [];
+          st.want = null;
           st.rival = null;
         }
         st.tab = d.t;
@@ -487,10 +515,24 @@ document.addEventListener("click", async (ev) => {
       case "go_offers": st.tab = "offers"; foRedraw(); break;
       case "another": go("fo_finder", { pick: true }); break;
       case "talk": tfTalk(club); break;
-      case "tpick": { const i = st.picks.indexOf(d.k); if (i >= 0) st.picks.splice(i, 1); else st.picks.push(d.k); foRedraw(); break; }
-      case "counter": {
-        const picks = st.picks.map((k) => { const [year, round, orig, comp] = k.split(":").map(Number); return { year, round, orig, comp: comp === 1 }; });
-        await run("tf_counter", { club, picks }, () => { st.picks = []; });
+      case "tpick":
+      case "tman":
+      case "tchange": {
+        // From the ticks on screen: one more, or one fewer.
+        const c = tfTicks;
+        if (!c) break;
+        const flip = (list, v) => (list.includes(v) ? list.filter((a) => a !== v) : [...list, v]);
+        const keys = c.picks.map(tfKey);
+        st.want = { club: c.club, sig: c.sig, picks: (d.tf === "tpick" ? flip(keys, d.k) : keys).map(tfUnkey), back: d.tf === "tman" ? flip(c.back, Number(d.id)) : c.back, change: d.tf === "tchange" ? !c.keeps_change : c.keeps_change };
+        foRedraw();
+        break;
+      }
+      case "counter":
+        await run("tf_counter", { club, want: st.want && st.want.club === club ? st.want : undefined }, () => { st.want = null; });
+        break;
+      case "earlier": {
+        const pk = tfOpen.get(club);
+        if (pk) await run("tf_counter", { club, want: tfWantOf(pk) }, () => { st.want = null; });
         break;
       }
       case "rival": st.rival = club; st.bluff = d.bluff === "1"; foRedraw(); break;

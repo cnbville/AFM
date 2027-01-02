@@ -2320,6 +2320,7 @@ impl World {
         // brought up to the new rules once, and every player of yours gets
         // a deal.
         super::front_office::college::after_load(self);
+        super::front_office::finder::after_load(self);
         self.batch6_dates_after_load();
     }
 
