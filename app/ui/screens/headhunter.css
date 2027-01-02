@@ -1,0 +1,38 @@
+/* Your archetype's page (headhunter.js): the hero with its counts, the two
+   ability cards (cd- from coachdev.css), then what is happening today. */
+
+.hh-hero { gap: 10px; padding: 24px 26px 20px; background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 26%, transparent), var(--raised) 170px), url("../art/stadium.jpg") center top / 100% auto no-repeat, var(--raised); }
+.hh-hero h1 { margin: 0; font-size: clamp(28px, 3.4vw, 42px); font-weight: 850; letter-spacing: -.02em; line-height: 1.05; }
+.hh-hero p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--fg2); max-width: 78ch; }
+.hh-hero dl { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 2px 0 0; }
+.hh-hero dl div { max-width: 38ch; }
+.hh-hero dt { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--fg3); }
+.hh-hero dd { margin: 3px 0 0; font-size: 13.5px; line-height: 1.45; }
+.hh-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 8px; }
+.hh-tile { display: grid; gap: 2px; padding: 14px 16px; border-radius: var(--radius-md); background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); }
+.hh-tile b { font-size: 32px; font-weight: 850; letter-spacing: -.02em; line-height: 1.05; color: var(--cd-gold); }
+.hh-tile span { font-size: 13px; font-weight: 700; }
+.hh-tile small { font-size: 12px; color: var(--fg3); }
+.hh-sub { margin: 0; font-size: 13px; font-weight: 750; color: var(--fg2); }
+.hh-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--fg2); }
+.hh-read.good { color: var(--good); }
+.hh-read.warn { color: var(--gold); }
+.hh-read.bad { color: var(--live); }
+.hh-log { display: grid; margin: 0; padding: 0; list-style: none; max-height: 420px; overflow: auto; }
+.hh-log li { display: grid; grid-template-columns: 110px 120px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--hair); font-size: 13.5px; }
+.hh-log li:last-child { border-bottom: 0; }
+.hh-log time { color: var(--fg3); font-size: 12.5px; }
+.hh-log em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--cd-gold); }
+.hh-ten { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+.hh-attr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; padding: 10px 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--hair); }
+.hh-attr span { font-size: 13px; color: var(--fg2); }
+.hh-attr b { grid-row: span 2; align-self: center; font-size: 22px; font-weight: 850; }
+.hh-attr small { font-size: 12px; color: var(--fg3); }
+.hh-attr small.up { color: var(--good); }
+.hh-attr small.down { color: var(--live); }
+
+@media (max-width: 640px) {
+  .hh-hero { padding: 18px 16px; }
+  .hh-log li { grid-template-columns: minmax(0, 1fr) auto; }
+  .hh-log li span { grid-column: 1 / -1; }
+}

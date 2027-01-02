@@ -1,10 +1,10 @@
 # Your ten coach attributes and the Headhunter: how it works today
 
-Checked over main 0bdb4ade on 2027-01-01, with the ten taken off every coach but yours, before it merged.
+Checked over main 0bdb4ade on 2027-01-01, with the ten taken off every coach but yours, before it merged. The archetype's own page added over main 8b6d71d on 2027-01-02, before it merged.
 
 They are yours alone. Cain, 2027-01-01: "my new coach system was only meant for me, the user player. Never for the coaches in the game". From 31 December 2026 to 1 January 2027 every coach had them; now every other coach has the ratings he always had ([staff-and-coaches.md](staff-and-coaches.md), "The coach").
 
-The design with Cain's rules is `docs/design/headhunter.md`. The code is `crates/afm-engine/src/world/ten/`; the page is Coach development (`crates/afm-game/src/lane_coach.rs`, `app/ui/screens/coachdev.js`). Every size is in `world/ten/sizes.rs`, proposed, not confirmed.
+The design with Cain's rules is `docs/design/headhunter.md`. The code is `crates/afm-engine/src/world/ten/`; the ten are on Coach development (`app/ui/screens/coachdev.js`) and your archetype has a page of its own (`app/ui/screens/headhunter.js`), both fed by `crates/afm-game/src/lane_coach.rs`. Every size is in `world/ten/sizes.rs`, proposed, not confirmed.
 
 ## Quick answers
 
@@ -18,7 +18,8 @@ The design with Cain's rules is `docs/design/headhunter.md`. The code is `crates
 - How do other coaches' ratings grow? Once a year, by age and job (`Coach::pace`; [staff-and-coaches.md](staff-and-coaches.md), "Ageing and learning").
 - What is an archetype? Where you start in the ten, and two abilities nobody else can learn (`ten/archetype.rs`). One is built, the Headhunter. Without one you start at 10 in all ten.
 - Do other coaches have archetypes? No.
-- Where do I pick it? At the start of a career. A career from before 2026-12-30 picks once on Coach development, and its ten stay where they are (`archetype::choose`).
+- Where do I pick it? At the start of a career. A career from before 2026-12-30 picks once on the archetype's page, and its ten stay where they are (`archetype::choose`).
+- Where do I see what it does? The sidebar line named after your archetype ("Archetype" without one), on top for every career (`app/ui/nav.js`, `archetype`).
 - What became of an older career's ratings? They turn into the ten on the first load (`ten/old.rs`, `settle`): Leadership from motivation, Player Development from the mean of the eight rooms, Scheme from scheme and your play calling, Adjustments from your in-game adaptation, Negotiation from your negotiating; the network is `Coach::contacts`, no attribute. Nobody else's ratings turn into anything. In a file written from 31 December to 1 January the other coaches hold the ten; each turns back into ratings on the load (`world/coach_form.rs`, `AbilityFile::ratings`).
 
 ## What each one does
@@ -40,6 +41,17 @@ What your ten do happens on your team only. Every other team plays, grows and re
 - **Game Management**: how often the advice on your screen is right in a hard decision, 3 + G of 20 (`sizes::advice_right`; hard: the two best choices within `HARD` of a win); an AI coach decides by his own game management, as he always did (`game/flow.rs`).
 - **Discipline**: half a flag less a game a point, against the level's usual coach (`sizes::flags`, `Staff::flags`).
 
+## The archetype's page
+
+`archetype_page` (`lane_coach.rs`, `archetype_page`).
+
+- **Counts**: free players First Call reaches today, those on your file (and how many of them are committed to you), who said yes elsewhere and listens, who First Call has signed and how many became stars, who Not Signed Yet has won.
+- **The two abilities**: each step and how far you are from the next one.
+- **First Call at work**: the players it reaches that you offered, that committed to you, called you or were brought by a man of yours (in the NFL every free starter it reaches), with your staff's read of your offer (`offer_read::shown`), never the true number.
+- **Not Signed Yet at work**: who turned to you and hasn't signed, who said yes elsewhere and listens with the reason, and how many don't listen yet (`headhunter::working`).
+- **What happened**: a dated log of the calls, teammates, flips, signings, stars, upgrades and yeses on the spot (`Hunter.log`, `Did`). A career from before 2027-01-02 starts it empty; who the abilities won was always kept.
+- **Your ten since day one**.
+
 ## How you grow
 
 - What you do yourself counts into the week in the one attribute it works: film into Evaluation, a talk into Relationships, an offer you set into Negotiation (`crates/afm-game/src/learn.rs`, `WORK`, for the game's commands; `growth::meeting` for the meetings you hold; `growth::lived` for stories and ambitions).
@@ -54,7 +66,7 @@ He starts at Evaluation 14, Relationships 14, Negotiation 13, Player Development
 
 - **First Call, college**: `FIRST_CALL` (0.14) of appeal for you with every 3- and 4-star, recruit or transfer, from your school's state and the states around it (`lean`, `transfer_lean`). It only adds. Every Monday up to three of them who are free and have no offer from you call you, each a lead on Ground (`callers`). From ten signed: the whole country. From five of those with all-conference honors or a Pro Bowl since: each who gives you his word brings a teammate, a 3-star or better from his school or within 60 miles, a 5-star too, who weighs you by `BRINGS` more (`brings`).
 - **First Call, NFL**: `FIRST_CALL_NFL` (0.04) more in your offer's worth, as much as about 16% more money to most men, to a free agent who started eight games or more last season and was let go; from ten signed also one whose deal ran out (`offer_lean`). From five who became Pro Bowlers: once a season, while trades are open, a Pro Bowler of the last two seasons asks his club to trade him to you; it listens to you and he goes nowhere else (`star_asks`, `pro/asks.rs`).
-- **Not Signed Yet, college**: a recruit's word to another school holds `LISTENS` (65%) less against you once something went wrong there since he gave it: its head coach, his coordinator or his position coach left, or another man at his position said yes to it (`Shake`, `lean`). From five won this way every one of them listens.
+- **Not Signed Yet, college**: a recruit's word to another school holds `LISTENS` (65%) less against you once something went wrong there since he gave it: its head coach, his coordinator or his position coach left, or another man at his position said yes to it (`Shake`, `lean`). Only what happens after the day of his own yes counts (`shaken`; before 2027-01-02 his own yes counted as another man at his position, so nearly every man listened at once). From five won this way every one of them listens.
 - **Not Signed Yet, NFL**: a man who agreed with another club and hasn't signed takes your offer when it trails his by less than `LISTENS_NFL` (`sways`), on the same terms.
 - **A yes on the spot**: once one of those you won was a 5-star or a Pro Bowler, once a year you may take one man's yes at once, from his file (`on_the_spot`, the game's `coach_spot`, a big action that asks first).
 - The upgrades are counted from what the abilities won you, never stored (`Hunter::first`, `Hunter::second`); a letter says it the week you earn one.
@@ -89,7 +101,7 @@ A pro past 25 learns little from anybody, so the attribute is felt on an NFL clu
 
 **First Call at South Carolina in July**, recruits of his state and the states around it, if he offers too: 3-stars who have him first 23.5% to 33.3%, in their top three 75% to 85%; 4-stars first 0% to 9%, in their top three 22% to 44%; 5-stars and the rest of the country unchanged on day one.
 
-**A first season at South Carolina, staff running it** (8 July 2025 to early January 2026, one career each, same world): the Headhunter had 40 three-stars, 10 four-stars and a five-star committed or signed on 4 January, a coach with no archetype 34 three-stars and 4 four-stars. First Call brought 42 of them and Not Signed Yet won 14 who had said yes to another school first, so both abilities earn their first upgrade at the first signing day.
+**A first season at South Carolina, staff running it** (8 July 2025 to early January 2026, one career each, same world): the Headhunter had 40 three-stars, 10 four-stars and a five-star committed or signed on 4 January, a coach with no archetype 34 three-stars and 4 four-stars. First Call brought 42 of them and Not Signed Yet won 14 who had said yes to another school first, so both abilities earn their first upgrade at the first signing day. Measured before the 2027-01-02 fix above, so Not Signed Yet wins fewer now; not measured again at full size. On a small world in August the fix took the men listening from 53 to 29.
 
 **The marks yours are read against** (`ten_check world` on the same world, 8 July 2025; the other coaches' ratings put on your scale):
 
