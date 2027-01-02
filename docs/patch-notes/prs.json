@@ -10450,6 +10450,19 @@
   "title": "Shop several players at once on the trade finder",
   "tldr": "You can now shop several players on the trade finder at once, and each keeps his own offers. Opening it for a player always shows that player."
  },
+ "1826": {
+  "auto": false,
+  "bullets": [
+   "The owner no longer fires your coordinators after the season.",
+   "You keep the final say on your staff, as you do at a college.",
+   "A coordinator can still leave for a job elsewhere."
+  ],
+  "h": "74a1b944ba70",
+  "look": "your staff the week after an NFL season ends.",
+  "players": true,
+  "title": "An NFL owner leaves your coordinators to you",
+  "tldr": "As an NFL head coach, your coordinators stay until you decide otherwise."
+ },
  "318": {
   "auto": true,
   "bullets": [],

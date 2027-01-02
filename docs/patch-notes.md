@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1546 (2 Jan, shipped): an NFL owner leaves your coordinators to you (PR #1826)
+**TLDR:** As an NFL head coach, your coordinators stay until you decide otherwise.
+- The owner no longer fires your coordinators after the season. (PR #1826)
+- You keep the final say on your staff, as you do at a college. (PR #1826)
+- A coordinator can still leave for a job elsewhere. (PR #1826)
+- Look at: your staff the week after an NFL season ends. (PR #1826)
+
 ## 0.2.1545 (2 Jan, shipped): shop several players at once on the trade finder (PR #1825)
 **TLDR:** You can now shop several players on the trade finder at once, and each keeps his own offers. Opening it for a player always shows that player.
 - Send a second request without closing the first. (PR #1825)

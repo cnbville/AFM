@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1546", date: "2 Jan", title: "An NFL owner leaves your coordinators to you",
+    notes: [
+      "As an NFL head coach, your coordinators stay until you decide otherwise.",
+      "The owner no longer fires your coordinators after the season.",
+      "You keep the final say on your staff, as you do at a college.",
+      "A coordinator can still leave for a job elsewhere.",
+    ],
+  },
+  {
     v: "0.2.1545", date: "2 Jan", title: "Shop several players at once on the trade finder",
     notes: [
       "You can now shop several players on the trade finder at once, and each keeps his own offers. Opening it for a player always shows that player.",
