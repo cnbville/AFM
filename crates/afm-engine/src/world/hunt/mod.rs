@@ -879,7 +879,8 @@ pub fn capital(w: &World, t: usize, id: u32) -> Capital {
         for r in 1..=7u32 {
             for &orig in &teams {
                 if w.market.picks.owner_of(y, r, orig) == t {
-                    sum += crate::world::pro::trades::pick_value(w, t, y, r, orig);
+                    let pick = crate::world::front_office::deals::Pick { year: y, round: r, orig, comp: false };
+                    sum += crate::world::pro::trades::pick_value(w, t, &pick);
                 }
             }
         }

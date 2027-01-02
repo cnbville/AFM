@@ -20,7 +20,7 @@ use crate::same::Same;
 use crate::world::World;
 use crate::world::pro::bargain::{self, Exam, Limits, Package};
 use crate::world::pro::market::{self, Offer};
-use crate::world::pro::{self, DeadWhy, handshake, money, trades};
+use crate::world::pro::{self, DeadWhy, handshake, money, price, trades};
 
 /// Your asking price (TF3).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -170,26 +170,37 @@ fn line(s: &mut Shop, date: Date, club: Option<usize>, you: bool, text: String) 
     s.log.push(Line { date, club, text, you });
 }
 
-/// Your asking price in points on your chart (TF3).
+/// Your asking price in points on your chart (TF3): a round is the league's
+/// usual pick of it.
 pub fn ask_points(w: &World, me: usize, i: usize, ask: Ask) -> f64 {
     let year = deals::first_draft(w);
     match ask {
         Ask::Best => 0.0,
-        Ask::Round(r) => {
+        Ask::Round(round) => {
             let teams = crate::world::franchise::active_teams_in(w, w.year);
             let n = teams.len().max(1) as f64;
-            teams.iter().map(|&o| trades::pick_value(w, me, year, r, o)).sum::<f64>() / n
+            let worth = |&orig: &usize| trades::pick_value(w, me, &Pick { year, round, orig, comp: false });
+            teams.iter().map(worth).sum::<f64>() / n
         }
         Ask::StarterAndPick => trades::player_price(w, me, i).max(0.0),
     }
 }
 
-/// Your asking price as club `t` reads it: a round you ask for is a pick it
-/// would give up, by how long its own GM can wait (`trades::pick_value`).
+/// Your asking price as club `t` reads it: a round you ask for is the
+/// cheapest pick of it the club holds, so a good club's late first comes
+/// sooner than the worst club's, and by how long its own GM can wait
+/// (`trades::pick_value`).
 fn ask_of(w: &World, me: usize, t: usize, i: usize, ask: Ask) -> f64 {
+    let year = deals::first_draft(w);
     match ask {
         Ask::StarterAndPick => trades::player_price(w, me, i).max(0.0),
-        _ => ask_points(w, t, i, ask),
+        Ask::Round(round) => deals::picks_of(w, t)
+            .iter()
+            .filter(|p| p.year == year && p.round == round && !p.comp)
+            .map(|p| trades::pick_value(w, t, p))
+            .min_by(f64::same_cmp)
+            .unwrap_or_else(|| ask_points(w, t, i, ask)),
+        Ask::Best => 0.0,
     }
 }
 
@@ -209,8 +220,13 @@ fn ext_price(w: &World, t: usize, i: usize, o: &Offer) -> f64 {
     let year = handshake::first_year(w);
     let Some(k) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()) else { return 0.0 };
     let pay = |y: i32| if y == year { k.to_come(year) } else { o.apy };
-    let pts = trades::deal_price(w, t, i, year + o.years as i32, pay);
-    if pts > 0.0 { pts * (1.0 - bargain::health_cut(bargain::doctors(w, t, i))) } else { pts }
+    // The new money he is sure of, paid out first.
+    let sure = o.gtd * o.apy * o.years as f64;
+    let owed = |y: i32| {
+        let paid = o.apy * (y - year - 1).max(0) as f64;
+        (sure - paid).max(0.0) + if y == year { k.guaranteed_in(y, w.today) } else { 0.0 }
+    };
+    price::on_new_deal(w, t, i, &price::Deal { last: year + o.years as i32, pay: &pay, owed: &owed })
 }
 
 /// The new deal a club would offer him to make the trade (TF11): only for
@@ -394,6 +410,42 @@ pub fn can_start(w: &World, i: usize) -> Result<(), String> {
     eligible(w, i).map_err(String::from)
 }
 
+/// What club `t` comes to the shop with: why it passes, or the most he is
+/// worth to it, what it aims to pay and its first bid.
+#[allow(clippy::too_many_arguments)]
+fn quote(w: &World, me: usize, t: usize, i: usize, open: bool, ask: Ask, paydown: f64, agent: bool) -> Bid {
+    let (top, ext) = top_for(w, me, t, i, paydown, agent);
+    let mut b = Bid { club: t, top, ext, patience: 1.0, ..Default::default() };
+    if let Some(why) = passes(w, me, t, i, top, ask_of(w, me, t, i, ask), paydown) {
+        b.state = State::Passed(why);
+        return b;
+    }
+    // An open shop tells every buyer there's a market: each keeps less of
+    // the gap for himself.
+    let k = if open { 0.8 } else { 1.0 };
+    let aim = bargain::aim(w, t, me, i, top);
+    b.aim = top - (top - aim) * k;
+    b.bid = bargain::opener(w, t, b.aim);
+    b
+}
+
+/// Every club's answer to an open shop around man `i` of club `me`, with
+/// the package it would come with, whoever runs `me` (the tools' measure:
+/// `offer_check`).
+pub fn quotes(w: &World, me: usize, i: usize, agent: bool) -> Vec<Bid> {
+    crate::world::franchise::active_teams_in(w, w.year)
+        .into_iter()
+        .filter(|&t| t != me)
+        .map(|t| {
+            let mut b = quote(w, me, t, i, true, Ask::Best, 0.0, agent);
+            if b.state == State::Waiting {
+                b.package = package(w, me, t, i, b.bid, 0.0, 0.0);
+            }
+            b
+        })
+        .collect()
+}
+
 /// Opens the shop (TF1, TF2). A quiet call leaks one time in
 /// ten; an open shop is news, and he hears it (TF19). A man who asked for a
 /// trade isn't hurt by it: an open shop is your yes to him.
@@ -449,17 +501,8 @@ pub fn start(
         },
     );
     for t in targets {
-        let (top, ext) = top_for(w, me, t, i, paydown, agent);
-        let mut b = Bid { club: t, top, ext, patience: 1.0, ..Default::default() };
-        if let Some(why) = passes(w, me, t, i, top, ask_of(w, me, t, i, ask), paydown) {
-            b.state = State::Passed(why);
-        } else {
-            // An open shop tells every buyer there's a market: each keeps
-            // less of the gap for himself.
-            let k = if open { 0.8 } else { 1.0 };
-            let aim = bargain::aim(w, t, me, i, top);
-            b.aim = top - (top - aim) * k;
-            b.bid = bargain::opener(w, t, b.aim);
+        let mut b = quote(w, me, t, i, open, ask, paydown, agent);
+        if b.state == State::Waiting {
             b.due = replies_at.map_or_else(
                 || bargain::days_on(w, d, 1 + (super::key(w, 0x7F10 ^ t as u64, id as u64) < 0.5) as i32),
                 |(due, _)| due,

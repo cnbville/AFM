@@ -195,18 +195,13 @@ pub(crate) fn owns(w: &World, t: usize, p: &Pick) -> bool {
     }
 }
 
-/// What a pick is worth to club `t` in a trade (a comp pick at the end of
-/// its round): its price to the GM (`trades::pick_value`), more when the club
-/// has few picks in that draft and less when it has many (`trades::spare`).
+/// What a pick is worth to club `t` in a trade: its price to the GM
+/// (`trades::pick_value`), more when the club has few picks in that draft and
+/// less when it has many (`trades::spare`).
 pub fn pick_points(w: &World, t: usize, p: &Pick) -> f64 {
-    let v = if p.comp {
-        trades::pick_value(w, t, p.year, p.round + 1, p.orig) * 1.15
-    } else {
-        trades::pick_value(w, t, p.year, p.round, p.orig)
-    };
     // One it doesn't hold would be one more.
     let held = trades::picks_held(w, t, p.year) + usize::from(!owns(w, t, p));
-    v * trades::spare(held, crate::world::franchise::draft_rounds(p.year))
+    trades::pick_value(w, t, p) * trades::spare(held, crate::world::franchise::draft_rounds(p.year))
 }
 
 /// A player's trade value to club `t` (his surplus over his deal).
