@@ -1391,7 +1391,8 @@ pub fn dumps(w: &World, id: u32) -> Result<(f64, Vec<Dump>), String> {
             continue;
         }
         // What it takes to have him off your books, in picks.
-        let need = deals::margin(w, t, me, 0.0) - trades::player_price(w, t, i);
+        let price = trades::player_price(w, t, i);
+        let need = deals::margin(w, t, me, (-price).max(0.0)) - price;
         let mut opts: Vec<Dump> = Vec::new();
         let add = |need: f64, kind: &str, paydown: f64, back: Option<(u32, f64, f64, f64)>, out: &mut Vec<Dump>| {
             let pd = paydown_amount(w, i, paydown);

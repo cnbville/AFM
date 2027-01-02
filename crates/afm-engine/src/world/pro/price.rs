@@ -34,16 +34,31 @@ use crate::world::{World, character, franchise};
 /// star safety, and the price of a middling starter had no place on it.
 const STAR: f64 = 1.42;
 const SPOT: f64 = 1.7;
-const STEEP: f64 = 4.0;
+const STEEP: f64 = 3.5;
+/// Quarterbacks climb more gently and stand lower at the top: there is one
+/// job and no club can buy a starter for it in March, so a middling one still
+/// brings a second or a third (136 real quarterback trades, 2002-2026: about
+/// 1,450 points for the 10th best, 700 for the 15th, 250 for the 20th and a
+/// sixth from the 30th on).
+const QB_STAR: f64 = 1.2;
+const QB_STEEP: f64 = 2.25;
 /// What every starter and backup has besides: a hundredth of the cap is
-/// worth 2 points a season.
-const FLAT: f64 = 0.02;
+/// worth 3 points a season.
+const FLAT: f64 = 0.03;
 
-fn sizes() -> [f64; 4] {
-    static S: std::sync::OnceLock<[f64; 4]> = std::sync::OnceLock::new();
+fn sizes() -> [f64; 7] {
+    static S: std::sync::OnceLock<[f64; 7]> = std::sync::OnceLock::new();
     *S.get_or_init(|| {
         let get = |k: &str, d: f64| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
-        [get("PX_STAR", STAR), get("PX_SPOT", SPOT), get("PX_STEEP", STEEP), get("PX_FLAT", FLAT)]
+        [
+            get("PX_STAR", STAR),
+            get("PX_SPOT", SPOT),
+            get("PX_STEEP", STEEP),
+            get("PX_FLAT", FLAT),
+            get("PX_QB_STAR", QB_STAR),
+            get("PX_QB_STEEP", QB_STEEP),
+            get("PX_MONEY", MONEY_IN_PICKS),
+        ]
     })
 }
 
@@ -138,25 +153,35 @@ fn read(w: &World, t: usize, i: usize, word: Option<&Word>) -> f64 {
     own.min(league + trust * (own - league)) + market::fit_of(w, t, i)
 }
 
-/// The share of the cap a man of this read costs a year at club `t` before
-/// his age; a GM who won't pay running backs counts them at what he pays.
-fn rate(w: &World, t: Option<usize>, pos: Position, read: f64) -> f64 {
-    let a = market::going_share(w, w.year, pos, market::market_grade(w, pos, read));
-    if pos == Position::RB && t.is_some_and(|t| !w.clubs[t].office.gm.pays_backs) { a.min(0.035) } else { a }
+/// What a man of this read costs a year at club `t` before his age, as a
+/// share of the cap, and his place on the position's ladder, as the share a
+/// man there costs on the one ladder that holds for every position and both
+/// kinds of career (`money::market_share`): a trade goes by how good he is
+/// beside the others there, whatever his position pays its middling men. A GM
+/// who won't pay running backs counts them at what he pays.
+fn rate(w: &World, t: Option<usize>, pos: Position, read: f64) -> (f64, f64) {
+    let grade = market::market_grade(w, pos, read);
+    let (pay, place) =
+        (market::going_share(w, w.year, pos, grade), money::market_share(market::top5(w, w.year, pos), grade));
+    let stingy = pos == Position::RB && t.is_some_and(|t| !w.clubs[t].office.gm.pays_backs);
+    if stingy { (pay.min(0.035), place.min(0.035)) } else { (pay, place) }
 }
 
-/// What a season of a starter whose going rate is `a` of the cap is worth in
-/// picks at a position whose best are paid `top` of it.
-fn season(top: f64, a: f64) -> f64 {
-    let [star, spot, steep, flat] = sizes();
+/// What a season of a starter at position `pos` is worth in picks, by his
+/// place on the ladder (`rate`), `a`, where the best are paid `top` of the
+/// cap.
+fn season(pos: Position, top: f64, a: f64) -> f64 {
+    let [star, spot, steep, flat, qb_star, qb_steep, _] = sizes();
+    let (star, steep) = if pos == Position::QB { (qb_star, qb_steep) } else { (star, steep) };
     10_000.0 * (star * top.same_powf(spot) * (a / top.max(1e-4)).same_powf(steep) + flat * a)
 }
 
-/// A man as a club counts him at his position: his going rate before his age,
-/// his age, the last year of his deal and the part of the first season he can
-/// play.
+/// A man as a club counts him at his position: his going rate and his place
+/// on the ladder before his age (`rate`), his age, the last year of his deal
+/// and the part of the first season he can play.
 struct Man {
-    rate: f64,
+    pay: f64,
+    place: f64,
     age: u32,
     last: i32,
     first: f64,
@@ -166,7 +191,8 @@ fn man(w: &World, t: Option<usize>, i: usize, read: f64, year: i32) -> Man {
     let p = &w.people[i];
     let pos = p.player.position;
     let last = p.pro.as_ref().and_then(|c| c.contract.as_ref()).map_or(year - 1, |k| k.last_year());
-    Man { rate: rate(w, t, pos, read), age: p.player.age, last, first: can_play(w, i, year) }
+    let (pay, place) = rate(w, t, pos, read);
+    Man { pay, place, age: p.player.age, last, first: can_play(w, i, year) }
 }
 
 /// The part of what is left of league year `year`'s season a man will be
@@ -239,7 +265,7 @@ fn fill(pos: Position, top: f64, men: &mut [(f64, f64, bool)]) -> (f64, f64) {
             if takes <= 0.0 {
                 continue;
             }
-            gives += season(top, a) * takes * job(k);
+            gives += season(pos, top, a) * takes * job(k);
             his += if him { takes * job(k) } else { 0.0 };
             *free -= takes;
             time -= takes;
@@ -264,7 +290,8 @@ pub(crate) struct Deal<'a> {
 fn seasons(w: &World, deal: &Deal, gives: impl Fn(usize) -> (f64, f64, f64)) -> f64 {
     let year = handshake::first_year(w);
     let left = if year > w.year { 1.0 } else { 1.0 - trades::paid_share(w, w.today) };
-    let points = |dollars: f64, y: i32| 10_000.0 * MONEY_IN_PICKS * dollars / money::price_cap(y);
+    let money = sizes()[6];
+    let points = |dollars: f64, y: i32| 10_000.0 * money * dollars / money::price_cap(y);
     let n = (deal.last - year + 1).max(SEASONS) as usize;
     (0..n).rev().fold(0.0, |later, on| {
         let y = year + on as i32;
@@ -275,7 +302,7 @@ fn seasons(w: &World, deal: &Deal, gives: impl Fn(usize) -> (f64, f64, f64)) -> 
             return AFTER * pts + NEXT_SEASON * later;
         }
         let over = ((deal.pay)(y) / money::price_cap(y) - rate * job * part).max(0.0);
-        let keeps = pts - 10_000.0 * MONEY_IN_PICKS * over + NEXT_SEASON * later;
+        let keeps = pts - 10_000.0 * money * over + NEXT_SEASON * later;
         keeps.max(-points((deal.owed)(y), y))
     })
 }
@@ -288,36 +315,10 @@ fn seasons(w: &World, deal: &Deal, gives: impl Fn(usize) -> (f64, f64, f64)) -> 
 /// it wins again (`REBUILD_USE`), so it sells one with a year or two left
 /// cheaply; and each year further off counts less (`NEXT_SEASON`).
 pub(crate) fn on_deal(w: &World, t: usize, i: usize, deal: &Deal, word: Option<&Word>, moves: Moves) -> f64 {
-    let p = &w.people[i].player;
-    let pos = p.position;
+    let pos = w.people[i].player.position;
     let o = &w.clubs[t].office;
-    let year = handshake::first_year(w);
-    let top = market::top5(w, w.year, pos);
     let read = read(w, t, i, word);
-    let him = man(w, Some(t), i, read, year);
-    let men = others(w, t, pos, i, moves, year);
-    let rebuild = o.mode == Mode::Rebuild && p.age >= 27;
-    let race = if year > w.year { bargain::planned_race(w, t) } else { bargain::race(w, t) };
-    let at = |m: &Man, on: usize| m.rate * market::decline(pos, m.age + on as u32 + (year - w.year) as u32);
-    let there = |m: &Man, on: usize| {
-        let signed = if year + on as i32 <= m.last { 1.0 } else { KEPT };
-        signed * if on == 0 { m.first } else { 1.0 }
-    };
-    let pts = seasons(w, deal, |on| {
-        let mut list: Vec<(f64, f64, bool)> = men.iter().map(|m| (at(m, on), there(m, on), false)).collect();
-        let without = fill(pos, top, &mut list).0;
-        let rate = at(&him, on);
-        list.push((rate, if on == 0 { him.first } else { 1.0 }, true));
-        let (with, job) = fill(pos, top, &mut list);
-        let used = if rebuild && on < REBUILD_SEASONS {
-            REBUILD_USE
-        } else if on == 0 {
-            0.5 + race
-        } else {
-            1.0
-        };
-        ((with - without) * used, job, rate)
-    });
+    let pts = seasons(w, deal, adds(w, t, i, read, moves));
     if pts <= 0.0 {
         return pts;
     }
@@ -327,6 +328,42 @@ pub(crate) fn on_deal(w: &World, t: usize, i: usize, deal: &Deal, word: Option<&
     let pet = if o.gm.fixation == Some(pos) { 1.1 } else { 1.0 };
     let splash = if o.fans < -0.3 && rel >= 82.0 { 1.0 + 0.1 * o.owner.pr } else { 1.0 };
     pts * pet * splash * (1.0 - market::case_cut(w, t, i, rel))
+}
+
+/// What man `i` of this read adds to club `t`'s lineup in each season from the
+/// first a trade agreed today counts for, in picks, with his part of a
+/// starter's job and his going rate then (`seasons`).
+fn adds(w: &World, t: usize, i: usize, read: f64, moves: Moves) -> impl Fn(usize) -> (f64, f64, f64) {
+    let p = &w.people[i].player;
+    let pos = p.position;
+    let year = handshake::first_year(w);
+    let top = market::top5(w, w.year, pos);
+    let him = man(w, Some(t), i, read, year);
+    let men = others(w, t, pos, i, moves, year);
+    let rebuild = w.clubs[t].office.mode == Mode::Rebuild && p.age >= 27;
+    let race = if year > w.year { bargain::planned_race(w, t) } else { bargain::race(w, t) };
+    let ahead = (year - w.year) as u32;
+    let holds = move |m: &Man, on: usize| market::decline(pos, m.age + on as u32 + ahead);
+    let there = move |m: &Man, on: usize| {
+        let signed = if year + on as i32 <= m.last { 1.0 } else { KEPT };
+        signed * if on == 0 { m.first } else { 1.0 }
+    };
+    move |on| {
+        let mut list: Vec<(f64, f64, bool)> =
+            men.iter().map(|m| (m.place * holds(m, on), there(m, on), false)).collect();
+        let without = fill(pos, top, &mut list).0;
+        let still = holds(&him, on);
+        list.push((him.place * still, if on == 0 { him.first } else { 1.0 }, true));
+        let (with, job) = fill(pos, top, &mut list);
+        let used = if rebuild && on < REBUILD_SEASONS {
+            REBUILD_USE
+        } else if on == 0 {
+            0.5 + race
+        } else {
+            1.0
+        };
+        ((with - without) * used, job, him.pay * still)
+    }
 }
 
 /// The deal a man has: this league year's pay still to come, every later
@@ -397,8 +434,8 @@ pub(crate) fn league(w: &World, i: usize) -> f64 {
     let him = man(w, None, i, word.read, year);
     let shown = his_deal(w, i, |d| {
         seasons(w, d, |on| {
-            let rate = him.rate * market::decline(pos, him.age + on as u32 + (year - w.year) as u32);
-            (season(top, rate) * if on == 0 { him.first } else { 1.0 }, 1.0, rate)
+            let still = market::decline(pos, him.age + on as u32 + (year - w.year) as u32);
+            (season(pos, top, him.place * still) * if on == 0 { him.first } else { 1.0 }, 1.0, him.pay * still)
         })
     });
     less_health(mixed(w, i, shown, || trades::slot_read(w, i)), word.cut)
@@ -415,4 +452,50 @@ pub(crate) fn leaves(w: &World, t: usize, out: &[usize]) -> Vec<f64> {
 /// from it.
 pub(crate) fn comes(w: &World, t: usize, out: &[usize], inn: &[usize]) -> f64 {
     (0..inn.len()).map(|k| with_moves(w, t, inn[k], None, Moves { away: out, here: &inn[..k] })).sum()
+}
+
+/// How a club comes to its price for a man, for the trial tools: its read and
+/// the league's, his going rate and place on the ladder at its read and the
+/// position's top five's, what he adds in each season, what he is paid over
+/// his going rate in all of them together, and the doctors' cut.
+#[cfg(feature = "debug")]
+#[derive(Clone, Debug)]
+pub struct Why {
+    pub read: f64,
+    pub league: f64,
+    pub pay: f64,
+    pub place: f64,
+    pub top: f64,
+    pub adds: Vec<f64>,
+    pub over: f64,
+    pub cut: f64,
+}
+
+#[cfg(feature = "debug")]
+pub fn why(w: &World, t: usize, i: usize) -> Why {
+    let pos = w.people[i].player.position;
+    let all = word(w, i);
+    let ours = w.people[i].pro.as_ref().and_then(|c| c.team) == Some(t);
+    let word = (!ours).then_some(&all);
+    let read = read(w, t, i, word);
+    let (pay, place) = rate(w, Some(t), pos, read);
+    let year = handshake::first_year(w);
+    let by = adds(w, t, i, read, Moves::default());
+    let each: Vec<(f64, f64, f64)> = (0..SEASONS as usize).map(by).collect();
+    let over = his_deal(w, i, |d| {
+        each.iter().enumerate().map(|(on, x)| {
+            let y = year + on as i32;
+            if y > d.last { 0.0 } else { ((d.pay)(y) / money::price_cap(y) - x.1 * x.2).max(0.0) }
+        }).sum::<f64>()
+    });
+    Why {
+        read,
+        league: all.read,
+        pay,
+        place,
+        top: market::top5(w, w.year, pos),
+        adds: each.iter().map(|x| x.0).collect(),
+        over,
+        cut: health(w, t, i, word),
+    }
 }

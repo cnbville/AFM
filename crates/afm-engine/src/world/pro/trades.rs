@@ -339,7 +339,7 @@ pub(crate) fn picks_held(w: &World, t: usize, year: i32) -> usize {
 /// A pick as the whole league prices it: where it is expected to fall on
 /// the classic chart, a round later for each draft past the next
 /// (`rounds_a_draft` at a club in between).
-fn league_pick(w: &World, p: &crate::world::front_office::deals::Pick) -> f64 {
+pub fn league_pick(w: &World, p: &crate::world::front_office::deals::Pick) -> f64 {
     let teams = super::super::franchise::active_teams_in(w, w.year).len().max(1) as f64;
     chart(true, super::pick_place::number(w, p) + drafts_past_next(w, p.year) * teams)
 }

@@ -203,10 +203,18 @@ pub(crate) fn owns(w: &World, t: usize, p: &Pick) -> bool {
 /// What a pick is worth to club `t` in a trade: its price to the GM
 /// (`trades::pick_value`), more when the club has few picks in that draft and
 /// less when it has many (`trades::spare`).
+///
+/// Yours are read at the price alone: what a pick is worth to you beyond what
+/// it would fetch is your own call, and your staff's points stay the same
+/// whatever you hold.
 pub fn pick_points(w: &World, t: usize, p: &Pick) -> f64 {
+    let price = trades::pick_value(w, t, p);
+    if w.seat_club(t) {
+        return price;
+    }
     // One it doesn't hold would be one more.
     let held = trades::picks_held(w, t, p.year) + usize::from(!owns(w, t, p));
-    trades::pick_value(w, t, p) * trades::spare(held, crate::world::franchise::draft_rounds(p.year))
+    price * trades::spare(held, crate::world::franchise::draft_rounds(p.year))
 }
 
 /// A player's trade value to club `t` (his surplus over his deal).
@@ -558,11 +566,13 @@ fn ids(p: &Proposal) -> Vec<u32> {
     p.give.players.iter().chain(p.get.players.iter()).copied().collect()
 }
 
-/// What the other GM needs in a deal where he gives `gives`, in picks: his
-/// gain must clear a margin of 40 points (a GM fleeced by you
-/// before asks more, a GM who fleeced you less), or a quarter of a smaller
-/// deal, a late pick's worth at the least. Before, it was 40 in any deal, a
-/// fifth-round pick on top of a man who goes for a sixth. Proposed, not
+/// What the other GM needs in a deal where he gives `gives`, in picks: he
+/// wants to come out ahead by a tenth of it, 40 points at the most (a GM
+/// fleeced by you before asks more, a GM who fleeced you less).
+///
+/// Before, it was a quarter of a deal under 160 points and never less than
+/// 8, the whole of a seventh and half of a sixth, which is what most real
+/// men bring: nobody could offer you one for a backup. Proposed, not
 /// confirmed.
 pub(crate) fn margin(w: &World, o: usize, me: usize, gives: f64) -> f64 {
     let fleece = w.market.fleece.get(o).and_then(|v| v.get(me)).copied().unwrap_or(0.0);
@@ -570,7 +580,7 @@ pub(crate) fn margin(w: &World, o: usize, me: usize, gives: f64) -> f64 {
     // out of, wants more from you for a year, each time.
     let times = w.front_office.trades.distrust.iter().filter(|&&(t, until)| t == o && w.today <= until).count();
     let burned = 60.0 * times as f64;
-    (40.0 + (fleece / 5000.0).clamp(0.0, 0.3) * 400.0 + burned) * clamp(gives / 160.0, 0.2, 1.0)
+    (40.0 + (fleece / 5000.0).clamp(0.0, 0.3) * 400.0 + burned) * clamp(gives / 400.0, 0.0, 1.0)
 }
 
 /// The other GM's answer to your offer, without making it.

@@ -146,10 +146,19 @@ fn ask(a: &[String]) {
             men.sort_by(|x, y| y.0.same_cmp(&x.0));
             let men: Vec<String> = men.into_iter().take(3).map(|x| x.1).collect();
             let room = 100.0 * deals::room_for(&w, t) / money::price_cap(first_year(&w));
-            (v, format!("{v:>6.0} {} ({}), upgrade {:.1}, room {room:.1}%, has {men:?}", w.nfl[t].name, mode(&w, t), bargain::upgrade(&w, t, i)))
+            let y = afm_engine::world::pro::price::why(&w, t, i);
+            let adds: Vec<String> = y.adds.iter().map(|x| format!("{x:.0}")).collect();
+            (
+                v,
+                format!(
+                    "{v:>6.0} {} ({}), reads him {:.1}, going {:.1}%, place {:.2} of the top, adds {} a season, paid {:.1}% over, doctors off {:.0}%, room {room:.1}%, has {men:?}",
+                    w.nfl[t].name, mode(&w, t), y.read, 100.0 * y.pay, y.place / y.top, adds.join("/"), 100.0 * y.over, 100.0 * y.cut
+                ),
+            )
         })
         .collect();
     rows.sort_by(|x, y| y.0.same_cmp(&x.0));
+    println!("the league reads him {:.1}, his consensus is {:.1}", afm_engine::world::pro::price::why(&w, me, i).league, market::consensus(&w, i));
     for r in rows {
         println!("{}", r.1);
     }
@@ -356,18 +365,19 @@ fn main() {
             }
             text += &format!("\n      {} bid, passes {why:?}", live.len());
             let need = live.iter().filter(|b| bargain::upgrade(&w, b.club, i) >= 2.0).count();
-            // How the best first offer is built: its picks by what they are to
-            // the seller, biggest first.
+            // How the best first offer is built: its picks on the classic
+            // chart where each is expected to fall, biggest first.
             let first = live.first().and_then(|b| b.package.as_ref());
             let mut picks: Vec<f64> =
-                first.map_or(vec![], |pk| pk.picks.iter().map(|x| deals::pick_points(&w, t, x)).collect());
+                first.map_or(vec![], |pk| pk.picks.iter().map(|x| trades::league_pick(&w, x)).collect());
             picks.sort_by(|x, y| y.same_cmp(x));
             let shape = format!(
                 "{},{},{},{:.1}",
                 picks.iter().map(|x| format!("{x:.0}")).collect::<Vec<_>>().join("/"),
                 first.map_or(0, |pk| pk.back.len()),
                 first.map_or(0, |pk| usize::from(pk.change.is_some())),
-                first.map_or(0.0, |pk| pk.worth),
+                first.map_or(0.0, |pk| pk.picks.iter().map(|x| trades::league_pick(&w, x)).sum::<f64>()
+                    - pk.change.as_ref().map_or(0.0, |x| trades::league_pick(&w, x))),
             );
             let csv = format!(
                 "{},{},{},{},{},{:.1},{:.1},{:.1},{},{:.4},{},{},{:?},{:.1},{:.1},{},{},{:.1},{:.1},{:.1},{:.1},{:.1},{shape}",
