@@ -157,7 +157,7 @@ pub(crate) fn home_visit_off(w: &mut World, id: u32, why: &str) {
     }
 }
 
-fn last_name(n: &str) -> &str {
+pub(super) fn last_name(n: &str) -> &str {
     crate::world::names::surname_of(n)
 }
 

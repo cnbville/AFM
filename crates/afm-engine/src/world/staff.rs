@@ -1791,7 +1791,12 @@ fn nfl_firing(w: &mut World, c: usize, t: usize, tenure: i32, openings: &mut Vec
     // first two seasons he reads him harder and gives him no grace.
     let first = w.coaches[c].job.map_or(w.year, |j| j.first_season());
     let fresh = super::pro::owners::not_his(w, t, w.year, first);
-    let push = super::pro::owners::NOT_HIS * fresh;
+    let mut push = super::pro::owners::NOT_HIS * fresh;
+    // A coordinator you kept when he wanted him gone (`folk::owner_press`).
+    let you = market::is_you(w, c);
+    if you {
+        push += super::folk::owner_press::settled(w, t);
+    }
     // The season against the club's bar (lane PB2, `staff/review.rs`).
     let Some(job) = w.coaches[c].job else { return };
     let mut judged = review::nfl(w, c, t, job, push);
@@ -1802,22 +1807,8 @@ fn nfl_firing(w: &mut World, c: usize, t: usize, tenure: i32, openings: &mut Vec
         if market::spared(w, c, "fired") {
             return;
         }
-        leave(w, c, "fired");
-        w.coaches[c].recent.clear();
+        nfl_fired(w, c, t, tenure, "");
         openings.push(Opening { employer: Employer::Nfl(t), role: Role::HeadCoach, prestige: 1.0 });
-        if w.recording {
-            let games = if w.year >= 2021 { 17.0 } else { 16.0 };
-            let wins = (last * games).round();
-            let text = format!(
-                "The {} fire head coach {} after {}, the last one {wins}-{}.",
-                w.nfl[t].name,
-                w.coaches[c].name,
-                seasons_text(tenure),
-                games - wins
-            );
-            let item = story(w, NewsKind::CoachFired, None, Some(t), &[c], text);
-            w.news.push(item);
-        }
         // His coordinators stay under contract until the club has its next
         // head coach, who decides on them (`nfl_staff_review`), so the search
         // can hire one of them.
@@ -1826,8 +1817,10 @@ fn nfl_firing(w: &mut World, c: usize, t: usize, tenure: i32, openings: &mut Vec
         // next season on the hot seat, in public.
         hot_seat::carry(w, c, Employer::Nfl(t), p, false);
         pay::nfl_kept(w, c, last, judged.over());
-        // Your staff is yours to fire.
-        if market::is_you(w, c) {
+        // Your staff is yours to fire: the owner can only press you on one
+        // of your coordinators.
+        if you {
+            super::folk::owner_press::black_monday(w, t, judged.read, p);
             return;
         }
         // His coordinators, each on his own side (lane PB5, `side_read`).
@@ -1856,6 +1849,43 @@ fn nfl_firing(w: &mut World, c: usize, t: usize, tenure: i32, openings: &mut Vec
             }
         }
     }
+}
+
+/// An NFL owner fires his head coach after the season, in the news; `more`
+/// is the news's last words.
+fn nfl_fired(w: &mut World, c: usize, t: usize, tenure: i32, more: &str) {
+    leave(w, c, "fired");
+    w.coaches[c].recent.clear();
+    if w.recording {
+        let games = if w.year >= 2021 { 17.0 } else { 16.0 };
+        let wins = (w.nfl[t].win_share.last().copied().unwrap_or(0.5) * games).round();
+        let text = format!(
+            "The {} fire head coach {} after {}, the last one {wins}-{}.{more}",
+            w.nfl[t].name,
+            w.coaches[c].name,
+            seasons_text(tenure),
+            games - wins
+        );
+        let item = story(w, NewsKind::CoachFired, None, Some(t), &[c], text);
+        w.news.push(item);
+    }
+}
+
+/// Your owner lets you go because you wouldn't change coordinator `a`
+/// (`folk::owner_press`), days after Black Monday: the search finds the
+/// empty seat as it does one from the season. False when you keep the job.
+pub(crate) fn nfl_fire_over_staff(w: &mut World, t: usize, a: usize) -> bool {
+    let Some(c) = w.nfl[t].head_coach.filter(|&c| market::is_you(w, c)) else { return false };
+    let Some(job) = w.coaches[c].job else { return false };
+    if market::spared(w, c, "fired") {
+        return false;
+    }
+    let role = w.coaches[a].job.map_or("coordinator", |j| j.role.name());
+    let more = format!(" He wouldn't let {role} {} go, as the owner wanted.", w.coaches[a].name);
+    let more = super::pronoun::coach(w, c).say(&more);
+    nfl_fired(w, c, t, w.year - job.since, &more);
+    set_nfl_coaching(w);
+    true
 }
 
 /// The coaching carousel: firings (with recency bias), "prove it" extensions,

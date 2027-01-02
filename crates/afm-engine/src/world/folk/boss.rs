@@ -799,6 +799,10 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
         super::boss_moments::open(w, s, team, &b);
         return;
     }
+    if super::owner_press::ours(s) {
+        super::owner_press::open(w, s, &b);
+        return;
+    }
     let spk = Speaker::cast(w, &b);
     let mut f = super::takeover::base_facts(w, team);
     f.set("boss", b.first().to_string());
@@ -1564,6 +1568,10 @@ fn meeting_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
         super::boss_moments::answer(w, s, team, &b, code);
         return;
     }
+    if super::owner_press::ours(s) {
+        super::owner_press::answer(w, s, &b, code);
+        return;
+    }
     let season = goal_season(w, team);
     // The facts his reply may name (talk facts item 15).
     let mut f = super::takeover::base_facts(w, team);
@@ -2113,6 +2121,10 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         super::boss_moments::hand(w, s, &b);
         return;
     }
+    if super::owner_press::ours(s) {
+        super::owner_press::hand(w, s, &b);
+        return;
+    }
     // What he owes you for a good year he puts where he thinks it helps:
     // your staff's money.
     if s.c == REWARD {
@@ -2236,6 +2248,8 @@ pub(crate) fn day(w: &mut World, d: Date) {
     // A develop goal takes the young men you start the season with.
     super::develop::day(w, team, d);
     settle(w, team, d);
+    // Your owner on a coordinator of yours, once your season is over.
+    super::owner_press::day(w);
     let Some(since) = w.folk.mine.since else { return };
     if since.days_to(d) < 20 {
         return;

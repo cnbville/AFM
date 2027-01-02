@@ -119,6 +119,8 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
             let b = super::boss::boss(w, team);
             let body = if super::boss_moments::ours(s) {
                 super::boss_moments::letter(w, s, &when)
+            } else if super::owner_press::ours(s) {
+                super::owner_press::letter(w, s, &when)
             } else {
                 vec![format!(
                     "Coach, {} I'd like to sit down{when}. {}",

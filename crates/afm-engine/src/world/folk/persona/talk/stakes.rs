@@ -555,6 +555,7 @@ fn boss_talk(w: &World, s: &Scene) -> Vec<String> {
             s.b
         )),
         3 => out.push(format!("{you} asked for this meeting: hear what he wants, then decide")),
+        folk::owner_press::CODE => out.extend(folk::owner_press::stakes(w, s, &you)),
         _ => {}
     }
     out

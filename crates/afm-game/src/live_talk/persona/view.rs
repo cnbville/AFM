@@ -324,6 +324,14 @@ fn meeting_ideas(w: &World, s: &Scene, him: Them, read: &after::After) -> Option
             add(&mut out, "How is the room taking it?".into());
             add(&mut out, "What does this team need from its captains?".into());
         }
+        // Your owner on a coordinator: what he sees, what a no costs, and
+        // what you'd need from him.
+        (SceneKind::BossMeeting, _) if afm_engine::world::folk::owner_press::ours(s) => {
+            let last = w.coaches.get(s.b as usize)?.name.split_whitespace().last().unwrap_or("him").to_string();
+            add(&mut out, format!("What is it you're seeing from {last}?"));
+            add(&mut out, "What happens if I say no?".into());
+            add(&mut out, format!("Give {last} more time. Here's why I think it turns."));
+        }
         // A staff proposal: the case he came in with, never his own job or
         // the room in general (Cain 2026-12-26).
         (SceneKind::Proposal, Them::Coach(_) | Them::Cast(..)) => proposal(w, s, &mut out)?,
