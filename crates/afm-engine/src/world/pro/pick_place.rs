@@ -212,20 +212,28 @@ pub(crate) fn comp_place(w: &World, year: i32, round: u32, team: usize) -> usize
     all.iter().position(|c| c.team == team).map_or(1, |k| k + 1)
 }
 
-/// Where a pick falls in the whole draft, in words: "about 3rd to 8th",
-/// "about 35th to 41st", "68th" once the order is set.
-pub fn place_words(w: &World, p: &Pick) -> String {
-    use crate::world::folk::persona::review::ordinal;
+/// The picks of the whole draft between which one is expected to fall, the
+/// middle half of where it may; both the same once the order is set.
+pub fn span(w: &World, p: &Pick) -> (usize, usize) {
     let before = before_round(w, p.year, p.round);
     if p.comp {
         let teams = franchise::active_teams_in(w, p.year.min(w.year + 1)).len();
-        return ordinal(before + teams + comp_place(w, p.year, p.round, p.orig));
+        let n = before + teams + comp_place(w, p.year, p.round, p.orig);
+        return (n, n);
     }
     let at = place(w, p.year, p.round, p.orig);
-    let n = |x: f64| before + (x.round().max(1.0)) as usize;
-    if at.set {
-        return ordinal(n(at.slot));
+    let n = |x: f64| before + x.round().max(1.0) as usize;
+    (n(at.low), n(at.high))
+}
+
+/// The same in words: "about 3rd to 8th", "about 35th to 41st", and "68th"
+/// once the order is set.
+pub fn place_words(w: &World, p: &Pick) -> String {
+    use crate::world::folk::persona::review::ordinal;
+    let set = p.comp || place(w, p.year, p.round, p.orig).set;
+    match span(w, p) {
+        (n, _) if set => ordinal(n),
+        (low, high) if low == high => format!("about {}", ordinal(low)),
+        (low, high) => format!("about {} to {}", ordinal(low), ordinal(high)),
     }
-    let (low, high) = (n(at.low), n(at.high));
-    if low >= high { format!("about {}", ordinal(n(at.slot))) } else { format!("about {} to {}", ordinal(low), ordinal(high)) }
 }

@@ -45,8 +45,10 @@ function foOwner(key, owner, label) {
   const note = owner === "staff" ? `<small class="muted fo-ownernote">${label ? esc(label) + ": y" : "Y"}our staff runs it; a move you make yourself stands.</small>` : label ? `<small class="muted fo-ownernote">${esc(label)}</small>` : "";
   return `${note}${typeof hoDutyLink === "function" ? hoDutyLink(key) : ""}${stSwitch(`class="small${owner === "you" ? " mine" : ""}" title="Who decides this for your club" aria-label="Who decides"`, [["you", "You"], ["staff", "Your staff"]], owner, (o) => `data-act="fo" data-fo="owner" data-duty="${key}" data-owner="${o}"`)}`;
 }
+// Where a pick should fall in its draft, as numbers where words don't fit: #3–8.
+const foFalls = (p) => `#${p.falls[0]}${p.falls[1] > p.falls[0] ? `–${p.falls[1]}` : ""}`;
 function foPick(p) {
-  return `<span class="fo-pick ${p.comp ? "comp" : ""}" title="${esc(p.text)} · ${p.points} point${p.points === 1 ? "" : "s"} on your chart">${mark(p.from, 18)}<b>${p.year} R${p.round}</b>${p.own ? "" : `<small>${esc(p.from.name.split(" ").pop())}</small>`}${p.comp ? "<small>comp</small>" : ""}</span>`;
+  return `<span class="fo-pick ${p.comp ? "comp" : ""}" title="${esc(p.text)} · ${esc(p.place)} · ${p.points} point${p.points === 1 ? "" : "s"} on your chart">${mark(p.from, 18)}<b>${p.year} R${p.round}</b>${p.own ? "" : `<small>${esc(p.from.name.split(" ").pop())}</small>`}${p.comp ? "<small>comp</small>" : ""}</span>`;
 }
 const foKindWords = { ReSign: "Re-signing", Extension: "Extension", FreeAgent: "Free agent", OfferSheet: "Offer sheet" };
 const foStateWords = { Open: "Talking", Standing: "Offer on the table", Agreed: "Agreed", Signed: "Signed", Broken: "Talks broken off", Gone: "Gone" };
@@ -371,10 +373,10 @@ function foStrip(side, players, picks, pts) {
     const r = players[0];
     body = `<div class="fo-tward"><span class="fce-slot fce-card" data-face-id="${r.id}"></span><div><b>${playerLink(r.id, r.name)}</b><small>${esc(r.pos)} · ${r.age} · ${foRead(r)} · ${foM(r.hit)} cap hit${r.through ? ` · Through ${r.through}` : ""}</small></div>${x(`data-id="${r.id}"`)}</div>`;
   } else if (!players.length && picks.length <= 2) {
-    body = picks.map((p) => `<div class="fo-tslot"><b>R${p.round}</b><span>${p.year} Draft${p.own ? "" : ` <small>${esc(p.from.name)}</small>`}${p.comp ? " <small>comp</small>" : ""}<small>${p.points} pts</small></span>${x(`data-k="${foPickKey(p)}"`)}</div>`).join("");
+    body = picks.map((p) => `<div class="fo-tslot"><b>R${p.round}</b><span>${p.year} Draft${p.own ? "" : ` <small>${esc(p.from.name)}</small>`}${p.comp ? " <small>comp</small>" : ""}<small>${esc(p.place)} · ${p.points} pts</small></span>${x(`data-k="${foPickKey(p)}"`)}</div>`).join("");
   } else {
     body = players.map((r) => `<span class="fo-tchip"><span class="fce-slot fce-card" data-face-id="${r.id}"></span>${esc(r.name)}<small>${esc(r.pos)} · ${foM(r.hit)}</small>${x(`data-id="${r.id}"`)}</span>`).join("")
-      + picks.map((p) => `<span class="fo-tchip"><b>R${p.round}</b>${p.year} · ${p.points}${p.comp ? " · comp" : ""}${x(`data-k="${foPickKey(p)}"`)}</span>`).join("");
+      + picks.map((p) => `<span class="fo-tchip" title="${esc(p.text)} · ${esc(p.place)}"><b>R${p.round}</b>${p.year} · ${p.points}${p.comp ? " · comp" : ""}${x(`data-k="${foPickKey(p)}"`)}</span>`).join("");
   }
   return `<div class="fo-tstrip${players.length + picks.length > 2 || (players.length && picks.length) ? " many" : ""}"><div class="fo-tside"><span class="st-label">${side === "give" ? "You give" : "You get"}</span><strong>${Math.round(pts)} pts</strong></div>${body}</div>`;
 }
@@ -387,7 +389,7 @@ function foStubs(side, list, sel, tr) {
   const stubs = row.map((p) => {
     const k = foPickKey(p);
     const on = sel.includes(k);
-    return `<button class="fo-tstub${on ? " on" : ""}" data-act="fo" data-fo="tpick" data-side="${side}" data-k="${k}" aria-pressed="${on}" title="${esc(p.text)} · ${p.points} point${p.points === 1 ? "" : "s"} on your chart">${mark(p.from, 22)}<b>R${p.round}</b><small>${p.comp ? '<i>Comp</i> ' : ""}${p.points} pts</small></button>`;
+    return `<button class="fo-tstub${on ? " on" : ""}" data-act="fo" data-fo="tpick" data-side="${side}" data-k="${k}" aria-pressed="${on}" title="${esc(p.text)} · ${esc(p.place)} · ${p.points} point${p.points === 1 ? "" : "s"} on your chart">${mark(p.from, 22)}<b>R${p.round}</b><small>${p.comp ? '<i>Comp</i> ' : ""}${foFalls(p)}</small><small>${p.points} pts</small></button>`;
   }).join("");
   const count = years.map((yy) => [yy, `${yy}`, { badge: sel.filter((k) => k.startsWith(`${yy}:`)).length || "" }]);
   return `<div class="fo-tdraft"><div class="fo-tline"><h3>Draft picks</h3>${stSwitch('class="small" aria-label="Draft"', count, y, (v) => `data-act="fo" data-fo="tyear" data-side="${side}" data-y="${v}"`)}</div><div class="fo-tstubs" style="--fo-n:${Math.max(4, Math.min(row.length, 8))}">${stubs}</div></div>`;

@@ -16,7 +16,7 @@ const tfBtn = (k, text, data = {}, cls = "glass", dis = false) =>
   `<button class="st-btn small ${cls}" data-act="tf" data-tf="${k}"${Object.entries(data).map(([a, v]) => ` data-${a}="${esc(v)}"`).join("")}${dis ? " disabled" : ""}>${esc(text)}</button>`;
 const tfBar = (v, max, o = {}) => `<div class="p3-bar ${o.cls || ""}"><i class="f ${o.f || ""}" style="width:${Math.max(0, Math.min(100, (v / Math.max(1, max)) * 100))}%"></i>${o.tick != null ? `<i class="${o.tk || "t"}" style="left:${Math.max(0, Math.min(100, (o.tick / Math.max(1, max)) * 100))}%"></i>` : ""}</div>`;
 const tfSeg = (n, of) => `<span class="p3-seg">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>`;
-const tfPick = (p) => `<span class="p3-pk" title="${esc(p.text)} · ${p.points} on your chart">${mark(p.from, 18)}<b>${p.year} R${p.round}</b><span>${p.own === false || !p.own ? esc(p.from.name.split(" ").pop()) : "yours"}${p.comp ? " · comp" : ""}</span></span>`;
+const tfPick = (p) => `<span class="p3-pk" title="${esc(p.text)} · ${esc(p.place)} · ${p.points} on your chart">${mark(p.from, 18)}<b>${p.year} R${p.round}</b><span>${p.own === false || !p.own ? esc(p.from.name.split(" ").pop()) : "yours"}${p.comp ? " · comp" : ""}</span></span>`;
 const tfClub = (t, sub) => `<div class="p3-club">${mark(t, 28)}<div><b>${teamLink(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div></div>`;
 const tfPkg = (pk) => {
   if (!pk) return "";
@@ -182,9 +182,9 @@ function tfOfferDetail(x, o, other, all, side, closing) {
     <b>${playerLink(p.id, p.name)}</b><span>${esc(p.pos)} · ${p.age}</span>
     ${range(p.ovr, null, { p: p.id, k: "ovr" })}</div>`).join("");
   const picks = pk.picks.slice().sort((a, b) => a.year - b.year || a.round - b.round).map((p) =>
-    `<div class="p3-ticket" title="${esc(p.text)} · ${numText(p.points)} pts" style="--p3-source:${esc(p.from.colors?.[0] || "var(--edge)")}">
+    `<div class="p3-ticket" title="${esc(p.text)} · ${esc(p.place)} · ${numText(p.points)} pts" style="--p3-source:${esc(p.from.colors?.[0] || "var(--edge)")}">
       <span>${mark(p.from, 18)} ${p.year}</span><b>R${p.round}${p.cond ? "*" : ""}</b>
-      <small>${numText(p.points)} pts</small>
+      <small>${foFalls(p)}</small><small>${numText(p.points)} pts</small>
       ${p.orig !== club || p.comp ? `<small>${esc(p.from.name.split(" ").pop())}${p.comp ? " · comp" : ""}</small>` : ""}
     </div>`).join("");
   const conditions = pk.picks.filter((p) => p.cond).map((p) =>
@@ -278,7 +278,7 @@ function tfTalks(x, st) {
   const bid = s.bids.find((b) => b.club === t.club);
   const give = x.player.points, get = bid && bid.package ? bid.package.worth : 0;
   const key = (p) => `${p.year}:${p.round}:${p.orig}:${p.comp ? 1 : 0}`;
-  const picks = t.picks.map((p) => { const on = st.picks.includes(key(p)); return `<tr class="${on ? "on" : ""}" data-act="tf" data-tf="tpick" data-k="${key(p)}" style="cursor:pointer"><td style="width:34px"><span class="p3-cb ${on ? "on" : ""}"></span></td><td>${tfPick(p)}</td><td>${p.orig === t.club && !p.comp ? "their own" : p.comp ? "compensatory" : "from the " + esc(p.from.name)}</td><td class="num">${p.points}</td></tr>`; }).join("");
+  const picks = t.picks.map((p) => { const on = st.picks.includes(key(p)); return `<tr class="${on ? "on" : ""}" data-act="tf" data-tf="tpick" data-k="${key(p)}" style="cursor:pointer"><td style="width:34px"><span class="p3-cb ${on ? "on" : ""}"></span></td><td>${tfPick(p)}</td><td>${p.orig === t.club && !p.comp ? "their own" : p.comp ? "compensatory" : "from the " + esc(p.from.name)} · ${esc(p.place)}</td><td class="num">${p.points}</td></tr>`; }).join("");
   const asked = t.picks.filter((p) => st.picks.includes(key(p))).reduce((a, p) => a + p.points, 0);
   const th = t.lines.map((l) => `<div class="${l.you ? "me" : ""}"><span class="who">${l.you ? "You" : esc(t.gm)}</span><span class="txt">${esc(l.text)}</span></div>`).join("") || `<div><span class="who">${esc(t.gm)}</span><span class="txt">${bid && bid.package ? esc("We'd give " + bid.package.text + ".") : ""}</span></div>`;
   const rivals = t.rivals.filter((r) => r.true || r.believe > 0).slice(0, 4).map((r) => {

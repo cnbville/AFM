@@ -545,11 +545,13 @@ fn dead_words(d: pro::DeadWhy) -> &'static str {
 
 pub(crate) fn pick_json(w: &World, p: &deals::Pick) -> Value {
     let t = views::mine(w).and_then(|t| if let TeamRef::Nfl(c) = t { Some(c) } else { None }).unwrap_or(0);
+    let (low, high) = pro::pick_place::span(w, p);
     json!({
         "year": p.year, "round": p.round, "orig": p.orig, "comp": p.comp,
         "from": views::team_brief(w, TeamRef::Nfl(p.orig)),
         "own": p.orig == t,
         "points": deals::pick_points(w, t, p).round(),
+        "falls": [low, high], "place": pro::pick_place::place_words(w, p),
         "text": deals::pick_words(w, p),
     })
 }
