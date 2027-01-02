@@ -11,6 +11,9 @@
 //! on. Most of it only moves his learning between his own skills (`OWN`), so
 //! a hard worker with a plain body still becomes good, at what suits him.
 
+#[cfg(test)]
+mod tests;
+
 use crate::attributes::{ATTRIBUTE_COUNT, Attr, Attributes};
 use crate::open_learning::drilled;
 use crate::positions::{POSITION_COUNT, Position, weight};
@@ -56,6 +59,13 @@ static CARRIERS: LazyLock<[Vec<Carrier>; POSITION_COUNT]> = LazyLock::new(|| {
     out
 });
 
+/// The measure's switch: with `AFM_CARRIED=off` every lesson lands as the
+/// usual man's, to read a world beside it. Tooling only.
+fn counts() -> bool {
+    static ON: LazyLock<bool> = LazyLock::new(|| std::env::var("AFM_CARRIED").map_or(true, |v| v != "off"));
+    *ON
+}
+
 impl Carrier {
     /// How far his skill is ahead of what carries it, against the usual man
     /// of his spot and age. The weakest part counts most, but a great one
@@ -89,6 +99,9 @@ impl Carried {
 
     pub fn read(ratings: &Attributes, pos: Position, age: f64) -> Carried {
         let mut out = Carried::EVEN;
+        if !counts() {
+            return out;
+        }
         let (mut sum, mut all) = (0.0, 0.0);
         for c in &CARRIERS[pos.index()] {
             let ahead = c.ahead(ratings, age);
