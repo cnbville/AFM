@@ -1,6 +1,6 @@
 # A staff that carries the load
 
-Designed with Cain 2026-12-26 (thread "Make delegating to coaches worth it"), his eight answers 2027-01-01. The full text with the counted numbers, real-life sources and four worked examples: https://claude.ai/artifact/85wSqV9Xmbq53NYNvVaQCw. Steps 1 (`docs/design/calm-month.md`), 2 and 3 are built. Steps 4 to 8 aren't. Every size here is **proposed, not confirmed**.
+Designed with Cain 2026-12-26 (thread "Make delegating to coaches worth it"), his eight answers 2027-01-01. The full text with the counted numbers, real-life sources and four worked examples: https://claude.ai/artifact/85wSqV9Xmbq53NYNvVaQCw. Steps 1 (`docs/design/calm-month.md`) to 5 are built. Steps 6 to 8 aren't. Every size here is **proposed, not confirmed**.
 
 ## His words
 
@@ -137,6 +137,18 @@ The bond belongs to the coach who built it. His recruits and players already thi
 
 **Only you:** push for a signature today, go past the limit, promise a starting job or a number of snaps, the head coach's visit, the last word with a man who is leaving.
 
+**Built 2027-01-02.** How it works: `docs/reference/how-it-works/recruiting.md`, "Sending a coach with orders". A college head coach sends; the NFL, high school and being sent yourself are step 8. Claude's picks, proposed, not confirmed:
+
+- What for: a recruit's or transfer's commitment, an official visit, or your own player's word that he stays. One errand a man at a time.
+- The sheet opens on the best fit, the usual price as the limit and only an official visit ticked. He may promise a visit, a real role, a place for a brother or friend, a tutor or a seat on the leadership council.
+- A promise you left off that would close it inside your limit comes in the message as yours to promise, before his higher number does.
+- Continue stops on the message, and a holiday comes back for it. After three days without an answer he comes home.
+- He shows his hand by his Negotiation: up to 60% of the way from the man's number to your limit. He misreads the man 3% to 30% of the time by his Relationships and their bond, less in person, and hears a tenth to a quarter too much. Your Yes tells you afterwards what it cost.
+- He oversells a role 3% to 20% of the time. The man asks you about it before he says yes: back your coach and the promise is yours, or correct it and hear his honest number.
+- He pushes too hard 2% to 40% of the time when he comes up short. Then nobody on your staff gets through for 7 to 14 days. You still can.
+- The second try wins back up to a third of what the first left on the table.
+- The price the two of you struck stands with that money. Raise him yourself later and your own Negotiation never makes it worth less to him.
+
 ## Negotiation, yours times his (step 4)
 
 - A man has an asking price and a lowest number he would say yes to today (`docs/design/negotiation-arguments.md`). Negotiation decides how much of that gap you win back. It never goes under the lowest number. His bond, his spot, home and your record with players like him move that number.
@@ -182,7 +194,7 @@ Each is its own fresh thread.
 | 2 | A coach's talk counts; your own weighs by how rare it is; no fixed hand-off costs | Built 2027-01-01 (`world/folk/talk_worth.rs`) |
 | 3 | Owners all year, early warnings | Built 2027-01-02, PR #1814 |
 | 4 | Negotiation for every coach, yours times his | Built 2027-01-02 (`world/dealing.rs`) |
-| 5 | Send someone: orders, the text message with Yes and No, what goes wrong | Not started |
-| 6 | Finding out what others offered | Not started, after 5 |
+| 5 | Send someone: orders, the text message with Yes and No, what goes wrong | Built 2027-01-02 (`world/front_office/errands.rs`) |
+| 6 | Finding out what others offered | Not started |
 | 7 | Scouting: you look last | Not started |
-| 8 | The NFL, high school, and being the coach who is sent | Not started, after 5 |
+| 8 | The NFL, high school, and being the coach who is sent | Not started |

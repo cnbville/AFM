@@ -45,7 +45,7 @@ Each world played on for four seasons, 1,510 days. Share of club-years with 14 p
 | Final code, scarcity 0.75, lean 0.1 | 12% | 11% | 8% |
 | **Final code, scarcity 1, lean 0.1** | 9% | 12% | 6% |
 | Final code, scarcity 0.5, lean 0.05 | 11% | 12% | 9% |
-@@L0@@
+| Final code, scarcity 0.5, no lean | 8% | 15% | not read |
 
 These shares count the drained clubs each world starts with, so they can't reach the real 0% in four seasons. On the last two January days of each run, 64 clubs a world:
 
@@ -56,7 +56,7 @@ These shares count the drained clubs each world starts with, so they can't reach
 
 January 2030, three drafts, lowest tenth and highest tenth of clubs (real 19 and 23): 4 to 6 at the bottom before the change, 15 to 17 and 25 to 26 at scarcity 1.
 
-Scarcity 1 is the pick. It is the closest to real on both spreads and the trades themselves stay where they were: 67 to 71 men traded a year (real 75), 1.4 to 1.6 picks a man, half of the picks paid from the next draft. The lean makes no difference that stands out of the noise between 0.05 and 0.1, so it stays at 0.1, where the agreed idea that each GM has his own chart still shows.
+Scarcity 1 is the pick. It is the closest to real on both spreads and the trades themselves stay where they were: 67 to 71 men traded a year (real 75), 1.4 to 1.6 picks a man, half of the picks paid from the next draft. The lean makes no difference that stands out of the noise between none, 0.05 and 0.1, so it stays at 0.1, where the agreed idea that each GM has his own chart still shows.
 
 Bad clubs now hold the most, as in real life: at scarcity 1 clubs that won under 30% held 20.8, 24.4 and 23.0 picks and 3.2 to 3.6 firsts, clubs that won 60% or more 20.5, 19.9 and 21.6 and 2.5 to 3.0.
 

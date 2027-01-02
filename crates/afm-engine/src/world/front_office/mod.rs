@@ -17,6 +17,7 @@ pub mod chain;
 pub mod class_places;
 pub mod college;
 pub mod deals;
+pub mod errands;
 pub mod finder;
 pub mod market;
 pub mod nfl;
@@ -259,6 +260,9 @@ pub struct FrontOffice {
     /// Your planned cuts and releases, each landing on its day (summer
     /// start, lane SS4).
     pub planned: Vec<planned::Plan>,
+    /// The coaches you sent to talk for you, and what they struck
+    /// (delegation step 5).
+    pub errands: errands::Errands,
 }
 
 impl Default for FrontOffice {
@@ -277,6 +281,7 @@ impl Default for FrontOffice {
             chain: Default::default(),
             report: Default::default(),
             planned: Vec::new(),
+            errands: Default::default(),
         }
     }
 }
@@ -465,6 +470,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     report::trim(w, d);
     nfl::day(w, d);
     finder::day(w, d);
+    errands::day(w, d);
     deals::day(w, d);
     roster::day(w, d);
     college::day(w, d);

@@ -885,14 +885,14 @@ fn pay(r: &Reader, m: &Man) -> Option<Point> {
     let p = &w.people[m.i];
     let gap = match p.stage {
         Stage::Pro => {
-            let (apy, worth) = crate::world::people::pay_and_worth(w, m.i)?;
+            let (apy, worth) = crate::world::people::pay_he_minds(w, m.i)?;
             let over = worth / apy.max(1.0);
             if apy <= 0.0 || over < PAY_SMALL { None } else { Some(if over >= PAY_BIG { "big" } else { "small" }) }
         }
         Stage::College if m.mine => {
             let fair = r.going_rate(m.id).unwrap_or(0.0);
             let paid = r.deal(m.id);
-            if fair < NIL_FLOOR || paid >= NIL_SMALL * fair {
+            if fair < NIL_FLOOR || paid >= NIL_SMALL * fair || crate::world::people::just_signed(w, m.i) {
                 None
             } else {
                 Some(if paid < NIL_BIG * fair { "big" } else { "small" })

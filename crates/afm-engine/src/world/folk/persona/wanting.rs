@@ -475,7 +475,7 @@ pub fn want_words(k: WantKind) -> &'static str {
         WantKind::Career => "his own career: the next job, a title",
         WantKind::Scheme => "his scheme and his say in it",
         WantKind::Club => "his club: its value, its cap, his own job",
-        WantKind::Goals => "his goals for you, the budget, the program's name",
+        WantKind::Goals => "his goals for you, the budget, the team's name",
         WantKind::Booster(x) => x.short(),
         WantKind::Kids => "his kids' futures",
         WantKind::Draft => "the NFL draft: going as high as he can",

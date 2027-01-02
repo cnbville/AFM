@@ -149,3 +149,51 @@ fn a_copy_never_waits_for_a_lock_left_shut() {
     });
     assert_eq!(failed, None, "a copy of the game hung or failed");
 }
+
+/// The season's packed rows and sealed frames are written by a copy too
+/// (2027-01-02): until then both went through rayon, whose threads a copy
+/// doesn't have, so from the middle of a season on every autosave hung until
+/// the game ended it.
+#[cfg(unix)]
+#[test]
+fn a_copy_writes_the_seasons_packed_rows() {
+    use crate::calendar::Date;
+    use crate::world::tally::{Level, file::Frames, players};
+    use std::time::{Duration, Instant};
+    // The game's pool is up, as it always is by then.
+    rayon::broadcast(|_| ());
+    let mut men = players::Open::default();
+    for id in 0..6_000u32 {
+        men.add(Level::College, Date(0), 1, 1, players::Game { id, played: true, ..Default::default() });
+    }
+    // Then one man plays on, and the others' rows are packed.
+    for week in 1..=3 {
+        men.add(Level::College, Date(7 * week), 1, 1, players::Game { id: 0, played: true, ..Default::default() });
+    }
+    let mut games = Frames::default();
+    for k in 0..6 {
+        games.push(k, &vec![k as u8; 1000]);
+        games.seal();
+    }
+    let whole = || (rmp_serde::to_vec_named(&men).unwrap().len(), rmp_serde::to_vec_named(&games).unwrap().len());
+    assert!(men.held().1 > 5_000, "{:?}: the rows are packed", men.held());
+    let here = whole();
+    // SAFETY: the copy writes both to its own memory and leaves; the parent
+    // waits for it, or ends it, by the number it was given.
+    let status = unsafe {
+        let pid = libc::fork();
+        assert!(pid >= 0, "{}", std::io::Error::last_os_error());
+        if pid == 0 {
+            libc::_exit(if whole() == here { 0 } else { 1 });
+        }
+        let (from, mut status) = (Instant::now(), 0);
+        while libc::waitpid(pid, &mut status, libc::WNOHANG) == 0 {
+            if from.elapsed() > Duration::from_secs(20) {
+                libc::kill(pid, libc::SIGKILL);
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        status
+    };
+    assert_eq!(status, 0, "the copy hung or wrote something else");
+}

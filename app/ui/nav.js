@@ -88,6 +88,8 @@ const NAV_SCREENS = [
   { go: "gameday", help: "gameplan", label: "Game day", icon: "gameday", sec: "daily" },
   { go: "recruit_board", help: "recruiting", label: "Recruiting board", icon: "board", sec: "daily", seats: ["college"], when: "head", also: ["Recruiting"] },
   { go: "myplayers", help: "scouting", label: "My players", icon: "star", sec: "daily", out: true, also: ["Tracked players"] },
+  // Your archetype and what it is doing (headhunter.js), named after it.
+  { go: "archetype", help: "coachdev", label: () => (S.status && S.status.archetype) || "Archetype", icon: "hunter", sec: "daily", out: true, also: ["Archetype", "Headhunter", "First Call", "Not Signed Yet"] },
   // ---------- your team ----------
   { go: "needs", help: "moves", label: "Needs map", icon: "needs", sec: "team", seats: ["college", "nfl", "hs"] },
   { go: "training", help: "training", label: "Training", icon: "train", sec: "team", seats: ["college", "nfl", "hs"], also: ["Practice"] },
@@ -116,6 +118,7 @@ const NAV_SCREENS = [
   { go: "visits_desk", help: "recruiting", label: "Visits", icon: "visit", sec: "office", seats: ["college"], when: "head" },
   { go: "portal_desk", help: "portal", label: "Transfer portal", icon: "portal", sec: "office", seats: ["college"], when: "head" },
   { go: "nil_desk", help: "portal", label: "NIL", icon: "nil", sec: "office", seats: ["college"], when: "head" },
+  { go: "errands", help: "recruiting", label: "Coaches out", icon: "staff", sec: "office", seats: ["college"], when: "head", badge: () => (S.status && S.status.message ? 1 + S.status.message.more : 0), also: ["Send a coach", "Errands", "Text messages"] },
   { go: "walkons_desk", help: "walkons", label: "Walk-ons", icon: "walkon", sec: "office", seats: ["college"], when: "head" },
   { go: "school", help: "school", label: "School office", icon: "school", sec: "office", seats: ["hs"], when: "head" },
   { go: "area", help: "school", label: "School and feeders", icon: "map", sec: "office", seats: ["hs"], when: "head", also: ["Feeders"] },

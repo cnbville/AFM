@@ -279,7 +279,7 @@ pub fn case(w: &World, t: usize, i: usize, club: &ClubRead) -> Case {
 
     // Pay: paid well under his market with his deal running down.
     let k = c.contract.as_ref();
-    let pay = match (k, crate::world::people::pay_and_worth(w, i)) {
+    let pay = match (k, crate::world::people::pay_he_minds(w, i)) {
         (Some(k), Some((apy, worth)))
             if apy > 0.0
                 && worth > 0.02 * money::price_cap(w.year)

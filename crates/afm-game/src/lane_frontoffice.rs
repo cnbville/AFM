@@ -15,6 +15,7 @@ pub mod college;
 pub(crate) mod dates;
 #[cfg(test)]
 mod dates_tests;
+pub(crate) mod errands;
 pub mod finder;
 pub mod nfl;
 mod pay_cut;
@@ -28,6 +29,18 @@ pub(crate) mod stand;
 pub mod your_deal;
 
 pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
+    let reply = dispatch(game, cmd, args)?;
+    // You acted on a trade offer: its letter says what stands now.
+    if (cmd.starts_with("tf_") && cmd != "tf_view" || cmd == "fo_call")
+        && reply.is_ok()
+        && let Some(w) = game.world.as_mut()
+    {
+        crate::lane_core::mail::trade::sync(w, true);
+    }
+    Some(reply)
+}
+
+fn dispatch(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     nfl::call(game, cmd, args)
         .or_else(|| finder::call(game, cmd, args))
         .or_else(|| college::call(game, cmd, args))
@@ -35,6 +48,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         .or_else(|| setup::call(game, cmd, args))
         .or_else(|| your_deal::call(game, cmd, args))
         .or_else(|| pay_cut::call(game, cmd, args))
+        .or_else(|| errands::call(game, cmd, args))
 }
 
 /// What your staff did in your name, newest first (sanity check J10): each

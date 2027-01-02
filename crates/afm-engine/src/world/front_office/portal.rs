@@ -434,6 +434,14 @@ pub(crate) fn offered_money(w: &World, id: u32) -> Option<f64> {
     (t.nil.is_some() || t.nil_coll.is_some()).then(|| t.nil.unwrap_or(0.0) + t.nil_coll.unwrap_or(0.0))
 }
 
+/// Your numbers in your offer to a transfer: (the school's, the
+/// collective's), 0 for one not named.
+pub(crate) fn numbers(w: &World, id: u32) -> (f64, f64) {
+    target(w, id)
+        .filter(|t| t.offered.is_some())
+        .map_or((0.0, 0.0), |t| (t.nil.unwrap_or(0.0), t.nil_coll.unwrap_or(0.0)))
+}
+
 /// Whether a transfer told you yes (lane N5a).
 pub(crate) fn committed_to(w: &World, id: u32) -> bool {
     target(w, id).is_some_and(|t| t.committed.is_some())

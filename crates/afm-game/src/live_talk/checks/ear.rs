@@ -56,7 +56,7 @@ use crate::live_talk::persona::ear::{self as persona_ear, Tags};
 use crate::live_talk::persona::{EarCard, EarKeys, Resolve};
 
 /// Every facet's set, in report order.
-pub const FILES: [(&str, &str); 17] = [
+pub const FILES: [(&str, &str); 18] = [
     ("player", include_str!("ear/player.json")),
     ("january", include_str!("ear/january.json")),
     ("recruit", include_str!("ear/recruit.json")),
@@ -70,6 +70,8 @@ pub const FILES: [(&str, &str); 17] = [
     ("gm", include_str!("ear/gm.json")),
     ("staff", include_str!("ear/staff.json")),
     ("boss", include_str!("ear/boss.json")),
+    // An NFL club's general manager, on its draft picks (Cain 2027-01-02).
+    ("nfl_boss", include_str!("ear/nfl_boss.json")),
     ("doctor", include_str!("ear/doctor.json")),
     ("draft", include_str!("ear/draft.json")),
     ("team", include_str!("ear/team.json")),

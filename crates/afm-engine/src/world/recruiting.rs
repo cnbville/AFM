@@ -8898,11 +8898,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // any other (`dealing`), which also set what he is paid (`factor`).
     let pairs = super::dealing::Pairs::read(w);
     let men: Vec<super::dealing::Man> = pool.par_iter().map(|r| super::dealing::Man::of(&w.people[r.person])).collect();
-    let mine_said = fo::program(w).map(|j| (j, super::ten::said(w, j)));
-    let factor =
-        |j: usize, k: usize| -> f64 { if mine_said.is_some_and(|m| m.0 == j) { 1.0 } else { pairs.of(w, j, &men[k]) } };
+    let seat = fo::program(w);
+    let factor = |j: usize, k: usize| -> f64 { if seat == Some(j) { 1.0 } else { pairs.of(w, j, &men[k]) } };
     let said = |j: usize, k: usize| -> f64 {
-        mine_said.filter(|m| m.0 == j).map_or_else(|| 1.0 / pairs.of(w, j, &men[k]), |m| m.1)
+        if seat == Some(j) { super::dealing::said(w, j, pool[k].person) } else { 1.0 / pairs.of(w, j, &men[k]) }
     };
     let weigh = |j: usize, k: usize, gross: f64| -> f64 {
         let prog = &programs[j];
@@ -13260,7 +13259,7 @@ fn suitors(
                 let p = &wr.people[i];
                 let (role, nil, perf, edge) = place_at(wr, mk, i, from, j, Some((o.nil, o.coll)));
                 // Your term weighs with him as an AI school's does (item 12).
-                let nil = nil * super::nil_bid::term_weight(super::nil_bid::guarantee(p), o.years) * super::ten::said(wr, j);
+                let nil = nil * super::nil_bid::term_weight(super::nil_bid::guarantee(p), o.years) * super::dealing::said(wr, j, i);
                 // His room there as he reads it (room read lane RR2), over
                 // the seasons he has left.
                 let me = super::spot_room::me(wr, i, j);
@@ -13809,7 +13808,9 @@ fn finalist_lift(
 /// [`portal_race_at`].
 pub(crate) fn portal_wait(w: &World, i: usize, j: usize, place: bool) -> Option<f64> {
     let (school, coll) = portal_usual(w, j, i);
-    let usual = (school + coll) * rich(j);
+    // Another staff's money, so what you or a coach you sent make of your own
+    // dollar isn't in it.
+    let usual = (school + coll) * rich(j) / super::dealing::said(w, j, i);
     let (ranked, hosts) = portal_ranked_hosts(w, i, Some((j, usual)), place);
     let r = ranked.iter().find(|r| r.0 == j)?;
     let mut wait = r.1;

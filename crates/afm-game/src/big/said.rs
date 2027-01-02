@@ -14,7 +14,9 @@ use afm_engine::world::folk::persona::negotiate::contract::has_agent;
 use afm_engine::world::folk::persona::negotiate::pay_cut::{self as cut, Whose};
 use afm_engine::world::folk::{self, scene, talks};
 use afm_engine::world::front_office::college::{self as fc, VisitKind};
-use afm_engine::world::front_office::{finder, market, nfl, redshirt, reserve, roster, walk_ons, your_deal as deal};
+use afm_engine::world::front_office::{
+    deals, finder, market, nfl, redshirt, reserve, roster, walk_ons, your_deal as deal,
+};
 use afm_engine::world::pro::money as pro_money;
 use afm_engine::world::pro::pay_cut as pro_cut;
 use afm_engine::world::pro::{self, Status, handshake};
@@ -1062,10 +1064,18 @@ pub fn fo_trade_propose(w: &World, a: &Value) -> Option<Said> {
         },
     );
     let (when, back, _) = trade_when(w);
+    // Their call is still open and this asks less of them than it offered.
+    let under = under_call(w, a).map_or(String::new(), |(words, theirs, yours)| {
+        format!(" Their call offered {words} ({theirs} points on your chart): you'd get {yours}.")
+    });
     said(
-        format!("Propose this trade to the {other}?"),
+        if under.is_empty() {
+            format!("Propose this trade to the {other}?")
+        } else {
+            format!("Ask the {other} for less than they offered?")
+        },
         format!(
-            "If they say yes, {when}: you give {} and get {}.{cond}",
+            "If they say yes, {when}: you give {} and get {}.{cond}{under}",
             side(w, a, "give_players", "give_picks"),
             side(w, a, "get_players", "get_picks")
         ),
@@ -1073,6 +1083,30 @@ pub fn fo_trade_propose(w: &World, a: &Value) -> Option<Said> {
         back,
         "Propose it",
     )
+}
+
+/// An open call about a man in your offer that gives you more than this
+/// trade does: its picks in words, their points and this trade's on your chart.
+fn under_call(w: &World, a: &Value) -> Option<(String, f64, f64)> {
+    let me = my_club(w)?;
+    let p = crate::lane_frontoffice::nfl::proposal(w, a).ok()?;
+    let call = w
+        .front_office
+        .trades
+        .calls
+        .iter()
+        .find(|c| !c.answered && c.buyer == p.other && p.give.players.contains(&c.player))?;
+    let worth = |picks: &[deals::Pick]| picks.iter().map(|x| deals::pick_points(w, me, x)).sum::<f64>();
+    let men: f64 = p
+        .get
+        .players
+        .iter()
+        .filter_map(|&id| folk::person(w, id))
+        .map(|j| deals::player_points(w, me, j).max(0.0))
+        .sum();
+    let (theirs, yours) = (worth(&call.picks), worth(&p.get.picks) + men);
+    let words = call.picks.iter().map(|x| deals::pick_words(w, x)).collect::<Vec<_>>().join(" and ");
+    (yours < theirs - 0.5).then(|| (words, theirs.round(), yours.round()))
 }
 
 /// Going back on a trade that waits for the new league year.
@@ -1118,9 +1152,32 @@ pub fn fo_call(w: &World, a: &Value) -> Option<Said> {
     )
 }
 
+/// A counter asks first when it asks for less than the club has offered.
+pub fn tf_counter(w: &World, a: &Value) -> Option<Said> {
+    let c = num(a, "club")? as usize;
+    let want = crate::lane_frontoffice::finder::wanted(a)?;
+    let pid = id(a)?;
+    let draft = finder::draft(w, pid, c, &want).ok().filter(|d| d.less)?;
+    let bid = finder::shop(w, pid)?.bids.iter().find(|b| b.club == c)?;
+    let stood = bid.stood()?;
+    said(
+        format!("Ask the {} for less than they offered?", club(w, Some(c as u64))),
+        format!(
+            "They offered {} ({} points on your chart). You'd ask for {} ({} points).",
+            finder::package_words(w, stood, c),
+            stood.worth.round(),
+            finder::package_words(w, &draft.package, c),
+            draft.package.worth.round()
+        ),
+        format!("That is {} points less than they already offered.", (stood.worth - draft.package.worth).round()),
+        "Their better offer stays open until it runs out, and you can take it back.",
+        "Ask for less",
+    )
+}
+
 pub fn tf_accept(w: &World, a: &Value) -> Option<Said> {
     let to = club(w, num(a, "club"));
-    let shop = w.front_office.trades.shop.as_ref();
+    let shop = id(a).and_then(|i| finder::shop(w, i));
     let who = name(w, shop.map(|s| s.player));
     let bid = shop.and_then(|s| s.bids.iter().find(|b| Some(b.club as u64) == num(a, "club")));
     let pk = bid.and_then(|b| b.package.as_ref());
@@ -1153,7 +1210,7 @@ pub fn tf_revised(w: &World, a: &Value) -> Option<Said> {
     if !flag(a, "yes") {
         return None;
     }
-    let shop = w.front_office.trades.shop.as_ref();
+    let shop = id(a).and_then(|i| finder::shop(w, i));
     let who = name(w, shop.map(|s| s.player));
     let to = club(w, shop.and_then(|s| s.closing.as_ref()).map(|c| c.club as u64));
     let when = handshake::official(w).map_or(String::new(), |d| {

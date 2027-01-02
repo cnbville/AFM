@@ -13,8 +13,9 @@
 //! a poor one's runs out sooner.
 //!
 //! Your own offers, made by you, keep your built Negotiation
-//! (`ten::said`, 2% a point). When you send a coach, the product replaces
-//! it, and the two never add up. Every size here is proposed, not confirmed.
+//! (`ten::said`, 2% a point). When you send a coach
+//! (`front_office::errands`), the product replaces it, and the two never
+//! add up. Every size here is proposed, not confirmed.
 
 use super::World;
 use super::background::{self, Decider};
@@ -101,9 +102,32 @@ impl Man {
         if *OFF {
             return 1.0;
         }
+        self.at_share(prog, share(head, sent, self.agent), close, loyal)
+    }
+
+    /// The same with the share they win back known already (an errand's
+    /// second sitting, `front_office::errands`).
+    pub fn at_share(&self, prog: &Program, won: f64, close: f64, loyal: f64) -> f64 {
         let home = if prog.state == self.home { ROOM_HOME } else { 0.0 };
         let room = (self.room + home + ROOM_BOND * close + ROOM_LOYAL * loyal).max(0.0);
-        number(1.0 + self.ask.max(0.0), 1.0 - room, share(head, sent, self.agent))
+        number(1.0 + self.ask.max(0.0), 1.0 - room, won)
+    }
+
+    /// The same man once true points about his season have been made: what
+    /// he asks over his market price shrinks by `pull` of it.
+    pub fn argued(mut self, pull: f64) -> Man {
+        self.ask = self.ask.max(0.0) * (1.0 - pull.clamp(0.0, 1.0));
+        self
+    }
+
+    /// What he asks over his market price before anybody bargains.
+    pub fn asks(&self) -> f64 {
+        1.0 + self.ask.max(0.0)
+    }
+
+    /// How well whoever speaks for him bargains, 1-20.
+    pub fn agent(&self) -> f64 {
+        self.agent
     }
 }
 
@@ -151,11 +175,17 @@ pub fn factor(w: &World, j: usize, i: usize) -> f64 {
 }
 
 /// What a dollar from program `j` is to player `i`. From yours it is your
-/// own Negotiation (`ten::said`); from any other it is what its pair makes
+/// own Negotiation (`ten::said`), or, while he holds a number a coach you
+/// sent struck with him, what the two of you made of it
+/// (`front_office::errands`); from any other it is what its pair makes
 /// of it ([`factor`]): money they talked him to does what his market price
 /// would.
 pub fn said(w: &World, j: usize, i: usize) -> f64 {
-    if super::front_office::program(w) == Some(j) { super::ten::said(w, j) } else { 1.0 / factor(w, j, i) }
+    if super::front_office::program(w) == Some(j) {
+        super::front_office::errands::struck(w, j, i).unwrap_or_else(|| super::ten::said(w, j))
+    } else {
+        1.0 / factor(w, j, i)
+    }
 }
 
 /// Every program's pair, read once for a day that prices thousands of
