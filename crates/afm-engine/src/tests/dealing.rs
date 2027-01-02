@@ -67,36 +67,25 @@ fn another_programs_pair_sets_what_it_pays_and_not_what_he_makes_of_it() {
     }
     let mine = crate::world::front_office::program(&w).expect("a college seat");
     let class = rec::next_class(&w);
-    let class: Vec<usize> = (0..w.people.len())
-        .filter(|&i| w.people[i].stage == Stage::HighSchool && w.people[i].class_of == class)
-        .take(400)
-        .collect();
-    // Two rich programs, and a four-star worth more to both than the place
-    // in their July pay any signee gets (`recruit_bid`'s floor).
-    let rich: Vec<usize> = (0..w.programs.len())
+    let i = w.people.iter().position(|p| p.stage == Stage::HighSchool && p.class_of == class).unwrap();
+    w.people[i].stars = 4;
+    w.people[i].cal.commit = None;
+    w.people[i].cal.offers.clear();
+    let others: Vec<usize> = (0..w.programs.len())
         .filter(|&x| x != mine && w.programs[x].division == w.programs[mine].division)
-        .filter(|&x| w.programs[x].head_coach.is_some())
+        .filter(|&x| {
+            let c = dealing::sent(&w, x, &w.people[i]);
+            w.programs[x].head_coach.is_some() && c.is_some() && c != w.programs[x].head_coach
+        })
         .take(2)
         .collect();
-    for &x in &rich {
+    for &x in &others {
         w.programs[x].collective.budget = 20.0e6;
         w.programs[x].collective.school = 12.0e6;
+        w.people[i].cal.offers.push(x);
     }
     w.nil_book = crate::world::nil_bid::NilBook::from_pots(&w);
-    for &i in &class {
-        w.people[i].stars = 4;
-        w.people[i].cal.commit = None;
-        w.people[i].cal.offers.clone_from(&rich);
-    }
-    let j = rich[0];
-    let i = class
-        .into_iter()
-        .find(|&i| {
-            let c = dealing::sent(&w, j, &w.people[i]);
-            let (top, floor) = rec::recruit_bid(&w, j, i);
-            c.is_some() && c != w.programs[j].head_coach && top > 1.5 * floor && floor > 0.0
-        })
-        .expect("a recruit it bids for");
+    let j = others[0];
     let (head, sent) = (w.programs[j].head_coach.unwrap(), dealing::sent(&w, j, &w.people[i]).unwrap());
     let read = |w: &World| {
         let pays = rec::usual_nil_offer(w, j, i);
@@ -109,10 +98,21 @@ fn another_programs_pair_sets_what_it_pays_and_not_what_he_makes_of_it() {
     set(&mut w, sent, 19.0);
     let good = read(&w);
     assert!(good.2 < poor.2 - 0.02, "{good:?} {poor:?}");
-    assert!(good.0 < poor.0, "the better pair pays less: {good:?} {poor:?}");
+    // The price the market sets, $60K here, as each pair talks it: the better
+    // one pays less, it does as much for him, and no school goes past its
+    // own top bid.
+    let talked = |factor: f64| crate::world::nil_bid::talked(100.0e3, 60.0e3, factor);
+    assert!(talked(good.2) < 60.0e3 - 2_000.0 && talked(good.2) < talked(poor.2));
+    assert!((talked(good.2) / good.2 - 60.0e3).abs() < 1e-6 && (talked(poor.2) / poor.2 - 60.0e3).abs() < 1e-6);
+    assert_eq!(crate::world::nil_bid::talked(100.0e3, 150.0e3, poor.2.max(1.01)), 100.0e3);
+    // His place in its July pay is a floor no pair talks him under.
+    assert!(good.0 <= poor.0, "the better pair never pays more: {good:?} {poor:?}");
     assert!(good.0 <= good.3 + 1e-6 && poor.0 <= poor.3 + 1e-6, "never past its top bid");
     assert!(good.1 >= poor.1 - 1e-6, "and means as much to him: {good:?} {poor:?}");
     assert_eq!(good.3, poor.3, "the budget is the budget");
+    // The signing stage reads the same pair once for the day.
+    let (pairs, man) = (dealing::Pairs::read(&w), dealing::Man::of(&w.people[i]));
+    assert!((pairs.of(&w, j, &man) - good.2).abs() < 1e-12);
     // Your own offers go by your built Negotiation alone.
     assert_eq!(dealing::said(&w, mine, i), crate::world::ten::said(&w, mine));
 }

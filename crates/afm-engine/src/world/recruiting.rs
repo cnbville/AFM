@@ -16276,7 +16276,7 @@ pub(crate) fn recruit_top(w: &World, j: usize, i: usize) -> f64 {
 
 /// [`recruit_top`] and the floor under any offer: (top, floor), worked
 /// out once while the world stands still (`PaidScope`).
-pub(crate) fn recruit_bid(w: &World, j: usize, i: usize) -> (f64, f64) {
+fn recruit_bid(w: &World, j: usize, i: usize) -> (f64, f64) {
     if w.programs[j].collective.budget <= 0.0 {
         return (0.0, 0.0);
     }
