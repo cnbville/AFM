@@ -327,6 +327,9 @@ You hold the pen on the 53. I just want you to hear me before you sign off. ~ po
 It's your call in the end, and I've made my peace with that. Don't make me read about it in the paper. ~ power=coach ego
 You have the final say, and I'll make sure my board is ready when you ask. ~ power=coach
 I'll be in the room, and I'll tell you what I think. After that it's yours. ~ power=coach
+Your roster, your call. I'll have the numbers on every man before you ask for them. ~ power=coach tight
+Suits me. I'll argue with you behind the door and back you in front of it. ~ power=coach blunt
+Yours to make. Just let me tell you when I think you're cutting the wrong man. ~ power=coach
 
 @key gm.reply.need
 That's how this works best. Tell me what you need and I'll go get it.
