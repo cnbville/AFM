@@ -20,7 +20,7 @@ use crate::world::folk::cast::{self, CastRef, Role as CastRole};
 use crate::world::folk::coach_look;
 use crate::world::folk::persona::Them;
 use crate::world::folk::persona::ear::{Act, Hit, How, Item, Reading, Resolving, Sized, Turn};
-use crate::world::folk::persona::knows::{Answer, Told, Topic};
+use crate::world::folk::persona::knows::{Told, Topic};
 use crate::world::folk::persona::office::{self, asks, doctor, refs, sit};
 use crate::world::folk::persona::talk::{Conversation, Said, store};
 use crate::world::folk::persona::terms::Request;
@@ -100,9 +100,9 @@ fn a_reference_call_puts_his_read_on_the_coachs_page_and_you_owe_him() {
         acts: vec![Act::Question { topic: Topic::Football, about: Some(Them::Coach(c)), words: String::new() }],
         ..Reading::default()
     };
-    let told = Told { answer: Answer::Straight, released: vec!["he's good".into()], ..Told::default() };
+    let told = Told { released: vec!["he's good".into()], ..Told::default() };
     let t = Turn { told: vec![told], ..Turn::default() };
-    if refs::agenda(&w, him, c).is_none() {
+    if refs::eye(&w, him, c).is_none() {
         return;
     }
     let had = coach_look::look_mut(&mut w, c).asked.len();

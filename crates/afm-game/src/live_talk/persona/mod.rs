@@ -483,7 +483,8 @@ pub struct VoiceCard {
     pub swears: bool,
     /// A hard topic (a death in his family, an arrest): voiced with care.
     pub care: bool,
-    /// The only people and teams he may name.
+    /// The people and teams of this talk he may name, beside everyone else
+    /// on his card.
     pub may_name: Vec<Tagged>,
     /// What the game released this turn (`ear::Say::released`).
     pub released: Vec<String>,
@@ -513,10 +514,12 @@ pub struct VoiceCard {
     pub stance: String,
     /// The tell your read caught.
     pub tell: String,
-    /// He's holding something back (never the secret).
-    pub holding_back: bool,
-    /// The lie the game chose for him, when he lies.
-    pub lie: String,
+    /// The line asked him something (`ear::Say::question`): he answers it,
+    /// straight.
+    pub question: bool,
+    /// Everything he knows that a question could be about (`brief::of`, Cain
+    /// 2027-01-02): his answers and his picks come from it.
+    pub brief: Vec<String>,
     /// His counter and his own asks, in words.
     pub asks: Vec<String>,
     /// Who asks them this line when it isn't him (his parents doing the

@@ -75,10 +75,6 @@ pub struct Open {
     /// counts as one more week of contact with you.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub personal: bool,
-    /// He went short on a question about his troubles asked too soon: the
-    /// surface only for the rest of the talk.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub closed: bool,
     /// In a room, where each man stands after the meeting so far (group
     /// meetings GM1: his badge in the room list and the summary). Before it
     /// the list read only the last line (`takes`, dropped: a file from
@@ -251,7 +247,6 @@ impl Open {
             raised_at: 0,
             over: false,
             personal: false,
-            closed: false,
             stands: Vec::new(),
             room_asks: Vec::new(),
             held_back: Vec::new(),
@@ -287,14 +282,6 @@ impl Open {
     /// How many times this hit was already made in the talk.
     pub fn times(&self, h: &Hit) -> u8 {
         self.hits.iter().filter(|x| x.0 == h.on && x.1 == h.item && x.2 == h.how).count().min(255) as u8
-    }
-
-    /// How many times you've already asked about this man in the talk.
-    pub fn pushed(&self, about: Option<Them>) -> u8 {
-        if about.is_none() {
-            return 0;
-        }
-        self.asked.iter().filter(|x| **x == about).count().min(255) as u8
     }
 
     /// Whether you already asked him this question in the talk.

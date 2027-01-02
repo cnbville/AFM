@@ -276,7 +276,7 @@ const MAX_MEN: usize = 3;
 
 /// The round of the next draft whose middle pick costs about this much, if
 /// it's worth a pick at all.
-fn worth(w: &World, points: f64) -> Option<u32> {
+pub(super) fn worth(w: &World, points: f64) -> Option<u32> {
     let year = deals::first_draft(w);
     (1..=crate::world::franchise::draft_rounds(year)).find(|&r| points >= trades::chart(true, (r as f64 - 0.5) * 32.0))
 }

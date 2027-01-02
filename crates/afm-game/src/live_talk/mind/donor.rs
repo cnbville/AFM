@@ -281,7 +281,7 @@ pub fn picture(w: &World, him: Them, opening: &[String]) -> Picture {
         money.push(format!("You have no gift on the books at {school} in recent years."));
     }
     money.push(format!(
-        "What you could still give {school} over the next five years, as you know your own means: about {}. That figure is yours alone; you say it only if you choose to.",
+        "What you could still give {school} over the next five years, as you know your own means: about {}. When the coach asks what you could give, tell him a real figure in dollars: this one, or what you'd give this year and what it hangs on.",
         dollars(md::round_money(m.left))
     ));
     money.push(
@@ -295,6 +295,7 @@ pub fn picture(w: &World, him: Them, opening: &[String]) -> Picture {
     Picture {
         who: who_lines.join("\n"),
         situation: sit.join("\n"),
+        knows: super::player::knows(w, him),
         life: String::new(),
         between: btw.join("\n"),
         rules: rules(w.today),

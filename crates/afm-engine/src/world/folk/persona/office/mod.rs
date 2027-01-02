@@ -38,7 +38,7 @@ pub mod sit;
 
 use super::Them;
 use super::ear::{Confirm, Reading, Sized, Turn};
-use super::knows::{Known, Knows, Source, TellParts, Tells, Told, Topic};
+use super::knows::{Known, Knows, Source, Topic};
 use super::room::{Channel, Place, Present, Room, Seat};
 use super::talk::Parts;
 use super::terms::{Offer, Valuing, Weighed};
@@ -114,7 +114,11 @@ pub fn across(w: &World, s: &Scene) -> Option<Them> {
         Kind::BossFirst | Kind::BossMeeting => Some(cast_them(w, CastRef::new(team, cast::boss_role(team), 0))),
         Kind::Gm => Some(cast_them(w, CastRef::new(team, CastRole::Gm, 0))),
         Kind::Trainer | Kind::SecondOpinion => Some(cast_them(w, CastRef::new(team, CastRole::Trainer, 0))),
-        Kind::Academic => Some(cast_them(w, CastRef::new(team, CastRole::Academic, 0))),
+        // An NFL club's conduct file is its security director's.
+        Kind::Academic => Some(match team {
+            Team::Nfl(t) => super::draft::security(t),
+            _ => cast_them(w, CastRef::new(team, CastRole::Academic, 0)),
+        }),
         Kind::Interview | Kind::Firing | Kind::StaffMeeting | Kind::Holdover => {
             let c = s.a as usize;
             (s.a != u64::MAX && c < w.coaches.len()).then_some(Them::Coach(c))
@@ -131,13 +135,38 @@ pub fn room(w: &World, s: &Scene) -> Option<Room> {
     if super::gameday::group::holdover_room(s) {
         return super::coaching::holdover_room(w);
     }
-    let him = across(w, s)?;
+    let Some(him) = across(w, s) else {
+        return matches!(s.kind, Kind::StaffReport | Kind::StaffLine | Kind::StaffMeeting)
+            .then(|| staff_room(w, s.team.or(Team::seat(w))?))
+            .flatten();
+    };
     let channel = if s.kind == Kind::Reference { Channel::Phone } else { Channel::InPerson(place_of(&s.place)) };
     let mut present = vec![Present { who: him, seat: Seat::Across, speaks: false }];
     if s.kind == Kind::SecondOpinion {
         present.push(Present { who: Them::Player(s.a as u32), seat: Seat::Listener, speaks: false });
     }
     Some(Room { channel, present })
+}
+
+/// Your staff around the table: who runs the roster first (an NFL club's
+/// general manager, a college's personnel director), then the coaches. The
+/// roster meeting had nobody in it, so a nameless "former player" answered
+/// "which players should we trade?" with "I don't know" (Cain 2027-01-02).
+fn staff_room(w: &World, team: Team) -> Option<Room> {
+    let front = match team {
+        Team::Nfl(_) | Team::Other(_) => Some(CastRole::Gm),
+        Team::College(_) => Some(CastRole::Personnel),
+        _ => None,
+    }
+    .filter(|&r| cast::has(w, team, r))
+    .map(|r| cast_them(w, CastRef::new(team, r, 0)));
+    let present: Vec<Present> = front
+        .into_iter()
+        .chain(super::crowd::your_staff(w, team))
+        .enumerate()
+        .map(|(k, who)| Present { who, seat: if k == 0 { Seat::Across } else { Seat::YourStaff }, speaks: false })
+        .collect();
+    (!present.is_empty()).then_some(Room { channel: Channel::Group(super::room::Group::Staff), present })
 }
 
 fn place_of(words: &str) -> Place {
@@ -243,12 +272,6 @@ impl Knows for Office {
     }
 }
 
-impl Tells for Office {
-    fn tell(&self, w: &World, him: Them, known: &[Known], parts: &TellParts) -> Told {
-        super::people::People.tell(w, him, known, parts)
-    }
-}
-
 impl Wanting for Office {
     fn kind(&self, w: &World, him: Them) -> WhoKind {
         super::people::People.kind(w, him)
@@ -297,7 +320,7 @@ impl super::wants::Acting for Office {
 pub fn parts() -> Parts<'static> {
     static O: Office = Office;
     static F: super::talk::feel::Sized = super::talk::feel::Sized;
-    Parts { knows: &O, tells: &O, wanting: &O, valuing: &O, acting: &O, feel: &F }
+    Parts { knows: &O, wanting: &O, valuing: &O, acting: &O, feel: &F }
 }
 
 /// What this lane does after a turn is made real (lane N4's `apply`): a

@@ -1,7 +1,7 @@
 //! What another club's GM knows about his own club (6.7: "learn why he's
 //! buying or selling"): his mode, his needs, his cap room, and why he'd
-//! move one of his men, by the AI's own trade rule. Lane N1's `Tells`
-//! decides how much of it he tells you. Everything else is lane N1's.
+//! move one of his men, by the AI's own trade rule. Everything else is
+//! lane N1's.
 
 use super::super::Them;
 use super::super::knows::{Known, Knows, Source, Topic};

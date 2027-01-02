@@ -10,7 +10,7 @@
 //! only through this module, and only by the game's own rules.
 //!
 //! What a person knows, tells and wants comes through the contract's
-//! traits (`Knows`, `Tells`, `Wanting`: lane N1), deals and requests
+//! traits (`Knows`, `Wanting`: lane N1), deals and requests
 //! through `Valuing` and `Acting` (lane N3). `Parts` holds whichever
 //! implementation the game hands in; `today` is a small stand-in built on
 //! today's stores, used until those lanes land.
@@ -57,7 +57,7 @@ pub mod weigh;
 use super::Them;
 use super::ear::{Act, ActKind, Confirm, Ends, HisAsk, Item, Landing, Reading, Reply, Resolving, Say, Sized, Turn};
 use super::knowing;
-use super::knows::{Answer, Known, Knows, TellParts, Tells, Topic};
+use super::knows::{Known, Knows, Topic};
 use super::memory::{HisLie, Line, Secret, Treated};
 use super::negotiate::points;
 use super::room::{Room, Seat};
@@ -75,7 +75,6 @@ use crate::world::folk::{self as folk, talk_points as tp, talks};
 #[derive(Clone, Copy)]
 pub struct Parts<'a> {
     pub knows: &'a dyn Knows,
-    pub tells: &'a dyn Tells,
     pub wanting: &'a dyn Wanting,
     pub valuing: &'a dyn Valuing,
     pub acting: &'a dyn Acting,
@@ -90,14 +89,14 @@ impl Parts<'static> {
         static P: super::people::People = super::people::People;
         static A: super::asks::Asks = super::asks::Asks;
         static F: feel::Sized = feel::Sized;
-        Parts { knows: &P, tells: &P, wanting: &P, valuing: &DEALS, acting: &A, feel: &F }
+        Parts { knows: &P, wanting: &P, valuing: &DEALS, acting: &A, feel: &F }
     }
 
     /// The old stand-in for every part (today's stores only), for tests.
     pub fn stand_in() -> Parts<'static> {
         static T: today::Today = today::Today;
         static F: feel::Plain = feel::Plain;
-        Parts { knows: &T, tells: &T, wanting: &T, valuing: &T, acting: &T, feel: &F }
+        Parts { knows: &T, wanting: &T, valuing: &T, acting: &T, feel: &F }
     }
 }
 
@@ -380,12 +379,10 @@ impl Resolving for Conversation<'_> {
         };
         let mut promise_k = 0usize;
         let mut facts: Vec<Stated> = Vec::new();
-        // Questions in this line: a fresh one he answers gets somewhere; one
-        // he dodges or you'd already asked doesn't (Cain 2026-11-15), and
-        // what pushing him cost isn't progress either.
+        // A question in this line: he answers it, so the line gets
+        // somewhere.
         let mut asked_now: Vec<(Topic, Option<Them>)> = Vec::new();
-        let (mut answered, mut grind) = (false, false);
-        let mut pushed_hits: Vec<usize> = Vec::new();
+        let mut answered = false;
         // You gave him the floor ("any questions?", "anything else?").
         let mut open_floor = false;
         // A talk to the whole team or a room.
@@ -467,6 +464,13 @@ impl Resolving for Conversation<'_> {
         // answer below releases it.
         for id in named_players(&acts) {
             let Some(i) = crate::world::folk::person(w, id) else { continue };
+            // And what whoever answers knows and thinks of him, whatever the
+            // line asks (`brief`).
+            for x in super::brief::about(w, self.parts.knows, voice, id) {
+                if !t.say.on_hand.contains(&x) {
+                    t.say.on_hand.push(x);
+                }
+            }
             for x in knowing::deal_known(w, voice, i) {
                 let line = format!("{}: {x}", w.people[i].name);
                 if !t.say.on_hand.contains(&line) {
@@ -491,67 +495,41 @@ impl Resolving for Conversation<'_> {
                     answered = true;
                 }
                 // His life away from football (personal talk): the small
-                // talk is open to anyone, in layers by how far he opens up
-                // with you; his troubles asked too soon close him for the
-                // talk. Asked of the whole room it's the room's to answer.
-                // Put to his parent or his agent, it's theirs to answer
-                // about their own life (lane WA2).
+                // talk is open to anyone, and he picks what he tells. His
+                // troubles he tells when you ask (`telling`). Asked of the
+                // whole room it's the room's to answer. Put to his parent or
+                // his agent, it's theirs to answer about their own life
+                // (lane WA2).
                 Act::Question { topic: Topic::Home | Topic::Life, about, words }
                     if !in_group && about.is_none_or(|a| a == voice) && {
-                        let topic = act_topic(act);
-                        topic == Topic::Home
-                            || (super::home::too_deep(w, voice) && !knows_trouble(w, voice))
-                            || self.parts.knows.knows(w, voice, Topic::Life, None).is_empty()
+                        act_topic(act) == Topic::Home || self.parts.knows.knows(w, voice, Topic::Life, None).is_empty()
                     } =>
                 {
-                    let topic = act_topic(act);
-                    // A question he closed on told you nothing, so it
-                    // doesn't make the next one "asking again".
-                    let closed = open.closed || t.closed;
-                    let asked = [Topic::Home, Topic::Life].iter().any(|x| {
-                        (*x == Topic::Home || !closed)
-                            && (open.asked_before(*x, None) || asked_now.contains(&(*x, None)))
-                    });
-                    asked_now.push((topic, None));
-                    // Asking takes time like any question (`telling::tells`).
+                    asked_now.push((act_topic(act), None));
+                    // Asking takes time like any question (`telling::tell`).
                     t.minutes += super::telling::ASK_MINUTES;
-                    if topic == Topic::Life && super::home::too_deep(w, voice) && !knows_trouble(w, voice) {
-                        // Too deep, too soon: he goes short.
-                        t.say.released.push("He'd rather keep that to himself for now".into());
-                        pushed_hits.push(t.hits.len());
-                        t.hits.push(Sized {
-                            hit: super::ear::Hit { on: voice, item: Item::Life, how: super::ear::How::Stung },
-                            trust: -super::home::too_deep_cost(w, voice),
-                            mood: 0.0,
-                            faded: false,
-                        });
-                        t.closed = true;
-                        grind = true;
-                    } else if home_turn(
+                    home_turn(
                         w,
                         voice,
                         &format!("{words} {}", self.said.words),
-                        asked,
-                        said_before(s, &self.said.words),
+                        act_topic(act) == Topic::Life,
                         &open,
                         &wants,
                         &judged,
                         &mut t,
-                    ) {
-                        answered = true;
-                    } else {
-                        // He told you already: what that cost is his last hit.
-                        pushed_hits.push(t.hits.len() - 1);
-                        grind = true;
-                    }
+                    );
+                    t.say.question = true;
+                    answered = true;
                 }
+                // Any other question he answers straight, from everything he
+                // knows on it, however often you ask and whoever it's about
+                // (`telling`, Cain 2027-01-02). What no topic holds he
+                // answers from the file on his card (`brief`).
                 Act::Question { topic, about, words } => {
-                    let mut again = open.asked_before(*topic, *about) || asked_now.contains(&(*topic, *about));
                     asked_now.push((*topic, *about));
-                    // Answered from what whoever answers knows, by their
-                    // trust in you and their own makeup (lane WA2): his
-                    // mother knows his offers and the schools better than
-                    // his football.
+                    // Answered from what whoever answers knows (lane WA2):
+                    // his mother knows his offers and the schools better
+                    // than his football.
                     // Asked about the club's picks, whatever part of the
                     // game's topics the ear put it under, he answers on them.
                     let on_picks = about.is_none_or(|a| a == voice)
@@ -562,42 +540,16 @@ impl Resolving for Conversation<'_> {
                     } else {
                         self.parts.knows.knows(w, voice, *topic, *about)
                     };
-                    let pushed = open.pushed(*about) + t.told.len() as u8;
-                    let parts = TellParts {
-                        trust: f64::from(trust_of(w, voice)),
-                        professionalism: f64::from(10.0 + 3.0 * z(w, voice, Trait::Professionalism)),
-                        loyalty: loyalty(w, voice, *about),
-                        interest: 0.0,
-                        room: channels::crowd(room),
-                        pushed,
-                        // How the line itself landed on him: a proud man
-                        // shows he minds a question that stung him, not a
-                        // fair one (Cain 2026-11-17), and a challenge his
-                        // own numbers back is a fair one (leverage lane LV1).
-                        stung: judged.iter().any(|h| {
-                            h.on == voice
-                                && matches!(
-                                    h.how,
-                                    super::ear::How::Stung
-                                        | super::ear::How::Insulted
-                                        | super::ear::How::Doubted
-                                        | super::ear::How::Threatened
-                                )
-                        }),
-                    };
-                    let mut told = self.parts.tells.tell(w, voice, &known, &parts);
+                    let mut told = super::telling::tell(&known);
                     // A coach of yours on his own unit walks you through his
                     // season review: the heaviest points first, the rest when
                     // you push for more (Cain 2026-11-17: "I was hoping for
                     // more analysis" got one general line).
                     if knowing::is_unit_view(w, him, *topic, *about)
-                        && matches!(told.answer, Answer::Straight | Answer::Partly)
-                        && let Some((page, given)) =
-                            review_page(&known, told.answer == Answer::Straight, (open.reviewed + t.reviewed) as usize)
+                        && let Some((page, given)) = review_page(&known, (open.reviewed + t.reviewed) as usize)
                     {
                         told.released = page;
                         t.reviewed = t.reviewed.saturating_add(given as u8);
-                        again = false;
                     }
                     // Asked about his own life and nothing's stored: there's
                     // no news, not a thing he doesn't know ("How's the
@@ -609,55 +561,21 @@ impl Resolving for Conversation<'_> {
                         told.released = vec![crate::world::pronoun::of(w, voice).say(x)];
                     }
                     // A coach you're hiring, asked for his number (talk
-                    // replies item 4): his ask, or a floor or a range when
-                    // he's cagey by his makeup. "I'd rather hear your number
-                    // first" was all a ballpark got.
+                    // replies item 4): his ask.
                     if let Some(x) = his_number(w, him, *topic, act) {
-                        told.answer = Answer::Straight;
                         told.released = vec![x];
                     }
-                    // Hot past his point and gone quiet: the safe half at most.
-                    if open.boiled == Some(Boil::Quiet) && told.answer == Answer::Straight {
-                        told.answer = Answer::Partly;
-                        told.released.truncate(1);
-                    }
-                    t.minutes += told.cost.minutes;
-                    if again || told.answer == Answer::Deflects {
-                        grind = true;
-                    } else {
-                        answered = true;
-                    }
-                    if told.cost.trust > 0.0 {
-                        let item = match about {
-                            Some(Them::Player(id)) => Item::Friend(*id),
-                            _ => Item::HisWord,
-                        };
-                        pushed_hits.push(t.hits.len());
-                        t.hits.push(Sized {
-                            hit: super::ear::Hit { on: voice, item, how: super::ear::How::Doubted },
-                            trust: -told.cost.trust,
-                            mood: 0.0,
-                            faded: false,
-                        });
-                    }
+                    t.minutes += told.minutes;
+                    t.say.question = true;
+                    answered = true;
                     // His wants, said: a recruit's file takes them (Cain
                     // 2026-11-22: he said home came first, and "What pulls
                     // him" still put playing time first from one question
                     // he'd asked).
-                    if known.first().is_some_and(|k| k.topic == Topic::Wants)
-                        && matches!(told.answer, Answer::Straight | Answer::Partly)
-                    {
+                    if known.first().is_some_and(|k| k.topic == Topic::Wants) {
                         t.wants_told.push(him);
                     }
                     t.say.released.extend(told.released.iter().cloned());
-                    t.say.holding_back |= told.holding_back;
-                    if !told.tell.is_empty() {
-                        t.say.tell = told.tell.clone();
-                    }
-                    if let Some(l) = &told.lie {
-                        t.say.lie = Some(l.words.clone());
-                        t.lies.push(l.clone());
-                    }
                     t.told.push(told);
                 }
                 Act::Claim(st) => {
@@ -1678,15 +1596,8 @@ impl Resolving for Conversation<'_> {
         } else {
             self.parts.feel.heat(w, lead, &open, &t, caught)
         };
-        let moved =
-            t.hits.iter().enumerate().any(|(k, h)| !pushed_hits.contains(&k) && (h.trust + h.mood).abs() > 0.01);
-        let progress = if moved || answered {
-            feel::Progress::Landed
-        } else if grind {
-            feel::Progress::Grind
-        } else {
-            feel::Progress::Nowhere
-        };
+        let moved = t.hits.iter().any(|h| (h.trust + h.mood).abs() > 0.01);
+        let progress = if moved || answered { feel::Progress::Landed } else { feel::Progress::Nowhere };
         t.patience = if crowd {
             super::crowd::patience(w, room, self.parts.feel, &open, &t, progress)
         } else {
@@ -1746,6 +1657,7 @@ impl Resolving for Conversation<'_> {
         if !crowd
             && !open.past_lead
             && lead::pushes(reading)
+            && !reading.acts.iter().any(|a| matches!(a, Act::Question { .. }))
             && let Some(sc) = s
             && !lead::gave_room(sc)
             && lead::read(w, sc, room, him).is_some_and(|l| l.over_you())
@@ -2260,11 +2172,10 @@ impl Resolving for Conversation<'_> {
             super::floor::settle(w, a);
         }
         super::floor::heard(w, &t.hits);
-        if (t.personal || t.closed)
+        if t.personal
             && let Some(o) = w.folk.live.persona.open.iter_mut().find(|o| o.scene == id)
         {
             o.personal |= t.personal;
-            o.closed |= t.closed;
         }
         // A room: the men who walked out leave it, and what the line did
         // that gets out is kept (group meetings GM4, item 8). The men who
@@ -2813,14 +2724,9 @@ fn settle_words(w: &World, him: Them, t: &mut Turn) {
 /// Words in a question that ask for his number. Proposed, not confirmed.
 const NUMBER_WORDS: [&str; 8] = ["ballpark", "number", "money", "salary", "pay", "million", "figure", "contract"];
 
-/// A man most cagey about naming his number: greedy and cool with people,
-/// or one who barely trusts you. Proposed, not confirmed.
-pub const CAGEY: f64 = 0.35;
-
 /// His number for the job you're hiring him for, when your question asks
-/// for it (talk replies item 4): his ask said plainly, or by a cagey man a
-/// floor ("not under") or a range. None for anyone else or any other
-/// question.
+/// for it (talk replies item 4): his ask, said plainly (`telling`). None
+/// for anyone else or any other question.
 fn his_number(w: &World, him: Them, topic: Topic, act: &Act) -> Option<String> {
     let Them::Coach(c) = him else { return None };
     if super::office::asks::on_your_staff(w, c) {
@@ -2849,24 +2755,7 @@ fn his_number(w: &World, him: Them, topic: Topic, act: &Act) -> Option<String> {
     if named {
         return Some(format!("He gives you the number he already named: {} a year.", words(ask)));
     }
-    let m = super::makeup::makeup(w, him);
-    let cagey = 0.5 * super::makeup::Makeup::z(m.greed) - 0.5 * super::makeup::Makeup::z(m.warmth)
-        + if trust_of(w, him) < 0.3 { 0.3 } else { 0.0 };
-    Some(if cagey >= CAGEY {
-        // A floor is never over the number he'd open at.
-        let floor = (folk::hiring::pay_now(w, c) * 1.05).max(ask * 0.9).min(ask);
-        if super::makeup::Makeup::z(m.ego) > 0.2 {
-            format!("He won't give you an exact number, but he gives you his floor: not under {} a year.", words(floor))
-        } else {
-            format!(
-                "He gives you a range, not a number: somewhere between {} and {} a year.",
-                words(ask * 0.95),
-                words(ask * 1.1)
-            )
-        }
-    } else {
-        format!("He names his own price, what he would want: {} a year.", words(ask))
-    })
+    Some(format!("He names his own price, what he would want: {} a year.", words(ask)))
 }
 
 /// The man across in your one-on-one, when he's your player: his index.
@@ -2935,23 +2824,6 @@ fn rework_and_future(w: &mut World, i: usize, t: &Turn) -> Vec<String> {
     out
 }
 
-/// His loyalty to the man a question is about, 0-1: their tie.
-fn loyalty(w: &World, him: Them, about: Option<Them>) -> f64 {
-    let (Them::Player(a), Some(Them::Player(b))) = (him, about) else { return 0.0 };
-    if a == b {
-        return 0.0;
-    }
-    w.folk.ties.of_id(a).filter(|t| t.a == b || t.b == b).map(|t| f64::from(t.strength) / 100.0).fold(0.0, f64::max)
-}
-
-/// Whether you said this line before in the talk, in the same words
-/// (letters only, case aside). Your line enters the scene after the turn.
-fn said_before(s: Option<&Scene>, words: &str) -> bool {
-    let norm = |x: &str| x.chars().filter(|c| c.is_alphabetic()).flat_map(char::to_lowercase).collect::<String>();
-    let now = norm(words);
-    !now.is_empty() && s.is_some_and(|s| s.lines.iter().any(|l| l.by == 1 && norm(&l.text) == now))
-}
-
 /// A question's topic.
 fn act_topic(a: &Act) -> Topic {
     match a {
@@ -2960,33 +2832,20 @@ fn act_topic(a: &Act) -> Topic {
     }
 }
 
-/// You already know of a trouble at home of his: he told you, or it's on
-/// his sheet as known to you. Asking after it is caring, not prying.
-fn knows_trouble(w: &World, him: Them) -> bool {
-    let Them::Player(id) = him else { return false };
-    let today = w.today;
-    if w.folk.life.events.iter().any(|e| e.id == id && e.told && e.date.days_to(today) < 365) {
-        return true;
-    }
-    folk::person(w, id).is_some_and(|i| claims::player(w, i).points.iter().any(|p| p.known && p.kind.is_life()))
-}
-
-/// His answer to a question about his life (personal talk): what he tells
-/// you at his layer, a kind question landing on his life when he told you
-/// something new, a small cost when you ask again what he already told
-/// you. True when he answered something.
+/// His answer to a question about his life (personal talk): what you ask
+/// about, or what he picks at his layer, a kind question landing on his
+/// life when he told you something new.
 #[allow(clippy::too_many_arguments)]
 fn home_turn(
     w: &World,
     him: Them,
     words: &str,
-    asked: bool,
-    same: bool,
+    trouble: bool,
     open: &store::Open,
     wants: &[Want],
     heard: &[super::ear::Hit],
     t: &mut Turn,
-) -> bool {
+) {
     let mut told = store::told_keys(w, him);
     let mut recent = store::told_since(w, him, super::home::AGAIN_DAYS);
     let mine = t.say.could.iter().filter(|x| x.who == him).map(|x| x.key);
@@ -2995,19 +2854,9 @@ fn home_turn(
     // A feeling an earlier line left opens or closes him (talk direction
     // lane TD4): glad or touched he tells a little more, hurt or angry less.
     let lift = open.felt.as_ref().filter(|f| f.who == him).map_or(0.0, |f| f.lift(open.lines));
-    let q = super::home::Asked { told: &told, recent: &recent, asked, same, closed: open.closed || t.closed, lift };
+    let q = super::home::Asked { told: &told, recent: &recent, trouble, lift };
     let a = super::home::answer(w, him, words, q);
     t.say.released.extend(a.released);
-    if a.again {
-        // He told you that already: you weren't listening.
-        t.hits.push(Sized {
-            hit: super::ear::Hit { on: him, item: Item::Life, how: super::ear::How::Doubted },
-            trust: -super::home::ASKED_AGAIN,
-            mood: 0.0,
-            faded: false,
-        });
-        return false;
-    }
     if !a.new.is_empty() {
         t.personal = true;
         // A kind question at his layer lands on his life, once a line (the
@@ -3022,7 +2871,6 @@ fn home_turn(
         t.say.most = t.say.most.saturating_add(a.most.min(255) as u8);
         t.say.could.extend(a.new.into_iter().map(|(key, words)| super::ear::Could { who: him, key, words }));
     }
-    true
 }
 
 /// The players a line names: whom it asks about, claims about, asks to
@@ -3325,8 +3173,8 @@ pub fn want_at(wants: &[Want], k: u8) -> Option<&Want> {
     wants.get(k as usize)
 }
 
-/// What the hidden-lie store gets when he lies (N1 fills `Told.lie`); kept
-/// here so the type is used the same way everywhere.
+/// What the hidden-lie store gets when he lies (an agent's bluff in a
+/// negotiation); kept here so the type is used the same way everywhere.
 pub fn lie(by: Them, topic: Topic, words: &str, said: crate::calendar::Date) -> HisLie {
     HisLie { by, topic, about: None, said, shows: None, words: words.to_string(), caught: false }
 }
@@ -3458,11 +3306,10 @@ fn asked_last(s: &Scene) -> bool {
 
 /// A coach's season review as he gives it (`review`), with how many of
 /// its points this gives: the first time, the header, his heaviest points
-/// (`review::FIRST_POINTS`, one when he holds back) and what he'd fix
-/// first; once he has given `given` points, the next ones (a push gets
-/// three more, one when he holds back). None when the answer isn't a
-/// review, or he has nothing left to give.
-pub(crate) fn review_page(known: &[Known], straight: bool, given: usize) -> Option<(Vec<String>, usize)> {
+/// (`review::FIRST_POINTS`) and what he'd fix first; once he has given
+/// `given` points, the next ones (a push gets three more). None when the
+/// answer isn't a review, or he has nothing left to give.
+pub(crate) fn review_page(known: &[Known], given: usize) -> Option<(Vec<String>, usize)> {
     use super::review::{FIRST_POINTS, FIX, HEADER};
     let (header, rest) = known.split_first()?;
     if !header.words.starts_with(HEADER) {
@@ -3472,15 +3319,12 @@ pub(crate) fn review_page(known: &[Known], straight: bool, given: usize) -> Opti
         Some((f, p)) if f.words.starts_with(FIX) => (Some(f.words.clone()), p),
         _ => (None, rest),
     };
-    let n = if straight { FIRST_POINTS } else { 1 };
-    let next: Vec<String> = points.iter().skip(given).take(n).map(|k| k.words.clone()).collect();
+    let next: Vec<String> = points.iter().skip(given).take(FIRST_POINTS).map(|k| k.words.clone()).collect();
     let count = next.len();
     if given == 0 {
         let mut v = vec![header.words.clone()];
         v.extend(next);
-        if straight {
-            v.extend(fix);
-        }
+        v.extend(fix);
         return Some((v, count));
     }
     (count > 0).then_some((next, count))

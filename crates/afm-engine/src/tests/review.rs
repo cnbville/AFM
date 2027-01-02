@@ -227,19 +227,12 @@ fn the_first_answer_gives_the_heaviest_and_a_push_the_rest() {
     let known = People.knows(&w, Them::Coach(c), Topic::Football, None);
     let points = known.len() - 2;
     let page = crate::world::folk::persona::talk::review_page;
-    let (first, n) = page(&known, true, 0).unwrap();
+    let (first, n) = page(&known, 0).unwrap();
     assert_eq!(n, points.min(review::FIRST_POINTS));
     assert_eq!(first.len(), 2 + n, "{first:?}");
     assert!(first[0].starts_with(HEADER) && first.last().unwrap().starts_with(FIX), "{first:?}");
-    // Held back: the header and one point; a push then starts at the second.
-    let (held, one) = page(&known, false, 0).unwrap();
-    assert_eq!((held.len(), one), (2, 1), "{held:?}");
-    if points > 1 {
-        let (next, _) = page(&known, true, 1).unwrap();
-        assert_eq!(next[0], known[2].words, "the push gives the second point: {next:?}");
-    }
     // After the first three, a push gives what he hadn't said, or nothing.
-    match page(&known, true, n) {
+    match page(&known, n) {
         Some((more, _)) => assert!(more.iter().all(|x| !first.contains(x)), "{more:?}"),
         None => assert_eq!(n, points, "nothing left only when all were given"),
     }
