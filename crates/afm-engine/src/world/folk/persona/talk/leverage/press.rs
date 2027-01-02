@@ -385,7 +385,7 @@ fn say(w: &World, team: Team, b: &mut Built) {
             "people talk about your job",
         );
     }
-    let (now_w, now_l) = facts::record_now(w, team);
+    let (now_w, now_l) = facts::coach_record(w, team, you);
     let co = &w.coaches[you];
     let (wn, l, when) = if now_w + now_l >= crate::world::folk::persona::review::MIN_GAMES {
         (now_w, now_l, "this season")

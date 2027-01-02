@@ -409,11 +409,26 @@ fn record(w: &World, team: Team) -> Vec<String> {
         ));
     }
     let mine: Vec<&facts::Season> = seasons.iter().filter(|s| s.coach.is_some() && s.coach == you).collect();
-    let (wn, l) = facts::record_now(w, team);
+    let (wn, l) = you.map_or((0, 0), |c| facts::coach_record(w, team, c));
     let done = mine.last().is_some_and(|s| s.year >= w.dates.season);
-    let mut parts: Vec<String> = mine.iter().rev().take(4).rev().map(|s| facts::season_words(s)).collect();
+    // Only the games he coached: a stand-in's or an interim's aren't his.
+    let mut parts: Vec<String> = mine
+        .iter()
+        .rev()
+        .take(4)
+        .rev()
+        .map(|s| {
+            let (wins, losses) = you.map_or((s.wins, s.losses), |c| facts::his_row(w, team, c, s));
+            facts::season_words(&facts::Season { wins, losses, ..(*s).clone() })
+        })
+        .collect();
     if wn + l > 0 && !done {
         parts.push(format!("{wn}-{l} so far this season"));
+    }
+    // A season under way that he joined late: what it had before him.
+    let (won, lost) = facts::record_now(w, team);
+    if wn + l == 0 && won + lost > 0 && !done && !seasons.iter().any(|s| s.year == w.year) {
+        out.push(format!("This season, before the coach came, the team is {won}-{lost}"));
     }
     if parts.is_empty() {
         out.push("The team hasn't played a game under the coach yet".into());

@@ -111,6 +111,31 @@ fn a_college_job_on_jan1_fills_two_days_staff_first_with_an_interim_on_the_sidel
     assert!(w.seat_order().is_empty());
     assert!(w.seat_setup_today().is_none());
     assert_eq!(w.stint_record(c), (0, 0), "the interim's games aren't yours");
+    // Nothing reads the games before you arrived as yours: the regular
+    // season is booked on the man you replaced, and talks see a 0-0 coach.
+    let (team, e) = (Team::College(p), crate::world::coach::Employer::College(p));
+    let season = crate::world::folk::facts::record_now(&w, team);
+    assert!(season.0 + season.1 > 0, "a season with games");
+    assert_eq!(crate::world::led::own(&w, e, c).games(), 0);
+    assert_eq!(crate::world::folk::facts::coach_record(&w, team, c), (0, 0));
+    let as_yours = |w: &World| {
+        let row = crate::world::folk::facts::seasons(w, team, 1).pop().expect("the season's row");
+        crate::world::folk::facts::his_row(w, team, c, &row)
+    };
+    assert_eq!(as_yours(&w), (0, 0), "the season's row is not yours to be judged on");
+    // A career saved before the booked games went on the store gets them
+    // back on load.
+    let old_coach = tk.old_coach.unwrap();
+    let kept = w.coaches[old_coach].clone();
+    w.led.retain(|x| !(x.at == e && x.coach == Some(old_coach)));
+    assert_ne!(as_yours(&w), (0, 0), "the old file reads it as yours");
+    crate::world::led::after_load(&mut w);
+    assert_eq!(as_yours(&w), (0, 0));
+    assert_eq!(
+        w.coaches[old_coach].history.last().map(|s| s.wins),
+        kept.history.last().map(|s| s.wins),
+        "credited once"
+    );
     // A title his team already won stays with the man you replaced.
     let won = w.college.as_ref().unwrap().results[p].best_title();
     let kept = &w.college.as_ref().unwrap().title_credited;
@@ -242,6 +267,8 @@ fn an_nfl_club_taken_in_season_keeps_its_last_games_on_the_interims_record() {
     assert_eq!(w.nfl_head(t), Some(first));
     assert_eq!(w.folk.takeover.as_ref().unwrap().team, Some(Team::Nfl(t)));
     assert_eq!(w.stint_record(c), (0, 0), "the interim's games aren't yours");
+    assert!(s.wins[t] + s.losses[t] > 0);
+    assert_eq!(crate::world::folk::facts::coach_record(&w, Team::Nfl(t), c), (0, 0), "nor in talks");
     // Let him go at his holdover meeting: the other coordinator takes over.
     crate::world::staff::leave(&mut w, first, "fired");
     let int = w.folk.takeover.as_ref().unwrap().interim.expect("the other coordinator");
@@ -263,6 +290,8 @@ fn an_nfl_club_taken_in_season_keeps_its_last_games_on_the_interims_record() {
     let book = w.nfl_seasons.iter().rev().find(|x| x.team == t && x.year == s.year).expect("the season's book");
     assert_eq!(book.coach, Some(old), "the coach of most of its games, as the books have it");
     assert_eq!((w.coaches[c].wins, w.coaches[c].losses), mine, "you coached none of it");
+    assert_eq!(crate::world::finance::lines::ats(&w, c), [0, 0, 0], "nor against the spread");
+    assert_eq!(crate::world::folk::facts::coach_record(&w, Team::Nfl(t), c), (0, 0));
     assert!(!w.nfl_book.coach_awards.iter().any(|a| a.0 == s.year && a.4 == t && a.1 == "Coach of the Year"));
     assert_eq!(w.coaches[int].wins - his.0, book.wins - at.0);
     assert_eq!(w.coaches[int].losses - his.1, book.losses - at.1);

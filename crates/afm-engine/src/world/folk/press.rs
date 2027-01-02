@@ -990,9 +990,16 @@ const BACKED: (f32, f32, u32) = (0.6, 0.4, 3);
 /// Whether your record backs you when you tell your critics they're wrong:
 /// this season's once it has games enough, else the last one's.
 fn record_backs(w: &World, team: Team) -> Option<bool> {
-    let now = facts::record_now(w, team);
-    let (won, lost) =
-        if now.0 + now.1 >= BACKED.2 { now } else { facts::seasons(w, team, 1).last().map(|x| (x.wins, x.losses))? };
+    // Your record: the games you led, and last season only if you coached it.
+    let you = w.career.as_ref().map(|c| c.coach)?;
+    let head = w.coaches.get(you).and_then(|c| c.job).is_some_and(|j| j.role == crate::world::coach::Role::HeadCoach);
+    let now = facts::coach_record(w, team, you);
+    let (won, lost) = if now.0 + now.1 >= BACKED.2 {
+        now
+    } else {
+        let last = facts::seasons(w, team, 1).pop().filter(|x| !head || x.coach == Some(you))?;
+        facts::his_row(w, team, you, &last)
+    };
     if won + lost < BACKED.2 {
         return None;
     }

@@ -282,12 +282,21 @@ fn keep(w: &mut World, x: Led) {
     if let Some(c) = x.coach {
         credit(w, c, x.at, x.games.wins, x.games.losses, 0);
     }
-    if let Employer::College(p) = x.at
+    mark_credited(w, x.at, x.games);
+    store(w, x);
+}
+
+/// A college's games now on a man's record.
+fn mark_credited(w: &mut World, e: Employer, games: Tally) {
+    if let Employer::College(p) = e
         && let Some(k) = w.college.as_mut().and_then(|cs| cs.credited.get_mut(p))
     {
-        k.0 += x.games.wins;
-        k.1 += x.games.losses;
+        k.0 += games.wins;
+        k.1 += games.losses;
     }
+}
+
+fn store(w: &mut World, x: Led) {
     // Last season's games are still read beside this one's.
     w.led.retain(|y| y.season >= x.season - 1);
     w.led.push(x);
@@ -318,17 +327,25 @@ pub(crate) fn uncredited(w: &World, e: Employer) -> Tally {
 
 /// A coach leaves his job (`staff::leave`): if the team's games are his,
 /// the ones he led this season go on his record that day, with a college
-/// title already won, and the next man starts with none of them.
+/// title already won, and the next man starts with none of them. A college
+/// books its regular season before the bowls, so those games go on the
+/// store too, though they are on his record already: without them the next
+/// man's season would read as holding them.
 pub(crate) fn leaves(w: &mut World, c: usize) {
     let Some(e) = w.coaches[c].job.map(|j| j.employer) else { return };
     let Some((season, _)) = so_far(w, e) else { return };
     if chair(w, e) != Some(c) {
         return;
     }
-    let games = uncredited(w, e);
+    // Every game of his this season that isn't stored yet, and the ones of
+    // them not on his record yet.
+    let games = so_far(w, e).map_or(Tally::default(), |(_, t)| t.less(on_record(w, e, season)));
+    let new = uncredited(w, e);
     if games.games() > 0 {
         let date = w.today;
-        keep(w, Led { at: e, season, date, coach: Some(c), out: None, games });
+        credit(w, c, e, new.wins, new.losses, 0);
+        mark_credited(w, e, new);
+        store(w, Led { at: e, season, date, coach: Some(c), out: None, games });
     }
     let Employer::College(p) = e else { return };
     let stage = w.programs[p].prestige_rel;
@@ -347,10 +364,23 @@ fn others(w: &World, e: Employer, season: i32, c: usize) -> Tally {
     at(w, e, season).filter(|x| x.coach != Some(c)).fold(Tally::default(), |a, x| a.plus(x.games))
 }
 
-/// The games a coach has led this season at a team he has the games of: its
-/// season so far without the ones other men led.
+/// The games a coach has led this season at a team: for the man in its
+/// chair, its season so far without the ones other men led; for anyone
+/// else (a head coach who arrived while an interim has the games), only
+/// those stored as his.
 pub(crate) fn own(w: &World, e: Employer, c: usize) -> Tally {
-    so_far(w, e).map_or(Tally::default(), |(y, t)| his(w, e, y, c, t))
+    so_far(w, e).map_or(Tally::default(), |(y, t)| {
+        if chair(w, e) == Some(c) {
+            his(w, e, y, c, t)
+        } else {
+            at(w, e, y).filter(|x| x.coach == Some(c)).fold(Tally::default(), |a, x| a.plus(x.games))
+        }
+    })
+}
+
+/// Whether a team's season with this year is under way and not booked yet.
+pub(crate) fn running(w: &World, e: Employer, year: i32) -> bool {
+    so_far(w, e).is_some_and(|(y, _)| y == year)
 }
 
 /// A team's `season` without the games other men led.
@@ -530,6 +560,8 @@ pub(crate) fn after_load(w: &mut World) {
             found.push((e, gone(e, w.year), games, true));
         }
     }
+    booked_before_you(w);
+    after_load_ats(w);
     for (e, coach, games, has) in found {
         let Some((season, _)) = so_far(w, e) else { continue };
         let games = games.less(on_record(w, e, season));
@@ -540,5 +572,42 @@ pub(crate) fn after_load(w: &mut World) {
             credit(w, c, e, games.wins, games.losses, 0);
         }
         w.led.push(Led { at: e, season, date: w.today, coach, out: None, games });
+    }
+}
+
+/// A career taken over on 1 January from a college still playing, saved
+/// before the old coach's booked regular season went on the store: it goes
+/// on it now, so nothing reads those games as yours. Only when the facts
+/// say it: you took the job in January, the season row is the old coach's
+/// and he isn't the man with the games now.
+fn booked_before_you(w: &mut World) {
+    let Some(tk) = w.folk.takeover.as_ref() else { return };
+    let (Some(super::folk::Team::College(p)), Some(o), Some(d)) = (tk.team, tk.old_coach, tk.started) else { return };
+    let e = Employer::College(p);
+    if d.month() != 1 || chair(w, e) == Some(o) {
+        return;
+    }
+    let Some((season, now)) = so_far(w, e) else { return };
+    let booked = w.programs[p].seasons.last().filter(|s| s.year == season && s.coach == Some(o));
+    let credited = w.college.as_ref().and_then(|cs| cs.credited.get(p)).copied();
+    let (Some(_), Some((wins, losses))) = (booked, credited) else { return };
+    let kept = on_record(w, e, season);
+    let games = Tally { wins, losses, ..Tally::default() }.less(kept);
+    if games.games() == 0 {
+        return;
+    }
+    // The booked games' share of the season's expected wins.
+    let expected = now.expected * games.games() as f64 / now.games().max(1) as f64;
+    let date = d;
+    store(w, Led { at: e, season, date, coach: Some(o), out: None, games: Tally { expected, ..games } });
+}
+
+/// A record against the spread on a coach who has coached no game of his
+/// own (a career whose interim had the last games) is not his: the line's
+/// tally went to the head coach in name.
+fn after_load_ats(w: &mut World) {
+    let Some(you) = w.career.as_ref().map(|c| c.coach).filter(|&c| c < w.coaches.len()) else { return };
+    if w.career_record(you) == (0, 0) && w.finance.ats.get(&you).is_some() {
+        w.finance.ats.remove(&you);
     }
 }

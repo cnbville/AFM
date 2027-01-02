@@ -200,17 +200,24 @@ impl Now {
         let here: Vec<facts::Season> = facts::seasons(w, team, 3)
             .into_iter()
             .filter(|s| s.year >= first && s.coach.is_none_or(|k| k == you))
+            .map(|s| {
+                let (wins, losses) = facts::his_row(w, team, you, &s);
+                facts::Season { wins, losses, ..s }
+            })
             .collect();
-        let (won, lost) = facts::record_now(w, team);
+        // Your own record, never the games before you arrived; the season's
+        // state is the team's.
+        let (won, lost) = facts::coach_record(w, team, you);
+        let (team_won, team_lost) = facts::record_now(w, team);
         let done = here.last().is_some_and(|s| s.year == w.year);
         let reviewed = done && review_day(w, team).is_none_or(|d| w.today > d);
         Now {
             here,
             won,
             lost,
-            playing: !done && won + lost > 0,
+            playing: !done && team_won + team_lost > 0,
             due: done && !reviewed,
-            offseason: reviewed || (!done && won + lost == 0),
+            offseason: reviewed || (!done && team_won + team_lost == 0),
             done,
         }
     }
@@ -245,7 +252,7 @@ fn place(team: Team) -> &'static str {
 fn case(w: &World, you: usize, job: Job, team: Team, b: &Cast, now: &Now, f: &mut Vec<Factor>) {
     let nth = job.season_no(w.year);
     let (by, words) = match nth {
-        1 if now.here.is_empty() && !now.playing && now.won + now.lost == 0 => {
+        1 if now.here.is_empty() && now.won + now.lost == 0 => {
             (-FIRST_BY, "he hasn't coached a game here yet: far too soon to judge him on results".to_string())
         }
         1 => (-FIRST_BY, "it's his first season here: too soon to judge him on results".into()),
@@ -260,7 +267,7 @@ fn case(w: &World, you: usize, job: Job, team: Team, b: &Cast, now: &Now, f: &mu
         push(f, Part::YourCase, -by, words);
     }
     goals(w, f);
-    if now.playing {
+    if now.playing && now.won + now.lost > 0 {
         let bar = w.folk.goals.iter().filter(|g| g.season == w.year && g.tier == 0).find_map(|g| match g.kind {
             boss::GoalKind::Wins(n) => Some(n),
             _ => None,

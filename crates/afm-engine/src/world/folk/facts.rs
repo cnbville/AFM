@@ -724,6 +724,37 @@ pub fn record_now(w: &World, team: Team) -> (u32, u32) {
     }
 }
 
+/// This season's record a man may be spoken of with ("you're 6-3", "the
+/// team is 6-3 since you took over"). A head coach's is the games he led
+/// (`led`), never the whole team's: on a club taken while its season is
+/// still on, the games before him belong to the man who coached them.
+/// Anyone else's is the team's, from his first season there.
+pub fn coach_record(w: &World, team: Team, c: usize) -> (u32, u32) {
+    use crate::world::coach::Role;
+    let Some(job) = w.coaches.get(c).and_then(|x| x.job).filter(|j| Team::from_employer(j.employer) == team) else {
+        return (0, 0);
+    };
+    let e = job.employer;
+    if job.role != Role::HeadCoach || matches!(team, Team::Other(_)) {
+        return if job.first_season() <= w.year { record_now(w, team) } else { (0, 0) };
+    }
+    if crate::world::led::running(w, e, w.year) {
+        let t = crate::world::led::own(w, e, c);
+        return (t.wins, t.losses);
+    }
+    seasons(w, team, 1)
+        .last()
+        .filter(|s| s.year == w.year && s.coach == Some(c))
+        .map_or((0, 0), |s| his_row(w, team, c, s))
+}
+
+/// A season's row as one man's: without the games other men led.
+pub(crate) fn his_row(w: &World, team: Team, c: usize, s: &Season) -> (u32, u32) {
+    let row = crate::world::led::Tally { wins: s.wins, losses: s.losses, ties: 0, expected: 0.0 };
+    let t = crate::world::led::his(w, team.employer(), s.year, c, row);
+    (t.wins, t.losses)
+}
+
 /// A state's name from its postal code.
 pub fn state_name(code: &str) -> &'static str {
     const NAMES: [(&str, &str); 51] = [

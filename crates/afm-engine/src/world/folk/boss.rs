@@ -808,7 +808,7 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
         1 => {
             let (wn, l) = facts::record_now(w, team);
             f.set("record", format!("{wn}-{l}"));
-            s.narrate(format!("{} wants a word at the midpoint. You're {wn}-{l}.", b.link()));
+            s.narrate(format!("{} wants a word at the midpoint. The team is {wn}-{l}.", b.link()));
             // His opener asks what your answers answer, and one that
             // assumes a bad stretch (or a good one) waits for one.
             let pace = pace(w, team);

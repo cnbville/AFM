@@ -193,9 +193,12 @@ pub fn is_booster(him: Them) -> bool {
 fn record(w: &World, team: Team, you: usize) -> (u32, u32, u32) {
     let rows = facts::seasons(w, team, 100);
     let mine: Vec<&facts::Season> = rows.iter().filter(|s| s.coach == Some(you)).collect();
-    let (mut wins, mut losses) = mine.iter().fold((0, 0), |a, s| (a.0 + s.wins, a.1 + s.losses));
+    let (mut wins, mut losses) = mine.iter().fold((0, 0), |a, s| {
+        let (x, y) = facts::his_row(w, team, you, s);
+        (a.0 + x, a.1 + y)
+    });
     if !rows.iter().any(|s| s.year == w.dates.season) {
-        let (a, b) = facts::record_now(w, team);
+        let (a, b) = facts::coach_record(w, team, you);
         wins += a;
         losses += b;
     }
