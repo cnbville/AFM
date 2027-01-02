@@ -1367,7 +1367,7 @@ function fitBoxes() {
 window.addEventListener("resize", fitBoxes);
 
 // ---------- autosave ----------
-// Every 10 minutes of play the game saves itself in the background (the
+// Once an hour of play the game saves itself in the background (the
 // game's autosave.rs: a copy of the process writes the file, so nothing
 // here waits). The screen only asks every 30 seconds whether it is time and
 // shows one quiet line over the Save button: "Saving in the background",
