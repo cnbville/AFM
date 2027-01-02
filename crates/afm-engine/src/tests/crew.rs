@@ -157,8 +157,8 @@ fn a_copy_never_waits_for_a_lock_left_shut() {
 #[cfg(unix)]
 #[test]
 fn a_copy_writes_the_seasons_packed_rows() {
-    use crate::calendar::{Date, Level};
-    use crate::world::tally::{file::Frames, players};
+    use crate::calendar::Date;
+    use crate::world::tally::{Level, file::Frames, players};
     use std::time::{Duration, Instant};
     // The game's pool is up, as it always is by then.
     rayon::broadcast(|_| ());
