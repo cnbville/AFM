@@ -302,11 +302,10 @@ pub(crate) fn slot_value(w: &World, t: usize, pick: f64) -> f64 {
 
 /// How far a GM on the flatter chart leans to it in a trade, from 0 (the
 /// classic chart) to 1 (his own): he likes a late pick a little better and a
-/// high one a little less than the market, a mid seventh an eighth more
-/// and a mid first a little less. Any lean moves picks from the clubs without
-/// it to the clubs with it: at 0.1 the two kinds of club still sat four picks
-/// apart over three drafts after four seasons. Proposed, not confirmed.
-const CHART_LEAN: f64 = 0.05;
+/// high one a little less than the market, a mid seventh a quarter more and
+/// a mid first a twentieth less. Proposed, not confirmed: 0.05 and 0.1 left
+/// the clubs' picks as far apart.
+const CHART_LEAN: f64 = 0.1;
 
 /// How much a club makes of a pick by how many it has in that draft, `held`,
 /// beside one for each of its `rounds`: a pick it can hardly spare is worth
@@ -321,11 +320,11 @@ pub(crate) fn spare(held: usize, rounds: u32) -> f64 {
 }
 
 /// How fast a pick's worth falls with each more of them in a draft
-/// (`spare`): with three of seven left each is worth half as much again,
-/// with one 2.6 times as much, with fourteen 0.7. Proposed, not confirmed:
+/// (`spare`): with three of seven left each is worth 2.3 times as much,
+/// with one seven times, with fourteen half. Proposed, not confirmed:
 /// three worlds of 1 January 2026 played on for four seasons at 0, 0.25, 0.5,
 /// 0.75 and 1 (`docs/trials/nfl-picks-held.md`).
-const SPARE: f64 = 0.5;
+const SPARE: f64 = 1.0;
 
 /// The picks club `t` holds in a draft, compensatory ones with them.
 pub(crate) fn picks_held(w: &World, t: usize, year: i32) -> usize {

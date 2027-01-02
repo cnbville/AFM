@@ -70,11 +70,11 @@ fn a_pick_is_dearer_to_a_club_with_few_left() {
     }
     assert_eq!((trades::picks_held(&w, t, year), trades::picks_held(&w, o, year)), (2, 12));
     let (short, more) = (over(&w, t, &fourth), over(&w, t, &theirs));
-    assert!(short > 1.2 && short < 2.0, "{short}");
+    assert!(short > 2.0 && short < 5.0, "{short}");
     assert!(more > 1.0 && more < short, "{more}");
     // The club with a pile makes less of each, and never nothing.
     let pile = over(&w, o, &theirs);
-    assert!(pile < 0.95 && pile > 0.6, "{pile}");
+    assert!(pile < 0.8 && pile > 0.4, "{pile}");
     // The draft after is another matter.
     let later = deals::Pick { year: year + 1, ..fourth };
     assert!((over(&w, t, &later) - 1.0).abs() < 1e-9);
