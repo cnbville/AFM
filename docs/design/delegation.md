@@ -65,6 +65,19 @@ Measured on one job, Arkansas, in one world that starts on 8 July 2025 (`first_d
 
 Of the 26 families who still ring you, every one has a son who decides within three weeks or a commit of yours who wavers.
 
+The same job from 8 July to the end of November (145 days), counted once each way:
+
+| July to November | Full | Calm now |
+|---|---|---|
+| Talks that stop your day | 113 | 53 |
+| Talks that wait for you | 203 | 119 |
+| Talks your staff has | 135 | 324 |
+| Recruits' families who ring you | 126 | 64 |
+| Your men into the portal | 11 | 10 |
+| Trust your players lose and win | 35.0 and 43.0 | 36.9 and 45.2 |
+
+What still stops you on Calm in the fall is your staff meetings, your big donors, your own commits and your captains.
+
 Claude's picks, **proposed, not confirmed**:
 
 - **A man who may leave** is one who asked to see you about it, whose talk is out, whose coach warned you this fall, or whom your staff's read has among the likeliest to go.
