@@ -49,8 +49,11 @@ fn cains(w: &mut World, me: usize) -> (i32, usize, usize, u32) {
         player,
         picks,
         change: None,
-        text: String::new(),
+        // A draft night record says so.
+        text: if player == u32::MAX { "They trade up to pick 12.".into() } else { String::new() },
         agreed: None,
+        got: Vec::new(),
+        men: Vec::new(),
     };
     let (x, y) =
         (trade(a, man, vec![(first, 1, me), (first, 2, me)], 90), trade(b, u32::MAX, vec![(first, 3, me)], 60));

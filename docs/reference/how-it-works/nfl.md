@@ -1,5 +1,7 @@
 # The living NFL: how it works today
 
+How a man came to his club and trade history (`world/pro/journey.rs`, the Moves tab and the Trade history page) over main 6bb5dd9 on 2027-01-02, before it merged.
+
 What an Open career's club holds a man for behind the first places (`GamePlayer::held`, `flow::seen_at`, `thirds_ahead`) over main 6e203fb on 2026-12-31, before it merged.
 
 Free agents' asking prices and an older man's price at his club (`market::worth_clean`) in an Open career over main 969d96d on 2026-12-31, before it merged.
@@ -375,6 +377,15 @@ Since 2026-12-25 (Cain: AI clubs as often as real ones, his own trades "unlimite
 - **Backing out** (`back_out`, on the Trades screen's Agreed tab): the other GM wants more from you for a year, once more for each trade you broke. A trade that falls through costs each man in it some trust in his club (0.1 + 0.2 x loyalty) and is news (`fall`). Real clubs hardly ever do it: about one trade in ninety.
 - **On the day** (`complete`): at 4 PM the league books them in the order they were agreed, as trades of the new league year, with the day of the handshake kept on each (`Trade::agreed`).
 - Measured: on the seed 661 summer world's first winter (stand-in games), 20 replays from 16 days before the league year agree 8.8 trades with a player a year, 4 to 15 (real 9.0 in 2022-2026), 3.5 of them one or two days before it and 3.5 from three to seven (real 4.0 and 3.4); from 25 January 7.2 (3 to 16). Four of about 320 fell through (1 in 80, real about 1 in 90). Played on to mid-April: 8 agreed and 9 more after the league year opened, 17 in all (real 9 and 7). `trade_check <world file> winter [n]` replays it.
+
+## How a man came to his club, and trade history
+
+- **Every trade is kept** (`Market.picks.trades`, never pruned; `world/pro/trades.rs`, `Trade`): the day it counted, the buyer and seller, the man (`player`, `u32::MAX` for picks only), the buyer's picks (`picks`), the seller's picks (`got`) and every other man with the club he went to (`men`). A pick is (draft year, round, original club).
+- **Each draft's order is kept** (`PickBook.order`, set when the draft opens): every slot's round and original club, so a traded pick names the man taken with it (`journey::Reader`).
+- **Trades made before 2027-01-02** (saves from older builds): the men given back in an AI trade are read from its sentence; your own older trades keep only the picks you gave, and an old sale of yours is turned round by its sentence; a pick in a draft held before then is matched by the club's picks of that round, and listed as several when it can't be told apart. A side with nothing kept says "Nothing on record".
+- **A man's moves** (`journey::moves`): newest first, from his draft, the trade records, his own notes (signed, claimed, squad, future deal) and the day he arrived (`ProCareer.arrived`, kept since 2027-01-02). Before that a signing or claim shows its season, not its day. The screens leave the money out of a signing note.
+- **A college player** (`journey::schools`): his schools, with the portal's day where the recruiting log still has it.
+- **On screen** (`lane_core/journey.rs`, `app/ui/screens/trades.js`): a line under his name when he came by anything but the draft, the Moves tab, and the Trade history page (the league's or one club's, a season at a time), reached from an NFL team page, the Trades screen and the search. A trade agreed after the deadline shows once it counts.
 
 ## Trade requests
 

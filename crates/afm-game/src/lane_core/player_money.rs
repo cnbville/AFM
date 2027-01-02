@@ -8,7 +8,7 @@
 //! works a figure out for itself.
 use afm_engine::calendar::date_text;
 use afm_engine::world::front_office::nfl as fo_nfl;
-use afm_engine::world::pro::{self, ProCareer, Status, market, money, other, release, trades};
+use afm_engine::world::pro::{self, ProCareer, Status, journey, market, money, other, release, trades};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -161,16 +161,23 @@ fn deal(w: &World, i: usize, c: &ProCareer, k: &money::Contract, live: bool) -> 
 /// with any trade that season (`PickBook::trades`) putting the seller first.
 fn clubs_by_year(w: &World, id: u32) -> Vec<(i32, Vec<usize>)> {
     let mut out: Vec<(i32, Vec<usize>)> = Vec::new();
-    for t in w.market.picks.trades.iter().filter(|t| t.player == id) {
-        let y = t.date.year();
+    for t in &w.market.picks.trades {
+        // The lead man goes to the buyer; a man given back says where.
+        let (from, to) = match t.men.iter().find(|m| m.0 == id) {
+            _ if t.player == id => (t.seller, t.buyer),
+            Some(m) if m.1 == t.buyer => (t.seller, t.buyer),
+            Some(m) => (t.buyer, m.1),
+            None => continue,
+        };
+        let y = journey::season_of(t.date);
         match out.iter_mut().find(|x| x.0 == y) {
             Some(x) => {
-                if x.1.last() != Some(&t.seller) {
-                    x.1.push(t.seller);
+                if x.1.last() != Some(&from) {
+                    x.1.push(from);
                 }
-                x.1.push(t.buyer);
+                x.1.push(to);
             }
-            None => out.push((y, vec![t.seller, t.buyer])),
+            None => out.push((y, vec![from, to])),
         }
     }
     out

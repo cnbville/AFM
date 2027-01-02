@@ -17,6 +17,7 @@ pub mod climb;
 pub mod games;
 pub mod handshake;
 pub mod honors;
+pub mod journey;
 pub mod kicks;
 pub mod late;
 pub mod leagues;
@@ -243,6 +244,10 @@ pub struct ProCareer {
     /// roster stands. Day 0 before.
     #[serde(default, skip_serializing_if = "unset")]
     pub role_from: crate::calendar::Date,
+    /// The day he came to each club since 2027-01-02: (day, club). The
+    /// clubs themselves are in `teams`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub arrived: Vec<(crate::calendar::Date, u8)>,
     /// "I'll sign you help" broken (negotiation item 4): the league year it
     /// broke and the premium his next deal with your club carries (5% x
     /// his winning goal), until he signs again.
@@ -273,6 +278,13 @@ fn unset(d: &crate::calendar::Date) -> bool {
 }
 
 impl ProCareer {
+    /// He joins club `t` on day `d`.
+    pub(crate) fn arrive(&mut self, t: usize, d: crate::calendar::Date) {
+        self.teams.push(t);
+        self.arrived.reserve_exact(1);
+        self.arrived.push((d, t as u8));
+    }
+
     pub(crate) fn new(team: Option<usize>, status: Status, year: i32) -> ProCareer {
         ProCareer {
             team,
@@ -318,6 +330,7 @@ impl ProCareer {
             other: Vec::new(),
             case: None,
             role_from: crate::calendar::Date(0),
+            arrived: Vec::new(),
             help_owed: None,
             served: 0,
             squad_for: None,
@@ -1373,6 +1386,7 @@ pub(crate) fn join_drafted(w: &mut World, i: usize, t: usize, year: i32, pick: u
     let terms = money::rookie_terms(year, pick, round);
     let mut c = ProCareer::new(Some(t), Status::Roster, year);
     c.draft = Some((year, round, pick, t));
+    c.arrived = vec![(w.today, t as u8)];
     c.contract = Some(money::build(t, money::Kind::Rookie, year, &terms));
     c.alumnus = w.recording.then(|| w.alumni.len().saturating_sub(1));
     w.people[i].pro = Some(Box::new(c));
@@ -1443,6 +1457,7 @@ pub(crate) fn undrafted_team(w: &World, i: usize) -> usize {
 pub(crate) fn join_undrafted(w: &mut World, i: usize, t: usize, year: i32, terms: &money::Terms) {
     let terms = *terms;
     let mut c = ProCareer::new(Some(t), Status::Roster, year);
+    c.arrived = vec![(w.today, t as u8)];
     c.contract = Some(money::build(t, money::Kind::Undrafted, year, &terms));
     c.alumnus = w.recording.then(|| w.alumni.len().saturating_sub(1));
     w.people[i].pro = Some(Box::new(c));
@@ -1474,6 +1489,16 @@ pub(crate) fn after_draft(w: &mut World) {
 /// A player moves to another team with his contract (an expansion draft
 /// pick, a franchise move).
 pub(crate) fn transfer(w: &mut World, i: usize, to: usize, why: &str) {
+    let today = w.today;
+    relocate(w, i, to, why);
+    if let Some(c) = w.people[i].pro.as_mut().filter(|c| c.team == Some(to)) {
+        c.arrived.reserve_exact(1);
+        c.arrived.push((today, to as u8));
+    }
+}
+
+/// `transfer` without a new arrival: his franchise moves and he goes with it.
+fn relocate(w: &mut World, i: usize, to: usize, why: &str) {
     let Some(from) = w.people[i].pro.as_ref().and_then(|c| c.team) else { return };
     w.clubs[from].roster.retain(|&x| x != i);
     w.clubs[to].roster.push(i);
@@ -1500,7 +1525,7 @@ pub(crate) fn move_club(w: &mut World, from: usize, to: usize, why: &str) {
         return;
     }
     for i in w.clubs[from].roster.clone() {
-        transfer(w, i, to, why);
+        relocate(w, i, to, why);
     }
     let dead = std::mem::take(&mut w.clubs[from].dead);
     w.clubs[to].dead.extend(dead);
@@ -2306,6 +2331,7 @@ fn street_signings(w: &mut World, d: Date, in_season: bool) -> bool {
 /// A free agent signs with a team.
 pub(crate) fn sign(w: &mut World, i: usize, t: usize, d: Date, apy: f64, years: u32, kind: money::Kind) {
     let year = w.year;
+    let today = w.today;
     let mut terms = money::Terms::flat(years.max(1), apy);
     terms.bonus_share = if apy > money::minimum(year, 4) * 3.0 { 0.3 } else { 0.0 };
     terms.limit_first_year(money::price_cap(year) * money::FIRST_YEAR_MAX);
@@ -2322,7 +2348,7 @@ pub(crate) fn sign(w: &mut World, i: usize, t: usize, d: Date, apy: f64, years: 
     c.paid = money::big_deal(apy, year);
     c.weeks_unsigned = 0;
     if new {
-        c.teams.push(t);
+        c.arrive(t, today);
     }
     let age = p.row_age();
     let when = if d >= w.dates.cutdown.date { " in season" } else { "" };

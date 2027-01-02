@@ -507,7 +507,7 @@ pub(crate) fn refill_squads(w: &mut World, d: Date) -> bool {
             c.ps_seasons += 1;
             c.weeks_unsigned = 0;
             if c.teams.last() != Some(&t) {
-                c.teams.push(t);
+                c.arrive(t, d);
                 c.new_team = true;
             }
             let age = p.row_age();
@@ -559,7 +559,7 @@ pub(crate) fn sign_cleared(w: &mut World, t: usize, i: usize, d: Date) {
     c.ps_seasons += 1;
     c.weeks_unsigned = 0;
     if c.teams.last() != Some(&t) {
-        c.teams.push(t);
+        c.arrive(t, d);
     }
     let age = p.row_age();
     p.note(format!("Cleared waivers and signed to the {name} practice squad at {age}."));
@@ -616,7 +616,7 @@ fn take(w: &mut World, from: usize, t: usize, i: usize, d: Date, pay: f64) {
     c.status = Status::Roster;
     c.contract = Some(deal);
     c.new_team = true;
-    c.teams.push(t);
+    c.arrive(t, d);
     let age = p.row_age();
     p.note(format!(
         "Signed off the {} practice squad to the {} 53 at {age}.",
