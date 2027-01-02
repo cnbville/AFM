@@ -54,6 +54,7 @@ use super::seat::SeatTraining;
 use super::{FAMILIES, family_of};
 use crate::attributes::Attr;
 use crate::calendar::{Date, Loudness, date_text};
+use crate::carry::Carried;
 use crate::development::{Focus, focus_take};
 use crate::game::sim::InjuryKind;
 use crate::open_learning as learning;
@@ -1390,7 +1391,8 @@ pub(crate) fn lessons(t: &SeatTraining, p: &mut Player, d: Date, passed: &[f64; 
         p.learning = Some(history);
         let year = learning::FOCUS_YEAR * g.learning(p.train.age_now()) * pays;
         let part = passed[super::instruction::lesson_family(p) as usize] * did;
-        p.attributes.set(a, learning::everyday(p.attributes.get(a), year * part, 0.0));
+        let lands = Carried::read(&p.attributes, p.position, f64::from(p.train.age_now())).lands(a);
+        p.attributes.set(a, learning::everyday(p.attributes.get(a), year * part * lands, 0.0));
     }
 }
 

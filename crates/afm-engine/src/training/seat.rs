@@ -12,6 +12,7 @@ use super::work::{Role, absorb_factor, ratio, share, week_load, week_work};
 use super::{FAMILIES, Family, cover, family_of};
 use crate::attributes::Attr;
 use crate::calendar::{Date, Level as Cal, Moment};
+use crate::carry::Carried;
 use crate::game::playbook::{Backfield, Personnel, PlayKind, RunConcept, Set};
 use crate::game::sim::InjuryKind;
 use crate::open_learning::GONE_STALE;
@@ -1860,11 +1861,13 @@ pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes:
                 first,
                 second: None,
                 verified: &[rating],
+                carried: &Carried::read(&attrs[1], p.position, f64::from(age)),
             };
             let _ = history.settle(&mut attrs[1], lesson);
         }
         for a in &mut attrs {
-            skill_week((p.position, history.past()), a, rating, lesson, &g, age, &days, games);
+            let carried = Carried::read(a, p.position, f64::from(age));
+            skill_week((p.position, history.past()), a, rating, lesson, &carried, &g, age, &days, games);
         }
     });
     if year.is_some() && result.len() < years as usize {

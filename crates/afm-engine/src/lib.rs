@@ -16,6 +16,7 @@ pub mod attributes;
 pub mod body;
 pub mod calendar;
 pub mod career;
+pub mod carry;
 pub mod craft;
 mod crew;
 pub mod development;

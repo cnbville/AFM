@@ -1,0 +1,112 @@
+//! What a skill stands on (open careers; Cain, 2027-01-02: "a lot of skills
+//! that should be linked are not"). Nobody rushes the passer from safety on
+//! technique alone: he gets there by his burst, by reading the snap and by
+//! hitting what is in his way. Every taught skill with a body or a nature
+//! under it names them here, position by position (`data/skill_carriers.csv`).
+//!
+//! A lesson lands by what he brings to it. Where a skill has run ahead of
+//! what carries it, the same work teaches less of it, and where it lags
+//! behind, more. Nothing stops a skill and no number is hidden: a man who
+//! gets stronger, quicker or more physical learns it faster from that week
+//! on. Most of it only moves his learning between his own skills (`OWN`), so
+//! a hard worker with a plain body still becomes good, at what suits him.
+
+use crate::attributes::{ATTRIBUTE_COUNT, Attr, Attributes};
+use crate::open_learning::drilled;
+use crate::positions::{POSITION_COUNT, Position, weight};
+use std::sync::LazyLock;
+
+/// The points ahead at which a lesson lands half as well. Proposed, not
+/// confirmed, as is `OWN`: 1,000,000 boys a try from 14 to the end of their
+/// careers.
+const REACH: f64 = 20.0;
+/// How much of his lead over his body in all his skills counts as his own:
+/// at 1 a man's body would never cost him anything, at 0 it would cost every
+/// star who outworked his.
+const OWN: f64 = 0.7;
+
+/// The ages the file's leads are read at.
+const AGES: [f64; 8] = [14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 27.0, 31.0];
+
+/// What carries one skill at one spot, each part with its weight, and how
+/// many points the usual man's skill is ahead of it at each age.
+struct Carrier {
+    skill: Attr,
+    parts: Vec<(Attr, f64)>,
+    usual: [f64; AGES.len()],
+}
+
+static CARRIERS: LazyLock<[Vec<Carrier>; POSITION_COUNT]> = LazyLock::new(|| {
+    let mut out: [Vec<Carrier>; POSITION_COUNT] = std::array::from_fn(|_| Vec::new());
+    let rating = |key: &str| Attr::ALL.into_iter().find(|a| a.key() == key).expect("skill_carriers.csv: a rating");
+    for line in include_str!("../data/skill_carriers.csv").lines().filter(|l| !l.starts_with('#')) {
+        let mut f = line.split(',');
+        let mut next = || f.next().expect("skill_carriers.csv: a column");
+        let spot = next();
+        let pos = Position::ALL.into_iter().find(|p| p.name() == spot).expect("skill_carriers.csv: a position");
+        let skill = rating(next());
+        let parts = next().split(' ').map(|part| {
+            let (key, w) = part.split_once(':').expect("skill_carriers.csv: a part");
+            (rating(key), w.parse().expect("skill_carriers.csv: a weight"))
+        });
+        let parts = parts.collect();
+        let usual = std::array::from_fn(|_| next().parse().expect("skill_carriers.csv: a lead"));
+        out[pos.index()].push(Carrier { skill, parts, usual });
+    }
+    out
+});
+
+impl Carrier {
+    /// How far his skill is ahead of what carries it, against the usual man
+    /// of his spot and age. The weakest part counts most, but a great one
+    /// makes up for some of it: a small blitzer wins by his start.
+    fn ahead(&self, r: &Attributes, age: f64) -> f64 {
+        let part = |&(a, w): &(Attr, f64)| {
+            let x = r.get(a).max(10.0);
+            w / (x * x)
+        };
+        let weak: f64 = self.parts.iter().map(part).sum();
+        let k = AGES[1..AGES.len() - 1].iter().filter(|&&a| age >= a).count();
+        let t = ((age - AGES[k]) / (AGES[k + 1] - AGES[k])).clamp(0.0, 1.0);
+        let usual = self.usual[k] + (self.usual[k + 1] - self.usual[k]) * t;
+        r.get(self.skill) - 1.0 / weak.sqrt() - usual
+    }
+}
+
+/// What carries a skill at a spot, each part with its weight. Nothing for a
+/// skill that stands on its own, such as a kicker's or the mind's.
+pub fn parts(pos: Position, a: Attr) -> &'static [(Attr, f64)] {
+    CARRIERS[pos.index()].iter().find(|c| c.skill == a).map_or(&[], |c| &c.parts)
+}
+
+/// How a man's lessons land, skill by skill: 1 as the usual man's.
+#[derive(Clone, Copy, Debug)]
+pub struct Carried([f64; ATTRIBUTE_COUNT]);
+
+impl Carried {
+    /// Every lesson lands as the usual man's.
+    pub const EVEN: Carried = Carried([1.0; ATTRIBUTE_COUNT]);
+
+    pub fn read(ratings: &Attributes, pos: Position, age: f64) -> Carried {
+        let mut out = Carried::EVEN;
+        let (mut sum, mut all) = (0.0, 0.0);
+        for c in &CARRIERS[pos.index()] {
+            let ahead = c.ahead(ratings, age);
+            out.0[c.skill.index()] = ahead;
+            let w = if drilled(c.skill) { weight(pos, c.skill) } else { 0.0 };
+            sum += w * ahead;
+            all += w;
+        }
+        let own = if all > 0.0 { OWN * sum / all } else { 0.0 };
+        for c in &CARRIERS[pos.index()] {
+            let x = &mut out.0[c.skill.index()];
+            let ahead = *x - own;
+            *x = 1.0 - ahead / (REACH + ahead.abs());
+        }
+        out
+    }
+
+    pub fn lands(&self, a: Attr) -> f64 {
+        self.0[a.index()]
+    }
+}

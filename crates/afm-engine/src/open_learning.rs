@@ -3,6 +3,7 @@
 //! No player ceiling or career forecast prices a football lesson.
 
 use crate::attributes::{ATTRIBUTE_COUNT, Attr, AttributeGroup, Attributes, MIN_RATING, RATING_BOUND};
+use crate::carry::Carried;
 use crate::player::Level;
 use crate::positions::{POSITION_COUNT, Position, weight};
 use crate::roots::Past;
@@ -336,6 +337,8 @@ pub struct FocusWeek<'a> {
     pub first: FocusPoint,
     pub second: Option<FocusPoint>,
     pub verified: &'a [Attr],
+    /// How each skill's lessons land on what he brings to them.
+    pub carried: &'a Carried,
 }
 
 impl FocusWeek<'_> {
@@ -578,7 +581,8 @@ impl FocusHistory {
         // The same drill pays less and less. What a plan loses is gone, it
         // doesn't go to his other skill.
         for p in std::iter::once(week.first).chain(week.second.filter(|p| p.skill != week.first.skill)) {
-            batch.credits[p.skill.index()] *= week.fresh * self.freshness(p.skill, week.monday);
+            batch.credits[p.skill.index()] *=
+                week.fresh * self.freshness(p.skill, week.monday) * week.carried.lands(p.skill);
         }
         Ok(batch)
     }
@@ -1298,6 +1302,7 @@ mod tests {
             first: full(RouteRunning),
             second: None,
             verified: &[RouteRunning],
+            carried: &Carried::EVEN,
         }
     }
 
