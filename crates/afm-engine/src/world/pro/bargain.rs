@@ -293,14 +293,15 @@ const SHORT: f64 = 0.7;
 
 /// What else counts against a deal, as a share of its price: each pick past
 /// the first, and a pick one draft and two drafts after the next one.
-const ANOTHER: f64 = 0.03;
+const ANOTHER: f64 = 0.02;
 const WAITS: [f64; 3] = [0.0, 0.1, 0.4];
 /// And in points, so that a man worth a sixth goes for a sixth and one worth a
-/// third for a pick or two: four for a second pick, sixteen for a third, and
-/// one for a late pick back, which every other deal from a late fourth to two
-/// firsts has, with one pick for him as often as with two.
-const BOTHER: f64 = 4.0;
-const CHANGE: f64 = 1.0;
+/// third for a pick or two: six for a second pick and twenty-four for a third
+/// (`BOTHER` by their number squared), and next to nothing for a late pick
+/// back, which every other real deal from a late fourth to two firsts has,
+/// with one pick for him as often as with two.
+const BOTHER: f64 = 6.0;
+const CHANGE: f64 = 0.3;
 
 /// The best of two picks for a man is at least this much of them, the best of
 /// three this much, and a pick that goes back with him is worth half of it at
@@ -392,12 +393,6 @@ fn few_after(
             .map(|p| (p, reader.points(buyer, &p), reader.points(seller, &p), reader.league(&p)))
             .collect()
     };
-    let (another, bother, change, main) = (
-        tune("ANOTHER", ANOTHER),
-        tune("BOTHER", BOTHER),
-        tune("CHANGE", CHANGE),
-        [tune("MAIN2", MAIN[0]), tune("MAIN3", MAIN[1])],
-    );
     let mine = read(buyer);
     let theirs = if lim.change { read(seller) } else { vec![] };
     let waits = |k: usize| WAITS[((mine[k].0.year - first).max(0) as usize).min(WAITS.len() - 1)];
@@ -411,7 +406,7 @@ fn few_after(
             return;
         }
         let extra = (picks.len() - 1) as f64;
-        let more = extra * another + (extra * extra * bother + if back.is_some() { change } else { 0.0 }) / aim;
+        let more = extra * ANOTHER + (extra * extra * BOTHER + if back.is_some() { CHANGE } else { 0.0 }) / aim;
         let wish = picks.iter().filter(|&&k| after.named.contains(&mine[k].0)).count() as f64 * WISH;
         let against = (cost - aim).abs() / aim + more + picks.iter().map(|&k| waits(k)).sum::<f64>() - wish;
         if best.as_ref().is_none_or(|b| against < b.0) {
@@ -439,13 +434,13 @@ fn few_after(
         for b in a + 1..n {
             let two = [a, b];
             let (k, share) = top(&two);
-            if sum(&two) >= near.0 && share >= main[0] {
+            if sum(&two) >= near.0 && share >= MAIN[0] {
                 put(&mut best, near, &two, None);
                 backs(k).for_each(|c| put(&mut best, near, &two, Some(c)));
             }
             for c in b + 1..n {
                 let three = [a, b, c];
-                if (near.0..=near.1).contains(&sum(&three)) && top(&three).1 >= main[1] {
+                if (near.0..=near.1).contains(&sum(&three)) && top(&three).1 >= MAIN[1] {
                     put(&mut best, near, &three, None);
                 }
             }
@@ -510,7 +505,7 @@ const PILE: f64 = 400.0;
 /// then that draft's next, so two firsts' worth came as a first, a second,
 /// a third and a fourth of one draft.
 fn pile(w: &World, (buyer, seller): (usize, usize), value: f64, lim: &Limits, after: &After) -> Option<Paid> {
-    if value < tune("PILE", PILE) {
+    if value < PILE {
         return None;
     }
     let reader = deals::PickReader::new(w);
@@ -860,14 +855,4 @@ pub fn upgrade(w: &World, t: usize, i: usize) -> f64 {
     let worst = there.iter().filter(|&&j| j != i).take(n).map(|&j| super::grade(w, t, j)).fold(f64::MAX, f64::min);
     let worst = if worst == f64::MAX { 40.0 } else { worst };
     super::grade(w, t, i) - worst
-}
-
-/// TEMPORARY: sizes tried without a build (`AFM_TUNE="STAR=1.2,STEEP=3.5"`).
-pub(crate) fn tune(name: &str, usual: f64) -> f64 {
-    static SET: std::sync::OnceLock<std::collections::BTreeMap<String, f64>> = std::sync::OnceLock::new();
-    let set = SET.get_or_init(|| {
-        let text = std::env::var("AFM_TUNE").unwrap_or_default();
-        text.split(',').filter_map(|x| x.split_once('=')).map(|(k, v)| (k.to_string(), v.parse().unwrap())).collect()
-    });
-    set.get(name).copied().unwrap_or(usual)
 }

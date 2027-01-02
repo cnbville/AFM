@@ -35,15 +35,15 @@ use crate::world::{World, character, franchise};
 const STAR: f64 = 0.85;
 const SPOT: f64 = 1.7;
 const STEEP: f64 = 2.8;
-/// Quarterbacks climb more gently and stand lower at the top: there is one
-/// job, and no club can buy a starter for it in March. A club with nobody
-/// there gives about 1,500 points for the 10th best of the league, 700 for
-/// the 15th, 250 for the 20th, 130 for the 25th and a late pick from the 30th
-/// on. Real clubs with nobody that bought a man under 33 to start paid 568 in
-/// the middle one of nine trades (226 to 1,034, 2009-2022). Passers traded
-/// alone brought a mean of 307 from the 11th to the 20th best and of 118 from
-/// the 21st to the 30th, more often a sixth than a second (20 trades,
-/// 2002-2026).
+/// Quarterbacks climb more gently: there is one job, and no club can buy a
+/// starter for it in March. On seed 929 the club that wants him most gives
+/// about 2,000 points for the best of the league, 1,300 for the 12th at 29,
+/// 550 for the 14th at 32, 290 for the 17th at 32, 230 for the 20th, 120 for
+/// the 23rd at 31 and a late pick from the 30th on. Real ones: Cutler, the
+/// 5th, 1,480 and a passer, Watson 1,943, Palmer, the 16th, 1,190, Alex
+/// Smith, the 17th, 758, Geno Smith, the 18th at 34, 134; those traded alone
+/// brought a mean of 307 from the 11th to the 20th and of 118 from the 21st
+/// to the 30th, more often a sixth than a second (20 trades, 2002-2026).
 const QB_STAR: f64 = 0.9;
 const QB_STEEP: f64 = 2.1;
 /// What every starter and backup has besides: a hundredth of the cap is
@@ -172,14 +172,8 @@ fn rate(w: &World, t: Option<usize>, pos: Position, read: f64) -> (f64, f64) {
 /// place on the ladder (`rate`), `a`, where the best are paid `top` of the
 /// cap.
 fn season(pos: Position, top: f64, a: f64) -> f64 {
-    use super::bargain::tune;
-    let (star, steep) = if pos == Position::QB {
-        (tune("QB_STAR", QB_STAR), tune("QB_STEEP", QB_STEEP))
-    } else {
-        (tune("STAR", STAR), tune("STEEP", STEEP))
-    };
-    let flat = tune("FLAT", FLAT);
-    10_000.0 * (star * top.same_powf(tune("SPOT", SPOT)) * (a / top.max(1e-4)).same_powf(steep) + flat * a)
+    let (star, steep) = if pos == Position::QB { (QB_STAR, QB_STEEP) } else { (STAR, STEEP) };
+    10_000.0 * (star * top.same_powf(SPOT) * (a / top.max(1e-4)).same_powf(steep) + FLAT * a)
 }
 
 /// A man as a club counts him at his position: his going rate and his place
