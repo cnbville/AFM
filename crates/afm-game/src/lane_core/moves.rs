@@ -205,8 +205,7 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
         }
         if head {
             // Ask every club what it would give for him (the trade finder).
-            let request = w.front_office.trades.shop.as_ref().filter(|s| !s.closed);
-            out.push(if request.is_some_and(|s| s.player == id) {
+            out.push(if finder::shop(w, id).is_some_and(|s| !s.closed) {
                 main(mv("shop", "Review trade proposals"))
             } else {
                 ruled(main(mv("shop", "Request trade proposals")), finder::can_start(w, k))
