@@ -1,6 +1,6 @@
 # Gen 2 fine-tuning, round three: every skill, every position, and why today's careers climb
 
-2026-12-30 to 2027-01-01, for Cain ("I want more finetuning, broaders specs"). Open development careers only. **Cain answered every item on 2027-01-01 (below); nothing is built yet.** Round one: [gen2-fine-tuning.md](gen2-fine-tuning.md), round two: [gen2-fine-tuning-2.md](gen2-fine-tuning-2.md).
+2026-12-30 to 2027-01-01, for Cain ("I want more finetuning, broaders specs"). Open development careers only. **Cain answered every item on 2027-01-01 (below). Both agreed items are built: the coach fix (PR 1809) and the snaps rule (PR 1810, measured alone in section 2).** Round one: [gen2-fine-tuning.md](gen2-fine-tuning.md), round two: [gen2-fine-tuning-2.md](gen2-fine-tuning-2.md).
 
 Rounds one and two looked at levels and at who plays. This one reads each skill of each position, from high school to retirement, and each man's season lines beside real ones.
 
@@ -15,7 +15,7 @@ How it's read: four full-size worlds (seeds 421, 431, 451, 651), 12 seasons each
 | A pro's snaps beside his own job (change 2) | **Yes** |
 | A small shift a position (change 3) | **No** |
 
-The snaps rule gets its own build once the coach fix is on main. It was never played alone: section 2's numbers have all three changes in, so they don't say what the snaps rule does by itself. The build measures that first.
+The snaps rule was built on 2027-01-02 (PR 1810) after the coach fix. Section 2's first table has all three changes in; "The snaps rule alone" below it says what the one agreed change does by itself.
 
 ## 1. Everybody gets too good: the head coach's Player Development
 
@@ -93,7 +93,31 @@ Three changes were played together on the clean version (the coach's teaching of
 
 - **What each does.** Played on the main of 29 December, the table alone took the NFL's skill distance from 3.5 to 1.65 points, and the snaps rule on top lifted backs by 0.8 to 1 overall.
 - **What is left.** NFL corners still end 2.5 points under the first January, backs 2.4, edge rushers 2.8 (a standard career's: 1.1 under, level, 2.8 under). The first set of shifts raised the edge rushers and tackles too; the pass rush then got 7.7 sacks in 100 dropbacks, so those were taken back. With the shifts turned down, these stay as they are, apart from what the snaps rule gives backs and edge rushers.
-- **The build must watch** that what clubs forecast (`outlook.rs`) reads a man's snaps the same way, and that the edge rushers' and tackles' extra lessons don't lift the sacks.
+- **The build had to watch** that what clubs forecast (`outlook.rs`) reads a man's snaps the same way (it reads starter, rotation or backup, the same for every position, so it needed no change), and that the edge rushers' and tackles' extra lessons don't lift the sacks (they do a little, below).
+
+### The snaps rule alone (built, PR 1810)
+
+NFL only. Nobody publishes real college or high school snaps by position, so those levels keep one full season for everybody. Sixteen full-size open careers of 12 seasons (seeds 421, 431, 451, 651, each on two lucks, with and without the rule), seasons 2031 to 2037:
+
+| | Real | Without | With | Give or take |
+| --- | --- | --- | --- | --- |
+| NFL average overall, January 2038 | | 74.8 | 74.8 | 0.1 |
+| FBS average overall, January 2038 | | 54.9 | 54.9 | 0.0 |
+| Backs, the best two fifths | | 74.7 | 75.1 | 0.3 |
+| Tight ends | | 81.1 | 81.6 | 0.3 |
+| Tackles on defense | | 79.4 | 79.7 | 0.3 |
+| Edge rushers | | 76.1 | 76.0 | 0.3 |
+| Tackles on offense | | 81.9 | 81.5 | 0.3 |
+| Corners | | 75.9 | 75.5 | 0.2 |
+| Safeties | | 80.8 | 80.2 | 0.3 |
+| Sacks in 100 dropbacks, NFL | 6.5 | 7.0 | 7.4 | 0.2 |
+| Starting backs with the same club a year later, in 100 | 78 | 68.5 | 67.0 | 1.7 |
+| All starters with the same club a year later | 71.6 | 68.6 | 68.4 | 0.2 |
+
+- **Levels hold**, and every position moves by about half a point or less: the spots that share their snaps gain, the ones who never leave the field give a little back.
+- **Sacks go up by about 0.4.** Rushers learn a little more (tackles on defense about 0.5 a skill, edge rushers 0.3), and blockers, who never leave the field, no longer count as more than full-time men (0.3 less). In the match engine, edge rushers 4 points better are worth 1.3 sacks in 100 dropbacks, tackles on defense 1.0, blocking tackles 4 points better 0.6 fewer (`match_check nfl 4000 7`, `AFM_STAR`), so those small moves together explain most of it.
+- **Half a sack was there before**: 7.0 without the rule, real 6.5. Yet by January 2038 the pass rushers stand further under their first January than the blockers do, so the cause sits elsewhere. Passers are also too far apart from each other (spread 3.4, real 2.2). Open.
+- **Backs don't stay longer.** They are a little better, but clubs let them go as often as before. Another cause, still open.
 
 ## 3. Fine as they are
 
@@ -116,4 +140,4 @@ Three changes were played together on the clean version (the coach's teaching of
 
 ## For the build
 
-Only the snaps rule gets built from this (`SNAPS-BRIEF.md` in the folder below). The whole trial patch is in the project folder at `afm/gen2/finetune/round3/trial-on-main.patch` (switches `SKILL=1`, `SNAPS=1`, `GROWS`, `NORM`; `tune.rs` must never reach main), the tables of all runs beside it.
+Only the snaps rule got built from this (PR 1810). The whole trial patch is in the project folder at `afm/gen2/finetune/round3/trial-on-main.patch` (switches `SKILL=1`, `SNAPS=1`, `GROWS`, `NORM`; `tune.rs` must never reach main), the tables of all runs beside it.

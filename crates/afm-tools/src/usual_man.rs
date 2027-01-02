@@ -12,6 +12,7 @@ use afm_engine::attributes::Attr;
 use afm_engine::development::reps_ratio;
 use afm_engine::game::{Front, GamePlayer, GameTeam, OffScheme, Shell, quick_game};
 use afm_engine::league::depth_slots;
+use afm_engine::open_learning::own_job;
 use afm_engine::player::Level;
 use afm_engine::positions::{POSITION_COUNT, Position};
 use afm_engine::results::season_snaps;
@@ -217,7 +218,7 @@ fn year(teams: &[GameTeam], level: Level, seed: u64) -> Vec<Man> {
                         snaps: log.as_ref().map_or(0.0, |l| l.snaps()),
                         did,
                         practice: practices[w],
-                        played: (before, before + snaps / season_snaps(level)),
+                        played: (before, before + snaps / season_snaps(level) * own_job(pos, level)),
                     });
                 }
                 Log::week(log);

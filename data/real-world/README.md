@@ -755,6 +755,12 @@ Checks that differ from the code (results-changing, so not changed here): Christ
 - Made by `scripts/playing_time.py` (its head names the downloads) on 2026-12-27: nflverse's players, draft picks, weekly rosters and snap counts, 2013-2025. Snaps on offense and defense and places on a roster by position and age, snaps by year in the league, a drafted man's share of his side's snaps in his first four years by pick, and how old the drafted are. Age is the season less the year he was born.
 - Read by `tools/gen2/playing_time.py` beside a world's pros (the Draft check workflow, `check` on `playing`).
 
+### full_time_snaps.json (a full-time man's snaps at each NFL spot)
+
+- Made by `scripts/full_time_snaps.py` on 2027-01-01 from nflverse's snap counts, 2016-2025, regular season: of 100 of his side's snaps, what the man who plays the most at the spot takes in a game (a back 64, a tackle on defense 68, an edge 70, a safety 98), and what a team's first man of the season takes in the games he played.
+- Read by `open_learning::FULL_TIME`: what a pro's whole season is in an Open development career.
+- NFL only. No count of college or high school snaps by spot is public.
+
 ### season_lines.json (players' seasons, NFL and FBS)
 
 - Made by `scripts/season_lines.py` (its head names the downloads) on 2026-12-30: nflverse's player stats, rosters and players, regular seasons 2006-2025 (shown as 2013-2025 and 2006-2015); ESPN's college boxes and cfbfastR's rosters, FBS 2014-2025 (shown as 2015-2019 and 2023-2025); Pro Bowlers and All-Pros from Wikipedia's Pro Bowl pages, 2010-2025 (CC BY-SA). Who throws, carries, catches, tackles, sacks and intercepts by year in the league, a man's line a season with its spread, how much of it he repeats the next year, how it moves from year to year, and the ten best of each season.
