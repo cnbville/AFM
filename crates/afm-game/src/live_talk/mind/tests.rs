@@ -43,6 +43,7 @@ fn picture() -> Picture {
     Picture {
         who: "Marcus Hill, 20, a redshirt sophomore cornerback from Valdosta, Georgia.".into(),
         situation: "Third at corner on the chart he has seen. Two other schools have called.".into(),
+        knows: String::new(),
         life: "His mother is a nurse.".into(),
         between: "You have met the coach twice.".into(),
         rules: "You can enter the portal only while its window is open.".into(),

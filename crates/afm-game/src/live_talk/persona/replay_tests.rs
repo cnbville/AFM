@@ -58,12 +58,12 @@ fn sized(line: &str) -> String {
 
 /// One call: its label, its card, what came back and, when it answered,
 /// the model and its usage.
-type Call = (String, String, String, Option<(String, afm_ai::Usage)>);
+pub(super) type Call = (String, String, String, Option<(String, afm_ai::Usage)>);
 
 /// The real model, every request and reply kept.
-struct Kept {
-    real: Real,
-    log: Mutex<Vec<Call>>,
+pub(super) struct Kept {
+    pub(super) real: Real,
+    pub(super) log: Mutex<Vec<Call>>,
 }
 
 impl Model for Kept {
@@ -107,7 +107,7 @@ impl Model for Kept {
     }
 }
 
-fn wait(g: &mut Game, ticket: u64) -> Value {
+pub(super) fn wait(g: &mut Game, ticket: u64) -> Value {
     let t = Instant::now();
     loop {
         let v = ok(g, "ai_poll", json!({ "ticket": ticket }));

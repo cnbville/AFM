@@ -4,16 +4,14 @@
 //! wouldn't name him, a staff room answered through one nameless "he", and
 //! "respected on his pride" came with "he doesn't like the question". These
 //! prove that a coach of yours tells his system and his recruiting from the
-//! world, straight, that a proud man's tell follows how the line landed,
-//! and that a staff room's answer comes from the coach it fits.
+//! world, straight, and that a staff room's answer comes from the coach it fits.
 
 use super::legacy::seat;
 use crate::world::World;
 use crate::world::folk::Team;
 use crate::world::folk::persona::coaching;
 use crate::world::folk::persona::ear::{Act, Reading};
-use crate::world::folk::persona::knows::{Answer, Knows, TellParts, Tells, Topic};
-use crate::world::folk::persona::makeup::Makeup;
+use crate::world::folk::persona::knows::{Knows, Topic};
 use crate::world::folk::persona::people::People;
 use crate::world::folk::persona::room::{Channel, Group, Place, Present, Room, Seat};
 use crate::world::folk::persona::{Them, telling};
@@ -48,16 +46,11 @@ fn a_coach_of_yours_tells_his_scheme_straight() {
         "kicking game",
     ];
     assert!(names.iter().any(|n| all.contains(n)), "names his system: {all}");
-    // However little he trusts you, he tells his head coach his scheme.
-    let cold = TellParts { trust: 0.0, professionalism: 1.0, ..Default::default() };
-    let told = People.tell(&w, him, &known, &cold);
-    assert_eq!(told.answer, Answer::Straight, "{told:?}");
-    assert!(!told.holding_back);
+    assert_eq!(telling::tell(&known).released.len(), known.len(), "he tells all of it");
     // The same for his unit and his recruiting.
     for t in [Topic::Football, Topic::Recruiting] {
         let k = People.knows(&w, him, t, None);
         assert!(!k.is_empty(), "{t:?}");
-        assert_eq!(People.tell(&w, him, &k, &cold).answer, Answer::Straight, "{t:?}");
     }
 }
 
@@ -79,31 +72,6 @@ fn a_recruiter_tells_his_area_and_his_board() {
     // knows; another school's coach is a reference's to read.
     let col = People.knows(&w, Them::Coach(c), Topic::Recruiting, Some(Them::Coach(d)));
     assert!(!col.is_empty());
-}
-
-#[test]
-fn a_proud_mans_tell_follows_how_the_line_landed() {
-    let (w, _, _) = staff();
-    let m = Makeup {
-        temper: 10.0,
-        loyalty: 10.0,
-        professionalism: 10.0,
-        ego: 18.0,
-        honesty: 10.0,
-        patience: 10.0,
-        warmth: 10.0,
-        leadership: 10.0,
-        greed: 10.0,
-        ambition: 10.0,
-        iq: 10.0,
-        judgement: 10.0,
-    };
-    const PROUD: &str = "He doesn't like the question.";
-    let fair: Vec<String> = (0..300).map(|s| telling::tell_words(&w, &m, Answer::Partly, s, false)).collect();
-    assert!(!fair.iter().any(|t| t.contains(PROUD)), "a fair question never draws it");
-    let stung: Vec<String> = (0..300).map(|s| telling::tell_words(&w, &m, Answer::Partly, s, true)).collect();
-    let weak = stung.iter().any(|t| t == "He shifts in his chair.");
-    assert!(weak || stung.iter().any(|t| t.contains(PROUD)), "a question that stung him can");
 }
 
 #[test]

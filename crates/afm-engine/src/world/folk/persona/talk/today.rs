@@ -6,15 +6,12 @@
 //! - Knows: his own fact sheet (`claims::player`), his mood and its dated
 //!   reasons, and a close friend's mood and life news (a tie of 35 and up,
 //!   section 3.1's rule). Nothing about football or another team yet.
-//! - Tells: by how far he opens up today, the one-on-one's own rule
-//!   (`talks`, trust and adaptability), less with others in the room or
-//!   about a friend he's loyal to. He never lies here: lies are lane N1's.
 //! - Wants: his own priorities (`background::Family.own_wants`), the role he
 //!   has, money for a pro.
 //! - Deals and requests: he takes none up yet (lane N3).
 
 use super::super::Them;
-use super::super::knows::{Answer, AskCost, Known, Knows, Source, TellParts, Tells, Told, Topic};
+use super::super::knows::{Known, Knows, Source, Topic};
 use super::super::terms::{Best, Offer, Request, Valuing, Weighed};
 use super::super::wants::{Acting, Kind, Ran, Want, WantKind, Wanting, Willing};
 use crate::player::Trait;
@@ -95,34 +92,6 @@ impl Knows for Today {
             out.push(k);
         }
         out
-    }
-}
-
-impl Tells for Today {
-    fn tell(&self, w: &World, him: Them, known: &[Known], parts: &TellParts) -> Told {
-        let cost =
-            AskCost { minutes: 1.0, trust: if parts.pushed >= 2 { 0.02 * f32::from(parts.pushed - 1) } else { 0.0 } };
-        if known.is_empty() {
-            return Told {
-                answer: Answer::Straight,
-                released: vec!["He doesn't know.".into()],
-                cost,
-                ..Told::default()
-            };
-        }
-        let adapt = super::z(w, him, Trait::Adaptability) as f64;
-        let open = 0.15 + 0.7 * parts.trust + 0.1 * adapt - 0.25 * parts.room - 0.4 * parts.loyalty;
-        let words: Vec<String> = known.iter().map(|k| k.words.clone()).collect();
-        let (answer, released) = if open >= 0.55 {
-            (Answer::Straight, words)
-        } else if open >= 0.35 {
-            (Answer::Partly, words.into_iter().take(1).collect())
-        } else {
-            (Answer::Deflects, Vec::new())
-        };
-        let holding_back = answer != Answer::Straight;
-        let tell = if holding_back { "He's holding something back.".into() } else { String::new() };
-        Told { answer, released, holding_back, tell, lie: None, cost }
     }
 }
 

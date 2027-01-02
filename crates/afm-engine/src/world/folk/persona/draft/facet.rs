@@ -11,7 +11,7 @@
 
 use super::super::Them;
 use super::super::asks::Asks;
-use super::super::knows::{Answer, AskCost, Known, Knows, Source, TellParts, Tells, Told, Topic};
+use super::super::knows::{Known, Knows, Source, Topic};
 use super::super::people::People;
 use super::super::talk::{DEALS, Parts, feel};
 use super::super::terms::Request;
@@ -27,11 +27,8 @@ pub fn parts() -> Parts<'static> {
     static P: People = People;
     static X: Facet = Facet;
     static F: feel::Sized = feel::Sized;
-    Parts { knows: &X, tells: &X, wanting: &P, valuing: &DEALS, acting: &X, feel: &F }
+    Parts { knows: &X, wanting: &P, valuing: &DEALS, acting: &X, feel: &F }
 }
-
-/// Minutes your own people take to answer a question.
-pub const ANSWER_MINUTES: f32 = 1.5;
 
 fn known(topic: Topic, about: Option<Them>, eye: f64, words: String) -> Known {
     Known {
@@ -86,22 +83,6 @@ impl Knows for Facet {
             }
         }
         People.knows(w, him, topic, about)
-    }
-}
-
-impl Tells for Facet {
-    fn tell(&self, w: &World, him: Them, known: &[Known], parts: &TellParts) -> Told {
-        if super::scouts::yours(w, him) {
-            return Told {
-                answer: Answer::Straight,
-                released: known.iter().map(|k| k.words.clone()).collect(),
-                holding_back: false,
-                tell: String::new(),
-                lie: None,
-                cost: AskCost { minutes: ANSWER_MINUTES, trust: 0.0 },
-            };
-        }
-        People.tell(w, him, known, parts)
     }
 }
 

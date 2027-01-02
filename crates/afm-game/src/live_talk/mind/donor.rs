@@ -281,8 +281,9 @@ pub fn picture(w: &World, him: Them, opening: &[String]) -> Picture {
         money.push(format!("You have no gift on the books at {school} in recent years."));
     }
     money.push(format!(
-        "What you could still give {school} over the next five years, as you know your own means: about {}. That figure is yours alone; you say it only if you choose to.",
-        dollars(md::round_money(m.left))
+        "What you could still give {school} over the next five years, as you know your own means: about {}, which is about {} a year. When the coach asks how much you can give, say that yearly figure in dollars first, then what it hangs on.",
+        dollars(md::round_money(m.left)),
+        dollars(md::round_money(md::a_year(m.left)))
     ));
     money.push(
         "When you decide to give, the decision's money lists every part of it: the amount in dollars (for a yearly gift, what you give each year), the way (now: a gift to the collective today; yearly: to the collective each year for its years, 2 to 5; pledge: a gift to a room of the drive, paid over its years, 5 at most), the room's name for a pledge, and the recruit's full name when the money waits on him signing with the program, else null. Money that waits on a recruit is given only if he signs by the signing day; if he doesn't, it stays yours. A figure you say aloud is one your money holds."
@@ -295,6 +296,7 @@ pub fn picture(w: &World, him: Them, opening: &[String]) -> Picture {
     Picture {
         who: who_lines.join("\n"),
         situation: sit.join("\n"),
+        knows: super::player::knows(w, him),
         life: String::new(),
         between: btw.join("\n"),
         rules: rules(w.today),

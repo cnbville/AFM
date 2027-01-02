@@ -6,8 +6,9 @@
 //! takes what you say and what he decides. But he never brings his deal, a
 //! new one or a teammate's up with his coach. His agent calls the front
 //! office; a college or high school player's family does it for him, the
-//! people the world has beside him. He may still answer when you ask, and
-//! then he is short about it and points to them. What they ask for reaches
+//! people the world has beside him. When you ask, he tells you what he wants
+//! (Cain 2027-01-02: "if I ask a player something, they just tell me") and
+//! that they do the talking. What they ask for reaches
 //! you as a report, and the yes or no is yours (`coming::Come::Pay`).
 //!
 //! Recruits and transfers weighing your offer do talk money with your
@@ -87,7 +88,7 @@ pub fn card(w: &World, him: Them) -> Option<String> {
         _ => ("business for the front office", "the front office"),
     };
     let mut out = format!(
-        "Your pay is {whose}, never yours with the coach: you don't bring up your deal, a new one, what you make or what a teammate makes. If he asks you about it himself, you answer short and leave it to {to}"
+        "Your pay is {whose}, never yours with the coach: you don't bring up your deal, a new one, what you make or what a teammate makes. If he asks you about it himself, you say what you want, the number, and that {to} does the talking"
     );
     // His own answer, though: nobody else can say yes to less for him.
     if super::negotiate::pay_cut::cuttable(w, w.people[i].player.id).is_ok_and(|x| x.is_some()) {

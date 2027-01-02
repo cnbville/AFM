@@ -190,7 +190,7 @@ fn a_typed_line_plays_as_a_talk_with_him() {
     let e = asked.iter().find(|r| r.label == EAR).unwrap();
     assert!(e.user.contains("His items") && e.user.contains("<coach_line>"), "{}", e.user);
     let vo = asked.iter().find(|r| r.label == VOICE).unwrap();
-    assert!(vo.user.contains("What the game decided you say"), "{}", vo.user);
+    assert!(vo.user.contains("What the game decided "), "{}", vo.user);
     // A save keeps the talk and the open state, and reads back the same.
     let back: Memory = serde_json::from_value(serde_json::to_value(m).unwrap()).unwrap();
     assert_eq!(&back, m);

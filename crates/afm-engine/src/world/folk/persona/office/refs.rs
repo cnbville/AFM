@@ -1,11 +1,9 @@
 //! A coach's references before you hire (question 10, brought back
 //! 2026-11-15): you call someone who worked with him and ask what you want
 //! to know. Each answer is his read of one side of the man, through his eye
-//! (the seasons they shared) and his agenda (C43's: a head coach keeping
-//! his man undersells him, his athletic director a little, an old
-//! staff-mate talks him up), straighter the warmer you are with him and the
-//! more honest he is. What he tells you goes on the coach's page as an
-//! honest read of that facet (`coach_look::Asked` with its facet), and you
+//! (the seasons they shared), told straight (`telling`: no agenda of his
+//! bends it, Cain 2027-01-02). What he tells you goes on the coach's page
+//! as an honest read of that facet (`coach_look::Asked` with its facet), and you
 //! owe him a favour for the call (C43's).
 //!
 //! Who you can call is C43's list (`coach_look::sources`). Anyone else who
@@ -15,7 +13,7 @@
 
 use super::super::Them;
 use super::super::ear::{Act, Reading, Turn};
-use super::super::knows::{Answer, Known, Source, Topic};
+use super::super::knows::{Known, Source, Topic};
 use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Employer, GROUP_COUNT};
@@ -148,65 +146,41 @@ fn shared(w: &World, a: usize, b: usize) -> (u32, bool) {
     (years, boss)
 }
 
-/// What a reference brings to a facet read: how straight he is (0-1) and
-/// which way his agenda leans it (rating points, + oversold). C43's
-/// agenda: his current boss keeps a good man (-1), an athletic director a
-/// little (-0.6), an old staff-mate talks him up (+0.7); how straight:
-/// 0.25 + 0.4 x your warmth + 0.25 x his honesty / 20 + 0.2 x a keyed draw
-/// for the day (C43's 0.35 + 0.45 x warmth + 0.3 x draw, with his honesty
-/// in it). Proposed, not confirmed.
-pub fn agenda(w: &World, him: Them, c: usize) -> Option<(f32, f32, f64)> {
+/// His eye for the man he's asked about, 0-20: what a reference brings to a
+/// facet read. Asked on a call, he tells you what he thinks, straight (Cain
+/// 2027-01-02, `telling`): no agenda bends it any more, whether he wants to
+/// keep the man or talk him up. Only how well he can judge him is left.
+/// None when he never worked with him.
+pub fn eye(w: &World, him: Them, c: usize) -> Option<f64> {
     let co = &w.coaches[c];
-    let (keep, eye, warm) = match him {
+    match him {
         Them::Coach(k) if k != c => {
-            let (years, boss) = shared(w, k, c);
+            let (years, _) = shared(w, k, c);
             if years == 0 {
                 return None;
             }
-            let now_boss = co.job.is_some_and(|j| coach_look::boss_of(w, j.employer) == Some(k));
-            let keep = if now_boss {
-                -1.0
-            } else if boss {
-                0.0
-            } else {
-                0.7
-            };
             let m = super::super::makeup::makeup(w, him);
-            // His eye for a man he worked with: his judgment of people,
-            // and 0.8 a season shared (5 at most).
-            let eye = (0.6 * m.judgement + 0.8 * f64::from(years.min(5)) + 2.0).min(20.0);
-            (keep, eye, network::warmth(w, k))
+            // His judgment of people, and 0.8 a season shared (5 at most).
+            Some((0.6 * m.judgement + 0.8 * f64::from(years.min(5)) + 2.0).min(20.0))
         }
         Them::Cast(r, _) if r.role == CastRole::AthleticDirector => {
             let Team::College(p) = r.team else { return None };
             let there = co.job.is_some_and(|j| j.employer == Employer::College(p))
                 || co.junior_now().is_some_and(|j| j.employer == Employer::College(p))
                 || co.history.iter().any(|s| s.employer == Employer::College(p));
-            if !there {
-                return None;
-            }
-            let since = w.programs[p].ad.as_ref().map_or(0, |a| a.since);
-            (-0.6, 11.0, network::warmth_other(w, Other::Ad(p, since)))
+            there.then_some(11.0)
         }
-        _ => return None,
-    };
-    let honesty = super::super::makeup::makeup(w, him).honesty;
-    // His own draw for the day: two people you call the same day aren't
-    // straight with you by the same luck.
-    let u = folk::roll(w, 0x4E58 ^ c as u64 ^ super::super::makeup::key(him).rotate_left(23), w.today.0 as u64) as f32;
-    let straight = (0.25 + 0.4 * warm + 0.25 * honesty as f32 / 20.0 + 0.2 * u).clamp(0.0, 1.0);
-    let lean = keep * (1.0 - straight) * 3.0;
-    Some((straight, lean, eye))
+        _ => None,
+    }
 }
 
-/// His read of one facet, 1-20: the truth, his agenda's lean and his eye's
-/// miss (up to 3 points either way for a poor eye).
+/// His read of one facet, 1-20: the truth and his eye's miss (up to 3 points either way for a poor eye).
 pub fn read(w: &World, him: Them, c: usize, f: usize) -> Option<f64> {
-    let (_, lean, eye) = agenda(w, him, c)?;
+    let eye = eye(w, him, c)?;
     let miss =
         folk::roll_n(w, 0x4E59 ^ (c as u64) << 8 ^ f as u64, super::super::makeup::key(him)) * 3.0 * (20.0 - eye)
             / 20.0;
-    Some((coach_look::truth(w, c, f) + lean as f64 + miss).clamp(1.0, 20.0))
+    Some((coach_look::truth(w, c, f) + miss).clamp(1.0, 20.0))
 }
 
 fn band(x: f64) -> &'static str {
@@ -233,7 +207,7 @@ pub fn knows(w: &World, him: Them, topic: Topic, about: Option<Them>) -> Vec<Kno
     if c >= w.coaches.len() || Them::Coach(c) == him {
         return Vec::new();
     }
-    let Some((_, _, eye)) = agenda(w, him, c) else { return Vec::new() };
+    let Some(eye) = eye(w, him, c) else { return Vec::new() };
     let name = w.coaches[c].name.clone();
     let mut words: Vec<String> = Vec::new();
     match topic {
@@ -388,7 +362,7 @@ fn what(f: usize) -> &'static str {
 /// honest read, asked from his Ratings tab): his take on him against the
 /// coaches he knows at the man's level, the best side he has seen of him
 /// and the worst when it lags, and where he's headed when it shows. Each
-/// comes from his own read of that side (`read`: his eye and his agenda),
+/// comes from his own read of that side (`read`: his eye),
 /// so two people who know the man tell you different things, and the
 /// wording comes from the bank (`ref.honest.*`), so it doesn't go stale.
 /// None when he never worked with him, or the bank has nothing he can say.
@@ -457,8 +431,7 @@ pub fn honest_words(w: &mut World, him: Them, c: usize) -> Option<String> {
 }
 
 /// After a line on a reference call: each question he answered about the
-/// coach goes on the coach's page as an honest read of its facets (a
-/// partial answer the first only), with his straightness and lean.
+/// coach goes on the coach's page as an honest read of its facets.
 pub fn after(w: &mut World, id: u32, him: Them, reading: &Reading, t: &Turn) -> Vec<String> {
     let Some(s) = w.folk.scenes.iter().find(|s| s.id == id) else { return Vec::new() };
     if s.kind != Kind::Reference {
@@ -479,21 +452,18 @@ pub fn after(w: &mut World, id: u32, him: Them, reading: &Reading, t: &Turn) -> 
     let mut out = Vec::new();
     for ((topic, about), told) in questions.zip(t.told.iter()) {
         let Some(Them::Coach(c)) = about else { continue };
-        let Some((straight, lean, _)) = agenda(w, him, c) else { continue };
-        let take = match told.answer {
-            Answer::Straight => usize::MAX,
-            Answer::Partly => 1,
-            _ => 0,
-        };
+        if eye(w, him, c).is_none() {
+            continue;
+        }
         let today = w.today;
-        let fs: Vec<usize> = facets(w, c, topic).into_iter().take(take).collect();
+        let fs: Vec<usize> = facets(w, c, topic);
         for &f in &fs {
             let words = told.released.first().cloned().unwrap_or_default();
             coach_look::look_mut(w, c).asked.push(Asked {
                 who: label.clone(),
                 date: today,
-                straight,
-                lean,
+                straight: 1.0,
+                lean: 0.0,
                 words,
                 facet: Some(f as u8),
                 src: src.clone(),

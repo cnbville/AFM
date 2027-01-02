@@ -323,15 +323,13 @@ pub fn turn(w: &World, s: &Scene, reading: &Reading, t: &mut Turn) {
     let worry = concern(s) > 0;
     // Asked what his staff makes of the kid ("what's your staff thinking
     // about him?"): they like his film enough to call, and where it goes
-    // waits on what he asked. Never "he doesn't know" (the talks audit,
-    // 2026-11-16).
+    // waits on what he asked (the talks audit, 2026-11-16).
     let kid = Them::Player(s.a as u32);
     let on_him = reading.acts.iter().any(|a| {
         matches!(a, Act::Question { topic: Topic::Football | Topic::Pitches | Topic::ScoutFile | Topic::Wants | Topic::Market, about, .. }
             if about.is_none_or(|x| x == kid))
     });
     if on_him {
-        t.say.released.retain(|x| x != "He doesn't know.");
         let asked = ["his football", "his grades", "his character"][concern(s) as usize];
         t.say.released.push(format!(
             "His staff likes the kid's film enough to recruit him; where it goes from here waits on {asked}"

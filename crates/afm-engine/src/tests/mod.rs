@@ -275,6 +275,7 @@ mod persona_own_coaching;
 mod persona_own_game;
 mod persona_people;
 mod persona_standing;
+mod persona_straight;
 mod persona_year;
 mod personnel_fit;
 mod pipeline;

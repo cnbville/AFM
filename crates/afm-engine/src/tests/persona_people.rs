@@ -3,8 +3,7 @@
 //! `stores`, `coming` and `people`). These prove that each person is read
 //! from the store that holds him, that what he knows follows where he
 //! stands (himself, his family, a close friend, a teammate who was there, a
-//! stranger), that how he tells it follows his trust, loyalty, stake and
-//! honesty, that heat and patience follow his makeup, that the stores fill
+//! stranger), that he tells all of it when you ask, that heat and patience follow his makeup, that the stores fill
 //! and trim, and that a rule break your staff missed is kept with the
 //! teammates who saw it, with no world number moved.
 
@@ -15,7 +14,7 @@ use crate::world::folk::life::{Event, Happening};
 use crate::world::folk::persona::Them;
 use crate::world::folk::persona::feel::{self, Stir};
 use crate::world::folk::persona::football;
-use crate::world::folk::persona::knows::{Answer, Knows, Source, TellParts, Tells, Topic};
+use crate::world::folk::persona::knows::{Knows, Source, Topic};
 use crate::world::folk::persona::makeup::{self, Makeup};
 use crate::world::folk::persona::memory::{Passed, Treated};
 use crate::world::folk::persona::people::People;
@@ -144,65 +143,26 @@ fn a_friend_sees_the_why_only_from_a_close_tie() {
 }
 
 #[test]
-fn how_he_tells_it_follows_trust_loyalty_and_honesty() {
-    let m = Makeup::default();
-    let warm = TellParts { trust: 0.85, professionalism: 15.0, ..Default::default() };
-    let cold = TellParts { trust: 0.2, professionalism: 6.0, ..Default::default() };
-    let a = telling::odds(&m, Topic::Mood, false, &warm);
-    let b = telling::odds(&m, Topic::Mood, false, &cold);
-    assert!(a[0] > b[0], "trust opens him: {a:?} {b:?}");
-    for o in [a, b] {
-        assert!((o.iter().sum::<f64>() - 1.0).abs() < 1e-9);
-    }
-    // About a friend, a loyal man says less and covers more.
-    let loyal = TellParts { trust: 0.6, professionalism: 10.0, loyalty: 0.9, ..Default::default() };
-    let none = TellParts { trust: 0.6, professionalism: 10.0, loyalty: 0.0, ..Default::default() };
-    let l = telling::odds(&m, Topic::RuleBreak, true, &loyal);
-    let n = telling::odds(&m, Topic::RuleBreak, true, &none);
-    assert!(l[0] < n[0] && l[3] > n[3], "loyalty covers: {l:?} {n:?}");
-    // His own stake makes a liar of a dishonest man, not an honest one.
-    let stake = TellParts { trust: 0.5, professionalism: 10.0, interest: 0.8, ..Default::default() };
-    let liar = Makeup { honesty: 3.0, ..Makeup::default() };
-    let straight = Makeup { honesty: 18.0, ..Makeup::default() };
-    assert!(
-        telling::odds(&liar, Topic::Nil, false, &stake)[3] > telling::odds(&straight, Topic::Nil, false, &stake)[3]
-    );
-    // A room makes a touchy topic harder.
-    let alone = TellParts { trust: 0.6, professionalism: 10.0, ..Default::default() };
-    let crowd = TellParts { room: 1.0, ..alone };
-    assert!(telling::odds(&m, Topic::Case, false, &crowd)[0] < telling::odds(&m, Topic::Case, false, &alone)[0]);
-}
-
-#[test]
-fn a_lie_is_logged_with_the_day_it_can_show_and_never_tells_the_truth() {
+fn asked_he_tells_everything_he_knows_whoever_he_is() {
+    // Cain 2027-01-02: "if I ask someone something, they just tell me".
+    // No trust, every reason to lie, his own trouble: he tells it, every
+    // day you ask.
     let (mut w, _, v) = room(1);
     let me = Them::Player(id(&w, v[0]));
     let today = w.today;
+    let t = &mut w.people[v[0]].player.personality.traits;
+    t.set(Trait::Professionalism, 1.0);
+    t.set(Trait::Loyalty, 1.0);
+    w.people[v[0]].trust = 0.0;
     w.folk.life.events.push(Happening { id: id(&w, v[0]), event: Event::Death, date: today, told: false });
-    let known = People.knows(&w, me, Topic::Life, None);
-    assert!(!known.is_empty());
-    // Force a liar: no trust, a big stake, through the parts.
-    let parts = TellParts { trust: 0.0, professionalism: 1.0, interest: 1.0, ..Default::default() };
-    let mut lied = false;
-    for d in 0..60 {
+    for d in 0..30 {
         w.today = today.add(d);
-        let told = People.tell(&w, me, &known, &parts);
-        assert!(told.cost.minutes > 0.0);
-        match told.answer {
-            Answer::Lies => {
-                let lie = told.lie.expect("a lie is logged");
-                assert_eq!(lie.by, me);
-                assert!(!told.released.iter().any(|r| r.contains("lost someone")), "the voice gets the lie only");
-                lied = true;
-            }
-            Answer::Partly | Answer::Deflects => assert!(told.holding_back),
-            Answer::Straight => assert!(told.released.iter().any(|r| r.contains("at home"))),
-        }
+        let known = People.knows(&w, me, Topic::Life, None);
+        assert!(!known.is_empty());
+        let told = telling::tell(&known);
+        assert_eq!(told.released, known.iter().map(|k| k.words.clone()).collect::<Vec<_>>());
+        assert!(told.minutes > 0.0);
     }
-    assert!(lied, "a man with nothing but a stake lies some days");
-    // He doesn't know: he says so.
-    let none = People.tell(&w, me, &[], &parts);
-    assert_eq!(none.answer, Answer::Straight);
 }
 
 #[test]
