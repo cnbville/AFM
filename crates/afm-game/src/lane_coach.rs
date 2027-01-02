@@ -463,7 +463,7 @@ fn log_row(w: &World, e: &headhunter::Entry, seat: At) -> Value {
     let man = index_of(w, e.id).map(|i| w.people[i].name.clone());
     let who = man.clone().unwrap_or_else(|| "A player".into());
     let there = e.from.map(|t| match seat {
-        At::Nfl => format!("the {}", w.nfl.get(usize::from(t)).map_or("other club", |c| &c.name)),
+        At::Nfl => format!("the {}", w.nfl.get(usize::from(t)).map_or("other club", |c| c.name)),
         _ => w.program_name(usize::from(t)).to_string(),
     });
     let gift = |g: u8| headhunter::KIND.gifts.get(usize::from(g)).map_or("An ability", |x| x.name);
