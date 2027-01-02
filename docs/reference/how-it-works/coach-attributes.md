@@ -1,10 +1,10 @@
 # Your ten coach attributes and the Headhunter: how it works today
 
-Checked over main 0bdb4ade on 2027-01-01, with the ten taken off every coach but yours, before it merged.
+Checked over main 0bdb4ade on 2027-01-01, with the ten taken off every coach but yours, before it merged. The archetype's own page added over main 8b6d71d on 2027-01-02, before it merged.
 
 They are yours alone. Cain, 2027-01-01: "my new coach system was only meant for me, the user player. Never for the coaches in the game". From 31 December 2026 to 1 January 2027 every coach had them; now every other coach has the ratings he always had ([staff-and-coaches.md](staff-and-coaches.md), "The coach").
 
-The design with Cain's rules is `docs/design/headhunter.md`. The code is `crates/afm-engine/src/world/ten/`; the page is Coach development (`crates/afm-game/src/lane_coach.rs`, `app/ui/screens/coachdev.js`). Every size is in `world/ten/sizes.rs`, proposed, not confirmed.
+The design with Cain's rules is `docs/design/headhunter.md`. The code is `crates/afm-engine/src/world/ten/`; the ten are on Coach development (`app/ui/screens/coachdev.js`) and your archetype has a page of its own (`app/ui/screens/headhunter.js`), both fed by `crates/afm-game/src/lane_coach.rs`. Every size is in `world/ten/sizes.rs`, proposed, not confirmed.
 
 ## Quick answers
 
@@ -18,7 +18,8 @@ The design with Cain's rules is `docs/design/headhunter.md`. The code is `crates
 - How do other coaches' ratings grow? Once a year, by age and job (`Coach::pace`; [staff-and-coaches.md](staff-and-coaches.md), "Ageing and learning").
 - What is an archetype? Where you start in the ten, and two abilities nobody else can learn (`ten/archetype.rs`). One is built, the Headhunter. Without one you start at 10 in all ten.
 - Do other coaches have archetypes? No.
-- Where do I pick it? At the start of a career. A career from before 2026-12-30 picks once on Coach development, and its ten stay where they are (`archetype::choose`).
+- Where do I pick it? At the start of a career. A career from before 2026-12-30 picks once on the archetype's page, and its ten stay where they are (`archetype::choose`).
+- Where do I see what it does? The sidebar line named after your archetype ("Archetype" without one), on top for every career (`app/ui/nav.js`, `archetype`).
 - What became of an older career's ratings? They turn into the ten on the first load (`ten/old.rs`, `settle`): Leadership from motivation, Player Development from the mean of the eight rooms, Scheme from scheme and your play calling, Adjustments from your in-game adaptation, Negotiation from your negotiating; the network is `Coach::contacts`, no attribute. Nobody else's ratings turn into anything. In a file written from 31 December to 1 January the other coaches hold the ten; each turns back into ratings on the load (`world/coach_form.rs`, `AbilityFile::ratings`).
 
 ## What each one does
@@ -39,6 +40,17 @@ What your ten do happens on your team only. Every other team plays, grows and re
 - **Adjustments**: the minute your staff has the answer to what hurts it, 70 − 4 A (`sizes::answers_at`, `Staff::answers`). From your minute until the usual staff has its own, your defense reads every play `ANSWER_SOONER` seconds sooner and your offense is read as much later; a staff that is later than usual pays the same (`reads_ahead`). It also moves how fast your callers lean away from what was called before (`Bench::caller`, the caller's adaptation).
 - **Game Management**: how often the advice on your screen is right in a hard decision, 3 + G of 20 (`sizes::advice_right`; hard: the two best choices within `HARD` of a win); an AI coach decides by his own game management, as he always did (`game/flow.rs`).
 - **Discipline**: half a flag less a game a point, against the level's usual coach (`sizes::flags`, `Staff::flags`).
+
+## The archetype's page
+
+`archetype_page` (`lane_coach.rs`, `archetype_page`).
+
+- **Counts**: free players First Call reaches today, those on your file (and how many of them are committed to you), who said yes elsewhere and listens, who First Call has signed and how many became stars, who Not Signed Yet has won.
+- **The two abilities**: each step and how far you are from the next one.
+- **First Call at work**: the players it reaches that you offered, that committed to you, called you or were brought by a man of yours (in the NFL every free starter it reaches), with your staff's read of your offer (`offer_read::shown`), never the true number.
+- **Not Signed Yet at work**: who turned to you and hasn't signed, who said yes elsewhere and listens with the reason, and how many don't listen yet (`headhunter::working`).
+- **What happened**: a dated log of the calls, teammates, flips, signings, stars, upgrades and yeses on the spot (`Hunter.log`, `Did`). A career from before 2027-01-02 starts it empty; who the abilities won was always kept.
+- **Your ten since day one**.
 
 ## How you grow
 

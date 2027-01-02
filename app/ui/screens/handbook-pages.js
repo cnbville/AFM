@@ -456,13 +456,14 @@ hbAdd({
     ["Your archetype", "It sets where you start and gives you two abilities nobody else can learn, each better twice as you use it. The Headhunter wins players away from bigger names."],
     ["First Call", "Good players want to play for you before you have called, and some call you every week. It never takes anybody away from you."],
     ["Not Signed Yet", "A player who said yes to somebody else listens to you until he has signed: first when something goes wrong there, later any time."],
+    ["Its own page", "The line in the sidebar with your archetype's name shows who the two abilities reach and who listens today, how far each is from getting better, what they won you and what happened."],
   ],
   lv: {
     hs: "All ten count. Both abilities wait, because a high school signs nobody.",
     college: "First Call works on 3- and 4-star players near you, Not Signed Yet on commitments.",
     nfl: "First Call works on good starters other clubs let go, Not Signed Yet in the days between a yes and a signature.",
   },
-  where: [["Coach development", "coachdev"], ["Your career", "you"]],
+  where: [["Your archetype", "archetype"], ["Coach development", "coachdev"], ["Your career", "you"]],
   rel: ["career", "staff", "recruiting"],
 });
 hbAdd({

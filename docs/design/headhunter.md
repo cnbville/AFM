@@ -64,6 +64,10 @@ Modelled on Shane Beamer. He starts high in Evaluation, Relationships and Negoti
 - An existing career keeps its coach: his old ratings become the ten on the first load, and he may pick the archetype once, on Coach development.
 - Other coaches have no attributes of this kind and no archetypes. What a coach you might hire shows is your staff's read of his ratings, as before (Cain, 2027-01-01, confirmed). As an assistant your abilities reach the men of your side or room. At a high school they wait until you coach in college or the NFL, and the screen says so.
 
+## Its own page (2027-01-02)
+
+Cain: "I want a page that actively shows my headhunter archetypes and it's effects so i have a constant way to see and thrack progress". A sidebar line named after your archetype, with what the two abilities are doing today, how far each is from its next step, who they have won you and a dated log. The ability cards moved there from Coach development. It changes no size and no result. The sidebar line's place, its sections and the log are Claude's picks (proposed, not confirmed).
+
 ## Another archetype later
 
 One row in `world/ten/archetype.rs` (its words and its start), its start in `sizes.rs` and its two abilities in a file of their own beside `headhunter.rs`. The career start, the pick on an older career and Coach development list whatever is there.

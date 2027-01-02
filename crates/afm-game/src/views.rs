@@ -935,6 +935,8 @@ pub fn status(w: &World) -> Value {
         "draft_live": w.scouting.live.is_some(),
         // A CFL draft under way with your club in the room (SK77).
         "cfl_live": w.others.room.is_some() && afm_engine::world::pro::cfl::seat_club(w).is_some(),
+        // Your archetype's name, for its line in the sidebar.
+        "archetype": w.your_archetype().map(|a| a.kind().name),
         "cfl": afm_engine::world::pro::cfl::seat_club(w).is_some(),
         // Your stories waiting on you (This week's badge).
         "stories_need": crate::lane_storylines::need_count(w),
