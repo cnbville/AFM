@@ -348,11 +348,11 @@ def read(files):
         for p in START:
             v = sorted((r["going"] for r in rows if r["pos"] == p), reverse=True)[:5]
             top[p] = sum(v) / max(1, len(v))
-        print(f"== {name}: {len(rows)} men; what the second-highest club would pay a veteran's club, beside what real ones brought (quarter, middle, three quarters, best tenth)")
+        print(f"== {name}: {len(rows)} men; the picks a veteran goes for when every club bids for him, beside what real ones brought (quarter, middle, three quarters, best tenth)")
         for kind in ("dear", "cheap", "QB"):
             for b in real["price_by_rank_2011_2026"][kind]:
                 lo, hi = b["rank"]
-                v = [max(0, r["top2"]) for r in rows if lo < r["s"] <= hi and r["kind"] not in ("Rookie", "Undrafted")
+                v = [max(0, r["sale"]) for r in rows if lo < r["s"] <= hi and r["kind"] not in ("Rookie", "Undrafted")
                      and ("QB" if r["pos"] == "QB" else "dear" if top[r["pos"]] >= DEAR else "cheap") == kind]
                 if v:
                     print(f"  {kind:<5} rank {lo:.2f}-{hi:<4} {len(v):>3} men {quart(v, .25, .5, .75, .9)}  real {b['trades']:>3} trades {b['quarter_middle_three_quarters_tenth_best']}")

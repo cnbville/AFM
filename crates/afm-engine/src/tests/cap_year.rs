@@ -136,8 +136,8 @@ fn a_club_turns_salaries_into_bonuses_for_a_starter_it_trades_for() {
     trades::fleece_book(&mut w);
     let teams = crate::world::franchise::active_teams_in(&w, w.year);
     let d = w.today;
-    let (mut found, mut full) = (0, 0);
-    for (k, &buyer) in teams.iter().enumerate().take(12) {
+    let (mut asked, mut found, mut full) = (0, 0, 0);
+    for (k, &buyer) in teams.iter().enumerate() {
         let seller = teams[(k + 5) % teams.len()];
         // A man who would start for it, and one who wouldn't.
         let gains = |w: &World, i: usize| pro::bargain::upgrade(w, buyer, i);
@@ -162,6 +162,7 @@ fn a_club_turns_salaries_into_bonuses_for_a_starter_it_trades_for() {
         room(&mut w, seller, 0.2);
         room(&mut w, buyer, -0.01);
         if trades::room_after(&w, d, buyer, &[], &[i]) > -0.02 * cap && owed < 0.05 * cap {
+            asked += 1;
             assert!(!trades::cap_fits(&w, d, buyer, seller, j), "room for a man who wouldn't start");
             if trades::cap_fits(&w, d, buyer, seller, i) {
                 // The deal is made on that room, and the books hold it.
@@ -179,7 +180,7 @@ fn a_club_turns_salaries_into_bonuses_for_a_starter_it_trades_for() {
             full += u32::from(!trades::cap_fits(&w, d, buyer, seller, other));
         }
     }
-    assert!(found > 2 && full > 2, "{found} found room, {full} had none");
+    assert!(found > 3 && full > 3, "{asked} asked, {found} found room, {full} had none with next year full");
 }
 
 #[test]
