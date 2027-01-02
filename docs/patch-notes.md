@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1538 (2 Jan, shipped): every talk has its owner all year, and position coaches warn you in October (delegation step 3) (PR #1814)
+**TLDR:** Your staff now carries its own talks all year, so what reaches you is what needs the head coach. In October your position coaches tell you who in their rooms is drifting, and the better a coach reads people, the more you can trust his word.
+- Playing time, effort and mood go to the position coach, role and scheme to the coordinator, small donors and beat reporters to the office. (PR #1814)
+- A talk comes to you once it has grown past them: a player who may leave always gets through. (PR #1814)
+- Recruits' families call the coach who recruits their son. They call you when he is close to deciding, or when your own commit is wavering. (PR #1814)
+- After week 9 every position coach tells you how his room stands. A weak one says everyone is fine until the man asks to see you. (PR #1814)
+- Prefer every talk yourself? Pick Full in Settings, under "Who comes to you". (PR #1814)
+- Look at: the staff note in your inbox, and your coaches' October letters about their rooms. (PR #1814)
+
 ## 0.2.1537 (2 Jan, shipped): NFL careers on Open development run smoothly (PR #1813)
 **TLDR:** An NFL career on Open development now moves from day to day without the long wait. Start one on a Gen 2 world and play on.
 - The first morning of a new NFL career no longer takes minutes. (PR #1813)

@@ -10317,6 +10317,21 @@
   "title": "NFL careers on Open development run smoothly",
   "tldr": "An NFL career on Open development now moves from day to day without the long wait. Start one on a Gen 2 world and play on."
  },
+ "1814": {
+  "auto": false,
+  "bullets": [
+   "Playing time, effort and mood go to the position coach, role and scheme to the coordinator, small donors and beat reporters to the office.",
+   "A talk comes to you once it has grown past them: a player who may leave always gets through.",
+   "Recruits' families call the coach who recruits their son. They call you when he is close to deciding, or when your own commit is wavering.",
+   "After week 9 every position coach tells you how his room stands. A weak one says everyone is fine until the man asks to see you.",
+   "Prefer every talk yourself? Pick Full in Settings, under \"Who comes to you\"."
+  ],
+  "h": "b2c552f54146",
+  "look": "the staff note in your inbox, and your coaches' October letters about their rooms.",
+  "players": true,
+  "title": "Every talk has its owner all year, and position coaches warn you in October (delegation step 3)",
+  "tldr": "Your staff now carries its own talks all year, so what reaches you is what needs the head coach. In October your position coaches tell you who in their rooms is drifting, and the better a coach reads people, the more you can trust his word."
+ },
  "318": {
   "auto": true,
   "bullets": [],

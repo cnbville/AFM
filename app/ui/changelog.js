@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1538", date: "2 Jan", title: "Every talk has its owner all year, and position coaches warn you in October (delegation step 3)",
+    notes: [
+      "Your staff now carries its own talks all year, so what reaches you is what needs the head coach. In October your position coaches tell you who in their rooms is drifting, and the better a coach reads people, the more you can trust his word.",
+      "Playing time, effort and mood go to the position coach, role and scheme to the coordinator, small donors and beat reporters to the office.",
+      "A talk comes to you once it has grown past them: a player who may leave always gets through.",
+      "Recruits' families call the coach who recruits their son. They call you when he is close to deciding, or when your own commit is wavering.",
+      "After week 9 every position coach tells you how his room stands. A weak one says everyone is fine until the man asks to see you.",
+      "Prefer every talk yourself? Pick Full in Settings, under \"Who comes to you\".",
+    ],
+  },
+  {
     v: "0.2.1537", date: "2 Jan", title: "NFL careers on Open development run smoothly",
     notes: [
       "An NFL career on Open development now moves from day to day without the long wait. Start one on a Gen 2 world and play on.",
