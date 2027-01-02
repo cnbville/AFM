@@ -340,29 +340,31 @@ def read(files):
         rows = []
         for r in csv.DictReader(open(name)):
             if r["pos"] in START:
-                r = {k: v if k in ("pos", "club", "mode", "pay", "kind", "picks") else float(v) for k, v in r.items()}
+                words = ("pos", "club", "mode", "pay", "kind", "picks", "given", "buyer")
+                r = {k: v if k in words else float(v) for k, v in r.items()}
                 r["s"] = r["rank"] / (32 * START[r["pos"]])
-                r["each"] = [float(x) for x in (r["picks"] or "").split("/") if x]
+                r["each"] = [float(x) for x in (r["given"] or "").split("/") if x]
                 rows.append(r)
         top = {}
         for p in START:
             v = sorted((r["going"] for r in rows if r["pos"] == p), reverse=True)[:5]
             top[p] = sum(v) / max(1, len(v))
-        print(f"== {name}: {len(rows)} men; the picks a veteran goes for when every club bids for him, beside what real ones brought (quarter, middle, three quarters, best tenth)")
+        print(f"== {name}: {len(rows)} men; what a veteran goes for in picks when his club puts him up and somebody pays what it asks, beside what real ones brought (quarter, middle, three quarters, best tenth)")
         for kind in ("dear", "cheap", "QB"):
             for b in real["price_by_rank_2011_2026"][kind]:
                 lo, hi = b["rank"]
-                v = [max(0, r["sale"]) for r in rows if lo < r["s"] <= hi and r["kind"] not in ("Rookie", "Undrafted")
-                     and ("QB" if r["pos"] == "QB" else "dear" if top[r["pos"]] >= DEAR else "cheap") == kind]
+                men = [r for r in rows if lo < r["s"] <= hi and r["kind"] not in ("Rookie", "Undrafted")
+                       and ("QB" if r["pos"] == "QB" else "dear" if top[r["pos"]] >= DEAR else "cheap") == kind]
+                v = [r["sale"] for r in men if r["each"]]
                 if v:
-                    print(f"  {kind:<5} rank {lo:.2f}-{hi:<4} {len(v):>3} men {quart(v, .25, .5, .75, .9)}  real {b['trades']:>3} trades {b['quarter_middle_three_quarters_tenth_best']}")
+                    print(f"  {kind:<5} rank {lo:.2f}-{hi:<4} {len(v):>3} of {len(men):>3} men {quart(v, .25, .5, .75, .9)}  real {b['trades']:>3} trades {b['quarter_middle_three_quarters_tenth_best']}")
         for b in real["offers_2011_2026"]["by_price"]:
             lo, hi = b["points"]
-            v = [r for r in rows if r["each"] and lo <= r["worth"] < hi]
+            v = [r for r in rows if r["each"] and lo <= r["sale"] < hi]
             if v:
                 share = sorted(max(r["each"]) / sum(r["each"]) for r in v)
                 n = [round(sum(min(4, len(r["each"])) == k for r in v) / len(v), 2) for k in (1, 2, 3, 4)]
-                back = round(sum(r["change"] > 0 for r in v) / len(v), 2)
+                back = round(sum(r["late"] > 0 for r in v) / len(v), 2)
                 best = [round(st.median(share), 2), round(share[len(share) // 10], 2)]
                 print(f"  offers of {lo}-{hi} points: {len(v)}, picks 1/2/3/4+ {n}, a late one back {back}, the best pick's share {best}"
                       f"  real {b['trades']}: {b['one_two_three_four_picks']}, {b['a_late_pick_back']}, {b['best_picks_share_middle_and_tenth']}")

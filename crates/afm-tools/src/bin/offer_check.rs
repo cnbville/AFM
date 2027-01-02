@@ -81,6 +81,24 @@ fn clubs(a: &[String]) {
     }
 }
 
+/// What a man goes for when his club puts him up today: every club with a
+/// place for him bids, and the price lands where two AI clubs' talks put it
+/// (`trades::close_deal`), here in picks alone. The club that gets him and
+/// what it gives; `None` when nobody pays what his club asks.
+fn sold(w: &World, t: usize, i: usize) -> Option<(usize, bargain::Package)> {
+    let bids = trades::shopped(w, w.today, usize::MAX, t, i);
+    let first = bids.first()?;
+    let (b, top) = (first.club, first.top);
+    let ask = 1.05 * bargain::reservation(w, t, i).max(8.0);
+    let split = ask + (top - ask) * (0.5 + 0.3 * (bargain::style(w, t).haggle - bargain::style(w, b).haggle));
+    let next = bids.get(1).map_or(0.0, |x| 1.03 * bargain::priced(w, b, i, &x.best));
+    let least = (0.95 * ask).max(bids.get(1).map_or(0.0, |x| x.best.worth));
+    let lim = bargain::Limits { change: true, least, top, ..Default::default() };
+    let price = split.max(next).min(top);
+    let built = bargain::build(w, b, t, i, price, lim).filter(|p| p.worth >= least);
+    Some((b, built.unwrap_or_else(|| first.best.clone())))
+}
+
 /// Who starts where at a position, by rating, with his deal and his club's
 /// room for a man it trades for today.
 fn starters(a: &[String]) {
@@ -437,20 +455,21 @@ fn main() {
             };
             let mut picks: Vec<f64> = first.map_or(vec![], |pk| pk.picks.iter().map(chart).collect());
             picks.sort_by(|x, y| y.same_cmp(x));
-            // What he goes for when the clubs bid against each other: the best
-            // one pays what the next would, in picks on the same chart.
-            let sale = tops.first().filter(|x| x.0 > 0.0).map(|&(top, club)| {
-                let end = tops.get(1).map_or(0.0, |x| x.0).max(res).min(top);
-                let lim = bargain::Limits { change: true, ..Default::default() };
-                bargain::build(&w, club, t, i, end, lim).map_or(0.0, |pk| all(&pk))
-            });
+            // What he goes for when his club puts him up (`sold`), in picks on
+            // the same chart, and how that deal is built.
+            let deal = sold(&w, t, i);
+            let mut given: Vec<f64> = deal.iter().flat_map(|x| &x.1.picks).map(chart).collect();
+            given.sort_by(|x, y| y.same_cmp(x));
             let shape = format!(
-                "{},{},{},{:.1},{:.1}",
+                "{},{},{},{:.1},{:.1},{},{},{}",
                 picks.iter().map(|x| format!("{x:.0}")).collect::<Vec<_>>().join("/"),
                 first.map_or(0, |pk| pk.back.len()),
                 first.map_or(0, |pk| usize::from(pk.change.is_some())),
                 first.map_or(0.0, all),
-                sale.unwrap_or(0.0),
+                deal.as_ref().map_or(0.0, |x| all(&x.1)),
+                given.iter().map(|x| format!("{x:.0}")).collect::<Vec<_>>().join("/"),
+                deal.as_ref().map_or(0, |x| usize::from(x.1.change.is_some())),
+                deal.as_ref().map_or("", |x| w.nfl[x.0].name),
             );
             let csv = format!(
                 "{},{},{},{},{},{:.1},{:.1},{:.1},{},{:.4},{},{},{:?},{:.1},{:.1},{},{},{:.1},{:.1},{:.1},{:.1},{:.1},{shape}",
@@ -466,7 +485,7 @@ fn main() {
     rows.sort_by(|x, y| y.0.same_cmp(&x.0).then(x.2.cmp(&y.2)));
     if let Some(out) = a.get(3).filter(|x| x.ends_with(".csv")) {
         let mut f = std::fs::File::create(out).expect("the file");
-        writeln!(f, "id,age,pos,club,mode,rating,seen,grade,rank,going,left,pay,kind,own,walk,bids,needy,bid1,bid2,top1,top2,topmid,picks,back,change,worth,sale").unwrap();
+        writeln!(f, "id,age,pos,club,mode,rating,seen,grade,rank,going,left,pay,kind,own,walk,bids,needy,bid1,bid2,top1,top2,topmid,picks,back,change,worth,sale,given,late,buyer").unwrap();
         for r in &rows {
             writeln!(f, "{}", r.2).unwrap();
         }

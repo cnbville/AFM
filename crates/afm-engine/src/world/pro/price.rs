@@ -172,8 +172,14 @@ fn rate(w: &World, t: Option<usize>, pos: Position, read: f64) -> (f64, f64) {
 /// place on the ladder (`rate`), `a`, where the best are paid `top` of the
 /// cap.
 fn season(pos: Position, top: f64, a: f64) -> f64 {
-    let (star, steep) = if pos == Position::QB { (QB_STAR, QB_STEEP) } else { (STAR, STEEP) };
-    10_000.0 * (star * top.same_powf(SPOT) * (a / top.max(1e-4)).same_powf(steep) + FLAT * a)
+    use super::bargain::tune;
+    let (star, steep) = if pos == Position::QB {
+        (tune("QB_STAR", QB_STAR), tune("QB_STEEP", QB_STEEP))
+    } else {
+        (tune("STAR", STAR), tune("STEEP", STEEP))
+    };
+    let flat = tune("FLAT", FLAT);
+    10_000.0 * (star * top.same_powf(tune("SPOT", SPOT)) * (a / top.max(1e-4)).same_powf(steep) + flat * a)
 }
 
 /// A man as a club counts him at his position: his going rate and his place
