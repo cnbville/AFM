@@ -1826,6 +1826,10 @@ fn nfl_firing(w: &mut World, c: usize, t: usize, tenure: i32, openings: &mut Vec
         // next season on the hot seat, in public.
         hot_seat::carry(w, c, Employer::Nfl(t), p, false);
         pay::nfl_kept(w, c, last, judged.over());
+        // Your staff is yours to fire.
+        if market::is_you(w, c) {
+            return;
+        }
         // His coordinators, each on his own side (lane PB5, `side_read`).
         let hot = hot_seat::on(w, c);
         let eye = side_read::eye_spread(w.coaches[c].evaluation());

@@ -212,7 +212,7 @@ impl<'a> Race<'a> {
 
 /// Runs `job(i)` for every `i` in `order` on every core, the first in
 /// `order` first. Stops at the first error and returns it.
-fn on_every_core(order: &[usize], job: impl Fn(usize) -> std::io::Result<()> + Sync) -> std::io::Result<()> {
+pub(crate) fn on_every_core(order: &[usize], job: impl Fn(usize) -> std::io::Result<()> + Sync) -> std::io::Result<()> {
     let race = Race::new(order);
     let hands = (0..race.threads()).map(|_| Box::new(|| race.work(&job)) as crew::Hand).collect();
     crew::run(hands, || ())?;
