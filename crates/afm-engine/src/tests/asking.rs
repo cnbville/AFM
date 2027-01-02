@@ -7,10 +7,11 @@
 use super::legacy::seat;
 use crate::same::Same;
 use crate::world::coach::Skill;
+use crate::world::folk::persona::{Them, deals, terms::Offer};
 use crate::world::front_office::asking::{self, Found};
 use crate::world::front_office::college as fc;
 use crate::world::front_office::errands::{self as er, Answer, Errand, Goal, Kind, State};
-use crate::world::{Stage, World, clock, dealing, recruiting};
+use crate::world::{Stage, World, clock, dealing, ncaa, recruiting};
 
 /// Seniors with offers from your school and eight others that pay.
 fn class(n: usize) -> (World, usize, Vec<u32>) {
@@ -189,4 +190,29 @@ fn continue_stops_on_what_he_heard() {
     }
     assert_eq!(last(&w).state, State::Waiting);
     assert!(w.today.days_to(s.back.0).abs() <= 1);
+}
+
+#[test]
+fn a_man_other_schools_pay_well_names_a_number_past_the_old_top() {
+    let (mut w, mine, ids) = class(200);
+    for p in &mut w.programs {
+        if p.collective.budget >= 30.0e6 {
+            (p.collective.budget, p.collective.school) = (400.0e6, 300.0e6);
+        }
+    }
+    let (mut paid, mut named) = (0, 0);
+    for &id in &ids {
+        let i = at(&w, id);
+        let top = ncaa::position_nil_max(w.people[i].player.position);
+        let best = asking::truth(&w, i, mine).into_iter().map(|x| x.1).fold(0.0, f64::max);
+        let most = asking::most_named(&w, i, mine);
+        assert!(most >= top && most >= 2.0 * best, "{most} for {best}");
+        if best > top {
+            paid += 1;
+            let p = deals::commit_path(&w, Them::Player(id), &Offer::default()).unwrap();
+            named += usize::from(p.money.is_some_and(|m| m > top));
+        }
+    }
+    eprintln!("{paid} paid past the old top, {named} name a number past it");
+    assert!(paid > 0 && named > 0, "{paid} paid past the old top, {named} named");
 }

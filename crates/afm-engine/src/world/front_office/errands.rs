@@ -975,7 +975,7 @@ fn table(w: &World, e: &Errand, i: usize, j: usize, who: Who) -> Table {
     } else if who == Who::Own {
         (2.5 * u).max(2.0 * now)
     } else {
-        ncaa::position_nil_max(p.player.position).max(1.5 * u).max(now)
+        asking::most_named(w, i, j).max(1.5 * u).max(now)
     };
     let price = (who == Who::Own && p.cal.lean <= STAY_LEAN && !talks::asked_to_leave(w, id)).then(|| {
         // His market less what you, the school and this coach mean to him;

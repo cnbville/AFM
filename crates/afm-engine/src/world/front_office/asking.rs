@@ -38,6 +38,9 @@ use crate::world::{Stage, World, dealing, ncaa, recruiting as rec};
 pub const FEW_HOURS: u16 = 180;
 /// The schools he asks about: the ones that mean most to the man.
 pub const SCHOOLS: usize = 6;
+/// How far past the best other money he is heard when he says what it would
+/// take (`most_named`).
+const MOST_NAMED: f64 = 2.0;
 /// How often a stranger on another staff tells him anything, and how much
 /// more a man he knows does (`tie` 1).
 pub const COLD_CALL: f64 = 0.12;
@@ -124,9 +127,7 @@ pub fn range(lo: f64, hi: f64) -> String {
     } else if hi <= lo {
         dollars(hi)
     } else {
-        // "$7K to $12K": both ends in thousands.
-        let low = if lo < 10_000.0 && hi >= 10_000.0 { format!("${:.0}K", lo / 1e3) } else { dollars(lo) };
-        format!("{low} to {}", dollars(hi))
+        format!("{} to {}", dollars(lo), dollars(hi))
     }
 }
 
@@ -209,6 +210,16 @@ pub fn truth(w: &World, i: usize, j: usize) -> Vec<(usize, f64)> {
     let mut v: Vec<(usize, f64)> = all.into_iter().zip(a).collect();
     v.sort_by(|x, y| y.1.same_cmp(&x.1).then(x.0.cmp(&y.0)));
     v.into_iter().take(SCHOOLS).map(|(k, _)| (k, rec::offer_money(w, k, i))).collect()
+}
+
+/// The most a year a recruit or a transfer is heard up to when he says what
+/// it would take (`errands`, `persona::deals::commit_path`): twice the best
+/// any other school pays him today, and never under the old reference top
+/// at his spot, which caps nobody's price. Counting to that top alone, a man
+/// other schools pay far more said no money would do it.
+pub fn most_named(w: &World, i: usize, j: usize) -> f64 {
+    let best = truth(w, i, j).into_iter().map(|x| x.1).fold(0.0, f64::max);
+    (MOST_NAMED * best).max(ncaa::position_nil_max(w.people[i].player.position))
 }
 
 // --- Who he knows ------------------------------------------------------------------------

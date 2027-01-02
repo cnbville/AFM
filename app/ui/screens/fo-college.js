@@ -496,7 +496,7 @@ function fcActions(f) {
     const left = two ? `${money(f.budget.for_new)} left in the revenue share and ${money(f.budget.coll_left)} in the collective` : `${money(f.budget.left)} left this year`;
     nil = `<div class="fc-nil"><span class="st-label">NIL promise <small>optional</small></span>
         <div class="fc-nilrow">${box("Revenue share", "promise", f.nil)}${two ? box("Collective deal", "pcoll", f.nil_coll) + fcTerm(f.id, f.years, "How many years your promise is guaranteed. A guarantee is worth more to some recruits than others; if he transfers he owes half of what is left.") : ""}<button class="st-btn small primary" data-fc="promise" data-id="${f.id}">Promise</button></div>
-        <small class="sub">${state} ${market} The going rate for his position tops out near ${money(f.nil_max)}, but only your money limits you: ${left}.</small>
+        <small class="sub">${state} ${market} Only your money limits you: ${left}.</small>
         ${fcAnswer(f.answer)}
         ${aiSayBox(f, "nil:" + f.id, { wrap: "panel", hand: true, preset: { cmd: "fo_say", args: { desk: "nil", id: f.id }, limit: 400 }, words: { title: "Talk money with him", ph: "Type what you'd say to him about the money. It goes on a call with him, by the contact rules.", foot: "The boxes above still work.", btn: "Call and say it" } })}
         ${promised ? `<button class="st-btn small glass" data-fc="promiseclear" data-id="${f.id}">Take the promise back</button>` : ""}</div>`;

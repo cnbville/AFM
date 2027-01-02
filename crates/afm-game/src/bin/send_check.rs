@@ -20,12 +20,16 @@
 //! the same men asked about by the same coach at three Negotiations, how many
 //! schools he heard about, how often the real number is inside his range, how
 //! wide that is, and the made-up offers and the leaks.
+//!
+//! `AFM_SEND_WHY=1` sends nobody: it prints what each transfer would need to
+//! say yes today, beside the limit.
 
+use afm_engine::numbers::money;
 use afm_engine::same::Same;
 use afm_engine::world::coach::Coach;
 use afm_engine::world::data::Division;
-use afm_engine::world::front_office::asking;
 use afm_engine::world::front_office::errands::{self as er, Errand, Goal, Kind, Order, State, Who};
+use afm_engine::world::front_office::{asking, college, offer_read};
 use afm_engine::world::seat::{Job, You};
 use afm_engine::world::ten::archetype;
 use afm_engine::world::{Stage, World};
@@ -197,6 +201,38 @@ fn men(w: &World, j: usize, most: usize) -> Vec<(usize, usize, Order)> {
     out
 }
 
+/// What a transfer would need: how far your school leads the next one (or
+/// trails it) with no money, at the limit the sheet fills in and at the most
+/// he is heard up to, beside the lead he wants before he says yes.
+fn what_it_takes(w: &mut World, i: usize, j: usize, limit: f64, at: usize) {
+    let p = &w.people[i].player;
+    let (id, pos, ovr) = (p.id, p.position, p.overall());
+    let top = asking::most_named(w, i, j);
+    if college::portal_offer(w, id, None, None).is_err() {
+        return;
+    }
+    let read = |n: f64| offer_read::read(w, i, j, Some(n), 0.0);
+    let (Some(none), Some(mid), Some(most)) = (read(0.0), read(limit), read(top)) else { return };
+    let (mut lo, mut hi) = (0.0, top);
+    for _ in 0..20 {
+        let m = 0.5 * (lo + hi);
+        if read(m).is_some_and(|r| r.commits()) { hi = m } else { lo = m }
+    }
+    let yes = if most.commits() { money(hi) } else { "no money".into() };
+    println!(
+        "  {} {pos:?} {ovr:.0}: yes at {yes}; {:+.2} with no money, {:+.2} at {}, {:+.2} at {}, wants {:.2}; next {} at {}",
+        KINDS[at].1,
+        none.lead,
+        mid.lead,
+        money(limit),
+        most.lead,
+        money(top),
+        none.bar,
+        none.next.map_or("nobody", |k| w.program_name(k)),
+        money(none.next_money),
+    );
+}
+
 /// What a coach finds out about the same men.
 #[derive(Default)]
 struct Ask {
@@ -294,16 +330,23 @@ fn main() {
     let mut by: Vec<[Out; 4]> = vec![Default::default(); PAIRS.len()];
     let mut people: Vec<(f64, [Out; 4])> = [3.0, 10.0, 17.0].map(|x| (x, Default::default())).into();
     let mut known = BTreeMap::new();
+    let why = std::env::var_os("AFM_SEND_WHY").is_some();
     for &j in js.iter().step_by((js.len() / schools.max(1)).max(1)).take(schools) {
         let mut w = afm_engine::save::open_world(Path::new(&a[1])).expect("a world file");
         w.start_career(&you(), Job::College(j), 7);
-        afm_engine::world::front_office::college::ready(&mut w);
+        college::ready(&mut w);
         let me = w.career.as_ref().expect("a career").coach;
         let list = men(&w, j, most);
         println!("{}: {} men", w.program_name(j), list.len());
         for (k, (at, i, order)) in list.iter().enumerate() {
             let at = *at;
             let n = (j * 1000 + k) as u32;
+            if why {
+                if at > 1 {
+                    what_it_takes(&mut w, *i, j, order.limit.unwrap_or(0.0), at);
+                }
+                continue;
+            }
             let him = w.coaches[order.coach].clone();
             for (o, &(head, sent)) in by.iter_mut().zip(&PAIRS) {
                 w.coaches[me] = rate(&w.coaches[me], &[("negotiation", head)]);
@@ -325,6 +368,9 @@ fn main() {
             }
             w.coaches[order.coach] = him;
         }
+    }
+    if why {
+        return;
     }
     let head = format!(
         "  {:<18} {:>5} {:>7} {:>7} {:>7} {:>7} {:>8} {:>7} {:>7}",

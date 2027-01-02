@@ -1520,7 +1520,6 @@ fn file(w: &World, j: usize, args: &Value) -> Reply {
     // Whether he can be recruited now: a player page shows your moves only then (minor bug 58).
     v["recruitable"] = json!(desk::recruitable(w, i).is_ok());
     v["visits_yours"] = json!(w.front_office.owner(Duty::Visits) == Owner::You);
-    v["nil_max"] = json!(ncaa::position_nil_max(p.player.position));
     // In two pots your promise is a revenue share and a collective deal,
     // the second through NIL Go (B18); his first answer to it (N1).
     v["two_pots"] = json!(ncaa::two_pots(w.today));
