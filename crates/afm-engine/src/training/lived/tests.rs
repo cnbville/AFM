@@ -223,6 +223,10 @@ fn hits_his_way(level: Level, role: PlayingTime, work: &[(jobs::Job, f32)]) -> f
     };
     p.learning = Some(Default::default());
     let before = p.attributes.get(Attr::Physicality);
+    // As strong as the usual back who hits like him (`carry`).
+    for a in [Attr::Strength, Attr::LowerBody] {
+        p.attributes.set(a, before + 4.5);
+    }
     for _ in 0..4 {
         let mut c = jobs::Count { snaps: 900.0, ..Default::default() };
         for &(job, share) in work {

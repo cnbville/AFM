@@ -24,7 +24,7 @@ So size is not what it takes. Playing fast and physical is.
 
 ## The rule
 
-`carry.rs`, `data/skill_carriers.csv`. Each taught skill names what it stands on, position by position. For a safety's Blitzing: Acceleration and Physicality twice, Agility, Play Recognition, Anticipation and Tackling once. What carries it is a mean in which the weakest part counts most and a great one makes up for some of it. Where a skill has run ahead of what carries it, beside the usual man of his spot and age, the same lesson teaches less of it; where it lags, more. Nothing stops a skill. Three quarters of a man's lead in all his skills count as his own, so a hard worker with a plain body still becomes good, at what suits him.
+`carry.rs`, `data/skill_carriers.csv`. Each taught skill names what it stands on, position by position. For a safety's Blitzing: Acceleration and Physicality twice, Agility, Play Recognition, Anticipation and Tackling once. What carries it is a mean in which the weakest part counts most and a great one makes up for some of it. Where a skill has run ahead of what carries it, beside the usual man of his spot and age, the same lesson teaches less of it; where it lags, more. Nothing stops a skill. What he does far more often than the usual man may run further ahead (6.5 points at 2.7 times as often), since that lead is his playstyle's. Three quarters of a man's lead in all his skills count as his own, so a hard worker with a plain body still becomes good, at what suits him.
 
 What each level learns on average doesn't change: the leads in the file are the usual man's.
 
