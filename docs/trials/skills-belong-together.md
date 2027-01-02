@@ -32,21 +32,21 @@ Physicality no drill moves, so it is read for itself: it stands on upper and low
 
 ## A national class, two seeds of 1,000,000 boys each
 
-| | Today | Milder (20, 0.7) | **Chosen (20, 0.75)** | 20, 0.8 | 15, 0.8 |
-| --- | --- | --- | --- | --- | --- |
-| NFL men 24 to 27, average and share at 90 or more | 71.7, 0.40% | 71.6, 0.41% | **71.7, 0.28%** | 71.6, 0.55% | 71.7, 0.21% |
-| NFL men 28 to 33 | 78.0, 3.72% | 77.9, 3.48% | **78.1, 3.48%** | 78.0, 4.95% | 78.2, 4.16% |
-| Linked skills at 90 or more | 3.4% | 2.7% | **2.8%** | 3.5% | 2.9% |
-| Of those, with a part under 55 | 11% | 1% | **1%** | 2% | 3% |
-| A skill and what carries it, together | +0.25 | +0.54 | **+0.52** | +0.49 | +0.52 |
-| Corners' Man Coverage at 90 or more | 1.6% | 0.0% | **0.5%** | 0.0% | 0.4% |
+| | Before | **The links as built** |
+| --- | --- | --- |
+| NFL men 24 to 27, average and share at 90 or more | 71.7, 0.40% | **71.6, 0.30%** |
+| NFL men 28 to 33 | 78.0, 3.72% | **78.0, 3.72%** |
+| Linked skills at 90 or more | 3.4% | **2.9%** |
+| Of those, with a part under 55 | 11% | **1%** |
+| A skill and what carries it, together | +0.25 | **+0.49** |
+| Corners' Man Coverage at 90 or more | 1.6% | **0.2%** |
 
-(The first number is `REACH`, the second `OWN`.) A few hundred men a position stand behind the stars' rows, so half a point there is noise.
+A few hundred men a position stand behind the stars' rows, so half a point there is noise. The sizes (`REACH` 20, `OWN` 0.75) were chosen from eight on the same classes: a shorter reach or a bigger share of his own left 2% to 3% of the great skills without a part, a smaller share of his own cut the stars.
 
-- Safeties at 90 or more in Blitzing average 80 in Physicality (57 before), and the lowest has 74 (55).
+- Safeties at 90 or more in Blitzing average 64 in Physicality and the lowest has 61; before they averaged 57 and the lowest had 55. Only five to seven such men a class pair, so read this one in the worlds below.
 - A first version that pulled every skill to the body alone linked them as well and cut the stars in half (90 or more from 2.65% to 1.4%): a man who outworked his body lost everywhere. That is what the three quarters are for.
-- Great man coverage gets rarer, 0.5% against 1.6%: corners' bodies are much alike, so a corner has to win with all of it. The best corners are as good overall as before (the 95th of 100 at 78, the 99th at 81 against 82), and so is the top of every other position, within 3 points.
+- Great man coverage gets rarer, 0.2% against 1.6%: corners' bodies are much alike, so a corner has to win with all of it. The best corners end 2 to 3 points lower overall (the 95th of 100 at 75 against 78, the 99th at 80 against 82). The 95th of 100 at every other position is within 4 points of before, edges and linebackers higher (84 against 80, 85 against 82).
 
 ## The same man, by body
 
-A freshman safety with Blitzing at 45, four college and five NFL seasons as the man his team sends (`carry/tests.rs`): with the whole package 91 before and 82 now, small and fast 91 and 83, a man who won't hit 91 and 76. The same seasons take a strong safety from 45 to 75 in Physicality and a weak one to 65 (both 64 before); a strong one who starts at 25 ends at 57.
+A freshman safety with Blitzing at 45, four college and five NFL seasons as the man his team sends (`carry/tests.rs`): with the whole package 91 before and 87 now, small and fast 91 and 88, a man who won't hit 91 and 82. The same seasons take a strong safety from 45 to 73 in Physicality and a weak one to 60 (both 64 before); a strong one who starts at 25 ends at 56.
