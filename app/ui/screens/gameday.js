@@ -1577,8 +1577,8 @@
   };
   // The live moment the last Continue stopped at.
   const baseApi = api;
-  api = async function (cmd, args) {
-    const r = await baseApi(cmd, args);
+  api = async function (cmd, args, opts) {
+    const r = await baseApi(cmd, args, opts);
     if (cmd === "continue" && r) S.lastLive = r.card ? r.card.live : null;
     return r;
   };

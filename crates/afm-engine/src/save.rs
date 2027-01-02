@@ -40,14 +40,14 @@ use std::hash::Hash;
 use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::mem::MaybeUninit;
 use std::path::Path;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 use serde::de::{DeserializeOwned, DeserializeSeed, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::crew;
-use crate::world::World;
+use crate::world::{Person, World};
 
 pub const MAGIC: &[u8; 8] = b"AFMWORLD";
 /// The format this game writes. It reads this one and format 1.
@@ -182,11 +182,15 @@ struct Race<'a> {
     stop: AtomicBool,
     /// The first that failed.
     error: Mutex<Option<std::io::Error>>,
+    /// In a copy of the game: while it says so only the thread that took the
+    /// first thing goes on (`stand_back`).
+    back: Option<&'static AtomicBool>,
 }
 
 impl<'a> Race<'a> {
     fn new(order: &'a [usize]) -> Race<'a> {
-        Race { order, next: AtomicUsize::new(0), stop: AtomicBool::new(false), error: Mutex::new(None) }
+        let back = if IN_COPY.load(Ordering::Relaxed) { *BACK.get().unwrap_or(&None) } else { None };
+        Race { order, next: AtomicUsize::new(0), stop: AtomicBool::new(false), error: Mutex::new(None), back }
     }
 
     /// One thread a core, never more than there are things to do.
@@ -196,8 +200,16 @@ impl<'a> Race<'a> {
 
     /// One thread's share.
     fn work(&self, job: impl Fn(usize) -> std::io::Result<()>) {
+        let mut first = false;
         while !self.stop.load(Ordering::Relaxed) {
-            let Some(&i) = self.order.get(self.next.fetch_add(1, Ordering::Relaxed)) else { break };
+            let next = self.next.load(Ordering::Relaxed);
+            if !first && (1..self.order.len()).contains(&next) && self.back.is_some_and(|b| b.load(Ordering::Relaxed)) {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                continue;
+            }
+            let n = self.next.fetch_add(1, Ordering::Relaxed);
+            let Some(&i) = self.order.get(n) else { break };
+            first |= n == 0;
             if let Err(e) = job(i) {
                 self.stop.store(true, Ordering::Relaxed);
                 self.error.lock().unwrap_or_else(|p| p.into_inner()).get_or_insert(e);
@@ -224,6 +236,33 @@ pub(crate) fn on_every_core(order: &[usize], job: impl Fn(usize) -> std::io::Res
 /// value another thread was just making would never be ready in the copy.
 pub fn ready() {
     crate::world::ready_blanks();
+    #[cfg(unix)]
+    BACK.get_or_init(shared_word);
+}
+
+/// A word the game and the copies it forks share, where everything else is
+/// each one's own after the fork: whether a copy stands back (`stand_back`).
+static BACK: OnceLock<Option<&'static AtomicBool>> = OnceLock::new();
+/// Whether this process is a copy writing a save.
+static IN_COPY: AtomicBool = AtomicBool::new(false);
+
+#[cfg(unix)]
+fn shared_word() -> Option<&'static AtomicBool> {
+    // SAFETY: a page of zeros of its own, never given back; zero is `false`.
+    unsafe {
+        let (rw, how) = (libc::PROT_READ | libc::PROT_WRITE, libc::MAP_SHARED | libc::MAP_ANON);
+        let at = libc::mmap(std::ptr::null_mut(), size_of::<AtomicBool>(), rw, how, -1, 0);
+        (at != libc::MAP_FAILED).then(|| &*at.cast::<AtomicBool>())
+    }
+}
+
+/// Days are about to play beside a copy that writes a save, or are done:
+/// while they play the copy packs on one core and leaves the others to them.
+/// On every core it made a day take twice as long, a low priority or not.
+pub fn stand_back(yes: bool) {
+    if let Some(Some(b)) = BACK.get() {
+        b.store(yes, Ordering::Relaxed);
+    }
 }
 
 /// Writes the world to `path` in format 2 (see the module notes), with the
@@ -234,6 +273,117 @@ pub fn write_world(
     commit: &str,
     written: &str,
     card: Option<serde_json::Value>,
+) -> std::io::Result<()> {
+    write(w, path, commit, written, card, None)
+}
+
+/// `write_world` for a copy of the game that leaves once the file is written
+/// (`autosave.rs`). The copy shares the game's memory, and a day writes a
+/// line on every person, so a day played while the people are still shared
+/// is copied whole (2 GB on a full world). So the copy first puts the list
+/// of people aside in a file as it stands in memory (`Aside`), gives its
+/// memory back and calls `people_done`, all before it packs anything: from
+/// there the game's days play on beside it. Packing it first instead took
+/// five times as long.
+///
+/// # Safety
+/// The people are gone from this process after it: only a copy that reads
+/// no world again and leaves without freeing one (`_exit`) may call it.
+#[cfg(unix)]
+pub unsafe fn write_world_from_copy(
+    w: &World,
+    path: &Path,
+    commit: &str,
+    written: &str,
+    card: Option<serde_json::Value>,
+    people_done: &(dyn Fn() + Sync),
+) -> std::io::Result<()> {
+    write(w, path, commit, written, card, Some(people_done))
+}
+
+/// A list put aside in a file of its own beside the save, as its items stand
+/// in memory: nothing but this process can read it, and it is gone with it.
+#[cfg(unix)]
+struct Aside {
+    side: Side,
+    /// The bytes before each piece.
+    starts: Vec<u64>,
+}
+
+#[cfg(unix)]
+impl Aside {
+    /// Writes every piece on every core and gives its memory back. An error
+    /// leaves the list as it was only where nothing was given back yet, so
+    /// the whole file is written before any is.
+    ///
+    /// # Safety
+    /// Nobody may read the pieces, or free the list they are in, once this
+    /// answers `Ok`.
+    unsafe fn put<T: Sync>(pieces: &[&[T]], save: &Path) -> std::io::Result<Aside> {
+        use std::os::unix::fs::FileExt;
+        let side = Side::beside(save, "people")?;
+        let mut starts = Vec::with_capacity(pieces.len());
+        let mut at = 0;
+        for p in pieces {
+            starts.push(at);
+            at += size_of_val(*p) as u64;
+        }
+        let order: Vec<usize> = (0..pieces.len()).collect();
+        on_every_core(&order, |i| {
+            let p = pieces[i];
+            // SAFETY: the piece's own memory, read as it is.
+            let bytes = unsafe { std::slice::from_raw_parts(p.as_ptr().cast::<u8>(), size_of_val(p)) };
+            side.file.write_all_at(bytes, starts[i])
+        })?;
+        for p in pieces {
+            // SAFETY: the caller's promise.
+            unsafe { give_back(p) };
+        }
+        Ok(Aside { side, starts })
+    }
+
+    /// Piece `i` back in memory, `n` items. They are the list's own, on
+    /// loan: what they point at is still where it was, and none is dropped.
+    fn back<T>(&self, i: usize, n: usize) -> std::io::Result<Vec<MaybeUninit<T>>> {
+        use std::os::unix::fs::FileExt;
+        let mut v: Vec<MaybeUninit<T>> = Vec::with_capacity(n);
+        // SAFETY: room for `n` items, filled with the bytes of `n` items
+        // before anybody reads one.
+        unsafe {
+            let room = std::slice::from_raw_parts_mut(v.as_mut_ptr().cast::<u8>(), n * size_of::<T>());
+            self.side.file.read_exact_at(room, self.starts[i])?;
+            v.set_len(n);
+        }
+        Ok(v)
+    }
+}
+
+/// Gives the memory a list's piece fills back to the system: the whole pages
+/// in it. What a page shares with another piece stays.
+///
+/// # Safety
+/// Nobody may read the piece, or free the list it is in, after this.
+#[cfg(unix)]
+unsafe fn give_back<T>(piece: &[T]) {
+    // SAFETY: asks the system for one of its numbers.
+    let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) }.max(4096) as usize;
+    let at = piece.as_ptr_range();
+    let (from, to) = ((at.start as usize).next_multiple_of(page), at.end as usize / page * page);
+    if from < to {
+        // SAFETY: whole pages inside the piece, which the caller is done with.
+        unsafe { libc::munmap(from as *mut libc::c_void, to - from) };
+    }
+}
+
+/// Writes the file. `people_done`: from a copy of the game, which puts the
+/// people aside first (`write_world_from_copy`).
+fn write(
+    w: &World,
+    path: &Path,
+    commit: &str,
+    written: &str,
+    card: Option<serde_json::Value>,
+    people_done: Option<&(dyn Fn() + Sync)>,
 ) -> std::io::Result<()> {
     let meta = WorldMeta {
         seed: w.options.seed,
@@ -287,6 +437,21 @@ pub fn write_world(
     let mut file = std::fs::File::create(path)?;
     file.write_all(&head)?;
 
+    let first_person = 3 + seasons.len();
+    #[cfg(unix)]
+    let aside = match people_done {
+        // SAFETY: a copy of the game, which reads no person again in place
+        // (`write_world_from_copy`): below only through `Aside::back`.
+        Some(done) => {
+            let a = unsafe { Aside::put(&people, path)? };
+            done();
+            IN_COPY.store(true, Ordering::Relaxed);
+            Some(a)
+        }
+        None => None,
+    };
+    #[cfg(not(unix))]
+    let _ = people_done;
     // Each part's named MessagePack, through the buffer.
     let encode = |i: usize, out: &mut dyn Write| -> std::io::Result<()> {
         let mut b = BufWriter::with_capacity(BUFFER, out);
@@ -300,7 +465,15 @@ pub fn write_world(
             Kind::Alumni => rmp_serde::encode::write_named(&mut b, &w.alumni),
             Kind::News => rmp_serde::encode::write_named(&mut b, &w.news),
             Kind::Seasons => rmp_serde::encode::write_named(&mut b, seasons[i - 3]),
-            Kind::People => rmp_serde::encode::write_named(&mut b, people[i - 3 - seasons.len()]),
+            #[cfg(unix)]
+            Kind::People if let Some(a) = &aside => {
+                let k = i - first_person;
+                let back = a.back::<Person>(k, people[k].len())?;
+                // SAFETY: whole items, read back as they were written.
+                let back: &[Person] = unsafe { std::slice::from_raw_parts(back.as_ptr().cast(), back.len()) };
+                rmp_serde::encode::write_named(&mut b, back)
+            }
+            Kind::People => rmp_serde::encode::write_named(&mut b, people[i - first_person]),
         };
         r.map_err(std::io::Error::other)?;
         b.flush()
@@ -313,7 +486,7 @@ pub fn write_world(
     // into a file of its own and joins the save after the others, since an
     // autosave would hold it in memory beside the game.
     let mut spots = vec![(0u64, 0u64); parts.len()];
-    let rest = Side::beside(path)?;
+    let rest = Side::beside(path, "rest")?;
     let order: Vec<usize> = (0..parts.len()).collect();
     let race = Race::new(&order);
     let (tx, rx) = std::sync::mpsc::sync_channel::<(usize, Vec<u8>)>(2);
@@ -384,8 +557,8 @@ struct Side {
 }
 
 impl Side {
-    fn beside(save: &Path) -> std::io::Result<Side> {
-        let path = save.with_extension("rest");
+    fn beside(save: &Path, ext: &str) -> std::io::Result<Side> {
+        let path = save.with_extension(ext);
         let file = std::fs::File::options().read(true).write(true).create(true).truncate(true).open(&path)?;
         // Off the disk's list at once where an open file allows it, so a
         // save that is stopped halfway leaves nothing behind.

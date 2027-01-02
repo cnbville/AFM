@@ -1374,16 +1374,20 @@ window.addEventListener("resize", fitBoxes);
 // then "Autosaved 2:32 PM" (this computer's clock, in the game's hour form,
 // dates.js). It is never a box and never takes focus. A failed one says
 // there why and what to do, with Save now beside it (K5).
-const AUTO = { state: "idle", at: null, note: "", todo: "", ticking: false, poll: 0 };
+// Save by hand is written the same way ("Saving your career"), and says so
+// in a toast once its file is whole. While one runs `AUTO.hand` is its
+// promise, which answers the save's name, throws why it failed, or answers
+// nothing once a newer save took its place (`turn`).
+const AUTO = { state: "idle", at: null, note: "", todo: "", byHand: false, days: false, hand: null, turn: 0, ticking: false, poll: 0 };
 function autosaveHtml() {
-  if (AUTO.state === "saving") return '<i class="pulse"></i><span>Saving in the background</span>';
+  if (AUTO.state === "saving") return `<i class="pulse"></i><span>${AUTO.byHand ? "Saving your career" : "Saving in the background"}</span>`;
   const t = AUTO.at ? clockOfTime(AUTO.at) : "";
-  if (AUTO.state === "saved") return `<span>Autosaved ${esc(t)}</span>`;
-  // You played on while it wrote: it gave way and tries again (autosave.rs).
+  if (AUTO.state === "saved") return `<span>${AUTO.byHand ? "Saved" : "Autosaved"} ${esc(t)}</span>`;
+  // You played on as it began: it gave way and tries again (autosave.rs).
   if (AUTO.state === "put_off") return "<span>Autosave put off, trying again soon</span>";
   // A failed one says why and what to do, with the save a click away (sanity
   // check seed 402, K5: it was one red line, its reason only on hover).
-  if (AUTO.state === "failed") return `<div class="as-failed"><b class="bad">Autosave failed ${esc(t)}</b><small>${esc(AUTO.note)} ${esc(AUTO.todo)} It tries again by itself in a few minutes.</small><button class="st-btn small glass" data-act="save">Save now</button></div>`;
+  if (AUTO.state === "failed") return `<div class="as-failed"><b class="bad">${AUTO.byHand ? "Save" : "Autosave"} failed ${esc(t)}</b><small>${esc(AUTO.note)} ${esc(AUTO.todo)}${AUTO.byHand ? "" : " It tries again by itself in a few minutes."}</small><button class="st-btn small glass" data-act="save">Save now</button></div>`;
   return "";
 }
 function autosaveSee(r) {
@@ -1391,11 +1395,13 @@ function autosaveSee(r) {
   if (r && r.age != null) AUTO.at = Date.now() - r.age * 1000;
   AUTO.note = (r && r.note) || "";
   AUTO.todo = (r && r.todo) || "";
+  AUTO.byHand = !!(r && r.hand);
+  AUTO.days = !!(r && r.days);
   const el = $("#autosave");
   if (el) el.innerHTML = autosaveHtml();
   // While it writes, look again soon so the line clears when it is done.
   clearTimeout(AUTO.poll);
-  if (AUTO.state === "saving") AUTO.poll = setTimeout(autosaveTick, 4000);
+  if (AUTO.state === "saving") AUTO.poll = setTimeout(autosaveTick, AUTO.days ? 4000 : 1000);
 }
 async function autosaveTick() {
   // Not between two slices of a long Next for you: the days would wait for
@@ -1418,7 +1424,9 @@ async function cont(args = {}) {
   // whole screen again would fetch it again and could land after the next one.
   const b = $(".continue");
   const f = $(".for-you");
-  const playing = "Playing…";
+  // Days wait a few seconds for a save by hand that has just begun
+  // (autosave.rs).
+  const playing = AUTO.state === "saving" && AUTO.byHand && !AUTO.days ? "Saving first…" : "Playing…";
   if (b) { b.classList.add("busy"); if (!args.until) b.textContent = playing; }
   if (f) { f.classList.add("busy"); const t = f.querySelector("span"); if (args.until && t) t.textContent = playing; }
   const top = $(".topbar");
@@ -1595,9 +1603,10 @@ async function appAct(d, el, ev) {
       const as = ev.shiftKey || d.as === "1";
       el.dataset.as = "";
       try {
-        const name = await saveCareer(as);
-        // Its name as the Load page lists it, not the file's path.
-        if (name) toast(`Saved "${name}".`);
+        // You play on while it is written; then its name as the Load page
+        // lists it, not the file's path.
+        const name = await saveCareer(as, true);
+        if (name) AUTO.hand.then((n) => n && toast(`Saved "${n}".`), (e) => toast(e.message));
       } catch (e) { toast(e.message); }
       break;
     }
@@ -1769,8 +1778,9 @@ function sure(title, note, ok = "Go on") {
 // Save the open career: its own save, or a name you give (`as`, or a career
 // with no save of its own yet). Answers the name written, null if you backed
 // out of naming it or of replacing another save, and throws with the reason
-// if it couldn't be written.
-async function saveCareer(as) {
+// if it couldn't be written. `aside`: written beside the game (`AUTO.hand`),
+// the answer is only that it has begun.
+async function saveCareer(as, aside = false) {
   const own = S.status && S.status.save_name;
   let name = null;
   if (as || !own) {
@@ -1786,9 +1796,17 @@ async function saveCareer(as) {
   }
   try {
     // It asks first when another save is in the way (career_save.rs, `taken`).
+    if (aside) {
+      const r = await api("save", { ...(name ? { name } : {}), background: true });
+      const on = S.status && S.status.today;
+      // Where it can't be written beside the game it is whole already.
+      if (r.saved) handSaved(r.name, on);
+      AUTO.hand = r.saved ? Promise.resolve(r.name) : handWritten(r.name, on);
+      AUTO.hand.catch(() => {});
+      return r.name;
+    }
     const r = await api("save", name ? { name } : {}, { busy: `Saving "${name || own}"… a full world takes about 20 seconds.` });
-    S.savedOn = S.status && S.status.today;
-    if (S.status) S.status.save_name = r.name;
+    handSaved(r.name, S.status && S.status.today);
     // A failed autosave's word is answered by this save.
     if (AUTO.state === "failed") api("autosave_status").then(autosaveSee, () => {});
     return r.name;
@@ -1796,6 +1814,28 @@ async function saveCareer(as) {
     if (e.message === BIG_NO) return null;
     throw e;
   } finally { hideBusy(); }
+}
+
+function handSaved(name, on) {
+  S.savedOn = on;
+  if (S.status) S.status.save_name = name;
+}
+// A save being written beside the game: its name once the file is whole.
+// It asks with the quiet line's own calls, so that line follows it too.
+async function handWritten(name, on) {
+  const turn = ++AUTO.turn;
+  for (;;) {
+    let r;
+    // `autosave_tick` waits while days play; this only asks.
+    try { r = await api("autosave_status"); } catch (e) { r = null; }
+    if (turn !== AUTO.turn) return null;
+    if (r) {
+      autosaveSee(r);
+      if (r.state === "failed") throw new Error(`Could not save "${name}". ${r.note} ${r.todo}`);
+      if (r.state !== "saving") { handSaved(name, on); return name; }
+    }
+    await new Promise((done) => setTimeout(done, 1000));
+  }
 }
 
 // Before anything that closes the career you have open: one question, and
@@ -1809,6 +1849,11 @@ async function leaveCareer(opening = null) {
   leaving = true;
   try {
     let failed = "";
+    // A save still being written is finished first.
+    if (AUTO.state === "saving" && AUTO.byHand) {
+      AUTO.turn++;
+      try { autosaveSee(await api("save_finish", {}, { busy: "Finishing your save…" })); } catch (e) { failed = e.message; } finally { hideBusy(); }
+    }
     for (;;) {
       // When the files were written, read from disk. A game too busy to say
       // must not hold up the question, or quitting.

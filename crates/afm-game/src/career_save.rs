@@ -105,7 +105,11 @@ fn free_name(home: &Path, base: &str) -> String {
 
 /// `save`: `new` gives a new career its own save; a `name` saves as that
 /// name, which becomes the career's own save; neither writes the career's
-/// own save (Save in the sidebar and ⌘S).
+/// own save (Save in the sidebar and ⌘S). With `background` the answer comes
+/// at once and a copy of the game writes the file while you play on
+/// (`autosave::start_by_hand`): `autosave_tick` says when it is whole, and
+/// `save_finish` waits for it. Without, the save is whole when this answers
+/// ("Save and close").
 pub fn save(g: &mut Game, args: &Value) -> Reply {
     let path = if args.get("new").and_then(Value::as_bool) == Some(true) {
         path_of(&g.home, &new_name(g)?)
@@ -136,41 +140,148 @@ pub fn save(g: &mut Game, args: &Value) -> Reply {
     {
         return Err(asks);
     }
+    // One by hand still being written: this one has all it has, so to the
+    // same file it takes its place. Another file is finished first.
+    if g.saving.as_ref().is_some_and(|s| s.path == path) {
+        g.autosave.cancel();
+        drop_saving(g);
+    } else {
+        finish(g)?;
+    }
     // Your photos and logos, copied before the career takes the new name.
     let pictures = lane_faces::stage(g, &path)?;
     // And your notebook and depth chart plan.
-    let paper = match papers::stage(g, &path) {
+    let papers = match papers::stage(g, &path) {
         Ok(p) => p,
         Err(e) => {
             lane_faces::drop_staged(pictures);
             return Err(e);
         }
     };
+    let s = Saving { path, pictures, papers };
     // The file records itself as the career's own save, so the autosave
     // made from this career knows it too.
-    let was = set_name(g, &path);
+    let was = set_name(g, &s.path);
+    #[cfg(unix)]
+    if args.get("background").and_then(Value::as_bool) == Some(true) {
+        let started = autosave::start_by_hand(g, &s.path);
+        // The career takes the name once the file is there (`settle`).
+        put_name(g, was);
+        if let Err(why) = started {
+            drop_staged(s);
+            return Err(why);
+        }
+        let name = setup::save_name(&s.path);
+        g.saving = Some(s);
+        return Ok(json!({ "saving": true, "name": name }));
+    }
     // A save by hand ends an autosave still writing: never two at once.
     g.autosave.cancel();
-    if let Err(e) = setup::write(g.w()?, &path) {
-        if let Some(c) = g.world.as_mut().and_then(|w| w.career.as_mut()) {
-            c.save_name = was;
-        }
-        lane_faces::drop_staged(pictures);
-        papers::drop_staged(paper);
+    if let Err(e) = setup::write(g.w()?, &s.path) {
+        put_name(g, was);
+        drop_staged(s);
         return Err(e);
     }
     g.autosave.saved_by_hand();
-    world_log::on_save(g.wm()?, &path);
-    tallies::on_save(g.wm()?, &path);
-    lane_faces::place(pictures);
-    papers::place(g, paper);
-    g.save_path = Some(path.clone());
-    g.ours = Seen::now(&path);
-    g.known.read(&path);
+    world_log::on_save(g.wm()?, &s.path);
+    tallies::on_save(g.wm()?, &s.path);
+    let path = s.path.clone();
+    placed(g, s);
     // The write's buffers go back, as after a Continue.
     memory::hand_back();
     // The name as the Load page lists it, for the screen's word.
     Ok(json!({ "saved": path.display().to_string(), "name": setup::save_name(&path) }))
+}
+
+/// A save by hand on its way: where to, and what goes beside it once the
+/// file is there.
+pub struct Saving {
+    path: PathBuf,
+    pictures: lane_faces::Staged,
+    papers: papers::Staged,
+}
+
+fn drop_staged(s: Saving) {
+    lane_faces::drop_staged(s.pictures);
+    papers::drop_staged(s.papers);
+}
+
+/// The file is written: its pictures and papers take their place, and it is
+/// the career's own save from now on.
+fn placed(g: &mut Game, s: Saving) {
+    lane_faces::place(s.pictures);
+    papers::place(g, s.papers);
+    g.ours = Seen::now(&s.path);
+    g.known.read(&s.path);
+    g.save_path = Some(s.path);
+}
+
+/// The save under way was ended or failed: nothing of it stays.
+fn drop_saving(g: &mut Game) {
+    if let Some(s) = g.saving.take() {
+        #[cfg(unix)]
+        autosave::drop_aside(&s.path);
+        drop_staged(s);
+    }
+}
+
+/// Before every command: a save by hand written meanwhile becomes the
+/// career's own, and one that failed leaves everything as it was. Pictures,
+/// notes and plans changed while it was written go with it.
+pub(crate) fn settle(g: &mut Game) {
+    if g.saving.is_none() || g.autosave.saving_by_hand() {
+        return;
+    }
+    if !g.autosave.saved() || g.world.is_none() {
+        return drop_saving(g);
+    }
+    let Some(mut s) = g.saving.take() else { return };
+    lane_faces::again(g, &mut s.pictures);
+    if let Ok(now) = papers::stage(g, &s.path) {
+        // Under the same names, so nothing of the first copy is left.
+        s.papers = now;
+    }
+    set_name(g, &s.path);
+    placed(g, s);
+}
+
+/// Waits for a save by hand still being written, and says why if it failed:
+/// before the career closes, and before its file is renamed, deleted or
+/// copied.
+pub fn finish(g: &mut Game) -> Result<(), String> {
+    if g.saving.is_none() {
+        return Ok(());
+    }
+    g.autosave.finish_hand();
+    settle(g);
+    ended(g).map(|_| ())
+}
+
+/// `save_finish`: how the last save ended; one by hand that failed, just now
+/// or a moment ago, is an error that says why.
+pub(crate) fn ended(g: &Game) -> Reply {
+    let end = g.autosave.status();
+    match (end["hand"].as_bool(), end["note"].as_str(), end["todo"].as_str()) {
+        (Some(true), Some(why), Some(todo)) => Err(format!("Your career could not be saved. {why} {todo}")),
+        _ => Ok(end),
+    }
+}
+
+/// Commands that close the career, or move or copy saves: a save by hand is
+/// finished first (`Game::call`).
+pub(crate) fn needs_it_whole(cmd: &str) -> bool {
+    matches!(
+        cmd,
+        "save_finish"
+            | "load"
+            | "open_world"
+            | "play_on"
+            | "build_world"
+            | "rename_save"
+            | "delete_save"
+            | "versions_backup"
+            | "bug"
+    )
 }
 
 /// The question before a save is written over a file that isn't the one this
@@ -220,8 +331,12 @@ fn written_ago(path: &Path) -> String {
 
 /// The career's own save is `path` from now on; the old name back.
 fn set_name(g: &mut Game, path: &Path) -> String {
+    put_name(g, setup::save_name(path))
+}
+
+fn put_name(g: &mut Game, name: String) -> String {
     match g.world.as_mut().and_then(|w| w.career.as_mut()) {
-        Some(c) => std::mem::replace(&mut c.save_name, setup::save_name(path)),
+        Some(c) => std::mem::replace(&mut c.save_name, name),
         None => String::new(),
     }
 }
