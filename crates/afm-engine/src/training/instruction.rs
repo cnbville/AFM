@@ -445,8 +445,9 @@ fn second_spots(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
 
 /// The same days for one skill of a man at `pos` with his `past`, a late
 /// starter catching up as he works; `lesson` is what the skill gets of his
-/// work (`jobs::Uses`), `carried` how it lands on what he brings and `games` what the snaps he played add, as a part of
-/// the year (`training::reps_land`).
+/// work (`jobs::Uses`), `carried` how it lands on what he brings and `games`
+/// what the snaps he played add, as a part of the year
+/// (`training::reps_land`).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn skill_week(
     (pos, past): (Position, Past),

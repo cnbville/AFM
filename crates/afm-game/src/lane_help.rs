@@ -25,6 +25,7 @@
 
 use afm_engine::attributes::{Attr, AttributeGroup};
 use afm_engine::calendar::Date;
+use afm_engine::carry;
 use afm_engine::level_rating::{LevelGroup, among};
 use afm_engine::open_learning;
 use afm_engine::player::{DevelopmentEvent as E, Level, PlayingTime};
@@ -319,7 +320,9 @@ pub(crate) fn lives(a: Attr) -> &'static str {
         Attr::Discipline => "Growing up, firm rules and what happens after a flag build it.",
         Attr::Motor => "His shape, hard practices and the leaders in his room build it.",
         Attr::Competitiveness => "A fight for his job, or a younger man passing him, builds it.",
-        Attr::Physicality => "Contact in practice and the weight room build it.",
+        Attr::Physicality => {
+            "Contact in games and practice and the weight room build it, in a strong man more than in a weak one."
+        }
         _ => "",
     }
 }
@@ -409,8 +412,25 @@ pub(crate) fn job_short(a: Attr, pos: Position) -> Option<&'static str> {
     roles::roles(a).into_iter().find(|r| r.at.contains(&pos)).map(|r| r.short)
 }
 
+/// What a skill stands on at a spot in an open career (`carry`), what counts
+/// most first.
+fn stands_on(a: Attr, pos: Position) -> Option<String> {
+    let mut parts = carry::parts(pos, a).to_vec();
+    parts.sort_by(|x, y| y.1.same_cmp(&x.1));
+    let names: Vec<String> = parts.iter().map(|x| x.0.label().to_string()).collect();
+    (!names.is_empty()).then(|| {
+        format!(
+            " For {} it stands on {}: the further it runs ahead of them, the slower he learns it, and it comes faster while it trails them.",
+            article(pos),
+            join_and(&names)
+        )
+    })
+}
+
 fn attr_help(a: Attr, pos: Option<Position>, open: bool) -> Value {
     let (what, field) = words(a);
+    let open = open && open_learning::teachable(a);
+    let stands = pos.filter(|_| open && open_learning::drilled(a)).and_then(|p| stands_on(a, p)).unwrap_or_default();
     let m = matters(a);
     json!({
         "key": a.key(),
@@ -418,7 +438,7 @@ fn attr_help(a: Attr, pos: Option<Position>, open: bool) -> Value {
         "what": what,
         "field": field,
         "at": pos.map(|p| at_position(a, p)),
-        "grows": if open && open_learning::teachable(a) { grows_open(a) } else { grows(a) },
+        "grows": if open { grows_open(a) + &stands } else { grows(a) },
         "matters": if m.is_empty() { "Little in anyone's overall: it shows in the moments it decides.".to_string() } else { format!("Weighs most for {}.", join_and(&m)) },
     })
 }
@@ -630,6 +650,19 @@ fn reasons(w: &World, i: usize, a: Attr, kept_wt: u16) -> Vec<String> {
                 "What he does on the field teaches him {}% {than} of it than most {most} learn",
                 more.abs()
             ));
+        }
+        // What he brings to it (`carry`): a skill ahead of what it stands on
+        // learns slower, one behind it faster.
+        if let Some((lands, part)) = carry::word(&p.player, p.age_on(w.today), a).filter(|_| taught) {
+            let by = (100.0 * (lands - 1.0)).abs().round();
+            v.push(if lands < 1.0 {
+                format!(
+                    "It has run ahead of what it stands on, his {} most, so he learns it {by}% slower",
+                    part.label()
+                )
+            } else {
+                format!("He brings more to it than it shows yet, so he learns it {by}% faster")
+            });
         }
         if lived {
             let story = afm_engine::training::lived::story(w, i);

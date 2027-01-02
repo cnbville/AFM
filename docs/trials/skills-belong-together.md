@@ -22,20 +22,31 @@ nflverse, PFR's charting 2018 to 2025 and the combine:
 
 So size is not what it takes. Playing fast and physical is.
 
-## The rule tried
+## The rule
 
-`carry.rs`, `data/skill_carriers.csv`. Each taught skill names what it stands on, position by position. For a safety's Blitzing: Acceleration and Physicality twice, Agility, Play Recognition, Anticipation and Tackling once. What carries it is a mean in which the weakest part counts most and a great one makes up for some of it. Where a skill has run ahead of what carries it, beside the usual man of his spot and age, the same lesson teaches less of it; where it lags, more. Nothing stops a skill. Seven tenths of a man's lead in all his skills count as his own, so a hard worker with a plain body still becomes good, at what suits him.
+`carry.rs`, `data/skill_carriers.csv`. Each taught skill names what it stands on, position by position. For a safety's Blitzing: Acceleration and Physicality twice, Agility, Play Recognition, Anticipation and Tackling once. What carries it is a mean in which the weakest part counts most and a great one makes up for some of it. Where a skill has run ahead of what carries it, beside the usual man of his spot and age, the same lesson teaches less of it; where it lags, more. Nothing stops a skill. Three quarters of a man's lead in all his skills count as his own, so a hard worker with a plain body still becomes good, at what suits him.
 
 What each level learns on average doesn't change: the leads in the file are the usual man's.
 
-## A national class, 1,000,000 boys each
+Physicality no drill moves, so it is read for itself: it stands on upper and lower body strength (Cain: a strong man "automatically has" it). Every hit and every lift makes more of a strong man than of a weak one, and a strong boy starts more physical at 14. It doesn't come from strength alone: a strong man who avoids contact stays short of a strong one who never did.
 
-| | Today | Body counts fully, half as far ahead (10, 0.8) | **Chosen (20, 0.7)** |
-| --- | --- | --- | --- |
-| NFL men 24 to 27, average and 90 or more | 71.7, 0.32% | 72.7, 0.44% | 71.9, 0.41% |
-| NFL men 28 to 33 | 78.1, 3.37% | 78.9, 4.86% | 78.2, 3.70% |
-| Skills at 90 or more | 2.7% | 4.7% | 3.2% |
-| Of those, with a part under 55 | 9% | 3% | **1%** |
-| A skill and what carries it, together | +0.26 | +0.55 | **+0.54** |
+## A national class, two seeds of 1,000,000 boys each
 
-A first version that pulled every skill to the body alone linked them as well and cut the stars in half (90 or more from 2.65% to 1.4%): a man who outworked his body lost everywhere. That is what the seven tenths are for.
+| | Today | Milder (20, 0.7) | **Chosen (20, 0.75)** | 20, 0.8 | 15, 0.8 |
+| --- | --- | --- | --- | --- | --- |
+| NFL men 24 to 27, average and share at 90 or more | 71.7, 0.40% | 71.6, 0.41% | **71.7, 0.28%** | 71.6, 0.55% | 71.7, 0.21% |
+| NFL men 28 to 33 | 78.0, 3.72% | 77.9, 3.48% | **78.1, 3.48%** | 78.0, 4.95% | 78.2, 4.16% |
+| Linked skills at 90 or more | 3.4% | 2.7% | **2.8%** | 3.5% | 2.9% |
+| Of those, with a part under 55 | 11% | 1% | **1%** | 2% | 3% |
+| A skill and what carries it, together | +0.25 | +0.54 | **+0.52** | +0.49 | +0.52 |
+| Corners' Man Coverage at 90 or more | 1.6% | 0.0% | **0.5%** | 0.0% | 0.4% |
+
+(The first number is `REACH`, the second `OWN`.) A few hundred men a position stand behind the stars' rows, so half a point there is noise.
+
+- Safeties at 90 or more in Blitzing average 80 in Physicality (57 before), and the lowest has 74 (55).
+- A first version that pulled every skill to the body alone linked them as well and cut the stars in half (90 or more from 2.65% to 1.4%): a man who outworked his body lost everywhere. That is what the three quarters are for.
+- Great man coverage gets rarer, 0.5% against 1.6%: corners' bodies are much alike, so a corner has to win with all of it. The best corners are as good overall as before (the 95th of 100 at 78, the 99th at 81 against 82), and so is the top of every other position, within 3 points.
+
+## The same man, by body
+
+A freshman safety with Blitzing at 45, four college and five NFL seasons as the man his team sends (`carry/tests.rs`): with the whole package 91 before and 83 now, small and fast 91 and 83, a man who won't hit 91 and 77.

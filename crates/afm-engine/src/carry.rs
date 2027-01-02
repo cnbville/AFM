@@ -20,7 +20,9 @@ mod tests;
 
 use crate::attributes::{ATTRIBUTE_COUNT, Attr, Attributes};
 use crate::open_learning::drilled;
+use crate::player::Player;
 use crate::positions::{POSITION_COUNT, Position, weight};
+use crate::same::Same;
 use std::sync::LazyLock;
 
 /// The points ahead at which a lesson lands half as well. Proposed, not
@@ -96,6 +98,18 @@ impl Carrier {
 /// skill that stands on its own, such as a kicker's or the mind's.
 pub fn parts(pos: Position, a: Attr) -> &'static [(Attr, f64)] {
     CARRIERS[pos.index()].iter().find(|c| c.skill == a).map_or(&[], |c| &c.parts)
+}
+
+/// What his page says of a skill that learns clearly slower or faster for
+/// what he brings to it: how its lessons land (1 as most men's) and the part
+/// that holds it back most. Nothing in a standard career.
+pub fn word(p: &Player, age: u32, a: Attr) -> Option<(f64, Attr)> {
+    p.learning.as_ref()?;
+    let (pos, r) = (p.position, &p.attributes);
+    let lands = Carried::read(r, pos, f64::from(age)).lands(a);
+    let drag = |&(part, w): &(Attr, f64)| w / r.get(part).max(10.0).same_powi(2);
+    let weakest = parts(pos, a).iter().max_by(|x, y| drag(x).same_cmp(&drag(y)).then(y.0.cmp(&x.0)))?.0;
+    ((lands - 1.0).abs() >= 0.15).then_some((lands, weakest))
 }
 
 /// How a man's lessons land, skill by skill: 1 as the usual man's.
