@@ -522,7 +522,7 @@ fn home_day(w: &World, i: usize, j: usize, who: Who) -> Result<Date, String> {
 }
 
 /// When a coach you send today texts you, or why he can't go that way.
-pub fn back_at(w: &World, id: u32, how: How) -> Result<(Date, u16), String> {
+pub fn back_at(w: &World, id: u32, how: How) -> Back {
     let (i, j, who) = who(w, id)?;
     let school = w.people[i].stage == Stage::HighSchool;
     match (who, how) {
@@ -571,6 +571,9 @@ pub struct Purse {
     pub room: Option<f64>,
 }
 
+/// The day and minute he texts you going one way, or why he can't go.
+pub type Back = Result<(Date, u16), String>;
+
 /// Everything you pick from, the usual choices first.
 #[derive(Clone, Debug)]
 pub struct Sheet {
@@ -580,7 +583,7 @@ pub struct Sheet {
     /// Each goal, and why not when it's closed today.
     pub goals: Vec<(Goal, Option<String>)>,
     /// Each way to talk to him, and when he's back or why not.
-    pub hows: Vec<(How, Result<(Date, u16), String>)>,
+    pub hows: Vec<(How, Back)>,
     /// None outside the NIL era and at a service academy.
     pub money: Option<Purse>,
     /// Each promise and whether it's ticked as you open the sheet.
@@ -732,7 +735,7 @@ struct Ways {
     j: usize,
     who: Who,
     goals: Vec<(Goal, Option<String>)>,
-    hows: Vec<(How, Result<(Date, u16), String>)>,
+    hows: Vec<(How, Back)>,
 }
 
 fn ways(w: &World, id: u32) -> Result<Ways, String> {

@@ -330,7 +330,7 @@ fn a_coach_tells_him_too_much_and_you_back_it_or_correct_it() {
 #[test]
 fn an_old_save_has_nobody_out() {
     let e: er::Errands =
-        rmp_serde::from_slice(&rmp_serde::to_vec_named(&std::collections::BTreeMap::<String, u32>::new()).unwrap())
+        crate::save::from_bytes(&rmp_serde::to_vec_named(&std::collections::BTreeMap::<String, u32>::new()).unwrap())
             .unwrap();
     assert!(e.list.is_empty() && e.struck.is_empty() && e.cold.is_empty());
 }
