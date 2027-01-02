@@ -1,14 +1,18 @@
-//! Coach development: your ten attributes and your archetype's two
-//! abilities on screen (`docs/design/coach-system-visualization-decisions.md`),
-//! and what the setup page needs to pick an archetype. The numbers and the
-//! rules are the engine's (`world::ten`); this only words them.
+//! Coach development: your ten attributes on screen
+//! (`docs/design/coach-system-visualization-decisions.md`), the page of your
+//! archetype (what its two abilities are doing now, how far they have come
+//! and what they have won you), and what the setup page needs to pick an
+//! archetype. The numbers and the rules are the engine's (`world::ten`);
+//! this only words them.
 
 use afm_engine::calendar::{date_words_year, short_text};
 use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::coach::{Employer, Role};
+use afm_engine::world::front_office::{index_of, offer_read};
 use afm_engine::world::ten::archetype::{self, Archetype, Gift};
 use afm_engine::world::ten::growth::{self, Learning};
+use afm_engine::world::ten::headhunter::{Did, Live};
 use afm_engine::world::ten::{Ability, Attr, headhunter, sizes, words};
 use serde_json::{Value, json};
 
@@ -53,12 +57,13 @@ pub(crate) fn archetypes() -> Vec<Value> {
 // ---- Coach development ---------------------------------------------------------
 
 pub fn call(g: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
-    if !matches!(cmd, "coach_dev" | "coach_archetype" | "coach_spot") {
+    if !matches!(cmd, "coach_dev" | "coach_archetype" | "coach_spot" | "archetype_page") {
         return None;
     }
     let Some(w) = g.world.as_mut() else { return Some(Err("No world is loaded.".into())) };
     Some(match cmd {
         "coach_dev" => Ok(page(w)),
+        "archetype_page" => Ok(archetype_page(w)),
         "coach_archetype" => pick(w, args),
         _ => spot(w, args),
     })
@@ -305,7 +310,199 @@ fn men(w: &World, n: usize) -> Vec<Value> {
 }
 
 fn man(w: &World, id: u32) -> Option<Value> {
-    let i = afm_engine::world::front_office::index_of(w, id)?;
+    let i = index_of(w, id)?;
     let p = &w.people[i];
     Some(json!({ "id": id, "name": p.name, "pos": p.player.position.name() }))
+}
+
+// ---- Your archetype's page -----------------------------------------------------
+
+/// How many men each live list shows; the count says how many there are.
+const ROWS: usize = 40;
+/// How many log lines the page shows.
+const LOG: usize = 60;
+
+/// The page of your archetype: its two abilities and how far they have come,
+/// what they are doing today, what they have won you and what happened.
+/// Null without a career. A coach with no archetype gets the choices.
+pub fn archetype_page(w: &World) -> Value {
+    let Some(c) = &w.career else { return Value::Null };
+    let Some(now) = w.your_ability().copied() else { return Value::Null };
+    let seat = at(w, c.coach);
+    let level = match seat {
+        At::College => "college",
+        At::Nfl => "nfl",
+        At::High => "hs",
+        At::Out => "out",
+    };
+    let path = &c.you.path;
+    let Some(a) = path.archetype else {
+        return json!({ "level": level, "archetype": null, "choices": archetypes() });
+    };
+    let k = a.kind();
+    let h = &path.hunter;
+    let day_one = c.you.at_setup().ability;
+    let working = headhunter::working(w);
+    let rows = |v: &[Live]| v.iter().take(ROWS).map(|x| live_row(w, x)).collect::<Vec<_>>();
+    let came: Vec<Value> = h
+        .came
+        .iter()
+        .rev()
+        .filter_map(|x| {
+            let mut v = man(w, x.id)?;
+            v["year"] = json!(x.year);
+            v["star"] = json!(x.made);
+            v["now"] = json!(where_now(w, x.id));
+            Some(v)
+        })
+        .collect();
+    let won: Vec<Value> = h
+        .won
+        .iter()
+        .rev()
+        .filter_map(|&(id, big)| {
+            let mut v = man(w, id)?;
+            v["star"] = json!(big);
+            v["now"] = json!(where_now(w, id));
+            Some(v)
+        })
+        .collect();
+    let log: Vec<Value> = h.log.iter().rev().take(LOG).map(|e| log_row(w, e, seat)).collect();
+    json!({
+        "level": level,
+        "archetype": yours(w, a, seat),
+        "strong": k.strong, "price": k.price, "like": k.like,
+        "counts": {
+            "reach": working.reach,
+            "first": working.first.len(),
+            "to_count": working.to_count,
+            "listen": working.listen.len(),
+            "waiting": working.waiting,
+            "turned": working.turned.len(),
+            "came": h.came.len(),
+            "made": h.made(),
+            "won": h.won.len(),
+        },
+        "first": rows(&working.first),
+        "listen": rows(&working.listen),
+        "turned": rows(&working.turned),
+        "came": came,
+        "won": won,
+        "log": log,
+        "ten": Attr::ALL.iter().map(|&t| json!({
+            "name": t.name(), "start": two(day_one.get(t)), "now": two(now.get(t)),
+        })).collect::<Vec<_>>(),
+    })
+}
+
+/// Where he is today, in a few words.
+fn where_now(w: &World, id: u32) -> String {
+    let Some(i) = index_of(w, id) else { return "Gone from football".into() };
+    let p = &w.people[i];
+    if let Some(t) = p.pro.as_ref().and_then(|c| c.team) {
+        return w.nfl[t].name.to_string();
+    }
+    match p.college {
+        Some(j) => w.program_name(j).to_string(),
+        None if p.pro.is_some() => "Free agent".into(),
+        None => w.school_name(p.hs).to_string(),
+    }
+}
+
+/// One man the abilities have a hand in today.
+fn live_row(w: &World, x: &Live) -> Value {
+    let p = &w.people[x.i];
+    let program = w.career.as_ref().and_then(|c| w.coaches[c.coach].job).and_then(|j| match j.employer {
+        Employer::College(j) => Some(j),
+        _ => None,
+    });
+    let pro = p.pro.as_ref();
+    let from = if let Some(c) = pro {
+        c.team
+            .or_else(|| c.teams.last().copied())
+            .map_or_else(|| "Free agent".to_string(), |t| w.nfl[t].name.to_string())
+    } else {
+        match p.college {
+            Some(j) => w.program_name(j).to_string(),
+            None => {
+                let state = w.states.get(p.home_state).map_or("", |s| s.code.as_str());
+                format!("{}, {state}", w.school_name(p.hs))
+            }
+        }
+    };
+    let (mut status, mut read) = (String::new(), Value::Null);
+    let mut there = None;
+    if let Some(j) = program {
+        let offered = p.cal.offers.contains(&j);
+        there = p.cal.commit.filter(|c| c.0 != j).map(|c| w.program_name(c.0).to_string());
+        status = match p.cal.commit {
+            Some(c) if c.0 == j => "Committed to you".into(),
+            Some(c) => format!("Said yes to {}", w.program_name(c.0)),
+            None if offered => "You offered him".into(),
+            None if w.career.as_ref().is_some_and(|c| c.you.path.hunter.called.binary_search(&p.player.id).is_ok()) => {
+                "Called you".into()
+            }
+            None if x.yours => "Coming with a teammate".into(),
+            None => "Not offered".into(),
+        };
+        if offered
+            && p.cal.commit.is_none_or(|c| c.0 != j)
+            && let Some(r) = offer_read::read(w, x.i, j, None, 0.0)
+        {
+            let s = offer_read::shown(w, x.i, &r);
+            // Beside the school he said yes to, the band alone says it.
+            let short = match s.band {
+                _ if s.commits => "Would commit today",
+                offer_read::Band::ClearlyAhead => "Clearly ahead",
+                offer_read::Band::Close => "Close",
+                offer_read::Band::InTheMix => "In the mix",
+                offer_read::Band::WellShort => "Well short",
+            };
+            read = json!({ "words": s.words, "short": short, "tone": s.tone });
+        }
+    } else if let Some(pending) = w.market.pending.iter().find(|m| m.person == x.i) {
+        status = format!("Said yes to the {}", w.nfl[pending.offer.team].name);
+        there = Some(w.nfl[pending.offer.team].name.to_string());
+    } else if pro.is_some_and(|c| c.team.is_none()) {
+        status = "Free agent".into();
+    }
+    json!({
+        "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "stars": x.stars,
+        "from": from, "status": status, "there": there, "why": x.why, "read": read,
+    })
+}
+
+/// One line of the log, in words.
+fn log_row(w: &World, e: &headhunter::Entry, seat: At) -> Value {
+    let man = index_of(w, e.id).map(|i| w.people[i].name.clone());
+    let who = man.clone().unwrap_or_else(|| "A player".into());
+    let there = e.from.map(|t| match seat {
+        At::Nfl => format!("the {}", w.nfl.get(usize::from(t)).map_or("other club", |c| c.name)),
+        _ => w.program_name(usize::from(t)).to_string(),
+    });
+    let gift = |g: u8| headhunter::KIND.gifts.get(usize::from(g)).map_or("An ability", |x| x.name);
+    let (ability, text) = match e.did {
+        Did::Called => (0, format!("{who} called you himself")),
+        Did::Mate => (0, format!("A man of yours is bringing {who} to you")),
+        Did::Came => (0, format!("{who} signed with you")),
+        Did::Star => (0, format!("{who} became an all-conference or Pro Bowl player")),
+        Did::Asked => (0, format!("{who} asked his club to trade him to you")),
+        Did::Turned => (
+            1,
+            match there {
+                Some(t) => format!("{who} turned to you after saying yes to {t}"),
+                None => format!("{who} turned to you after a yes elsewhere"),
+            },
+        ),
+        Did::Won => (1, format!("{who} signed with you after a yes elsewhere")),
+        Did::Spot => (1, format!("{who} said yes to you on the spot")),
+        Did::Better(g, step) => (g, format!("{} got better, to step {}", gift(g), step + 1)),
+    };
+    json!({
+        "day": date_words_year(e.day),
+        "ability": gift(ability),
+        "id": man.map(|_| e.id),
+        "who": who,
+        "text": text,
+    })
 }

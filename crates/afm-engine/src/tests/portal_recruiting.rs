@@ -633,6 +633,15 @@ fn a_transfer_nobody_else_wants_weighs_your_money_against_waiting() {
     }
     let i = alone.expect("a one-star backup nobody else calls");
     let id = w.people[i].player.id;
+    // An ordinary negotiator: a dollar of yours is a dollar. What he'd wait
+    // for is another staff's money, so a better one leads by more on the
+    // same offer (delegation step 5).
+    let me = w.career.as_ref().unwrap().coach;
+    w.coaches[me].ten_mut().unwrap().negotiation = 17.0;
+    let (s, c) = recruiting::portal_usual(&w, mine, i);
+    let better = offer_read::read(&w, i, mine, Some(s + c), 0.0).unwrap().lead;
+    assert!(better > portal::ALONE, "your Negotiation counts with nobody else after him: {better}");
+    w.coaches[me].ten_mut().unwrap().negotiation = 10.0;
     let read = |m: f64| offer_read::read(&w, i, mine, Some(m), 0.0).unwrap();
     let (s, c) = recruiting::portal_usual(&w, mine, i);
     let usual = s + c;

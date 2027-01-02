@@ -106,8 +106,13 @@ pub struct TradeDesk {
     pub block: Vec<u32>,
     /// Trades you made (their text, newest last).
     pub made: Vec<(Date, String)>,
-    /// The trade finder: the player you're shopping now (TF1-TF19).
-    pub shop: Option<super::finder::Shop>,
+    /// The trade finder: one request for each man you're shopping
+    /// (TF1-TF19), oldest first.
+    pub shops: Vec<super::finder::Shop>,
+    /// Saves from before several men could be shopped at once held one
+    /// request here; `World::after_load` moves it into `shops`.
+    #[serde(rename = "shop", skip_serializing)]
+    pub one_shop: Option<super::finder::Shop>,
     /// GMs who caught you bluffing, until when (TF8).
     pub distrust: Vec<(usize, Date)>,
 }

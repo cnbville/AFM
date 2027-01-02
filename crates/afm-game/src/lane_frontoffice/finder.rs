@@ -41,28 +41,28 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
                 .and_then(Value::as_array)
                 .map(|a| a.iter().filter_map(pick_of).collect())
                 .unwrap_or_default();
-            let text = finder::counter(w, club(args)?, picks)?;
+            let text = finder::counter(w, id(args)?, club(args)?, picks)?;
             with_text(w, args, text)
         }),
         "tf_rival" => game.world.as_mut().map(|w| {
             let rival = args.get("rival").and_then(Value::as_u64).ok_or("Missing rival.")? as usize;
-            let text = finder::rival(w, club(args)?, rival, flag(args, "bluff"))?;
+            let text = finder::rival(w, id(args)?, club(args)?, rival, flag(args, "bluff"))?;
             with_text(w, args, text)
         }),
         "tf_accept" => game.world.as_mut().map(|w| {
-            finder::accept(w, club(args)?)?;
+            finder::accept(w, id(args)?, club(args)?)?;
             view(w, args)
         }),
         "tf_lapse" => game.world.as_mut().map(|w| {
-            finder::lapse(w, club(args)?, flag(args, "walk"))?;
+            finder::lapse(w, id(args)?, club(args)?, flag(args, "walk"))?;
             view(w, args)
         }),
         "tf_close" => game.world.as_mut().map(|w| {
-            finder::close(w)?;
+            finder::close(w, id(args)?)?;
             view(w, args)
         }),
         "tf_revised" => game.world.as_mut().map(|w| {
-            finder::revised(w, flag(args, "yes"))?;
+            finder::revised(w, id(args)?, flag(args, "yes"))?;
             view(w, args)
         }),
         "tf_dump" => game.world.as_mut().map(|w| {
@@ -168,9 +168,13 @@ pub(super) fn reply_time(w: &World) -> Option<String> {
     finder::reply_time(w).map(|at| reply_text(w, at))
 }
 
-/// A shortcut back to the same request after leaving the finder or loading a save.
-pub(super) fn active(w: &World) -> Option<Value> {
-    let s = w.front_office.trades.shop.as_ref().filter(|s| !s.closed)?;
+/// Your open requests, oldest first: the way back to each after leaving the
+/// finder or loading a save.
+pub(super) fn active(w: &World) -> Vec<Value> {
+    finder::open_shops(w).filter_map(|s| request(w, s)).collect()
+}
+
+fn request(w: &World, s: &finder::Shop) -> Option<Value> {
     let i = fo::index_of(w, s.player)?;
     Some(json!({
         "id": s.player, "name": w.people[i].name,
@@ -199,8 +203,8 @@ fn mood(w: &World, i: usize, knows: bool) -> Value {
     json!({ "trust": (trust * 100.0).round(), "knows": knows, "words": words })
 }
 
-/// Everything the finder's tabs show. `id` picks the player (else the one
-/// in the shop); the setup choices (`open`, `ask`, `paydown`, `agent`)
+/// Everything the finder's tabs show for the player `id` (with no `id`, the
+/// screen picks one); the setup choices (`open`, `ask`, `paydown`, `agent`)
 /// shape the market's read; `club` picks the talks; `move` adds the cost
 /// of moving his contract; `night` the draft's offers for him.
 fn view(w: &World, args: &Value) -> Reply {
@@ -208,8 +212,7 @@ fn view(w: &World, args: &Value) -> Reply {
         Some(TeamRef::Nfl(t)) => t,
         _ => return Err("You don't run an NFL club.".into()),
     };
-    let shop = w.front_office.trades.shop.as_ref();
-    let Some(pid) = id(args).ok().or(shop.map(|s| s.player)) else {
+    let Ok(pid) = id(args) else {
         return Ok(json!({ "pick": true }));
     };
     let i = fo::index_of(w, pid).ok_or("No such player.")?;
@@ -229,7 +232,7 @@ fn view(w: &World, args: &Value) -> Reply {
         player["points"] = Value::Null;
         player["gone_to"] = w.people[i].pro.as_ref().and_then(|c| c.team).map_or(Value::Null, |o| json!(w.nfl[o].name));
     }
-    let this = shop.filter(|s| s.player == pid);
+    let this = finder::shop(w, pid);
     let live = this.filter(|s| !s.closed);
     let ask_v = live.map_or_else(|| ask(args), |s| s.ask);
     let paydown = live.map_or_else(|| num(args, "paydown"), |s| s.paydown);
@@ -269,9 +272,7 @@ fn view(w: &World, args: &Value) -> Reply {
         "paydown": paydown, "agent": agent, "paydowns": paydowns,
         "reads": reads,
         "classic": w.clubs[me].office.gm.classic_chart,
-        "mood": mood(w, i, this.is_some_and(|s| s.open || s.leaked) || shop.is_none() && w.people[i].pro.as_ref().is_some_and(|c| c.wants_out)),
-        "shopping_other": shop.filter(|s| s.player != pid && !s.closed).and_then(|s| fo::index_of(w, s.player)).map(|j| w.people[j].name.clone()),
-        "other_id": shop.filter(|s| s.player != pid && !s.closed).map(|s| s.player),
+        "mood": mood(w, i, this.is_some_and(|s| s.open || s.leaked) || this.is_none() && w.people[i].pro.as_ref().is_some_and(|c| c.wants_out)),
     });
     if let Some(s) = this {
         let mine_worth = deals::player_points(w, me, i).max(1.0);

@@ -196,6 +196,11 @@ fn a_pro_reads_the_contracts() {
         w.people[m].pro.as_mut().unwrap().contract = Some(money::build(t, kind, year, &money::Terms::flat(4, apy)));
     };
     deal(&mut w, j, money::Kind::Veteran, 60.0e6);
+    // A man who just signed his own deal minds nobody's.
+    deal(&mut w, i, money::Kind::Veteran, 3.0e6);
+    assert!(!mate_pay::room(&w, Team::Nfl(t)).contains_key(&i));
+    w.people[i].pro.as_mut().unwrap().contract =
+        Some(money::build(t, money::Kind::Veteran, year - 2, &money::Terms::flat(4, 3.0e6)));
     let h = *mate_pay::room(&w, Team::Nfl(t)).get(&i).expect("he can look it up");
     assert_eq!((h.mate, h.makes), (j, w.people[j].pro.as_ref().unwrap().contract.as_ref().unwrap().apy()));
     let card = standing::words(&w, Them::Player(w.people[i].player.id)).join(" | ");
@@ -224,15 +229,16 @@ fn a_teammates_new_deal_weighs_on_a_pros_camp() {
             .collect();
         let i = men.iter().copied().find(|&a| people::club_role(&w, t, a) == PlayingTime::Starter).unwrap();
         let j = men.iter().copied().find(|&a| a != i).unwrap();
-        // He is paid what the market says he's worth.
+        // He is paid what the market says he's worth, on a deal from last
+        // season: one he signed this season would be no one's business to him.
         let c = w.people[i].pro.as_mut().unwrap();
         c.accrued = 6;
-        c.contract = Some(money::build(t, money::Kind::Veteran, year, &money::Terms::flat(4, 3.0e6)));
+        c.contract = Some(money::build(t, money::Kind::Veteran, year - 1, &money::Terms::flat(4, 3.0e6)));
         let worth = people::pay_and_worth(&w, i).unwrap().1;
-        for (m, k, apy) in [(i, money::Kind::Veteran, worth), (j, kind, 8.0 * worth)] {
+        for (m, k, apy, signed) in [(i, money::Kind::Veteran, worth, year - 1), (j, kind, 8.0 * worth, year)] {
             let c = w.people[m].pro.as_mut().unwrap();
             c.accrued = 6;
-            c.contract = Some(money::build(t, k, year, &money::Terms::flat(4, apy)));
+            c.contract = Some(money::build(t, k, signed, &money::Terms::flat(4, apy)));
         }
         makeup(&mut w, i, true);
         people::pro_mood(&mut w);

@@ -162,7 +162,9 @@ fn recruit(w: &World, i: usize, j: usize, money: Option<f64>, lift: f64) -> Opti
             // Waiting for another offer: what a school of yours usually
             // offers him, with the visit he took counted on your side
             // (it's yours, not his wait's).
-            let usual = rec::usual_nil_offer(w, j, i);
+            // It would come from another staff, so what you or a coach you
+            // sent make of your own dollar (`dealing::said`) isn't in it.
+            let usual = rec::usual_nil_offer(w, j, i) / crate::world::dealing::said(w, j, i);
             let mut wait = rec::appeals(w, i, &[j], Some((j, usual)))[0];
             if p.cal.visits.iter().any(|v| v.0 == j && v.2 == crate::world::Visit::Official) {
                 wait -= rec::official_lift(w, i, j);

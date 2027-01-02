@@ -123,7 +123,7 @@ pub struct Game {
     /// Live talks: the API key (in memory only), the client, this month's
     /// spend and the calls in flight (`live_talk`).
     pub ai: live_talk::Ai,
-    /// The autosave every 10 minutes (`autosave.rs`).
+    /// The hourly autosave (`autosave.rs`).
     pub autosave: autosave::Autosave,
     /// The big actions' watch (`big`): on in debug builds and tests, it
     /// stops any command that changes a roster, a staff, a contract or an
@@ -234,11 +234,11 @@ impl Game {
             self.undo = None;
         }
         self.autosave.touch(cmd);
-        // Days never play while an autosave still shares the world's pages
-        // (autosave.rs, module notes). Continue waits in its own arm, once
-        // no meeting stops it.
+        // Days put a running autosave off and play at once (autosave.rs,
+        // module notes). Continue does in its own arm, once no meeting
+        // stops it.
         if autosave::plays_days(cmd) && cmd != "continue" {
-            self.autosave.finish_first();
+            self.autosave.make_way();
         }
         // A talk you lead that takes typed lines holds his first words for
         // his first answer (talk direction lane TD1, `scene::hold_first`):
@@ -312,7 +312,7 @@ impl Game {
     /// A slice of a watched press of Next for you, or its end (`stop`): where
     /// it is while it plays on, the stop's own answer once it stands.
     fn play_gear(&mut self, mut g: lane_core::for_you::Going, stop: bool) -> Reply {
-        self.autosave.finish_first();
+        self.autosave.make_way();
         let w = self.wm()?;
         let from = g.from();
         let filed = std::mem::take(&mut g.filed);
@@ -527,6 +527,16 @@ impl Game {
             "continue" => {
                 self.gear = None;
                 let w = self.wm()?;
+                // A coach you sent waits for your Yes or No: nobody gives it
+                // for you. Before any meeting, so the screen's "hand them all to
+                // your staff" never answers it; `staff: true` with a text
+                // waiting is the tools and tests, and brings him home.
+                if !afm_engine::world::front_office::errands::waiting(w).is_empty() {
+                    if args.get("staff").and_then(Value::as_bool) != Some(true) {
+                        return Ok(json!({ "status": views::status(w), "blocked": { "message": true } }));
+                    }
+                    afm_engine::world::front_office::errands::all_home(w);
+                }
                 // A meeting that waits for you holds the clock until you hold
                 // it or hand it to your staff (the open-decisions list's
                 // `holds`). `staff: true` hands every one on, as the day's
@@ -572,8 +582,8 @@ impl Game {
                     }
                 }
                 // Only once the days will play: a meeting's answer above
-                // never waits for the autosave.
-                self.autosave.finish_first();
+                // leaves the autosave writing.
+                self.autosave.make_way();
                 let w = self.wm()?;
                 let (from, filed) = (w.now(), views::desk_ids(w));
                 // `until: "yours"`: Continue's second gear, Next for you

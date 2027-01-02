@@ -1,5 +1,5 @@
-//! Autosave (Cain, 2026-11-14): a quick save every 10 minutes of play that
-//! never stops the screen.
+//! Autosave (Cain, 2026-11-14): a quick save once an hour of play that
+//! never stops the screen (Cain, 2027-01-02: every 10 minutes before).
 //!
 //! A save takes seconds on a full world, and the game cannot copy the world
 //! to write it on the side (a copy is 3 to 4 GB, which an 8 GB Mac does not
@@ -27,13 +27,17 @@
 //! - Quiet: the child runs at a lower priority, and an autosave starts only
 //!   when something was done since the last save of any kind, and never while
 //!   a world is being built or downloaded.
-//! - No second world: a command that plays days (`PLAYS`) waits for a running
-//!   autosave to finish first. A day touches about half the world, and every
-//!   page the game changes while the child still shares it is copied: one
-//!   Continue during an autosave copied 1.9 GB and took 11.7 s instead of
-//!   0.2 to 1 s on the 30-year world (2026-11-17), which on an 8 GB Mac sends
-//!   the game into swap and froze the app for minutes. Screens that only read
-//!   change next to nothing and go on as before.
+//! - Never in the way (Cain, 2027-01-02): a command that plays days
+//!   (`plays_days`) puts a running autosave off and plays at once
+//!   (`make_way`); the old file stays and the autosave tries again
+//!   `RETRY` later, as a failed one does. Days don't play beside it: a day
+//!   touches about half the world, and every page the game changes while the
+//!   child still shares it is copied (one Continue copied 1.9 GB and took
+//!   11.7 s on the 30-year world, 2026-11-17), which sends an 8 GB Mac into
+//!   swap. Until 2027-01-02 the days waited for the file instead, up to 90
+//!   seconds, and then ended it anyway, so on a slow Mac every autosave held
+//!   Continue for 90 seconds and failed. Screens that only read change next
+//!   to nothing and go on as before.
 //!
 //! - Waits for nobody: a fork copies only the thread that called it, so a
 //!   lock some other thread of the game held at that instant stays shut in
@@ -52,7 +56,7 @@
 //!   the system, crashed) is read from its status (`ended`).
 //!
 //! The screens call `autosave_tick` about every 30 seconds while a career is
-//! open; the game decides whether 10 minutes have passed. Macs and Linux
+//! open; the game decides whether an hour has passed. Macs and Linux
 //! only (`fork`); elsewhere the tick answers `off`.
 
 use std::path::{Path, PathBuf};
@@ -71,12 +75,11 @@ use serde_json::{Value, json};
 use crate::{Game, Reply, lane_faces, papers, setup, tallies, world_log};
 
 /// How long a career plays between autosaves.
-pub const EVERY: Duration = Duration::from_secs(600);
+pub const EVERY: Duration = Duration::from_secs(60 * 60);
 /// A save that takes longer than this is ended (a child stuck in a lock).
 const STUCK: Duration = Duration::from_secs(20 * 60);
-/// The longest a command that plays days waits for an autosave before it
-/// ends it and plays on (a child stuck or crawling on a busy machine).
-const WAIT: Duration = Duration::from_secs(90);
+/// How long after an autosave was put off or failed the next one is tried.
+const RETRY: Duration = Duration::from_secs(5 * 60);
 /// The child's niceness: the screens come first.
 #[cfg(unix)]
 const NICE: i32 = 10;
@@ -128,6 +131,8 @@ enum Phase {
     Idle,
     /// The child is writing (its process number, when it started).
     Saving { pid: i32, since: Instant, partial: PathBuf },
+    /// You played on while it was writing: it was ended and tries again.
+    PutOff { at: Instant },
     /// The file is whole: when, and how long it took.
     Saved { at: Instant, took: f64 },
     /// It failed: when, why and what to do, each a plain sentence.
@@ -179,7 +184,7 @@ impl Default for Autosave {
     }
 }
 
-/// Commands that play days: they wait for a running autosave (module notes).
+/// Commands that play days: they put a running autosave off (module notes).
 pub fn plays_days(cmd: &str) -> bool {
     matches!(cmd, "continue" | "day" | "finish_day" | "holiday")
 }
@@ -232,7 +237,7 @@ impl Autosave {
     pub fn saved_by_hand(&mut self) {
         self.last = Instant::now();
         self.saved_at = self.activity;
-        if matches!(self.phase(), Phase::Failed { .. }) {
+        if self.unwritten() {
             self.set(Phase::Idle);
         }
     }
@@ -262,39 +267,42 @@ impl Autosave {
         }
     }
 
-    /// Waits until a running autosave is written, so the days that follow
-    /// never change pages the child still shares (module notes). One that
-    /// takes longer than `WAIT` is ended, its old file kept, and the next
-    /// one comes after the usual 10 minutes. Answers how long it waited.
-    pub fn finish_first(&mut self) -> Duration {
-        let t = Instant::now();
-        while let Phase::Saving { partial, .. } = self.phase() {
-            if t.elapsed() > WAIT {
-                self.cancel();
-                self.set(Phase::failed(
-                    "It was still writing after 90 seconds, so it was stopped to let the days play.",
-                    BY_HAND,
-                    kept(&partial),
-                ));
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(25));
+    /// Days are about to play: a running autosave is put off, so they start
+    /// at once and never change pages the child still shares (module notes).
+    pub fn make_way(&mut self) {
+        if matches!(self.phase(), Phase::Saving { .. }) {
+            self.cancel();
+            self.set(Phase::PutOff { at: Instant::now() });
         }
-        t.elapsed()
+    }
+
+    /// How long until the next one is due.
+    fn due_in(&self) -> Duration {
+        let hour = self.every.saturating_sub(self.last.elapsed());
+        match self.phase() {
+            Phase::PutOff { at } | Phase::Failed { at, .. } => hour.min(RETRY.saturating_sub(at.elapsed())),
+            _ => hour,
+        }
     }
 
     /// Whether something was done that no whole save holds yet.
     pub fn owed(&self) -> bool {
-        self.activity != self.saved_at || matches!(self.phase(), Phase::Saving { .. } | Phase::Failed { .. })
+        self.activity != self.saved_at || self.unwritten() || matches!(self.phase(), Phase::Saving { .. })
+    }
+
+    /// Whether the last autosave never got its file.
+    fn unwritten(&self) -> bool {
+        matches!(self.phase(), Phase::PutOff { .. } | Phase::Failed { .. })
     }
 
     /// The answer the screens read.
     pub fn status(&self) -> Value {
         let ago = |t: Instant| t.elapsed().as_secs();
-        let due = self.every.saturating_sub(self.last.elapsed()).as_secs();
+        let due = self.due_in().as_secs();
         match self.phase() {
             Phase::Idle => json!({ "state": "idle", "next_in": due }),
             Phase::Saving { since, .. } => json!({ "state": "saving", "for": ago(since) }),
+            Phase::PutOff { at } => json!({ "state": "put_off", "age": ago(at), "next_in": due }),
             Phase::Saved { at, took } => json!({ "state": "saved", "age": ago(at), "took": took, "next_in": due }),
             Phase::Failed { at, why, todo } => {
                 json!({ "state": "failed", "age": ago(at), "note": why, "todo": todo, "next_in": due })
@@ -338,8 +346,8 @@ pub fn tick(g: &mut Game) -> Reply {
             g.autosave.set(Phase::failed("It ran for over 20 minutes and was stopped.", BY_HAND, kept(&partial)));
         }
         let a = &g.autosave;
-        let owed = a.activity != a.saved_at;
-        let due = a.last.elapsed() >= a.every;
+        let owed = a.activity != a.saved_at || a.unwritten();
+        let due = a.due_in().is_zero();
         let running = matches!(a.phase(), Phase::Saving { .. });
         if running || !due || !owed || job_running(g) || g.world.as_ref().is_none_or(|w| w.career.is_none()) {
             return Ok(g.autosave.status());
@@ -348,7 +356,8 @@ pub fn tick(g: &mut Game) -> Reply {
         if let Err(why) = start(g, &path) {
             g.autosave.set(Phase::failed(why, BY_HAND, path.exists()));
         }
-        // The next one counts from now, so a failed one is not retried every tick.
+        // The next one counts from now; one that failed or was put off is
+        // tried again after `RETRY`.
         g.autosave.last = Instant::now();
         g.autosave.saved_at = g.autosave.activity;
         Ok(g.autosave.status())
@@ -541,22 +550,29 @@ mod tests {
         assert!(one_process(4242) && one_process(NOBODY));
     }
 
+    /// Cain, 2027-01-02: an autosave never keeps you from playing on.
     #[test]
-    fn days_wait_for_a_running_autosave() {
+    fn days_never_wait_for_an_autosave() {
         let mut a = Autosave::default();
-        // Nothing running: no wait.
-        assert!(a.finish_first() < Duration::from_millis(20));
-        // Running: the wait lasts until the waiter marks it written.
+        // Nothing running: nothing to put off.
+        a.make_way();
+        assert_eq!(a.status()["state"], "idle");
+        a.saved_by_hand();
         a.set(Phase::Saving { pid: NOBODY, since: Instant::now(), partial: PathBuf::new() });
-        let shared = a.shared.clone();
-        let done = std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(200));
-            shared.lock().unwrap().phase = Phase::Saved { at: Instant::now(), took: 0.2 };
-        });
-        let waited = a.finish_first();
-        done.join().unwrap();
-        assert!(waited >= Duration::from_millis(180), "{waited:?}");
-        assert_eq!(a.status()["state"], "saved");
+        let t = Instant::now();
+        a.make_way();
+        assert!(t.elapsed() < Duration::from_millis(100), "{:?}", t.elapsed());
+        let s = a.status();
+        assert_eq!(s["state"], "put_off");
+        // It is still owed, and comes again in minutes, not in an hour.
+        assert!(a.owed());
+        assert!(s["next_in"].as_u64().unwrap() <= RETRY.as_secs(), "{s}");
+        // So does one that failed.
+        a.set(Phase::failed("It didn't finish.", BY_HAND, true));
+        assert!(a.status()["next_in"].as_u64().unwrap() <= RETRY.as_secs());
+        // A save by hand answers both.
+        a.saved_by_hand();
+        assert!(!a.owed());
         assert!(plays_days("continue") && plays_days("holiday") && !plays_days("dashboard"));
     }
 

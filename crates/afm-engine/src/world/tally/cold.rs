@@ -11,6 +11,7 @@
 //! season files see the same values.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Mutex;
 
 /// Days between sweeps.
 pub const SWEEP_DAYS: i32 = 7;
@@ -187,22 +188,36 @@ impl Cold {
     /// Every packed row, unpacked, by key (each frame once, on all cores).
     pub fn all<V: serde::de::DeserializeOwned + Default + Send>(&self) -> Vec<(u64, V)> {
         use rayon::prelude::*;
-        let per: Vec<Vec<(u64, V)>> = self
-            .frames
-            .par_iter()
-            .enumerate()
-            .filter(|(_, f)| f.live > 0)
-            .map(|(i, f)| {
-                let mut out = Vec::with_capacity(f.live as usize);
-                walk(&unpack(f), |k, b| {
-                    if self.at.get(&k) == Some(&(i as u32)) {
-                        out.push((k, decode(b)));
-                    }
-                });
-                out
-            })
-            .collect();
+        let per: Vec<Vec<(u64, V)>> =
+            self.frames.par_iter().enumerate().filter(|(_, f)| f.live > 0).map(|(i, f)| self.rows_of(i, f)).collect();
         per.into_iter().flatten().collect()
+    }
+
+    /// `all`, for a store being written to a file. An autosave writes from
+    /// a copy of the game, where rayon's threads are gone and waiting for
+    /// them never ends, so this runs on a crew (`crew.rs`).
+    pub fn all_to_write<V: serde::de::DeserializeOwned + Default + Send>(&self) -> Vec<(u64, V)> {
+        let live: Vec<usize> = (0..self.frames.len()).filter(|&i| self.frames[i].live > 0).collect();
+        let per: Vec<Mutex<Vec<(u64, V)>>> = self.frames.iter().map(|_| Mutex::default()).collect();
+        let fill = |i: usize| {
+            *per[i].lock().unwrap_or_else(|p| p.into_inner()) = self.rows_of(i, &self.frames[i]);
+            Ok(())
+        };
+        if crate::save::on_every_core(&live, fill).is_err() {
+            // No thread to be had: one by one, here.
+            return live.iter().flat_map(|&i| self.rows_of(i, &self.frames[i])).collect();
+        }
+        per.into_iter().flat_map(|m| m.into_inner().unwrap_or_else(|p| p.into_inner())).collect()
+    }
+
+    fn rows_of<V: serde::de::DeserializeOwned + Default>(&self, i: usize, f: &Frame) -> Vec<(u64, V)> {
+        let mut out = Vec::with_capacity(f.live as usize);
+        walk(&unpack(f), |k, b| {
+            if self.at.get(&k) == Some(&(i as u32)) {
+                out.push((k, decode(b)));
+            }
+        });
+        out
     }
 
     /// Packed rows and their bytes (memory checks).

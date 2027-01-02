@@ -17,6 +17,58 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1545", date: "2 Jan", title: "Shop several players at once on the trade finder",
+    notes: [
+      "You can now shop several players on the trade finder at once, and each keeps his own offers. Opening it for a player always shows that player.",
+      "Send a second request without closing the first.",
+      "The Trades screen lists every open request.",
+      "A new button in the finder takes you to another player.",
+      "Build a trade starts clean when you open it on a new player.",
+    ],
+  },
+  {
+    v: "0.2.1544", date: "2 Jan", title: "Autosave once an hour",
+    notes: [
+      "The game now autosaves once an hour instead of every 10 minutes.",
+      "The background save runs far less often while you play.",
+      "Save and the question on quitting work as before.",
+      "Press ⌘S whenever you want a point to come back to.",
+    ],
+  },
+  {
+    v: "0.2.1543", date: "2 Jan", title: "Your archetype has its own page",
+    notes: [
+      "Your archetype now has its own page in the sidebar. See who your abilities are reaching today and watch them grow.",
+      "The players First Call brings to you, with your staff's read of your offers.",
+      "Who said yes somewhere else and still listens to you, and why.",
+      "Your progress to each ability's next step, and everyone the two have won you.",
+      "A dated log of calls, flips, signings and upgrades from now on.",
+      "Fixed: Not Signed Yet now needs something to go wrong after a player's yes before he listens.",
+    ],
+  },
+  {
+    v: "0.2.1542", date: "2 Jan", title: "Send a coach to do the talking",
+    notes: [
+      "You can now send one of your coaches to a recruit, a transfer or your own player with a limit and a list of what he may promise. He texts you the deal, and nothing happens until you say yes.",
+      "Pick \"Send a coach to talk to him\" on any recruit, transfer or player of yours. The game lines up who fits best and why.",
+      "Your Negotiation and his work together: two good bargainers pay about a tenth less for the same man.",
+      "If the man wants more than your limit, the text says so. Say yes and the limit goes up for him alone, or say no and your coach can try once more.",
+      "Coaches make mistakes. They can show how far you'd go, misread a man, or tell him he'll play more than you ever said.",
+      "The new Coaches out page shows who is out and how the last talks went.",
+    ],
+  },
+  {
+    v: "0.2.1541", date: "2 Jan", title: "Your GM knows the club's draft picks",
+    notes: [
+      "Your NFL general manager now knows your draft picks. Ask him how to get some back and you get real names, real clubs and a real plan.",
+      "He knows which picks you hold, which are gone, who has them and which trade they went in.",
+      "He tells you which ways back are open: players who would bring a pick, moving a later pick up, compensatory picks.",
+      "He and the owner can answer on your needs and your cap room too.",
+      "Say you have no picks and he checks it against the books instead of talking around it.",
+      "NFL front offices talk about the club now, not the program, and your GM no longer claims the roster is his call.",
+    ],
+  },
+  {
     v: "0.2.1540", date: "2 Jan", title: "A pro's snaps are judged by his own position",
     notes: [
       "In careers with Open development, NFL backs, tight ends and defensive linemen who start now grow like the starters they are.",

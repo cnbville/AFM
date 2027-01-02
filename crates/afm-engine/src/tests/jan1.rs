@@ -259,7 +259,14 @@ fn an_nfl_club_taken_in_season_keeps_its_last_games_on_the_interims_record() {
     let mine = (w.coaches[c].wins, w.coaches[c].losses);
     let his = (w.coaches[int].wins, w.coaches[int].losses);
     let bm = w.dates.black_monday;
+    let staff = [w.nfl[t].oc, w.nfl[t].dc];
     go_to(&mut w, bm.add(1));
+    // Your coordinators are yours to fire: the owner never does.
+    let here = crate::world::coach::Employer::Nfl(t);
+    for a in staff.into_iter().flatten() {
+        let fired = w.coaches[a].history.iter().any(|h| h.employer == here && h.ended == "fired");
+        assert!(!fired, "the owner fired your coordinator {}", w.coaches[a].name);
+    }
     let book = w.nfl_seasons.iter().rev().find(|x| x.team == t && x.year == s.year).expect("the season's book");
     assert_eq!(book.coach, Some(old), "the coach of most of its games, as the books have it");
     assert_eq!((w.coaches[c].wins, w.coaches[c].losses), mine, "you coached none of it");
