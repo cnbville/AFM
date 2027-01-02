@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1541", date: "2 Jan", title: "Your GM knows the club's draft picks",
+    notes: [
+      "Your NFL general manager now knows your draft picks. Ask him how to get some back and you get real names, real clubs and a real plan.",
+      "He knows which picks you hold, which are gone, who has them and which trade they went in.",
+      "He tells you which ways back are open: players who would bring a pick, moving a later pick up, compensatory picks.",
+      "He and the owner can answer on your needs and your cap room too.",
+      "Say you have no picks and he checks it against the books instead of talking around it.",
+      "NFL front offices talk about the club now, not the program, and your GM no longer claims the roster is his call.",
+    ],
+  },
+  {
     v: "0.2.1540", date: "2 Jan", title: "A pro's snaps are judged by his own position",
     notes: [
       "In careers with Open development, NFL backs, tight ends and defensive linemen who start now grow like the starters they are.",

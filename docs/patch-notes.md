@@ -8,6 +8,16 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1541 (2 Jan, shipped): your GM knows the club's draft picks (PR #1821)
+**TLDR:** Your NFL general manager now knows your draft picks. Ask him how to get some back and you get real names, real clubs and a real plan.
+- He knows which picks you hold, which are gone, who has them and which trade they went in. (PR #1821)
+- He tells you which ways back are open: players who would bring a pick, moving a later pick up, compensatory picks. (PR #1821)
+- He and the owner can answer on your needs and your cap room too. (PR #1821)
+- Say you have no picks and he checks it against the books instead of talking around it. (PR #1821)
+- NFL front offices talk about the club now, not the program, and your GM no longer claims the roster is his call. (PR #1821)
+- Look at: a meeting with your general manager. Ask "How do we get draft picks back?" (PR #1821)
+- Docs and tooling merged too, no game change: Wipe the old open gaps (PR #1817); Wipe the agreed-but-unbuilt list (PR #1818).
+
 ## 0.2.1540 (2 Jan, shipped): a pro's snaps are judged by his own position (PR #1810)
 **TLDR:** In careers with Open development, NFL backs, tight ends and defensive linemen who start now grow like the starters they are.
 - A starting back's share of the snaps counts as a full season, the same as a safety who never leaves the field. (PR #1810)
