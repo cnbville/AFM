@@ -1162,10 +1162,15 @@ fn a_fresh_pick_is_worth_his_slot_until_he_plays() {
     assert_eq!(trades::unproven(&w, i), 1.0);
     // Another club pays his slot, whatever its own read.
     let o = *teams.iter().find(|&&o| o != t).unwrap();
-    // Each club's doctors read his record their own way, and each has its own
-    // word on how he works.
+    // A man with nothing on his record, so the doctors take nothing off him,
+    // and each club's own word on how he works left out.
+    w.people[i].player.history.clear();
+    w.people[i].player.injury_proneness = 1.0;
+    w.people[i].player.wear = 0.0;
     let clean = |w: &World, c: usize| {
-        (1.0 - pro::bargain::health_cut(pro::bargain::doctors(w, c, i))) * crate::world::character::pro_share(w, c, i)
+        let cut = pro::bargain::health_cut(pro::bargain::doctors(w, c, i));
+        assert_eq!(cut, 0.0, "the doctors find something");
+        crate::world::character::pro_share(w, c, i)
     };
     let theirs = trades::player_price(&w, o, i) / clean(&w, o);
     let ours = trades::player_price(&w, t, i) / clean(&w, t);
@@ -1192,12 +1197,19 @@ fn a_pick_next_year_is_priced_about_a_round_later() {
     let (mut w, mine) = nfl_world();
     w.today = w.dates.draft[2].date.add(30);
     let year = w.year;
-    let t = (0..w.clubs.len()).find(|&t| t != mine && crate::world::franchise::active_in(&w, t, year)).unwrap();
+    // The pick of a club in the middle of the league: a good club's or a bad
+    // one's is expected nearer the middle a year further off.
+    let off = |t: usize| (pro::pick_place::place(&w, year + 1, 1, t).slot - 16.5).abs();
+    let t = (0..w.clubs.len())
+        .filter(|&t| t != mine && crate::world::franchise::active_in(&w, t, year))
+        .min_by(|&a, &b| off(a).same_cmp(&off(b)))
+        .unwrap();
     let o = &mut w.clubs[t].office;
     o.gm.classic_chart = true;
     o.mode = Mode::Middle;
     o.owner.trust = 0.5;
-    let share = |w: &World| trades::pick_value(w, t, year + 2, 1, t) / trades::pick_value(w, t, year + 1, 1, t);
+    let first = |year| deals::Pick { year, round: 1, orig: t, comp: false };
+    let share = |w: &World| trades::pick_value(w, t, &first(year + 2)) / trades::pick_value(w, t, &first(year + 1));
     let middle = share(&w);
     assert!((0.38..0.46).contains(&middle), "{middle}");
     w.clubs[t].office.mode = Mode::Contend;

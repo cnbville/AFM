@@ -449,6 +449,10 @@ fn quote(w: &World, me: usize, t: usize, i: usize, open: bool, ask: Ask, paydown
     b
 }
 
+/// Why a club that wants him makes no offer: what it holds comes nowhere near
+/// what it would pay.
+const NO_PICKS: &str = "Nothing that fits";
+
 /// Every club's answer to an open shop around man `i` of club `me`, with
 /// the package it would come with, whoever runs `me` (the tools' measure:
 /// `offer_check`).
@@ -460,6 +464,9 @@ pub fn quotes(w: &World, me: usize, i: usize, agent: bool) -> Vec<Bid> {
             let mut b = quote(w, me, t, i, true, Ask::Best, 0.0, agent);
             if b.state == State::Waiting {
                 b.package = package(w, me, t, i, b.bid, 0.0, 0.0);
+                if b.package.is_none() {
+                    b.state = State::Passed(NO_PICKS.into());
+                }
             }
             b
         })
@@ -696,7 +703,7 @@ fn update(w: &mut World, d: Date, id: u32, batch: bool, now: u16) {
                         news.push((t, format!("The {} offer {}{deal}.", w.nfl[t].name, package_words(w, &pk, t))));
                     }
                     None => {
-                        s.bids[k].state = State::Passed("Nothing that fits".into());
+                        s.bids[k].state = State::Passed(NO_PICKS.into());
                         news.push((t, format!("The {} pass.", w.nfl[t].name)));
                     }
                 }

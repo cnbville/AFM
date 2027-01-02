@@ -34,6 +34,14 @@ fn hit_at(w: &World, t: usize, k: usize) -> (usize, f64) {
     men[k]
 }
 
+/// Fills club `t`'s books of next year, so it has nowhere to push money into
+/// and its room this year is all it has.
+fn next_year_full(w: &mut World, t: usize) {
+    let year = w.year + 1;
+    let amount = money::price_cap(year);
+    w.clubs[t].dead.push(pro::DeadCharge { year, amount, player: 0, why: pro::DeadWhy::Released });
+}
+
 #[test]
 fn this_year_s_carryover_is_no_part_of_next_year_s_room() {
     let mut w = world();
@@ -72,6 +80,7 @@ fn what_a_club_has_agreed_to_is_spent_before_it_is_signed() {
     assert_eq!(w.people[i].pro.as_ref().unwrap().team, Some(t));
     assert!((pro::space(&w, t, w.year) - after).abs() < 1.0, "the deal signed isn't the deal agreed");
     // Nor can a trade spend it.
+    next_year_full(&mut w, t);
     let (j, hit) = hit_at(&w, other, 0);
     room(&mut w, other, 0.2);
     let need = hit + 1.0e6 - pro::cap_room(&w, t, w.year);
@@ -89,6 +98,7 @@ fn the_clubs_trades_are_read_on_the_rule_of_51() {
     let (buyer, seller) = two(&w);
     let d = w.today;
     assert!(w.clubs[buyer].roster.len() > 51 && w.clubs[seller].roster.len() > 51);
+    next_year_full(&mut w, buyer);
     let i = w.clubs[seller]
         .roster
         .iter()
@@ -116,6 +126,59 @@ fn the_clubs_trades_are_read_on_the_rule_of_51() {
     let before = pro::cap_room(&w, seller, w.year);
     let after = trades::room_after(&w, d, seller, &[i], &[]);
     assert!((after - (before + hit - next - cost.seller_now)).abs() < 1.0, "{before} to {after}");
+}
+
+#[test]
+fn a_club_turns_salaries_into_bonuses_for_a_starter_it_trades_for() {
+    // Before, a club without the room this year never called about any man:
+    // on 1 January between nine and nineteen clubs of 31.
+    let mut w = world();
+    let teams = crate::world::franchise::active_teams_in(&w, w.year);
+    let d = w.today;
+    let (mut found, mut full) = (0, 0);
+    for (k, &buyer) in teams.iter().enumerate().take(12) {
+        let seller = teams[(k + 5) % teams.len()];
+        // A man who would start for it, and one who wouldn't.
+        let gains = |w: &World, i: usize| pro::bargain::upgrade(w, buyer, i);
+        let mut men: Vec<(usize, f64)> = w.clubs[seller]
+            .roster
+            .iter()
+            .filter(|&&i| w.people[i].pro.as_ref().is_some_and(|c| c.status == Status::Roster))
+            .map(|&i| (i, gains(&w, i)))
+            .collect();
+        men.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
+        let (i, starts) = men[0];
+        let (j, behind) = men[men.len() - 1];
+        if starts <= 0.0 || behind > 0.0 {
+            continue;
+        }
+        // A little short of room for him.
+        let hit = |w: &World, i: usize| {
+            trades::trade_cost(w, w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap(), d).buyer
+        };
+        let cap = money::price_cap(w.year);
+        let owed = hit(&w, i).max(hit(&w, j));
+        room(&mut w, seller, 0.2);
+        room(&mut w, buyer, -0.01);
+        if trades::room_after(&w, d, buyer, &[], &[i]) > -0.02 * cap && owed < 0.05 * cap {
+            assert!(!trades::cap_fits(&w, d, buyer, seller, j), "room for a man who wouldn't start");
+            if trades::cap_fits(&w, d, buyer, seller, i) {
+                // The deal is made on that room, and the books hold it.
+                let before = pro::payroll(&w, buyer, w.year + 1);
+                let pk = pro::bargain::Package::default();
+                trades::execute(&mut w, d, buyer, seller, i, &pk, trades::Window::Offseason, &[]);
+                assert!(pro::cap_room(&w, buyer, w.year) >= -1.0, "over the cap after it");
+                assert!(pro::payroll(&w, buyer, w.year + 1) > before, "nothing went into next year");
+                found += 1;
+            }
+            // With next year's books full it has nowhere to find it.
+            room(&mut w, buyer, -0.01);
+            next_year_full(&mut w, buyer);
+            let other = men[1].0;
+            full += u32::from(!trades::cap_fits(&w, d, buyer, seller, other));
+        }
+    }
+    assert!(found > 2 && full > 2, "{found} found room, {full} had none");
 }
 
 #[test]

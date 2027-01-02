@@ -625,25 +625,31 @@ fn a_draft_is_worth_the_same_on_either_chart() {
 
 #[test]
 fn a_buyer_pays_little_for_what_it_alone_sees() {
-    let w = world();
+    // A club that sees more in a man than the league does pays for a part of
+    // it, by how much its GM trusts his own grades; one that sees less pays
+    // what it sees. Its need for him is its own and counts in full.
+    let mut w = world();
     let me = mine(&w);
     let clubs: Vec<usize> =
         crate::world::franchise::active_teams_in(&w, w.year).into_iter().filter(|&t| t != me).collect();
-    let (mut held, mut men) = (0, 0);
-    for i in shoppable(&w).into_iter().take(25) {
-        // Each club's whole read, and what it would pay (none of them his own).
-        let mut read: Vec<(f64, usize)> = clubs.iter().map(|&t| (trades::price(&w, t, i), t)).collect();
-        read.sort_by(|a, b| a.0.same_cmp(&b.0));
-        let (mid, (top, t)) = (read[read.len() / 2].0, read[read.len() - 1]);
-        let pays = trades::player_price(&w, t, i);
-        assert!(pays <= top + 1e-6 && pays >= mid - 1e-6, "{pays} of {top}, the league {mid}");
-        assert!(pays - mid <= 0.5 * (top - mid) + 1e-6, "{pays} of {top}, the league {mid}");
-        held += (pays < top - 1.0) as u32;
-        men += 1;
-        // His own club goes by its own read alone.
-        assert_eq!(trades::player_price(&w, me, i), trades::price(&w, me, i));
+    let (mut more, mut all) = (0, 0);
+    for i in shoppable(&w).into_iter().take(12) {
+        let mut above = 0;
+        for &t in &clubs {
+            let mut at = |trust: f64| {
+                w.clubs[t].office.gm.overconfidence = trust;
+                trades::player_price(&w, t, i)
+            };
+            let (humble, sure) = (at(0.0), at(1.0));
+            assert!(humble <= sure + 1e-6, "{humble} {sure}");
+            above += usize::from(humble < sure - 1e-6);
+        }
+        // The league's word is the middle club's read.
+        assert!(above <= clubs.len() / 2 + 1, "{above} of {} above the middle", clubs.len());
+        more += above;
+        all += clubs.len();
     }
-    assert!(held * 2 > men, "{held} of {men}");
+    assert!(more * 5 > all, "{more} of {all}");
 }
 
 #[test]
