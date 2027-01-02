@@ -10,6 +10,10 @@
 //! gets stronger, quicker or more physical learns it faster from that week
 //! on. Most of it only moves his learning between his own skills (`OWN`), so
 //! a hard worker with a plain body still becomes good, at what suits him.
+//!
+//! Physicality no drill moves (`training::lived`): hits and the weight room
+//! do. Each one makes more of a strong man than of a weak one (Cain,
+//! 2027-01-02), and strength never makes a man hit who avoids it.
 
 #[cfg(test)]
 mod tests;
@@ -27,6 +31,11 @@ const REACH: f64 = 20.0;
 /// at 1 a man's body would never cost him anything, at 0 it would cost every
 /// star who outworked his.
 const OWN: f64 = 0.7;
+
+/// How much of a boy's way to what carries his Physicality he has behind him
+/// at his start: a strong boy has been the one who hits since he first
+/// played. Proposed, not confirmed.
+pub(crate) const FROM_THE_START: f64 = 0.3;
 
 /// The ages the file's leads are read at.
 const AGES: [f64; 8] = [14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 27.0, 31.0];
@@ -113,8 +122,9 @@ impl Carried {
         let own = if all > 0.0 { OWN * sum / all } else { 0.0 };
         for c in &CARRIERS[pos.index()] {
             let x = &mut out.0[c.skill.index()];
-            let ahead = *x - own;
-            *x = 1.0 - ahead / (REACH + ahead.abs());
+            // What he goes through makes him physical, not how hard he works
+            // on it, so that one is read for itself.
+            *x = lands(if drilled(c.skill) { *x - own } else { *x });
         }
         out
     }
@@ -122,4 +132,21 @@ impl Carried {
     pub fn lands(&self, a: Attr) -> f64 {
         self.0[a.index()]
     }
+}
+
+/// How far a skill is ahead of what carries it, beside the usual man.
+pub(crate) fn ahead(ratings: &Attributes, pos: Position, a: Attr, age: f64) -> f64 {
+    let c = CARRIERS[pos.index()].iter().find(|c| c.skill == a).filter(|_| counts());
+    c.map_or(0.0, |c| c.ahead(ratings, age))
+}
+
+/// What a hit or a lift makes of a man's Physicality beside the usual one's.
+pub(crate) fn hardens(ratings: &Attributes, pos: Position, age: f64) -> f64 {
+    lands(ahead(ratings, pos, Attr::Physicality, age))
+}
+
+/// How a lesson lands on a skill this far ahead of what carries it: half at
+/// `REACH`, and never nothing.
+fn lands(ahead: f64) -> f64 {
+    1.0 - ahead / (REACH + ahead.abs())
 }

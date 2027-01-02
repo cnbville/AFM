@@ -79,3 +79,14 @@ QB,deepAccuracy,armStrength:0.500 touch:0.250 footwork:0.250,-0.7,-1.0,-1.1,-0.2
 QB,quickRelease,armStrength:0.500 footwork:0.500,4.5,4.4,4.8,5.4,5.4,5.2,6.9,12.1
 QB,pocketPresence,composure:0.333 playRecognition:0.333 agility:0.333,-3.5,-3.9,-4.7,-5.7,-6.0,-5.6,-5.0,12.7
 QB,decisions,footballIq:0.333 playRecognition:0.333 composure:0.333,0.4,0.3,0.3,0.5,0.4,0.5,-2.4,-1.7
+QB,physicality,strength:0.500 lowerBody:0.500,2.3,-1.5,-3.7,-6.3,-8.3,-9.9,-6.7,-0.4
+RB,physicality,strength:0.500 lowerBody:0.500,2.6,-1.4,-4.5,-9.5,-13.0,-15.1,-20.5,-15.4
+WR,physicality,strength:0.500 lowerBody:0.500,2.6,-0.0,-2.4,-6.3,-9.5,-11.1,-12.1,-7.8
+TE,physicality,strength:0.500 lowerBody:0.500,5.0,1.5,-2.1,-7.6,-10.7,-12.1,-14.9,-12.4
+OT,physicality,strength:0.500 lowerBody:0.500,2.2,-2.1,-6.6,-14.2,-17.6,-19.7,-22.0,-20.8
+IOL,physicality,strength:0.500 lowerBody:0.500,2.2,-1.5,-5.9,-12.9,-16.5,-17.9,-19.1,-17.6
+EDGE,physicality,strength:0.500 lowerBody:0.500,3.8,-0.8,-5.2,-11.0,-13.6,-16.0,-19.5,-17.2
+DT,physicality,strength:0.500 lowerBody:0.500,2.2,-1.7,-6.6,-13.6,-17.2,-19.0,-21.8,-20.7
+LB,physicality,strength:0.500 lowerBody:0.500,6.1,2.4,-0.4,-4.7,-7.5,-9.3,-12.6,-5.5
+CB,physicality,strength:0.500 lowerBody:0.500,7.1,3.3,0.4,-3.9,-6.5,-8.2,-6.8,-0.9
+S,physicality,strength:0.500 lowerBody:0.500,6.3,4.1,1.8,-1.9,-4.2,-5.3,-6.0,-0.7

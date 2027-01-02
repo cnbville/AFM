@@ -188,6 +188,12 @@ pub(crate) fn week(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
 
 fn moves(p: &mut Player, a: Attr, units: f64) {
     if units != 0.0 {
+        // A hit makes more of a strong man than of a weak one (`carry`).
+        let units = if a == Attr::Physicality && units > 0.0 {
+            units * crate::carry::hardens(&p.attributes, p.position, f64::from(p.train.age_now()))
+        } else {
+            units
+        };
         p.attributes.set(a, everyday(p.attributes.get(a), units, 0.0));
     }
 }

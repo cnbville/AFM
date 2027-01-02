@@ -300,7 +300,7 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
     let uses = Uses::read(p);
     let mut out = p.attributes;
     // What his taught skills start from and the work still to come.
-    let mut ahead_of_him: Vec<(Attr, f64, f64, f64)> = Vec::new();
+    let mut ahead_of_him: Vec<(Attr, f64, f64, f64, f64)> = Vec::new();
     for key in Attr::ALL {
         let now = p.attributes.get(key);
         // A slump comes back on its own.
@@ -312,11 +312,15 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
             let years = this * ripens(key, age) + a.later + a.used * (his - 1.0);
             let work = years + key.profile().experience * a.snaps + ripe_late(key) * a.ripe;
             let work = everyday_year(p.position) * work;
-            ahead_of_him.push((key, now + slump, work, a.catches_up + again));
+            ahead_of_him.push((key, now + slump, work, a.catches_up + again, a.time));
             everyday(now + slump, work + a.catches_up + again, a.time)
         } else if lived(key) {
             let years = if key == Attr::Motor { a.goes_hard } else { a.settles };
-            everyday(now + slump, usual_year(key, p.position) * years, 0.0)
+            let work = usual_year(key, p.position) * years;
+            if key == Attr::Physicality {
+                ahead_of_him.push((key, now + slump, work, 0.0, 0.0));
+            }
+            everyday(now + slump, work, 0.0)
         } else {
             now + room(key, now, clock)
         };
@@ -326,8 +330,8 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
     let mut half = p.attributes;
     Attr::ALL.into_iter().for_each(|key| half.set(key, 0.5 * (half.get(key) + out.get(key))));
     let carried = Carried::read(&half, p.position, 0.5 * f64::from(age + age.max(PRIME)));
-    for (key, from, work, more) in ahead_of_him {
-        out.set(key, everyday(from, work * carried.lands(key) + more, a.time).min(RATING_BOUND));
+    for (key, from, work, more, time) in ahead_of_him {
+        out.set(key, everyday(from, work * carried.lands(key) + more, time).min(RATING_BOUND));
     }
     let period = FOCUS_YEAR * (a.now + a.drills) / f64::from(PERIODS);
     let his = f64::from(PERIODS) * (a.now + a.used) / (a.now + a.later).max(1e-9);

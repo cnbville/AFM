@@ -67,6 +67,24 @@ fn a_great_blitzer_brings_the_whole_package() {
     assert!(soft > 65.0 && soft < whole - 5.0 && soft < small - 5.0, "soft {soft:.1}");
 }
 
+/// Strength counts for Physicality (Cain, 2027-01-02) and doesn't make it:
+/// the same seasons harden a strong man more than a weak one, and a strong
+/// one who starts out avoiding contact stays short of a strong one who never
+/// did.
+#[test]
+fn hits_make_more_of_a_strong_man() {
+    let of = |strong: f64, physical: f64| {
+        let mut p = freshman([78.0, 78.0, 78.0, strong, physical, 60.0]);
+        p.attributes.set(Attr::LowerBody, strong);
+        blitzes(p).get(Attr::Physicality)
+    };
+    let [strong, weak] = [85.0, 50.0].map(|x| of(x, 45.0));
+    let shy = of(85.0, 25.0);
+    println!("strong {strong:.1}, weak {weak:.1}, strong and shy {shy:.1}");
+    assert!(strong > weak + 5.0, "strong {strong:.1}, weak {weak:.1}");
+    assert!(shy < strong - 5.0, "shy {shy:.1}, strong {strong:.1}");
+}
+
 /// The usual man's lessons land as they are, a skill far ahead of what
 /// carries it still learns something, and every part is a real rating.
 #[test]
