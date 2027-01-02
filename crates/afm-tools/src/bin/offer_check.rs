@@ -7,12 +7,14 @@
 //! `offer_check play <world file> <folder> <YYYY-MM-DD,...>` plays the world
 //! on (stand-in games) and writes it on each of those mornings. `offer_check
 //! starters <world file> [QB,...]` prints who starts where, with his deal
-//! and his club's room.
+//! and his club's room, `offer_check clubs <world file>` what each club has to
+//! pay with, `offer_check ask ...` what one offer comes to for both clubs and
+//! `offer_check push ...` what clubs answer when you ask for more.
 
+use afm_engine::calendar::Date;
 use afm_engine::positions::Position;
 use afm_engine::same::Same;
 use afm_engine::world::World;
-use afm_engine::calendar::Date;
 use afm_engine::world::front_office::deals;
 use afm_engine::world::front_office::finder::{self, State};
 use afm_engine::world::pro::handshake::first_year;
@@ -54,19 +56,28 @@ fn play(a: &[String]) {
     }
 }
 
-/// Research: each club's strength today and its last seasons.
+/// What each club can pay with: its plan, its room for a man this year and
+/// the rounds of the picks it holds in each of the next three drafts.
 fn clubs(a: &[String]) {
-    for f in &a[2..] {
-        let w = afm_engine::save::open_world(Path::new(f)).expect("read the world");
-        let (y, m, d) = w.today.parts();
-        for t in 0..w.nfl.len() {
-            let share = |yr: i32| {
-                w.nfl_seasons.iter().find(|s| s.year == yr && s.team == t).map_or(f64::NAN, |s| {
-                    (s.wins as f64 + 0.5 * s.ties as f64) / (s.wins + s.losses + s.ties).max(1) as f64
-                })
-            };
-            println!("CLUB {y}-{m:02}-{d:02},{},{:.3},{:.3},{:.3},{:.3},{}", w.nfl[t].name, w.nfl[t].strength(), share(2025), share(2024), share(2023), mode(&w, t));
-        }
+    let w = afm_engine::save::open_world(Path::new(&a[2])).expect("read the world");
+    let cap = money::price_cap(first_year(&w));
+    for t in 0..w.nfl.len() {
+        let picks = deals::picks_of(&w, t);
+        let first = deals::first_draft(&w);
+        let held: Vec<String> = (first..first + 3)
+            .map(|y| {
+                let mut r: Vec<u32> = picks.iter().filter(|p| p.year == y).map(|p| p.round).collect();
+                r.sort_unstable();
+                format!("{y}: {}", r.iter().map(u32::to_string).collect::<Vec<_>>().join(" "))
+            })
+            .collect();
+        println!(
+            "{:<22} {:<8} room {:>5.1}%  {}",
+            w.nfl[t].name,
+            mode(&w, t),
+            100.0 * deals::room_for(&w, t) / cap,
+            held.join("  ")
+        );
     }
 }
 
@@ -81,7 +92,8 @@ fn starters(a: &[String]) {
         println!("{name}: veterans' ladder {:?}", ladder.iter().take(40).map(|x| x.round() as i32).collect::<Vec<_>>());
         let mut rows: Vec<(f64, String)> = Vec::new();
         for t in 0..w.clubs.len() {
-            let mut men: Vec<usize> = w.clubs[t].roster.iter().copied().filter(|&i| w.people[i].player.position == pos).collect();
+            let mut men: Vec<usize> =
+                w.clubs[t].roster.iter().copied().filter(|&i| w.people[i].player.position == pos).collect();
             men.sort_by(|&x, &y| w.people[y].player.overall().same_cmp(&w.people[x].player.overall()));
             let room = 100.0 * deals::room_for(&w, t) / money::price_cap(year);
             for (k, &i) in men.iter().take(2).enumerate() {
@@ -93,7 +105,16 @@ fn starters(a: &[String]) {
                 });
                 rows.push((
                     p.player.overall(),
-                    format!("{:.1} seen {:.1} {} {} {} ({}, room {room:.1}%) no. {}: {deal}", p.player.overall(), cons, p.player.age, p.name, w.nfl[t].name, mode(&w, t), k + 1),
+                    format!(
+                        "{:.1} seen {:.1} {} {} {} ({}, room {room:.1}%) no. {}: {deal}",
+                        p.player.overall(),
+                        cons,
+                        p.player.age,
+                        p.name,
+                        w.nfl[t].name,
+                        mode(&w, t),
+                        k + 1
+                    ),
                 ));
             }
         }
@@ -117,7 +138,10 @@ fn ask(a: &[String]) {
         .map(|x| {
             let (y, r) = x.split_once('-').expect("year-round");
             let (y, r): (i32, u32) = (y.parse().unwrap(), r.parse().unwrap());
-            deals::picks_of(&w, them).into_iter().find(|p| p.year == y && p.round == r && p.orig == them).expect("their pick")
+            deals::picks_of(&w, them)
+                .into_iter()
+                .find(|p| p.year == y && p.round == r && p.orig == them)
+                .expect("their pick")
         })
         .collect();
     for t in [me, them] {
@@ -125,9 +149,13 @@ fn ask(a: &[String]) {
         let each: Vec<f64> = picks.iter().map(|p| deals::pick_points(&w, t, p)).collect();
         println!(
             "{} ({}, GM {} on the {} chart, trust {:.2}): {} {man:.0}; the picks {:.0} {each:.0?}",
-            w.nfl[t].name, mode(&w, t), w.clubs[t].office.gm.name,
-            if w.clubs[t].office.gm.classic_chart { "classic" } else { "flat" }, w.clubs[t].office.owner.trust,
-            w.people[i].name, each.iter().sum::<f64>()
+            w.nfl[t].name,
+            mode(&w, t),
+            w.clubs[t].office.gm.name,
+            if w.clubs[t].office.gm.classic_chart { "classic" } else { "flat" },
+            w.clubs[t].office.owner.trust,
+            w.people[i].name,
+            each.iter().sum::<f64>()
         );
     }
     let pos = w.people[i].player.position;
@@ -158,18 +186,23 @@ fn ask(a: &[String]) {
         })
         .collect();
     rows.sort_by(|x, y| y.0.same_cmp(&x.0));
-    println!("the league reads him {:.1}, his consensus is {:.1}", afm_engine::world::pro::price::why(&w, me, i).league, market::consensus(&w, i));
+    println!(
+        "the league reads him {:.1}, his consensus is {:.1}",
+        afm_engine::world::pro::price::why(&w, me, i).league,
+        market::consensus(&w, i)
+    );
     for r in rows {
         println!("{}", r.1);
     }
 }
 
 /// Pushes every club that offers for your men, the way a seat does: a rival
-/// offers more (when one does), then "more", three times each: `offer_check
-/// push <world> <your club> <men to shop, or a name> [out.txt]`. Prints each
-/// answer with its points on your chart and, at the end, how often a club
-/// that moved kept what it had on the table, how many picks it came with and
-/// how often the biggest pick of its last offer was gone.
+/// offers more (when one does), your own counter with its best pick on top of
+/// what it offers, then "more", twice: `offer_check push <world> <your club>
+/// <men to shop, or a name> [out.txt]`. Prints each answer with its points on
+/// your chart and, at the end, how often a club that moved kept what it had on
+/// the table, how many picks it came with and how often the biggest pick of
+/// its last offer was gone.
 fn push(a: &[String]) {
     let mut w = afm_engine::save::open_world(Path::new(&a[2])).expect("read the world");
     let me = w.nfl.iter().position(|t| t.name.contains(a[3].as_str())).expect("a club");
@@ -190,7 +223,9 @@ fn push(a: &[String]) {
     men.sort_by(|x, y| y.0.same_cmp(&x.0).then(x.1.cmp(&y.1)));
     let men: Vec<usize> = match a[4].parse::<usize>() {
         Ok(n) => men.into_iter().take(n).map(|x| x.1).collect(),
-        Err(_) => men.into_iter().map(|x| x.1).filter(|&i| a[4].split(',').any(|n| w.people[i].name.contains(n))).collect(),
+        Err(_) => {
+            men.into_iter().map(|x| x.1).filter(|&i| a[4].split(',').any(|n| w.people[i].name.contains(n))).collect()
+        }
     };
     #[derive(Default)]
     struct Count {
@@ -205,7 +240,7 @@ fn push(a: &[String]) {
         after: usize,
         small: usize,
     }
-    let mut by: [Count; 2] = Default::default();
+    let mut by: [Count; 3] = Default::default();
     for i in men {
         let (id, name) = (w.people[i].player.id, w.people[i].name.clone());
         if let Err(e) = finder::start(&mut w, id, true, finder::Ask::Best, vec![], 0.0, false) {
@@ -229,7 +264,10 @@ fn push(a: &[String]) {
         let offers = now(&w);
         println!(
             "\n{name}, {} {}, seen {:.1}, {} offers, worth {:.0} to you",
-            w.people[i].player.age, w.people[i].player.position.name(), market::consensus(&w, i), offers.len(),
+            w.people[i].player.age,
+            w.people[i].player.position.name(),
+            market::consensus(&w, i),
+            offers.len(),
             trades::player_price(&w, me, i)
         );
         let clubs: Vec<usize> = offers.iter().take(6).map(|x| x.0).collect();
@@ -241,22 +279,38 @@ fn push(a: &[String]) {
                 let best = now(&w).into_iter().find(|x| x.0 != c).map(|x| x.0);
                 let told = if k == 0 {
                     match best {
-                        Some(r) if finder::rival(&mut w, id, c, r, false).is_ok() => format!("the {} offer more", w.nfl[r].name),
+                        Some(r) if finder::rival(&mut w, id, c, r, false).is_ok() => {
+                            format!("the {} offer more", w.nfl[r].name)
+                        }
                         _ => continue,
                     }
+                } else if k == 1 {
+                    let pts = |p: &deals::Pick| deals::pick_points(&w, me, p);
+                    let rest = deals::picks_of(&w, c).into_iter().filter(|p| !was.picks.contains(p));
+                    let Some(best) = rest.max_by(|x, y| pts(x).same_cmp(&pts(y))) else { continue };
+                    let mut want = finder::Wanted::of(&was);
+                    want.picks.push(best);
+                    if finder::counter(&mut w, id, c, Some(&want)).is_err() {
+                        break;
+                    }
+                    format!("with {} too", deals::pick_words(&w, &best))
                 } else {
-                    if finder::counter(&mut w, id, c, vec![]).is_err() {
+                    if finder::counter(&mut w, id, c, None).is_err() {
                         break;
                     }
                     "more".to_string()
                 };
-                let n = &mut by[usize::from(k > 0)];
+                let n = &mut by[k.min(2)];
                 n.asked += 1;
                 let pts = |p: &deals::Pick| deals::pick_points(&w, me, p);
                 match find(&w) {
                     None => {
                         let gone = finder::shop(&w, id).unwrap().bids.iter().find(|b| b.club == c).unwrap();
-                        if gone.state == State::Dropped { n.dropped += 1 } else { n.ended += 1 }
+                        if gone.state == State::Dropped {
+                            n.dropped += 1
+                        } else {
+                            n.ended += 1
+                        }
                         println!("      {told}: {:?}", gone.state);
                         break;
                     }
@@ -280,11 +334,20 @@ fn push(a: &[String]) {
         }
         let _ = finder::close(&mut w, id);
     }
-    for (what, n) in ["a rival offers more", "more"].iter().zip(&by) {
+    for (what, n) in ["a rival offers more", "your own counter", "more"].iter().zip(&by) {
         let up = n.up.max(1) as f64;
         println!(
             "\n{what}: {} asked, {} moved up ({} to less on your chart, {} without the best pick of the last offer), {} held, {} ended, {} dropped out; picks {:.1} before, {:.1} after, {:.1} of them under a twentieth of the offer",
-            n.asked, n.up, n.less, n.lost, n.held, n.ended, n.dropped, n.before as f64 / up, n.after as f64 / up, n.small as f64 / up
+            n.asked,
+            n.up,
+            n.less,
+            n.lost,
+            n.held,
+            n.ended,
+            n.dropped,
+            n.before as f64 / up,
+            n.after as f64 / up,
+            n.small as f64 / up
         );
     }
 }

@@ -334,7 +334,8 @@ impl After<'_> {
     /// Whether picks worth `all` to the seller, `cost` to the buyer, do.
     fn holds(&self, cost: f64, all: impl Iterator<Item = f64> + Clone) -> bool {
         let as_good = |x: f64| all.clone().filter(|&v| v >= x - 1e-6).count();
-        cost >= self.over - 1e-6 && self.firm.iter().all(|&x| as_good(x) >= self.firm.iter().filter(|&&y| y >= x).count())
+        cost >= self.over - 1e-6
+            && self.firm.iter().all(|&x| as_good(x) >= self.firm.iter().filter(|&&y| y >= x).count())
     }
 }
 
@@ -399,8 +400,7 @@ fn few_after(
         let more = (picks.len() - 1) as f64 * ANOTHER;
         let bother = (picks.len() - 1 + usize::from(back.is_some())) as f64 * BOTHER / aim;
         let wish = picks.iter().filter(|&&k| after.named.contains(&mine[k].0)).count() as f64 * WISH;
-        let against =
-            (cost - aim).abs() / aim + more + bother + picks.iter().map(|&k| waits(k)).sum::<f64>() - wish;
+        let against = (cost - aim).abs() / aim + more + bother + picks.iter().map(|&k| waits(k)).sum::<f64>() - wish;
         if best.as_ref().is_none_or(|b| against < b.0) {
             *best = Some((against, picks.to_vec(), back, (cost, worth)));
         }

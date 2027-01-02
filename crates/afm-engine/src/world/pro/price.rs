@@ -371,7 +371,11 @@ fn adds(w: &World, t: usize, i: usize, read: f64, moves: Moves) -> impl Fn(usize
 fn his_deal(w: &World, i: usize, f: impl FnOnce(&Deal) -> f64) -> f64 {
     let Some(k) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()) else { return 0.0 };
     let pay = |y: i32| {
-        if y == w.year { k.to_come(y) } else { k.year(y).map_or(0.0, |x| x.base + x.roster_bonus + x.workout + x.per_game) }
+        if y == w.year {
+            k.to_come(y)
+        } else {
+            k.year(y).map_or(0.0, |x| x.base + x.roster_bonus + x.workout + x.per_game)
+        }
     };
     let owed = |y: i32| k.guaranteed_left(y, w.today);
     f(&Deal { last: k.last_year(), pay: &pay, owed: &owed })
@@ -483,10 +487,13 @@ pub fn why(w: &World, t: usize, i: usize) -> Why {
     let by = adds(w, t, i, read, Moves::default());
     let each: Vec<(f64, f64, f64)> = (0..SEASONS as usize).map(by).collect();
     let over = his_deal(w, i, |d| {
-        each.iter().enumerate().map(|(on, x)| {
-            let y = year + on as i32;
-            if y > d.last { 0.0 } else { ((d.pay)(y) / money::price_cap(y) - x.1 * x.2).max(0.0) }
-        }).sum::<f64>()
+        each.iter()
+            .enumerate()
+            .map(|(on, x)| {
+                let y = year + on as i32;
+                if y > d.last { 0.0 } else { ((d.pay)(y) / money::price_cap(y) - x.1 * x.2).max(0.0) }
+            })
+            .sum::<f64>()
     });
     Why {
         read,

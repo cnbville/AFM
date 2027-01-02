@@ -861,8 +861,7 @@ pub(crate) fn read_of(w: &World, t: usize, i: usize, word: f64, cons: f64) -> f6
 pub(crate) fn fit_of(w: &World, t: usize, i: usize) -> f64 {
     let p = &w.people[i].player;
     let fits = super::super::systems::fits(p, p.position, &w.system_norms);
-    2.0 * w.clubs[t].office.power.fit_weight()
-        * super::super::systems::fit_to(&fits, p.position, &w.clubs[t].installed)
+    2.0 * w.clubs[t].office.power.fit_weight() * super::super::systems::fit_to(&fits, p.position, &w.clubs[t].installed)
 }
 
 /// What club `t` would be left with at his position without its own man `i`:
