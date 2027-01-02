@@ -1,4 +1,5 @@
 name: Trade offers (temporary)
+# Run 2: joined with the draft picks branch (PR 1834).
 on:
   push:
     branches: [claude/project-thread-n3fqqb]
