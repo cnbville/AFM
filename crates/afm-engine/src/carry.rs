@@ -30,7 +30,7 @@ const REACH: f64 = 20.0;
 /// How much of his lead over his body in all his skills counts as his own:
 /// at 1 a man's body would never cost him anything, at 0 it would cost every
 /// star who outworked his.
-const OWN: f64 = 0.7;
+const OWN: f64 = 0.75;
 
 /// How much of a boy's way to what carries his Physicality he has behind him
 /// at his start: a strong boy has been the one who hits since he first
