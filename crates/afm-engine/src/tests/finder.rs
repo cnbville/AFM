@@ -730,3 +730,77 @@ fn a_man_others_want_costs_what_they_would_pay() {
     }
     assert!(refused > 0, "{dearer} of {men} dearer to the others, none asked for");
 }
+
+/// What `counter` did to one club's offer, starting from the shop as it was.
+fn countered(w: &mut World, club: usize, want: &finder::Wanted) -> finder::Bid {
+    finder::counter(w, club, Some(want)).unwrap();
+    bid(w, club)
+}
+
+#[test]
+fn a_counter_for_less_keeps_their_offer_open_and_it_can_be_taken_back() {
+    let mut w = world();
+    let (_, club) = shopped(&mut w);
+    // Two picks or more in the offer, so one can come off it.
+    let mut offer = bid(&w, club).package.unwrap();
+    if offer.picks.len() < 2 {
+        let more = deals::picks_of(&w, club).into_iter().find(|p| !offer.picks.contains(p)).unwrap();
+        offer.picks.push(more);
+        offer.worth += deals::pick_points(&w, mine(&w), &more);
+        w.front_office.trades.shop.as_mut().unwrap().bids.iter_mut().find(|b| b.club == club).unwrap().package =
+            Some(offer.clone());
+    }
+    let before = bid(&w, club);
+    // Ticked as it is: nothing changes, and it asks for more.
+    let same = finder::draft(&w, club, &finder::Wanted::of(&offer)).unwrap();
+    assert!(!same.less && same.package == offer);
+    // One pick alone is less than they offered: yes, and theirs stays open.
+    let mut less = finder::Wanted::of(&offer);
+    less.picks = offer.picks[1..].to_vec();
+    let d = finder::draft(&w, club, &less).unwrap();
+    assert!(d.less && d.extra <= 0.0 && d.package.worth < offer.worth, "{d:?}");
+    let low = countered(&mut w, club, &less);
+    assert_eq!(low.state, finder::State::Offer);
+    assert_eq!(low.package.as_ref().unwrap().picks, less.picks);
+    assert_eq!(low.earlier.as_ref(), Some(&offer));
+    assert_eq!(low.bid, before.bid);
+    // Ask for it again: it's theirs to give, and it comes back as it was.
+    let back = countered(&mut w, club, &finder::Wanted::of(&offer));
+    assert_eq!(back.state, finder::State::Offer);
+    assert_eq!(back.package.as_ref(), Some(&offer));
+    assert!(back.earlier.is_none());
+    // Nothing ticked is no counter.
+    assert!(finder::counter(&mut w, club, Some(&finder::Wanted::default())).is_err());
+}
+
+#[test]
+fn an_offer_an_older_counter_replaced_comes_back_on_load() {
+    let mut w = world();
+    let (_, club) = shopped(&mut w);
+    let offer = bid(&w, club).package.unwrap();
+    // As an older build left it: their offer cut to one late pick at that
+    // price, with their yes in the log.
+    let late = deals::picks_of(&w, club).into_iter().max_by_key(|p| (p.round, p.year, p.orig)).unwrap();
+    let mine_points = deals::pick_points(&w, mine(&w), &late);
+    let s = w.front_office.trades.shop.as_mut().unwrap();
+    let b = s.bids.iter_mut().find(|b| b.club == club).unwrap();
+    let mut cut = bargain::Package { picks: vec![late], ..Default::default() };
+    cut.worth = mine_points;
+    assert!(cut.worth < offer.worth);
+    b.package = Some(cut.clone());
+    b.bid *= 0.1;
+    s.log.push(finder::Line {
+        date: w.today,
+        club: Some(club),
+        text: "\"We can do that: a pick.\"".into(),
+        you: false,
+    });
+    finder::after_load(&mut w);
+    let got = bid(&w, club);
+    assert_eq!(got.package.as_ref(), Some(&cut));
+    let first = got.earlier.expect("their opening offer is open again");
+    assert!(first.worth >= offer.worth - 1.0, "{} vs {}", first.worth, offer.worth);
+    // Twice changes nothing.
+    finder::after_load(&mut w);
+    assert_eq!(bid(&w, club).earlier, Some(first));
+}

@@ -439,10 +439,14 @@ function foTray(x, tr, other, givePts, getPts, stop, giveP, getP) {
   // A trade that waits can go over your cap: you have until then to make room.
   const over = x.later && !stop && !empty ? foBooksLast?.[0]?.over : 0;
   const canCond = tr.givePicks.some(foCondPick) && getP.length;
+  // Their call for a man you're giving is still open: what it offered, beside what you ask.
+  const call = (x.calls || []).find((c) => !c.answered && c.team.ref.id === tr.team && c.player && tr.give.includes(c.player.id));
+  const offered = call ? call.picks.reduce((a, p) => a + p.points, 0) : 0;
+  const called = !call ? "" : Math.round(getPts) < offered ? `<span class="fo-tstop warn">Less than their call offered (${offered} pts)</span>` : `<span class="muted">Their call offered ${offered} pts</span>`;
   const dis = (w) => (w ? ` disabled title="${esc(w)}"` : "");
   return `<div class="panel fo-ttray"><div class="fo-tbal"><span class="st-label">Your chart</span><b>${Math.round(givePts)} given</b><span aria-hidden="true">⇄</span><b>${Math.round(getPts)} received</b></div>
     <button class="fo-tquiet fo-tsep" data-act="fo" data-fo="tbooks">Cap breakdown</button>
-    ${stop ? `<span class="fo-tstop">${esc(stop)}</span>` : ""}${over ? `<span class="fo-tstop warn">${foM(over)} over your ${foBooksLast[0].counts} cap. Make room by ${esc(x.later.short)}.</span>` : ""}<span class="fo-tfill"></span>
+    ${called}${stop ? `<span class="fo-tstop">${esc(stop)}</span>` : ""}${over ? `<span class="fo-tstop warn">${foM(over)} over your ${foBooksLast[0].counts} cap. Make room by ${esc(x.later.short)}.</span>` : ""}<span class="fo-tfill"></span>
     ${tr.cond ? "" : `<button class="fo-tquiet" data-act="fo" data-fo="tcond"${dis(canCond ? "" : "Give a pick after round one in a later draft, and get a player first.")}>+ Set condition</button>`}
     <button class="fo-tquiet" data-act="fo" data-fo="tclear">Clear</button>
     ${other ? aiCallBtn(other, "Call their GM", tr.get.length ? { id: tr.get[0] } : {}) : ""}

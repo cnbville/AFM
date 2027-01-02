@@ -449,6 +449,7 @@ pub(crate) fn parting_price(w: &World, club: usize, to: usize, i: usize) -> f64 
 }
 
 /// `parting_price` on the club's own chart.
+#[cfg(test)]
 pub(crate) fn parting(w: &World, club: usize, to: usize, i: usize) -> f64 {
     read_by(w, club, parting_price(w, club, to, i))
 }
