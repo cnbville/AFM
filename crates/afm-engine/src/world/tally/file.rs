@@ -40,6 +40,16 @@ pub struct Frame {
     pub bytes: Blob,
 }
 
+impl Frame {
+    /// Packs a sealed frame's raw records.
+    fn squeeze(&mut self, level: i32) {
+        self.bytes.0 = zstd::bulk::compress(&self.bytes.0, level).unwrap_or_default();
+        // The compressor hands back room for the worst case, about as much
+        // as the records took unpacked.
+        self.bytes.0.shrink_to_fit();
+    }
+}
+
 /// Bytes written as one MessagePack binary (not an array of numbers).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Blob(pub Vec<u8>);
@@ -122,7 +132,12 @@ impl serde::Serialize for Frames {
             self
         } else {
             let mut c = self.clone();
-            c.pack();
+            // One by one, never on rayon: an autosave writes from a copy of
+            // the game, where rayon's threads are gone and waiting for them
+            // never ends (`crew.rs`).
+            let level = c.level();
+            c.waiting.iter_mut().for_each(|f| f.squeeze(level));
+            c.frames.append(&mut c.waiting);
             packed = c;
             &packed
         };
@@ -168,14 +183,13 @@ impl Frames {
     /// Packs the sealed frames still waiting, on all cores.
     fn pack(&mut self) {
         use rayon::prelude::*;
-        let level = if self.level == 0 { LEVEL_OPEN } else { self.level };
-        self.waiting.par_iter_mut().for_each(|f| {
-            f.bytes.0 = zstd::bulk::compress(&f.bytes.0, level).unwrap_or_default();
-            // The compressor hands back room for the worst case, about as
-            // much as the records took unpacked.
-            f.bytes.0.shrink_to_fit();
-        });
+        let level = self.level();
+        self.waiting.par_iter_mut().for_each(|f| f.squeeze(level));
         self.frames.append(&mut self.waiting);
+    }
+
+    fn level(&self) -> i32 {
+        if self.level == 0 { LEVEL_OPEN } else { self.level }
     }
 
     pub fn records(&self) -> u64 {
