@@ -173,7 +173,8 @@ fn firing_back_costs_by_your_record_and_his_hand() {
             losses,
             conference_title: false,
             national_title: false,
-            coach: None,
+            // Your season: another man's record backs nothing of yours.
+            coach: w.career.as_ref().map(|c| c.coach),
             strength: 0.0,
             totals: Default::default(),
             conference_won: None,
