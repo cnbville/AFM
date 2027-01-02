@@ -40,8 +40,8 @@ mod keep;
 #[cfg(test)]
 mod save_tests;
 
+pub use keep::{Staged, again, drop_staged, on_autosave, on_delete, on_load_as, on_open, on_rename, place, stage};
 pub(crate) use keep::{copy_dir, dir, folder_for};
-pub use keep::{drop_staged, on_autosave, on_delete, on_load_as, on_open, on_rename, place, stage};
 
 /// Bumped when the drawn heads change, so saved pictures are drawn again.
 pub const RENDER_VERSION: u32 = 3;

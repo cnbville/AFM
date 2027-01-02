@@ -1087,7 +1087,13 @@ pub(crate) fn open(w: &mut World, s: &mut Scene, team: Team) {
     let calls = meeting_calls(w);
     let on = calls.iter().filter(|c| c.mv == Move::MoveOn).count();
     let over = calls.iter().filter(|c| c.mv == Move::Over).count();
-    s.who.push(Who::Group("Your coordinators and position coaches".into()));
+    s.who.push(Who::Group(
+        match team {
+            Team::Nfl(_) => "Your general manager, your coordinators and position coaches",
+            _ => "Your coordinators and position coaches",
+        }
+        .into(),
+    ));
     let clock = clock_words(w, clock(w, team));
     s.narrate(format!(
         "Your coaches go through the roster spot by spot, each with his own men. {clock} {}",

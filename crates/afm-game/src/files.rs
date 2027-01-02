@@ -143,13 +143,44 @@ pub fn write_world(w: &World, path: &Path) -> std::io::Result<()> {
     write_world_with(w, path, crate::cards::card(w))
 }
 
-/// `write_world` with the file's card already made: the autosave's copy of
-/// the game makes nothing itself (`autosave::start`).
+/// `write_world` with the file's card already made.
 pub fn write_world_with(w: &World, path: &Path, card: Value) -> std::io::Result<()> {
-    let written = now_utc();
-    // Written to a temporary file first, so a failed save never breaks the old one.
+    in_place(path, |tmp| afm_engine::save::write_world(w, tmp, env!("CARGO_PKG_VERSION"), &now_utc(), Some(card)))
+}
+
+/// `write_world_with` from a copy of the game (`autosave::fork_writer`),
+/// which makes nothing itself and so gets the card made. `people_done` is
+/// called once the people are no longer shared with the game
+/// (`afm_engine::save::write_world_from_copy`).
+///
+/// # Safety
+/// As there: the copy reads no world after this and leaves without freeing one.
+#[cfg(unix)]
+pub unsafe fn write_world_from_copy(
+    w: &World,
+    path: &Path,
+    card: Value,
+    people_done: &(dyn Fn() + Sync),
+) -> std::io::Result<()> {
+    let version = env!("CARGO_PKG_VERSION");
+    // SAFETY: the caller's promise.
+    in_place(path, |tmp| unsafe {
+        afm_engine::save::write_world_from_copy(w, tmp, version, &now_utc(), Some(card), people_done)
+    })
+}
+
+/// A file written beside its place first and moved there once it is whole
+/// and on the disk, so neither a failed save nor a Mac that goes down during
+/// one breaks the old file.
+fn in_place(path: &Path, write: impl FnOnce(&Path) -> std::io::Result<()>) -> std::io::Result<()> {
+    use std::io::ErrorKind as K;
     let tmp = path.with_extension("partial");
-    afm_engine::save::write_world(w, &tmp, env!("CARGO_PKG_VERSION"), &written, Some(card))?;
+    write(&tmp)?;
+    match std::fs::File::options().write(true).open(&tmp)?.sync_all() {
+        // A disk that can't be asked (some network drives) is left to itself.
+        Err(e) if !matches!(e.kind(), K::InvalidInput | K::Unsupported) => return Err(e),
+        _ => {}
+    }
     std::fs::rename(&tmp, path)
 }
 

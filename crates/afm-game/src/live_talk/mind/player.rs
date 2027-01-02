@@ -180,7 +180,7 @@ pub fn picture(w: &World, id: u32, opening: &[String]) -> Picture {
         sit.push(format!("How this conversation began:\n{}", opening.join("\n")));
     }
     // His life: what the world keeps about it, and what you two told each
-    // other before. Deeper things are his to keep.
+    // other before. Deeper things he tells when you ask.
     let mut life = Vec::new();
     let bits = home::bits(w, him);
     // The world's lines about him are in the third person.
@@ -191,7 +191,7 @@ pub fn picture(w: &World, id: u32, opening: &[String]) -> Picture {
     for b in bits {
         match b.layer {
             Layer::Surface => life.push(b.words),
-            _ => life.push(format!("{} (private: yours to tell or not)", sentence(&b.words).trim_end_matches('.'))),
+            _ => life.push(format!("{} (private: you tell him if he asks)", sentence(&b.words).trim_end_matches('.'))),
         }
     }
     for (yours, x) in talk::store::shared(w, him) {
@@ -238,11 +238,18 @@ pub fn picture(w: &World, id: u32, opening: &[String]) -> Picture {
     Picture {
         who: joined(&who_lines),
         situation: joined(&sit),
+        knows: knows(w, him),
         life: life.join("\n"),
         between: joined(&btw),
         rules,
         money: String::new(),
     }
+}
+
+/// Everything he knows a question could be about, for his picture.
+pub(super) fn knows(w: &World, him: Them) -> String {
+    let parts = crate::live_talk::persona::talk::parts();
+    afm_engine::world::folk::persona::brief::of(w, parts.knows, None, him).join("\n")
 }
 
 /// The rules he lives under, as a college player knows them.

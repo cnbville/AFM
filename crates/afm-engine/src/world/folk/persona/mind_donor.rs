@@ -106,7 +106,7 @@ pub fn collective_open(w: &World) -> bool {
 /// His means, for the checks and his picture.
 pub fn means(w: &World, donor: u32, p: usize) -> Means {
     let left = book::left(w, donor, p as u32);
-    let mut known = vec![left, round_money(left)];
+    let mut known = vec![left, round_money(left), round_money(a_year(left))];
     known.extend(book::of(w, donor, p as u32).iter().map(|g| g.part.amount));
     known.extend(book::of(w, donor, p as u32).iter().map(|g| g.part.total()));
     known.extend(w.capital.pledges.iter().filter(|x| x.donor == donor && x.program == p as u32).map(|x| x.total));
@@ -125,6 +125,12 @@ pub fn means(w: &World, donor: u32, p: usize) -> Means {
         by: book::signing_by(w),
         known,
     }
+}
+
+/// What he could give in one of the five years his means run over: his
+/// answer when you ask how much he has for you this year.
+pub fn a_year(left: f64) -> f64 {
+    left / 5.0
 }
 
 /// A figure as his picture says it: two figures that count, so "about

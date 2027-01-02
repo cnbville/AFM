@@ -130,11 +130,10 @@ pub fn speaking(
     };
     let mut vc = cards::voice(w, s, room, parts, &t2, line, keys);
     trim(w, room, c, &mut vc);
-    // His turn reads nothing of his own: no stance, tell or lie of his.
+    // His turn reads nothing of his own: no stance or tell of his.
     vc.stance.clear();
     vc.tell.clear();
-    vc.lie.clear();
-    vc.holding_back = false;
+    vc.question = false;
     vc.landed.clear();
     vc.felt.clear();
     (vc, t2, crowd::staff_words(w, c, b))

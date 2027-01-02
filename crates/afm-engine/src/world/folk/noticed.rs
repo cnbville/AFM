@@ -164,7 +164,7 @@ pub fn yours(w: &World, i: usize) -> Vec<String> {
         return out;
     }
     if !whys.is_empty() {
-        out.push(format!("What has been behind it: {} (private: yours to tell or not)", whys.join("; ")));
+        out.push(format!("What has been behind it: {} (private: you tell him if he asks)", whys.join("; ")));
     }
     out.push(
         "These things happened and the coach knows about them: asked about one, you never deny it or say you were there. You may own it, play it down, give your reason, or say you'd rather not get into why"

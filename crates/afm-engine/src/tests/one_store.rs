@@ -5,13 +5,17 @@
 
 use crate::tests::legacy::{seat, you};
 use crate::world::coach::{Coach, Group, Ratings};
-use crate::world::folk::persona::talk::feel;
 use crate::world::folk::talks;
 use crate::world::seat::{Career, Me, You};
 use crate::world::ten::{Attr, archetype::Archetype, sizes::from_file};
 
 fn mine(w: &crate::world::World) -> usize {
     w.career.as_ref().unwrap().coach
+}
+
+/// Your Relationships on the scale every reader of a coach uses.
+fn relationships(w: &crate::world::World) -> f64 {
+    w.your_measured().unwrap().relationships
 }
 
 /// What you earn reaches what reads you: your read of people in a
@@ -22,13 +26,13 @@ fn what_you_earn_reaches_your_talks() {
     let c = mine(&w);
     let before = talks::sharpness(&w);
     // Twelve on the scale the talks read (`Coach::measured`).
-    assert_eq!(feel::your_relationships(&w), 17.0);
+    assert_eq!(relationships(&w), 17.0);
     w.coaches[c].ten_mut().unwrap().relationships += 4.0;
     assert!((talks::sharpness(&w) - before - 0.2).abs() < 1e-9, "four points are a fifth of the read");
-    assert_eq!(feel::your_relationships(&w), 21.0);
+    assert_eq!(relationships(&w), 21.0);
     // And what you lose: a decline is read the same day.
     w.coaches[c].ten_mut().unwrap().relationships = 6.0;
-    assert_eq!(feel::your_relationships(&w), 11.0);
+    assert_eq!(relationships(&w), 11.0);
     assert!((talks::sharpness(&w) - before + 0.3).abs() < 1e-9);
 }
 

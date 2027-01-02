@@ -815,6 +815,19 @@ The spec is `docs/design/delegation.md`. Cain, 2026-12-26: no daily limit on his
 7. A cap on errands a coach: "perphaps later for now no limit."
 8. The calm first month first: "Yes" (built 2026-12-31).
 
+## 68. Ask anyone anything and he tells you (thread "Get a straight answer from everyone", 2027-01-02)
+
+Cain, as the Lions' head coach with no pick in 2026, asked his scouts and his GM whom to trade and got "I don't know. I'm not going to guess.": "if I ask a player something, they just tell me. If I ask a coach something, they just tell me. If I ask someone something, they just tell me, because this is unbearable."
+
+1. Everyone in every live talk answers a direct question straight, with what he knows from the save, names, his own pick and the reason.
+2. It replaces every rule that let a man hold back, dodge, lie or charge you for asking on a direct question (the table below).
+3. Hidden ratings and potential stay hidden.
+4. Two things stay private (Cain, 2027-01-02, "Keep those two private"): the number a man would settle for while a deal with you is open, and the plans of someone who works against you (another club's GM on the draft, an agent's bluff).
+
+Claude's pick, proposed, not confirmed: in front of a room of players nobody says what the staff thinks of a man.
+
+How it works: `docs/reference/how-it-works/live-talks.md`, "Ask anyone anything and he tells you".
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
@@ -858,6 +871,11 @@ The spec is `docs/design/delegation.md`. Cain, 2026-12-26: no daily limit on his
 | Playtest bug 15, item 9: a good Power 4 starter has no reason of his own to leave (2026-11-13) | Section 57: he goes for real money or a bigger stage when his makeup inclines him so; being good alone still gives no push | 2026-12-22 |
 | Decided, not yet built: 13 positions, 25 attributes in code | About 20 positions and 35-40 attributes (decided 2026-10-10) | open |
 | A man you always walk past loses a little trust (coach's day, 2026-12-06) | Section 67, item 5: not when his position coach looks after him | 2027-01-01 |
+| Live talks v3, four ways he tells it: straight, partly, a dodge or a lie, by trust and stake (2026-11-15) | Section 68: he tells you all of it | 2027-01-02 |
+| Personal talk: too deep too soon costs trust, and asking again reads as not listening (2026-11-17) | Section 68: what you ask he tells, and tells again | 2027-01-02 |
+| Talk direction item 3: pushing past a stronger man's lead costs trust, a question included (2026-12-11) | Section 68: never on a question; a demand still does | 2027-01-02 |
+| References: his agenda talks a man up or down (2026-11-17) | Section 68: what he really thinks, only his eye can miss | 2027-01-02 |
+| Live talks v3, N7 finding 2: asking again wears his patience, faster or slower by your Relationships (2026-11-15) | Section 68: asking wears nothing | 2027-01-02 |
 
 [T00]: transcripts/00-project-chat.md
 [T01]: transcripts/01-map-afm-repo-toward-the-football-sim-goal.md

@@ -126,6 +126,8 @@ pub struct Staged {
     from: Option<PathBuf>,
     /// The save written over was another world's: its pictures go.
     clear: bool,
+    /// What is there now is this world's: its pictures join.
+    keep: bool,
 }
 
 /// Before a save to `to`: the open career's pictures copied for it, in full
@@ -133,26 +135,41 @@ pub struct Staged {
 /// `place` once the save is written, `drop_staged` if it can't be.
 pub fn stage(g: &Game, to: &Path) -> Result<Staged, String> {
     let (src, dest) = (dir(g), folder_for(to));
-    let mut s = Staged { dest, ready: None, from: None, clear: false };
+    let mut s = Staged { dest, ready: None, from: None, clear: false, keep: false };
     if same(&src, &s.dest) {
         return Ok(s);
     }
     // What is there now: the save written over, or what its autosave needs.
     let there = if to.exists() { to.to_path_buf() } else { autosave_of(to) };
-    let keep = s.dest.exists() && g.world.as_ref().is_some_and(|w| in_world(&there, world_key(w)));
+    s.keep = s.dest.exists() && g.world.as_ref().is_some_and(|w| in_world(&there, world_key(w)));
+    fill(g, &mut s, src).map_err(|e| format!("Your photos and logos couldn't be copied, so nothing was saved: {e}"))?;
+    Ok(s)
+}
+
+/// The career's pictures as they stand, copied beside their place.
+fn fill(g: &Game, s: &mut Staged, src: PathBuf) -> Result<(), String> {
     if !src.exists() {
-        s.clear = !keep;
-        return Ok(s);
+        s.clear = !s.keep;
+        return Ok(());
     }
     let tmp = partial(&s.dest);
-    let made = copy_fresh(&src, &tmp, true).and_then(|_| if keep { merge(&tmp, &s.dest, false) } else { Ok(()) });
+    let made = copy_fresh(&src, &tmp, true).and_then(|_| if s.keep { merge(&tmp, &s.dest, false) } else { Ok(()) });
     if let Err(e) = made {
         let _ = std::fs::remove_dir_all(&tmp);
-        return Err(format!("Your photos and logos couldn't be copied, so nothing was saved: {e}"));
+        return Err(e);
     }
-    s.ready = Some(tmp);
+    (s.ready, s.clear) = (Some(tmp), false);
     s.from = g.save_path.is_none().then_some(src);
-    Ok(s)
+    Ok(())
+}
+
+/// A save written beside the game is there: pictures changed while it was
+/// written are in its copy too.
+pub fn again(g: &Game, s: &mut Staged) {
+    let src = dir(g);
+    if !same(&src, &s.dest) {
+        told(fill(g, s, src));
+    }
 }
 
 /// The save is written: its pictures take their place.

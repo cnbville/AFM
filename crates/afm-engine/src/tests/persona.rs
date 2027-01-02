@@ -7,7 +7,7 @@ use crate::world::folk::claims::{Live, Stated};
 use crate::world::folk::persona::Them;
 use crate::world::folk::persona::ear::{Act, ActKind, Hit, How, Item, Reading, Resolving, Turn};
 use crate::world::folk::persona::fake::Fake;
-use crate::world::folk::persona::knows::{Answer, Knows, TellParts, Tells, Told, Topic};
+use crate::world::folk::persona::knows::{Knows, Topic};
 use crate::world::folk::persona::memory::{Colour, HisLie, Line, Memory, Saved, Unseen};
 use crate::world::folk::persona::room::{Channel, Place, Present, Room, Seat};
 use crate::world::folk::persona::terms::{Offer, Request, Valuing, Weighed};
@@ -73,14 +73,8 @@ fn memory_round_trips_in_live() {
 fn every_trait_has_a_fake() {
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
     let him = Them::Player(1);
-    let f = Fake {
-        told: Told { answer: Answer::Partly, released: vec!["he's fine".into()], ..Default::default() },
-        willing: Willing::Yes,
-        weighed: Weighed::Lowball,
-        ..Default::default()
-    };
+    let f = Fake { willing: Willing::Yes, weighed: Weighed::Lowball, ..Default::default() };
     assert!(f.knows(&w, him, Topic::Mood, None).is_empty());
-    assert_eq!(f.tell(&w, him, &[], &TellParts::default()).answer, Answer::Partly);
     assert_eq!(f.kind(&w, him), Kind::Player);
     assert!(f.wants(&w, him).is_empty());
     assert_eq!(f.willing(&w, him, &Request::KeepQuiet), Willing::Yes);

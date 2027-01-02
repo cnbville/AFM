@@ -651,10 +651,8 @@ pub fn asked_on(w: &World, c: usize, src: Source, label: &str) -> Option<Date> {
 
 /// Ask someone who knows him for an honest read (C43), for a favour he
 /// can call in later. He reads the man as a reference does on a call
-/// (`refs::agenda`, `refs::read`): through his own eye, straighter the
-/// warmer you are with him and the more honest he is, leaned by his
-/// agenda (a head coach or athletic director who means to keep his man
-/// undersells him; an old friend of his talks him up). His words say his
+/// (`refs::eye`, `refs::read`): through his own eye, and he tells you
+/// straight what he thinks. His words say his
 /// take on the man, the best and the worst he has seen of him and where
 /// he's headed (`refs::honest_words`). One read a person a year: asked
 /// again sooner, he has nothing new to tell you and it costs nothing.
@@ -671,7 +669,7 @@ pub fn ask_for_read(w: &mut World, c: usize, src: Source) -> Result<String, Stri
             pro.he_cap()
         ));
     }
-    let (straight, lean, _) = refs::agenda(w, him, c).ok_or("He can't speak to that coach.")?;
+    refs::eye(w, him, c).ok_or("He can't speak to that coach.")?;
     if !talks::spend(w, 0.5) {
         return Err("Your week is full.".into());
     }
@@ -680,8 +678,8 @@ pub fn ask_for_read(w: &mut World, c: usize, src: Source) -> Result<String, Stri
     look_mut(w, c).asked.push(Asked {
         who: label.clone(),
         date: today,
-        straight,
-        lean,
+        straight: 1.0,
+        lean: 0.0,
         words: words.clone(),
         facet: None,
         src: src.code(),

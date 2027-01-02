@@ -50,8 +50,7 @@ pub struct Bit {
 /// A personal answer: what he says, what's new, and how the question went.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Said {
-    /// What the game decided he says: he told you already, nothing is new,
-    /// he goes short.
+    /// What the game decided he says: he told you already, nothing is new.
     pub released: Vec<String>,
     /// What he could tell you for the first time, by key, with their words:
     /// his to pick from (talk direction lane TD5, item 9), what the question
@@ -59,8 +58,6 @@ pub struct Said {
     pub new: Vec<(u16, String)>,
     /// About how many of them he'd tell at once (`how_many`).
     pub most: usize,
-    /// The question asked again what he already told you.
-    pub again: bool,
 }
 
 /// Openness at or above which he goes one layer deeper before he trusts
@@ -976,16 +973,12 @@ pub const AGAIN_DAYS: i32 = 14;
 
 /// What a question asks, and what he has told you: `told` all he has told
 /// you before, `recent` what he told you in the last `AGAIN_DAYS` or this
-/// talk, `asked` a general question about his life already asked in this
-/// talk, `same` in the same words as a line you said before, `closed` he
-/// went short earlier in this talk.
+/// talk, `trouble` whether you ask what is wrong at home.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Asked<'a> {
     pub told: &'a [u16],
     pub recent: &'a [u16],
-    pub asked: bool,
-    pub same: bool,
-    pub closed: bool,
+    pub trouble: bool,
     /// How far a feeling from earlier in the talk opens (+) or closes (-)
     /// him: his openness times 1 plus this (talk direction lane TD4,
     /// `talk::feel::Felt::lift`).
@@ -993,29 +986,27 @@ pub struct Asked<'a> {
 }
 
 /// His answer to a question about his life away from football: what the
-/// question names first, then what he hasn't told you yet, never deeper
-/// than he goes with you (his troubles only when the question names them).
-/// He picks what he tells from them (talk direction lane TD5): about as
-/// many as his openness gives, one when he went short.
+/// question names, whatever it is and however often you ask (Cain
+/// 2027-01-02, `telling`), then what he hasn't told you yet, as deep as he
+/// goes with you without being asked. He picks what he tells from them
+/// (talk direction lane TD5): about as many as his openness gives.
 pub fn answer(w: &World, him: Them, question: &str, q: Asked) -> Said {
-    let (told, closed) = (q.told, q.closed);
+    let told = q.told;
     let all = bits(w, him);
     let open = (openness(w, him) * (1.0 + q.lift)).clamp(0.6, 1.4);
-    let deep = if closed { Layer::Surface } else { depth(w, him) };
-    let n = if closed { 1 } else { how_many(open) };
-    let named = asked_for(&all, question);
-    let fits = |b: &&Bit| b.layer <= deep && (b.layer < Layer::Troubles || named.iter().any(|x| x.key == b.key));
-    let named_ok: Vec<&Bit> = named.iter().copied().filter(fits).collect();
+    let deep = depth(w, him);
+    let n = how_many(open);
+    let named_ok = asked_for(&all, question);
+    let fits = |b: &&Bit| q.trouble || (b.layer <= deep && b.layer < Layer::Troubles);
     let mut out = Said::default();
-    // Asked again what he just told you: he says so. Asked after it weeks
-    // later, he tells you how it is, and nothing is new.
-    if !named_ok.is_empty() && named_ok.iter().all(|b| q.recent.contains(&b.key)) {
-        out.again = true;
-        out.released.push(format!("He already told you this: {}", named_ok[0].words));
-        return out;
-    }
-    if !named_ok.is_empty() && named_ok.iter().all(|b| told.contains(&b.key)) {
-        out.released.push(format!("As he told you before: {}", named_ok[0].words));
+    // Asked again what he told you: he tells you again.
+    if !named_ok.is_empty() && named_ok.iter().all(|b| q.recent.contains(&b.key) || told.contains(&b.key)) {
+        let how = if named_ok.iter().all(|b| q.recent.contains(&b.key)) {
+            "He tells you again"
+        } else {
+            "As he told you before"
+        };
+        out.released.extend(named_ok.iter().take(SHARE_MAX).map(|b| format!("{how}: {}", b.words)));
         return out;
     }
     let mut pick: Vec<&Bit> = named_ok.iter().copied().filter(|b| !told.contains(&b.key)).collect();
@@ -1025,17 +1016,13 @@ pub fn answer(w: &World, him: Them, question: &str, q: Asked) -> Said {
         // yourself"): what he hasn't told you, the surface first.
         let mut rest: Vec<&Bit> = all.iter().filter(fits).filter(|b| !told.contains(&b.key)).collect();
         rest.sort_by_key(|b| b.layer);
+        // Asked what is wrong, what is wrong comes first.
+        if q.trouble {
+            rest.reverse();
+        }
         pick.extend(rest);
     }
-    pick.truncate(if closed { 1 } else { SHARE_MAX });
-    // The same general question again in one talk, in the same words or
-    // with nothing left he'd tell you: you weren't listening. A new part of
-    // his life is never asking again (item 3).
-    if named.is_empty() && q.asked && (q.same || pick.is_empty()) {
-        out.again = true;
-        out.released.push("He already told you how things are at home".into());
-        return out;
-    }
+    pick.truncate(SHARE_MAX);
     if pick.is_empty() {
         // Nothing he hasn't told you, nothing named he'd say: home is as it
         // was.
@@ -1049,21 +1036,6 @@ pub fn answer(w: &World, him: Them, question: &str, q: Asked) -> Said {
     out.new = pick.into_iter().map(|b| (b.key, b.words.clone())).collect();
     out
 }
-
-/// A question about his troubles at home before he'd open up that far: he
-/// goes short, and it costs a little trust.
-pub fn too_deep(w: &World, him: Them) -> bool {
-    depth(w, him) == Layer::Surface
-}
-
-/// The trust asking about his troubles too soon costs (0.015 x (1.6 -
-/// openness)).
-pub fn too_deep_cost(w: &World, him: Them) -> f32 {
-    (0.015 * (1.6 - openness(w, him))) as f32
-}
-
-/// The trust asking again what he already told you costs.
-pub const ASKED_AGAIN: f32 = 0.01;
 
 /// Whether this is the first time you and he sit down: no one-on-one with
 /// you before and no bond past "just met". A player meeting a new coach

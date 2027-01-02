@@ -26,16 +26,6 @@ pub const WEAR: f32 = 0.05;
 pub const NOWHERE: f32 = 0.07;
 /// Asking again after a no (section 11). Proposed, not confirmed.
 pub const ASKED_AGAIN: f32 = 0.15;
-/// How fast a line that went nowhere on a question he dodged or you'd
-/// already asked wears him, against N1's rate, with your Relationships at
-/// the top of the scale (20). Cain 2026-11-15: "we'll review the numbers
-/// later": proposed, not confirmed.
-pub const REPEAT_TOP: f32 = 0.5;
-/// The same with your Relationships at the bottom (1). Proposed, not
-/// confirmed.
-pub const REPEAT_BOTTOM: f32 = 2.0;
-/// Where your Relationships changes nothing: the middle of 1-20.
-pub const REPEAT_MID: f32 = 10.5;
 
 /// Whether a line got anywhere (section 14: "grinding costs time and
 /// trust").
@@ -45,28 +35,6 @@ pub enum Progress {
     Landed,
     /// Nothing moved.
     Nowhere,
-    /// Nothing moved, and the line was a question he dodged or you'd
-    /// already asked: it wears him by your Relationships (`repeat_wear`).
-    Grind,
-}
-
-/// How much faster than N1's rate a grinding line wears him, by your own
-/// Relationships (1-20): `REPEAT_BOTTOM` at 1, 1 at `REPEAT_MID`,
-/// `REPEAT_TOP` at 20, even steps on a log scale between. A coach who's good
-/// with people can ask twice without annoying him.
-pub fn repeat_wear(relationships: f32) -> f32 {
-    let r = relationships.clamp(1.0, 25.0);
-    if r >= REPEAT_MID {
-        REPEAT_TOP.same_powf((r - REPEAT_MID) / (20.0 - REPEAT_MID))
-    } else {
-        REPEAT_BOTTOM.same_powf((REPEAT_MID - r) / (REPEAT_MID - 1.0))
-    }
-}
-
-/// Your Relationships rating (1-20): your coach's in the world, 10 with no
-/// career.
-pub fn your_relationships(w: &World) -> f32 {
-    w.your_measured().map_or(10.0, |a| a.relationships) as f32
 }
 
 /// How a talk heats him up and wears him down (lane N1's to size).
@@ -90,8 +58,8 @@ pub trait Feeling: Sync {
 
 /// Heat and patience on lane N1's sizes: what stirs him by his temper, ego
 /// and professionalism, cooling by the minute; patience wearing while the
-/// talk goes nowhere (faster or slower on a grind, by your Relationships)
-/// and with each time you ask again after a no.
+/// talk goes nowhere and with each time you ask for the same thing after a
+/// no. A question never wears it.
 pub struct Sized;
 
 /// What each hit on him stirs (N1's `Stir`).
@@ -131,11 +99,7 @@ impl Feeling for Sized {
 
     fn patience(&self, w: &World, him: Them, open: &Open, t: &Turn, progress: Progress) -> Patience {
         let m = makeup::makeup(w, him);
-        let minutes = match progress {
-            Progress::Grind => t.minutes * repeat_wear(your_relationships(w)),
-            _ => t.minutes,
-        };
-        let mut p = n1::wear(&m, open.patience, minutes, progress == Progress::Landed);
+        let mut p = n1::wear(&m, open.patience, t.minutes, progress == Progress::Landed);
         let again = t.asked.iter().filter(|(r, wl, _)| *wl == Willing::No && open.refused_before(r)).count();
         if again > 0 {
             p = n1::asked_again(&m, p, again.min(255) as u8);
@@ -192,7 +156,6 @@ impl Feeling for Plain {
             + match progress {
                 Progress::Landed => 0.0,
                 Progress::Nowhere => NOWHERE,
-                Progress::Grind => NOWHERE * repeat_wear(your_relationships(w)),
             };
         // Asking again after a no was charged where the request was read.
         let again = (open.patience.0 - t.patience.0).max(0.0);

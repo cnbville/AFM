@@ -1092,9 +1092,9 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
             say.could.iter().filter(|x| x.who == me).map(|x| about_them(said, &x.words)).collect()
         },
         could_most: say.most,
-        // His staff's books on the men the line named (NIL item 3): only to
-        // the man who answers, never in front of a room of players.
-        on_hand: if group || me != him { Vec::new() } else { say.on_hand.clone() },
+        // What he has on the men the line named, never in front of a room
+        // of players.
+        on_hand: if group && claims::check::roster::room_of_yours(s) { Vec::new() } else { say.on_hand.clone() },
         club_picks: picks.lines,
         on_picks: say.on_picks,
         pro_club: pro_club(w),
@@ -1102,8 +1102,12 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         heard,
         stance: say.stance.map(|x| x.key().replace('_', " ")).unwrap_or_default(),
         tell: say.tell,
-        holding_back: say.holding_back,
-        lie: say.lie.unwrap_or_default(),
+        question: say.question,
+        brief: if group && claims::check::roster::room_of_yours(s) {
+            afm_engine::world::folk::persona::brief::in_front_of_players(w)
+        } else {
+            afm_engine::world::folk::persona::brief::of(w, parts.knows, Some(s), me)
+        },
         asks,
         asked_by: if me == him { String::new() } else { person(w, me) },
         asked_before,
@@ -1477,7 +1481,23 @@ impl VoiceCard {
             );
         }
         let names: Vec<String> = self.may_name.iter().map(|t| t.text.clone()).collect();
-        put_line(&mut out, "The only people and teams you may name", &names.join("; "));
+        put_line(
+            &mut out,
+            "The people and teams of this talk (name these and anyone else on your card, nobody who isn't on it)",
+            &names.join("; "),
+        );
+        if !self.brief.is_empty() {
+            out.push_str(
+                "What you know (true today, and you know all of it already; what a man in your place knows and thinks. Whatever the coach asks, the answer is here or in the rest of your card, and so are your own picks, by name with the reason. Take what answers the question, never read it out as a list, and add no number that isn't here. In a part headed with a man's name or as your own business, \"he\" is that man):\n",
+            );
+            for x in &self.brief {
+                if x.starts_with('[') {
+                    out.push_str(&format!("{x}\n"));
+                } else {
+                    out.push_str(&format!("~ {}.\n", x.trim().trim_end_matches('.')));
+                }
+            }
+        }
         put_line(&mut out, "What you know of the coach's own life", &self.coach_life.join("; "));
         // The scene's words are the coach's ("Lowell Biggerstaff comes by
         // your office"): the man across took them as his own and said
@@ -1519,10 +1539,6 @@ impl VoiceCard {
         put_line(&mut out, "How you took the coach's manner on this line (answer in kind)", &self.manner);
         put_line(&mut out, "Your stance on the hard topic", &self.stance);
         put_line(&mut out, "How you come across", &self.tell);
-        if self.holding_back {
-            put_line(&mut out, "Holding back", "you are holding something back: let it show, never say what");
-        }
-        put_line(&mut out, "Say this, not the truth", &self.lie);
         put_line(
             &mut out,
             "How the coach's line landed with you (let your answer show it, never say it)",
@@ -1594,16 +1610,29 @@ impl VoiceCard {
         if !self.on_hand.is_empty() {
             // Off his own staff's books (NIL item 3, Cain 2026-12-12): a
             // coordinator asked about a man knows what the man is paid.
-            out.push_str(
-                "What you know off your own staff's books about the players the coach named (true, and you know all of it already: speak to it when it bears on what the coach said, in your own words, never as a list, and never invent a figure that isn't here):\n",
-            );
+            out.push_str(&format!(
+                "What you know and think of the players the coach named (true, and you know all of it already: answer what {} asks about them from this, in your own words, never as a list, and never invent a figure that isn't here):\n",
+                c.he()
+            ));
             for x in &self.on_hand {
                 out.push_str(&format!("~ {}.\n", x.trim().trim_end_matches('.')));
             }
         }
-        out.push_str(&format!("What the game decided you say this turn (say all of it, add nothing; {he}):\n"));
+        if self.question {
+            out.push_str(&format!(
+                "The coach asked you something: answer it straight, in your first sentence, from what is below and from What you know. When {0} asks who, give names; when {0} asks what you think or what you'd do, give your own pick by name with your reason; when it isn't settled, give your best read and say it is one. Never that you don't know, won't guess or would rather not say.\n",
+                c.he()
+            ));
+            out.push_str(&format!("What the game decided this turn (a yes, a no, a number or a condition here stands: say it; of the facts, say the ones that answer the coach first; {he}):\n"));
+        } else {
+            out.push_str(&format!("What the game decided you say this turn (say all of it, add nothing; {he}):\n"));
+        }
         if self.released.is_empty() {
-            out.push_str("- nothing beyond a natural answer to the coach's words\n");
+            out.push_str(if self.question {
+                "- nothing more than your answer, from What you know\n"
+            } else {
+                "- nothing beyond a natural answer to the coach's words\n"
+            });
         }
         for r in &self.released {
             out.push_str(&format!("- {r}\n"));

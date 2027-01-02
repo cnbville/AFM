@@ -72,7 +72,6 @@ fn your_coordinator_knows_what_your_man_makes() {
     let v = say(&mut g, sid, &line);
     assert_eq!(v["state"], "done", "{v}");
     let card = last_voice(&f);
-    assert!(card.contains("What you know off your own staff's books"), "{card}");
     assert!(card.contains(&format!("~ {name}: his deal with us: $340,000 a year")), "{card}");
     assert!(card.contains("$120,000 of it the school's revenue share, $80,000 from the collective"), "{card}");
     // Asked outright, the answer is the deal: never "He doesn't know".

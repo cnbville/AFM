@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1547 (2 Jan, shipped): autosaves no longer get stuck, and never hold up Continue (PR #1824)
+**TLDR:** An autosave never holds you up any more, and autosaves work again all season. Press Continue whenever you like.
+- From the middle of a season on, every autosave got stuck and then failed. That is fixed (PR #1824)
+- Continue, Next for you and holidays start at once, also while the game saves itself (PR #1824)
+- If you play on while it saves, that autosave is put off and tries again five minutes later (PR #1824)
+- An autosave that fails says so quietly and tries again by itself (PR #1824)
+- Your last autosave and your own save stay safe either way (PR #1824)
+- Look at: the small line over the Save button (PR #1824)
+
 ## 0.2.1546 (2 Jan, shipped): an NFL owner leaves your coordinators to you (PR #1826)
 **TLDR:** As an NFL head coach, your coordinators stay until you decide otherwise.
 - The owner no longer fires your coordinators after the season. (PR #1826)

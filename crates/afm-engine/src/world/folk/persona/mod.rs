@@ -43,6 +43,7 @@ pub mod after;
 pub mod asks;
 pub mod assistant;
 // What your NFL club's own people know of the club and its draft picks.
+pub mod brief;
 pub mod club;
 pub mod deals;
 // Lane N5e, scouting and the draft.

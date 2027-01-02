@@ -9,7 +9,7 @@
 
 use super::super::Them;
 use super::super::ear::{Act, Confirm, Reading, Resolving};
-use super::super::knows::{Answer, Topic};
+use super::super::knows::Topic;
 use super::super::talk::{self, Conversation, Said, store};
 use super::super::terms::Request;
 use super::super::wants::Kind as WhoKind;
@@ -365,7 +365,7 @@ pub fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     // for recruiting; the school shares revenue"): told here in sentences.
     // The rules and a man's chart he says himself.
     let name = talk::channels::name(w, him);
-    let told = matches!(t.told.first().map(|x| x.answer), Some(Answer::Straight | Answer::Partly));
+    let told = t.told.first().is_some_and(|x| !x.released.is_empty());
     let his = told && (code == RULES || (INJURY..INJURY + MAX_HURT as u32).contains(&code));
     for l in lines {
         let l = sentences(&l);

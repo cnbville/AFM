@@ -210,11 +210,16 @@ fn dispatch(g: &mut Game, cmd: &str, args: &Value) -> Result<Value, String> {
         // then runs here and says so.
         "host_fresh" => {
             let cmd = args["cmd"].as_str().unwrap_or("");
+            if crate::career_save::needs_it_whole(cmd) {
+                crate::career_save::finish(g)?;
+            }
             Ok(json!(wants_fresh(g, cmd, &args["args"]) && g.keep_unless_readable(cmd, &args["args"]).is_ok()))
         }
-        // The host replaces this game: an autosave still writing is ended,
-        // then the process goes, freeing nothing piece by piece.
+        // The host replaces this game: a save by hand still being written is
+        // waited for and an autosave is ended, then the process goes,
+        // freeing nothing piece by piece.
         "host_quit" => {
+            let _ = crate::career_save::finish(g);
             g.autosave.reset();
             std::process::exit(0)
         }

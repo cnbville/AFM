@@ -10436,6 +10436,21 @@
   "title": "Autosave once an hour",
   "tldr": "The game now autosaves once an hour instead of every 10 minutes."
  },
+ "1824": {
+  "auto": false,
+  "bullets": [
+   "From the middle of a season on, every autosave got stuck and then failed. That is fixed",
+   "Continue, Next for you and holidays start at once, also while the game saves itself",
+   "If you play on while it saves, that autosave is put off and tries again five minutes later",
+   "An autosave that fails says so quietly and tries again by itself",
+   "Your last autosave and your own save stay safe either way"
+  ],
+  "h": "f295796ad19d",
+  "look": "the small line over the Save button",
+  "players": true,
+  "title": "Autosaves no longer get stuck, and never hold up Continue",
+  "tldr": "An autosave never holds you up any more, and autosaves work again all season. Press Continue whenever you like."
+ },
  "1825": {
   "auto": false,
   "bullets": [

@@ -200,7 +200,7 @@ pub fn reach(m: &Makeup) -> usize {
 /// coach, a special teams coach) or no season on file.
 pub fn review(w: &World, c: usize, m: &Makeup) -> Option<Review> {
     let job = w.coaches.get(c)?.job?;
-    read(w, Team::from_employer(job.employer), job.role, job.first_season(), m)
+    read(w, Team::from_employer(job.employer), job.role, job.first_season(), reach(m))
 }
 
 /// The review of anyone on a staff: a coach of the world's, or your high
@@ -210,11 +210,26 @@ pub fn review_of(w: &World, him: Them, m: &Makeup) -> Option<Review> {
         return review(w, c, m);
     }
     let (team, role, since) = super::assistant::job(w, him)?;
-    read(w, team, role, since, m)
+    read(w, team, role, since, reach(m))
+}
+
+/// How each side of the team played its latest season, for anyone in the
+/// building you ask ("what did we do badly?"): the side, then what stood
+/// out with its place among the peers and what to fix first. Nothing for a
+/// team with no numbers on file.
+pub fn sides(w: &World, team: Team) -> Vec<(i32, &'static str, Vec<String>)> {
+    [(Role::OffensiveCoordinator, "The offense"), (Role::DefensiveCoordinator, "The defense")]
+        .into_iter()
+        .filter_map(|(role, side)| {
+            let r = read(w, team, role, i32::MIN, REACH_MAX)?;
+            let fix = r.fix.map(|x| x.replacen(FIX, "What to fix first", 1));
+            Some((r.season, side, r.points.into_iter().chain(fix).collect()))
+        })
+        .collect()
 }
 
 /// The review of a job on a team's staff held since a season.
-fn read(w: &World, team: Team, role: Role, since: i32, m: &Makeup) -> Option<Review> {
+fn read(w: &World, team: Team, role: Role, since: i32, reach: usize) -> Option<Review> {
     let of = Of::from_role(role)?;
     let (season, mine) = season_of(w, team)?;
     let (wins, losses) = record_of(w, team, season, &mine);
@@ -259,7 +274,7 @@ fn read(w: &World, team: Team, role: Role, since: i32, m: &Makeup) -> Option<Rev
     pts.extend(stood);
     even.extend(middling);
     pts.sort_by(|a, b| b.0.same_cmp(&a.0));
-    pts.truncate(reach(m));
+    pts.truncate(reach);
     if pts.len() < REACH_MIN {
         even.sort_by(|a, b| b.0.same_cmp(&a.0));
         even.truncate(REACH_MIN - pts.len());
