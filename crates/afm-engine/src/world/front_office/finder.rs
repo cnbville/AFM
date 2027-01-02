@@ -72,6 +72,54 @@ pub struct Bid {
     /// 0-1: how much more haggling he takes.
     pub patience: f64,
     pub counters: u32,
+    /// Their better offer, still open while `package` is the lower one you
+    /// asked for.
+    #[serde(default)]
+    pub earlier: Option<Package>,
+}
+
+impl Bid {
+    /// The best they have on the table.
+    pub fn stood(&self) -> Option<&Package> {
+        self.earlier.as_ref().or(self.package.as_ref())
+    }
+}
+
+/// What you ask for in a counter. The talks start with all of their offer
+/// ticked, and you add or take away from there.
+#[derive(Clone, Debug, Default)]
+pub struct Wanted {
+    pub picks: Vec<Pick>,
+    /// Their players in the deal (ids).
+    pub back: Vec<u32>,
+    /// Your later pick still goes with him (`Package::change`).
+    pub change: bool,
+}
+
+impl Wanted {
+    pub fn of(pk: &Package) -> Wanted {
+        Wanted { picks: pk.picks.clone(), back: pk.back.clone(), change: pk.change.is_some() }
+    }
+
+    /// Ticked exactly as the package stands.
+    pub fn is(&self, pk: &Package) -> bool {
+        self.change == pk.change.is_some()
+            && self.picks.len() == pk.picks.len()
+            && self.back.len() == pk.back.len()
+            && self.picks.iter().all(|p| pk.picks.contains(p))
+            && self.back.iter().all(|id| pk.back.contains(id))
+    }
+}
+
+/// A counter before it is sent.
+#[derive(Clone, Debug)]
+pub struct Draft {
+    pub package: Package,
+    /// What it costs them on their chart over the best they've offered.
+    pub extra: f64,
+    /// Less to you than the best they've offered: it is asked first
+    /// (`big::said::tf_counter`).
+    pub less: bool,
 }
 
 /// A line in the talks.
@@ -661,13 +709,18 @@ fn update(w: &mut World, d: Date, id: u32, batch: bool, now: u16) {
             // offer can go elsewhere, and their cap room can go too.
             State::Offer => {
                 let name = w.nfl[b.club].name;
+                if b.earlier.as_ref().is_some_and(|pk| !stands(w, me, b.club, pk)) {
+                    s.bids[k].earlier = None;
+                }
                 if let Some(why) = passes(w, me, b.club, i, b.top, 0.0, s.paydown) {
                     changed += 1;
                     news.push((b.club, format!("The {name} take their offer back. {why}.")));
                     s.bids[k].state = State::Ended(why);
                 } else if b.package.as_ref().is_some_and(|pk| !stands(w, me, b.club, pk)) {
                     changed += 1;
-                    let pk = package(w, me, b.club, i, b.bid, s.paydown, 0.0);
+                    let kept = s.bids[k].earlier.take();
+                    let pk = package(w, me, b.club, i, b.bid, s.paydown, 0.0).or(kept.clone());
+                    s.bids[k].earlier = kept.filter(|e| pk.as_ref().is_some_and(|pk| e.worth > pk.worth));
                     if let Some(pk) = &pk {
                         let words = package_words(w, pk, b.club);
                         news.push((
@@ -747,67 +800,91 @@ fn bid_at(s: &Shop, club: usize) -> Result<usize, String> {
     s.bids.iter().position(|b| b.club == club).ok_or_else(|| "That club isn't in your shop.".into())
 }
 
-/// You counter (TF7): with the picks you ask for from his list, or for
-/// more. Within his aim he takes it; past it, each counter can end the
-/// talks (10-35%, by his patience and the gap), else he moves up.
-pub fn counter(w: &mut World, id: u32, club: usize, picks: Vec<Pick>) -> Result<String, String> {
+/// What a counter asking for `want` comes to, without sending it. It is
+/// priced as a change to the best they've offered, so asking for that offer,
+/// or less of it, never costs them more than they already said.
+pub fn draft(w: &World, id: u32, club: usize, want: &Wanted) -> Result<Draft, String> {
+    let (me, i, s) = player(w, id)?;
+    let b = &s.bids[bid_at(&s, club)?];
+    let (Some(now), Some(stood), State::Offer) = (&b.package, b.stood(), &b.state) else {
+        return Err("There's no offer from them to counter.".into());
+    };
+    if want.is(now) {
+        return Ok(Draft { package: now.clone(), extra: 0.0, less: false });
+    }
+    if want.is(stood) {
+        return Ok(Draft { package: stood.clone(), extra: 0.0, less: false });
+    }
+    let theirs = deals::picks_of(w, club);
+    if want.picks.iter().enumerate().any(|(k, p)| !theirs.contains(p) || want.picks[..k].contains(p)) {
+        return Err("They don't own one of those picks.".into());
+    }
+    let offered = |id: &u32| now.back.contains(id) || stood.back.contains(id);
+    if want.back.iter().enumerate().any(|(k, id)| !offered(id) || want.back[..k].contains(id)) {
+        return Err("That player isn't in their offer.".into());
+    }
+    if want.picks.is_empty() && want.back.is_empty() {
+        return Err("Tick at least one pick or player, or walk away.".into());
+    }
+    let mut pk = stood.clone();
+    pk.picks = want.picks.clone();
+    pk.back = want.back.clone();
+    // Your pick goes back only against a pick of theirs.
+    pk.change = now.change.or(stood.change).filter(|_| want.change && !want.picks.is_empty());
+    pk.cond = now.cond.or(stood.cond).filter(|c| want.picks.contains(&c.0));
+    let extra = bargain::priced(w, club, i, &pk) - bargain::priced(w, club, i, stood);
+    pk.cost = stood.cost + extra;
+    pk.worth = stood.worth + bargain::priced(w, me, i, &pk) - bargain::priced(w, me, i, stood);
+    let less = pk.worth < stood.worth - 0.5;
+    Ok(Draft { package: pk, extra, less })
+}
+
+/// You counter (TF7): with their offer as you changed it, or for more
+/// (`None`, or their offer ticked as it is). Less of it, or a price within
+/// his aim, is a yes; past it, each counter can end the talks (10-35%, by his
+/// patience and the gap), else he moves up. A counter never takes their
+/// better offer away: ask for less and it stays open beside the new one.
+pub fn counter(w: &mut World, id: u32, club: usize, want: Option<&Wanted>) -> Result<String, String> {
     let (me, i, mut s) = player(w, id)?;
     let k = bid_at(&s, club)?;
     let b = s.bids[k].clone();
-    if b.state != State::Offer {
+    let (Some(now), Some(stood), State::Offer) = (b.package.clone(), b.stood().cloned(), &b.state) else {
         return Err("There's no offer from them to counter.".into());
-    }
+    };
+    let want = want.filter(|x| !x.is(&now));
+    let c = want.map(|x| draft(w, id, club, x)).transpose()?;
     let d = w.today;
-    let theirs = deals::picks_of(w, club);
-    if picks.iter().enumerate().any(|(k, p)| !theirs.contains(p) || picks[..k].contains(p)) {
-        return Err("They don't own one of those picks.".into());
-    }
-    let asked = if picks.is_empty() {
-        b.bid * 1.2
-    } else {
-        picks.iter().map(|p| deals::pick_points(w, club, p)).sum::<f64>()
-            + b.package.as_ref().map_or(0.0, |pk| {
-                pk.back
-                    .iter()
-                    .filter_map(|&id| super::index_of(w, id))
-                    .map(|j| trades::parting(w, club, me, j).max(0.0))
-                    .sum()
-            })
-    };
-    let ask_words = if picks.is_empty() {
-        "more".to_string()
-    } else {
-        picks.iter().map(|p| deals::pick_words(w, p)).collect::<Vec<_>>().join(" and ")
-    };
+    let ask_words = c.as_ref().map_or_else(|| "more".to_string(), |c| package_words(w, &c.package, club));
     line(&mut s, d, Some(club), true, format!("You ask the {} for {ask_words}.", w.nfl[club].name));
-    let haggle = bargain::style(w, club).haggle;
+    // The offer they'd raise from is the best they've made.
+    let floor = Bid { package: Some(stood.clone()), ..b.clone() };
+    let asked = c.as_ref().map_or(b.bid * 1.2, |c| b.bid + c.extra);
     let reply;
-    if asked <= b.aim {
-        let better = if picks.is_empty() {
-            raised(w, me, i, asked, s.paydown, &b)
-        } else {
-            let mut pk = b.package.clone().unwrap_or_default();
-            pk.picks = picks.clone();
-            pk.cond = None;
-            pk.change = None;
-            pk.cost = asked;
-            pk.worth = picks.iter().map(|p| deals::pick_points(w, me, p)).sum::<f64>()
-                + pk.back
-                    .iter()
-                    .filter_map(|&id| super::index_of(w, id))
-                    .map(|j| trades::player_points(w, me, j))
-                    .sum::<f64>();
-            Some(pk)
-        };
+    if want.is_some_and(|x| x.is(&stood)) {
+        let bb = &mut s.bids[k];
+        bb.package = bb.earlier.take();
+        reply = format!("\"That offer's still there: {}.\"", package_words(w, &stood, club));
+    } else if let Some(c) = c.as_ref().filter(|c| c.extra <= 0.0 || asked <= b.aim) {
+        let bb = &mut s.bids[k];
+        bb.counters += 1;
+        bb.bid = b.bid.max(asked);
+        bb.earlier = c.less.then(|| stood.clone());
+        bb.package = Some(c.package.clone());
+        let also = if c.less { " The other offer is still open too." } else { "" };
+        reply = format!("\"We can do that: {}.{also}\"", package_words(w, &c.package, club));
+    } else if c.is_none() && asked <= b.aim {
+        let better = raised(w, me, i, asked, s.paydown, &floor);
         let bb = &mut s.bids[k];
         bb.counters += 1;
         reply = better.map_or(STANDS.into(), |pk| {
             let words = package_words(w, &pk, club);
             bb.bid = asked;
             bb.package = Some(pk);
+            bb.earlier = None;
             format!("\"We can do that: {words}.\"")
         });
     } else {
+        let haggle = bargain::style(w, club).haggle;
         let gap = clamp((asked - b.aim) / b.aim.max(1.0), 0.0, 1.0);
         let end = 0.10 + 0.25 * clamp(0.5 * haggle + 0.5 * gap, 0.0, 1.0);
         let roll = super::key(w, 0x7F20 ^ club as u64, (b.counters as u64) << 32 | d.0 as u64);
@@ -815,15 +892,13 @@ pub fn counter(w: &mut World, id: u32, club: usize, picks: Vec<Pick>) -> Result<
             s.bids[k].state = State::Ended("He ended the talks".into());
             reply = "\"We're too far apart. We'll pass.\"".into();
         } else {
-            let bid = b.bid + (b.aim - b.bid) * 0.6;
-            let pk = raised(w, me, i, bid, s.paydown, &b).or(b.package.clone());
-            reply = format!(
-                "\"The best we can do is {}.\"",
-                pk.as_ref().map_or("what we said".into(), |p| package_words(w, p, club))
-            );
+            let bid = b.bid + (b.aim - b.bid).max(0.0) * 0.6;
+            let pk = raised(w, me, i, bid, s.paydown, &floor).unwrap_or(stood);
+            reply = format!("\"The best we can do is {}.\"", package_words(w, &pk, club));
             let bb = &mut s.bids[k];
             bb.bid = bid;
-            bb.package = pk;
+            bb.package = Some(pk);
+            bb.earlier = None;
             bb.counters += 1;
             bb.patience = (bb.patience - 0.15 - 0.2 * haggle).max(0.0);
             bb.until = bargain::days_on(w, d, 1).max(bb.until);
@@ -832,6 +907,50 @@ pub fn counter(w: &mut World, id: u32, club: usize, picks: Vec<Pick>) -> Result<
     line(&mut s, d, Some(club), false, reply.clone());
     put(w, s);
     Ok(reply)
+}
+
+/// Saves from before a counter kept their better offer: one for less replaced
+/// it. Where a club said yes to a counter and what it offers now is worth less
+/// to you than the offer it opened with, that offer is open again while its
+/// days run, also where the talks ended over asking for it back.
+pub(crate) fn after_load(w: &mut World) {
+    for id in open_ids(w) {
+        reopen(w, id);
+    }
+}
+
+fn reopen(w: &mut World, id: u32) {
+    let Ok((me, i, mut s)) = player(w, id) else { return };
+    if s.closed || s.closing.as_ref().is_some_and(|c| c.result.is_none()) {
+        return;
+    }
+    let today = w.today;
+    let mut back = false;
+    for k in 0..s.bids.len() {
+        let b = &s.bids[k];
+        let ended = matches!(&b.state, State::Ended(why) if why == "He ended the talks");
+        let yes = |l: &Line| l.club == Some(b.club) && !l.you && l.text.starts_with("\"We can do that");
+        if !(b.state == State::Offer || ended) || b.earlier.is_some() || b.until < today || !s.log.iter().any(yes) {
+            continue;
+        }
+        let value = bargain::opener(w, b.club, b.aim);
+        let Some(first) = package(w, me, b.club, i, value, s.paydown, 0.0) else { continue };
+        if first.worth <= b.package.as_ref().map_or(0.0, |p| p.worth) + 0.5 {
+            continue;
+        }
+        let bb = &mut s.bids[k];
+        bb.bid = bb.bid.max(value);
+        if ended {
+            bb.state = State::Offer;
+            bb.package = Some(first);
+        } else {
+            bb.earlier = Some(first);
+        }
+        back = true;
+    }
+    if back {
+        put(w, s);
+    }
 }
 
 /// How likely a GM believes a rival offers more (TF8): a rival with a
@@ -854,7 +973,7 @@ pub fn believable(w: &World, club: usize, rival: usize, i: usize) -> f64 {
 pub fn better_offer(w: &World, s: &Shop, i: usize, club: usize, rival: usize) -> Option<f64> {
     let read = |t: usize| {
         let b = s.bids.iter().find(|b| b.club == t && b.state == State::Offer)?;
-        Some(bargain::priced(w, club, i, b.package.as_ref()?))
+        Some(bargain::priced(w, club, i, b.stood()?))
     };
     let (his, theirs) = (read(club)?, read(rival)?);
     (theirs >= his).then_some(theirs)
@@ -878,6 +997,7 @@ pub fn rival(w: &mut World, id: u32, club: usize, rival: usize, bluff: bool) -> 
     if !bluff && true_offer.is_none() {
         return Err("They don't offer more. That would be a bluff.".into());
     }
+    let floor = Bid { package: b.stood().cloned(), ..b.clone() };
     let claim = true_offer.filter(|_| !bluff).unwrap_or(b.bid * 1.2);
     line(
         &mut s,
@@ -904,7 +1024,7 @@ pub fn rival(w: &mut World, id: u32, club: usize, rival: usize, bluff: bool) -> 
         "\"Then take theirs. We won't go that high.\"".to_string()
     } else {
         let aim = b.aim.max((claim * 1.03).min(b.top));
-        let pk = raised(w, me, i, aim, s.paydown, &b);
+        let pk = raised(w, me, i, aim, s.paydown, &floor);
         let bb = &mut s.bids[k];
         bb.aim = aim;
         bb.until = bargain::days_on(w, d, 1).max(bb.until);
@@ -912,6 +1032,7 @@ pub fn rival(w: &mut World, id: u32, club: usize, rival: usize, bluff: bool) -> 
             let words = package_words(w, &pk, club);
             bb.bid = aim;
             bb.package = Some(pk);
+            bb.earlier = None;
             format!("\"All right. We'll go to {words}.\"")
         })
     };
@@ -1014,13 +1135,19 @@ fn answer_shop(w: &mut World, id: u32) {
     }
     let best = offers
         .iter()
-        .filter_map(|b| b.package.as_ref().map(|pk| (b.club, pk)))
+        .filter_map(|b| b.stood().map(|pk| (b.club, pk)))
         .filter(|(_, pk)| trades::would_sell(w, me, i, pk))
         .max_by(|a, b| bargain::priced(w, me, i, a.1).same_cmp(&bargain::priced(w, me, i, b.1)).then(b.0.cmp(&a.0)))
         .map(|(club, _)| club);
     if let Some(club) = best {
         let name = w.people[i].name.clone();
         let buyer = w.nfl[club].name;
+        let earlier = w.front_office.trades.shops.iter_mut().find(|s| s.player == id);
+        if let Some(bid) = earlier.and_then(|s| s.bids.iter_mut().find(|b| b.club == club))
+            && bid.earlier.is_some()
+        {
+            bid.package = bid.earlier.take();
+        }
         if accept(w, id, club).is_ok() {
             let door = super::report::Door::to("fo_finder", "See your trade talks");
             let why = "their offer met what the club asks and was about to lapse".to_string();
