@@ -10,7 +10,7 @@ The design with Cain's rules is `docs/design/headhunter.md`. The code is `crates
 
 - Which attributes do I have? Ten, 1-20: Evaluation, Relationships, Negotiation, Player Development, Leadership, Scheme, Preparation, Adjustments, Game Management, Discipline (`ten/mod.rs`, `Attr`, `Ability`).
 - Do other coaches have them? No. Not a rival, not your coordinators, not the head coach you work for. Each keeps his own ratings: teaching room by room, scheme, game management, motivation, discipline, recruiting, relationships (`world/coach.rs`, `Ratings`; `Coach.skill` is `Skill::His` for them and `Skill::Yours` for you).
-- What do I see of a coach I might hire? Your staff's read of those ratings: how well he teaches each room, recruits and runs a scheme (`folk/coach_look.rs`; proposed, not confirmed).
+- What do I see of a coach I might hire? Your staff's read of those ratings: how well he teaches each room, recruits and runs a scheme (`folk/coach_look.rs`; Cain 2027-01-01: "Your staff's read, as before").
 - What is ordinary? 10 (`sizes::ORDINARY`). 5 is weak, 16 is rare.
 - Is there a recruiting attribute? No. What you bring to recruiting is half Relationships, a quarter Evaluation, a quarter Negotiation (`Ability::recruiting`).
 - How well do I call plays? As well as your Scheme (`Ability::calling`).

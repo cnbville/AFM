@@ -10280,6 +10280,19 @@
   "title": "Your ten attributes are yours alone",
   "tldr": "The ten coach attributes now belong to you and nobody else. Rivals, coordinators and the men you hire coach with their own classic ratings again, and players across the league stop getting better every year."
  },
+ "1810": {
+  "auto": false,
+  "bullets": [
+   "A starting back's share of the snaps counts as a full season, the same as a safety who never leaves the field.",
+   "Edge rushers, defensive tackles and tight ends get the same fair reading.",
+   "It works in careers you already started, from the next NFL game on."
+  ],
+  "h": "680fbec5656e",
+  "look": "the Development tab of your starting back over a season.",
+  "players": true,
+  "title": "A pro's snaps are judged by his own position",
+  "tldr": "In careers with Open development, NFL backs, tight ends and defensive linemen who start now grow like the starters they are."
+ },
  "1811": {
   "auto": true,
   "bullets": [],
@@ -10331,6 +10344,21 @@
   "players": true,
   "title": "Every talk has its owner all year, and position coaches warn you in October (delegation step 3)",
   "tldr": "Your staff now carries its own talks all year, so what reaches you is what needs the head coach. In October your position coaches tell you who in their rooms is drifting, and the better a coach reads people, the more you can trust his word."
+ },
+ "1815": {
+  "auto": false,
+  "bullets": [
+   "A coach's page shows Negotiation beside his recruiting. Like every read, it gets sharper as you learn about him.",
+   "Ask about money in an interview or a reference call to learn how well he bargains.",
+   "At other schools the head coach and the assistant who works the player bargain together, so a weak one on either side costs them money.",
+   "A player with a good agent gets more, and nobody signs for less than the lowest number he would take.",
+   "Your own offers work as before."
+  ],
+  "h": "de0c5a6c56e5",
+  "look": "the Negotiation bar on your assistants' pages, and on any coach you are thinking of hiring.",
+  "players": true,
+  "title": "Every coach can bargain, or can't",
+  "tldr": "Every coach now has his own Negotiation, and you can see it on his page before you hire him. Schools with good bargainers get their players for less, and schools with poor ones overpay."
  },
  "318": {
   "auto": true,

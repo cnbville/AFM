@@ -945,3 +945,38 @@ fn open_development_snaps_beat_better_opponents() {
         }
     }
 }
+
+/// A pro's snaps count against a full season at his own spot: a starting
+/// back's 64 of 100 are his whole job, as a safety's 98 are (Cain
+/// 2027-01-01). College, high school and standard careers count every spot's
+/// snaps alike.
+#[test]
+fn a_pros_snaps_are_judged_by_his_spot() {
+    use crate::results::{Ledger, reps, season_snaps};
+    let season = |pos: Position, level: Level, open: bool, of_100: f64| {
+        let mut p = prospect(pos, 77);
+        if !open {
+            p.learning = None;
+        }
+        let mut ctx = SeasonContext::new(level, 15.0, PlayingTime::Starter);
+        ctx.defer = true;
+        ctx.results = Some(Default::default());
+        p.train.year.flags |= 8;
+        develop_season(&mut p, &ctx, &mut Rng::new("own-job"));
+        let mut l = Ledger::default();
+        let snaps = (of_100 / 100.0 * season_snaps(level) / 10.0) as u32;
+        let gained: f64 = (0..10).map(|_| reps(&mut p, &mut l, snaps, level, 1.0, None)).sum();
+        (f64::from(l.reps), gained)
+    };
+    use Position::*;
+    for (pos, full) in [(RB, 64.0), (DT, 68.0), (EDGE, 70.0), (TE, 75.0), (WR, 88.0), (QB, 97.0), (S, 98.0), (OT, 99.0)]
+    {
+        let (share, gained) = season(pos, Level::NFL, true, full);
+        assert!((share - 0.86).abs() < 0.02, "{pos:?} {share:.3}");
+        assert!(gained > season(pos, Level::NFL, true, full / 2.0).1, "{pos:?}");
+        for (level, open) in [(Level::HS, true), (Level::FBS, true), (Level::SmallCollege, true), (Level::NFL, false)] {
+            let (share, _) = season(pos, level, open, full);
+            assert!((share - full / 100.0).abs() < 0.02, "{pos:?} {level:?} {open}: {share:.3}");
+        }
+    }
+}

@@ -8,6 +8,22 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1540 (2 Jan, shipped): a pro's snaps are judged by his own position (PR #1810)
+**TLDR:** In careers with Open development, NFL backs, tight ends and defensive linemen who start now grow like the starters they are.
+- A starting back's share of the snaps counts as a full season, the same as a safety who never leaves the field. (PR #1810)
+- Edge rushers, defensive tackles and tight ends get the same fair reading. (PR #1810)
+- It works in careers you already started, from the next NFL game on. (PR #1810)
+- Look at: the Development tab of your starting back over a season. (PR #1810)
+
+## 0.2.1539 (2 Jan, shipped): every coach can bargain, or can't (PR #1815)
+**TLDR:** Every coach now has his own Negotiation, and you can see it on his page before you hire him. Schools with good bargainers get their players for less, and schools with poor ones overpay.
+- A coach's page shows Negotiation beside his recruiting. Like every read, it gets sharper as you learn about him. (PR #1815)
+- Ask about money in an interview or a reference call to learn how well he bargains. (PR #1815)
+- At other schools the head coach and the assistant who works the player bargain together, so a weak one on either side costs them money. (PR #1815)
+- A player with a good agent gets more, and nobody signs for less than the lowest number he would take. (PR #1815)
+- Your own offers work as before. (PR #1815)
+- Look at: the Negotiation bar on your assistants' pages, and on any coach you are thinking of hiring. (PR #1815)
+
 ## 0.2.1538 (2 Jan, shipped): every talk has its owner all year, and position coaches warn you in October (delegation step 3) (PR #1814)
 **TLDR:** Your staff now carries its own talks all year, so what reaches you is what needs the head coach. In October your position coaches tell you who in their rooms is drifting, and the better a coach reads people, the more you can trust his word.
 - Playing time, effort and mood go to the position coach, role and scheme to the coordinator, small donors and beat reporters to the office. (PR #1814)
