@@ -856,7 +856,8 @@ pub struct Ledger {
     pub reads: Vec<Entry>,
     #[serde(default)]
     pub past: Vec<Past>,
-    /// The share of a full starter's season his snaps have landed.
+    /// The share of a full starter's season his snaps have landed; in an
+    /// open career a pro's, of a full one at his own spot.
     pub reps: f32,
     /// What he went through, in an open career (`training::lived`): his
     /// snaps under pressure, the flags on him and the games he played hurt.
@@ -1093,7 +1094,8 @@ pub fn season_snaps(level: Level) -> f64 {
 /// Lands the growth a game's snaps add (item 1): his share of a starter's
 /// season, weighted by whom he played (`Man::weight`), moves the year's rate from a
 /// backup's toward a starter's as the yearly step's snaps did. Only a year
-/// opened with snaps landing in season takes it.
+/// opened with snaps landing in season takes it. In an open career a pro's
+/// season is a full one at his own spot (`open_learning::own_job`).
 pub fn reps(
     p: &mut Player,
     l: &mut Ledger,
@@ -1105,7 +1107,8 @@ pub fn reps(
     if snaps == 0 || p.position.is_specialist() {
         return 0.0;
     }
-    let d = snap_share(snaps, level, weight);
+    let own = if p.learning.is_some() { crate::open_learning::own_job(p.position, level) } else { 1.0 };
+    let d = snap_share(snaps, level, weight) * own;
     let gained = crate::training::reps_land(p, l.reps as f64, d, focus);
     l.reps += d as f32;
     gained

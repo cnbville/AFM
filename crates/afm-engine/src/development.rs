@@ -1911,8 +1911,11 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     // to 3 points of coachability (coach and player bonds, question 4).
     let coachability_lean = 0.6 + (takes + ctx.bond.clamp(0.0, 3.0)) * 0.04;
     let work_mult = own_work(personality.work_ethic, 1.0);
-    let snaps_mult =
-        ctx.snaps.map_or(playing_time_growth(pt), snaps_growth) * (0.7 + 0.3 * snaps_factor) * level_growth(ctx.level);
+    // A season read whole counts as it would have landed (`results::reps`).
+    let own_job = if open { crate::open_learning::own_job(position, ctx.level) } else { 1.0 };
+    let snaps_mult = ctx.snaps.map_or(playing_time_growth(pt), |x| snaps_growth(x * own_job))
+        * (0.7 + 0.3 * snaps_factor)
+        * level_growth(ctx.level);
     let hs = ctx.level == Level::HS;
     let college = ctx.level.is_college();
     let development_age = age - player.bloom;

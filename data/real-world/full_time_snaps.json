@@ -1,0 +1,29 @@
+{
+ "source": "nflverse snap counts, 2016-2025, regular season; written by scripts/full_time_snaps.py",
+ "the man who plays the most at the spot, of 100 of his side's snaps in a game": {
+  "QB": 97,
+  "RB": 64,
+  "WR": 88,
+  "TE": 75,
+  "OT": 99,
+  "IOL": 100,
+  "EDGE": 70,
+  "DT": 68,
+  "LB": 96,
+  "CB": 98,
+  "S": 98
+ },
+ "the team's first man at the spot over the season, in the games he played": {
+  "QB": 95,
+  "RB": 59,
+  "WR": 82,
+  "TE": 71,
+  "OT": 96,
+  "IOL": 98,
+  "EDGE": 66,
+  "DT": 65,
+  "LB": 91,
+  "CB": 92,
+  "S": 94
+ }
+}
