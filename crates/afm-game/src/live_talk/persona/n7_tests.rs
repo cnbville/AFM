@@ -232,8 +232,8 @@ fn asking_the_same_thing_again_costs_only_your_time_and_buys_no_trust() {
     let (mut g, f, him) = game("n7-grind", true);
     let f = f.unwrap();
     let id = talk(&mut g, him, "role");
-    let (hours, before) = (hours_left(g.world.as_ref().unwrap()), trust(&g, him));
-    let mut patience = Vec::new();
+    let hours = hours_left(g.world.as_ref().unwrap());
+    let (mut patience, mut trusts) = (Vec::new(), Vec::new());
     for k in 0..6 {
         f.push(EAR, Ok(ear(vec![act("question", "", "Life", "")], vec![], false)));
         f.push(VOICE, Ok(voice("Not much to say about that.", "")));
@@ -250,6 +250,7 @@ fn asking_the_same_thing_again_costs_only_your_time_and_buys_no_trust() {
         }
         let w = g.world.as_ref().unwrap();
         patience.push(store::open(w, id).map_or(0.0, |o| o.patience.0));
+        trusts.push(trust(&g, him));
     }
     let w = g.world.as_ref().unwrap();
     eprintln!("N7 the same question six times, his patience after each line: {patience:?}");
@@ -259,7 +260,8 @@ fn asking_the_same_thing_again_costs_only_your_time_and_buys_no_trust() {
         assert!(patience[k] >= patience[k - 1], "asking again costs no patience: {patience:?}");
     }
     assert!(hours_left(w) < hours - 0.2, "grinding is charged to your week: {hours} -> {}", hours_left(w));
-    assert!(trust(&g, him) <= before + 0.05, "asking buys no trust to speak of: {before} -> {}", trust(&g, him));
+    // Asking about home once is a kindness and counts; the repeats add nothing.
+    assert!(trusts.iter().all(|t| *t <= trusts[0] + 1e-4), "asking again buys no trust: {trusts:?}");
 }
 
 /// A coach on your staff has the men he coaches on his card (Cain

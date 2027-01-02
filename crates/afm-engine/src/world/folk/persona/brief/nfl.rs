@@ -331,7 +331,7 @@ pub(super) fn other_club(w: &World, o: usize, v: &mut Vec<String>) {
     }
     let needs = holes(w, o);
     if !needs.is_empty() {
-        l.push(format!("You need help at: {}", needs.iter().map(|p| spot(*p)).collect::<Vec<_>>().join(", ")));
+        l.push(format!("Spots YOUR OWN club is weak at: {}", needs.iter().map(|p| spot(*p)).collect::<Vec<_>>().join(", ")));
     }
     let Some(Team::Nfl(t)) = Team::seat(w) else { return };
     let mut mine: Vec<(usize, f64)> = w.clubs[o]

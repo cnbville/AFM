@@ -32,8 +32,20 @@ fn head_of(w: &World, team: Team) -> Them {
 #[test]
 fn everyone_in_your_building_knows_every_man_on_the_roster() {
     for level in ["college", "hs", "nfl"] {
-        let w = seat(level);
+        let mut w = seat(level);
         let team = Team::seat(&w).unwrap();
+        // The seat worlds have no boys at high school: give the school some.
+        if let Team::High(h) = team {
+            let before = w.people.len();
+            w.add_class_aged(17);
+            let boys: Vec<usize> = (before..w.people.len()).take(30).collect();
+            for &i in &boys {
+                let home = w.people[i].hs;
+                w.high_schools[home].roster.retain(|&x| x != i);
+                w.people[i].hs = h;
+            }
+            w.high_schools[h].roster = boys;
+        }
         let f = file(&w, head_of(&w, team));
         let roster = team.roster(&w);
         assert!(!roster.is_empty(), "{level}");
