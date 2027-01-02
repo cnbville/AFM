@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1544 (2 Jan, shipped): autosave once an hour (PR #1822)
+**TLDR:** The game now autosaves once an hour instead of every 10 minutes.
+- The background save runs far less often while you play. (PR #1822)
+- Save and the question on quitting work as before. (PR #1822)
+- Press ⌘S whenever you want a point to come back to. (PR #1822)
+- Look at: the line over the Save button after an hour of play. (PR #1822)
+
 ## 0.2.1543 (2 Jan, shipped): your archetype has its own page (PR #1820)
 **TLDR:** Your archetype now has its own page in the sidebar. See who your abilities are reaching today and watch them grow.
 - The players First Call brings to you, with your staff's read of your offers. (PR #1820)

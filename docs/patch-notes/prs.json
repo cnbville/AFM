@@ -10423,6 +10423,19 @@
   "title": "Your GM knows the club's draft picks",
   "tldr": "Your NFL general manager now knows your draft picks. Ask him how to get some back and you get real names, real clubs and a real plan."
  },
+ "1822": {
+  "auto": false,
+  "bullets": [
+   "The background save runs far less often while you play.",
+   "Save and the question on quitting work as before.",
+   "Press ⌘S whenever you want a point to come back to."
+  ],
+  "h": "3b3a24dc04a1",
+  "look": "the line over the Save button after an hour of play.",
+  "players": true,
+  "title": "Autosave once an hour",
+  "tldr": "The game now autosaves once an hour instead of every 10 minutes."
+ },
  "318": {
   "auto": true,
   "bullets": [],

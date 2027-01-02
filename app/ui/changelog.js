@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1544", date: "2 Jan", title: "Autosave once an hour",
+    notes: [
+      "The game now autosaves once an hour instead of every 10 minutes.",
+      "The background save runs far less often while you play.",
+      "Save and the question on quitting work as before.",
+      "Press ⌘S whenever you want a point to come back to.",
+    ],
+  },
+  {
     v: "0.2.1543", date: "2 Jan", title: "Your archetype has its own page",
     notes: [
       "Your archetype now has its own page in the sidebar. See who your abilities are reaching today and watch them grow.",
