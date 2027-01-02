@@ -292,11 +292,12 @@ fn a_deal_no_club_wants_ends_in_his_release() {
     let i = starter(&w, t);
     let (year, day) = (w.year, w.today);
     w.clubs[t].office.owner.pet = None;
-    // Paid far past any club's price for him, with nothing left guaranteed.
+    // Paid half a cap a year, far past what the best receiver in the league is
+    // worth to any club, with nothing left guaranteed.
     let cap = w.rules.salary_cap.unwrap();
     let k = w.people[i].pro.as_mut().unwrap().contract.as_mut().unwrap();
     for y in k.years.iter_mut().filter(|y| y.year >= year) {
-        (y.base, y.guaranteed, y.injury, y.proration) = (0.25 * cap, 0.0, 0.0, 0.0);
+        (y.base, y.guaranteed, y.injury, y.proration) = (0.5 * cap, 0.0, 0.0, 0.0);
     }
     assert!(k.last_year() >= year);
     let team = |w: &World| w.people[i].pro.as_ref().unwrap().team;

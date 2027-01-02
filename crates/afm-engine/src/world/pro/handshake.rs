@@ -231,7 +231,7 @@ fn gain(w: &World, h: &Handshake, t: usize) -> (f64, f64) {
     let ids: Vec<u32> = h.men().map(|m| m.0).collect();
     let at = fo::indices(w, &ids);
     let (out, inn) = if t == h.club { (&h.p.give, &h.p.get) } else { (&h.p.get, &h.p.give) };
-    let (gives, gets) = (deals::side_points(w, t, out, &at), deals::side_points(w, t, inn, &at));
+    let (gives, gets) = deals::sides(w, t, out, inn, &at);
     (gets - gives, gives.abs().max(gets.abs()))
 }
 

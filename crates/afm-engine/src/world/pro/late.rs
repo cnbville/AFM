@@ -115,7 +115,7 @@ pub(crate) fn must_pay(w: &World, t: usize) -> f64 {
 /// books (`market::borrowable`, the spring's own test), where his own deal
 /// takes `next`.
 pub(crate) fn reach(w: &World, t: usize, next: f64) -> f64 {
-    unspoken(w, t) + market::borrowable(w, t, next)
+    unspoken(w, t) + market::borrowable(w, t, w.year, next, &[])
 }
 
 /// Club `t`'s room under the cap less what it owes its draft class and its

@@ -9,6 +9,7 @@ Raw research data for section 2 (the world). The first pass came from an outside
 | `nfl_teams.csv` | 32 (32) | Usable. Market ranks, Bills surface and SoFi roof fixed 2026-10-11 with sources. |
 | `nfl_rules.json` | full | **Re-researched 2026-10-11.** 2026 cap, minimums, tags, option rules, practice squad, roster limits, calendar. |
 | `nfl_pay_ladders.json` | 11 positions, 2016-2019 and 2022-2025 | **New 2026-12-31.** What NFL veterans earn by rank at each position, and where clubs' money sits by size of deal. Method below. |
+| `trade_offers.json` | 552 trades of one man for picks, 2011-2026; 24 seasons of draft orders | **New 2027-01-02.** What real NFL clubs paid for a man by how good he was, how they built the offer, what quarterbacks brought and where a club's first falls. Method below. |
 | `nfl_free_agents.json`, `nfl_deal_shape.json` | 1,339 men, 2,770 deals | **New 2026-12-30.** When real free agents sign, and what a veteran's long deal counts and pays in year one. Method below. |
 | `nfl_top5_shares.csv` | 462 (33 years x 14 positions) | **New 2026-11-15 (realism audit item 3).** Each NFL position's top five deals in force each league year 1994-2026 as a share of that year's cap, from OverTheCap's records (nflverse). Script and method below. The engine's copy is `money::REAL_TOP5`. |
 | `rookie_scale_2026.csv` | 257 (257) | **New.** Every 2026 pick's rookie contract. |
@@ -338,6 +339,16 @@ Gaps (exact):
 - `ladders`: every veteran deal on the books in a season at a position (no first deals), best paid first, its yearly average over the mean of the five best paid, read at ranks over the league's starting places (1.0 is the 32nd quarterback or the 96th receiver).
 - `clubs`: men a club, their yearly averages and their cap hits as shares of the cap, by the size of the deal, veterans and first deals apart.
 - Gap: a deal signed under an earlier, smaller cap reads low against today's, so the ladder is a little steeper than one of new deals alone would be.
+
+### trade_offers.json
+
+- Added 2027-01-02 for trade offers that match real ones (`docs/trials/trade-offers.md`). Made by `scripts/trade_offers.py make <folder>` from nflverse's trades, draft picks, contracts (OverTheCap) and player stats and nfldata's games. `trade_offers.py read <csv>` sets what the game's clubs would pay (`offer_check <world> all <csv>`) beside it.
+- Points are the classic chart's (3,000 the first pick, 590 the 32nd, 8 a seventh). A price is the picks a club gave for one man less the late ones that came back with him: a pick at its own number where the draft's order was set, in the middle of its round where it wasn't, a draft further off as a round later. Trades with a second man in them are left out.
+- `price_by_rank_2011_2026`: by the man's rank at his position over the league's starting places, read from his next deal (or, with none in two years, the one he had). Dear positions are those whose five best paid cost 9% of the cap or more.
+- `offers_2011_2026`: how many picks, a later one back, which draft, and the best pick's share of what was given, by price.
+- `quarterbacks_2002_2026`: every passer traded, by his place among the league's passers over his last three seasons (expected points a dropback).
+- `where_a_first_falls`: September's betting lines and the record after each second week against the place in the draft.
+- Gaps: OverTheCap's deals before 2011 are too thin for ranks; conditions on picks are counted as written at the trade; a man's injuries and a trade request aren't in it.
 
 ### nfl_free_agents.json and nfl_deal_shape.json
 

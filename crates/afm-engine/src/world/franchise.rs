@@ -401,7 +401,7 @@ pub fn draft_rounds(year: i32) -> u32 {
 /// 33 a year in a 32-team league, spread as the real 2021-25 drafts spread
 /// them (round 3 six, round 4 four, round 5 six, round 6 eight, round 7
 /// nine), scaled by the league's size.
-fn comp_picks(year: i32, round: u32, teams: usize) -> usize {
+pub(crate) fn comp_picks(year: i32, round: u32, teams: usize) -> usize {
     if year < 1994 {
         return 0;
     }

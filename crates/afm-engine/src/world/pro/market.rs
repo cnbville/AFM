@@ -310,7 +310,7 @@ pub fn consensus(w: &World, i: usize) -> f64 {
 /// is the grade `money::market_share` turns into that share of the top
 /// five. Thresholds on this scale (a 90 is top-five money, an 80 the top
 /// third of the starters) hold whatever the league's talent drifts to.
-pub(crate) fn market_grade(w: &World, pos: Position, read: f64) -> f64 {
+pub fn market_grade(w: &World, pos: Position, read: f64) -> f64 {
     let list = &w.market.ladder[pos.index()];
     if list.is_empty() {
         return read;
@@ -476,7 +476,7 @@ fn rank_pay(pos: Position) -> Option<[f64; 11]> {
 /// clubs spent their room on the first few and the rest had no club by the
 /// draft (`docs/trials/middling-starters.md`). From a grade of 90 his edge
 /// over the best sets it (`top_grade`). A Gen 2 career keeps the old curve.
-pub(crate) fn going_share(w: &World, year: i32, pos: Position, grade: f64) -> f64 {
+pub fn going_share(w: &World, year: i32, pos: Position, grade: f64) -> f64 {
     let top = top5(w, year, pos);
     let by_grade = money::market_share(top, grade);
     if w.open_development() || grade >= 90.0 {
@@ -585,7 +585,7 @@ pub(crate) fn note_heat(w: &mut World, i: usize, apy: f64) {
 /// and a 40-year-old who has lost a step gets a one-year backup's deal, as
 /// Flacco did at 39 and Rodgers a short one at 41; Brady at 43 at 70% after
 /// a title is the rare exception).
-pub(crate) fn decline(pos: Position, age: u32) -> f64 {
+pub fn decline(pos: Position, age: u32) -> f64 {
     let past = age.saturating_sub(prime_end(pos)) as f64;
     (1.0 - 0.04 * past - 0.05 * (past - 3.0).max(0.0)).max(0.4)
 }
@@ -621,13 +621,6 @@ pub(crate) fn worth(w: &World, t: usize, i: usize) -> (f64, f64) {
 pub(crate) fn worth_heard(w: &World, t: usize, i: usize, word: f64) -> (f64, f64) {
     let (view, apy, rel) = worth_clean(w, t, i, word, false);
     (view, less_case(w, t, i, apy, rel))
-}
-
-/// [`worth`]'s price as a trade reads it, his years counted twice
-/// (`worth_of`).
-pub(crate) fn worth_in_trade(w: &World, t: usize, i: usize) -> f64 {
-    let (_, apy, rel) = worth_of(w, t, i, 0.0, false, true);
-    less_case(w, t, i, apy, rel)
 }
 
 /// A club's price after what a recent off-field case takes off it.
@@ -759,15 +752,6 @@ pub fn case_prices(w: &World) -> (usize, f64, f64) {
 /// word on him (`worth_heard`), for this season alone when `one_year`
 /// (`bid`).
 fn worth_clean(w: &World, t: usize, i: usize, word: f64, one_year: bool) -> (f64, f64, f64) {
-    worth_of(w, t, i, word, one_year, false)
-}
-
-/// [`worth_clean`], with a point off the read for each year past his prime
-/// when `twice`. The market's own price already falls with his years
-/// (`market_price`), as his ask does; taking them off the club's read as well
-/// put every older man's ask over what any club would pay
-/// (`docs/trials/old-backups.md`). Trades still do.
-fn worth_of(w: &World, t: usize, i: usize, word: f64, one_year: bool, twice: bool) -> (f64, f64, f64) {
     let year = w.year;
     let p = &w.people[i];
     let pos = p.player.position;
@@ -775,48 +759,8 @@ fn worth_of(w: &World, t: usize, i: usize, word: f64, one_year: bool, twice: boo
     let o = &w.clubs[t].office;
     let gm = &o.gm;
     let cons = consensus(w, i);
-    let own = grade(w, t, i);
-    // 3.7 overconfidence: his own grade over the consensus.
-    let mut view = cons + (own - cons) * (0.4 + 0.6 * gm.overconfidence);
-    if let Some((eff, tot)) = production(w, i) {
-        // 3.5 recency: last season counts more.
-        let k = 0.2 + 0.2 * gm.recency;
-        view += k * (gm.film_lean * (eff - view) + (1.0 - gm.film_lean) * (tot - view)).clamp(-8.0, 8.0);
-    }
-    // 3.9 name value.
-    view += gm.name_value * 0.8 * honors(w, i).min(4.0);
-    if let Some(c) = c {
-        let ours = c.team == Some(t);
-        // 3.3 "not my guy": the last regime's picks.
-        if c.draft.is_some_and(|d| d.3 == t && !gm.drafted(d.0)) {
-            view -= 2.0 * gm.not_my_guy;
-        }
-        // 3.4 loyalty to his own veterans; 3.1 sunk cost on a player he paid.
-        if ours && c.seasons.iter().filter(|s| s.team == Some(t)).count() >= 3 {
-            view += 1.5 * gm.loyalty;
-        }
-        if ours && c.contract.as_ref().is_some_and(|k| k.signed >= gm.since && k.apy() > money::price_cap(year) * 0.05)
-        {
-            view += 2.0 * gm.sunk_cost;
-        }
-    }
-    // The coaches' word, where the front office has heard it (staff
-    // urgency spec 5): one input beside the GM's own leans.
-    view += word;
-    // 3.8 risk appetite: upside in the young, a floor in the proven.
+    let view = read_of(w, t, i, word, cons) + fit_of(w, t, i);
     let age = p.player.age;
-    if age <= 25 {
-        view += 1.5 * (gm.risk - 0.5);
-    }
-    // Topic 8: fit in this team's systems.
-    let fits = super::super::systems::fits(&p.player, pos, &w.system_norms);
-    view +=
-        2.0 * w.clubs[t].office.power.fit_weight() * super::super::systems::fit_to(&fits, pos, &w.clubs[t].installed);
-    // The age curve over a deal.
-    let end = prime_end(pos);
-    if age >= end && !one_year && twice {
-        view -= 1.0 * (age - end + 1) as f64;
-    }
     let credited = c.map_or(0, |c| c.credited);
     let rel = market_grade(w, pos, view);
     // What it heard of how he works moves the price, never the read: the
@@ -867,6 +811,57 @@ fn worth_of(w: &World, t: usize, i: usize, word: f64, one_year: bool, twice: boo
         apy *= 1.0 + 0.1 * o.owner.pr;
     }
     (view, apy.max(money::minimum(year, credited)), rel)
+}
+
+/// How club `t` reads man `i` as a player, his fit in its systems left out:
+/// its own grade beside the league's consensus (`cons`), moved by the GM's
+/// leans, and `word`, what its coaches' call puts on it (`worth_heard`). Free
+/// agency and trades price this one read (`worth_clean`, `price`).
+pub(crate) fn read_of(w: &World, t: usize, i: usize, word: f64, cons: f64) -> f64 {
+    let year = w.year;
+    let p = &w.people[i];
+    let c = p.pro.as_ref();
+    let gm = &w.clubs[t].office.gm;
+    let own = grade(w, t, i);
+    // 3.7 overconfidence: his own grade over the consensus.
+    let mut view = cons + (own - cons) * (0.4 + 0.6 * gm.overconfidence);
+    if let Some((eff, tot)) = production(w, i) {
+        // 3.5 recency: last season counts more.
+        let k = 0.2 + 0.2 * gm.recency;
+        view += k * (gm.film_lean * (eff - view) + (1.0 - gm.film_lean) * (tot - view)).clamp(-8.0, 8.0);
+    }
+    // 3.9 name value.
+    view += gm.name_value * 0.8 * honors(w, i).min(4.0);
+    if let Some(c) = c {
+        let ours = c.team == Some(t);
+        // 3.3 "not my guy": the last regime's picks.
+        if c.draft.is_some_and(|d| d.3 == t && !gm.drafted(d.0)) {
+            view -= 2.0 * gm.not_my_guy;
+        }
+        // 3.4 loyalty to his own veterans; 3.1 sunk cost on a player he paid.
+        if ours && c.seasons.iter().filter(|s| s.team == Some(t)).count() >= 3 {
+            view += 1.5 * gm.loyalty;
+        }
+        if ours && c.contract.as_ref().is_some_and(|k| k.signed >= gm.since && k.apy() > money::price_cap(year) * 0.05)
+        {
+            view += 2.0 * gm.sunk_cost;
+        }
+    }
+    // The coaches' word, where the front office has heard it (staff
+    // urgency spec 5): one input beside the GM's own leans.
+    view += word;
+    // 3.8 risk appetite: upside in the young, a floor in the proven.
+    if p.player.age <= 25 {
+        view += 1.5 * (gm.risk - 0.5);
+    }
+    view
+}
+
+/// Topic 8: what his fit in club `t`'s systems puts on its read of him.
+pub(crate) fn fit_of(w: &World, t: usize, i: usize) -> f64 {
+    let p = &w.people[i].player;
+    let fits = super::super::systems::fits(p, p.position, &w.system_norms);
+    2.0 * w.clubs[t].office.power.fit_weight() * super::super::systems::fit_to(&fits, p.position, &w.clubs[t].installed)
 }
 
 /// What club `t` would be left with at his position without its own man `i`:
@@ -1661,17 +1656,21 @@ fn ahead(w: &World, t: usize, i: usize, view: f64) -> usize {
     here + coming(w, t, i).filter(|&j| grade(w, t, j) > view).count()
 }
 
-/// The men at man `i`'s position who have agreed to come to club `t` and
-/// haven't signed yet, and those coming in a trade that waits for the league
-/// year.
+/// The men at man `i`'s position who are on their way to club `t`
+/// (`coming_to`), himself left out.
 fn coming(w: &World, t: usize, i: usize) -> impl Iterator<Item = usize> + '_ {
-    let pos = w.people[i].player.position;
+    coming_to(w, t, w.people[i].player.position).filter(move |&j| j != i)
+}
+
+/// The men at a position who have agreed to come to club `t` and haven't
+/// signed yet, and those coming in a trade that waits for the league year.
+pub(crate) fn coming_to(w: &World, t: usize, pos: Position) -> impl Iterator<Item = usize> + '_ {
     w.market
         .pending
         .iter()
-        .filter(move |p| p.offer.team == t && p.person != i && w.people[p.person].player.position == pos)
+        .filter(move |p| p.offer.team == t && w.people[p.person].player.position == pos)
         .map(|p| p.person)
-        .chain(super::handshake::coming(w, t, pos).filter(move |&j| j != i))
+        .chain(super::handshake::coming(w, t, pos))
 }
 
 /// The starting jobs at man `i`'s position club `t` has promised this league
@@ -3404,7 +3403,11 @@ fn spring_room(mode: Mode) -> f64 {
 /// with half its cap or more in dead money: one in a test world had to
 /// get under on opening day 2021 and couldn't.
 pub(crate) fn next_books_limit(w: &World, t: usize, habit: f64) -> f64 {
-    let next = w.year + 1;
+    books_limit(w, t, w.year + 1, habit)
+}
+
+/// [`next_books_limit`] for the books of league year `next`.
+fn books_limit(w: &World, t: usize, next: i32, habit: f64) -> f64 {
     let cap = money::price_cap(next);
     let o = &w.clubs[t].office;
     let open = super::open_places(w, t, next) as f64 * money::minimum(next, 0);
@@ -3415,14 +3418,15 @@ pub(crate) fn next_books_limit(w: &World, t: usize, habit: f64) -> f64 {
 /// The men whose salary a club would turn into a bonus, the biggest base
 /// first: in the spring its core's, on opening day any deal's. `word` is
 /// what the coaches said (`super::coaches_word`): nobody they would release.
+/// `year` is the league year whose salaries turn.
 fn restructurable(
     w: &World,
     t: usize,
+    year: i32,
     spring: bool,
     word: &std::collections::HashMap<usize, f64>,
     voids: u32,
 ) -> Vec<(usize, f64)> {
-    let year = w.year;
     let mut core: Vec<(usize, f64)> = w.clubs[t]
         .roster
         .iter()
@@ -3444,11 +3448,21 @@ fn restructurable(
     core
 }
 
-/// What a spring restructure of man `i`'s deal saves this year and what it
-/// pushes into next year's books, when his later years can carry it and
-/// next year has `left` free for it (`clear_room` says why); None when not.
-fn carries(w: &World, t: usize, i: usize, keep: f64, voids: u32, habit: f64, left: f64) -> Option<(f64, f64)> {
-    let year = w.year;
+/// What a spring restructure of man `i`'s deal saves in league year `year`
+/// and what it pushes into the next one's books, when his later years can
+/// carry it and that year has `left` free for it (`clear_room` says why);
+/// None when not.
+#[allow(clippy::too_many_arguments)]
+fn carries(
+    w: &World,
+    t: usize,
+    i: usize,
+    year: i32,
+    keep: f64,
+    voids: u32,
+    habit: f64,
+    left: f64,
+) -> Option<(f64, f64)> {
     let next = year + 1;
     let k = w.people[i].pro.as_ref()?.contract.as_ref()?;
     let mut trial = k.clone();
@@ -3466,8 +3480,9 @@ fn carries(w: &World, t: usize, i: usize, keep: f64, voids: u32, habit: f64, lef
     if k.last_year() >= next {
         let (_, walk) = worth_heard(w, t, i, 0.0);
         let p = &w.people[i].player;
-        let later = walk * decline(p.position, p.age + 1) / decline(p.position, p.age) * money::price_cap(next)
-            / money::price_cap(year);
+        let ahead = (next - w.year) as u32;
+        let later = walk * decline(p.position, p.age + ahead) / decline(p.position, p.age) * money::price_cap(next)
+            / money::price_cap(w.year);
         if trial.cap_hit(next) * (1.0 - habit) > later {
             return None;
         }
@@ -3476,21 +3491,25 @@ fn carries(w: &World, t: usize, i: usize, keep: f64, voids: u32, habit: f64, lef
     (pushed <= 0.0 || pushed <= left).then_some((saved, pushed))
 }
 
-/// The room club `t` could make today by restructuring as it does in the
-/// spring (`clear_room`), without filling next year's books
-/// (`next_books_limit`), a deal that takes `taken` of them signed beside it:
-/// what a signing can count on (`late::reach`).
-pub(crate) fn borrowable(w: &World, t: usize, taken: f64) -> f64 {
-    let year = w.year;
+/// The room club `t` could make in league year `year` by restructuring as it
+/// does in the spring (`clear_room`), without filling the next year's books
+/// (`next_books_limit`), a deal that takes `taken` of them signed beside it
+/// and the men `gone` left alone: what a signing can count on (`late::reach`)
+/// and a trade (`trades::finds_room`), which after the deadline counts from
+/// next year.
+pub(crate) fn borrowable(w: &World, t: usize, year: i32, taken: f64, gone: &[usize]) -> f64 {
     if !money::cap_books(year) {
         return 0.0;
     }
     let habit = w.clubs[t].office.gm.restructures;
     let voids = spring_voids(year, habit);
-    let mut left = next_books_limit(w, t, habit) - payroll(w, t, year + 1) - agreed(w, t, year + 1) - taken;
+    let mut left = books_limit(w, t, year + 1, habit) - payroll(w, t, year + 1) - agreed(w, t, year + 1) - taken;
     let mut room = 0.0;
-    for (i, _) in restructurable(w, t, true, &Default::default(), voids) {
-        if let Some((saved, pushed)) = carries(w, t, i, money::minimum(year, 4), voids, habit, left) {
+    for (i, _) in restructurable(w, t, year, true, &Default::default(), voids) {
+        if gone.contains(&i) {
+            continue;
+        }
+        if let Some((saved, pushed)) = carries(w, t, i, year, money::minimum(year, 4), voids, habit, left) {
             room += saved;
             left -= pushed;
         }
@@ -3620,7 +3639,7 @@ fn make_room(
         let voids = if pressed { spring_voids(year, habit) } else { voids };
         let enough = if pressed && !must { target + extra } else { 0.0 };
         let most_next = if before_league_year { next_books_limit(w, t, habit) } else { 0.0 };
-        let core = restructurable(w, t, before_league_year, &word, voids);
+        let core = restructurable(w, t, year, before_league_year, &word, voids);
         for (i, _) in core {
             if short <= enough && !(!pressed && cuts && habit > 0.7 && done < 2) {
                 break;
@@ -3638,7 +3657,8 @@ fn make_room(
             // the cap, in a test world. On opening day it must get under
             // whatever it costs.
             if before_league_year {
-                let Some((_, pushed)) = carries(w, t, i, keep, voids, habit, most_next - books_next) else { continue };
+                let left = most_next - books_next;
+                let Some((_, pushed)) = carries(w, t, i, year, keep, voids, habit, left) else { continue };
                 books_next += pushed;
             }
             let saved = {

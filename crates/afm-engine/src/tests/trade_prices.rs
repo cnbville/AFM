@@ -1,23 +1,20 @@
-//! What an NFL club pays for a man: a price in picks (`trades::player_price`)
-//! that money lowers and a far season hardly raises, what those picks are
-//! worth to each club, and what a man about to be cut goes for.
+//! What an NFL club pays for a man: a price in picks (`pro::price`), what he
+//! adds to its lineup, and what those picks are worth to each club; how an
+//! offer is built and raised, and what a man about to be cut goes for.
 
 use super::finder::{mine, world};
+use crate::positions::Position;
 use crate::same::Same;
 use crate::world::World;
 use crate::world::front_office::deals;
 use crate::world::pro::office::Mode;
-use crate::world::pro::{bargain, market, money, trades};
+use crate::world::pro::price::{self, Moves};
+use crate::world::pro::{bargain, market, pick_place, trades};
 
 /// The AI clubs of the test league.
 fn clubs(w: &World) -> Vec<usize> {
     let me = mine(w);
     crate::world::franchise::active_teams_in(w, w.year).into_iter().filter(|&t| t != me).collect()
-}
-
-/// What club `t` makes of its man a year in a trade, as a share of the cap.
-fn a_year(w: &World, t: usize, i: usize) -> f64 {
-    market::worth_in_trade(w, t, i) / money::price_cap(w.year)
 }
 
 /// A club's pick in next year's draft.
@@ -43,7 +40,7 @@ fn a_pile_of_picks_is_worth_the_same_to_every_gm() {
         let o = &mut w.clubs[t].office;
         (o.gm.classic_chart, o.mode, o.owner.trust) = (classic, Mode::Middle, 0.5);
     }
-    let pile = |t: usize| [2, 3, 4, 6].map(|r| trades::pick_value(&w, t, w.year + 1, r, a)).iter().sum::<f64>();
+    let pile = |t: usize| [2, 3, 4, 6].map(|r| trades::pick_value(&w, t, &own(&w, r, a))).iter().sum::<f64>();
     let (classic, flat) = (pile(a), pile(b));
     assert!((flat / classic - 1.0).abs() < 0.1, "{classic} and {flat}");
     // What real trades are made at, and his lean is small on any one pick.
@@ -60,26 +57,34 @@ fn a_pick_is_dearer_to_a_club_with_few_left() {
     let (t, o) = (clubs(&w)[0], clubs(&w)[1]);
     let year = w.year + 1;
     let (fourth, theirs) = (own(&w, 4, t), own(&w, 4, o));
-    let (held, full) = (trades::picks_held(&w, t, year), deals::pick_points(&w, t, &fourth));
-    assert_eq!(held, 7);
-    assert!((full - trades::pick_value(&w, t, year, 4, t)).abs() < 1e-9);
+    // What a club makes of a pick over what one with a usual draft does.
+    let over = |w: &World, t: usize, p: &deals::Pick| deals::pick_points(w, t, p) / trades::pick_value(w, t, p);
+    assert_eq!(trades::picks_held(&w, t, year), 7);
+    assert!((over(&w, t, &fourth) - 1.0).abs() < 1e-9);
     // One more would be worth a little less than one of its seven.
-    assert!(deals::pick_points(&w, t, &theirs) < full);
+    assert!(over(&w, t, &theirs) < 1.0);
     // Five of them gone: the last ones cost more, and it pays more to have
     // one back.
     for r in [1, 2, 3, 5, 6] {
         w.market.picks.owner.insert((year, r, t), o);
     }
     assert_eq!((trades::picks_held(&w, t, year), trades::picks_held(&w, o, year)), (2, 12));
-    let (short, more) = (deals::pick_points(&w, t, &fourth), deals::pick_points(&w, t, &theirs));
-    assert!(short > 2.0 * full && short < 5.0 * full, "{full} then {short}");
-    assert!(more > full && more < short, "{more}");
+    let (short, more) = (over(&w, t, &fourth), over(&w, t, &theirs));
+    assert!(short > 2.0 && short < 5.0, "{short}");
+    assert!(more > 1.0 && more < short, "{more}");
     // The club with a pile makes less of each, and never nothing.
-    let pile = deals::pick_points(&w, o, &theirs);
-    assert!(pile < 0.8 * full && pile > 0.4 * full, "{pile} of {full}");
+    let pile = over(&w, o, &theirs);
+    assert!(pile < 0.8 && pile > 0.4, "{pile}");
     // The draft after is another matter.
     let later = deals::Pick { year: year + 1, ..fourth };
-    assert!((deals::pick_points(&w, t, &later) - trades::pick_value(&w, t, year + 1, 4, t)).abs() < 1e-9);
+    assert!((over(&w, t, &later) - 1.0).abs() < 1e-9);
+    // And your own club reads them at the plain price: how dear your last
+    // ones are to you is yours to say.
+    let me = mine(&w);
+    for r in 2..=7 {
+        w.market.picks.owner.insert((year, r, me), o);
+    }
+    assert!((over(&w, me, &own(&w, 1, me)) - 1.0).abs() < 1e-9);
 }
 
 #[test]
@@ -122,7 +127,7 @@ fn two_clubs_take_the_pick_that_lies_between_them() {
     w.clubs[s].office.mode = w.clubs[b].office.mode;
     let (third, fourth) = (deals::pick_points(&w, b, &own(&w, 3, b)), deals::pick_points(&w, b, &own(&w, 4, b)));
     // Only its third and its fourth are left to it.
-    for y in [w.year + 1, w.year + 2] {
+    for y in w.year + 1..=w.year + 3 {
         for r in (1..=7).filter(|r| y > w.year + 1 || !(3..=4).contains(r)) {
             w.market.picks.owner.insert((y, r, b), s);
         }
@@ -145,59 +150,112 @@ fn two_clubs_take_the_pick_that_lies_between_them() {
     assert_eq!(bargain::few(&w, (b, s), aim, 1.08 * aim, &firm), None);
 }
 
+/// Man `i`'s place among the veterans at his position over the league's
+/// starting places there: 0.5 the middling starter, 1 the last one.
+fn standing(w: &World, i: usize) -> f64 {
+    let pos = w.people[i].player.position;
+    let ladder = &w.market.ladder[pos.index()];
+    let read = market::consensus(w, i);
+    let ahead = ladder.partition_point(|&x| x > read);
+    ahead as f64 / (clubs(w).len() * crate::league::depth_slots(pos).starters) as f64
+}
+
 #[test]
 fn a_club_gives_a_late_pick_for_an_ordinary_man_and_a_high_one_for_a_star() {
-    // Each man of the league as if he were in the last year of a deal at half
-    // of what his club makes of him, in the spring, at a club in the middle.
-    let mut w = world();
+    // By the league's word at a club that has nobody there, in the spring.
+    let w = world();
     let (mut ordinary, mut stars) = (0, 0);
     for t in clubs(&w) {
-        w.clubs[t].office.mode = Mode::Middle;
         for &i in &w.clubs[t].roster {
-            let share = a_year(&w, t, i);
-            let half = 0.5 * market::worth_in_trade(&w, t, i);
-            let price = trades::deal_price(&w, t, i, w.year, |_| half);
-            if (0.005..=trades::MONEY_BUYS).contains(&share) {
-                ordinary += 1;
-                assert!(price > 0.0 && price < trades::chart(true, 112.0), "{price} for {share}");
+            let p = &w.people[i];
+            let pos = p.player.position;
+            if pos.is_specialist() || p.player.age > 28 || trades::unproven(&w, i) > 0.0 {
+                continue;
             }
-            if share > 0.08 {
+            let (place, pays) = (standing(&w, i), market::top5(&w, w.year, pos));
+            let price = price::league(&w, i);
+            if (0.6..1.0).contains(&place) && pos != Position::QB {
+                ordinary += 1;
+                assert!(price < trades::chart(true, 96.0), "{price} for the {place:.2} of a {}", pos.name());
+            }
+            if place < 0.08 && pays > 0.09 {
                 stars += 1;
-                assert!(price > trades::chart(true, 80.0), "{price} for {share}");
+                assert!(price > trades::chart(true, 64.0), "{price} for the {place:.2} of a {}", pos.name());
             }
         }
     }
-    assert!(ordinary > 100 && stars > 0, "{ordinary} ordinary, {stars} stars");
+    assert!(ordinary > 50 && stars > 5, "{ordinary} ordinary, {stars} stars");
+}
+
+/// Man `i` on a one-year deal at half of what he costs in a market, `years`
+/// more years on it, to club `t`, without the word of the others on him.
+fn on_half_pay(w: &World, t: usize, i: usize, years: i32) -> f64 {
+    let half = 0.5 * market::worth(w, t, i).1;
+    let deal = price::Deal { last: w.year + years, pay: &|_| half, owed: &|_| 0.0 };
+    price::on_deal(w, t, i, &deal, None, Moves::default())
 }
 
 #[test]
 fn a_rebuilding_club_keeps_a_star_it_will_win_with() {
     let mut w = world();
-    let (t, i, _) = clubs(&w)
+    let (t, i) = clubs(&w)
         .into_iter()
         .flat_map(|t| w.clubs[t].roster.iter().map(move |&i| (t, i)))
-        .filter(|&(_, i)| !w.people[i].player.position.is_specialist())
-        .map(|(t, i)| (t, i, a_year(&w, t, i)))
-        .max_by(|a, b| a.2.same_cmp(&b.2))
+        .filter(|&(_, i)| {
+            let p = &w.people[i].player;
+            !p.position.is_specialist() && (24..=29).contains(&p.age) && trades::unproven(&w, i) == 0.0
+        })
+        .max_by(|&a, &b| price::league(&w, a.1).same_cmp(&price::league(&w, b.1)))
         .unwrap();
-    let (year, pay) = (w.year, 0.5 * market::worth(&w, t, i).1);
     let price = |w: &mut World, mode, age, years: i32| {
         w.clubs[t].office.mode = mode;
         w.people[i].player.age = age;
-        trades::deal_price(w, t, i, year + years, |_| pay)
+        on_half_pay(w, t, i, years)
     };
     // At 26 he'll still be good when it wins: only this season counts less.
     let (middle, rebuild) = (price(&mut w, Mode::Middle, 26, 4), price(&mut w, Mode::Rebuild, 26, 4));
-    assert!(rebuild > 0.8 * middle && rebuild < middle, "{rebuild} {middle}");
-    // At 27 two lost seasons count little, the three after them in full.
+    assert!(rebuild > 0.75 * middle && rebuild < middle, "{rebuild} {middle}");
+    // At 27 two lost seasons count little, the ones after them in full.
     let (middle, rebuild) = (price(&mut w, Mode::Middle, 27, 4), price(&mut w, Mode::Rebuild, 27, 4));
-    assert!(rebuild > 0.45 * middle && rebuild < 0.8 * middle, "{rebuild} {middle}");
-    // With this year left alone he's for sale.
-    let (middle, rebuild) = (price(&mut w, Mode::Middle, 27, 0), price(&mut w, Mode::Rebuild, 27, 0));
-    assert!(rebuild < 0.5 * middle, "{rebuild} {middle}");
-    // Five seasons of him cost far less than five times one.
+    assert!(rebuild > 0.4 * middle && rebuild < 0.8 * middle, "{rebuild} {middle}");
+    // Who trades for a man can keep him: the years left on his deal hardly
+    // move his price, as in real trades.
     let (one, five) = (price(&mut w, Mode::Middle, 25, 0), price(&mut w, Mode::Middle, 25, 4));
-    assert!(five > 1.3 * one && five < 3.5 * one, "{one} {five}");
+    assert!(five >= one && five < 1.5 * one, "{one} {five}");
+}
+
+#[test]
+fn a_man_is_worth_what_he_adds_to_the_lineup() {
+    // A good quarterback to a club that has one as good and to the same club
+    // with nobody behind a man worth nothing: before, every club's price was
+    // pulled to the middle club's, which has a quarterback.
+    let mut w = world();
+    let me = mine(&w);
+    let all = clubs(&w);
+    let qb = |w: &World, t: usize| {
+        let men = w.clubs[t].roster.iter().copied();
+        men.filter(|&i| w.people[i].player.position == Position::QB)
+            .max_by(|&a, &b| market::consensus(w, a).same_cmp(&market::consensus(w, b)))
+            .unwrap()
+    };
+    // The best of them and a club whose own is nearly as good.
+    let mut by: Vec<(usize, usize)> = all.iter().map(|&t| (t, qb(&w, t))).collect();
+    by.sort_by(|a, b| market::consensus(&w, b.1).same_cmp(&market::consensus(&w, a.1)));
+    let (i, b) = (by[6].1, by[1].0);
+    assert!(by[6].0 != b && me != b);
+    w.clubs[b].office.mode = Mode::Middle;
+    let has = trades::player_price(&w, b, i);
+    let theirs: Vec<usize> =
+        w.clubs[b].roster.iter().copied().filter(|&j| w.people[j].player.position == Position::QB).collect();
+    let none = Moves { away: &theirs, here: &[] };
+    let needs = price::with_moves(&w, b, i, None, none);
+    assert!(needs > 4.0 * has.max(1.0) && needs > trades::chart(true, 64.0), "{has} with one, {needs} with none");
+    // And what its own is worth to it is what it loses with him: the price of
+    // a man nobody stands behind.
+    let (own, behind) = (by[1].1, theirs.len());
+    let alone = price::with_moves(&w, b, own, None, Moves { away: &theirs, here: &[] });
+    let backed = price::with_moves(&w, b, own, None, Moves { away: &[], here: &[i] });
+    assert!(behind > 0 && alone > 1.5 * backed, "{alone} alone, {backed} with the other there");
 }
 
 /// Two mornings before a cutdown to 40, so every club has men to let go.
@@ -253,7 +311,10 @@ fn a_man_goes_back_when_he_is_worth_a_late_pick_more_to_the_seller() {
             let Some(pk) = bargain::build(&w, b, s, i, 300.0, lim) else { continue };
             for &id in &pk.back {
                 let j = crate::world::front_office::index_of(&w, id).unwrap();
-                let (theirs, his) = (trades::player_price(&w, s, j), trades::player_price(&w, b, j).max(0.0));
+                // To the seller without the man it sells, and to the buyer
+                // with him there.
+                let theirs = price::with_moves(&w, s, j, None, Moves { away: &[i], here: &[] });
+                let his = price::with_moves(&w, b, j, None, Moves { away: &[], here: &[i] }).max(0.0);
                 assert!(theirs - his >= trades::LATE_PICK - 1e-6, "{theirs} to the seller, {his} to the buyer");
                 back += 1;
             }
@@ -306,29 +367,36 @@ fn a_cheap_man_goes_for_one_pick_or_a_better_one_with_a_late_one_back() {
     let mut w = world();
     w.today = w.dates.trade_deadline.date;
     let next = w.year + 1;
-    let (mut one, mut change, mut two) = (0, 0, 0);
+    let (mut one, mut change, mut two, mut far, mut early) = (0, 0, 0, 0, 0);
     for (b, s) in pairs(&w) {
         for price in [8.0, 12.0, 20.0, 28.0, 40.0] {
             let lim = bargain::Limits { change: true, ..Default::default() };
             let Some(p) = bargain::few(&w, (b, s), price, 1.08 * price, &lim) else { continue };
             let cost = p.cost;
-            assert!(cost >= 0.85 * price && cost <= 1.08 * price, "{cost} for {price}");
-            assert!(p.picks.iter().all(|x| x.year <= next + 1 && deals::owns(&w, b, x)), "{:?}", p.picks);
+            assert!(cost >= 0.7 * price && cost <= 1.08 * price, "{cost} for {price}");
+            assert!(p.picks.iter().all(|x| deals::owns(&w, b, x)), "{:?}", p.picks);
+            far += u32::from(p.picks.iter().any(|x| x.year > next + 1));
             match (p.picks.len(), p.change) {
                 (1, None) => one += 1,
                 (1, Some(c)) => {
-                    // A late pick of the seller's in the same draft, worth
-                    // less than the one it is the change on.
-                    assert!(c.round >= 5 && c.year == p.picks[0].year && deals::owns(&w, s, &c), "{c:?}");
-                    assert!(deals::pick_points(&w, b, &c) < deals::pick_points(&w, b, &p.picks[0]));
+                    // A later pick of the seller's in the same draft, worth
+                    // half of the one it is the change on at the most.
+                    assert!(c.year == p.picks[0].year && deals::owns(&w, s, &c), "{c:?}");
+                    assert!(deals::pick_points(&w, b, &c) <= 0.5 * deals::pick_points(&w, b, &p.picks[0]) + 1e-6);
+                    early += u32::from(c.round <= 4);
                     change += 1;
                 }
-                (2, None) => two += 1,
+                (2, _) => two += 1,
                 x => panic!("{x:?}"),
             }
         }
     }
     assert!(one > two && change > two, "{one} for one pick, {change} with one back, {two} for two");
+    // Real ones: one pick in twenty-five is two drafts further on.
+    let all = one + change + two;
+    assert!(far * 5 < all, "{far} of {all} with a pick two drafts further on");
+    // And 6 of the 145 that went back with a cheap man were thirds or fourths.
+    assert!(early * 8 < change, "{early} of {change} back were thirds or fourths");
 }
 
 #[test]
@@ -336,24 +404,241 @@ fn a_dearer_mans_picks_come_to_his_price_and_a_stars_are_a_pile() {
     let mut w = world();
     w.today = w.dates.trade_deadline.date;
     let next = w.year + 1;
-    let mut two = 0;
+    let (mut deals_, mut few, mut main, mut soon, mut piles) = (0, 0, 0, 0, 0);
     for (b, s) in pairs(&w) {
-        for price in [60.0, 120.0, 250.0, 420.0] {
+        for price in [60.0, 120.0, 250.0, 420.0, 700.0] {
             let lim = bargain::Limits { change: true, ..Default::default() };
             let Some(p) = bargain::few(&w, (b, s), price, 1.08 * price, &lim) else { continue };
             let cost = p.cost;
-            assert!(cost >= 0.92 * price && cost <= 1.08 * price, "{cost} for {price}");
-            assert!(p.picks.len() == 1 || p.picks.iter().any(|x| x.year == next), "{:?}", p.picks);
-            two += (p.picks.len() == 2) as u32;
+            assert!(cost >= 0.7 * price && cost <= 1.08 * price, "{cost} for {price}");
+            soon += u32::from(p.picks.iter().any(|x| x.year == next));
+            // Real ones for a fourth or more: one or two picks in most, and
+            // the best of them two thirds or more of what was given in nine
+            // of ten.
+            let worth: Vec<f64> = p.picks.iter().map(|x| trades::league_pick(&w, x)).collect();
+            let best = worth.iter().copied().fold(0.0, f64::max);
+            deals_ += 1;
+            few += u32::from(p.picks.len() <= 2);
+            main += u32::from(best >= 0.55 * worth.iter().sum::<f64>());
         }
-        // No two picks pay for a star: a pile does.
+        // A star no three picks come near goes for a pile, and a club whose
+        // picks all together don't has no offer for him.
         let lim = bargain::Limits { change: true, ..Default::default() };
-        assert_eq!(bargain::few(&w, (b, s), 4000.0, 4320.0, &lim), None);
         let i = w.clubs[s].roster[0];
-        let pk = bargain::build(&w, b, s, i, 4000.0, lim).unwrap();
-        assert!(pk.picks.len() > 2 && pk.change.is_none(), "{pk:?}");
+        if bargain::few(&w, (b, s), 3000.0, 3240.0, &lim).is_none()
+            && let Some(pk) = bargain::build(&w, b, s, i, 3000.0, lim)
+        {
+            assert!(pk.picks.len() > 3 && pk.change.is_none() && pk.cost >= 2100.0, "{pk:?}");
+            piles += 1;
+        }
+        assert_eq!(bargain::build(&w, b, s, i, 20_000.0, lim), None);
     }
-    assert!(two > 0, "never two picks");
+    assert!(piles > 20, "{piles} piles");
+    assert!(deals_ > 300, "{deals_} deals");
+    assert!(few * 100 > 85 * deals_, "{few} of {deals_} for one or two picks");
+    assert!(main * 100 > 85 * deals_, "{main} of {deals_} stand on one pick");
+    assert!(soon * 100 > 75 * deals_, "{soon} of {deals_} with a pick of the next draft");
+}
+
+#[test]
+fn a_raised_offer_keeps_its_best_pick() {
+    // A club asked for more builds its next offer as the first, and no pick in
+    // that goes for a worse one; before, a first could turn into five later
+    // picks.
+    let mut w = world();
+    w.today = w.dates.trade_deadline.date;
+    let (mut up, mut told, mut small) = (0, 0, 0);
+    for (b, s) in pairs(&w) {
+        let i = *w.clubs[s].roster.iter().find(|&&i| bargain::movable(&w, s, i)).unwrap();
+        for price in [40.0, 250.0, 900.0, 1500.0] {
+            let lim = bargain::Limits { change: true, ..Default::default() };
+            let Some(was) = bargain::build(&w, b, s, i, price, lim) else { continue };
+            let (cost, worth) = (bargain::priced(&w, b, i, &was), bargain::priced(&w, s, i, &was));
+            // He asks for more, or names a rival's better offer.
+            for over in [0.0, 1.05 * cost] {
+                let r = bargain::Raise { to: 1.25 * cost, over, top: 2.0 * cost, named: &[] };
+                let Some(pk) = bargain::raise(&w, (b, s), i, &was, r) else { continue };
+                let (now, more) = (bargain::priced(&w, b, i, &pk), bargain::priced(&w, s, i, &pk));
+                let step = trades::LATE_PICK.max(0.05 * worth);
+                assert!(more >= worth + step - 1e-6, "{worth} then {more}");
+                assert!(now >= over - 1e-6 && now <= 2.0 * cost, "{now} over {over}");
+                // Each of his picks worth the name has its match in the new one.
+                let each = |pk: &bargain::Package| {
+                    let mut v: Vec<f64> = pk.picks.iter().map(|p| deals::pick_points(&w, s, p)).collect();
+                    v.sort_by(|a, b| b.same_cmp(a));
+                    v
+                };
+                let (then, next) = (each(&was), each(&pk));
+                for (k, x) in then.iter().enumerate().filter(|x| *x.1 > 0.08 * worth) {
+                    let kept = next.get(k).is_some_and(|y| *y >= x - 1e-6);
+                    assert!(kept, "{:?} then {:?}", was.picks, pk.picks);
+                }
+                small += next.iter().filter(|&&x| x < 0.05 * more).count();
+                up += 1;
+                told += u32::from(over > 0.0);
+            }
+        }
+    }
+    assert!(up > 200 && told > 80, "{up} raised, {told} over a rival's");
+    assert!(small * 5 < up, "{small} picks of small change in {up} offers");
+    // Once he pays what he means to, his offer stands.
+    let (b, s) = pairs(&w)[0];
+    let i = *w.clubs[s].roster.iter().find(|&&i| bargain::movable(&w, s, i)).unwrap();
+    let was = bargain::build(&w, b, s, i, 250.0, bargain::Limits::default()).unwrap();
+    let cost = bargain::priced(&w, b, i, &was);
+    let r = bargain::Raise { to: 0.96 * cost, over: 0.0, top: 3.0 * cost, named: &[] };
+    assert_eq!(bargain::raise(&w, (b, s), i, &was, r), None);
+}
+
+#[test]
+fn he_names_picks_and_gets_the_ones_they_can_give() {
+    let mut w = world();
+    w.today = w.dates.trade_deadline.date;
+    let mut given = 0;
+    for (b, s) in pairs(&w) {
+        let i = *w.clubs[s].roster.iter().find(|&&i| bargain::movable(&w, s, i)).unwrap();
+        let (second, third) = (own(&w, 2, b), own(&w, 3, b));
+        let lim = bargain::Limits { change: true, ..Default::default() };
+        let Some(was) = bargain::build(&w, b, s, i, deals::pick_points(&w, b, &third), lim) else { continue };
+        let want = deals::pick_points(&w, b, &second);
+        let named = [second];
+        let r = bargain::Raise { to: want, over: 0.0, top: 1.3 * want, named: &named };
+        if let Some(pk) = bargain::raise(&w, (b, s), i, &was, r) {
+            assert!(pk.picks.contains(&second), "{:?}", pk.picks);
+            given += 1;
+        }
+    }
+    assert!(given > 60, "{given} gave it");
+}
+
+#[test]
+fn a_gm_asked_for_too_much_says_what_he_would_do() {
+    // Asked for two firsts and more for a star, Arizona's GM said "That isn't
+    // close" and no more.
+    let w = summer();
+    let me = mine(&w);
+    let (mut asked, mut named) = (0, 0);
+    for o in clubs(&w) {
+        let read = |i: usize| trades::player_price(&w, o, i);
+        let man = w.clubs[me].roster.iter().copied();
+        let man = man.filter(|&i| bargain::movable(&w, me, i) && !deals::waives_not(&w, i, me, o));
+        let Some(i) = man.max_by(|&a, &b| read(a).same_cmp(&read(b))).filter(|&i| read(i) > 100.0) else { continue };
+        let picks: Vec<_> = deals::picks_of(&w, o).into_iter().filter(|p| p.round <= 3).collect();
+        let offer = |picks: Vec<deals::Pick>| deals::Proposal {
+            other: o,
+            give: deals::Side { players: vec![w.people[i].player.id], picks: vec![] },
+            get: deals::Side { players: vec![], picks },
+            conditional: None,
+        };
+        let Ok(a) = deals::evaluate(&w, &offer(picks.clone())) else { continue };
+        if a.accept {
+            continue;
+        }
+        asked += 1;
+        assert!(!a.text.contains("isn't close"), "{}", a.text);
+        // Without the picks he leaves out it is a yes.
+        let Some((_, out)) = a.text.split_once("eave out ") else { continue };
+        let word = |p: &deals::Pick| format!("{} {}-round pick", p.year, deals::round_word(p.round));
+        let rest: Vec<_> = picks.into_iter().filter(|p| !out.contains(&word(p))).collect();
+        assert!(!rest.is_empty());
+        let b = deals::evaluate(&w, &offer(rest)).unwrap();
+        assert!(b.accept, "{} then {}", a.text, b.text);
+        named += 1;
+    }
+    assert!(asked > 10 && named * 2 > asked, "{named} of {asked} named the picks");
+}
+
+#[test]
+fn a_first_of_a_later_draft_goes_for_a_star_alone() {
+    // A club with no picks left in the next draft put a first two drafts off
+    // up for a right tackle. Real ones gave a first of a later draft in four
+    // trades for a star, and in one of 533 for anyone less.
+    let mut w = summer();
+    let next = w.year + 1;
+    let (mut none, mut stars) = (0, 0);
+    for (b, s) in pairs(&w).into_iter().step_by(5) {
+        for r in 1..=7 {
+            w.market.picks.owner.insert((next, r, b), s);
+        }
+        let i = *w.clubs[s].roster.iter().find(|&&i| bargain::movable(&w, s, i)).unwrap();
+        let lim = bargain::Limits { change: true, top: 790.0, ..Default::default() };
+        let far = |p: &deals::Pick| p.round == 1 && p.year > next || p.round == 2 && p.year > next + 1;
+        for price in [20.0, 76.0, 190.0, 300.0, 420.0, 700.0] {
+            match bargain::build(&w, b, s, i, price, lim) {
+                Some(pk) => assert!(!pk.picks.iter().any(far), "{price}: {pk:?}"),
+                None => none += 1,
+            }
+        }
+        let star = bargain::build(&w, b, s, i, 900.0, bargain::Limits::default());
+        stars += u32::from(star.is_some_and(|pk| pk.picks.iter().any(far)));
+    }
+    assert!(stars > 10, "{stars} gave one for a star");
+    assert!(none < 60, "{none} without an offer");
+    // A GM asked for one for less says so, and what he would give instead.
+    let w = summer();
+    let me = mine(&w);
+    let (mut asked, mut instead) = (0, 0);
+    for o in clubs(&w) {
+        let read = |i: usize| trades::player_price(&w, o, i);
+        let ordinary = |&i: &usize| {
+            bargain::movable(&w, me, i) && !deals::waives_not(&w, i, me, o) && (100.0..700.0).contains(&read(i))
+        };
+        let Some(i) = w.clubs[me].roster.iter().copied().find(ordinary) else { continue };
+        let first = deals::Pick { year: next + 1, round: 1, orig: o, comp: false };
+        if !deals::owns(&w, o, &first) {
+            continue;
+        }
+        let p = deals::Proposal {
+            other: o,
+            give: deals::Side { players: vec![w.people[i].player.id], picks: vec![] },
+            get: deals::Side { players: vec![], picks: vec![first] },
+            conditional: None,
+        };
+        let Ok(a) = deals::evaluate(&w, &p) else { continue };
+        assert!(!a.accept && a.text.contains("future first-round pick"), "{}", a.text);
+        asked += 1;
+        instead += u32::from(a.text.contains("We'd do it for"));
+    }
+    assert!(asked > 10 && instead * 2 > asked, "{instead} of {asked} said what they would give");
+}
+
+#[test]
+fn a_first_is_priced_where_it_is_expected_to_fall() {
+    // Cain: "Why is a 32nd first round pick ranked the same as a first pick."
+    let mut w = summer();
+    let all = clubs(&w);
+    let by = |w: &World, t: usize| pick_place::place(w, w.year + 1, 1, t);
+    let worst = *all.iter().min_by(|&&a, &&b| w.nfl[a].strength().same_cmp(&w.nfl[b].strength())).unwrap();
+    let best = *all.iter().max_by(|&&a, &&b| w.nfl[a].strength().same_cmp(&w.nfl[b].strength())).unwrap();
+    let (high, low) = (by(&w, worst), by(&w, best));
+    assert!(high.slot < 13.0 && low.slot > 20.0, "{high:?} {low:?}");
+    let price = |w: &World, t: usize| trades::league_pick(w, &own(w, 1, t));
+    assert!(price(&w, worst) > 1.3 * price(&w, best), "{} and {}", price(&w, worst), price(&w, best));
+    // Every place of the round is somebody's: they are 16.5 on average.
+    let n = crate::world::franchise::active_teams_in(&w, w.year);
+    let mean = n.iter().map(|&t| by(&w, t).slot).sum::<f64>() / n.len() as f64;
+    assert!((mean - (n.len() as f64 + 1.0) / 2.0).abs() < 0.3, "{mean}");
+    // The draft after is nearer the middle, and nobody is as sure of it.
+    let after = |t: usize| pick_place::place(&w, w.year + 2, 1, t);
+    assert!(after(worst).slot > high.slot && after(best).slot < low.slot);
+    assert!(after(worst).high - after(worst).low >= high.high - high.low);
+    // A bad start moves it up, and each week makes it surer.
+    let season = |w: &mut World, won: u32, lost: u32| {
+        let mut s = w.nfl_season.clone().unwrap_or_default();
+        (s.year, s.started, s.booked) = (w.year, true, false);
+        let n = w.nfl.len();
+        (s.wins, s.losses, s.ties) = (vec![4; n], vec![4; n], vec![0; n]);
+        (s.wins[best], s.losses[best]) = (won, lost);
+        s.seed = vec![None; n];
+        w.nfl_season = Some(s);
+        pick_place::place(w, w.year + 1, 1, best)
+    };
+    let (bad, good) = (season(&mut w, 0, 8), season(&mut w, 8, 0));
+    assert!(bad.slot < 12.0 && good.slot > 26.0, "{bad:?} {good:?}");
+    assert!(good.high - good.low < low.high - low.low, "{good:?} {low:?}");
+    // The words on the trade screens say the whole draft's numbers.
+    let words = pick_place::place_words(&w, &own(&w, 1, best));
+    assert!(words.starts_with("about "), "{words}");
 }
 
 #[test]

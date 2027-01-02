@@ -26,7 +26,7 @@ const tfWantOf = (pk) => ({ picks: pk.picks.map((p) => tfUnkey(tfKey(p))), back:
 // Their better offer, kept open after you asked for less.
 const tfEarlier = (o) => o.earlier
   ? `<div class="p3-note"><b>Their earlier offer is still open:</b> ${esc(o.earlier.text)} (${numText(o.earlier.worth)} pts). ${tfBtn("earlier", "Take it back", { club: o.club })}</div>` : "";
-const tfPick = (p) => `<span class="p3-pk" title="${esc(p.text)} · ${p.points} on your chart">${mark(p.from, 18)}<b>${p.year} R${p.round}</b><span>${p.own === false || !p.own ? esc(p.from.name.split(" ").pop()) : "yours"}${p.comp ? " · comp" : ""}</span></span>`;
+const tfPick = (p) => `<span class="p3-pk" title="${esc(p.text)} · ${esc(p.place)} · ${p.points} on your chart">${mark(p.from, 18)}<b>${p.year} R${p.round}</b><span>${p.own === false || !p.own ? esc(p.from.name.split(" ").pop()) : "yours"}${p.comp ? " · comp" : ""}</span></span>`;
 const tfClub = (t, sub) => `<div class="p3-club">${mark(t, 28)}<div><b>${teamLink(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div></div>`;
 const tfPkg = (pk) => {
   if (!pk) return "";
@@ -194,9 +194,9 @@ function tfOfferDetail(x, o, other, all, side, closing) {
     <b>${playerLink(p.id, p.name)}</b><span>${esc(p.pos)} · ${p.age}</span>
     ${range(p.ovr, null, { p: p.id, k: "ovr" })}</div>`).join("");
   const picks = pk.picks.slice().sort((a, b) => a.year - b.year || a.round - b.round).map((p) =>
-    `<div class="p3-ticket" title="${esc(p.text)} · ${numText(p.points)} pts" style="--p3-source:${esc(p.from.colors?.[0] || "var(--edge)")}">
+    `<div class="p3-ticket" title="${esc(p.text)} · ${esc(p.place)} · ${numText(p.points)} pts" style="--p3-source:${esc(p.from.colors?.[0] || "var(--edge)")}">
       <span>${mark(p.from, 18)} ${p.year}</span><b>R${p.round}${p.cond ? "*" : ""}</b>
-      <small>${numText(p.points)} pts</small>
+      <small>${foFalls(p)}</small><small>${numText(p.points)} pts</small>
       ${p.orig !== club || p.comp ? `<small>${esc(p.from.name.split(" ").pop())}${p.comp ? " · comp" : ""}</small>` : ""}
     </div>`).join("");
   const conditions = pk.picks.filter((p) => p.cond).map((p) =>
@@ -301,7 +301,7 @@ function tfTalks(x, st) {
   // Their offered picks first, then the rest they own.
   const picks = t.picks.slice().sort((a, b) => offered.has(tfKey(b)) - offered.has(tfKey(a)))
     .map((p) => row(ticked.has(tfKey(p)), `data-tf="tpick" data-k="${tfKey(p)}"`,
-      `<td>${tfPick(p)}${tag(offered.has(tfKey(p)))}</td><td>${p.orig === t.club && !p.comp ? "their own" : p.comp ? "compensatory" : "from the " + esc(p.from.name)}</td><td class="num">${p.points}</td>`)).join("");
+      `<td>${tfPick(p)}${tag(offered.has(tfKey(p)))}</td><td>${p.orig === t.club && !p.comp ? "their own" : p.comp ? "compensatory" : "from the " + esc(p.from.name)} · ${esc(p.place)}</td><td class="num">${p.points}</td>`)).join("");
   const mine = c && c.change ? row(c.keeps_change, 'data-tf="tchange"',
     `<td>You add your ${tfPick(c.change)}</td><td>goes to them with him</td><td class="num">−${c.change.points}</td>`) : "";
   const changes = !c || c.stop ? "" : c.same ? "Their offer as it is"

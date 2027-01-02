@@ -250,11 +250,11 @@ fn a_club_counts_an_older_mans_years_once() {
             w.start_open_development();
         }
         w.people[i].player.age = 26;
-        let (young, _) = market::worth(&w, t, i);
-        assert!((market::worth_in_trade(&w, t, i) - market::worth(&w, t, i).1).abs() < 1.0);
+        let (young, full) = market::worth(&w, t, i);
         w.people[i].player.age = 33;
         let (old, pays) = market::worth(&w, t, i);
         assert!((old - young).abs() < 1e-9, "the same player: {old:.1}, {young:.1}");
-        assert!(pays > market::worth_in_trade(&w, t, i), "a trade still takes his years off twice");
+        let once = market::decline(Position::CB, 33) / market::decline(Position::CB, 26);
+        assert!((pays / full - once).abs() < 0.02, "{pays:.0} of {full:.0}, his years take {once:.2}");
     }
 }

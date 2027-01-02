@@ -56,6 +56,9 @@ pub struct DepthSlots {
     pub roster: usize,
 }
 
+/// The most men who start at one position: three receivers, three inside.
+const MOST_STARTERS: usize = 3;
+
 pub fn depth_slots(pos: Position) -> DepthSlots {
     let (starters, rotation, roster) = match pos {
         Position::QB => (1, 0, 3),
@@ -180,8 +183,18 @@ impl Team {
         let mut sum = 0.0;
         let mut n = 0;
         for pos in Position::ALL.into_iter().filter(|&p| p != Position::LS) {
-            for (rating, _) in self.roster_ratings(pos).into_iter().take(depth_slots(pos).starters) {
-                sum += rating;
+            // The best of the room, without a list of it: every pick in every
+            // trade reads this (`world::pro::pick_place`).
+            let mut best = [f64::NEG_INFINITY; MOST_STARTERS];
+            let jobs = &mut best[..depth_slots(pos).starters.min(MOST_STARTERS)];
+            for m in self.depth[pos.index()].iter().filter(|m| m.on_roster()) {
+                let mut r = m.rating;
+                for b in jobs.iter_mut().filter(|b| **b < m.rating) {
+                    std::mem::swap(b, &mut r);
+                }
+            }
+            for &r in jobs.iter().filter(|r| r.is_finite()) {
+                sum += r;
                 n += 1;
             }
         }
