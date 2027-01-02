@@ -8,6 +8,27 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1555 (2 Jan, shipped): NFL clubs hold on to their draft picks (PR #1834), find out what other schools offered (PR #1823), trade history (PR #1832)
+**TLDR:** 3 changes ship together. NFL clubs now hold on to their draft picks the way real ones do, so you no longer take over a struggling team with an empty draft. Send a coach to find out what other schools offered a recruit or a transfer. He is back in a few hours with a range for each school. Plus 1 more below.
+- NFL clubs hold on to their draft picks (PR #1834): NFL clubs now hold on to their draft picks the way real ones do, so you no longer take over a struggling team with an empty draft.
+- Every GM now agrees on roughly what a pile of late picks is worth, so the same clubs don't get drained year after year. (PR #1834)
+- The fewer picks a club has left in a draft, the more it wants for each one. A contender can still go all in, at a price that climbs. (PR #1834)
+- Rebuilding clubs end up with the most picks and the most first-rounders. (PR #1834)
+- Three seventh-round picks no longer buy a player worth a fourth. (PR #1834)
+- Trades already made in your career stay as they are; clubs short of picks win them back over the next drafts. (PR #1834)
+- Find out what other schools offered (PR #1823): Send a coach to find out what other schools offered a recruit or a transfer. He is back in a few hours with a range for each school.
+- Pick "Find out what others offered" on a recruit or a man in the portal. Your coach texts you the same day. (PR #1823)
+- He tells you how sure he is and who told him. A coach who knows people at the other schools finds out more. (PR #1823)
+- A poor negotiator can be fooled by an offer nobody made, or let a school hear that you want the player. Other programs get fooled too. (PR #1823)
+- What he heard stays on the player's file and sets the limit when you send a coach to close the deal. (PR #1823)
+- The limit filled in for the best players in the portal now starts from what the market pays for them, and they tell you their number instead of "nothing helps". (PR #1823)
+- Trade history (PR #1832): See how every player got to your club, and browse the league's trade history season by season.
+- A line under a player's name says when he was traded for or signed, from whom and for what. (PR #1832)
+- A new Moves tab lists each club he has been with, with both sides of every trade. (PR #1832)
+- A Trade history page shows a season's trades, the whole league's or one club's. (PR #1832)
+- A traded pick names the player taken with it once that draft has happened. (PR #1832)
+- Look at: the trade finder and your club's picks for the next three drafts. (PR #1834) a recruit's file or a transfer's file, "What others offered him". (PR #1823) a player traded to your club, and Trade history from the Trades screen. (PR #1832)
+
 ## 0.2.1552 (2 Jan, shipped): counter offers keep their picks (PR #1830), ask, and they tell you (PR #1827), play on while the game saves (PR #1831)
 **TLDR:** 3 changes ship together. Countering a trade offer now starts from what they offered, so you only add what else you want. Everyone you talk to now gives you a straight answer with names and reasons. Ask your GM or your coaches who to trade and they tell you who, what he brings and why. Plus 1 more below.
 - Counter offers keep their picks (PR #1830): Countering a trade offer now starts from what they offered, so you only add what else you want.

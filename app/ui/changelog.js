@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1555", date: "2 Jan", title: "Trade history and 2 more",
+    notes: [
+      "NFL clubs now hold on to their draft picks the way real ones do, so you no longer take over a struggling team with an empty draft.",
+      "Every GM now agrees on roughly what a pile of late picks is worth, so the same clubs don't get drained year after year.",
+      "The fewer picks a club has left in a draft, the more it wants for each one. A contender can still go all in, at a price that climbs.",
+      "Rebuilding clubs end up with the most picks and the most first-rounders.",
+      "Three seventh-round picks no longer buy a player worth a fourth.",
+      "Trades already made in your career stay as they are; clubs short of picks win them back over the next drafts.",
+    ],
+  },
+  {
     v: "0.2.1552", date: "2 Jan", title: "Play on while the game saves and 2 more",
     notes: [
       "Countering a trade offer now starts from what they offered, so you only add what else you want.",

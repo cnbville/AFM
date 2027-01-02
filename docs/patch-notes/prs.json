@@ -10436,6 +10436,21 @@
   "title": "Autosave once an hour",
   "tldr": "The game now autosaves once an hour instead of every 10 minutes."
  },
+ "1823": {
+  "auto": false,
+  "bullets": [
+   "Pick \"Find out what others offered\" on a recruit or a man in the portal. Your coach texts you the same day.",
+   "He tells you how sure he is and who told him. A coach who knows people at the other schools finds out more.",
+   "A poor negotiator can be fooled by an offer nobody made, or let a school hear that you want the player. Other programs get fooled too.",
+   "What he heard stays on the player's file and sets the limit when you send a coach to close the deal.",
+   "The limit filled in for the best players in the portal now starts from what the market pays for them, and they tell you their number instead of \"nothing helps\"."
+  ],
+  "h": "8bd1a5058ac2",
+  "look": "a recruit's file or a transfer's file, \"What others offered him\".",
+  "players": true,
+  "title": "Find out what other schools offered",
+  "tldr": "Send a coach to find out what other schools offered a recruit or a transfer. He is back in a few hours with a range for each school."
+ },
  "1824": {
   "auto": false,
   "bullets": [
@@ -10549,6 +10564,35 @@
   "players": true,
   "title": "Play on while the game saves",
   "tldr": "Saving no longer stops you. Press Save or let the game save itself, and keep playing while it writes."
+ },
+ "1832": {
+  "auto": false,
+  "bullets": [
+   "A line under a player's name says when he was traded for or signed, from whom and for what.",
+   "A new Moves tab lists each club he has been with, with both sides of every trade.",
+   "A Trade history page shows a season's trades, the whole league's or one club's.",
+   "A traded pick names the player taken with it once that draft has happened."
+  ],
+  "h": "37eb781b089c",
+  "look": "a player traded to your club, and Trade history from the Trades screen.",
+  "players": true,
+  "title": "Trade history",
+  "tldr": "See how every player got to your club, and browse the league's trade history season by season."
+ },
+ "1834": {
+  "auto": false,
+  "bullets": [
+   "Every GM now agrees on roughly what a pile of late picks is worth, so the same clubs don't get drained year after year.",
+   "The fewer picks a club has left in a draft, the more it wants for each one. A contender can still go all in, at a price that climbs.",
+   "Rebuilding clubs end up with the most picks and the most first-rounders.",
+   "Three seventh-round picks no longer buy a player worth a fourth.",
+   "Trades already made in your career stay as they are; clubs short of picks win them back over the next drafts."
+  ],
+  "h": "aad25e7edb98",
+  "look": "the trade finder and your club's picks for the next three drafts.",
+  "players": true,
+  "title": "NFL clubs hold on to their draft picks",
+  "tldr": "NFL clubs now hold on to their draft picks the way real ones do, so you no longer take over a struggling team with an empty draft."
  },
  "318": {
   "auto": true,
