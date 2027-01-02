@@ -681,6 +681,21 @@ fn trade_offers_come_to_your_inbox() {
     assert_eq!(after.len(), 1);
     assert!(after[0]["body"].to_string().contains("you turned it down"), "{}", after[0]["body"]);
 
+    // A second man on the block has a letter of his own.
+    let other = roster.get(roster.len() / 4 + 1).expect("a second man to shop").clone();
+    let other_id = other["id"].as_u64().unwrap();
+    ok(&mut g, "tf_start", json!({ "id": other_id, "open": true, "ask": "best", "paydown": 0.5, "agent": false }));
+    for _ in 0..4 {
+        if trade_letters(&mut g, "Trade finder: ").len() == 2 {
+            break;
+        }
+        ok(&mut g, "continue", json!({ "staff": true }));
+    }
+    let two = trade_letters(&mut g, "Trade finder: ");
+    assert_eq!(two.len(), 2, "one letter a player: {two:?}");
+    let second = other["name"].as_str().unwrap();
+    assert!(two.iter().any(|m| m["subject"].as_str().unwrap().contains(second)), "{two:?}");
+
     // A club's own call: a letter, and another once it runs out.
     let w = g.world.as_mut().unwrap();
     let t = w.seat.unwrap().nfl_team.unwrap();

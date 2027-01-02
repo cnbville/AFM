@@ -13,7 +13,7 @@
 //! letter again, unread, in place of the old one; your own answer only
 //! corrects the words of the letter you have.
 
-use afm_engine::calendar::{Date, Event, date_text};
+use afm_engine::calendar::{Event, date_text};
 use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::desk::{Desk, Mail};
@@ -65,7 +65,8 @@ pub(crate) fn sync(w: &mut World, seen: bool) {
     }
     let (dear, to, _) = super::your_names(w);
     let pen = Pen { w, me, dear, to, out: Vec::new() };
-    let found: Vec<Found> = request(&pen).into_iter().chain(calls(&pen)).collect();
+    let shops = &w.front_office.trades.shops;
+    let found: Vec<Found> = shops.iter().filter_map(|s| request(&pen, s)).chain(calls(&pen)).collect();
     let Some(c) = w.career.as_mut() else { return };
     for f in found {
         file(&mut c.desk, f, seen);
@@ -118,22 +119,17 @@ fn offer(w: &World, t: usize, pk: &Package, him: &str) -> String {
     format!("The {} offer {words}{for_him}.", club(w, t))
 }
 
-/// Your open (or just closed) trade finder request.
-fn request(pen: &Pen) -> Option<Found> {
+/// The trade finder request for one of your players, open or closed.
+fn request(pen: &Pen, s: &finder::Shop) -> Option<Found> {
     use finder::State;
     let w = pen.w;
-    let s = w.front_office.trades.shop.as_ref()?;
     let i = fo::index_of(w, s.player)?;
     let name = w.people[i].name.clone();
     let him = links::player(s.player, &name);
     // The news so far: what clubs (and the deadline) did, not what you did.
-    let news: Vec<Date> = s
-        .log
-        .iter()
-        .filter(|l| !l.you && (l.club.is_some() || l.text.starts_with("Every offer is off.")))
-        .map(|l| l.date)
-        .collect();
-    let last = *news.iter().max()?;
+    let news: Vec<&finder::Line> =
+        s.log.iter().filter(|l| !l.you && (l.club.is_some() || l.text.starts_with("Every offer is off."))).collect();
+    let last = news.iter().map(|l| l.date).max()?;
 
     let mut offers: Vec<&finder::Bid> =
         s.bids.iter().filter(|b| b.state == State::Offer && b.package.is_some()).collect();
@@ -226,7 +222,10 @@ fn request(pen: &Pen) -> Option<Found> {
         ([], _) if waiting > 0 => format!("no offer for {name} yet"),
         ([], _) => format!("no offers for {name}"),
     };
-    let tag = format!("trade-finder|{}|{}|{}", s.player, s.opened.0, news.len());
+    // The words too: a request closed and opened again the same day has the
+    // same date and count, and its offers are still new to you.
+    let words: Vec<&str> = news.iter().map(|l| l.text.as_str()).collect();
+    let tag = format!("trade-finder|{}|{}|{}|{}", s.player, s.opened.0, news.len(), fnv(&words.join("|")));
     let fresh = (!s.closed && !offers.is_empty()) || revised.is_some() || last.days_to(w.today) <= FRESH;
     let mut mail = frame(pen, &tag, s.player, format!("{FINDER}{subject}"), body);
     mail.table = table;
