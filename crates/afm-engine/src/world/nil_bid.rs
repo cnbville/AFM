@@ -267,6 +267,12 @@ pub fn price(own: f64, rival: f64) -> f64 {
     own.min(rival.max(BID_OPEN * own))
 }
 
+/// [`price`] as the school's coaches bargain it: `factor` of it
+/// (`dealing::factor`), never past the school's own top bid.
+pub fn talked(own: f64, rival: f64, factor: f64) -> f64 {
+    own.min(price(own, rival) * factor)
+}
+
 /// The chance a recruit plays in his first two years at a school (item 8),
 /// from its depth at his spot: `ahead` players there two years on who are
 /// better than he will be, `slots` starting places. A place open: 1; else
@@ -729,19 +735,22 @@ impl Market {
     /// play read at its level. None with no season's play to read or no
     /// bid.
     pub(crate) fn bid(&self, w: &World, i: usize) -> Option<(f64, f64, f64)> {
-        self.bid_read(w, i, true, None)
+        self.bid_read(w, i, true, None, 1.0)
     }
 
     /// [`Market::bid`], with `landed` false reading a landed transfer by his
     /// last role, as December's keep-him offers always have, or by what his
     /// own staff plans for him next fall (`plan`): the role, and how far
-    /// over its level's starters at his spot it reads him.
+    /// over its level's starters at his spot it reads him. `factor`: the
+    /// number its coaches talk him to against that price (`dealing::factor`),
+    /// never past the school's own top bid.
     fn bid_read(
         &self,
         w: &World,
         i: usize,
         landed: bool,
         plan: Option<(Option<PlayingTime>, f64)>,
+        factor: f64,
     ) -> Option<(f64, f64, f64)> {
         let p = &w.people[i];
         // An early or summer enrollee's latest row is still his high
@@ -794,7 +803,7 @@ impl Market {
             let edge = if m.is_finite() { at - m } else { 0.0 } - self.lifts[level(prog)][k];
             rival = rival.max(top_bid(prog.collective.budget, pos, bid_talent(Some(role), stars, edge)));
         }
-        let keep = own.min(rival);
+        let keep = own.min(own.min(rival) * factor);
         (keep > 0.0).then_some((keep, rival, own_edge))
     }
 }
@@ -963,7 +972,10 @@ impl StaffRead {
         let c = p.college?;
         let read = super::folk::roster_call::ai_read(w, i) + super::character::college_money(w, c, p)
             - self.levels[w.programs[c].division as usize][k];
-        let (keep, rival, edge) = market.bid_read(w, i, false, Some((plan, read)))?;
+        // His head coach and position coach talk him to a number under the
+        // price or end up over it (`dealing`, delegation step 4).
+        let factor = super::dealing::factor(w, c, i);
+        let (keep, rival, edge) = market.bid_read(w, i, false, Some((plan, read)), factor)?;
         Some((keep, rival, edge, plan))
     }
 }

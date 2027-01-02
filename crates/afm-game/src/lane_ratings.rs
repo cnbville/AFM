@@ -680,7 +680,7 @@ fn evidence(w: &World, m: &Member) -> Vec<Value> {
             "scheme" => "On Saturdays",
             "motivation" | "relationships" => "His players",
             "discipline" | "life" => "Conduct",
-            "recruiting" => "Recruiting",
+            "recruiting" | "negotiation" => "Recruiting",
             "network" => "Network",
             "str" | "spd" | "nut" => "Training",
             "inj" | "rehab" | "rtp" | "diag" => "Injuries",

@@ -922,6 +922,21 @@ impl Coach {
         crate::rng::clamp(10.0 + 0.3 * (a.recruiting - 10.0) + 0.3 * (teach - 10.0) + 3.0 * own, 1.0, 20.0)
     }
 
+    /// His Negotiation, 1-20 (delegation step 4): how well he bargains over
+    /// a player's money. Your own coach's is his built attribute; anyone
+    /// else's is an ordinary rating beside the ones every coach has, never
+    /// one of the ten: it leans on his recruiting and how he gets on with
+    /// people, and the rest is his own. Keyed by the coach, so no draw moves
+    /// and nothing is stored; the sizes are proposed, not confirmed.
+    pub fn negotiation(&self) -> f64 {
+        let a = match &self.skill {
+            Skill::Yours(ten) => return ten.negotiation,
+            Skill::His(r) => r,
+        };
+        let own = super::season::key_normal(0xDEA1_4A6D, self.id as u64);
+        crate::rng::clamp(10.0 + 0.35 * (a.recruiting - 10.0) + 0.25 * (a.relationships - 10.0) + 3.0 * own, 1.0, 20.0)
+    }
+
     /// His coaching style (tendencies, "Your coaching style"). An AI coach's
     /// comes from his personality and ability, so programs get identities:
     /// risk is the aggressiveness his play calling already uses (ambition),

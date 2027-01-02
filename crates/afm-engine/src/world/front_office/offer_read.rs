@@ -205,7 +205,8 @@ fn transfer(w: &World, i: usize, j: usize, money: Option<f64>, lift: f64, place:
         lead,
         bar: portal::bar(w, i),
         next: next.map(|n| n.0),
-        next_money: next.map_or(0.0, |n| n.2),
+        // What it pays him, not what its coaches make of it (`dealing`).
+        next_money: next.map_or(0.0, |n| n.2 / crate::world::dealing::said(w, n.0, i)),
         transfer: true,
     })
 }

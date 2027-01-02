@@ -1443,20 +1443,14 @@ pub fn area_coach(w: &World, prog: usize, st: u8) -> Option<usize> {
 /// to an assistant from it (his ties there), else to one of the staff.
 pub fn default_area_coach(w: &World, prog: usize, st: u8) -> Option<usize> {
     let p = &w.programs[prog];
-    let staff: Vec<usize> = p.position_coaches.iter().flatten().copied().collect();
-    if staff.is_empty() {
-        return p.head_coach;
+    let staff = || p.position_coaches.iter().flatten().copied();
+    let k = |n: usize| ((key_uniform(prog as u64 ^ 0xA2EA, st as u64) * n as f64) as usize).min(n.max(1) - 1);
+    let from = |c: &usize| w.coaches.get(*c).is_some_and(|c| c.home_state == Some(st as usize));
+    match (staff().filter(from).count(), staff().count()) {
+        (_, 0) => p.head_coach,
+        (0, n) => staff().nth(k(n)),
+        (n, _) => staff().filter(from).nth(k(n)),
     }
-    let k = |n: usize| (key_uniform(prog as u64 ^ 0xA2EA, st as u64) * n as f64) as usize;
-    let home: Vec<usize> = staff
-        .iter()
-        .copied()
-        .filter(|&c| w.coaches.get(c).is_some_and(|c| c.home_state == Some(st as usize)))
-        .collect();
-    if !home.is_empty() {
-        return Some(home[k(home.len()).min(home.len() - 1)]);
-    }
-    Some(staff[k(staff.len()).min(staff.len() - 1)])
 }
 
 /// You give a state to one of your assistants' recruiting areas (scouting

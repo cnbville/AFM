@@ -9,7 +9,7 @@ use afm_engine::calendar::Level as CalLevel;
 use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::coach::{Group, Role};
-use afm_engine::world::folk::coach_look::{self, FACETS, Source};
+use afm_engine::world::folk::coach_look::{self, Source};
 use afm_engine::world::folk::hiring::{self, ClauseTerm, Terms};
 use afm_engine::world::folk::staffing::{self, Filter};
 use afm_engine::world::folk::{self as folk, Team, talks};
@@ -203,9 +203,7 @@ fn believe_words(x: f64) -> &'static str {
 pub(crate) fn page(w: &World, c: usize) -> Value {
     let co = &w.coaches[c];
     let x = coach_look::Ctx::new(w);
-    let facets: Vec<Value> = FACETS
-        .iter()
-        .enumerate()
+    let facets: Vec<Value> = coach_look::shown()
         .map(|(f, (key, label, group))| {
             json!({ "key": key, "label": label, "group": group, "read": range(coach_look::read_in(w, &x, c, f)) })
         })

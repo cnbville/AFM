@@ -665,7 +665,14 @@ fn money_next(w: &World, ctx: &Ctx, i: usize) -> f64 {
             if keep.is_some() { next } else { next.max(p.nil_paid()) }
         }
     };
-    base.max(keep.map_or(0.0, |k| k.0)).max(deal.filter(|d| d.contract()).map_or(0.0, |d| d.amount))
+    let held = base.max(keep.map_or(0.0, |k| k.0)).max(deal.filter(|d| d.contract()).map_or(0.0, |d| d.amount));
+    // An offer to keep him does for him what his market price would: his
+    // head coach and his position coach talked him to it (`dealing`,
+    // delegation step 4).
+    match keep.filter(|k| k.0 >= held && p.college != ctx.mine) {
+        Some(_) => held * p.college.map_or(1.0, |c| super::dealing::said(w, c, i)),
+        None => held,
+    }
 }
 
 /// What leaving would cost him, or the school that takes him, on the deal he

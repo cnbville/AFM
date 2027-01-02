@@ -292,6 +292,7 @@ fn coach_truth(w: &World, c: usize, key: &str) -> Option<f64> {
         "network" => co.contacts,
         "relationships" => a.relationships,
         "calling" => co.calling(),
+        "negotiation" => co.negotiation(),
         "teach:rest" => {
             let off = match co.job.map(|j| j.role) {
                 Some(Role::DefensiveCoordinator) => false,
@@ -321,6 +322,7 @@ fn facet_code(key: &str) -> Option<u8> {
         "network" => 14,
         "relationships" => 15,
         "calling" => 16,
+        "negotiation" => 17,
         k => k.strip_prefix("teach:")?.parse::<u8>().ok()?.min(7),
     })
 }
@@ -430,6 +432,13 @@ fn coach_facets(w: &World, team: Team, c: usize, role: Role) -> Vec<Facet> {
         }
         None => facet("calling", "Calling".into(), "Game day", None, "Doesn't call plays", 0.0),
     });
+    // How he bargains over a player's money (delegation step 4). Last, since
+    // your lean on each read goes by its place.
+    v.push(match team {
+        Team::College(_) => facet("negotiation", "Negotiation".into(), "Recruiting", t("negotiation"), "", 0.7),
+        Team::High(_) => facet("negotiation", "Negotiation".into(), "Recruiting", None, "No player here is paid", 0.0),
+        _ => facet("negotiation", "Negotiation".into(), "Recruiting", None, "The front office does the deals", 0.0),
+    });
     v
 }
 
@@ -526,6 +535,7 @@ fn room_facets(slot: u8, who: u64) -> Vec<Facet> {
     v.push(facet("network", "Network".into(), "Recruiting", Some(drawn(who, 6, 11.5, 2.2)), "", 0.5));
     v.push(facet("relationships", "Relationships".into(), "Recruiting", Some(drawn(who, 7, 11.5, 2.2)), "", 0.7));
     v.push(facet("calling", "Calling".into(), "Game day", None, "Doesn't call plays", 0.0));
+    v.push(facet("negotiation", "Negotiation".into(), "Recruiting", None, "The front office does the deals", 0.0));
     v
 }
 

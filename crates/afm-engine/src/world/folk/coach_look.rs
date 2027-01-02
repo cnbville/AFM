@@ -138,12 +138,32 @@ pub const FACETS: [(&str, &str, &str); 17] = [
 ];
 /// Ambition is read too (the interview's "what he wants"), shown as words.
 pub const AMBITION: usize = FACETS.len();
+/// How well he bargains over a player's money (`Coach::negotiation`,
+/// delegation step 4). After ambition, since your looks keep each facet by
+/// its number.
+pub const NEGOTIATION: usize = AMBITION + 1;
+const BARGAINS: (&str, &str, &str) = ("negotiation", "Negotiation", "Recruiting");
+
+/// Every facet his page shows with a bar: its number and its key, label and
+/// group.
+pub fn shown() -> impl Iterator<Item = (usize, (&'static str, &'static str, &'static str))> {
+    FACETS.into_iter().enumerate().chain([(NEGOTIATION, BARGAINS)])
+}
+
+/// A facet's name on his page.
+pub fn label(f: usize) -> &'static str {
+    match f {
+        AMBITION => "Ambition",
+        NEGOTIATION => BARGAINS.1,
+        _ => FACETS.get(f).map_or("His work", |x| x.1),
+    }
+}
 
 pub fn facet_index(key: &str) -> Option<usize> {
     if key == "ambition" {
         return Some(AMBITION);
     }
-    FACETS.iter().position(|f| f.0 == key)
+    shown().find(|f| f.1.0 == key).map(|f| f.0)
 }
 
 /// A coach's true rating for a facet (the read's centre).
@@ -161,6 +181,7 @@ pub(crate) fn truth(w: &World, c: usize, f: usize) -> f64 {
         14 => a.recruiting,
         15 => co.contacts,
         16 => co.adaptability(),
+        NEGOTIATION => co.negotiation(),
         _ => co.personality.ambition,
     }
 }
@@ -217,7 +238,7 @@ fn evidence(w: &World, x: &Ctx, c: usize, f: usize) -> (f64, f64) {
         9 | 10 => (if calls { 0.9 } else { 0.1 }, 0.15),
         11 | 12 => (0.3, 1.0),
         13 => (0.1, 1.0),
-        14 | 15 => (0.05, 0.8),
+        14 | 15 | NEGOTIATION => (0.05, 0.8),
         16 => (0.1, 0.8),
         _ => (0.0, 0.8),
     };
@@ -272,7 +293,8 @@ fn from_ten(code: u8, came_up: Group) -> usize {
         Some(Attr::Leadership) => 11,
         Some(Attr::Discipline) => 12,
         Some(Attr::Relationships) => 13,
-        Some(Attr::Evaluation | Attr::Negotiation) => 14,
+        Some(Attr::Evaluation) => 14,
+        Some(Attr::Negotiation) => NEGOTIATION,
         Some(Attr::Preparation | Attr::Adjustments) => 16,
         None => AMBITION,
     }
