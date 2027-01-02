@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1537", date: "2 Jan", title: "NFL careers on Open development run smoothly",
+    notes: [
+      "An NFL career on Open development now moves from day to day without the long wait. Start one on a Gen 2 world and play on.",
+      "The first morning of a new NFL career no longer takes minutes.",
+      "The same wait each week is gone.",
+      "What your scouts and your film room say stays exactly the same.",
+    ],
+  },
+  {
     v: "0.2.1536", date: "1 Jan", title: "A coach's talk counts by who he is, yours by how rare it is",
     notes: [
       "Sending a position coach to talk to a player is finally worth it: a coach who is good with people and close to the man does as much as you would. Your own talks count double when they are rare.",

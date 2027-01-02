@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1537 (2 Jan, shipped): NFL careers on Open development run smoothly (PR #1813)
+**TLDR:** An NFL career on Open development now moves from day to day without the long wait. Start one on a Gen 2 world and play on.
+- The first morning of a new NFL career no longer takes minutes. (PR #1813)
+- The same wait each week is gone. (PR #1813)
+- What your scouts and your film room say stays exactly the same. (PR #1813)
+- Look at: an NFL career on a world tagged Open development. (PR #1813)
+
 ## 0.2.1536 (1 Jan, shipped): a coach's talk counts by who he is, yours by how rare it is (PR #1812)
 **TLDR:** Sending a position coach to talk to a player is finally worth it: a coach who is good with people and close to the man does as much as you would. Your own talks count double when they are rare.
 - What a talk does depends on who has it: how good he is with people and how close the two are. A weak coach the player barely knows can make it worse. (PR #1812)

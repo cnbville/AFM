@@ -10304,6 +10304,19 @@
   "title": "A coach's talk counts by who he is, yours by how rare it is",
   "tldr": "Sending a position coach to talk to a player is finally worth it: a coach who is good with people and close to the man does as much as you would. Your own talks count double when they are rare."
  },
+ "1813": {
+  "auto": false,
+  "bullets": [
+   "The first morning of a new NFL career no longer takes minutes.",
+   "The same wait each week is gone.",
+   "What your scouts and your film room say stays exactly the same."
+  ],
+  "h": "8e76e79d424e",
+  "look": "an NFL career on a world tagged Open development.",
+  "players": true,
+  "title": "NFL careers on Open development run smoothly",
+  "tldr": "An NFL career on Open development now moves from day to day without the long wait. Start one on a Gen 2 world and play on."
+ },
  "318": {
   "auto": true,
   "bullets": [],
