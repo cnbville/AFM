@@ -102,7 +102,10 @@ impl GoalKind {
             },
             GoalKind::BeatRival => "beat the rival".into(),
             GoalKind::Recruiting(n) => format!("sign a top-{n} class in the conference"),
-            GoalKind::Clean => "keep the program out of trouble".into(),
+            GoalKind::Clean => match level {
+                Level::Nfl => "keep the club out of trouble".into(),
+                _ => "keep the program out of trouble".into(),
+            },
             GoalKind::Grades => match level {
                 Level::College => "keep the academic progress rate up".into(),
                 _ => "keep the players eligible for grades".into(),
@@ -1056,7 +1059,7 @@ fn why_goal_words(w: &World, team: Team, g: GoalKind, tier: u8) -> String {
                 .map_or("The fans expect it.".into(), |s| format!("Last year was {}.", facts::season_words(s))),
         },
         GoalKind::Postseason => "The money and the fans follow the postseason.".into(),
-        GoalKind::Title => "This program measures itself in titles.".into(),
+        GoalKind::Title => format!("This {} measures itself in titles.", team.house()),
         GoalKind::BeatRival => {
             facts::rival(w, team).map_or("It's the game people remember.".into(), |(r, game, a, b)| {
                 if a + b > 0 {
@@ -1078,7 +1081,7 @@ fn why_goal_words(w: &World, team: Team, g: GoalKind, tier: u8) -> String {
         GoalKind::Crowds => "Empty seats are lost money, and he counts it.".into(),
         GoalKind::Measure(_) => "It's the bar you agreed with him.".into(),
         GoalKind::Campaign(_) => "He set it the day after signing day.".into(),
-        GoalKind::Reach(_) | GoalKind::Unbeaten => "This program measures itself in titles.".into(),
+        GoalKind::Reach(_) | GoalKind::Unbeaten => format!("This {} measures itself in titles.", team.house()),
     }
 }
 
@@ -1679,7 +1682,7 @@ fn meeting_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
                 ),
                 _ => (
                     "boss.review.reply.ask",
-                    "Wins, a clean program, and fewer surprises. In that order.",
+                    "Wins, no trouble, and fewer surprises. In that order.",
                     "You asked what he needs to see.",
                 ),
             };

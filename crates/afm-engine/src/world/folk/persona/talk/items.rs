@@ -26,7 +26,7 @@ pub fn want_words(k: WantKind) -> &'static str {
         WantKind::Place => "being close to home",
         WantKind::Development => "getting better, a path to the next level",
         WantKind::Academics => "his classes and his degree",
-        WantKind::Name => "the program's name",
+        WantKind::Name => "the team's name",
         WantKind::Loyalty => "loyalty to this team",
         WantKind::Family => "his family's good",
         WantKind::Friends => "his friends on the team",
@@ -55,7 +55,7 @@ fn his_words(kind: Kind, k: WantKind) -> &'static str {
         // (talk direction lane TD11): a threat to it is about this want.
         (Kind::Staff, WantKind::Security) => "keeping his job, on a deal that lasts",
         (Kind::Staff | Kind::OtherCoach | Kind::HsCoach, WantKind::Money) => "his pay",
-        (Kind::Boss, WantKind::Money) => "the budget: what the program costs and brings in",
+        (Kind::Boss, WantKind::Money) => "the budget: what the team costs and brings in",
         (Kind::Boss | Kind::Gm, WantKind::Winning) => "winning",
         (Kind::Gm, WantKind::Club) => "his club: its roster, its cap room, what a trade costs it and brings it",
         (Kind::Agent, WantKind::Money) => "his client's money: his pay, his guarantees, what the market bears",

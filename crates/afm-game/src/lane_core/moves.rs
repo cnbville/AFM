@@ -18,7 +18,7 @@ use afm_engine::world::folk::persona::negotiate::pay_cut::cuttable;
 use afm_engine::world::folk::{arrests, reach};
 use afm_engine::world::front_office::college::{self as fc, Standing};
 use afm_engine::world::front_office::planned::{self, When, Who};
-use afm_engine::world::front_office::{finder, nfl, portal, redshirt, reserve, roster, school, walk_ons};
+use afm_engine::world::front_office::{errands, finder, nfl, portal, redshirt, reserve, roster, school, walk_ons};
 use afm_engine::world::pro::Status;
 use afm_engine::world::pro::asks::Said;
 use afm_engine::world::pro::pay_cut;
@@ -205,8 +205,7 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
         }
         if head {
             // Ask every club what it would give for him (the trade finder).
-            let request = w.front_office.trades.shop.as_ref().filter(|s| !s.closed);
-            out.push(if request.is_some_and(|s| s.player == id) {
+            out.push(if finder::shop(w, id).is_some_and(|s| !s.closed) {
                 main(mv("shop", "Review trade proposals"))
             } else {
                 ruled(main(mv("shop", "Request trade proposals")), finder::can_start(w, k))
@@ -270,6 +269,11 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
     }
 }
 
+/// A coach of yours talks to him for you (delegation step 5).
+fn send_coach(w: &World, id: u32, out: &mut Vec<Value>) {
+    out.push(ruled(mv("send_coach", "Send a coach to talk to him"), errands::blocked(w, id).map_or(Ok(()), Err)));
+}
+
 fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>) {
     // The program's moves are the head coach's.
     if !w.seat_head() {
@@ -278,6 +282,7 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
     let p = &w.people[k];
     let id = p.player.id;
     if own {
+        send_coach(w, id, out);
         // Talk about staying (the portal) and stay or go (the draft).
         out.push(ruled(mv("keep", "Talk about staying"), fc::keep_rule(w, id)));
         out.push(ruled(mv("stay_go", "Stay or go for the draft"), scouting_own::stay_or_go_rule(w, id)));
@@ -321,6 +326,7 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
         let t = w.front_office.college.portal.iter().find(|t| t.id == id && !t.settled);
         out.push(main(mv("portal", "His portal file")));
         out.push(ruled(mv("pcall", "Call him"), portal::call_rule(w, id)));
+        send_coach(w, id, out);
         out.push(if t.is_some_and(|t| t.offered.is_some()) {
             ruled(mv("ppull", "Pull the offer"), fc::portal_yes(w, id))
         } else {
@@ -385,6 +391,7 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
     // A call or a message, when the era's rules allow it today (talk facts
     // L6, `calendar::contact`).
     out.push(ruled(mv("rcall", "Call him"), reach::call_rule(w, id)));
+    send_coach(w, id, out);
     let medium = reach::message_rule(w, id);
     let noun = medium.as_ref().map_or("message", |m| m.noun());
     out.push(ruled(mv("rmsg", format!("Send him a {noun}")), medium));

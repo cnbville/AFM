@@ -112,7 +112,8 @@ pub struct Closing {
     pub cap: Option<CapEffect>,
 }
 
-/// The shop around one of your players.
+/// The shop around one of your players. Each man you shop has his own
+/// (`TradeDesk::shops`), so several can be on offer at once.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Shop {
     pub player: u32,
@@ -159,11 +160,33 @@ pub(crate) fn offer_notice(name: &str, offers: usize) -> String {
     }
 }
 
-fn player(w: &World) -> Result<(usize, usize, Shop), String> {
+/// The request you have for this man, open or closed.
+pub fn shop(w: &World, id: u32) -> Option<&Shop> {
+    w.front_office.trades.shops.iter().find(|s| s.player == id)
+}
+
+/// The requests still open, oldest first.
+pub fn open_shops(w: &World) -> impl Iterator<Item = &Shop> {
+    w.front_office.trades.shops.iter().filter(|s| !s.closed)
+}
+
+fn player(w: &World, id: u32) -> Result<(usize, usize, Shop), String> {
     let me = super::club(w).ok_or("You don't run an NFL club.")?;
-    let s = w.front_office.trades.shop.clone().ok_or("You aren't shopping anyone.")?;
+    let s = shop(w, id).cloned().ok_or("You aren't shopping him.")?;
     let i = super::index_of(w, s.player).ok_or("He's gone.")?;
     Ok((me, i, s))
+}
+
+/// Writes a request back over the one you had for the same man.
+fn put(w: &mut World, s: Shop) {
+    match w.front_office.trades.shops.iter_mut().find(|x| x.player == s.player) {
+        Some(x) => *x = s,
+        None => w.front_office.trades.shops.push(s),
+    }
+}
+
+fn open_ids(w: &World) -> Vec<u32> {
+    open_shops(w).map(|s| s.player).collect()
 }
 
 fn line(s: &mut Shop, date: Date, club: Option<usize>, you: bool, text: String) {
@@ -401,9 +424,8 @@ pub fn ready(w: &World, i: usize) -> Result<(), &'static str> {
 
 /// Why no request can go out for him now, if none can.
 pub fn can_start(w: &World, i: usize) -> Result<(), String> {
-    let other = w.front_office.trades.shop.as_ref().filter(|s| !s.closed);
-    if let Some(j) = other.and_then(|s| super::index_of(w, s.player)) {
-        return Err(format!("Close your open request for {} first.", w.people[j].name));
+    if shop(w, w.people[i].player.id).is_some_and(|s| !s.closed) {
+        return Err(format!("Clubs are already answering about {}.", w.people[i].name));
     }
     eligible(w, i).map_err(String::from)
 }
@@ -539,10 +561,13 @@ pub fn start(
         market::post(w, d, Some(me), Some(i), Loudness::Medium, Kind::News, text.clone());
         line(&mut s, d, None, false, text);
     }
-    w.front_office.trades.shop = Some(s);
+    // His new request replaces the last one; other men's stay. Closed ones
+    // are kept a year.
+    w.front_office.trades.shops.retain(|x| x.player != id && (!x.closed || d.0 - x.opened.0 < 365));
+    w.front_office.trades.shops.push(s);
     super::note(w, format!("You started shopping {name}."), Some(id));
     if deadline {
-        day(w, d);
+        update(w, d, id, false, w.played);
     }
     Ok(())
 }
@@ -598,23 +623,27 @@ fn stands(w: &World, me: usize, club: usize, pk: &Package) -> bool {
 
 /// The clock also visits the batch minute when it falls outside office hours.
 pub(crate) fn step(w: &mut World, d: Date, minute: u16) {
-    if w.front_office.trades.shop.as_ref().is_some_and(|s| s.replies_at == Some((d, minute))) {
-        update(w, d, true, minute);
-    }
-    if (d, minute) == deals::deadline(w) {
-        update(w, d, false, minute + 1);
+    for id in open_ids(w) {
+        if shop(w, id).is_some_and(|s| s.replies_at == Some((d, minute))) {
+            update(w, d, id, true, minute);
+        }
+        if (d, minute) == deals::deadline(w) {
+            update(w, d, id, false, minute + 1);
+        }
     }
 }
 
-/// The shop's day: private answers come in, offers lapse, the closing moves on.
+/// The shops' day: private answers come in, offers lapse, closings move on.
 pub(crate) fn day(w: &mut World, d: Date) {
-    update(w, d, false, w.played);
+    for id in open_ids(w) {
+        update(w, d, id, false, w.played);
+    }
 }
 
 /// `now` is the first day minute not played yet: past the deadline's own
 /// minute, every offer is off and a deal that isn't done falls through.
-fn update(w: &mut World, d: Date, batch: bool, now: u16) {
-    let Ok((me, i, mut s)) = player(w) else { return };
+fn update(w: &mut World, d: Date, id: u32, batch: bool, now: u16) {
+    let Ok((me, i, mut s)) = player(w, id) else { return };
     if s.closed {
         return;
     }
@@ -631,7 +660,7 @@ fn update(w: &mut World, d: Date, batch: bool, now: u16) {
         let why = "The trade deadline passed before the deal was done.".to_string();
         line(&mut s, d, Some(c.club), false, why.clone());
         fell_through(w, d, i, s, c, why);
-        let Ok(x) = player(w) else { return };
+        let Ok(x) = player(w, id) else { return };
         s = x.2;
     }
     let gone = eligible(w, i).err();
@@ -642,7 +671,7 @@ fn update(w: &mut World, d: Date, batch: bool, now: u16) {
         s.closed = true;
         let why = if over { "The trade deadline passed." } else { gone.unwrap_or_default() };
         line(&mut s, d, None, false, format!("Every offer is off. {why}"));
-        w.front_office.trades.shop = Some(s);
+        put(w, s);
         return;
     }
     let mut news = Vec::new();
@@ -726,8 +755,8 @@ fn update(w: &mut World, d: Date, batch: bool, now: u16) {
         };
         super::tell_about(w, d, text, false, &[i]);
     }
-    w.front_office.trades.shop = Some(s);
-    closing_day(w, d);
+    put(w, s);
+    closing_day(w, d, id);
 }
 
 /// Picks and players in words.
@@ -776,8 +805,8 @@ fn bid_at(s: &Shop, club: usize) -> Result<usize, String> {
 /// more. Within his aim he takes it; past it, each counter can end the
 /// talks (10-35%, by his patience and the gap), else he moves up from the
 /// offer he made (`raised`), with as many of the picks you named as he can.
-pub fn counter(w: &mut World, club: usize, picks: Vec<Pick>) -> Result<String, String> {
-    let (me, i, mut s) = player(w)?;
+pub fn counter(w: &mut World, id: u32, club: usize, picks: Vec<Pick>) -> Result<String, String> {
+    let (me, i, mut s) = player(w, id)?;
     let k = bid_at(&s, club)?;
     let b = s.bids[k].clone();
     if b.state != State::Offer {
@@ -857,7 +886,7 @@ pub fn counter(w: &mut World, club: usize, picks: Vec<Pick>) -> Result<String, S
     };
     s.bids[k] = bb;
     line(&mut s, d, Some(club), false, reply.clone());
-    w.front_office.trades.shop = Some(s);
+    put(w, s);
     Ok(reply)
 }
 
@@ -889,8 +918,8 @@ pub fn better_offer(w: &World, s: &Shop, i: usize, club: usize, rival: usize) ->
 /// You tell a bidder a rival offers more (TF8). The truth makes him raise
 /// or drop out; a bluff he believes does the same; a bluff he catches
 /// costs his trust for a year and his patience now.
-pub fn rival(w: &mut World, club: usize, rival: usize, bluff: bool) -> Result<String, String> {
-    let (me, i, mut s) = player(w)?;
+pub fn rival(w: &mut World, id: u32, club: usize, rival: usize, bluff: bool) -> Result<String, String> {
+    let (me, i, mut s) = player(w, id)?;
     let k = bid_at(&s, club)?;
     let b = s.bids[k].clone();
     if b.state != State::Offer {
@@ -944,13 +973,13 @@ pub fn rival(w: &mut World, club: usize, rival: usize, bluff: bool) -> Result<St
         })
     };
     line(&mut s, d, Some(club), false, reply.clone());
-    w.front_office.trades.shop = Some(s);
+    put(w, s);
     Ok(reply)
 }
 
 /// You let an offer lapse, walk away from a club, or close the shop.
-pub fn lapse(w: &mut World, club: usize, walk: bool) -> Result<(), String> {
-    let (_, _, mut s) = player(w)?;
+pub fn lapse(w: &mut World, id: u32, club: usize, walk: bool) -> Result<(), String> {
+    let (_, _, mut s) = player(w, id)?;
     let k = bid_at(&s, club)?;
     if !matches!(s.bids[k].state, State::Offer | State::Waiting) {
         return Err("There's no offer from them to turn down.".into());
@@ -959,12 +988,12 @@ pub fn lapse(w: &mut World, club: usize, walk: bool) -> Result<(), String> {
     s.bids[k].state = if walk { State::Ended("You walked away".into()) } else { State::Lapsed };
     let verb = if walk { "walk away from" } else { "let lapse" };
     line(&mut s, d, Some(club), true, format!("You {verb} the {} offer.", w.nfl[club].name));
-    w.front_office.trades.shop = Some(s);
+    put(w, s);
     Ok(())
 }
 
-pub fn close(w: &mut World) -> Result<(), String> {
-    let (_, _, mut s) = player(w)?;
+pub fn close(w: &mut World, id: u32) -> Result<(), String> {
+    let (_, _, mut s) = player(w, id)?;
     if s.closing.as_ref().is_some_and(|c| c.result.is_none()) {
         return Err("A deal is closing: wait for it, or walk away from it first.".into());
     }
@@ -975,7 +1004,7 @@ pub fn close(w: &mut World) -> Result<(), String> {
     s.closed = true;
     s.replies_at = None;
     line(&mut s, d, None, true, "You closed the shop.".into());
-    w.front_office.trades.shop = Some(s);
+    put(w, s);
     Ok(())
 }
 
@@ -983,8 +1012,8 @@ pub fn close(w: &mut World) -> Result<(), String> {
 /// blockbuster, his agent and the club agree a new deal if it hangs on
 /// one, and the buyer's doctors examine him. Each takes a day; on
 /// deadline day they all happen at once.
-pub fn accept(w: &mut World, club: usize) -> Result<(), String> {
-    let (me, i, mut s) = player(w)?;
+pub fn accept(w: &mut World, id: u32, club: usize) -> Result<(), String> {
+    let (me, i, mut s) = player(w, id)?;
     if s.closing.as_ref().is_some_and(|c| c.result.is_none()) {
         return Err("A deal is already closing.".into());
     }
@@ -1014,8 +1043,8 @@ pub fn accept(w: &mut World, club: usize) -> Result<(), String> {
     line(&mut s, d, Some(club), true, format!("You accept the {} offer.", w.nfl[club].name));
     s.closing =
         Some(Closing { club, package: pk, ext: b.ext, owners, deal, physical, revised: None, result: None, cap: None });
-    w.front_office.trades.shop = Some(s);
-    closing_day(w, d);
+    put(w, s);
+    closing_day(w, d, id);
     Ok(())
 }
 
@@ -1023,10 +1052,16 @@ pub fn accept(w: &mut World, club: usize) -> Result<(), String> {
 /// for: the buyer's new terms after a physical, and offers on their last day.
 /// It takes the best one if it meets what the club asks, as an AI seller would.
 pub(crate) fn answer_for_you(w: &mut World) {
-    let Ok((me, i, s)) = player(w) else { return };
+    for id in open_ids(w) {
+        answer_shop(w, id);
+    }
+}
+
+fn answer_shop(w: &mut World, id: u32) {
+    let Ok((me, i, s)) = player(w, id) else { return };
     if let Some(pk) = s.closing.as_ref().filter(|c| c.result.is_none()).and_then(|c| c.revised.clone()) {
         let yes = trades::would_sell(w, me, i, &pk);
-        let _ = revised(w, yes);
+        let _ = revised(w, id, yes);
         return;
     }
     let today = w.today;
@@ -1043,7 +1078,7 @@ pub(crate) fn answer_for_you(w: &mut World) {
     if let Some(club) = best {
         let name = w.people[i].name.clone();
         let buyer = w.nfl[club].name;
-        if accept(w, club).is_ok() {
+        if accept(w, id, club).is_ok() {
             let door = super::report::Door::to("fo_finder", "See your trade talks");
             let why = "their offer met what the club asks and was about to lapse".to_string();
             super::report::club(
@@ -1059,8 +1094,8 @@ pub(crate) fn answer_for_you(w: &mut World) {
     }
 }
 
-fn closing_day(w: &mut World, d: Date) {
-    let Ok((me, i, mut s)) = player(w) else { return };
+fn closing_day(w: &mut World, d: Date, id: u32) {
+    let Ok((me, i, mut s)) = player(w, id) else { return };
     let Some(mut c) = s.closing.clone().filter(|c| c.result.is_none() && c.revised.is_none()) else { return };
     let mut fail: Option<String> = None;
     for (t, st) in c.owners.iter_mut() {
@@ -1107,7 +1142,7 @@ fn closing_day(w: &mut World, d: Date) {
                 line(&mut s, d, Some(c.club), false, format!("Their doctors found something. They now offer {words}."));
                 c.revised = Some(pk);
                 s.closing = Some(c);
-                w.front_office.trades.shop = Some(s);
+                put(w, s);
                 let name = w.people[i].name.clone();
                 super::tell_about(
                     w,
@@ -1129,9 +1164,9 @@ fn closing_day(w: &mut World, d: Date) {
     }
     let done = c.physical.done == Some(true);
     s.closing = Some(c);
-    w.front_office.trades.shop = Some(s);
+    put(w, s);
     if done {
-        complete(w, d);
+        complete(w, d, id);
     }
 }
 
@@ -1142,14 +1177,14 @@ fn fell_through(w: &mut World, d: Date, i: usize, mut s: Shop, mut c: Closing, w
     }
     c.result = Some(why.clone());
     s.closing = Some(c);
-    w.front_office.trades.shop = Some(s);
+    put(w, s);
     let name = w.people[i].name.clone();
     super::tell_about(w, d, format!("The trade of {name} fell through: {why}"), false, &[i]);
 }
 
 /// Your answer to the buyer's terms after the physical.
-pub fn revised(w: &mut World, yes: bool) -> Result<(), String> {
-    let (_, _, mut s) = player(w)?;
+pub fn revised(w: &mut World, id: u32, yes: bool) -> Result<(), String> {
+    let (_, _, mut s) = player(w, id)?;
     let mut c = s.closing.clone().ok_or("No deal is closing.")?;
     let pk = c.revised.take().ok_or("No new terms to answer.")?;
     let d = w.today;
@@ -1158,8 +1193,8 @@ pub fn revised(w: &mut World, yes: bool) -> Result<(), String> {
         c.physical.done = Some(true);
         line(&mut s, d, Some(c.club), true, "You take the new terms.".into());
         s.closing = Some(c);
-        w.front_office.trades.shop = Some(s);
-        complete(w, d);
+        put(w, s);
+        complete(w, d, id);
     } else {
         c.result = Some("You walked away after the physical.".into());
         if let Some(b) = s.bids.iter_mut().find(|b| b.club == c.club) {
@@ -1167,7 +1202,7 @@ pub fn revised(w: &mut World, yes: bool) -> Result<(), String> {
         }
         line(&mut s, d, Some(c.club), true, "You walk away from the new terms.".into());
         s.closing = Some(c);
-        w.front_office.trades.shop = Some(s);
+        put(w, s);
     }
     Ok(())
 }
@@ -1249,10 +1284,9 @@ fn proposal(club: usize, id: u32, pk: &Package) -> Proposal {
 
 /// The deal goes through: the pay-down, the trade, the condition on his
 /// pick, his new deal with them.
-fn complete(w: &mut World, d: Date) {
-    let Ok((me, i, mut s)) = player(w) else { return };
+fn complete(w: &mut World, d: Date, id: u32) {
+    let Ok((me, i, mut s)) = player(w, id) else { return };
     let Some(mut c) = s.closing.clone() else { return };
-    let id = s.player;
     if let Err(why) = league_ok(w, me, c.club, i, &c.package, s.paydown) {
         line(&mut s, d, Some(c.club), false, format!("The league office turned it down: {why}"));
         fell_through(w, d, i, s, c, why);
@@ -1313,7 +1347,7 @@ fn shut(w: &mut World, d: Date, mut s: Shop, c: Closing, text: String) {
     }
     s.closing = Some(c);
     s.closed = true;
-    w.front_office.trades.shop = Some(s);
+    put(w, s);
 }
 
 // --- Moving a bad contract (TF13) -----------------------------------------------------------------

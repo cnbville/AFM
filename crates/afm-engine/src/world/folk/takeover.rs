@@ -4579,19 +4579,14 @@ fn gm_open(w: &mut World, s: &mut Scene, team: Team) {
         s.end();
         return;
     };
-    let power = w.clubs.get(t).map(|c| c.office.power);
     let mode = w.clubs.get(t).map(|c| c.office.mode);
+    // Whatever the club's office says about its GM and its owner, at your club
+    // every pick, trade and the 53 are yours: he sets goals and never approves
+    // (decisions, 2026-12-24, NFL Ground 2).
     s.narrate(format!(
-        "{} has been the general manager since {}. {}",
+        "{} has been the general manager since {}. The roster, the picks and the trades are your call; he sets the season's goals with you and tells you what he sees.",
         gm.link(),
         gm.since,
-        match power {
-            Some(crate::world::pro::office::Power::Coach) =>
-                "Here the head coach has the final say on the roster, and he knows it came with your hire.",
-            Some(crate::world::pro::office::Power::Owner) =>
-                "The owner has the final say here, and both of you know it.",
-            _ => "He has the final say on the roster; your say is your voice in the room.",
-        }
     ));
     s.narrate(format!(
         "His read on the year: {}.",
@@ -4601,35 +4596,12 @@ fn gm_open(w: &mut World, s: &mut Scene, team: Team) {
             _ => "somewhere in between: compete and get younger",
         }
     ));
-    // What you can say to him rests on who has the final say (talk facts
-    // item 16): you can't ask for a say you already hold.
-    let (say, need) = match power {
-        Some(crate::world::pro::office::Power::Coach) => (
-            "Tell him the final call on the 53 is yours, and you want him in the room.",
-            "Tell him you'll lean on his board, and tell him what you need.",
-        ),
-        Some(crate::world::pro::office::Power::Owner) => (
-            "Ask him to carry your view into the owner's room on every 53-man decision.",
-            "Tell him you'll coach who the owner and he give you, and tell him what you need.",
-        ),
-        _ => (
-            "Tell him you want a say on every 53-man decision.",
-            "Tell him you'll coach who he gives you, and tell him what you need.",
-        ),
-    };
+    // You can't ask for a say you already hold (talk facts item 16).
+    let say = "Tell him the final call on the 53 is yours, and you want him in the room.";
+    let need = "Tell him you'll lean on his board, and tell him what you need.";
     s.pick(170, say, "Challenge", "firm", "He gives a little and remembers it.");
-    s.pick(171, need, "Praise", "warm", "He trusts you; you live with his roster.");
+    s.pick(171, need, "Praise", "warm", "He trusts you more.");
     s.pick(172, "Ask him which three players he'd never trade.", "Ask", "calm", "You learn who he believes in.");
-}
-
-/// Who holds the final say on the roster at an NFL club, as the bank checks
-/// it (`power=gm`).
-fn power_key(p: Option<crate::world::pro::office::Power>) -> &'static str {
-    match p {
-        Some(crate::world::pro::office::Power::Coach) => "coach",
-        Some(crate::world::pro::office::Power::Owner) => "owner",
-        _ => "gm",
-    }
 }
 
 fn gm_answer(w: &mut World, s: &mut Scene, team: Team, code: u32) {
@@ -4640,15 +4612,13 @@ fn gm_answer(w: &mut World, s: &mut Scene, team: Team, code: u32) {
         _ => 0.05,
     };
     w.folk.mine.nudge(gm.key(), d);
-    // His reply fits the scene (talk facts item 16): it says who holds the
-    // final say as the scene did, never the other way. Today's fixed line
-    // stands only where it can't contradict that.
-    let (power, mode) = match team {
-        Team::Nfl(t) => w.clubs.get(t).map(|c| (c.office.power, c.office.mode)).unzip(),
-        _ => (None, None),
+    // His reply fits the scene (talk facts item 16): the final say is yours.
+    let mode = match team {
+        Team::Nfl(t) => w.clubs.get(t).map(|c| c.office.mode),
+        _ => None,
     };
     let mut f = base_facts(w, team);
-    f.set("power", power_key(power));
+    f.set("power", "coach");
     f.set(
         "mode",
         match mode {
@@ -4658,9 +4628,6 @@ fn gm_answer(w: &mut World, s: &mut Scene, team: Team, code: u32) {
         },
     );
     let (key, line) = match code {
-        170 if power.is_none_or(|p| p == crate::world::pro::office::Power::Gm) => {
-            ("gm.reply.say", "You'll be in the room. The decisions are mine; that's how the owner set it up.")
-        }
         170 => ("gm.reply.say", "I'll be in the room, and I'll make my case."),
         171 => ("gm.reply.need", "That's how this works best. Tell me what you need and I'll go get it."),
         _ => ("gm.reply.never", "Ask me again after the draft. But you can guess the first one."),

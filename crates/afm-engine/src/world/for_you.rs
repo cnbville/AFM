@@ -65,6 +65,7 @@ use super::folk::persona::Them;
 use super::folk::persona::draft::scouts::Question;
 use super::folk::persona::talk::channels;
 use super::folk::scene;
+use super::front_office::errands;
 use super::front_office::finder::State;
 use super::waiting_on;
 use super::{plans, side_plan};
@@ -85,7 +86,7 @@ pub struct Start {
     /// What you were waiting on (`waiting_on::open`).
     waits: Vec<waiting_on::Source>,
     /// The clubs on the trade finder whose answer you wait for.
-    bids: Vec<usize>,
+    bids: Vec<(u32, usize)>,
     /// Your job as you pressed (`job_of`).
     job: Job,
     /// The day you pressed on.
@@ -101,9 +102,13 @@ impl Start {
             seen: open.iter().filter(|x| x.by.is_some_and(|b| b <= first)).map(|x| x.source).collect(),
             open: open.into_iter().map(|x| x.source).collect(),
             waits: waiting_on::open(w).into_iter().map(|x| x.source).collect(),
-            bids: w.front_office.trades.shop.as_ref().map_or(Vec::new(), |s| {
-                s.bids.iter().filter(|b| matches!(b.state, State::Waiting)).map(|b| b.club).collect()
-            }),
+            bids: w
+                .front_office
+                .trades
+                .shops
+                .iter()
+                .flat_map(|s| s.bids.iter().filter(|b| matches!(b.state, State::Waiting)).map(|b| (s.player, b.club)))
+                .collect(),
             job: job_of(w),
             day: w.today,
         }
@@ -314,15 +319,25 @@ fn answers(w: &World, start: &Start, from: Moment) -> Vec<String> {
             why.push(format!("Your staff's answer on {name} is in."));
         }
     }
-    if let Some(s) = &w.front_office.trades.shop {
-        if s.open && !s.closed && !start.bids.is_empty() && s.bids.iter().all(|b| b.state != State::Waiting) {
+    for s in &w.front_office.trades.shops {
+        let waited: Vec<usize> = start.bids.iter().filter(|b| b.0 == s.player).map(|b| b.1).collect();
+        if s.open && !s.closed && !waited.is_empty() && s.bids.iter().all(|b| b.state != State::Waiting) {
             let offers = s.bids.iter().filter(|b| b.state == State::Offer).count();
             let name = super::marks::name_of(w, s.player).unwrap_or_else(|| "your player".to_string());
             why.push(super::front_office::finder::offer_notice(&name, offers));
         } else {
-            for b in s.bids.iter().filter(|b| start.bids.contains(&b.club) && b.state != State::Waiting) {
+            for b in s.bids.iter().filter(|b| waited.contains(&b.club) && b.state != State::Waiting) {
                 why.push(format!("The {} answered on the trade finder.", w.nfl[b.club].name));
             }
+        }
+    }
+    // A coach you sent who came home with nothing to answer (his text is on
+    // the open-decisions list).
+    for s in &start.waits {
+        if let waiting_on::Source::Errand(id) = *s
+            && let Some(e) = errands::get(w, id).filter(|e| e.state == errands::State::Done)
+        {
+            why.push(format!("{}: {}", errands::coach_name(w, e.order.coach), e.outcome));
         }
     }
     // Your offers out: gone off the list, his answer is in.

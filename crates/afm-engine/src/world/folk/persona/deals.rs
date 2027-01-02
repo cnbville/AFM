@@ -347,11 +347,9 @@ fn money_bar(w: &World, who: Who) -> f64 {
     }
 }
 
-/// His closeness to you (coach and player bonds, `folk::bonds::close`); 0
-/// without a career or a bond.
-fn bond_with_you(w: &World, i: usize) -> f64 {
-    let you = w.career.as_ref().map(|c| c.coach);
-    crate::world::folk::bonds::close(w, w.people[i].player.id, you) as f64
+/// The coach you are; None without a career.
+fn you(w: &World) -> Option<usize> {
+    w.career.as_ref().map(|c| c.coach)
 }
 
 /// How much your program wins, as a college player who wants to win reads
@@ -375,11 +373,17 @@ fn program_contending(w: &World, j: usize) -> f64 {
 /// `FLOOR_MAX`. His goals are his own (`pro::market::goals`): a college
 /// player answers for himself. Proposed, not confirmed.
 pub fn college_discount(w: &World, i: usize) -> crate::world::pro::market::Discount {
+    discount_by(w, i, you(w))
+}
+
+/// The same with the bond he has with whoever sits across from him: a coach
+/// you sent (`front_office::errands`).
+fn discount_by(w: &World, i: usize, across: Option<usize>) -> crate::world::pro::market::Discount {
     use crate::world::pro::market::{self as pm, Discount};
     let p = &w.people[i];
     let Some(j) = p.college.filter(|_| p.stage == Stage::College) else { return Discount::default() };
     let g = pm::goals(w, i);
-    let bond = pm::FLOOR_BOND * bond_with_you(w, i);
+    let bond = pm::FLOOR_BOND * crate::world::folk::bonds::close(w, p.player.id, across) as f64;
     let trust = super::makeup::trust(w, Them::Player(p.player.id));
     let trust = pm::FLOOR_TRUST * ((trust - 0.5) / 0.5).clamp(0.0, 1.0);
     let win = pm::FLOOR_WIN * program_contending(w, j) * ((g.winning - 0.5) / 0.5).clamp(0.0, 1.0);
@@ -407,18 +411,25 @@ pub struct Numbers {
     /// His bar (B): from his ask toward his lowest number by the true
     /// points made this season (and in this line, `argued`).
     pub bar: f64,
+    /// How far those points pull him, 0 to 1.
+    pub pull: f64,
 }
 
 /// Your college player's numbers (`Numbers`). `argued` is the pull of the
 /// points made in the line that carries the offer (`Offer::argued`).
 pub fn own_numbers(w: &World, him: Them, i: usize, argued: f64) -> Numbers {
+    numbers_by(w, him, i, argued, you(w))
+}
+
+/// The same across from coach `across` (`discount_by`).
+pub(crate) fn numbers_by(w: &World, him: Them, i: usize, argued: f64, across: Option<usize>) -> Numbers {
     let market = money_bar(w, Who::Own(i));
-    let d = college_discount(w, i).total;
+    let d = discount_by(w, i, across).total;
     let lowest = market * (1.0 - d);
     let ask = market * (1.0 + ASK_GREED * z(w, i, Trait::Greed) + ASK_EGO * z(w, i, Trait::Ego)) * (1.0 - d);
     let ask = anchored(w, him, ask).max(lowest);
     let pull = (super::negotiate::points::pull(w, w.people[i].player.id) + argued).clamp(0.0, 1.0);
-    Numbers { market, ask, lowest, bar: lowest + (ask - lowest) * (1.0 - pull) }
+    Numbers { market, ask, lowest, bar: lowest + (ask - lowest) * (1.0 - pull), pull }
 }
 
 /// Your college player's counter at his bar (negotiation items 5 and 3b).
@@ -1142,6 +1153,12 @@ fn recruit_lift(w: &World, who: Who, offer: &Offer) -> f64 {
         .filter_map(|(k, x)| group(*k).map(|g| GIVE_APPEAL * care[g as usize] as f64 * x))
         .sum();
     lift.min(case::CASE_TOP as f64)
+}
+
+/// What the gives add to your appeal with a recruit or a transfer
+/// (`recruit_lift`), 0 for anyone else.
+pub(crate) fn gives_lift(w: &World, him: Them, gives: &[Give]) -> f64 {
+    recruit_lift(w, who(w, him), &Offer { gives: gives.to_vec(), ..Offer::default() })
 }
 
 /// The best other school on his list, with its appeal: the schools that

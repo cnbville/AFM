@@ -203,11 +203,11 @@ fn push(a: &[String]) {
             println!("{name}: {e}");
             continue;
         }
-        if let Some((d, m)) = w.front_office.trades.shop.as_ref().and_then(|s| s.replies_at) {
+        if let Some((d, m)) = finder::shop(&w, id).and_then(|s| s.replies_at) {
             w.run_to(d, m);
         }
         let now = |w: &World| -> Vec<(usize, bargain::Package)> {
-            let s = w.front_office.trades.shop.as_ref().unwrap();
+            let s = finder::shop(w, id).unwrap();
             let mut v: Vec<(usize, bargain::Package)> = s
                 .bids
                 .iter()
@@ -232,11 +232,11 @@ fn push(a: &[String]) {
                 let best = now(&w).into_iter().find(|x| x.0 != c).map(|x| x.0);
                 let told = if k == 0 {
                     match best {
-                        Some(r) if finder::rival(&mut w, c, r, false).is_ok() => format!("the {} offer more", w.nfl[r].name),
+                        Some(r) if finder::rival(&mut w, id, c, r, false).is_ok() => format!("the {} offer more", w.nfl[r].name),
                         _ => continue,
                     }
                 } else {
-                    if finder::counter(&mut w, c, vec![]).is_err() {
+                    if finder::counter(&mut w, id, c, vec![]).is_err() {
                         break;
                     }
                     "more".to_string()
@@ -246,7 +246,7 @@ fn push(a: &[String]) {
                 let pts = |p: &deals::Pick| deals::pick_points(&w, me, p);
                 match find(&w) {
                     None => {
-                        let gone = w.front_office.trades.shop.as_ref().unwrap().bids.iter().find(|b| b.club == c).unwrap();
+                        let gone = finder::shop(&w, id).unwrap().bids.iter().find(|b| b.club == c).unwrap();
                         if gone.state == State::Dropped { n.dropped += 1 } else { n.ended += 1 }
                         println!("      {told}: {:?}", gone.state);
                         break;
@@ -269,7 +269,7 @@ fn push(a: &[String]) {
                 }
             }
         }
-        let _ = finder::close(&mut w);
+        let _ = finder::close(&mut w, id);
     }
     for (what, n) in ["a rival offers more", "more"].iter().zip(&by) {
         let up = n.up.max(1) as f64;

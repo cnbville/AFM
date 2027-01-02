@@ -404,7 +404,7 @@ pub(crate) fn parting(w: &World, club: usize, to: usize, i: usize, own: f64) -> 
 /// out: the second-highest price among the clubs that would be in on him if
 /// he were shopped (`shopped`: a hole he fills, both caps, his word), since
 /// the highest only has to beat the next. None when fewer than two would be.
-fn fetches(w: &World, club: usize, to: usize, i: usize) -> Option<f64> {
+pub(crate) fn fetches(w: &World, club: usize, to: usize, i: usize) -> Option<f64> {
     use crate::world::front_office::deals;
     let word = price::word(w, i);
     let mut bids: Vec<f64> = super::super::franchise::active_teams_in(w, w.year)

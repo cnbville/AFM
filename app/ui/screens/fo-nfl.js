@@ -22,7 +22,7 @@ GOTO.fo_talk = (a) => [["Player page", "player", { id: a.id }], ["Deals and tags
 GOTO.fo_market = () => [["Front office", "fo_office"], ["Cap sheet", "fo_cap"], ["Deals and tags", "fo_expiring"], ["Squad", "roster"], ["Depth chart", "depth"]];
 GOTO.fo_trades = () => {
   const tr = foTrade();
-  return [["Trade finder", "fo_finder", { resume: true }], ["Front office", "fo_office"], ["Cap sheet", "fo_cap"], tr.team != null ? ["Their club", "team", { kind: "nfl", id: tr.team }] : null, ["Squad", "roster"]];
+  return [["Trade finder", "fo_finder", { pick: true }], ["Front office", "fo_office"], ["Cap sheet", "fo_cap"], tr.team != null ? ["Their club", "team", { kind: "nfl", id: tr.team }] : null, ["Squad", "roster"]];
 };
 GOTO.fo_moves = () => [["Front office", "fo_office"], ["Depth chart", "depth"], ["Squad", "roster"], ["Cap sheet", "fo_cap"]];
 // What your staff did in your name (sanity check J10): the list the morning
@@ -63,7 +63,7 @@ screens.fo_office = async () => {
   const r = x.roster || {};
   const alerts = [
     x.expiring ? [`${x.expiring} expiring deal${x.expiring === 1 ? "" : "s"}`, "Re-sign, tag, tender or let them walk", "fo_expiring"] : null,
-    x.finder ? [foRequestStatus(x.finder), x.finder.name, "fo_finder", x.finder.id] : null,
+    ...x.finder.map((f) => [foRequestStatus(f), f.name, "fo_finder", f.id]),
     x.calls ? [`${x.calls} trade call${x.calls === 1 ? "" : "s"} waiting`, "Other clubs want an answer", "fo_trades"] : null,
     x.talks ? [`${x.talks} open talk${x.talks === 1 ? "" : "s"}`, "Agents waiting on your next offer", "fo_market"] : null,
   ].filter(Boolean);
@@ -307,15 +307,16 @@ function foRequestStatus(s) {
 
 // The league request is independent of the two clubs' manual trade package.
 function foRequest(x, tr, give) {
-  const active = x.finder;
-  if (active) return `<div class="panel fo-request">
-    <div><h2>Trade proposals for ${playerLink(active.id, active.name)}</h2><div class="sub">${esc(foRequestStatus(active))}</div></div>
-    ${foBtn("shop", active.closing ? "View closing" : "Review proposals", { id: active.id }, "primary")}</div>`;
+  const open = x.finder.map((f) => `<div class="panel fo-request">
+    <div><h2>Trade proposals for ${playerLink(f.id, f.name)}</h2><div class="sub">${esc(foRequestStatus(f))}</div></div>
+    ${foBtn("shop", f.closing ? "View closing" : "Review proposals", { id: f.id }, "primary")}</div>`).join("");
+  // A man with a request open has his own panel above.
+  const why = (r) => (x.finder.some((f) => f.id === r.id) ? "Already on the trade finder" : r.unavailable);
   const choice = tr.request ?? (give.length === 1 ? give[0].id : null);
-  const player = x.roster.find((r) => r.id === choice && !r.unavailable);
-  const options = x.roster.map((r) => [r.id, `${r.pos} · ${r.name}`, { off: !!r.unavailable, tip: r.unavailable }]);
+  const player = x.roster.find((r) => r.id === choice && !why(r));
+  const options = x.roster.map((r) => [r.id, `${r.pos} · ${r.name}`, { off: !!why(r), tip: why(r) }]);
   const menu = stMenu('data-fo-request aria-label="Player to shop"', [["", "Choose a player…"], ...options], player?.id ?? "");
-  return `<div class="panel fo-request">
+  return `${open}<div class="panel fo-request">
     <div><h2>Trade finder</h2><div class="sub">Ask all ${x.teams.length} clubs for players, picks or both. ${x.reply_time ? `Replies by ${esc(x.reply_time)}.` : "Clubs answer immediately today."} Buyers can discuss an extension. Going public costs player trust.</div></div>
     <div class="st-actions">${menu}
       ${player ? foBtn("shop", "Set terms", { id: player.id }) : foBtn("finder", "Browse roster")}
@@ -532,7 +533,10 @@ screens.fo_trades = async (a = {}) => {
   // menu, the cap board's "Trade now". Read once, so later picks stand.
   if (a.team != null || a.get || a.give) {
     const t = a.team != null ? Number(a.team) : tr.team;
-    if (t !== tr.team) Object.assign(tr, { get: [], getPicks: [], cond: null, answer: null });
+    // A player named here starts his own package: the last man's is not
+    // carried over.
+    if (a.get || a.give) Object.assign(tr, { give: [], givePicks: [], get: [], getPicks: [], cond: null, answer: null, request: null });
+    else if (t !== tr.team) Object.assign(tr, { get: [], getPicks: [], cond: null, answer: null });
     tr.team = t;
     for (const id of a.get || []) if (!tr.get.includes(Number(id))) tr.get.push(Number(id));
     if (a.give) tr.request = null;
@@ -567,7 +571,7 @@ screens.fo_trades = async (a = {}) => {
   const waiting = x.calls.filter((c) => !c.answered).length;
   setColors(x.team.colors);
   const head = `<div class="fo-thead"><div class="h1">Trades</div>${stTabs('aria-label="Trades"', [["build", "Build a trade"], ["calls", "Calls", { badge: waiting || "" }], ...agreed, ["block", "Trading block"], ["history", "History"]], tab, (v) => `data-act="fo" data-fo="ttab" data-t="${v}"`)}<span class="fo-tfill"></span>
-    <small>${x.later ? `Official ${esc(x.later.short)}` : `Deadline ${esc(x.deadline)} · 4 PM ET`}</small>${foOwner("trades", x.owner)}<button class="fo-tquiet fo-tfind" data-act="fo" data-fo="finder" data-resume="1">Trade finder ›</button></div>${gotoFor(S.route.screen, S.route.args)}`;
+    <small>${x.later ? `Official ${esc(x.later.short)}` : `Deadline ${esc(x.deadline)} · 4 PM ET`}</small>${foOwner("trades", x.owner)}<button class="fo-tquiet fo-tfind" data-act="fo" data-fo="finder">Trade finder ›</button></div>${gotoFor(S.route.screen, S.route.args)}`;
   let body = "";
   if (tab === "build") {
     const name = stMenu('data-fo-team aria-label="Trade with"', x.teams.map((t) => [t.ref.id, t.name]), tr.team);
@@ -914,7 +918,7 @@ document.addEventListener("click", async (ev) => {
       case "call": await foDo("fo_call", { k: Number(d.k), yes: d.yes === "1" }); break;
       case "block": await foDo("fo_block", { id, on: d.on === "1" }, "Off the block."); break;
       case "shop": go("fo_finder", { id }); break;
-      case "finder": go("fo_finder", d.resume ? { resume: true } : { pick: true }); break;
+      case "finder": go("fo_finder", { pick: true }); break;
       case "ttab": foTrade().tab = d.t; foRedraw(); break;
       case "tyear": foTrade().yr[d.side] = Number(d.y); foRedraw(); break;
       case "tbooks": foBreakdown(); break;

@@ -19,8 +19,8 @@ use super::folk::persona::talk::channels;
 use super::folk::{self, staffing};
 use super::front_office::college::MoneyKind;
 use super::front_office::finder::State;
-use super::front_office::market;
 use super::front_office::nfl::{TalkKind, TalkState};
+use super::front_office::{errands, market};
 use super::scouting::Kind;
 use crate::calendar::{Date, Moment};
 
@@ -51,6 +51,8 @@ pub enum Source {
     Job(Employer, Role),
     /// A kid you brought your head coach.
     Push(u32),
+    /// A coach you sent to talk for you (`front_office::errands`, its id).
+    Errand(u32),
 }
 
 /// One answer you're waiting on.
@@ -113,7 +115,12 @@ pub fn open(w: &World) -> Vec<Wait> {
         let what = format!("{} on {}", crate::text::lower_first(kind.name()), man(w, id));
         add(Source::Look(id, kind), "Your scouts".into(), what, Some(asked), None);
     }
-    if let Some(s) = &w.front_office.trades.shop {
+    for e in w.front_office.errands.list.iter().filter(|e| e.state == errands::State::Out) {
+        let by = Some(crate::calendar::zone::moment(e.back.0, e.back.1));
+        let what = format!("his talk with {}", man(w, e.player));
+        add(Source::Errand(e.id), errands::coach_name(w, e.order.coach), what, Some(e.sent), by);
+    }
+    for s in &w.front_office.trades.shops {
         let waits: Vec<_> = s.bids.iter().filter(|b| b.state == State::Waiting).collect();
         if !s.closed && !waits.is_empty() {
             let who = match waits[..] {

@@ -188,6 +188,14 @@ impl Team {
         }
     }
 
+    /// What its people call it: a pro team is a club, a school's a program.
+    pub fn house(self) -> &'static str {
+        match self {
+            Team::Nfl(_) | Team::Other(_) => "club",
+            Team::College(_) | Team::High(_) => "program",
+        }
+    }
+
     pub fn key(self) -> u64 {
         match self {
             Team::College(p) => 0x1_0000_0000 | p as u64,

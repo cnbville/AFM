@@ -236,7 +236,7 @@ pub fn expectation(w: &World, team: Team) -> Option<String> {
         .filter_map(|i| worths[i].map(|x| (Rung::of(i), x)))
         .filter(|&(r, x)| x > 0.0 && x <= bar + EXPECT_REACH && open(r))
         .fold(None::<(Rung, f64)>, |b, x| if b.is_none_or(|b| x.1 > b.1) { Some(x) } else { b });
-    let floor = floor.map_or("compete every week and bring the program along".to_string(), |x| say(x.0));
+    let floor = floor.map_or(format!("compete every week and bring the {} along", team.house()), |x| say(x.0));
     let who = if matches!(team, Team::Nfl(_)) { "The owner expects" } else { "The school expects" };
     let mut out = format!("{who} you to {floor}.");
     match milestones(&worths, bar, open) {

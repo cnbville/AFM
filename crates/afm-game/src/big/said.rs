@@ -1120,7 +1120,7 @@ pub fn fo_call(w: &World, a: &Value) -> Option<Said> {
 
 pub fn tf_accept(w: &World, a: &Value) -> Option<Said> {
     let to = club(w, num(a, "club"));
-    let shop = w.front_office.trades.shop.as_ref();
+    let shop = id(a).and_then(|i| finder::shop(w, i));
     let who = name(w, shop.map(|s| s.player));
     let bid = shop.and_then(|s| s.bids.iter().find(|b| Some(b.club as u64) == num(a, "club")));
     let pk = bid.and_then(|b| b.package.as_ref());
@@ -1153,7 +1153,7 @@ pub fn tf_revised(w: &World, a: &Value) -> Option<Said> {
     if !flag(a, "yes") {
         return None;
     }
-    let shop = w.front_office.trades.shop.as_ref();
+    let shop = id(a).and_then(|i| finder::shop(w, i));
     let who = name(w, shop.map(|s| s.player));
     let to = club(w, shop.and_then(|s| s.closing.as_ref()).map(|c| c.club as u64));
     let when = handshake::official(w).map_or(String::new(), |d| {

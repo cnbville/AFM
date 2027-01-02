@@ -249,8 +249,10 @@ pub const HEEDS: &[(&str, TimeAsk)] = &[
 ];
 
 /// The confirms that land a move asked about on a card of their own (a
-/// talk's action or final answer, `live_talk`).
-pub const CONFIRMS: &[&str] = &["talk_confirm"];
+/// talk's action or final answer, `live_talk`), and your Yes to a coach's
+/// text message, which names every condition itself
+/// (`lane_frontoffice::errands`).
+pub const CONFIRMS: &[&str] = &["talk_confirm", "errand_answer"];
 
 /// The table's row for a command.
 pub fn of(cmd: &str) -> Option<&'static Big> {
@@ -291,7 +293,7 @@ pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
         "plan_release" => num("coach").map(|c| Act::Fire(c as usize)).into_iter().collect(),
         "fo_claim" if args.get("on").and_then(Value::as_bool) == Some(true) => id.map(Act::Sign).into_iter().collect(),
         "supp_bid" if num("round").is_some_and(|r| r > 0) => id.map(Act::Sign).into_iter().collect(),
-        "tf_dump" | "tf_night" => id.map(Act::Trade).into_iter().collect(),
+        "tf_dump" | "tf_night" | "tf_accept" | "tf_revised" => id.map(Act::Trade).into_iter().collect(),
         "fo_trade_propose" => args
             .get("give_players")
             .and_then(Value::as_array)
@@ -301,9 +303,6 @@ pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
             .map(|c| Act::Trade(c.player))
             .into_iter()
             .collect(),
-        "tf_accept" | "tf_revised" => {
-            w.front_office.trades.shop.as_ref().map(|s| Act::Trade(s.player)).into_iter().collect()
-        }
         "recruit_offer" | "recruit_force" | "coach_spot" | "camp_offer" | "portal_offer" | "portal_force"
         | "fo_offer" | "fo_sign_squad" | "draft_pick" | "cfl_pick" | "l7_outside_sign" => {
             id.map(Act::Sign).into_iter().collect()

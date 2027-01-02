@@ -2386,6 +2386,12 @@ pub(crate) fn money_at(w: &World, i: usize, (nil, coll): (Option<f64>, Option<f6
     weighed(w, i, nil.unwrap_or(0.0), coll.unwrap_or(0.0)) * term_weight(w, i, years)
 }
 
+/// The same for a transfer, on the term of your offer to him.
+pub(crate) fn portal_money_at(w: &World, i: usize, school: f64, coll: f64) -> f64 {
+    let j = super::program(w).unwrap_or(0);
+    weighed(w, i, school, coll) * term_weight(w, i, portal_years(w, j, w.people[i].player.id))
+}
+
 /// What your term weighs with him against one year of the same money (the
 /// new NIL scheme, item 12): his own read of a guarantee.
 fn term_weight(w: &World, i: usize, years: u8) -> f64 {
@@ -2659,7 +2665,7 @@ fn not_signed_here(w: &World, j: usize, i: usize) -> Result<(), String> {
 
 /// Who he is to an offer from program `j`: his place in the world, or why
 /// he can't be offered.
-fn offer_open(w: &World, j: usize, id: u32) -> Result<usize, String> {
+pub(crate) fn offer_open(w: &World, j: usize, id: u32) -> Result<usize, String> {
     let i = super::index_of(w, id).ok_or("No such player.")?;
     recruitable(w, i)?;
     // A junior college mover has played college football: a transfer.
@@ -3083,6 +3089,25 @@ pub(crate) fn promise_rule(w: &World, j: usize, id: u32, nil: Option<f64>, coll:
     Ok(())
 }
 
+/// Writes your two numbers for a recruit down, the rules asked already
+/// (`promise_rule`): what he says to them is the caller's (a coach you sent
+/// has his answer, `errands`). Your promise as it stands now.
+pub(crate) fn put_promise(
+    w: &mut World,
+    id: u32,
+    nil: Option<f64>,
+    coll: Option<f64>,
+) -> Result<Option<(f64, f64)>, String> {
+    // A number for a recruit off your board puts him on it, as an offer does.
+    if (nil.is_some() || coll.is_some()) && !w.front_office.college.board.iter().any(|t| t.id == id) {
+        add(w, id)?;
+    }
+    let t = w.front_office.college.board.iter_mut().find(|t| t.id == id).ok_or("He isn't on your board.")?;
+    t.nil = nil;
+    t.nil_coll = coll;
+    Ok(promised(t))
+}
+
 /// Your NIL promise to a recruit: the revenue share and, in two pots, the
 /// collective deal (every NIL dollar is yours, Cain 2026-11-07). None in
 /// both: no money, the scholarship alone. Each call sets both numbers.
@@ -3092,14 +3117,7 @@ pub fn set_promise(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>) 
     let i = super::index_of(w, id).ok_or("No such player.")?;
     let two = ncaa::two_pots(w.today);
     let before = w.front_office.college.board.iter().find(|t| t.id == id).and_then(promised);
-    // A number for a recruit off your board puts him on it, as an offer does.
-    if (nil.is_some() || coll.is_some()) && !w.front_office.college.board.iter().any(|t| t.id == id) {
-        add(w, id)?;
-    }
-    let t = w.front_office.college.board.iter_mut().find(|t| t.id == id).ok_or("He isn't on your board.")?;
-    t.nil = nil;
-    t.nil_coll = coll;
-    let after = promised(t);
+    let after = put_promise(w, id, nil, coll)?;
     // He answers at once (N1); his decision keeps its own clock.
     let r = promise_reaction(w, i, j, before, after);
     let said = remember(w, r);
@@ -3224,7 +3242,7 @@ impl Budget {
 /// landed, an early enrollee): on July 1 he hasn't finished a season with
 /// you, so the retention fund can't pay him. From July 1 the next deals are
 /// for the July after the season he is about to play.
-fn newcomer(w: &World, p: &crate::world::Person) -> bool {
+pub(crate) fn newcomer(w: &World, p: &crate::world::Person) -> bool {
     let year = deals_year(w);
     year == w.today.year() && (p.cal.nil_role.is_some() || p.class_of >= year)
 }
@@ -4256,8 +4274,15 @@ pub(crate) fn portal_target(w: &mut World, id: u32) -> Result<&mut PortalTarget,
     Ok(desk.portal.iter_mut().find(|t| t.id == id).unwrap())
 }
 
-pub fn portal_offer(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>) -> Result<String, String> {
-    let (i, j) = portal_offer_rule(w, id)?;
+/// Why these two numbers can't be your offer to a transfer today: the era,
+/// your school's own rule, the pots there are and what your budget has left.
+pub(crate) fn portal_money_rule(
+    w: &World,
+    j: usize,
+    id: u32,
+    nil: Option<f64>,
+    coll: Option<f64>,
+) -> Result<(), String> {
     if (nil.is_some() || coll.is_some()) && !ncaa::nil_era(w.today.year()) {
         return Err("NIL deals are allowed from 1 July 2021.".into());
     }
@@ -4290,14 +4315,30 @@ pub fn portal_offer(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>)
     {
         return Err(format!("That's more than the {} left in the collective.", dollars(b.coll_left.max(0.0))));
     }
+    Ok(())
+}
+
+/// Your offer to a transfer on his file, the rules asked already: what he
+/// says to it is the caller's (a coach you sent has his answer, `errands`).
+pub(crate) fn put_portal_offer(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>) -> Result<(), String> {
     let today = w.today;
     let t = portal_target(w, id)?;
     t.offered = Some(today);
     t.nil = nil;
     t.nil_coll = coll;
+    let text = super::index_of(w, id).map(|i| format!("Offered portal entrant {} a place.", w.people[i].name));
+    if let Some(text) = text {
+        note(w, text, Some(id));
+    }
+    Ok(())
+}
+
+pub fn portal_offer(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>) -> Result<String, String> {
+    let (i, j) = portal_offer_rule(w, id)?;
+    portal_money_rule(w, j, id, nil, coll)?;
+    put_portal_offer(w, id, nil, coll)?;
     let after = (nil.is_some() || coll.is_some()).then(|| (nil.unwrap_or(0.0), coll.unwrap_or(0.0)));
     let name = w.people[i].name.clone();
-    note(w, format!("Offered portal entrant {name} a place."), Some(id));
     // He answers at once (N1), and decides by his date.
     let r = portal_reaction(w, i, j, after);
     let said = remember(w, r);
@@ -5038,7 +5079,7 @@ pub(crate) fn commit_ready(w: &World, j: usize, id: u32) -> bool {
 /// Whether the class itself has no place for him, whatever your staff's
 /// plan at his position: full of commitments, or down to the places your
 /// dates hold for other men.
-fn class_full(w: &World, j: usize, id: u32) -> Option<NoPlace> {
+pub(crate) fn class_full(w: &World, j: usize, id: u32) -> Option<NoPlace> {
     use crate::world::deadlines::{open_on, yours::held};
     let open = crate::world::counts::places_left(w, j).open;
     if open_on(w, id, j).is_some() {

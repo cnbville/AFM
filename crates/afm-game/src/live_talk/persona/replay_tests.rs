@@ -164,6 +164,11 @@ pub(super) fn fill_room(w: &mut afm_engine::world::World, n: usize) {
 /// The scripts: what a coach would really say, in order.
 fn script(facet: &str) -> &'static str {
     match facet {
+        // Cain's sit-down with his general manager (2027-01-02), word for
+        // word: a club with no picks in the next draft.
+        "gm_picks" => {
+            "Okay, now let's talk how we're going to get picks back.|No they don't, if anything they come from losing or trading|We have nothing, we have 0, picks in 2026. That's unacceptable|Who has our first and what did we get for it?|So what would you do first?"
+        }
         "ad_goals" => {
             "Good to meet you. What are you looking for from us this year?|I plan on using local recruiting to find unique body compositions, we'll churn out draft pick after draft pick. We're gonna go to a bowl game next year|We're gonna sign a top-6 class in the conference|What do you need from me on the budget side?|Sounds good. Anything else before I go?"
         }
@@ -361,6 +366,18 @@ fn open(facet: &str) -> Option<(Game, u32)> {
         v["id"].as_u64().map(|x| x as u32)
     };
     match facet {
+        "gm_picks" => {
+            let (mut g, _, t, _) = super::super::calls::tests::game("replay-gm-picks", false);
+            let w = g.world.as_mut().unwrap();
+            super::super::calls::tests::no_picks(w, t);
+            let mut s = Scene::new(Kind::Gm, w.today, "Sitting down with the general manager");
+            s.team = Team::seat(w);
+            s.stops = false;
+            s.place = "His office".into();
+            let sid = scene::add(w, s);
+            ok(&mut g, "people_scene", json!({ "id": sid }));
+            Some((g, sid))
+        }
         "ad_goals" => {
             let (mut g, _, _) = game("replay-ad-goals", true);
             let w = g.world.as_mut().unwrap();
@@ -882,6 +899,7 @@ fn print_side(v: &Value) {
 }
 
 const FACETS: &[&str] = &[
+    "gm_picks",
     "meet",
     "door",
     "ad_goals",
@@ -971,7 +989,13 @@ fn replay_talks_on_the_real_model() {
         }
         print_side(&v);
         let mut seen = v["lines"].as_array().map_or(0, Vec::len);
-        let lines = given.clone().unwrap_or_else(|| script(facet).to_string());
+        let mut lines = given.clone().unwrap_or_else(|| script(facet).to_string());
+        if *facet == "gm_picks" {
+            // The draft Cain's club had no picks in is the world's next one.
+            let w = g.world.as_ref().unwrap();
+            let next = if w.today < w.dates.draft[0].date { w.year } else { w.year + 1 };
+            lines = lines.replace("2026", &next.to_string());
+        }
         for line in lines.split('|').map(sized) {
             let line = line.as_str();
             let before = kept.log.lock().unwrap().len();

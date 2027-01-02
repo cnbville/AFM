@@ -142,6 +142,7 @@ fn decision_row(w: &World, d: &Decision) -> Value {
         Source::ClassOver => "Your board",
         Source::RosterOver => "The roster count",
         Source::YourDeal | Source::JobOffer(_) => "Talk terms",
+        Source::Errand(_) => "Answer him",
     });
     v
 }
