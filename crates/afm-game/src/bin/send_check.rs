@@ -91,7 +91,8 @@ struct Out {
     hard: usize,
     /// What he wanted over your limit, each as a share of it.
     wants: Vec<f64>,
-    /// His money in the text by man, when there was new money in it.
+    /// His money in the text by school and man (two schools send to the same
+    /// recruit), when there was new money in it.
     pay: BTreeMap<u32, f64>,
     whys: BTreeMap<String, usize>,
 }
@@ -122,7 +123,7 @@ fn talk(w: &mut World, i: usize, order: &Order, n: u32, out: &mut Out) {
                 out.told += usize::from(t.told.is_some());
                 out.extra += usize::from(!t.extra.is_empty());
                 if let Some(m) = t.money {
-                    out.pay.insert(id, m);
+                    out.pay.insert(n, m);
                 }
             }
             (None, State::Done) if e.tone == er::Tone::Good => out.fine += 1,

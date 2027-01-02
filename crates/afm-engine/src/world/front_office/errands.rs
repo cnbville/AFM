@@ -71,9 +71,6 @@ pub const MISREAD: f64 = 0.34;
 pub const MISREAD_POINT: f64 = 0.018;
 pub const MISREAD_BOND: f64 = 0.15;
 pub const FACE: f64 = 0.6;
-/// A promise you left off comes with his number past your limit when it
-/// brings that number under this share of the one without it.
-const WORTH_A_PROMISE: f64 = 0.9;
 /// How often he tells a man who wants to play more than you said: less by
 /// Relationships, more for an ambitious coach.
 pub const OVERSELL: f64 = 0.24;
@@ -1194,13 +1191,10 @@ fn bargain_at(w: &World, e: &Errand, i: usize, j: usize, who: Who) -> Found {
             return deal(w, e, &t, n, terms, day, None, Some((rel, neg, limit)));
         }
     }
-    // His number, past your limit: with a promise you left off when that
-    // saves a good part of the money, or nothing else gets him there. Taken
-    // only when he named no number without it, a better bargainer came home
-    // with the dearer deal (money alone) where a poor one got the cheaper.
-    let (terms, n) = match (number, cheapest(w, &t, &more)) {
-        (Some(n), (_, x)) if x.is_none_or(|x| x > WORTH_A_PROMISE * n) => (terms, Some(n)),
-        (_, other) => other,
+    // His number, past your limit.
+    let (terms, n) = match number {
+        Some(n) => (terms, Some(n)),
+        None => cheapest(w, &t, &more),
     };
     let Some(n) = n else { return Found::Home(no_words(w, &t, i), false) };
     let n = said_number(w, e, n, rel);
