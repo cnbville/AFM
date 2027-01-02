@@ -803,6 +803,20 @@ pub(crate) fn staff_standard(w: &World, team: Option<Team>, kind: RuleKind, prio
     team.map_or(resp, |t| in_season(w, t, kind, resp))
 }
 
+/// Whether your staff can rule on this break by your book: what the book
+/// gives for it is a talk, a fine or running, so he misses no snap over it
+/// (delegation step 3). An arrest never is.
+pub(crate) fn by_the_book(w: &World, s: &Scene) -> bool {
+    s.kind == Kind::Discipline
+        && s.b < super::arrests::ARREST
+        && RuleKind::ALL.get(s.b as usize).is_some_and(|&k| {
+            matches!(
+                staff_standard(w, s.team, k, s.c.max(0) as u8),
+                Response::Talk | Response::Fine | Response::Running
+            )
+        })
+}
+
 /// Which rule a man broke in the week before Monday `d`: by how strict the
 /// book is on each (strict rules catch more). Class and study hall come
 /// from his attendance record (`world::classes`): only a man who

@@ -1533,7 +1533,10 @@ fn make_with(
         if by != 0.0 {
             crate::world::folk::boss::nudge(w, t, by);
         }
+        // What the office answers as its own work is no snub of yours.
+        let theirs = w.folk.scenes.iter().any(|x| x.kind == Kind::Story && x.a == id as u64 && x.with_staff && !x.done);
         let writers = match mv {
+            Move::Quiet if office && theirs => 0.0,
             Move::Quiet if office => -crate::world::folk::calm::waiting_cost(w, 0.015),
             Move::Quiet => -0.015,
             Move::FireBack => -0.08,
@@ -1908,6 +1911,13 @@ pub(crate) fn hand(w: &mut World, sc: &mut Scene) {
         let _ = make_with(w, id, Move::Quiet, "\"The program has no comment.\"", None, false, true);
         sc.outcome.push("Your staff put out a no-comment.".into());
     }
+}
+
+/// Whether a story meeting is one where you look on (you want the recruit
+/// or you are the other side): not about you, and not your call.
+pub(crate) fn looking_on(w: &World, sc: &Scene) -> bool {
+    sc.kind == Kind::Story
+        && w.storylines.get(sc.a as u32).is_some_and(|s| matches!(s.you, Some(Part::Rival | Part::Suitor)))
 }
 
 /// Why it matters to you, in one line, for the board.

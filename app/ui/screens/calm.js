@@ -1,4 +1,5 @@
-// The calm first month (delegation step 1, docs/design/calm-month.md): the
+// Whose each talk is, all year (delegation steps 1 and 3,
+// docs/design/calm-month.md, docs/design/delegation.md): the
 // page of the men who may leave, one meeting for all of them (people_scene
 // draws it here when the game sends `leavers`), and the Calm or Full switch
 // in Settings and at the start of a career.
@@ -7,8 +8,8 @@
 const CM_PACES = [["calm", "Calm"], ["full", "Full"]];
 // What each choice does, in the words both places use.
 const CM_WORDS = {
-  calm: "Your staff takes the small meetings and calls and sends you one note a day. Players who may leave come on one page. Nobody holds it against you that you haven't got to him yet.",
-  full: "Every meeting, call and letter comes to you, and people mind when you make them wait.",
+  calm: "Your staff takes the small meetings and calls all year and sends you one note a day. What only you can settle still comes to you, and players who may leave come on one page.",
+  full: "Every meeting, call and letter comes to you.",
 };
 
 // Your picks on a page, from your staff's suggestion until you change one.
@@ -20,7 +21,7 @@ function cmPick(id, m) {
 function cmRow(s, m) {
   const r = m.read;
   const on = cmPick(s.id, m);
-  const why = m.why || (r && r.told) || (r && r.pushes && r.pushes.join(", ")) || "";
+  const why = [m.why || (r && r.told) || (r && r.pushes && r.pushes.join(", ")) || "", m.told].filter(Boolean).join(". ").replace(/\.\. /g, ". ");
   const kept = r && r.keep && r.keep.length ? r.keep[0] : r ? "Nothing your staff can name" : "";
   const talk = m.asked ? `${esc(m.asked.talk)}<br><small class="muted">Decides ${esc(m.asked.decides)}</small>` : '<small class="muted">Hasn\'t asked to leave</small>';
   const choices = [["see", "See him"], ["coach", "His coach"], ...(m.asked ? [["go", "Let him go"]] : [])];
@@ -49,11 +50,11 @@ function cmPage(s) {
     <div class="cm-foot"><span class="cm-sum">${esc(sum)}</span><button class="st-btn small glass ${ppHandCls(s)}" data-act="pphand" data-id="${s.id}" title="See what you give up and what you get first">${esc(ppHandLabel(s))}</button><button class="st-btn primary" data-act="cmdone" data-id="${s.id}">Set it</button></div></div>`;
 }
 
-// Settings: the switch, with where your month stands.
+// Settings: the switch, with where your first month stands.
 function cmSettings(c, row) {
   if (!c || !c.career || !c.college) return "";
-  const where = c.on ? ` Your first month runs to ${esc(c.last)}.` : c.last ? "" : " Your first month in this job is over; it counts again in your next one.";
-  return `<div class="panel"><h2>Your first month</h2>${row("First month in a new job", `${CM_WORDS[c.pace]}${where}`, stSwitch('aria-label="First month in a new job"', CM_PACES, c.pace, { act: "cmpace" }))}</div>`;
+  const where = c.on ? ` Until ${esc(c.last)}, your first month here, nobody holds it against you that you haven't got to him yet.` : "";
+  return `<div class="panel"><h2>Who comes to you</h2>${row("Small meetings and calls", `${CM_WORDS[c.pace]}${where}`, stSwitch('aria-label="Small meetings and calls"', CM_PACES, c.pace, { act: "cmpace" }))}</div>`;
 }
 
 Object.assign(CORE_MORE, {
@@ -70,7 +71,9 @@ Object.assign(CORE_MORE, {
       const r = await api("calm_leavers", { scene: id, see: of("see"), go: of("go") });
       toast(r.say);
       S.status = await api("status");
-      refresh(el);
+      // The portal's opening day: its board comes next.
+      if (r.next) go(r.next);
+      else refresh(el);
     } catch (e) { if (e.message !== BIG_NO) toast(e.message); }
   },
   cmpace: async (el) => {

@@ -153,6 +153,27 @@ pub fn coach_of(w: &World, i: usize) -> Option<usize> {
     leave_it::room_coach(w, i)
 }
 
+/// The man on your staff who has one-on-one `s` when you don't: the coach
+/// over his room, or for one your staff took about how he is used the
+/// coordinator of his side (the owner table, `calm::owner`).
+pub(crate) fn holds(w: &World, s: &super::scene::Scene) -> Option<usize> {
+    let i = super::person(w, s.a as u32)?;
+    let usage = s.with_staff && super::talks::Topic::of(s.b).subject() == super::talks::Subject::Usage;
+    usage.then(|| coordinator(w, i)).flatten().or_else(|| coach_of(w, i))
+}
+
+/// The coordinator of player `i`'s side on your college staff, never you.
+fn coordinator(w: &World, i: usize) -> Option<usize> {
+    let p = &w.programs[crate::world::front_office::program(w)?];
+    let g = crate::world::coach::Group::of(w.people[i].player.position);
+    let c = match g {
+        crate::world::coach::Group::Specialists => None,
+        g if g.offense() => p.oc,
+        _ => p.dc,
+    };
+    c.filter(|&c| w.career.as_ref().is_none_or(|x| x.coach != c))
+}
+
 /// What a coach's repeats leave of his talk: his own rarity, but never more
 /// than an ordinary talk.
 fn repeats(w: &World, id: u32, c: usize) -> f32 {

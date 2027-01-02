@@ -23,7 +23,8 @@ fn ok(g: &mut Game, cmd: &str, args: Value) -> Value {
 
 /// A college career on the seed-12 world with `n` of your players wanting
 /// out, the takeover's meetings handed on and the clock on the day before
-/// the window opens, with the ids of those `n`.
+/// the window opens, with the ids of those `n`. On `pace` Full every man has
+/// his own talk; on Calm they are one page (`folk::calm`).
 ///
 /// The program is a middling FBS one with a full roster. A program still in
 /// the playoff on the window's first day has its men held until its run ends
@@ -32,7 +33,7 @@ fn ok(g: &mut Game, cmd: &str, args: Value) -> Value {
 /// semifinal ten days after the window opens. Never a service academy:
 /// nobody caps its roster, so it is the fullest of all, and a cadet in his
 /// third year owes his service and can't leave (`ncaa::service_owed`).
-fn career(tag: &str, n: usize) -> (Game, std::path::PathBuf, Vec<u32>) {
+fn career(tag: &str, n: usize, pace: &str) -> (Game, std::path::PathBuf, Vec<u32>) {
     let dir = std::env::temp_dir().join(format!("afm-portal-day-{tag}-{}", std::process::id()));
     let mut g = Game::new(dir.clone());
     common::build_world(&mut g, json!({ "seed": 12, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
@@ -55,7 +56,7 @@ fn career(tag: &str, n: usize) -> (Game, std::path::PathBuf, Vec<u32>) {
     let all = jobs["jobs"].as_array().unwrap();
     let job =
         all.iter().find(|j| j["ref"]["id"] == json!(pick)).unwrap_or_else(|| panic!("no job at {pick}"))["ref"].clone();
-    ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3 }));
+    ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3, "pace": pace }));
     ok(&mut g, "continue", json!({ "staff": true }));
     let open = world(&g).dates.portal_open;
     let mut men = Vec::new();
@@ -146,7 +147,7 @@ fn world(g: &Game) -> &World {
 
 #[test]
 fn the_portal_opens_into_a_board_and_the_choices_move_the_talks() {
-    let (mut g, dir, men) = career("board", 12);
+    let (mut g, dir, men) = career("board", 12, "full");
     // Not today: the board says when the next window opens.
     let b = ok(&mut g, "portal_day_board", json!({}));
     assert_eq!(b["day"], json!(false));
@@ -221,7 +222,7 @@ fn the_portal_opens_into_a_board_and_the_choices_move_the_talks() {
 
 #[test]
 fn holiday_mode_passes_the_opening_day() {
-    let (mut g, dir, _) = career("holiday", 8);
+    let (mut g, dir, _) = career("holiday", 8, "calm");
     let open = world(&g).dates.portal_open;
     // It never comes back for the board. It can come back for a huge
     // moment of yours on the way (a starter's arrest, J19), and goes again
@@ -250,5 +251,59 @@ fn holiday_mode_passes_the_opening_day() {
     let asked: Vec<_> = w.folk.scenes.iter().filter(|s| portal_day::is_asked(s)).collect();
     assert!(!asked.is_empty(), "your men asked to see you");
     assert!(asked.iter().filter(|s| s.date <= open).all(|s| s.done && s.handed.is_some()), "handed on");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// On Calm the men who ask are one page, which comes before the day's board:
+/// the men you pick there hold your hours on the board, every other man has
+/// his position coach, and the page leads on to the board.
+#[test]
+fn on_calm_the_page_leads_to_the_board() {
+    use afm_engine::world::folk::{calm, scene};
+    let (mut g, dir, men) = career("calm", 12, "calm");
+    let open = world(&g).dates.portal_open;
+    let mut page = None;
+    for _ in 0..120 {
+        let w = world(&g);
+        assert!(w.today <= open, "the day passed without the page");
+        let waiting: Vec<(u32, bool)> = scene::waiting(w).iter().map(|s| (s.id, calm::is_page(s))).collect();
+        page = waiting.iter().find(|x| x.1).map(|x| x.0).filter(|_| w.today == open);
+        if page.is_some() {
+            break;
+        }
+        for (id, _) in waiting {
+            ok(&mut g, "people_hand", json!({ "id": id }));
+        }
+        ok(&mut g, "continue", json!({}));
+    }
+    let page = page.expect("the page of the men who may leave");
+    let s = ok(&mut g, "people_scene", json!({ "id": page }));
+    let list = s["leavers"]["men"].as_array().unwrap();
+    let twelve = list.iter().filter(|m| men.iter().any(|id| m["id"] == json!(id))).count();
+    assert!(twelve >= 7, "most of the twelve are on it: {twelve} of {}", list.len());
+
+    // Nobody has an hour of yours before you pick.
+    let hours = |b: &Value| b["hours"].as_array().unwrap().iter().filter(|h| h["who"].is_object()).count();
+    let b = ok(&mut g, "portal_day_board", json!({}));
+    assert_eq!((hours(&b), &b["hours_left"]), (0, &json!(6)), "{}", b["hours"]);
+    let today: Vec<Value> = b["asked"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| r["talk"]["today"] == json!(true))
+        .take(2)
+        .map(|r| r["id"].clone())
+        .collect();
+    assert_eq!(today.len(), 2);
+
+    let r = ok(&mut g, "calm_leavers", json!({ "scene": page, "see": today, "go": [] }));
+    assert_eq!(r["next"], json!("portalday"), "the board is next: {r}");
+    let b = ok(&mut g, "portal_day_board", json!({}));
+    assert_eq!((hours(&b), &b["hours_left"]), (2, &json!(4)), "{}", b["hours"]);
+    for r in b["asked"].as_array().unwrap() {
+        let yours = today.contains(&r["id"]);
+        assert_eq!(r["talk"]["coach"], json!(!yours), "who has him: {r}");
+        assert_eq!(r["can_hand"], json!(yours), "{r}");
+    }
     let _ = std::fs::remove_dir_all(dir);
 }

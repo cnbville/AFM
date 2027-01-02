@@ -542,6 +542,12 @@ pub(crate) fn watch(w: &mut World, d: Date) {
     w.ground.race.wavers.retain(|x| x.date >= cut);
 }
 
+/// Whether your staff saw another school working a commit of yours in the
+/// last weeks, with nobody's call to hold him yet.
+pub(crate) fn wavering(w: &World, id: u32) -> bool {
+    w.ground.race.wavers.iter().any(|x| x.id == id && x.fought.is_none() && x.date.days_to(w.today) < WAVER_GAP)
+}
+
 /// Another school has won a commit of yours (`recruiting`'s weekly read):
 /// whether he goes now. You hear it first: the first week he wants out he
 /// tells you he is wavering, with your one call to fight for him, and he

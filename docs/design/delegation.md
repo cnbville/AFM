@@ -1,6 +1,6 @@
 # A staff that carries the load
 
-Designed with Cain 2026-12-26 (thread "Make delegating to coaches worth it"), his eight answers 2027-01-01. The full text with the counted numbers, real-life sources and four worked examples: https://claude.ai/artifact/85wSqV9Xmbq53NYNvVaQCw. Step 1 is built (`docs/design/calm-month.md`). Steps 2 to 8 aren't. Every size here is **proposed, not confirmed**.
+Designed with Cain 2026-12-26 (thread "Make delegating to coaches worth it"), his eight answers 2027-01-01. The full text with the counted numbers, real-life sources and four worked examples: https://claude.ai/artifact/85wSqV9Xmbq53NYNvVaQCw. Steps 1 (`docs/design/calm-month.md`), 2 and 3 are built. Steps 4 to 8 aren't. Every size here is **proposed, not confirmed**.
 
 ## His words
 
@@ -48,6 +48,45 @@ Always yours: a man who may leave, a death or serious illness in a player's fami
 A coach who reads people well warns you in October that a backup is drifting. A weak one says he's fine until the man asks to see you.
 
 To trace first: at Arkansas 40 recruits' families still rang the head coach in the first two weeks of July, though calls about kids up to three stars should go to the recruiter.
+
+**Built 2027-01-02.** How it works: `docs/reference/how-it-works/people.md`, "Whose talk it is, all year". The owners run every day of the year with the switch on Calm, in a college head coaching job (the NFL, high school and assistants are step 8).
+
+The cause of the calls (counted on the same summer world, 8 to 21 July 2025): the up-to-three-stars rule held. Of 94 families' calls 50 went to recruiters, and the 44 that rang the head coach were all the rule's own exceptions: a son with four or five stars, or one committed to him, most of them only about his job being in the news. On Calm neither is a reason any more.
+
+Measured on one job, Arkansas, in one world that starts on 8 July 2025 (`first_days_check`), all sizes proposed, not confirmed. The first two weeks:
+
+| 8 to 21 July | Full | Calm before | Calm now |
+|---|---|---|---|
+| Talks that stop your day | 54 | 22 | 16 |
+| Talks that wait for you | 50 | 97 | 28 |
+| Talks your staff has | 50 | 43 | 120 |
+| Recruits' families who ring you | 44 | 92 | 26 |
+| Your men into the portal | 9 | 8 | 8 |
+
+Of the 26 families who still ring you, every one has a son who decides within three weeks or a commit of yours who wavers.
+
+The same job from 8 July to the end of November (145 days), counted once each way:
+
+| July to November | Full | Calm now |
+|---|---|---|
+| Talks that stop your day | 113 | 53 |
+| Talks that wait for you | 203 | 119 |
+| Talks your staff has | 135 | 324 |
+| Recruits' families who ring you | 126 | 64 |
+| Your men into the portal | 11 | 10 |
+| Trust your players lose and win | 35.0 and 43.0 | 36.9 and 45.2 |
+
+What still stops you on Calm in the fall is your staff meetings, your big donors, your own commits and your captains.
+
+Claude's picks, **proposed, not confirmed**:
+
+- **A man who may leave** is one who asked to see you about it, whose talk is out, whose coach warned you this fall, or whom your staff's read has among the likeliest to go.
+- **A captain's ask** is always yours; so is one from a man you gave a word of your own that is still open.
+- **Team rules**: what your book answers with a talk, a fine or running is ruled by the book. What costs him a snap is yours.
+- **A big donor** is one of the five richest as the development office reads them, one leading a drive, or one you booked.
+- **A transfer's first call** is made the morning after you put him on your list, if you haven't called. He is ready to be closed when your offer is out and it is close or you are ahead.
+- **Money** still waits on your list after the first month. What an agent asks is past the number on your desk, and until you can set a limit (step 4) that number is the limit. Nobody but you says yes to NIL money.
+- **The October warning** comes the day after the ninth week, and a new name on any Monday to the end of December. Of every 100 men who were seriously drifting, the best people-readers (Relationships 16 or more) named 60, middling coaches (12 to 15) 35, and weak ones (under 12) 2. A team hears about 6 names. Half of them entered the portal by February, against 24 of 100 of all players. Measured on all 140 FBS teams of one world, October 2025 to 5 February 2026.
 
 ## What a talk is worth (step 2)
 

@@ -921,13 +921,13 @@ pub(crate) fn development_choice(w: &World, args: &Value) -> Result<bool, String
     }
 }
 
-/// How your first month in a new college job plays (`folk::calm`): Calm
+/// Who the small talks come to in a college head job (`folk::calm`): Calm
 /// unless you chose Full.
 pub(crate) fn pace_choice(args: &Value) -> Result<afm_engine::world::folk::calm::Pace, String> {
     use afm_engine::world::folk::calm::Pace;
     match args.get("pace") {
         None | Some(Value::Null) => Ok(Pace::Calm),
-        Some(v) => v.as_str().and_then(Pace::from_name).ok_or_else(|| "Unknown first month option.".into()),
+        Some(v) => v.as_str().and_then(Pace::from_name).ok_or_else(|| "Calm or full?".into()),
     }
 }
 

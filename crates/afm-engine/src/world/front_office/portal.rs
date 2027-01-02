@@ -466,6 +466,76 @@ pub(crate) fn day(w: &mut World, j: usize, d: Date) {
     for id in ids {
         check(w, id);
     }
+    if crate::world::folk::calm::on(w) {
+        first_calls(w, j, d);
+        ready_to_close(w, d);
+    }
+}
+
+/// The first call to a transfer on your list is your staff's (delegation
+/// step 3): the morning after you put him there, if you haven't called him
+/// yourself, your personnel director rings and the coach over his room
+/// makes your case. Your own call is still yours to make, that day too.
+fn first_calls(w: &mut World, j: usize, d: Date) {
+    let ids: Vec<u32> = w
+        .front_office
+        .college
+        .portal
+        .iter()
+        .filter(|t| !t.settled && t.added < d && t.committed.is_none())
+        .filter(|t| t.called.is_none() && t.talks.is_empty() && t.visits.is_empty())
+        .map(|t| t.id)
+        .collect();
+    for id in ids {
+        let Some(i) = index_of(w, id) else { continue };
+        let you = w.career.as_ref().map(|c| c.coach);
+        if !shopping(w, i) || dialogue::caller(w, i, j).is_none_or(|c| Some(c) == you) {
+            continue;
+        }
+        if dialogue::staff_transfer_call(w, id, j, d).is_some()
+            && let Some(t) = target_mut(w, id)
+        {
+            t.called = Some(d.add(-1));
+        }
+    }
+}
+
+/// A transfer your staff has brought as far as it can comes to you once:
+/// your offer is out, it is close or you are ahead, and he hasn't said yes.
+fn ready_to_close(w: &mut World, d: Date) {
+    use super::offer_read::Band;
+    let ids: Vec<u32> = w
+        .front_office
+        .college
+        .portal
+        .iter()
+        .filter(|t| !t.settled && t.offered.is_some() && t.committed.is_none() && t.closing.is_none())
+        .map(|t| t.id)
+        .collect();
+    let mut ready: Vec<(u32, String)> = Vec::new();
+    for id in ids {
+        let Some(i) = index_of(w, id).filter(|&i| shopping(w, i)) else { continue };
+        let Some(x) = read_shown(w, i).filter(|x| x.band >= Band::Close && !x.commits) else { continue };
+        if let Some(t) = target_mut(w, id) {
+            t.closing = Some(d);
+        }
+        ready.push((id, format!("{}: {}.", crate::world::folk::player_link(w, i), crate::text::lower_first(&x.words))));
+    }
+    if ready.is_empty() {
+        return;
+    }
+    let n = ready.len();
+    let subject = if n == 1 {
+        "A transfer is ready to be closed".to_string()
+    } else {
+        format!("{n} transfers are ready to be closed")
+    };
+    let mut body = vec![
+        "Coach, your staff has taken this as far as it can. A call or a visit from you is what is left.".to_string(),
+    ];
+    let ids = ready.iter().map(|x| x.0).collect();
+    body.extend(ready.into_iter().map(|x| x.1));
+    crate::world::folk::letters::memo(w, 0xC105E, &subject, body, Vec::new(), ids, 3);
 }
 
 // --- Calls -----------------------------------------------------------------------------------

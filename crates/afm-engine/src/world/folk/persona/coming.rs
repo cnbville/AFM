@@ -641,7 +641,7 @@ pub(crate) fn day(w: &mut World) {
     for (id, how) in his {
         leave_it::carry(w, &[id], how);
     }
-    // In your calm first month your staff answers what can wait (`calm`).
+    // On Calm your staff answers what is theirs (`calm`).
     for a in &theirs {
         if open_with(w, a).is_some() {
             continue;
@@ -876,7 +876,7 @@ pub(crate) fn handed(w: &mut World, s: &mut Scene) {
     let Some(b) = w.folk.live.persona.asked.iter_mut().find(|b| b.scene == s.id && b.done.is_none()) else {
         return;
     };
-    // The man your staff had it for in your calm first month has his
+    // The man your staff had it for on Calm has his
     // answer; anyone else was left waiting.
     b.done = Some((today, s.with_staff));
     let a = b.approach();

@@ -259,8 +259,7 @@ fn decision_ahead(w: &World, i: usize) -> Option<Date> {
 /// his family knows it; your screens never show the day. Sizes proposed,
 /// not confirmed.
 pub fn urgent(w: &World, i: usize, j: usize) -> bool {
-    let Some(day) = decision_ahead(w, i) else { return false };
-    if w.today.days_to(day) > URGENT_DAYS {
+    if !near(w, i) {
         return false;
     }
     let race = fc::race_at(w, i);
@@ -418,7 +417,7 @@ pub(crate) fn day(w: &mut World, j: usize, d: Date) {
         s.f[2] = Point::ALL.iter().position(|&k| k == ev).unwrap_or(0) as f32;
         s.f[3] = g as u8 as f32;
         s.who = vec![Who::Player(id), Who::Group(who)];
-        match recruiter_takes(w, i, j, pressing) {
+        match recruiter_takes(w, i, j) {
             // His recruiter takes it as your staff would have (`pitch::hand`),
             // and tells you in his Monday memo.
             Some(c) => {
@@ -434,32 +433,60 @@ pub(crate) fn day(w: &mut World, j: usize, d: Date) {
 }
 
 /// The stars from which a family calls the head coach himself, whoever
-/// recruits him (proposed, not confirmed).
+/// recruits him, when every call comes to you (`calm::Pace::Full`;
+/// proposed, not confirmed).
 pub const CALLS_HEAD_STARS: u8 = 4;
 
 /// Who a recruit's family calls when something changes (screen gaps 12-22,
 /// gap 8: in the first six days of a summer start 38 family calls rang for
 /// the head coach, 14 on one day, most about kids he had never met). A
 /// family calls the man they know: the coach who recruits him (his
-/// position coach, `dialogue::caller`). They call you when it can't wait
-/// (his decision is near and the race close, `urgent`), when he is a blue
-/// chip (`CALLS_HEAD_STARS` or more: the head coach recruits those
-/// himself), when he gave you his word, or when they know you (Known or
-/// better with you on the Ground). The coach who takes it, or None when the
-/// call is yours (or nobody else recruits him).
-pub(crate) fn recruiter_takes(w: &World, i: usize, j: usize, pressing: bool) -> Option<usize> {
-    if pressing {
-        return None;
-    }
+/// position coach, `dialogue::caller`). The coach who takes it, or None
+/// when the call is yours (or nobody else recruits him).
+///
+/// The call reaches you (delegation step 3, Cain 2027-01-01) when his
+/// decision is about three weeks away or less, or when he gave you his word
+/// and wavers. His stars, his word alone and how well they know you are no
+/// reason: of 43 calls that still waited on the head coach in two July
+/// weeks at Arkansas, 26 came for four and five stars and 17 from families
+/// of his own commits, most about his job being in the news. With the
+/// switch on Full those three call you as before.
+pub(crate) fn recruiter_takes(w: &World, i: usize, j: usize) -> Option<usize> {
     let you = w.career.as_ref().map(|c| c.coach)?;
     let c = super::dialogue::caller(w, i, j).filter(|&c| c != you)?;
-    let p = &w.people[i];
-    let blue = p.stars >= CALLS_HEAD_STARS;
-    let his_word = p.cal.commit.is_some_and(|x| x.0 == j);
+    if super::calm::on(w) {
+        return (!near(w, i) && !wavers(w, i, j)).then_some(c);
+    }
+    if urgent(w, i, j) {
+        return None;
+    }
     use crate::world::ground::people::{Holder, family_of};
     use crate::world::ground::standing::{self, Level};
-    let knows = standing::points(w, family_of(w, i), Holder::Coach(you as u32)) >= Level::Known.floor();
-    (!blue && !his_word && !knows).then_some(c)
+    let p = &w.people[i];
+    let yours = p.stars >= CALLS_HEAD_STARS
+        || p.cal.commit.is_some_and(|x| x.0 == j)
+        || standing::points(w, family_of(w, i), Holder::Coach(you as u32)) >= Level::Known.floor();
+    (!yours).then_some(c)
+}
+
+/// Whether his decision is [`URGENT_DAYS`] away or less.
+pub(crate) fn near(w: &World, i: usize) -> bool {
+    decision_ahead(w, i).is_some_and(|day| w.today.days_to(day) <= URGENT_DAYS)
+}
+
+/// Whether a commit of program `j` wavers: another school has caught you
+/// with him, or your staff saw one working him in the last weeks and nobody
+/// has fought for him yet (`ground::race`).
+pub(crate) fn wavers(w: &World, i: usize, j: usize) -> bool {
+    let p = &w.people[i];
+    if p.cal.commit.is_none_or(|c| c.0 != j) {
+        return false;
+    }
+    if crate::world::ground::race::wavering(w, p.player.id) {
+        return true;
+    }
+    let race = fc::race_at(w, i);
+    race.first().is_some_and(|best| best.0 != j)
 }
 
 /// A recruit's public stars in words: "five-star". None unrated.
@@ -576,7 +603,12 @@ pub(crate) fn ai_calls(w: &mut World, d: Date) {
     if d.weekday() != AI_CALL_DAY {
         return;
     }
-    let mine = fc::visits_program(w);
+    // On Calm your position coaches call the kids you offered, as any
+    // staff's do; the one who is close to deciding in a tight race is yours
+    // (delegation step 3, `yours_to_call`).
+    let yours = fc::visits_program(w);
+    let calm = super::calm::on(w);
+    let mine = yours.filter(|_| !calm);
     let sign_year = crate::world::recruiting::next_class(w);
     // An NCAA case's weeks without recruiting calls (infractions lane IF5).
     let banned = crate::world::infractions::case::no_calls(w, d);
@@ -603,6 +635,7 @@ pub(crate) fn ai_calls(w: &mut World, d: Date) {
                 schools
                     .into_iter()
                     .filter(|&j| Some(j) != mine && j < world.programs.len() && !banned[j])
+                    .filter(|&j| Some(j) != yours || !urgent(world, i, j))
                     .filter(|&j| {
                         contact::call_rule(world.programs[j].division, &world.dates, d, p.class_of, true, &[]).is_ok()
                     })
@@ -621,8 +654,58 @@ pub(crate) fn ai_calls(w: &mut World, d: Date) {
             out
         })
         .collect();
+    let told = yours.filter(|_| calm).map(|j| yours_to_call(world, j));
     drop(paid);
     for (i, c) in made {
         case::case_mut(w, i, c.prog as usize).merge(&c);
     }
+    if let Some(list) = told {
+        tell_to_call(w, d, list);
+    }
+}
+
+/// The recruits you offered whose decision is near in a tight race
+/// ([`urgent`]), with the day each decides unknown to you: your coaches have
+/// called them all year and this call is yours. A commit who wavers has his
+/// own warning (`ground::race`).
+fn yours_to_call(w: &World, j: usize) -> Vec<(u32, String)> {
+    let gone = |id: u32| w.folk.calm.told.iter().any(|x| x.0 == id && x.1.days_to(w.today) < FAMILY_GAP);
+    w.front_office
+        .college
+        .board
+        .iter()
+        .filter(|t| t.offered.is_some() && t.pulled.is_none() && !gone(t.id))
+        .filter_map(|t| Some((t.id, super::person(w, t.id)?)))
+        .filter(|&(_, i)| {
+            let p = &w.people[i];
+            matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)
+                && p.cal.signed.is_none()
+                && p.cal.commit.is_none()
+                && calls_open(p.class_of, w.today)
+                && urgent(w, i, j)
+        })
+        .map(|(id, i)| {
+            let rival = fc::race_at(w, i).iter().find(|r| r.0 != j).map(|r| w.program_name(r.0).to_string());
+            let against = rival.map(|n| format!(" It's between you and {n}.")).unwrap_or_default();
+            (id, format!("{} is close to a decision.{against}", super::player_link(w, i)))
+        })
+        .collect()
+}
+
+fn tell_to_call(w: &mut World, d: Date, list: Vec<(u32, String)>) {
+    if list.is_empty() {
+        return;
+    }
+    w.folk.calm.told.retain(|x| x.1.days_to(d) < FAMILY_GAP);
+    w.folk.calm.told.extend(list.iter().map(|x| (x.0, d)));
+    let n = list.len();
+    let subject = if n == 1 {
+        "A recruit should hear from you".to_string()
+    } else {
+        format!("{n} recruits should hear from you")
+    };
+    let ids = list.iter().map(|x| x.0).collect();
+    let mut body = vec!["Coach, your position coaches have made the weekly calls. These can't be theirs:".to_string()];
+    body.extend(list.into_iter().map(|x| x.1));
+    super::letters::memo(w, 0xC105D, &subject, body, Vec::new(), ids, 3);
 }

@@ -229,6 +229,9 @@ pub struct PortalTarget {
     /// your offer counts as a place he has.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub forced: bool,
+    /// The day your staff told you he is ready to be closed (`portal::day`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closing: Option<Date>,
 }
 
 /// Where you stand with a transfer, reason by reason (Cain 2026-11-14:
@@ -4247,6 +4250,7 @@ pub(crate) fn portal_target(w: &mut World, id: u32) -> Result<&mut PortalTarget,
             case: Default::default(),
             stand: None,
             forced: false,
+            closing: None,
         });
     }
     Ok(desk.portal.iter_mut().find(|t| t.id == id).unwrap())

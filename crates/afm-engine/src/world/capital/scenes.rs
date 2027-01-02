@@ -284,7 +284,9 @@ pub(crate) fn office_line(w: &World, s: &Slot) -> String {
     match s.kind {
         SlotKind::Donor => {
             let name = s.donor.and_then(|d| w.capital.donor(d)).map_or_else(|| "a donor".into(), |d| d.name.clone());
-            format!("{}: the development office's man had it with {name}, who had hoped for you.", meal(s.minute))
+            let small = week::your_program(w).is_some_and(|p| week::offices(w, p, s));
+            let hoped = if small { "" } else { ", who had hoped for you" };
+            format!("{}: the development office's man had it with {name}{hoped}.", meal(s.minute))
         }
         _ => format!("{}: the athletic director hosted.", s.title),
     }

@@ -150,7 +150,7 @@ fn board(w: &World) -> Value {
             // The choices still open to you on this man.
             let today = talk.is_some_and(|s| s.date == w.today);
             r["can_see"] = json!(portal_day::seeing(w, id).is_ok());
-            // In your calm first month his position coach may have it already.
+            // On Calm his position coach may have it already.
             r["can_hand"] = json!(talk.is_some_and(|s| !s.with_staff));
             r["can_go"] = json!(talk.is_some());
             r["held_today"] = json!(today);

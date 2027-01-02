@@ -28,7 +28,7 @@
 //! "Starting sizes" names it.
 
 mod calls;
-mod campus;
+pub(crate) mod campus;
 pub(crate) mod coaches;
 pub mod eye;
 mod visit;

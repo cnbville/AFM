@@ -164,7 +164,7 @@ fn level_of(w: &World, s: &Scene) -> Level {
 pub fn label(w: &World, s: &Scene) -> (Tone, String) {
     match s.kind {
         Kind::OneOnOne => {
-            let by = super::person(w, s.a as u32).and_then(|i| talk_worth::coach_of(w, i));
+            let by = talk_worth::holds(w, s);
             (Tone::Man, by.map_or_else(|| "Hand to your staff".to_string(), |c| coach_label(w, c)))
         }
         k if k.is_pitch() => {

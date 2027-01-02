@@ -834,6 +834,7 @@ fn afternoon(w: &mut World, d: Date, y: &YearDates) {
     }
     if y.cfb_weeks.len() > 8 && d == y.cfb_weeks[8].add(1) {
         college::lean_checkpoint(w, college::LeanCheck::MidSeason);
+        timed("the rooms' word", || super::folk::drift::rooms(w));
     }
     for div in [Division::JUCO, Division::D2, Division::NAIA, Division::D3, Division::FCS] {
         if d == super::schedule::field_day(div, y) {
