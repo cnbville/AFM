@@ -22,7 +22,7 @@ GOTO.fo_talk = (a) => [["Player page", "player", { id: a.id }], ["Deals and tags
 GOTO.fo_market = () => [["Front office", "fo_office"], ["Cap sheet", "fo_cap"], ["Deals and tags", "fo_expiring"], ["Squad", "roster"], ["Depth chart", "depth"]];
 GOTO.fo_trades = () => {
   const tr = foTrade();
-  return [["Trade finder", "fo_finder", { pick: true }], ["Front office", "fo_office"], ["Cap sheet", "fo_cap"], tr.team != null ? ["Their club", "team", { kind: "nfl", id: tr.team }] : null, ["Squad", "roster"]];
+  return [["Trade finder", "fo_finder", { pick: true }], ["Front office", "fo_office"], ["Cap sheet", "fo_cap"], ["Trade history", "tradelog"], tr.team != null ? ["Their club", "team", { kind: "nfl", id: tr.team }] : null, ["Squad", "roster"]];
 };
 GOTO.fo_moves = () => [["Front office", "fo_office"], ["Depth chart", "depth"], ["Squad", "roster"], ["Cap sheet", "fo_cap"]];
 // What your staff did in your name (sanity check J10): the list the morning

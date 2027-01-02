@@ -1022,6 +1022,8 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     if let Some(c) = p.pro.as_deref() {
         v["pro"]["finance"] = super::player_money::profile(w, k, c, p.stage);
     }
+    // How he came to his club or school, and his earlier moves.
+    v["journey"] = super::journey::player(w, k);
     v["game_logs"] = json!(logs);
     v["splits"] = json!(splits);
     v["honors"] = json!(honors);

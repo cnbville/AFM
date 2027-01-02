@@ -17,6 +17,7 @@ pub mod first_week;
 pub mod for_you;
 pub mod hero;
 pub mod holiday;
+pub mod journey;
 pub mod levers;
 pub mod life;
 pub mod links;
@@ -219,6 +220,8 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "brackets" => Ok(pages::brackets(w, args)),
         "calendar_month" => Ok(pages::calendar_month(w, args)),
         "feed" => Ok(pages::feed(w, args)),
+        // Every trade of a season, a club's or the league's (Cain, 2027-01-02).
+        "trade_history" => Ok(journey::history(w, args)),
         "coach_page" => id_arg(args).and_then(|id| pages::coach_page(w, id as usize)),
         "career_page" => Ok(pages::career_page(w)),
         "team_page" => crate::views::TeamRef::from_args(w, args).map(|t| pages::team_page(w, t)),

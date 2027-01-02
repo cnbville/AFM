@@ -218,7 +218,7 @@ fn gone(w: &World, me: usize, names: &mut Vec<Named>) -> Vec<String> {
         let (to, went): (usize, Vec<(i32, u32, usize)>) = if t.buyer == me {
             (t.seller, t.picks.clone())
         } else if t.seller == me {
-            (t.buyer, t.change.into_iter().collect())
+            (t.buyer, t.change.into_iter().chain(t.got.iter().copied()).collect())
         } else {
             continue;
         };
@@ -229,7 +229,7 @@ fn gone(w: &World, me: usize, names: &mut Vec<Named>) -> Vec<String> {
         left.retain(|x| !ours.contains(x));
         let man = person(w, t.player).map(|i| (t.player, w.people[i].name.clone(), spot(w.people[i].player.position)));
         let why = match (t.player, man) {
-            (u32::MAX, _) => " to move up on draft night".to_string(),
+            (u32::MAX, _) if t.text.contains("trade up to pick") => " to move up on draft night".to_string(),
             (_, Some((id, name, pos))) if t.buyer == me => {
                 names.push(Named::Man(id));
                 format!(" in the trade that brought {name} ({pos})")

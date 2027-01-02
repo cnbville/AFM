@@ -1707,6 +1707,8 @@ pub fn dump(w: &mut World, id: u32, club: usize) -> Result<String, String> {
             change: None,
             text: text.clone(),
             agreed: None,
+            got: p.give.picks.iter().map(|x| (x.year, x.round, x.orig)).collect(),
+            men: Vec::new(),
         });
         w.front_office.trades.made.push((d, text.clone()));
         super::note(w, text.clone(), Some(id));
@@ -1788,6 +1790,13 @@ pub fn night_accept(w: &mut World, id: u32, club: usize) -> Result<String, Strin
     deals::move_player(w, i, me, club, d, june1);
     trades::settle_cap(w, club, d);
     let mut l = w.scouting.live.take().ok_or("The draft isn't live.")?;
+    let draft_year = l.run.year;
+    let picks = o
+        .slots
+        .iter()
+        .filter_map(|&s| w.market.picks.slot(draft_year, s as u32 + 1))
+        .map(|(r, orig)| (draft_year, r, orig))
+        .collect();
     for &s in &o.slots {
         l.run.board[s].0 = me;
     }
@@ -1816,10 +1825,12 @@ pub fn night_accept(w: &mut World, id: u32, club: usize) -> Result<String, Strin
         buyer: club,
         seller: me,
         player: id,
-        picks: vec![],
+        picks,
         change: None,
         text: text.clone(),
         agreed: None,
+        got: Vec::new(),
+        men: Vec::new(),
     });
     w.front_office.trades.made.push((d, text.clone()));
     super::note(w, text.clone(), Some(id));

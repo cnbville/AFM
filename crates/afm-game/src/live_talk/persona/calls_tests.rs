@@ -96,6 +96,8 @@ pub(crate) fn no_picks(w: &mut World, me: usize) -> (i32, usize) {
         change: None,
         text: String::new(),
         agreed: None,
+        got: Vec::new(),
+        men: Vec::new(),
     });
     (first, others[0])
 }

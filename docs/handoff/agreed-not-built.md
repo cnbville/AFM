@@ -6,10 +6,9 @@ Only the delegation steps below are still alive. No new items are queued here: w
 
 ## 12a6. A staff that carries the load (delegation, steps 6-8)
 
-`docs/design/delegation.md`. Agreed 2027-01-01. Step 1 (the calm first month) built 2026-12-31, step 2 (what a talk is worth) 2027-01-01, step 3 (every talk has its owner all year, October warnings), step 4 (negotiation for every coach, yours times his) and step 5 (send a coach with a limit, his text message with Yes and No) 2027-01-02.
+`docs/design/delegation.md`. Agreed 2027-01-01. Step 1 (the calm first month) built 2026-12-31, step 2 (what a talk is worth) 2027-01-01, step 3 (every talk has its owner all year, October warnings), step 4 (negotiation for every coach, yours times his) step 5 (send a coach with a limit, his text message with Yes and No) and step 6 (finding out what others offered) 2027-01-02.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| 6 | Finding out what others offered, a few hours | Not started | 5 |
 | 7 | Scouting: you look last | Not started | Nothing |
 | 8 | The NFL, high school, and being the coach who is sent | Not started | 5 |

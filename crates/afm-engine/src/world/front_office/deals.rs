@@ -976,24 +976,31 @@ fn book(w: &mut World, me: usize, p: &Proposal, agreed: bool) {
     if d > w.dates.nfl_kickoff {
         w.market.year_mut(year).season_trades += 1;
     }
-    let player = p.get.players.first().or(p.give.players.first()).copied().unwrap_or(0);
-    let picks: Vec<(i32, u32, usize)> = p.give.picks.iter().map(|x| (x.year, x.round, x.orig)).collect();
+    // `player` goes from seller to buyer: you are the buyer when a man
+    // comes to you, the seller when you only send one away.
+    let sells = p.get.players.is_empty() && !p.give.players.is_empty();
+    let (buyer, seller, paid, got) = if sells { (o, me, &p.get, &p.give) } else { (me, o, &p.give, &p.get) };
+    let player = got.players.first().copied().unwrap_or(u32::MAX);
+    let list = |v: &[Pick]| v.iter().map(|x| (x.year, x.round, x.orig)).collect::<Vec<_>>();
+    let men = moved.iter().map(|&(i, _, to)| (w.people[i].player.id, to)).filter(|&(id, _)| id != player).collect();
     w.market.picks.trades.push(trades::Trade {
         date: d,
-        buyer: me,
-        seller: o,
+        buyer,
+        seller,
         player,
-        picks,
+        picks: list(&paid.picks),
         change: None,
         text: text.clone(),
         agreed: None,
+        got: list(&got.picks),
+        men,
     });
     w.front_office.trades.made.push((d, text.clone()));
     if w.front_office.trades.made.len() > 60 {
         w.front_office.trades.made.remove(0);
     }
     w.front_office.trades.block.retain(|id| !p.give.players.contains(id));
-    super::note(w, text, Some(player));
+    super::note(w, text, Some(player).filter(|&x| x != u32::MAX));
 }
 
 /// One player changes clubs in a trade: the club he leaves keeps his bonus
