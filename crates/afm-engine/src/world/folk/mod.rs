@@ -65,6 +65,7 @@ pub mod mate_pay;
 pub mod network;
 pub mod noticed;
 pub mod offfield;
+pub mod owner_press;
 pub mod parts;
 pub mod persona;
 pub mod pitch;
@@ -367,6 +368,9 @@ pub struct Mine {
     /// The season your boss last put something behind you for, and how many
     /// things he has for it (`boss::earned`, lane PB3).
     pub rewards: (i32, u8),
+    /// The coordinator your owner pressed you to change, and what you said
+    /// (`owner_press`).
+    pub press: Option<owner_press::Press>,
     /// Players you told straight what you could and couldn't promise, and
     /// when: he believes your next promise more (the promises design,
     /// section 5).

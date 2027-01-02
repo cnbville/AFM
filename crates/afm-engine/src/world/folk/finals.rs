@@ -17,7 +17,7 @@
 use super::scene::Kind;
 
 /// (scene kind, pick code) of every pick that can't be undone.
-pub const FINAL: [(Kind, u32); 31] = [
+pub const FINAL: [(Kind, u32); 33] = [
     // A December signee asks out: let him go, a visit that can release
     // him, or hold him to his signing.
     (Kind::SigneeRelease, 70),
@@ -51,6 +51,10 @@ pub const FINAL: [(Kind, u32); 31] = [
     // (`boss_moments`).
     (Kind::BossMeeting, 95),
     (Kind::BossMeeting, 97),
+    // Your owner wants a coordinator gone: the man is out, or you said no
+    // and it can cost you your own job (`owner_press`).
+    (Kind::BossMeeting, 120),
+    (Kind::BossMeeting, 122),
     // Deals outside the rules.
     (Kind::Backchannel, 151),
     (Kind::Backchannel, 152),

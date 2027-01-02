@@ -405,6 +405,7 @@ pub(super) fn nfl_week(w: &mut World) {
     let mut warmed: Vec<SeatRead> = Vec::new();
     let mut cooled: Vec<SeatRead> = Vec::new();
     let mut coords_out: Vec<(usize, Role, usize, (u32, u32))> = Vec::new();
+    let mut pressed: Vec<(usize, Role, usize, f64, f64)> = Vec::new();
     for t in 0..w.nfl.len() {
         if !s.active.get(t).copied().unwrap_or(false) {
             continue;
@@ -438,9 +439,10 @@ pub(super) fn nfl_week(w: &mut World) {
             None if r.bad >= hot_seat::SEAT_HOT => warmed.push(r),
             None => {}
         }
-        // His coordinators: yours are yours to fire.
+        // His coordinators: yours are yours to fire, and the owner can only
+        // press you on one (`folk::owner_press`).
         let share = (r.wins as f64 + 0.5 * r.ties as f64) / games as f64;
-        if market::is_you(w, hc) || share > 0.45 || r.raw < 0.1 {
+        if share > 0.45 || r.raw < 0.1 {
             continue;
         }
         let q = |c: Option<usize>, off: bool| c.map_or(10.0, |c| super::side_quality(&w.coaches[c], off));
@@ -452,7 +454,10 @@ pub(super) fn nfl_week(w: &mut World) {
             let Some(a) = nfl_slot(&w.nfl[t], role) else { continue };
             let first = if w.coaches[a].job.is_some_and(|j| j.season_no(season) == 1) { 0.4 } else { 1.0 };
             let chance = NFL_COORD * era * sev * 2.0 * blame * seat * first;
-            if key(w, 0xC00D ^ role.offense().map_or(0, |o| o as u64), t as u64) < chance {
+            let draw = key(w, 0xC00D ^ role.offense().map_or(0, |o| o as u64), t as u64);
+            if market::is_you(w, hc) {
+                pressed.push((t, role, a, chance, draw));
+            } else if draw < chance {
                 coords_out.push((t, role, a, record));
             }
         }
@@ -474,6 +479,9 @@ pub(super) fn nfl_week(w: &mut World) {
         if nfl_slot(&w.nfl[t], role) == Some(a) {
             fire_assistant(w, Employer::Nfl(t), role, a, record);
         }
+    }
+    for (t, role, a, chance, draw) in pressed {
+        crate::world::folk::owner_press::monday(w, t, role, a, chance, draw);
     }
     super::calls::nfl_week(w);
     set_nfl_coaching(w);

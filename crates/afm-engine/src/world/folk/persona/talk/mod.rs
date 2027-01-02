@@ -1935,6 +1935,9 @@ impl Resolving for Conversation<'_> {
                 claims::check::around::keep_lie(w, him, fact);
             }
         }
+        // What you said may have won your owner over to waiting on a
+        // coordinator.
+        folk::owner_press::warmed(w, id);
         let made_from = w.folk.promises.len();
         // Promises count the moment you say them (question 4), through P1
         // (a recruit's through the recruiting desk, above): to a player, to

@@ -63,7 +63,7 @@ use crate::world::folk::persona::Them;
 use crate::world::folk::persona::ear::Confirm;
 use crate::world::folk::persona::terms::{Decision, Request};
 use crate::world::folk::scene::{self, Kind, Scene};
-use crate::world::folk::{arrests, hiring, rules, staffing};
+use crate::world::folk::{arrests, hiring, owner_press, rules, staffing};
 use crate::world::ground::campaign::talk as campaign;
 use crate::world::infractions::yours;
 
@@ -137,6 +137,20 @@ pub fn close(w: &mut World, id: u32) -> bool {
         super::store::close(w, id);
         return true;
     }
+    if owner_press::ours(s) && !s.picks.is_empty() {
+        let s = s.clone();
+        let again = owner_press::put_off(w, &s);
+        scene::leave(w, id, |w, s| {
+            if again {
+                s.outcome.insert(0, format!("{PUT_OFF} The owner asks again tomorrow."));
+            } else {
+                crate::world::folk::boss::hand(w, s);
+                s.handed = None;
+            }
+        });
+        super::store::close(w, id);
+        return true;
+    }
     if let Some((what, whr)) = waits(w, s) {
         let name = across_name(w, s).map(|n| crate::world::folk::plain(&n));
         let about = scene::subject_coach(w, s);
@@ -182,10 +196,21 @@ pub fn close(w: &mut World, id: u32) -> bool {
 const PUT_OFF: &str = "You ended the talk without an answer. It's still yours.";
 
 /// What ending the talk now does, where it is more than a goodbye: a
-/// broken rule or a case that still waits on your answer. The page says it
+/// broken rule or a case that still waits on your answer, or your owner. The page says it
 /// before you end it.
 pub fn leaves(s: &Scene) -> Option<String> {
-    if s.done || s.kind != Kind::Compliance || s.picks.is_empty() {
+    if s.done || s.picks.is_empty() {
+        return None;
+    }
+    // Your owner waits a day for his answer, and then takes it as a no.
+    if owner_press::ours(s) {
+        return Some(if owner_press::can_wait(s) {
+            "You haven't answered yet. End it and the owner asks again tomorrow.".into()
+        } else {
+            "You haven't answered yet, and it won't wait again. End it and the owner takes it as a no.".into()
+        });
+    }
+    if s.kind != Kind::Compliance {
         return None;
     }
     Some(if yours::can_wait(s) {
