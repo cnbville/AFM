@@ -239,18 +239,43 @@ fn main() {
     println!("picks the replay has wrong in the coming drafts: {wrong}");
     prices(&w, start.year() - 10, start.year() - 1);
     today(&w, list);
-    let mut on = Vec::new();
+    let (mut on, mut who) = (Vec::new(), Vec::new());
     for _ in 0..days {
         w.advance_day();
         if (w.today.month(), w.today.day()) == (1, 1) {
             let o = w.market.picks.owner.clone();
-            year_row(&w, &o, w.today.year(), &mut on);
+            let y = w.today.year();
+            year_row(&w, &o, y, &mut on);
+            who.extend(franchise::active_teams_in(&w, y - 1).into_iter().map(|t| (y, t)));
             today(&w, list);
         }
     }
     if !on.is_empty() {
+        // The season is booked when it is over, some weeks after 1 January.
+        for (x, &(y, t)) in on.iter_mut().zip(&who) {
+            x.0 = share(&w, y - 1, t).unwrap_or(-1.0);
+        }
         println!("\nplayed on:");
         bands(&on);
+        // A draft three years off at the start is dealt in under today's rules
+        // alone from the third 1 January on.
+        let clean: Vec<_> = on.iter().zip(&who).filter(|(_, x)| x.0 >= start.year() + 3).map(|(x, _)| x.1).collect();
+        if !clean.is_empty() {
+            let mut next: Vec<usize> = clean.iter().map(|n| n[0]).collect();
+            let mut three: Vec<usize> = clean.iter().map(|n| n.iter().sum()).collect();
+            let sd = |v: &[usize]| {
+                let m = v.iter().sum::<usize>() as f64 / v.len() as f64;
+                (v.iter().map(|&x| (x as f64 - m) * (x as f64 - m)).sum::<f64>() / v.len() as f64).sqrt()
+            };
+            println!("from the third 1 January on, {} clubs:", clean.len());
+            println!("  next draft sd {:.2} (real 1.44), three drafts sd {:.2}", sd(&next), sd(&three));
+            let at = |v: &mut [usize]| [0.0, 0.1, 0.5, 0.9, 1.0].map(|p| quant(v, p));
+            println!(
+                "  next draft {:?} (real 2 5 7 9 12), three drafts {:?} (real 15 19 21 23 29)",
+                at(&mut next),
+                at(&mut three)
+            );
+        }
         prices(&w, start.year(), w.today.year() - 1);
     }
 }
