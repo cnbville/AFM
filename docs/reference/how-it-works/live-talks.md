@@ -170,7 +170,7 @@ Cain, as the Lions' head coach with no pick in 2026, asked his scouts and his GM
 - **Asking is free.** Asking again, asking about his troubles and asking past a stronger man's lead cost no trust and no patience. His mood, pride and trust still colour how he says it.
 - **A reference tells you what he thinks** (`office/refs.rs`, `eye`): only his eye for the man is left, no agenda that talks a coach up or down.
 
-**What stays private** (Claude's pick, proposed, not confirmed): the number a man would settle for while a deal with you is open, and the plans of someone who works against you (another club's GM on the draft, an agent's bluff about other offers). He says so plainly rather than dodging, or it is the other side's play as before (`draft/smoke.rs`, `negotiate/contract.rs`).
+**What stays private** (Cain, 2027-01-02): the number a man would settle for while a deal with you is open, and the plans of someone who works against you (another club's GM on the draft, an agent's bluff about other offers). He says so plainly rather than dodging, or it is the other side's play as before (`draft/smoke.rs`, `negotiate/contract.rs`).
 
 In front of a room of your players the file holds only what the room knows (`brief::in_front_of_players`): what the staff thinks of a man stays out of it. No rating, potential or hidden number is ever in a file; the staff's reads are the words the screens use. The file reads the same all day, so it sits in the cached part of the card.
 

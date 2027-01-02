@@ -822,8 +822,9 @@ Cain, as the Lions' head coach with no pick in 2026, asked his scouts and his GM
 1. Everyone in every live talk answers a direct question straight, with what he knows from the save, names, his own pick and the reason.
 2. It replaces every rule that let a man hold back, dodge, lie or charge you for asking on a direct question (the table below).
 3. Hidden ratings and potential stay hidden.
+4. Two things stay private (Cain, 2027-01-02, "Keep those two private"): the number a man would settle for while a deal with you is open, and the plans of someone who works against you (another club's GM on the draft, an agent's bluff).
 
-Claude's picks, proposed, not confirmed: two things stay private, the number a man would settle for while a deal with you is open, and the plans of someone who works against you (another club's GM on the draft, an agent's bluff). In front of a room of players nobody says what the staff thinks of a man.
+Claude's pick, proposed, not confirmed: in front of a room of players nobody says what the staff thinks of a man.
 
 How it works: `docs/reference/how-it-works/live-talks.md`, "Ask anyone anything and he tells you".
 
