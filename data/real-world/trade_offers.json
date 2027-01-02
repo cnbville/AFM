@@ -1,0 +1,906 @@
+{
+ "what": "What real NFL clubs paid for one man in picks (classic chart points), how they built the offer and where a club's first falls. Made by scripts/trade_offers.py; its head says how each is counted.",
+ "sources": "nflverse trades, draft_picks, contracts (OverTheCap), player stats; nfldata games.csv",
+ "price_by_rank_2011_2026": {
+  "dear": [
+   {
+    "rank": [
+     0,
+     0.1
+    ],
+    "trades": 19,
+    "quarter_middle_three_quarters_tenth_best": [
+     381,
+     803,
+     1147,
+     1184
+    ]
+   },
+   {
+    "rank": [
+     0.1,
+     0.2
+    ],
+    "trades": 20,
+    "quarter_middle_three_quarters_tenth_best": [
+     33,
+     190,
+     386,
+     856
+    ]
+   },
+   {
+    "rank": [
+     0.2,
+     0.35
+    ],
+    "trades": 23,
+    "quarter_middle_three_quarters_tenth_best": [
+     34,
+     81,
+     202,
+     428
+    ]
+   },
+   {
+    "rank": [
+     0.35,
+     0.5
+    ],
+    "trades": 37,
+    "quarter_middle_three_quarters_tenth_best": [
+     8,
+     27,
+     48,
+     232
+    ]
+   },
+   {
+    "rank": [
+     0.5,
+     0.75
+    ],
+    "trades": 64,
+    "quarter_middle_three_quarters_tenth_best": [
+     8,
+     19,
+     34,
+     156
+    ]
+   },
+   {
+    "rank": [
+     0.75,
+     1
+    ],
+    "trades": 45,
+    "quarter_middle_three_quarters_tenth_best": [
+     8,
+     12,
+     26,
+     30
+    ]
+   },
+   {
+    "rank": [
+     1,
+     1.5
+    ],
+    "trades": 46,
+    "quarter_middle_three_quarters_tenth_best": [
+     6,
+     12,
+     20,
+     49
+    ]
+   }
+  ],
+  "cheap": [
+   {
+    "rank": [
+     0,
+     0.1
+    ],
+    "trades": 4,
+    "quarter_middle_three_quarters_tenth_best": [
+     190,
+     706,
+     1454,
+     1454
+    ]
+   },
+   {
+    "rank": [
+     0.1,
+     0.2
+    ],
+    "trades": 9,
+    "quarter_middle_three_quarters_tenth_best": [
+     10,
+     42,
+     366,
+     420
+    ]
+   },
+   {
+    "rank": [
+     0.2,
+     0.35
+    ],
+    "trades": 20,
+    "quarter_middle_three_quarters_tenth_best": [
+     8,
+     24,
+     68,
+     190
+    ]
+   },
+   {
+    "rank": [
+     0.35,
+     0.5
+    ],
+    "trades": 9,
+    "quarter_middle_three_quarters_tenth_best": [
+     8,
+     20,
+     23,
+     35
+    ]
+   },
+   {
+    "rank": [
+     0.5,
+     0.75
+    ],
+    "trades": 27,
+    "quarter_middle_three_quarters_tenth_best": [
+     8,
+     14,
+     20,
+     54
+    ]
+   },
+   {
+    "rank": [
+     0.75,
+     1
+    ],
+    "trades": 31,
+    "quarter_middle_three_quarters_tenth_best": [
+     8,
+     12,
+     34,
+     42
+    ]
+   },
+   {
+    "rank": [
+     1,
+     1.5
+    ],
+    "trades": 42,
+    "quarter_middle_three_quarters_tenth_best": [
+     2,
+     12,
+     20,
+     40
+    ]
+   }
+  ],
+  "QB": [
+   {
+    "rank": [
+     0.1,
+     0.2
+    ],
+    "trades": 2,
+    "quarter_middle_three_quarters_tenth_best": [
+     420,
+     1943,
+     1943,
+     1943
+    ]
+   },
+   {
+    "rank": [
+     0.2,
+     0.35
+    ],
+    "trades": 2,
+    "quarter_middle_three_quarters_tenth_best": [
+     758,
+     1190,
+     1190,
+     1190
+    ]
+   },
+   {
+    "rank": [
+     0.35,
+     0.5
+    ],
+    "trades": 6,
+    "quarter_middle_three_quarters_tenth_best": [
+     20,
+     34,
+     181,
+     985
+    ]
+   },
+   {
+    "rank": [
+     0.5,
+     0.75
+    ],
+    "trades": 14,
+    "quarter_middle_three_quarters_tenth_best": [
+     8,
+     15,
+     36,
+     170
+    ]
+   },
+   {
+    "rank": [
+     0.75,
+     1
+    ],
+    "trades": 11,
+    "quarter_middle_three_quarters_tenth_best": [
+     10,
+     20,
+     100,
+     226
+    ]
+   },
+   {
+    "rank": [
+     1,
+     1.5
+    ],
+    "trades": 21,
+    "quarter_middle_three_quarters_tenth_best": [
+     12,
+     20,
+     34,
+     110
+    ]
+   }
+  ]
+ },
+ "offers_2011_2026": {
+  "trades": 552,
+  "by_price": [
+   {
+    "points": [
+     0,
+     45
+    ],
+    "trades": 425,
+    "one_two_three_four_picks": [
+     0.92,
+     0.07,
+     0.0,
+     0.0
+    ],
+    "a_late_pick_back": 0.32,
+    "picks_in_the_next_draft": 0.63,
+    "picks_two_drafts_further_on": 0.04,
+    "best_picks_share_middle_and_tenth": [
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "points": [
+     45,
+     100
+    ],
+    "trades": 34,
+    "one_two_three_four_picks": [
+     0.56,
+     0.41,
+     0.03,
+     0.0
+    ],
+    "a_late_pick_back": 0.56,
+    "picks_in_the_next_draft": 0.82,
+    "picks_two_drafts_further_on": 0.0,
+    "best_picks_share_middle_and_tenth": [
+     1.0,
+     0.65
+    ]
+   },
+   {
+    "points": [
+     100,
+     200
+    ],
+    "trades": 30,
+    "one_two_three_four_picks": [
+     0.63,
+     0.37,
+     0.0,
+     0.0
+    ],
+    "a_late_pick_back": 0.3,
+    "picks_in_the_next_draft": 0.85,
+    "picks_two_drafts_further_on": 0.0,
+    "best_picks_share_middle_and_tenth": [
+     1.0,
+     0.72
+    ]
+   },
+   {
+    "points": [
+     200,
+     400
+    ],
+    "trades": 24,
+    "one_two_three_four_picks": [
+     0.17,
+     0.67,
+     0.12,
+     0.04
+    ],
+    "a_late_pick_back": 0.62,
+    "picks_in_the_next_draft": 0.71,
+    "picks_two_drafts_further_on": 0.0,
+    "best_picks_share_middle_and_tenth": [
+     0.9,
+     0.66
+    ]
+   },
+   {
+    "points": [
+     400,
+     800
+    ],
+    "trades": 20,
+    "one_two_three_four_picks": [
+     0.3,
+     0.45,
+     0.15,
+     0.1
+    ],
+    "a_late_pick_back": 0.4,
+    "picks_in_the_next_draft": 0.73,
+    "picks_two_drafts_further_on": 0.0,
+    "best_picks_share_middle_and_tenth": [
+     0.93,
+     0.67
+    ]
+   },
+   {
+    "points": [
+     800,
+     99999
+    ],
+    "trades": 19,
+    "one_two_three_four_picks": [
+     0.21,
+     0.26,
+     0.21,
+     0.32
+    ],
+    "a_late_pick_back": 0.37,
+    "picks_in_the_next_draft": 0.66,
+    "picks_two_drafts_further_on": 0.04,
+    "best_picks_share_middle_and_tenth": [
+     0.9,
+     0.56
+    ]
+   }
+  ]
+ },
+ "quarterbacks_2002_2026": {
+  "by_place": [
+   {
+    "places": [
+     1,
+     10
+    ],
+    "trades": 3,
+    "quarter_middle_three_quarters": [
+     8,
+     985,
+     1943
+    ],
+    "mean": 979
+   },
+   {
+    "places": [
+     11,
+     20
+    ],
+    "trades": 10,
+    "quarter_middle_three_quarters": [
+     18,
+     134,
+     630
+    ],
+    "mean": 307
+   },
+   {
+    "places": [
+     21,
+     30
+    ],
+    "trades": 10,
+    "quarter_middle_three_quarters": [
+     14,
+     20,
+     181
+    ],
+    "mean": 118
+   },
+   {
+    "places": [
+     31,
+     40
+    ],
+    "trades": 16,
+    "quarter_middle_three_quarters": [
+     8,
+     19,
+     74
+    ],
+    "mean": 142
+   }
+  ],
+  "trades": [
+   {
+    "year": 2009,
+    "name": "Jay Cutler",
+    "place": 5,
+    "points": 1480,
+    "men_for_him": [
+     "Kyle Orton"
+    ],
+    "men_with_him": []
+   },
+   {
+    "year": 2022,
+    "name": "Deshaun Watson",
+    "place": 7,
+    "points": 1943,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2018,
+    "name": "Alex Smith",
+    "place": 7,
+    "points": 200,
+    "men_for_him": [
+     "Kendall Fuller"
+    ],
+    "men_with_him": []
+   },
+   {
+    "year": 2023,
+    "name": "Aaron Rodgers",
+    "place": 8,
+    "points": 985,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2009,
+    "name": "Matt Cassel",
+    "place": 8,
+    "points": 568,
+    "men_for_him": [],
+    "men_with_him": [
+     "Mike Vrabel"
+    ]
+   },
+   {
+    "year": 2008,
+    "name": "Brett Favre",
+    "place": 9,
+    "points": 8,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2015,
+    "name": "Ryan Fitzpatrick",
+    "place": 12,
+    "points": 8,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2010,
+    "name": "Donovan McNabb",
+    "place": 13,
+    "points": 630,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2015,
+    "name": "Nick Foles",
+    "place": 14,
+    "points": -216,
+    "men_for_him": [
+     "Sam Bradford"
+    ],
+    "men_with_him": []
+   },
+   {
+    "year": 2018,
+    "name": "Tyrod Taylor",
+    "place": 15,
+    "points": 265,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2006,
+    "name": "Steve McNair",
+    "place": 15,
+    "points": 42,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2007,
+    "name": "Jake Plummer",
+    "place": 15,
+    "points": 8,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2011,
+    "name": "Carson Palmer",
+    "place": 16,
+    "points": 1190,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2013,
+    "name": "Alex Smith",
+    "place": 17,
+    "points": 758,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2025,
+    "name": "Geno Smith",
+    "place": 18,
+    "points": 134,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2022,
+    "name": "Russell Wilson",
+    "place": 19,
+    "points": 2427,
+    "men_for_him": [
+     "Drew Lock",
+     "Shelby Harris",
+     "Noah Fant"
+    ],
+    "men_with_him": []
+   },
+   {
+    "year": 2013,
+    "name": "Carson Palmer",
+    "place": 19,
+    "points": 18,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2011,
+    "name": "Donovan McNabb",
+    "place": 20,
+    "points": 20,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2010,
+    "name": "Jason Campbell",
+    "place": 21,
+    "points": 20,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2014,
+    "name": "Matt Schaub",
+    "place": 21,
+    "points": 18,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2021,
+    "name": "Jared Goff",
+    "place": 22,
+    "points": -714,
+    "men_for_him": [
+     "Matthew Stafford"
+    ],
+    "men_with_him": []
+   },
+   {
+    "year": 2022,
+    "name": "Baker Mayfield",
+    "place": 24,
+    "points": 34,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2017,
+    "name": "Jimmy Garoppolo",
+    "place": 25,
+    "points": 420,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2022,
+    "name": "Matt Ryan",
+    "place": 25,
+    "points": 181,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2021,
+    "name": "Teddy Bridgewater",
+    "place": 25,
+    "points": 14,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2010,
+    "name": "Shaun Hill",
+    "place": 26,
+    "points": 8,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2019,
+    "name": "Case Keenum",
+    "place": 28,
+    "points": 6,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2021,
+    "name": "Gardner Minshew",
+    "place": 29,
+    "points": 20,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2022,
+    "name": "Carson Wentz",
+    "place": 30,
+    "points": 463,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2016,
+    "name": "Sam Bradford",
+    "place": 32,
+    "points": 1034,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2002,
+    "name": "Drew Bledsoe",
+    "place": 32,
+    "points": 420,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2015,
+    "name": "Sam Bradford",
+    "place": 33,
+    "points": 216,
+    "men_for_him": [
+     "Nick Foles"
+    ],
+    "men_with_him": []
+   },
+   {
+    "year": 2019,
+    "name": "Joe Flacco",
+    "place": 33,
+    "points": 74,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2016,
+    "name": "Mark Sanchez",
+    "place": 33,
+    "points": 2,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2024,
+    "name": "Taylor Heinicke",
+    "place": 34,
+    "points": 20,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2018,
+    "name": "Trevor Siemian",
+    "place": 34,
+    "points": 19,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2026,
+    "name": "Geno Smith",
+    "place": 34,
+    "points": 12,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2025,
+    "name": "Joe Flacco",
+    "place": 35,
+    "points": 14,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2013,
+    "name": "Colt McCoy",
+    "place": 35,
+    "points": 6,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2022,
+    "name": "Nick Mullens",
+    "place": 35,
+    "points": 2,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2021,
+    "name": "Carson Wentz",
+    "place": 36,
+    "points": 592,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2024,
+    "name": "Justin Fields",
+    "place": 36,
+    "points": 8,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2026,
+    "name": "Justin Fields",
+    "place": 36,
+    "points": 8,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2009,
+    "name": "Luke McCown",
+    "place": 38,
+    "points": 8,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2017,
+    "name": "Brock Osweiler",
+    "place": 38,
+    "points": -170,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2020,
+    "name": "Kyle Allen",
+    "place": 39,
+    "points": 33,
+    "men_for_him": [],
+    "men_with_him": []
+   },
+   {
+    "year": 2021,
+    "name": "Joe Flacco",
+    "place": 39,
+    "points": 20,
+    "men_for_him": [],
+    "men_with_him": []
+   }
+  ]
+ },
+ "where_a_first_falls": {
+  "seasons": [
+   2002,
+   2025
+  ],
+  "septembers_lines_against_the_slot_that_season_and_the_next_three": [
+   0.53,
+   0.31,
+   0.23,
+   0.19
+  ],
+  "slot_by_fifth_of_septembers_lines_worst_first": [
+   {
+    "mean": 10.2,
+    "middle_half": [
+     4,
+     16
+    ]
+   },
+   {
+    "mean": 12.9,
+    "middle_half": [
+     6,
+     19
+    ]
+   },
+   {
+    "mean": 16.2,
+    "middle_half": [
+     9,
+     23
+    ]
+   },
+   {
+    "mean": 19.6,
+    "middle_half": [
+     13,
+     26
+    ]
+   },
+   {
+    "mean": 23.5,
+    "middle_half": [
+     18,
+     29
+    ]
+   }
+  ],
+  "record_after_a_week_against_the_slot": {
+   "2": 0.46,
+   "4": 0.6,
+   "6": 0.7,
+   "8": 0.76,
+   "10": 0.82,
+   "12": 0.86,
+   "14": 0.9,
+   "16": 0.93
+  }
+ }
+}
