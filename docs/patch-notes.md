@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1548 (2 Jan, shipped): a man who just signed doesn't call himself underpaid (PR #1828)
+**TLDR:** A player who just signed is happy with his money and no longer tells you he's underpaid. This works in careers you have already started.
+- An extension counts from the day it is signed, before the new money starts. (PR #1828)
+- Later in a long deal, he complains only if the market has run far past him. (PR #1828)
+- In the last year of a deal, he still wants his next one. (PR #1828)
+- Agents, trade requests and holdouts follow the same rule. (PR #1828)
+- Look at: a player on your roster who signed an extension before you arrived. (PR #1828)
+
 ## 0.2.1547 (2 Jan, shipped): autosaves no longer get stuck, and never hold up Continue (PR #1824)
 **TLDR:** An autosave never holds you up any more, and autosaves work again all season. Press Continue whenever you like.
 - From the middle of a season on, every autosave got stuck and then failed. That is fixed (PR #1824)

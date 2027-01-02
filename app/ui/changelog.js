@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1548", date: "2 Jan", title: "A man who just signed doesn't call himself underpaid",
+    notes: [
+      "A player who just signed is happy with his money and no longer tells you he's underpaid. This works in careers you have already started.",
+      "An extension counts from the day it is signed, before the new money starts.",
+      "Later in a long deal, he complains only if the market has run far past him.",
+      "In the last year of a deal, he still wants his next one.",
+      "Agents, trade requests and holdouts follow the same rule.",
+    ],
+  },
+  {
     v: "0.2.1547", date: "2 Jan", title: "Autosaves no longer get stuck, and never hold up Continue",
     notes: [
       "An autosave never holds you up any more, and autosaves work again all season. Press Continue whenever you like.",
