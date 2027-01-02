@@ -623,8 +623,21 @@ pub fn decide(w: &mut World, id: u32, see: &[u32], go: &[u32]) -> Result<String,
     for m in &list {
         if see.contains(&m.id) {
             seen += 1;
-            match crate::world::portal_day::talk_of(w, m.id).map(|t| t.id) {
-                Some(t) if m.asked.is_some() => yours(w, t),
+            let talk = crate::world::portal_day::talk_of(w, m.id).map(|t| (t.id, t.date, t.minute));
+            match talk {
+                // On a window's opening day he takes one of your six hours,
+                // as on the day's board.
+                Some((t, day, None))
+                    if m.asked.is_some()
+                        && day == w.today
+                        && crate::world::portal_day::opening(w, day).is_some()
+                        && crate::world::portal_day::seeing(w, m.id).is_ok_and(|x| x.bumps.is_none()) =>
+                {
+                    if crate::world::portal_day::see_today(w, m.id).is_err() {
+                        yours(w, t);
+                    }
+                }
+                Some((t, ..)) if m.asked.is_some() => yours(w, t),
                 _ => {
                     takeover::risk_talk(w, team, booked, m.id, &m.why);
                     booked += 1;

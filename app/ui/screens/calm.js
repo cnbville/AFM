@@ -71,7 +71,9 @@ Object.assign(CORE_MORE, {
       const r = await api("calm_leavers", { scene: id, see: of("see"), go: of("go") });
       toast(r.say);
       S.status = await api("status");
-      refresh(el);
+      // The portal's opening day: its board comes next.
+      if (r.next) go(r.next);
+      else refresh(el);
     } catch (e) { if (e.message !== BIG_NO) toast(e.message); }
   },
   cmpace: async (el) => {

@@ -5,7 +5,7 @@ use afm_engine::calendar::date_text;
 use afm_engine::world::folk::scene::Scene;
 use afm_engine::world::folk::{self, calm, persona};
 use afm_engine::world::stay_seen::Seer;
-use afm_engine::world::{World, front_office};
+use afm_engine::world::{World, front_office, portal_day};
 use serde_json::{Value, json};
 
 use crate::Reply;
@@ -47,7 +47,11 @@ fn ids(args: &Value, k: &str) -> Vec<u32> {
 /// you let go; every other man on the page is his position coach's.
 pub(super) fn leavers(w: &mut World, args: &Value) -> Reply {
     let id = args.get("scene").and_then(Value::as_u64).ok_or("Missing page.")? as u32;
-    calm::decide(w, id, &ids(args, "see"), &ids(args, "go")).map(|t| json!({ "say": t }))
+    let say = calm::decide(w, id, &ids(args, "see"), &ids(args, "go"))?;
+    // On a window's opening day the page comes before the day's board, so
+    // the board is next once you have picked.
+    let board = portal_day::opening(w, w.today).is_some();
+    Ok(json!({ "say": say, "next": board.then_some("portalday") }))
 }
 
 /// The page's men, for the meeting's screen (`people_scene`). None for any
