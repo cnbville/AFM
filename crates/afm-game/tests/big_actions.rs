@@ -631,3 +631,80 @@ fn an_nfl_release_says_what_it_costs() {
     }
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The letters about trade offers on your desk, newest last.
+fn trade_letters(g: &mut Game, starts: &str) -> Vec<Value> {
+    let mails = g.world.as_ref().unwrap().career.as_ref().unwrap().desk.mails.clone();
+    mails
+        .into_iter()
+        .filter(|m| m.subject.starts_with(starts))
+        .map(|m| ok(g, "letter", json!({ "id": m.id.to_string() })))
+        .collect()
+}
+
+#[test]
+fn trade_offers_come_to_your_inbox() {
+    let dir = std::env::temp_dir().join(format!("afm-trade-mail-{}", std::process::id()));
+    let mut g = Game::new(dir.clone());
+    world(&mut g);
+    let job = ok(&mut g, "jobs", json!({ "level": "nfl" }))["jobs"][0]["ref"].clone();
+    ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3 }));
+
+    // Shop a good man, not a star: clubs that can pay for him answer.
+    let mut roster = ok(&mut g, "fo_trades", json!({}))["roster"].as_array().unwrap().clone();
+    roster.retain(|r| r["unavailable"].is_null());
+    roster.sort_by_key(|r| std::cmp::Reverse(r["points"].as_i64().unwrap_or(0)));
+    let him = roster.get(roster.len() / 4).expect("a man to shop").clone();
+    let (id, name) = (him["id"].as_u64().unwrap(), him["name"].as_str().unwrap().to_string());
+    ok(&mut g, "tf_start", json!({ "id": id, "open": true, "ask": "best", "paydown": 0.5, "agent": false }));
+    for _ in 0..4 {
+        if !trade_letters(&mut g, "Trade finder: ").is_empty() {
+            break;
+        }
+        ok(&mut g, "continue", json!({ "staff": true }));
+    }
+    let letters = trade_letters(&mut g, "Trade finder: ");
+    assert_eq!(letters.len(), 1, "one letter for the request: {letters:?}");
+    let m = &letters[0];
+    assert!(m["subject"].as_str().unwrap().contains(&name), "{m}");
+    let body = m["body"].to_string();
+    assert!(body.contains("fo_finder?id="), "no door to the offers: {body}");
+    let offers = ok(&mut g, "tf_view", json!({ "id": id }))["shop"]["bids"].as_array().unwrap().clone();
+    let open: Vec<&Value> = offers.iter().filter(|b| b["state"] == "offer").collect();
+    assert!(!open.is_empty(), "no club made an offer: {body}");
+    // A header and one row a club.
+    assert_eq!(m["table"].as_array().unwrap().len(), open.len() + 1, "{m}");
+
+    // Turning one down corrects the letter, which stays read.
+    ok(&mut g, "tf_lapse", json!({ "id": id, "club": open[0]["club"], "walk": false }));
+    let after = trade_letters(&mut g, "Trade finder: ");
+    assert_eq!(after.len(), 1);
+    assert!(after[0]["body"].to_string().contains("you turned it down"), "{}", after[0]["body"]);
+
+    // A club's own call: a letter, and another once it runs out.
+    let w = g.world.as_mut().unwrap();
+    let t = w.seat.unwrap().nfl_team.unwrap();
+    let buyer = (t + 1) % 32;
+    let pick = afm_engine::world::front_office::deals::picks_of(w, buyer)[0];
+    let until = w.today.add(1);
+    let call = afm_engine::world::front_office::deals::Call {
+        date: w.today,
+        until,
+        buyer,
+        player: id as u32,
+        picks: vec![pick],
+        answered: false,
+        declined: false,
+    };
+    w.front_office.trades.calls.push(call);
+    for _ in 0..40 {
+        ok(&mut g, "continue", json!({ "staff": true }));
+        if g.world.as_ref().unwrap().today > until.add(1) {
+            break;
+        }
+    }
+    let letters = trade_letters(&mut g, "Trade call: ");
+    assert_eq!(letters.len(), 1, "one letter a player: {letters:?}");
+    assert!(letters[0]["subject"].as_str().unwrap().ends_with("ran out"), "{}", letters[0]);
+    let _ = std::fs::remove_dir_all(dir);
+}
